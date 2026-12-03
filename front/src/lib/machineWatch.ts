@@ -5,7 +5,7 @@ import { bytes, dur } from "./format";
 import { sinceTag } from "./richText";
 import { shortProbe } from "./machineFigures";
 import { MSTATE, mState } from "./machines";
-import { tx } from "./i18n";
+import { byCount, plural, tx } from "./i18n";
 
 export type WatchTone = "bad" | "warn" | "info";
 export type WatchKind = "down" | "ssh" | "disk" | "systemd" | "docker" | "kernel" | "smart" | "load" | "ssh_auth" | "mem" | "temp" | "reboot" | "updates" | "services" | "connector" | "access"
@@ -42,11 +42,14 @@ export const SHARE_STATE: Record<string, () => string> = { ok: () => tx("répond
 
 type AddItem = (tone: WatchTone, kind: WatchKind, text: string, detail?: string[]) => void;
 
+/** « PM2 arrêté : 2 applis enregistrées ne tournent pas » */
+const pm2Down = (n: number) => byCount(n, tx("PM2 arrêté : {0} appli enregistrée ne tourne pas", n), tx("PM2 arrêté : {0} applis enregistrées ne tournent pas", n));
+
 /** PM2: its systemd units, then the saved apps that do not run (or the stopped apps of a running PM2) */
 function pm2Items(s: HostSystem, add: AddItem) {
   for (const u of s.pm2?.units ?? []) if (u.enabled && !u.active) add("warn", "pm2", tx("PM2 arrêté ({0})", u.unit.replace(/\.service$/, "")));
   const apps = s.pm2?.apps ?? [];
-  if (s.pm2?.running === false && apps.some((a) => a.saved)) add("warn", "pm2", tx("PM2 arrêté : {0} appli(s) enregistrée(s) ne tournent pas", apps.filter((a) => a.saved).length));
+  if (s.pm2?.running === false && apps.some((a) => a.saved)) add("warn", "pm2", pm2Down(apps.filter((a) => a.saved).length));
   else if (s.pm2?.running && apps.some((a) => !a.up)) add("warn", "pm2", tx("PM2 : appli arrêtée : {0}", apps.filter((a) => !a.up).map((a) => a.name).join(", ")));
 }
 
@@ -80,11 +83,12 @@ function systemItems(h: HealthHost, add: AddItem) {
   pm2Items(s, add);
   storageItems(s, add);
   if (s.ntp?.available && !s.ntp.synced) add("warn", "ntp", tx("l'heure n'est pas synchronisée"));
-  if (s.timers?.failed?.length) add("warn", "timers", tx("tâche(s) planifiée(s) en échec : {0}", s.timers.failed.join(", ")));
+  const timers = s.timers?.failed ?? [], timerList = timers.join(", ");
+  if (timers.length) add("warn", "timers", byCount(timers.length, tx("tâche planifiée en échec : {0}", timerList), tx("tâches planifiées en échec : {0}", timerList)));
   autoUpdItems(s, add);
-  if (s.snap?.pending) add("info", "updates", tx("{0} snap(s) à mettre à jour", s.snap.pending));
+  if (s.snap?.pending) add("info", "updates", plural(s.snap.pending, "snap à mettre à jour", "snaps à mettre à jour"));
   const nr = s.needrestart?.services ?? [];
-  if (nr.length) add("warn", "updates", tx("{0} service(s) à redémarrer après une mise à jour", nr.length), nr);
+  if (nr.length) add("warn", "updates", plural(nr.length, "service à redémarrer après une mise à jour", "services à redémarrer après une mise à jour"), nr);
 }
 
 /** A disk's filling, with what is left when the machine reports it */
@@ -124,16 +128,16 @@ export function healthItems(h: HealthHost): WatchItem[] {
   const out: WatchItem[] = [];
   const add = (tone: WatchTone, kind: WatchKind, text: string, detail?: string[]) => out.push({ tone, kind, text, ...(detail?.length ? { detail } : {}) });
   for (const d of h.disks || []) if (d.critical || d.warning) add(d.critical ? "bad" : "warn", "disk", diskText(d));
-  const failed = h.systemd?.failed || [];
-  if (failed.length) add(failed.length >= SYSTEMD_CRIT_N ? "bad" : "warn", "systemd", tx("{0} service(s) systemd en échec : {1}", failed.length, failed.map((u) => u.unit).join(", ")));
+  const failed = h.systemd?.failed || [], units = failed.map((u) => u.unit).join(", ");
+  if (failed.length) add(failed.length >= SYSTEMD_CRIT_N ? "bad" : "warn", "systemd", byCount(failed.length, tx("{0} service systemd en échec : {1}", failed.length, units), tx("{0} services systemd en échec : {1}", failed.length, units)));
   const dk = h.docker, dkN = (dk?.unhealthy || 0) + (dk?.restarting || 0) + (dk?.exited || 0);
-  if (dk?.accessible && dkN) add(dkN >= DOCKER_CRIT_N ? "bad" : "warn", "docker", tx("Docker : {0} unhealthy, {1} en redémarrage, {2} arrêté(s)", dk.unhealthy || 0, dk.restarting || 0, dk.exited || 0));
+  if (dk?.accessible && dkN) add(dkN >= DOCKER_CRIT_N ? "bad" : "warn", "docker", tx("Docker : {0} unhealthy, {1} en redémarrage, {2}", dk.unhealthy || 0, dk.restarting || 0, plural(dk.exited || 0, "arrêté")));
   if (dk?.issues?.length) add("warn", "docker", tx("Docker : {0}", dk.issues.map((c) => typeof c === "string" ? c : `${c.name} (${c.status})`).join(", ")));
   if (dk?.loops?.length) add("warn", "docker", tx("Docker : redémarre en boucle : {0}", dk.loops.map((c) => `${c.name} (${c.restarts})`).join(", ")));
   if (h.kernel?.has_errors) {   // only hung tasks: processes waiting on a saturated disk (a big copy, a backup); any other line keeps the general words
     const s = h.kernel.samples ?? [], hung = hungOnly(h);
     const at = /(\d{2}:\d{2}):\d{2}/.exec(s.at(-1) ?? "")?.[1] ?? "?";   // the latest report, short enough for the home line
-    add("warn", "kernel", hung ? tx("{0} processus bloqué(s) sur le disque à {1} (copie, sauvegarde ?)", s.length, at) : tx("erreurs noyau récentes"), s);
+    add("warn", "kernel", hung ? byCount(s.length, tx("{0} processus bloqué sur le disque à {1} (copie, sauvegarde ?)", s.length, at), tx("{0} processus bloqués sur le disque à {1} (copie, sauvegarde ?)", s.length, at)) : tx("erreurs noyau récentes"), s);
   }
   for (const d of h.smart?.disks || []) if (d.failed) add("bad", "smart", tx("SMART : {0} en défaut", d.device));
   if (h.load?.available) {
@@ -148,7 +152,7 @@ export function healthItems(h: HealthHost): WatchItem[] {
   }
   systemItems(h, add);
   if (h.reboot_required) add("warn", "reboot", tx("redémarrage requis"));
-  if (h.apt?.upgradable) add("warn", "updates", h.apt.security ? tx("{0} mise(s) à jour en attente, dont {1} de sécurité", h.apt.upgradable, h.apt.security) : tx("{0} mise(s) à jour en attente", h.apt.upgradable), h.apt.sample);
+  if (h.apt?.upgradable) add("warn", "updates", h.apt.security ? tx("{0}, dont {1} de sécurité", plural(h.apt.upgradable, "mise à jour en attente", "mises à jour en attente"), h.apt.security) : plural(h.apt.upgradable, "mise à jour en attente", "mises à jour en attente"), h.apt.sample);
   // A control the server flags that nothing above explained (another threshold, a datum this page does not read): said anyway, in general terms
   for (const [check, level] of Object.entries(h.checks ?? {})) {
     const kind = CHECK_KIND[check];
@@ -193,7 +197,7 @@ export function watchItems(m: Machine, h: HealthHost | undefined, connectors: Co
   const access = accessItem(st, readByTool);
   if (access) out.push(access);
   if (h && !(st === "down" && h.reachable === false)) out.push(...healthItems(h));
-  if (m.down > 0) out.push({ tone: "bad", kind: "services", text: tx("{0} service(s) en panne", m.down), ...(downList.length ? { detail: downList } : {}) });   // which ones, and why: in the tooltip and the machine window
+  if (m.down > 0) out.push({ tone: "bad", kind: "services", text: plural(m.down, "service en panne", "services en panne"), ...(downList.length ? { detail: downList } : {}) });   // which ones, and why: in the tooltip and the machine window
   out.push(...connectorItems(m, connectors));
   return out.sort((a, b) => RANK[b.tone] - RANK[a.tone]);
 }
