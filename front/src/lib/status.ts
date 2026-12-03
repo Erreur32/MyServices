@@ -195,3 +195,11 @@ export function dnsSync(g: Dns, at = Date.now()): { cls: "ok" | "warn" | "bad"; 
 export function dnsDown(g: Dns): string[] {
   return Object.values(g.servers).filter((s) => (s.resolver ? s.silent : !s.readable || s.silent)).map((s) => s.name);
 }
+
+const BACKEND_5XX = new Set([502, 503, 504]);
+/** An NPM host in red because the application behind it is down (unreachable, or 502 / 503 / 504 from NPM): the service is down, NPM works.
+ *  The home page counts it apart from the NPM failures (DNS, certificate, NPM itself), as a warning. */
+export function backendDown(r: Host): boolean {
+  if (r.type !== "proxy" || status(r)[0] !== "bad") return false;
+  return r.backend?.up === false || BACKEND_5XX.has(r.public?.code ?? 0);
+}

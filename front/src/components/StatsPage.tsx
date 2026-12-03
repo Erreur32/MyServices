@@ -6,7 +6,7 @@ import { read } from "../api";
 import { StatTile } from "./StatTile";
 import { pct, tileTone, type Report } from "../tabs/Availability";
 import type { Snapshot } from "../api";
-import { CLEANUP, checks, dnsSync, status } from "../lib/status";
+import { CLEANUP, backendDown, checks, dnsSync, status } from "../lib/status";
 import { mState } from "../lib/machines";
 import { plural, type TabId } from "../lib/summary";
 import { tx } from "../lib/i18n";
@@ -31,6 +31,7 @@ export function statGroups(snap: Snapshot, nav: Open): Partial<Record<TabId, Rea
   const npm = data.hosts.filter((r) => r.type !== "local"), local = data.hosts.filter((r) => r.type === "local");
   const hidden = hiddenNow(), followed = (r: (typeof npm)[number]) => !isHidden(r, hidden);   // a service hidden from « To watch » is no longer counted as down or to fix
   const n = (rows: typeof npm, cls: string) => rows.filter((r) => r.enabled && status(r)[0] === cls && (cls !== "bad" || followed(r))).length;
+  const appDown = npm.filter((r) => r.enabled && followed(r) && backendDown(r)).length;   // red because the service behind is down: NPM itself works
   const hl = (l: string) => (health?.hosts || []).filter((h) => (h.reachable === false ? "down" : h.level) === l).length;
   const dns = data.dns;
   const ms = (data.machine_list || []).filter((m) => !m.disabled), ml = (...st: ReturnType<typeof mState>[]) => ms.filter((m) => st.includes(mState(m))).length;
@@ -39,7 +40,8 @@ export function statGroups(snap: Snapshot, nav: Open): Partial<Record<TabId, Rea
       ["ok", ml("ssh", "manual"), tx("SSH OK"), { state: ["ssh", "manual"] }], ["warn", ml("nossh", "refused"), tx("à régler"), { state: ["nossh", "refused"] }],
       ["off", ml("off"), tx("éteintes"), { state: ["off"] }], ["bad", ml("down"), tx("injoignables"), { state: ["down"] }]]} />,
     npm.length > 0 && <Group key="npm" mark={<Mark app="Nginx Proxy Manager" Icon={Boxes} />} title={tx("NPM")} sub={tx("{0} entrées", npm.length)} accent="border-l-npm" tab="services" nav={nav} cells={[
-      ["ok", n(npm, "ok"), tx("OK"), { src: ["npm"], status: ["ok"] }], ["bad", n(npm, "bad"), tx("en panne"), { src: ["npm"], status: ["bad"] }],
+      ["ok", n(npm, "ok"), tx("OK"), { src: ["npm"], status: ["ok"] }], ["bad", n(npm, "bad") - appDown, tx("en panne"), { src: ["npm"], status: ["bad"] }],
+      ...(appDown > 0 ? [["warn", appDown, tx("service HS"), { src: ["npm"], status: ["bad"] }] as Cell] : []),
       ["warn", npm.filter((r) => followed(r) && checks(r).some((c) => !CLEANUP.includes(c))).length, tx("à corriger"), { src: ["npm"], check: [...new Set(npm.flatMap(checks).filter((c) => !CLEANUP.includes(c)))] }],
       ["off", npm.filter((r) => !r.enabled).length, tx("désactivés"), { src: ["npm"], status: ["off"] }]]} />,
     local.length > 0 && <Group key="loc" mark={<Mark app="Docker" Icon={Boxes} />} title={tx("Services")} sub={tx("{0} services", local.length)} accent="border-l-loc" tab="services" nav={nav} cells={[
