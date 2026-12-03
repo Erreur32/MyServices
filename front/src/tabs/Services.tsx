@@ -404,7 +404,12 @@ function pointedService(route: string, groups: ServiceGroup[]): [string, Service
   return [key, groups.find((g) => g.key === key || g.hosts.some((r) => keyOfRow(r) === key))];
 }
 
-export function Services({ snap, initial, route }: Readonly<{ snap: Snapshot; initial?: Selected; route: string }>) {
+/** Services › Installed by hand is a page of its own: sent there before the list and its filters */
+export function Services(props: Readonly<{ snap: Snapshot; initial?: Selected; route: string }>) {
+  return props.route.startsWith("#services/installed") ? <ServicesInstalled snap={props.snap} /> : <ServiceList {...props} />;
+}
+
+function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initial?: Selected; route: string }>) {
   const hiddenMap = useServicesHidden();
   const machines = useMemo(() => new Map(snap.data.machine_list.map((m) => [m.ip, m.name])), [snap.data.machine_list]);
   const groups = useMemo(() => groupServices(snap.data.hosts, snap.data.services_status ?? [], (r) => isHidden(r, hiddenMap)), [snap.data.hosts, snap.data.services_status, hiddenMap]);
@@ -455,7 +460,6 @@ export function Services({ snap, initial, route }: Readonly<{ snap: Snapshot; in
   if (moved) return null;
   const page = view === "manual" ? snap.data.hosts.find((r) => keyOfRow(r) === decodeURIComponent(pageKey)) : undefined;
   if (view === "new" || page) return <ServicePageSettings r={page} snap={snap} />;
-  if (view === "installed") return <ServicesInstalled snap={snap} />;
   if (view === "all" && focused) return <ServicePage key={focused.key} g={focused} hosts={snap.data.hosts} focusKey={focusKey} hiddenMap={hiddenMap} watchKeys={watchKeys} admin={admin} />;
   if (view !== "watch" && view !== "all" && view !== "fresh") return <Empty>{tx("Ce service n'existe plus.")} <a href="#services/all" className="text-link hover:underline">{tx("Tous les services")}</a></Empty>;
   return (

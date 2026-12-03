@@ -120,5 +120,5 @@ export function addLine(f: { name: string; path: string; repo: string; arg: stri
   if (clean(f.repo)) words.push(`repo=${clean(f.repo)}`);
   if (clean(f.arg) && clean(f.arg) !== "--version") words.push(`arg=${clean(f.arg)}`);
   if (clean(f.unit)) words.push(`unit=${clean(f.unit)}`);
-  return `echo '${words.join(" ").replace(/'/g, "")}' | sudo tee -a /etc/myservices-agent/tools`;
+  return `echo '${words.join(" ").replaceAll("'", "")}' | sudo tee -a /etc/myservices-agent/tools`;
 }
