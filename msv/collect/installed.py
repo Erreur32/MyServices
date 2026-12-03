@@ -301,6 +301,19 @@ def state_of(item: dict) -> str:
     return "maj" if newer(item["latest"], item["version"]) else "ok"
 
 
+def fetch_mode(dry: bool, only: object) -> bool | str:
+    """How a health pass asks GitHub: a dry run never, a pass of one machine (an agent report) only for the repositories never read,
+    a full pass for every stale one."""
+    if dry:
+        return False
+    return "new" if only else True
+
+
+def connector_kinds(cfg: dict) -> set[str]:
+    """The types of the connectors in use: the ones with a GitHub repository get their latest release on the page."""
+    return {str(c.get("type")) for c in cfg.get("connectors") or [] if isinstance(c, dict)}
+
+
 def enrich(hosts: list[dict], state_dir: Path, fetch: bool | str = True, opener=urllib.request.urlopen, connectors: set[str] | None = None) -> dict:
     """Adds the latest release and the state to every program of every machine (in place). Returns {repo: {version, url}} of those programs
     and of the connectors of CONNECTOR_REPOS in use (`connectors`: their types), for the page."""

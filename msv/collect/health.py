@@ -2348,11 +2348,7 @@ def main() -> int:
     tools_latest: dict = {}
     try:   # latest release of the programs installed by hand: a full pass asks GitHub again, a pass of one machine (an agent report) only asks
         # for the repositories never read, so a new program or a fresh install shows its latest release within minutes, not at the next full pass
-        kinds = {str(c.get("type")) for c in CFG.get("connectors") or [] if isinstance(c, dict)}
-        fetch: bool | str = "new" if only else True
-        if dry:
-            fetch = False
-        tools_latest = installed.enrich(hosts, STATE_DIR, fetch=fetch, connectors=kinds)
+        tools_latest = installed.enrich(hosts, STATE_DIR, fetch=installed.fetch_mode(dry, only), connectors=installed.connector_kinds(CFG))
     except (OSError, ValueError) as e:
         print(f"⚠ logiciels installés à la main : {e}", file=sys.stderr)
     overall = worst(*(h["level"] for h in hosts))
