@@ -92,7 +92,7 @@ function extraGroups(snap: Snapshot, nav: Open): ReactNode[] {
   if (snap.health)
     out.push(<Group key="up" mark={<Mark Icon={PackageCheck} />} title={tx("Mises à jour")} sub={tx("{0} machines relevées", snap.health?.hosts.length ?? 0)} accent="border-l-apache" tab="machines" nav={nav} sides={[
       [tx("Machines"), [["warn", u.updates, tx("à mettre à jour"), { upkeep: ["updates"] }], ["warn", u.reboot, tx("à redémarrer"), { upkeep: ["reboot"] }]]],
-      [tx("Services"), [["warn", u.containers, tx("conteneurs"), undefined, VIRT]]]]} />);
+      [tx("Services"), [["warn", u.containers, tx("conteneurs"), undefined, VIRT], ...(u.tools > 0 ? [["warn", u.tools, tx("logiciels"), undefined, "services/installed"] as Cell] : [])]]]} />);   // programs installed by hand: only when one has an update
   out.push(...serviceGroups(snap, nav));
   return out;
 }
