@@ -4322,6 +4322,7 @@ export const EN: Record<string, string> = {
   "Couper ses notifications": "Mute its notifications",
   "Afficher de nouveau": "Show again",
   "Masquer sur cette machine": "Hide on this machine",
+  "Ajouter un outil": "Add a tool",
   "Ajouter un outil hors catalogue": "Add a tool outside the catalog",
   "L'agent n'obéit jamais au serveur : l'ajout se fait sur la machine, avec la commande ci-dessous. L'agent le lit à son prochain relevé des logiciels (6 h au plus).": "The agent never takes orders from the server: the tool is added on the machine, with the command below. The agent reads it at its next programs reading (6 h at most).",
   "Dépôt GitHub": "GitHub repository",
