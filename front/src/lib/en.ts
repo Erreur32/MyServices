@@ -4336,5 +4336,6 @@ export const EN: Record<string, string> = {
   "Logiciels": "Programs",
   "{0} masqués": "{0} hidden",
   "Aucun logiciel pour ce filtre.": "No program for this filter.",
+  "Version {0}, dernière stable {1}": "Version {0}, latest stable {1}",
   "Aucun logiciel installé à la main n'a encore été relevé.": "No program installed by hand has been read yet.",
 };

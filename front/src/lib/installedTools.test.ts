@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Health, ToolItem } from "../types";
-import { addLine, shownState, toolRows, unreadMachines, updatesCount, withPref } from "./installedTools";
+import type { Health, ServiceStatus, ToolItem } from "../types";
+import { addLine, newer, serviceUpdate, shownState, toolRows, unreadMachines, updatesCount, withPref } from "./installedTools";
 
 const item = (o: Partial<ToolItem>): ToolItem => ({
   key: "croc", label: "croc", path: "/usr/local/bin/croc", src: "c", kind: "outil", repo: "schollz/croc", update: "", note: "",
@@ -42,5 +42,14 @@ describe("installed tools", () => {
       .toBe("echo 'websocat /usr/local/bin/websocat repo=vi/websocat' | sudo tee -a /etc/myservices-agent/tools");
     expect(addLine({ name: "my tool", path: "/opt/x/y", repo: "", arg: "version", unit: "x.service" }))
       .toBe("echo 'mytool /opt/x/y arg=version unit=x.service' | sudo tee -a /etc/myservices-agent/tools");
+  });
+  it("a service its connector reads, with a newer stable release", () => {
+    expect([newer("v0.41.0", "0.40.19"), newer("0.40.19", "0.40.19"), newer("1.14", "1.14.0"), newer("2.0", "abc"), newer(null, "1")]).toEqual([true, false, false, false, false]);
+    const h = { hosts: [], tools_latest: { "ollama/ollama": { version: "0.41.0", url: "u" } } } as unknown as Health;
+    const card = (connector: string, version: string | null) => ({ connector, version }) as ServiceStatus;
+    expect(serviceUpdate([card("adguard", "1.0"), card("ollama", "0.40.19")], h)).toEqual({ version: "0.40.19", latest: "0.41.0", url: "u" });
+    expect(serviceUpdate([card("ollama", "0.41.0")], h)).toBeNull();
+    expect(serviceUpdate([card("hermes", "0.1")], h)).toBeNull();   // its latest release not read yet
+    expect(serviceUpdate([card("ollama", null)], null)).toBeNull();
   });
 });

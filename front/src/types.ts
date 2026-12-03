@@ -517,6 +517,7 @@ export interface Health {
   timestamp: string;
   hosts: HealthHost[];
   asleep?: AsleepHost[];
+  tools_latest?: Record<string, { version: string | null; url: string | null }>;   // latest stable release per GitHub repository (installed.py)
 }
 
 export interface BackupLocation {

@@ -32,6 +32,7 @@ import { StatTile } from "../components/StatTile";
 import { input, primary, quiet } from "../lib/forms";
 import { LeaveAsk, PageExit } from "../components/BackButton";
 import { ServicesInstalled } from "./ServicesInstalled";
+import { serviceUpdate, type ServiceUpdate } from "../lib/installedTools";
 import { figures, mergePorts, toWatch } from "../lib/servicesState";
 import { groupPorts, groupServices, groupsTitle, hostDomains, sections, toCheck, type GroupTone, type ServiceGroup } from "../lib/serviceGroups";
 import { HeadTags } from "../components/HeadTags";
@@ -333,7 +334,7 @@ function PageSection({ title, children }: Readonly<{ title: string; children: Re
 }
 
 /** One service: the top opens its own page, the link under its name opens the service itself */
-function ServiceCard({ g }: Readonly<{ g: ServiceGroup }>) {
+function ServiceCard({ g, upd }: Readonly<{ g: ServiceGroup; upd: ServiceUpdate | null }>) {
   const lead = leadOf(g);
   const url = lead ? openUrl(lead) : g.cards[0]?.url;
   const text = g.domains[0] ?? addressOf(g, lead);
@@ -356,6 +357,7 @@ function ServiceCard({ g }: Readonly<{ g: ServiceGroup }>) {
       </button>
       <div className={`flex min-w-0 flex-wrap items-center gap-x-2 px-3 pl-[3.875rem] pt-0.5 text-xs ${ports.length > 1 ? "" : "pb-2.5"}`}>
         {url ? <a href={url} target="_blank" rel="noopener" className="inline-flex min-w-0 items-center gap-1 font-semibold text-link hover:underline">{label}<ExternalLink size={12} className="shrink-0" aria-hidden /></a> : <span className="inline-flex min-w-0 items-center gap-1 text-muted">{label}</span>}
+        {upd && <Badge tone="warn" outline title={tx("Version {0}, dernière stable {1}", upd.version, upd.latest)}>{tx("MAJ disponible")}</Badge>}
         {more && <span className="ml-auto shrink-0 text-muted">{more}</span>}
       </div>
       {ports.length > 1 && <p className="truncate px-3 pb-2.5 pl-[3.875rem] font-mono text-xs text-muted" title={tx("Ports : {0}", ports.join(", "))}>{ports.map((p) => `:${p}`).join(" ")}</p>}
@@ -439,7 +441,7 @@ export function Services({ snap, initial, route }: Readonly<{ snap: Snapshot; in
   const sort = useSort(f.shown, keyOf, "status");
   const shownReal = sort.sorted.filter((g) => !g.tech), shownTech = sort.sorted.filter((g) => g.tech);
   const [focusKey, focused] = pointedService(route, groups);
-  const card = (g: ServiceGroup) => <ServiceCard key={g.key} g={g} />;
+  const card = (g: ServiceGroup) => <ServiceCard key={g.key} g={g} upd={serviceUpdate(g.cards, snap.health)} />;
   const viewButton = (on: boolean, label: string, Icon: typeof Layers, pick: boolean) => (
     <ChipButton on={on} mark={<Icon size={14} aria-hidden />} label={label} onClick={() => setByMachine(pick)} />
   );

@@ -3,7 +3,7 @@
 // Services page, the menu and the home page agree as soon as a button is clicked (the same pattern as servicesHidden.ts).
 import { useEffect, useState } from "react";
 import { read, send } from "../api";
-import type { Health, ToolItem } from "../types";
+import type { Health, ServiceStatus, ToolItem } from "../types";
 import { splitHostName } from "./format";
 
 export interface ToolPrefs { ignored: Record<string, string>; muted: string[]; hidden: string[] }
@@ -85,6 +85,32 @@ export function withPref(p: ToolPrefs, kind: PrefKind, key: string, on: boolean,
 export async function setToolPref(kind: PrefKind, key: string, on: boolean, value = "", label = ""): Promise<void> {
   publish(withPref(current, kind, key, on, value));
   try { publish(await send<ToolPrefs>("POST", "tools/prefs", { kind, key, on, value, label })); } catch { void load(); }   // refused: back to what the server keeps
+}
+
+/** Same comparison as installed.newer: numbers compared one by one, a missing one counts as 0, a leading « v » ignored */
+export function newer(latest: string | null | undefined, current: string | null | undefined): boolean {
+  const nums = (v: string) => v.replace(/^v/i, "").split(/[.+-]/).map((x) => Number.parseInt(x, 10));
+  if (!latest || !current) return false;
+  const a = nums(latest), b = nums(current);
+  if (a.some(Number.isNaN) || b.some(Number.isNaN)) return false;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d) return d > 0;
+  }
+  return false;
+}
+
+/** Services read by a connector that gives their version, and their GitHub repository (CONNECTOR_REPOS of installed.py) */
+const CONNECTOR_REPOS: Record<string, string> = { hermes: "NousResearch/hermes-agent", ollama: "ollama/ollama" };
+export interface ServiceUpdate { version: string; latest: string; url: string | null }
+
+/** A newer stable release of a service its connector reads (Hermes, Ollama), for the cards of « All services » */
+export function serviceUpdate(cards: ServiceStatus[], health: Health | null): ServiceUpdate | null {
+  for (const c of cards) {
+    const rel = health?.tools_latest?.[CONNECTOR_REPOS[c.connector] ?? ""];
+    if (c.version && rel?.version && newer(rel.version, c.version)) return { version: c.version, latest: rel.version, url: rel.url };
+  }
+  return null;
 }
 
 /** The line to add on the machine for a program outside the catalog (the agent never takes an order from the server) */
