@@ -33,6 +33,13 @@ def _camera_host(camera: dict, relays: dict) -> str | None:
     return None
 
 
+
+def _health_tone(bad: list[dict]) -> str:
+    """bad when one health message is an error, warn when there are only warnings, ok when there is none."""
+    if any(str(x.get("type")).lower() == "error" for x in bad):
+        return "bad"
+    return "warn" if bad else "ok"
+
 class Frigate(StatusConnector):
     """Frigate NVR : caméras (images par seconde), détecteurs, stockage, événements des 24 dernières heures.
 
@@ -255,7 +262,7 @@ class Arr(StatusConnector):
             raise ConnectorError(f"réponse inattendue : l'adresse ne mène pas à {name}")
         health = rows(self.get(f"/api/{ver}/health", h))
         bad = [x for x in health if str(x.get("type", "")).lower() in ("warning", "error")]
-        facts = [fact("Santé", plural(len(bad), "alerte") if bad else "OK", "bad" if any(str(x.get("type")).lower() == "error" for x in bad) else "warn" if bad else "ok")]
+        facts = [fact("Santé", plural(len(bad), "alerte") if bad else "OK", _health_tone(bad))]
         for label, path in (("File d'attente", f"/api/{ver}/queue?pageSize=1"), ("Manquants", f"/api/{ver}/wanted/missing?pageSize=1")):
             if app == "prowlarr" or (app != "sonarr" and app != "radarr" and label == "Manquants" and app not in ("lidarr", "readarr")):
                 continue

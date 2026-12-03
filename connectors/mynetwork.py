@@ -118,6 +118,13 @@ def device(d: dict) -> dict:
             "last_seen": _when(d.get("lastSeen")), "ports": ports, "ports_at": _when(info.get("lastPortScan"))}
 
 
+
+def _freebox_text(fb: dict) -> str:
+    """The Freebox part of the test message: its line state when read, else its number of hosts."""
+    if fb.get("connection"):
+        return "ligne " + str(fb["connection"].get("state"))
+    return plural(fb["hosts"], "hôte")
+
 class MynetworK(Connector):
     type = "mynetwork"
     label = "MynetworK"
@@ -283,7 +290,7 @@ class MynetworK(Connector):
         u, fb = data["unifi"], data["freebox"]
         return Result(True, f"{plural(len(data['devices']), DEVICE)}, {data['online']} en ligne" +
                       (f", UniFi : {plural(len(u['clients']), 'client')}" if u else "") + (f" (UniFi indisponible : {data['unifi_error']})" if data.get("unifi_error") and not u else "") +
-                      (", Freebox : " + ("ligne " + str(fb["connection"].get("state")) if fb.get("connection") else plural(fb["hosts"], "hôte")) if fb else ""))
+                      (", Freebox : " + _freebox_text(fb) if fb else ""))
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:
