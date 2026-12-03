@@ -19,6 +19,7 @@ import urllib.parse
 from datetime import datetime, timedelta, timezone
 
 from connectors.base import Connector, ConnectorError, Field, Result
+from msv.core.plural import plural
 
 SERVICE_FAILED = 2  # systemd_services.state : 0 actif, 1 inactif, 2 en échec, 3-5 transitions
 HEALTH = {1: "starting", 2: "healthy", 3: "unhealthy"}  # containers.health ; 0 : no health check
@@ -180,7 +181,7 @@ class Beszel(Connector):
         except ConnectorError as e:
             return Result(False, str(e))
         up = sum(1 for s in got if s["status"] == "up")
-        return Result(True, f"{len(got)} système(s), {up} en ligne", v)
+        return Result(True, f"{plural(len(got), 'système')}, {up} en ligne", v)
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:

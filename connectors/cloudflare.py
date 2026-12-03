@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from connectors.base import ConnectorError, Field, RateLimited
 from connectors.status_kit import StatusConnector, fact, num, size
+from msv.core.plural import agree, plural
 
 API = "https://api.cloudflare.com/client/v4"
 DAYS = 7
@@ -303,7 +304,8 @@ class Cloudflare(StatusConnector):
                 problems.append(f"« {name} » : HTTPS non forcé")
         unread = {"droit Zone Settings Read": sum(1 for z in zones if None in z["settings"].values()), "droit DNS Read": sum(1 for z in zones if z["dns"] is None),
                   "droit Analytics Read ou plan": sum(1 for z in zones if z["traffic"] is None)}
-        problems += [f"non lu sur {n} domaine(s) : {what} à vérifier" for what, n in unread.items() if n]
+        problems += [f"non lu sur {plural(n, 'domaine')} : {what} à vérifier" for what, n in unread.items() if n]
         if total > len(zones):
-            problems.append(f"{total - len(zones)} domaine(s) non lu(s), limite de {MAX_ZONES}")
+            left = total - len(zones)
+            problems.append(f"{plural(left, 'domaine')} non {agree(left, 'lu')}, limite de {MAX_ZONES}")
         return problems

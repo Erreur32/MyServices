@@ -87,7 +87,7 @@ class DozzleApi(unittest.TestCase):
         self.assertEqual(data["updates"], 1)
         r = self.dozzle().test()
         self.assertTrue(r.ok, r.message)
-        self.assertIn("2 hôte(s), 4 conteneur(s), 1 mise(s) à jour", r.message)
+        self.assertIn("2 hôtes, 4 conteneurs, 1 mise à jour", r.message)
         self.assertEqual(r.version, "11.3.2")
 
     def test_login_without_account_keeps_links(self):

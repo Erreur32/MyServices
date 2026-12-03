@@ -24,6 +24,7 @@ import urllib.parse
 import urllib.request
 
 from connectors.base import Connector, ConnectorError, Field, Result
+from msv.core.plural import plural
 
 LINKS_ONLY = "connexion Dozzle activée : compte nécessaire pour lire hôtes et conteneurs (liens « journaux » gardés)"
 
@@ -164,7 +165,7 @@ class Dozzle(Connector):
             return Result(True, f"joignable : liens « journaux » ajoutés aux conteneurs ; {LINKS_ONLY}")
         envs, n = data["environments"], data["updates"]
         total = sum(e["containers"]["total"] for e in envs)
-        return Result(True, f"{len(envs)} hôte(s), {total} conteneur(s)" + (f", {n} mise(s) à jour d'image" if n else "")
+        return Result(True, f"{plural(len(envs), 'hôte')}, {plural(total, 'conteneur')}" + (f", {plural(n, 'mise à jour', 'mises à jour')} d'image" if n else "")
                       + " ; liens « journaux » ajoutés aux conteneurs", self.version())
 
     @classmethod

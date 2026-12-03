@@ -17,6 +17,7 @@ import urllib.request
 
 from connectors.base import ConnectorError, Field, Result
 from connectors.status_kit import StatusConnector, container_env, fact, num, post_form, raw_tcp, rows, size, duration
+from msv.core.plural import plural
 
 BATTERY_CHARGE = "battery.charge"
 
@@ -85,7 +86,7 @@ class CrowdSec(StatusConnector):
         facts = [fact("Décisions actives", len(items), "warn" if len(items) >= 50 else None)]
         if top:
             facts.append(fact("Scénario n°1", f"{top[0][0].rsplit('/', 1)[-1]} ({top[0][1]})"))
-        return self.out(None, facts, [f"{n} bannissement(s) : {s.rsplit('/', 1)[-1]}" for s, n in top if n >= 20])
+        return self.out(None, facts, [f"{plural(n, 'bannissement')} : {s.rsplit('/', 1)[-1]}" for s, n in top if n >= 20])
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:
@@ -571,7 +572,7 @@ class Portainer(StatusConnector):
         except ConnectorError as e:
             return Result(False, str(e))
         up = sum(1 for e in envs if e["available"])
-        return Result(True, f"Environnements {up}/{len(envs)} en ligne, {sum(e['containers']['total'] for e in envs)} conteneur(s)", v)
+        return Result(True, f"Environnements {up}/{len(envs)} en ligne, {plural(sum(e['containers']['total'] for e in envs), 'conteneur')}", v)
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:

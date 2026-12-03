@@ -14,6 +14,7 @@ import urllib.parse
 import urllib.request
 
 from connectors.base import Connector, ConnectorError, Result
+from msv.core.plural import plural
 
 MAX_FACTS = 8
 MAX_PROBLEMS = 12
@@ -111,7 +112,7 @@ class StatusConnector(Connector):
             return Result(False, str(e))
         facts = " · ".join(f"{f['label']} {f['value']}" for f in d["facts"][:3])
         n = len(d["problems"])
-        return Result(True, (facts or "lecture OK") + (f" · {n} point(s) à regarder" if n else ""), d.get("version"))
+        return Result(True, (facts or "lecture OK") + (f" · {plural(n, 'point')} à regarder" if n else ""), d.get("version"))
 
     @staticmethod
     def out(version, facts: list[dict], problems: list[str]) -> dict:

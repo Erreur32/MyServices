@@ -218,7 +218,7 @@ class Reseau(unittest.TestCase):
         self.assertEqual((fb["dhcp"]["dns"], fb["firmware_update"]["server"]["latest"]), (["10.0.0.254"], "4.9.16"))
         facts = {f["label"]: f["value"] for f in freebox_status({"name": "lan", "ok": True, **data})["facts"]}
         self.assertEqual((facts["Stockage"], facts["Fibre"], facts["Wi-Fi"], facts["Machines virtuelles"]),
-                         ("55 % (NVME 32)", "-15.7 dBm reçus", "2 borne(s), 3 appareil(s)", "1 en marche sur 2"))
+                         ("55 % (NVME 32)", "-15.7 dBm reçus", "2 bornes, 3 appareils", "1 en marche sur 2"))
 
     def test_freebox_in_the_internet_box_shape(self):
         fb = {"connection": {"state": "up", "media": "ftth", "rate_down": 1_250_000, "rate_up": 125_000, "bandwidth_down": 8e9, "bandwidth_up": 7e8},

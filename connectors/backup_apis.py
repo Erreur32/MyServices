@@ -24,6 +24,7 @@ from connectors.status_kit import num, rows
 from connectors.ha_mcp import HaMcp
 from connectors.homelab_infra import Synology
 from connectors.proxmox import ProxmoxBackup
+from msv.core.plural import agree, plural
 
 BEARER = "Bearer "
 
@@ -246,7 +247,7 @@ class Veeam(Connector):
 
     def test(self) -> Result:
         jobs, repos, _ = self.fetch()
-        return Result(True, f"connecté : {len(jobs)} job(s), {len(repos)} dépôt(s) lus")
+        return Result(True, f"connecté : {plural(len(jobs), 'job')}, {plural(len(repos), 'dépôt')} lus")
 
 
 class HomeAssistant(Connector):
@@ -346,12 +347,12 @@ class PbsBackups(ProxmoxBackup):
             key = f"{g['store']}/{g['type']}/{g['id']}"
             out["pbs_groups"][key] = {"last_run": g["last"], "count": g["count"]}
             out["crons"].append({"src": "Proxmox Backup " + g["type"],
-                                 "line": f"{g['store']} · {g['id']} : dernier {_fmt(g['last'])}, {g['count']} sauvegarde(s)"})
+                                 "line": f"{g['store']} · {g['id']} : dernier {_fmt(g['last'])}, {plural(g['count'], 'sauvegarde')}"})
         return out
 
     def test(self) -> Result:
         n = len(self.groups())
-        return Result(True, f"connecté : {n} groupe(s) de sauvegarde lus", self.version())
+        return Result(True, f"connecté : {plural(n, 'groupe')} de sauvegarde {agree(n, 'lu')}", self.version())
 
 
 DSM_FAIL = ("fail", "error", "partial", "interrupt", "cancel", "abort", "timeout")   # words of a failed last run (last_bkp_result), checked in lower case
@@ -427,4 +428,4 @@ class SynologyBackups(Synology):
 
     def test(self) -> Result:
         tasks, _ = self.snapshot()
-        return Result(True, f"connecté : {len(tasks)} tâche(s) Hyper Backup lue(s)")
+        return Result(True, f"connecté : {plural(len(tasks), 'tâche')} Hyper Backup {agree(len(tasks), 'lue')}")

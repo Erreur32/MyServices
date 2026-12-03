@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from connectors.base import Connector, ConnectorError, Field, Result
 from connectors.proxmox import _pct, resources as pve_resources
+from msv.core.plural import plural
 
 
 def _totals(guests: list[dict]) -> dict:
@@ -70,7 +71,7 @@ class Unraid(Connector):
             problems.insert(0, f"grappe (array) : {arr.get('state')}")
         uptime = (info.get("os") or {}).get("uptime")
         return {"nodes": [{"name": host, "online": True, "uptime": uptime if isinstance(uptime, int) else None,
-                           "model": f"{len(disks)} disque(s), {len(parities)} parité(s)"}],
+                           "model": f"{plural(len(disks), 'disque')}, {plural(len(parities), 'parité')}"}],
                 "guests": guests, "storage": storage, "totals": _totals(guests), "backups": None, "problems": problems}
 
     def version(self) -> str | None:
@@ -82,7 +83,7 @@ class Unraid(Connector):
             v, d = self.version(), self.collect()
         except ConnectorError as e:
             return Result(False, str(e))
-        return Result(True, f"{d['totals']['vm']} VM · grappe {d['storage'][0]['status']}" + (f" · {len(d['problems'])} point(s) à regarder" if d["problems"] else ""), v)
+        return Result(True, f"{d['totals']['vm']} VM · grappe {d['storage'][0]['status']}" + (f" · {plural(len(d['problems']), 'point')} à regarder" if d["problems"] else ""), v)
 
 
 class ProxmoxDatacenter(Connector):
@@ -145,4 +146,4 @@ class ProxmoxDatacenter(Connector):
         except ConnectorError as e:
             return Result(False, str(e))
         t = d["totals"]
-        return Result(True, f"{len(d['nodes'])} nœud(s), {t['vm']} VM, {t['lxc']} conteneur(s), {t['running']} en marche", v)
+        return Result(True, f"{plural(len(d['nodes']), 'nœud')}, {t['vm']} VM, {plural(t['lxc'], 'conteneur')}, {t['running']} en marche", v)

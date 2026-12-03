@@ -96,7 +96,7 @@ class VeeamAssistant(Base):
     def test_essai_sans_rien_enregistrer(self):
         r = ba.veeam_test(self.acct())
         self.assertTrue(r["ok"], r)
-        self.assertIn("3 job(s), 2 dépôt(s)", r["message"])
+        self.assertIn("3 jobs, 2 dépôts", r["message"])
         self.assertEqual(self.config.read_text(encoding="utf-8"), "{}")  # ni config.json ni backups-meta.json touchés
         self.assertFalse(self.meta.exists())
         self.assertEqual({m for m, _ in FakeServer.seen}, {"POST", "GET"})

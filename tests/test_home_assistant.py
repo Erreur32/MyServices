@@ -113,8 +113,8 @@ class HomeAssistantTests(unittest.TestCase):
         self.assertEqual(r.version, "2026.10.1")
         self.assertIn("Maison", r.message)
         self.assertIn("6 entités", r.message)
-        self.assertIn("Home Assistant : 1 mise(s) à jour", r.message)
-        self.assertIn("3 autre(s)", r.message)
+        self.assertIn("Home Assistant : 1 mise à jour", r.message)
+        self.assertIn("3 autres", r.message)
 
     def test_jeton_refuse(self):
         r = self.conn(token="mauvais").test()

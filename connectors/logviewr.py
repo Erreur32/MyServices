@@ -15,6 +15,7 @@ import urllib.error
 import urllib.request
 
 from connectors.base import Connector, ConnectorError, Field, Result
+from msv.core.plural import plural
 
 PROTOCOL = "2025-06-18"
 BIG_LOGS_MIN, BIG_LOGS_TOP = 10 * 1048576, 8   # biggest log files: over 10 MB, the first 8
@@ -300,7 +301,7 @@ class LogviewR(Connector):
             data = self.collect()
         except ConnectorError as e:
             return Result(False, str(e))
-        return Result(True, f"{len(data['jails'])} jail(s), {data['bans_24h']} bannissement(s) en 24 h", v)
+        return Result(True, f"{plural(len(data['jails']), 'jail')}, {plural(data['bans_24h'], 'bannissement')} en 24 h", v)
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:
