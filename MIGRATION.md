@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.38.6 → 0.38.7
+
+**Nothing to do.** No setting, volume, agent or database change. Security update of a Python dependency (opentelemetry-api) inside the image only.
+
 ## 0.38.5 → 0.38.6
 
 **Nothing to do.** No setting, volume, agent or database change. New: MyServices can be installed as a web app from Chrome or Edge (install icon in the address bar, or menu › Install MyServices). The browser only offers it on HTTPS or `localhost`, not on a plain `http://IP:port` address. Nothing changes if you do not use it.

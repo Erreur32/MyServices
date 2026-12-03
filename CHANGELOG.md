@@ -11,6 +11,13 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.38.7 (2026-12-03)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Security
+- **opentelemetry-api 1.45.3.** The OpenTelemetry API pulled in by FastAPI moves from 1.45.1 to 1.45.3, which fixes a denial of service through quadratic-time `traceparent` header parsing (GHSA-mf5v-w3w3-f6cg, Dependabot alert #11).
+
 ## v0.38.6 (2026-11-17)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
