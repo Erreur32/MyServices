@@ -11,9 +11,14 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.39.1 (2026-12-03)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Changed
 - **Programs installed by hand: latest releases within minutes.** A pass started by an agent report now asks GitHub for the repositories never read (at most 15 at once), so a fresh install or a new program shows its latest release without waiting for the next full health pass. Releases already known are still refreshed by the full pass only.
 - **`MYSERVICES_GITHUB_TOKEN`** is now in `deploy/compose.example.yaml` (commented) and `deploy/env.example`, with how to create it.
+- **Real singular and plural everywhere.** About 300 texts of the page and of the server (« 1 service en panne », « 3 services en panne ») no longer write « service(s) »; English follows its own rule (« 0 files », « 1 file »). The server's English table follows both forms.
 - **A silent agent no longer makes its services « gone ».** While a machine's agent sends nothing (a PC switched off, a window closed), its services keep their last known state instead of being announced gone, then new again when it comes back. One event replaces them: « Agent silencieux », then « Agent revenu » (added to the « Machines offline » preset for rules added from now on).
 - **Home › NPM: « service down » apart from the NPM failures.** An NPM host in red because the application behind it is down (unreachable, or 502 / 503 / 504) is counted as « service down », a warning, no longer as an NPM failure: NPM itself works. The service stays red in the services list. The cell only shows when there is one.
 - **Windows instead of frames at the bottom of the page.** A service's settings, a notification, an alert channel or rule, and installing an agent or a new token now open in a window over the page. A window that holds a form closes only by its own Save or Cancel (never by Escape or a click beside it), so nothing typed is lost by accident; Cancel with unsaved service settings asks first. Services › Installed by hand: the row sheet opens in a window, and « Add a tool » is a button in the page head. Small editors that open right under what was clicked (backup copies, « follow this machine ») stay in place.
