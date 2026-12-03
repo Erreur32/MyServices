@@ -40,6 +40,9 @@ services:
       # MYSERVICES_COLLECT_AT: "10,40 *"
       # Automatic network search, every N hours (default 6, 0 = off)
       # MYSERVICES_NETSCAN_EVERY: "6"
+      # GitHub token for the latest releases of the programs installed by hand (Services -> Installed by hand); no permission needed.
+      # Put the token itself in the .env file (MYSERVICES_GITHUB_TOKEN=...), never here. Without it: anonymous requests, fewer of them.
+      # MYSERVICES_GITHUB_TOKEN: "${MYSERVICES_GITHUB_TOKEN:-}"
     volumes:
       - ./config:/config   # config.json, services-meta.json, secret.key, ssh/ (the app's key, aliases, known_hosts)
       - ./data:/data       # produced page, caches, state, myservices.db (accounts, history, alerts)
