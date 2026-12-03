@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import type { Health, ServiceStatus, ToolItem } from "../types";
+import { addLine, newer, serviceUpdate, shownState, toolRows, unreadMachines, updatesCount, withPref } from "./installedTools";
+
+const item = (o: Partial<ToolItem>): ToolItem => ({
+  key: "croc", label: "croc", path: "/usr/local/bin/croc", src: "c", kind: "outil", repo: "schollz/croc", update: "", note: "",
+  unit: null, unit_state: null, version: "10.4.3", raw: "", read: "1", latest: "11.6.8", state: "maj", ...o,
+});
+const health = (...hosts: object[]) => ({ hosts }) as unknown as Health;
+const NONE = { ignored: {}, muted: [], hidden: [] };
+const H = health(
+  { id: "j", name: "Jarvis · 10.0.0.1", reachable: true, tools: { available: true, items: [
+    item({}), item({ key: "hawser", label: "Hawser", path: "/usr/local/bin/hawser", kind: "continu", unit: "hawser", unit_state: "failed", state: "ok", latest: "0.2.54", version: "0.2.54" })] } },
+  { id: "t", name: "Tower · 10.0.0.2", reachable: true, tools: { available: false, items: [] } },
+  { id: "m", name: "Myoueb · 10.0.0.3", reachable: false, tools: { available: true, items: [item({})] } },
+  { id: "x", name: "Other · 10.0.0.4", reachable: true },
+);
+
+describe("installed tools", () => {
+  it("one row per program of a machine read, its state once the choices apply", () => {
+    const rows = toolRows(H, NONE);
+    expect(rows.map((r) => [r.id, r.machine, r.shown, r.down])).toEqual([["j|/usr/local/bin/croc", "Jarvis", "maj", false], ["j|/usr/local/bin/hawser", "Jarvis", "ok", true]]);
+    expect(updatesCount(rows)).toBe(1);
+    expect(unreadMachines(H)).toEqual(["Tower"]);   // its agent does not read them yet
+    expect(toolRows(null, NONE)).toEqual([]);
+  });
+  it("a version ignored is ok until a newer one, a hidden row is not counted", () => {
+    expect(shownState(item({}), "11.6.8")).toBe("ok");
+    expect(shownState(item({ latest: "11.7.0" }), "11.6.8")).toBe("maj");
+    const rows = toolRows(H, { ...NONE, ignored: { "j|/usr/local/bin/croc": "11.6.8" } });
+    expect([rows[0].shown, rows[0].ignored]).toEqual(["ok", true]);
+    expect(updatesCount(toolRows(H, { ...NONE, hidden: ["j|/usr/local/bin/croc"] }))).toBe(0);
+    expect(toolRows(H, { ...NONE, muted: ["hawser"] })[1].muted).toBe(true);
+  });
+  it("the choices change one at a time", () => {
+    const p = withPref(withPref(NONE, "muted", "croc", true), "ignored", "a|b", true, "1.0");
+    expect(p).toEqual({ ignored: { "a|b": "1.0" }, muted: ["croc"], hidden: [] });
+    expect(withPref(withPref(p, "muted", "croc", false), "ignored", "a|b", false)).toEqual(NONE);
+  });
+  it("the line to add on the machine", () => {
+    expect(addLine({ name: "websocat", path: "/usr/local/bin/websocat", repo: "vi/websocat", arg: "--version", unit: "" }))
+      .toBe("echo 'websocat /usr/local/bin/websocat repo=vi/websocat' | sudo tee -a /etc/myservices-agent/tools");
+    expect(addLine({ name: "my tool", path: "/opt/x/y", repo: "", arg: "version", unit: "x.service" }))
+      .toBe("echo 'mytool /opt/x/y arg=version unit=x.service' | sudo tee -a /etc/myservices-agent/tools");
+  });
+  it("a service its connector reads, with a newer stable release", () => {
+    expect([newer("v0.41.0", "0.40.19"), newer("0.40.19", "0.40.19"), newer("1.14", "1.14.0"), newer("2.0", "abc"), newer(null, "1")]).toEqual([true, false, false, false, false]);
+    const h = { hosts: [], tools_latest: { "ollama/ollama": { version: "0.41.0", url: "u" } } } as unknown as Health;
+    const card = (connector: string, version: string | null) => ({ connector, version }) as ServiceStatus;
+    expect(serviceUpdate([card("adguard", "1.0"), card("ollama", "0.40.19")], h)).toEqual({ version: "0.40.19", latest: "0.41.0", url: "u" });
+    expect(serviceUpdate([card("ollama", "0.41.0")], h)).toBeNull();
+    expect(serviceUpdate([card("hermes", "0.1")], h)).toBeNull();   // its latest release not read yet
+    expect(serviceUpdate([card("ollama", null)], null)).toBeNull();
+  });
+});

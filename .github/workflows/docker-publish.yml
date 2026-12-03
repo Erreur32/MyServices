@@ -158,3 +158,25 @@ jobs:
           DOCKER_METADATA_OUTPUT_JSON: ${{ steps.meta.outputs.json }}
       - name: Vérification
         run: docker buildx imagetools inspect ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:${{ steps.meta.outputs.version }}
+
+  # Release GitHub « Latest » : créée seulement quand l'image du tag est publiée et vérifiée (job merge vert).
+  # La vérification de mise à jour de MyServices lit releases/latest : une release créée avant l'image ferait annoncer
+  # une version que `docker compose pull` ne voit pas encore. Notes = RELEASE-NOTES.md du tag.
+  release:
+    needs: merge
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Release GitHub
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "La release $TAG existe déjà : rien à faire."
+          else
+            gh release create "$TAG" --title "MyServices ${TAG#v}" --notes-file RELEASE-NOTES.md --latest
+          fi

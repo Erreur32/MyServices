@@ -5,6 +5,16 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.38.7 → 0.39.0
+
+**Nothing to do.** No setting, volume or database change. The Linux agent moves to v12: with automatic update on, it updates itself at its next report; otherwise click « Mettre à jour » on its row in Machines › Agents. No new key needed. Until then, Services › Installed by hand names the machines whose agent does not read the programs yet. Machines read over SSH need nothing.
+
+Optional:
+- `MYSERVICES_GITHUB_TOKEN`: a GitHub token (no scope needed) for the latest releases of the programs installed by hand. Without it, anonymous requests, few and cached.
+- `/etc/myservices-agent/tools` on a machine: one line per program outside the catalog (Services › Installed by hand › Add a tool outside the catalog writes the line to paste).
+
+Behaviour that changes by itself: two new alert kinds, « program stopped » (in the « Machines offline » preset for rules added from now on; a rule you already have keeps its kinds: add it by hand in Notifications › Alert rules if you want it) and « program to update » (history only unless a rule asks for it). The GitHub release of a tag is now created by the image workflow, once the image is published.
+
 ## 0.38.6 → 0.38.7
 
 **Nothing to do.** No setting, volume, agent or database change. Security update of a Python dependency (opentelemetry-api) inside the image only.

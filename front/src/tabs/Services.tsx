@@ -31,6 +31,8 @@ import { ManualActions, ManualService, type ManualInitial } from "../components/
 import { StatTile } from "../components/StatTile";
 import { input, primary, quiet } from "../lib/forms";
 import { LeaveAsk, PageExit } from "../components/BackButton";
+import { ServicesInstalled } from "./ServicesInstalled";
+import { serviceUpdate, type ServiceUpdate } from "../lib/installedTools";
 import { figures, mergePorts, toWatch } from "../lib/servicesState";
 import { groupPorts, groupServices, groupsTitle, hostDomains, sections, toCheck, type GroupTone, type ServiceGroup } from "../lib/serviceGroups";
 import { HeadTags } from "../components/HeadTags";
@@ -172,7 +174,7 @@ function HideToggle({ r, hidden, watched }: Readonly<{ r: Host; hidden: boolean;
   return <button type="button" className={`${ROW_BUTTON} !border-ok/50 !text-ok`} title={tip} aria-label={tx("Masquer des alertes")} onClick={toggle}><Eye size={16} aria-hidden /></button>;   // open eye in green: followed, crossed eye in orange: hidden, the state at a glance
 }
 
-const SERVICE_VIEWS = ["watch", "all", "fresh", "item", "edit", "manual", "new"] as const;
+const SERVICE_VIEWS = ["watch", "all", "fresh", "item", "edit", "manual", "new", "installed"] as const;
 /** #services/all/<key>: that service's card opened on that place; #services/manual/<key>: the settings of a declared one. #services/item and #services/edit were pages of their own: they lead to the card */
 const servicePage = (view: string, r: Host) => `services/${view}/${encodeURIComponent(keyOfRow(r))}`;
 const openService = (r: Host) => { location.hash = servicePage("all", r); };
@@ -332,7 +334,7 @@ function PageSection({ title, children }: Readonly<{ title: string; children: Re
 }
 
 /** One service: the top opens its own page, the link under its name opens the service itself */
-function ServiceCard({ g }: Readonly<{ g: ServiceGroup }>) {
+function ServiceCard({ g, upd }: Readonly<{ g: ServiceGroup; upd: ServiceUpdate | null }>) {
   const lead = leadOf(g);
   const url = lead ? openUrl(lead) : g.cards[0]?.url;
   const text = g.domains[0] ?? addressOf(g, lead);
@@ -355,6 +357,7 @@ function ServiceCard({ g }: Readonly<{ g: ServiceGroup }>) {
       </button>
       <div className={`flex min-w-0 flex-wrap items-center gap-x-2 px-3 pl-[3.875rem] pt-0.5 text-xs ${ports.length > 1 ? "" : "pb-2.5"}`}>
         {url ? <a href={url} target="_blank" rel="noopener" className="inline-flex min-w-0 items-center gap-1 font-semibold text-link hover:underline">{label}<ExternalLink size={12} className="shrink-0" aria-hidden /></a> : <span className="inline-flex min-w-0 items-center gap-1 text-muted">{label}</span>}
+        {upd && <Badge tone="warn" outline title={tx("Version {0}, dernière stable {1}", upd.version, upd.latest)}>{tx("MAJ disponible")}</Badge>}
         {more && <span className="ml-auto shrink-0 text-muted">{more}</span>}
       </div>
       {ports.length > 1 && <p className="truncate px-3 pb-2.5 pl-[3.875rem] font-mono text-xs text-muted" title={tx("Ports : {0}", ports.join(", "))}>{ports.map((p) => `:${p}`).join(" ")}</p>}
@@ -401,7 +404,12 @@ function pointedService(route: string, groups: ServiceGroup[]): [string, Service
   return [key, groups.find((g) => g.key === key || g.hosts.some((r) => keyOfRow(r) === key))];
 }
 
-export function Services({ snap, initial, route }: Readonly<{ snap: Snapshot; initial?: Selected; route: string }>) {
+/** Services › Installed by hand is a page of its own: sent there before the list and its filters */
+export function Services(props: Readonly<{ snap: Snapshot; initial?: Selected; route: string }>) {
+  return props.route.startsWith("#services/installed") ? <ServicesInstalled snap={props.snap} /> : <ServiceList {...props} />;
+}
+
+function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initial?: Selected; route: string }>) {
   const hiddenMap = useServicesHidden();
   const machines = useMemo(() => new Map(snap.data.machine_list.map((m) => [m.ip, m.name])), [snap.data.machine_list]);
   const groups = useMemo(() => groupServices(snap.data.hosts, snap.data.services_status ?? [], (r) => isHidden(r, hiddenMap)), [snap.data.hosts, snap.data.services_status, hiddenMap]);
@@ -438,7 +446,7 @@ export function Services({ snap, initial, route }: Readonly<{ snap: Snapshot; in
   const sort = useSort(f.shown, keyOf, "status");
   const shownReal = sort.sorted.filter((g) => !g.tech), shownTech = sort.sorted.filter((g) => g.tech);
   const [focusKey, focused] = pointedService(route, groups);
-  const card = (g: ServiceGroup) => <ServiceCard key={g.key} g={g} />;
+  const card = (g: ServiceGroup) => <ServiceCard key={g.key} g={g} upd={serviceUpdate(g.cards, snap.health)} />;
   const viewButton = (on: boolean, label: string, Icon: typeof Layers, pick: boolean) => (
     <ChipButton on={on} mark={<Icon size={14} aria-hidden />} label={label} onClick={() => setByMachine(pick)} />
   );

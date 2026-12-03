@@ -463,6 +463,7 @@ export interface HealthHost {
   checks?: Record<string, string>;   // the controls not « ok » (disk, systemd, docker, kernel, load, ssh_auth, smart, temp, res, pm2, raid, zfs, mounts, ntp, timers, auto_upd -> warn | crit), from health.py host_checks
   web?: WebTraffic;   // web traffic of its Nginx Proxy Manager logs (agent or SSH)
   system?: HostSystem;   // services and storage of a Linux machine (SSH or Linux agent); a part not on the machine has available false
+  tools?: { available: boolean; items: ToolItem[] };   // programs installed by hand (health.py, msv/collect/installed.py); available false: its agent does not read them yet
   res?: { available: boolean; cpu_pct?: number; iowait_pct?: number; mem_pct?: number; mem_total_mb?: number; mem_used_mb?: number; swap_total_mb?: number; swap_used_mb?: number };  // CPU et mémoire
   gpu?: { available: boolean; gpus: { name: string; util: number | null; temp: number | null; mem_used: number | null; mem_total: number | null; power: number | null }[] };   // nvidia-smi / rocm-smi (SSH or Linux agent)
   temp?: { available: boolean; celsius?: number; source?: string; virt?: string; sensors?: { name: string; celsius: number }[];
@@ -503,10 +504,20 @@ export interface HostSystem {
 /** Poste « souvent éteint » qui ne répond pas : fiche grisée, sans alerte (last_seen : dernier relevé de son agent, en secondes) */
 export interface AsleepHost { id: string; name: string; ip: string; os?: string; last_seen: number | null; ping?: boolean }
 
+/** A program installed by hand on a machine (curl | bash, a downloaded binary), read by its agent or over SSH, with the latest stable release of its
+ *  repository. read: 1 (its version was asked), owner (not run: another account can change it), absent (listed on the machine, not there).
+ *  unit_state: active, failed, stopped (enabled but not running), disabled (off on purpose), absent (no such unit) */
+export interface ToolItem {
+  key: string; label: string; path: string; src: "c" | "l"; kind: "outil" | "continu"; repo: string; update: string; note: string;
+  unit: string | null; unit_state: "active" | "failed" | "stopped" | "disabled" | "absent" | null; version: string | null; raw: string; read: string;
+  latest?: string | null; latest_url?: string | null; state?: "ok" | "maj" | "err" | "absent" | "owner" | "unknown";
+}
+
 export interface Health {
   timestamp: string;
   hosts: HealthHost[];
   asleep?: AsleepHost[];
+  tools_latest?: Record<string, { version: string | null; url: string | null }>;   // latest stable release per GitHub repository (installed.py)
 }
 
 export interface BackupLocation {

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from msv.machines import agents  # noqa: E402
-from msv.collect import health  # noqa: E402
+from msv.collect import health, installed  # noqa: E402
 
 HOST = {"id": "box", "name": "Box", "mode": "ssh", "target": "box", "vm": False}
 DF = ("/dev/sda1 100000 91000 9000 91% /\n/dev/sdb1 500000 100000 400000 20% /data\ntmpfs 800 0 800 0% /run\n---\n"
@@ -40,6 +40,8 @@ OUTPUTS = {
     health.WEBLOG_CMD: (0, '{"at":1792678313,"sites":{"a.example.test":{"h":[[1792674000,12,0]],"ips":3,"dip":0,"dreq":0,"bots":1,"m10":[2,0]}},"ips":3,"top":[]}\n'),
     health.SYSTEM_CMD: (0, "@@now 1792678313\n@@pm2\nD 1158684 PM2 v5.4.3: God Daemon (/root/.pm2)\nE pm2-root.service enabled\n"
                            "U pm2-root.service active\n@@md\n@@zfs\n@@mnt\n@@ntp\nC none\nNTP=yes\nNTPSynchronized=yes\n@@tim\n@@uu\n@@snap\n@@who\n@@dkr\n"),
+    installed.TOOLS_CMD: (0, "T\tc\tcroc\t/usr/local/bin/croc\t1\tcroc version v10.4.3 \t-\t\t\n"
+                             "T\tc\thawser\t/usr/local/bin/hawser\t1\thawser version 0.2.29 \thawser\tLoadState=loaded ActiveState=active UnitFileState=enabled \t\n"),
     health.smart_cmd("sda"): (0, "SMART overall-health self-assessment test result: PASSED\n"),
     health.smart_cmd("nvme0"): (0, "SMART overall-health self-assessment test result: PASSED\n"),
 }
@@ -69,6 +71,7 @@ class LinuxAgent(unittest.TestCase):
         self.assertTrue(direct["smart"]["accessible"])
         self.assertEqual(direct["gpu"]["gpus"][0]["name"], "NVIDIA T400")   # same reading over SSH and through the agent
         self.assertTrue(direct["system"]["pm2"]["units"][0]["active"])
+        self.assertEqual([(t["key"], t["version"], t["unit_state"]) for t in direct["tools"]["items"]], [("croc", "10.4.3", None), ("hawser", "0.2.29", "active")])
         self.assertTrue(all(len(c) <= agents.MAX_LINUX_CMD for c in health.LINUX_AGENT_COMMANDS))   # a report the server accepts
 
     def test_commande_non_relevee_echoue_comme_un_outil_absent(self):

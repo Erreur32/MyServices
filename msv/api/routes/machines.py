@@ -288,6 +288,34 @@ def network_diagnostics_accept(body: DiagAccept, request: Request):
     return {"ok": True}
 
 
+class ToolPref(BaseModel):
+    kind: str     # ignored (a version of a row), muted (a tool's notifications), hidden (a row)
+    key: str      # « machine id|path » for a row, the tool's key for muted
+    on: bool = True
+    value: str = ""   # the version ignored
+    label: str = ""   # for the audit log
+
+
+@router.get(API + "/tools/prefs", tags=["machines"], summary="Logiciels installés à la main : versions ignorées, notifications coupées, lignes masquées")
+def tools_prefs():
+    from msv.collect import installed
+    return installed.read_prefs(installed.prefs_file(Path(core.CFG["state_dir"])))
+
+
+@router.post(API + "/tools/prefs", tags=["machines"], summary="Logiciels installés à la main : ignorer une version, couper les notifications, masquer une ligne (admin)")
+def tools_pref_set(body: ToolPref, request: Request):
+    from msv.collect import installed
+    if denied := admin_only(request):
+        return denied
+    try:
+        prefs = installed.set_pref(installed.prefs_file(Path(core.CFG["state_dir"])), body.kind, body.key, body.on, body.value)
+    except ValueError as e:
+        return deny(400, str(e))
+    what = {"ignored": "version ignorée", "muted": "notifications coupées", "hidden": "ligne masquée"}.get(body.kind, body.kind)
+    store().audit(f"logiciels : {what}" if body.on else f"logiciels : {what} (annulé)", request.state.user["username"], ip_of(request), (body.label or body.key)[:200])
+    return prefs
+
+
 def _services_hidden_file() -> Path:
     return Path(core.CFG["state_dir"]) / "services-watch-hidden.json"
 

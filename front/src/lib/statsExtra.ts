@@ -2,6 +2,7 @@
 // connectors and agents, the virtual machines, and what needs an update.
 import type { Snapshot } from "../api";
 import { advice, cloudflareZones } from "./cloudflare";
+import { toolPrefsNow, toolRows, updatesCount } from "./installedTools";
 
 /** UniFi equipment as MynetworK relays it: "1" is connected */
 export function networkCounts(snap: Snapshot): { devices: number; online: number } {
@@ -28,10 +29,11 @@ export function virtualCounts(snap: Snapshot): { guests: number; running: number
 }
 
 /** Machines with packages to update, machines asking for a restart, containers with a newer image (Dockhand and Dozzle can report the same one: once) */
-export function upkeepCounts(snap: Snapshot): { updates: number; reboot: number; containers: number } {
+export function upkeepCounts(snap: Snapshot): { updates: number; reboot: number; containers: number; tools: number } {
   const hosts = snap.health?.hosts ?? [];
   const seen = (snap.data.containers ?? []).flatMap((c) => c.environments ?? []).flatMap((e) => e.updates.map((u) => `${e.name}/${u.container ?? u.image}`));
-  return { updates: hosts.filter((h) => (h.apt?.upgradable ?? 0) > 0).length, reboot: hosts.filter((h) => h.reboot_required).length, containers: new Set(seen).size };
+  return { updates: hosts.filter((h) => (h.apt?.upgradable ?? 0) > 0).length, reboot: hosts.filter((h) => h.reboot_required).length, containers: new Set(seen).size,
+    tools: updatesCount(toolRows(snap.health, toolPrefsNow())) };   // programs installed by hand with a newer stable release
 }
 
 /** The Cloudflare domains: those that serve, those with something to improve (each counted once), threats and visitors over the period read */

@@ -39,6 +39,9 @@ describe("counters of the home page", () => {
   it("updates and restarts", () => {
     const env = (name: string, ...containers: string[]) => ({ name, containers: {}, updates: containers.map((container) => ({ container })) });
     const s = snap({ containers: [{ environments: [env("a", "x", "y"), env("b", "x")] }, { environments: [env("a", "x")] }] }, { hosts: [{ apt: { upgradable: 3 } }, { apt: { upgradable: 0 }, reboot_required: true }, {}] });
-    expect(upkeepCounts(s)).toEqual({ updates: 1, reboot: 1, containers: 3 });
+    expect(upkeepCounts(s)).toEqual({ updates: 1, reboot: 1, containers: 3, tools: 0 });
+    const tool = { key: "croc", label: "croc", path: "/usr/local/bin/croc", version: "10.4.3", latest: "11.6.8", state: "maj" };
+    const t = snap({}, { hosts: [{ id: "j", name: "J · 10.0.0.1", reachable: true, tools: { available: true, items: [tool, { ...tool, path: "/opt/croc", state: "ok" }] } }] });
+    expect(upkeepCounts(t).tools).toBe(1);   // programs installed by hand with a newer release
   });
 });
