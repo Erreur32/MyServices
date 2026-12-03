@@ -124,8 +124,11 @@ class Latest(unittest.TestCase):
     def test_enrich_et_etats(self):
         hosts = [{"id": "h1", "tools": installed.parse(0, OUT)}]
         (self.dir / "tools-latest.json").write_text(json.dumps({
-            "schollz/croc": {"version": "11.6.8", "url": "u", "at": 9e12}, "yorukot/superfile": {"version": "1.5.0", "at": 9e12}}))
-        installed.enrich(hosts, self.dir, fetch=False)
+            "schollz/croc": {"version": "11.6.8", "url": "u", "at": 9e12}, "yorukot/superfile": {"version": "1.5.0", "at": 9e12},
+            "ollama/ollama": {"version": "0.40.19", "url": "o", "at": 9e12}}))
+        latest = installed.enrich(hosts, self.dir, fetch=False, connectors={"ollama", "adguard"})
+        self.assertEqual(latest["ollama/ollama"], {"version": "0.40.19", "url": "o"})   # a connector in use: its latest release for the page
+        self.assertIn("schollz/croc", latest)
         st = {i["key"]: i["state"] for i in hosts[0]["tools"]["items"]}
         self.assertEqual(st["croc"], "maj")
         self.assertEqual(st["superfile"], "ok")
@@ -153,7 +156,6 @@ class Prefs(unittest.TestCase):
             installed.set_pref(path, "ignored", "k", True)   # a version is needed
         with self.assertRaises(ValueError):
             installed.set_pref(path, "other", "k", True)
-
 
 
 class Events(unittest.TestCase):

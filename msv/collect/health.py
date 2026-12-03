@@ -2337,13 +2337,15 @@ def main() -> int:
         if h.get("reachable") and "disks" in h:
             h["checks"] = {k: v for k, v in host_checks(h).items() if v in ("warn", "crit")}
     check_since = track_checks(hosts, prev_state.get("since", {}), now)
+    tools_latest: dict = {}
     try:   # latest release of the programs installed by hand: GitHub asked during a full pass only, a pass of one machine reads the cache
-        installed.enrich(hosts, STATE_DIR, fetch=not only and not dry)
+        kinds = {str(c.get("type")) for c in CFG.get("connectors") or [] if isinstance(c, dict)}
+        tools_latest = installed.enrich(hosts, STATE_DIR, fetch=not only and not dry, connectors=kinds)
     except (OSError, ValueError) as e:
         print(f"⚠ logiciels installés à la main : {e}", file=sys.stderr)
     overall = worst(*(h["level"] for h in hosts))
     connectors = [{"type": st.type, "name": st.name, "ok": st.ok, "message": st.message} for st in besz_status] or previous_connectors   # a pass of one machine reads no Beszel: it keeps the last states
-    stats = {"timestamp": ts, "hosts": hosts, "asleep": asleep, "overall_level": overall, "connectors": connectors}
+    stats = {"timestamp": ts, "hosts": hosts, "asleep": asleep, "overall_level": overall, "connectors": connectors, "tools_latest": tools_latest}
     print(f"→ global={overall.upper()}")
 
     if dry:

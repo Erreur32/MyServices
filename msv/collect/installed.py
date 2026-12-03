@@ -84,6 +84,8 @@ CATALOG: tuple[Tool, ...] = (
     Tool("lazygit", "lazygit", "jesseduffield/lazygit"),
     Tool("lazydocker", "lazydocker", "jesseduffield/lazydocker"),
 )
+# Services read by a connector that gives their version: their latest release is read too, so « All services » can say an update is out
+CONNECTOR_REPOS = {"hermes": "NousResearch/hermes-agent", "ollama": "ollama/ollama"}
 BY_BIN = {t.bin: t for t in CATALOG}
 BY_KEY = {t.key: t for t in CATALOG}
 _SAFE = re.compile(r"[A-Za-z0-9._-]+")
@@ -289,15 +291,18 @@ def state_of(item: dict) -> str:
     return "maj" if newer(item["latest"], item["version"]) else "ok"
 
 
-def enrich(hosts: list[dict], state_dir: Path, fetch: bool = True, opener=urllib.request.urlopen) -> None:
-    """Adds the latest release and the state to every program of every machine (in place)."""
+def enrich(hosts: list[dict], state_dir: Path, fetch: bool = True, opener=urllib.request.urlopen, connectors: set[str] | None = None) -> dict:
+    """Adds the latest release and the state to every program of every machine (in place). Returns {repo: {version, url}} of those programs
+    and of the connectors of CONNECTOR_REPOS in use (`connectors`: their types), for the page."""
     repos = {i["repo"] for h in hosts for i in (h.get("tools") or {}).get("items") or [] if i.get("repo")}
+    repos |= {CONNECTOR_REPOS[c] for c in connectors or () if c in CONNECTOR_REPOS}
     latest = latest_releases(repos, state_dir, fetch=fetch, opener=opener) if repos else {}
     for h in hosts:
         for i in (h.get("tools") or {}).get("items") or []:
             rel = latest.get(i.get("repo") or "") or {}
             i["latest"], i["latest_url"] = rel.get("version"), rel.get("url")
             i["state"] = state_of(i)
+    return {r: {"version": v.get("version"), "url": v.get("url")} for r, v in latest.items()}
 
 
 # ───────────── Readings over SSH: one every SSH_TTL per machine ─────────────
