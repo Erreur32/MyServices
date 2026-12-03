@@ -2,7 +2,8 @@
 // Machines → Agents (tous les agents avec leurs gestes, agents révoqués). Un agent = un jeton lié à la machine, montré une seule fois avec la commande à coller.
 // Gérés seulement depuis une session admin.
 import { AgentTodo } from "../components/AgentGaps";
-import { ArrowUpCircle, Check, KeyRound, MonitorUp, Plus, Trash2 } from "lucide-react";
+import { ArrowUpCircle, Check, Download, KeyRound, MonitorUp, Plus, Trash2 } from "lucide-react";
+import { Overlay } from "../components/Overlay";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { read, send } from "../api";
 import { NoteLine } from "../components/form";
@@ -164,9 +165,12 @@ function AgentActions({ a, kind, onChanged, onInstall }: Readonly<{ a: AgentInfo
 export function AgentBlock({ ip, name, kind, agent, create, onChanged }: Readonly<{ ip: string; name: string; kind: AgentKind; agent?: AgentInfo; create?: boolean; onChanged: () => void }>) {
   const [install, setInstall] = useState<InstallTarget | null>(create && !agent ? { ip, name, kind, auto: true } : null), [note, setNote] = useState<Note>(null);
   const [pointed, setPointed] = useState(() => location.hash === `#machines/${ip}/agent`), box = useRef<HTMLDivElement>(null);   // a link to this machine's agent: its frame opens, nothing is created before a choice
-  useEffect(() => { if (pointed) box.current?.scrollIntoView({ block: "center" }); }, [pointed]);
+  useEffect(() => { if (pointed && create) box.current?.scrollIntoView({ block: "center" }); }, [pointed, create]);
   const frame = install ?? (pointed && !agent ? { ip, name, kind, choose: true } : null);
-  if (frame) return <div ref={box}><AgentInstall key={frame.auto ? "renew" : "new"} target={frame} onChanged={onChanged} onClose={() => { setInstall(null); setPointed(false); }} /></div>;
+  if (frame) {   // the add-machine wizard keeps it in its flow; anywhere else it is a form window (the token shows once: no click beside may lose it)
+    const body = <AgentInstall key={frame.auto ? "renew" : "new"} target={frame} onChanged={onChanged} onClose={() => { setInstall(null); setPointed(false); }} />;
+    return create ? <div ref={box}>{body}</div> : <Overlay medium form title={<><Download size={18} aria-hidden />{tx("Agent de {0}", name)}</>} onClose={() => { setInstall(null); setPointed(false); }}>{body}</Overlay>;
+  }
   if (!agent) {
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line/60 bg-bg2/70 p-3 text-sm">
