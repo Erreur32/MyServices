@@ -111,6 +111,14 @@ class Latest(unittest.TestCase):
         self.assertEqual(fake.asked, [("schollz/croc", '"schollz/croc"')])   # asked with its ETag
         self.assertEqual(got["schollz/croc"]["version"], "11.6.8")   # 304: kept
 
+    def test_passage_d_une_machine_seulement_les_depots_nouveaux(self):
+        fake = Fake({"a/a": (200, {"tag_name": "v1.0"}), "b/b": (200, {"tag_name": "2.0"})})
+        installed.latest_releases({"a/a"}, self.dir, now=1.0, opener=fake)
+        fake.asked.clear()
+        got = installed.latest_releases({"a/a", "b/b"}, self.dir, fetch="new", now=1.0 + installed.LATEST_TTL + 1, opener=fake)
+        self.assertEqual(fake.asked, [("b/b", None)])   # a/a is stale but known: left to the full pass
+        self.assertEqual((got["a/a"]["version"], got["b/b"]["version"]), ("1.0", "2.0"))
+
     def test_quota_atteint_et_github_injoignable(self):
         fake = Fake({"a/a": (403, None), "b/b": (200, {"tag_name": "1.0"})})
         self.assertEqual(installed.latest_releases({"a/a", "b/b"}, self.dir, now=1.0, opener=fake), {})

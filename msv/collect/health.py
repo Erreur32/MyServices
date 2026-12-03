@@ -2344,9 +2344,11 @@ def main() -> int:
             h["checks"] = {k: v for k, v in host_checks(h).items() if v in ("warn", "crit")}
     check_since = track_checks(hosts, prev_state.get("since", {}), now)
     tools_latest: dict = {}
-    try:   # latest release of the programs installed by hand: GitHub asked during a full pass only, a pass of one machine reads the cache
+    try:   # latest release of the programs installed by hand: a full pass asks GitHub again, a pass of one machine (an agent report) only asks
+        # for the repositories never read, so a new program or a fresh install shows its latest release within minutes, not at the next full pass
         kinds = {str(c.get("type")) for c in CFG.get("connectors") or [] if isinstance(c, dict)}
-        tools_latest = installed.enrich(hosts, STATE_DIR, fetch=not only and not dry, connectors=kinds)
+        fetch = False if dry else ("new" if only else True)
+        tools_latest = installed.enrich(hosts, STATE_DIR, fetch=fetch, connectors=kinds)
     except (OSError, ValueError) as e:
         print(f"⚠ logiciels installés à la main : {e}", file=sys.stderr)
     overall = worst(*(h["level"] for h in hosts))

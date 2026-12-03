@@ -265,14 +265,14 @@ def _keep(cache: dict, repo: str, status: int, rel, etag: str | None, now: float
         cache[repo] = {"missing": True, "at": now}
 
 
-def latest_releases(repos: set[str], state_dir: Path, fetch: bool = True, now: float | None = None, opener=urllib.request.urlopen) -> dict:
+def latest_releases(repos: set[str], state_dir: Path, fetch: bool | str = True, now: float | None = None, opener=urllib.request.urlopen) -> dict:
     """{repo: {version, tag, url, at}} of the repositories, from the cache; the oldest ones past LATEST_TTL are asked again (at most
-    LATEST_PER_PASS a pass, none when fetch is False). GitHub out of reach keeps what was known."""
+    LATEST_PER_PASS a pass, none when fetch is False; only the ones never asked when fetch is "new"). GitHub out of reach keeps what was known."""
     now = now or time.time()
     path = _latest_file(state_dir)
     cache = _read_json(path)
-    stale = sorted((r for r in repos if re.fullmatch(r"[\w.-]+/[\w.-]+", r) and (r not in cache or now - cache[r].get("at", 0) > LATEST_TTL)),
-                   key=lambda r: ((cache.get(r) or {}).get("at", 0), r))
+    due = (lambda r: r not in cache) if fetch == "new" else (lambda r: r not in cache or now - cache[r].get("at", 0) > LATEST_TTL)
+    stale = sorted((r for r in repos if re.fullmatch(r"[\w.-]+/[\w.-]+", r) and due(r)), key=lambda r: ((cache.get(r) or {}).get("at", 0), r))
     changed = False
     for repo in stale[:LATEST_PER_PASS] if fetch else []:
         try:
@@ -301,7 +301,7 @@ def state_of(item: dict) -> str:
     return "maj" if newer(item["latest"], item["version"]) else "ok"
 
 
-def enrich(hosts: list[dict], state_dir: Path, fetch: bool = True, opener=urllib.request.urlopen, connectors: set[str] | None = None) -> dict:
+def enrich(hosts: list[dict], state_dir: Path, fetch: bool | str = True, opener=urllib.request.urlopen, connectors: set[str] | None = None) -> dict:
     """Adds the latest release and the state to every program of every machine (in place). Returns {repo: {version, url}} of those programs
     and of the connectors of CONNECTOR_REPOS in use (`connectors`: their types), for the page."""
     repos = {i["repo"] for h in hosts for i in (h.get("tools") or {}).get("items") or [] if i.get("repo")}
