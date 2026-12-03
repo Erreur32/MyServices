@@ -1630,20 +1630,26 @@ _EMPTY_HOST_EXTRAS = {
 }
 
 
+def _with_tools(run, cmds: list[str], alias: str | None) -> dict:
+    """run_batch, with the programs installed by hand read again every few hours only, like the agent does (their output kept meanwhile)."""
+    tools = installed.ssh_cached(STATE_DIR, alias)
+    if tools is not None:
+        recorded = run_batch(run, [c for c in cmds if c != installed.TOOLS_CMD])
+        recorded[installed.TOOLS_CMD] = tools
+    else:
+        recorded = run_batch(run, cmds)
+        if installed.TOOLS_CMD in recorded:
+            installed.ssh_store(STATE_DIR, alias, *recorded[installed.TOOLS_CMD])
+    return recorded
+
+
 def read_linux(run, host: dict) -> dict:
     """Every command in one connection, then SMART for all the disks in a second one: {command: [rc, output]}, read like an agent report.
     A sudo refused on this machine is not asked again for a day (nosudo): sudo mails every refusal."""
     alias = None if host.get("mode") == "local" else host.get("target")
     skip = tuple(k for k in ("nr", "f2b") if nosudo.skipped(alias, k))
     cmds = [system_cmd(skip) if c == SYSTEM_CMD else c for c in LINUX_AGENT_COMMANDS] if skip else LINUX_AGENT_COMMANDS
-    tools = installed.ssh_cached(STATE_DIR, alias)   # programs installed by hand: read again every few hours only, like the agent does
-    if tools is not None:
-        cmds = [c for c in cmds if c != installed.TOOLS_CMD]
-    recorded = run_batch(run, cmds)
-    if tools is not None:
-        recorded[installed.TOOLS_CMD] = tools
-    elif installed.TOOLS_CMD in recorded:
-        installed.ssh_store(STATE_DIR, alias, *recorded[installed.TOOLS_CMD])
+    recorded = _with_tools(run, cmds, alias)
     if skip:   # the collectors read the output under the usual command
         recorded[SYSTEM_CMD] = recorded.pop(system_cmd(skip), [127, ""])
     sec = _sections(recorded.get(SYSTEM_CMD, [1, ""])[1])
