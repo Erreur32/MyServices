@@ -14,6 +14,7 @@ from msv.api import server as core
 from msv.core import auth as auth_mod
 from msv.core.auth import AuthError
 from msv.api.common import API, COOKIE, admin_only, admin_write, deny, ip_of, store
+from msv.core.plural import plural
 
 router = APIRouter()
 
@@ -108,8 +109,8 @@ def revoke_other_sessions(request: Request):
     if not common.AUTH or not u or not request.cookies.get(COOKIE):
         return deny(400, SESSION_NEEDED)
     n = store().revoke_others(u["username"], request.cookies.get(COOKIE))
-    store().audit("autres sessions fermées", u["username"], ip_of(request), f"{n} session(s)")
-    return {"ok": True, "closed": n, "message": f"{n} autre(s) session(s) fermée(s)"}
+    store().audit("autres sessions fermées", u["username"], ip_of(request), plural(n, "session"))
+    return {"ok": True, "closed": n, "message": plural(n, "autre session fermée", "autres sessions fermées")}
 
 
 class SessionDays(BaseModel):

@@ -21,6 +21,7 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
+from msv.core.plural import plural
 
 
 def slug(s: str) -> str:
@@ -176,7 +177,7 @@ def build_backups(bk: dict) -> dict:
     if issues:
         spec["cards"] = [alert_card("Sauvegardes à regarder", [i["level"] for i in issues],
                                     [f"{i['set']} : {i['text']}" for i in issues[:8]]
-                                    + ([f"… et {len(issues) - 8} autre(s)"] if len(issues) > 8 else []))]
+                                    + ([f"… et {plural(len(issues) - 8, 'autre')}"] if len(issues) > 8 else []))]
     return spec
 
 
@@ -218,7 +219,7 @@ def grouped(title: str, generated: str, output: str, hub: dict | None, groups: l
         centre = col0 + (w - 1) // 2
         centres.append(centre)
         gid = f"g_{slug(g['key'])}"[:50]
-        comps.append({"id": gid, "type": g.get("type", "backend"), "label": g["label"][:24], "sublabel": f"{len(g['items'])} élément(s)" if not g.get("sub") else g["sub"][:36],
+        comps.append({"id": gid, "type": g.get("type", "backend"), "label": g["label"][:24], "sublabel": plural(len(g['items']), "élément") if not g.get("sub") else g["sub"][:36],
                       "row": top, "col": centre, "size": [W, H]})
         ids = [gid]
         for i, it in enumerate(shown):
@@ -244,7 +245,7 @@ def grouped(title: str, generated: str, output: str, hub: dict | None, groups: l
         extra = g["items"][per_group:]
         if extra:
             cards.append({"dot": g.get("dot", "emerald"), "title": f"{g['label']} (suite)", "items": [f"{x['label']} · {x.get('sublabel', '')}".rstrip(" ·") for x in extra[:CARD_MAX]]
-                          + ([f"… et {len(extra) - CARD_MAX} autre(s)"] if len(extra) > CARD_MAX else [])})
+                          + ([f"… et {plural(len(extra) - CARD_MAX, 'autre')}"] if len(extra) > CARD_MAX else [])})
     if spare:
         cards.append({"dot": "amber", "title": "Autres groupes non dessinés", "items": [f"{g['label']} : {len(g['items'])}" for g in spare[:CARD_MAX]]})
     if cards:

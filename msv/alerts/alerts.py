@@ -30,6 +30,7 @@ from pathlib import Path
 
 from msv.alerts import notify
 from msv.core import secrets_store
+from msv.core.plural import plural
 
 # Genres d'événements, par famille (même regroupement que l'onglet Historique). Chaque genre « problème »
 # a son retour à la normale : envoyé avec la règle si elle le demande.
@@ -347,7 +348,7 @@ def line(e: dict) -> str:
 
 def summary(events: list[dict]) -> str:
     return "\n".join(line(e) for e in events[:MAX_LINES]) + (
-        f"\n… et {len(events) - MAX_LINES} autre(s)" if len(events) > MAX_LINES else "")
+        f"\n… et {plural(len(events) - MAX_LINES, 'autre')}" if len(events) > MAX_LINES else "")
 
 
 def send(ch: dict, rule: str, events: list[dict], test: bool = False) -> tuple[bool, str]:

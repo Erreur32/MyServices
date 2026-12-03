@@ -47,6 +47,9 @@ from msv.alerts import notify
 from msv.collect import installed, pulse
 from msv.collect import recheck
 from msv.core.config import CFG, next_timer_run
+from msv.core.plural import plural
+
+BAN, CHANGE = "bannissement", "changement"   # words agreed with a count (msv.core.plural)
 
 NAME = "myservices-watcher"
 DATA = Path(CFG["web_dir"]) / "data.json"
@@ -333,7 +336,7 @@ def threat_snaps(data: dict) -> dict | None:
             what = "IP qui passe d'un jail à l'autre" if t.get("kind") == "ip_escalation" else f"campagne depuis {t.get('asn') or 'un même réseau'}"
             out[f'menace:{c.get("name")}:{t.get("key")}'] = {
                 "label": ", ".join(t.get("ips") or [])[:80] or "?", "target": ", ".join(t.get("jails") or []) or None,
-                "detail": f'{what} : {t.get("ip_count")} IP, {t.get("bans") or "?"} bannissement(s) (LogviewR)'}
+                "detail": f'{what} : {t.get("ip_count")} IP, {plural(t.get("bans") or "?", BAN)} (LogviewR)'}
     return out
 
 
@@ -422,7 +425,7 @@ def image_snaps(data: dict) -> dict | None:
 
 def _update_text(apt: dict) -> str:
     n, security = apt["upgradable"], apt.get("security")
-    text = f"{n} mise(s) à jour en attente" + (f", dont {security} de sécurité" if security else "")
+    text = f"{plural(n, 'mise à jour', 'mises à jour')} en attente" + (f", dont {security} de sécurité" if security else "")
     sample = ", ".join(str(s)[:60] for s in (apt.get("sample") or [])[:5])
     return f"{text} : {sample}" if sample else text
 
@@ -492,7 +495,7 @@ def jail_surge_snaps(data: dict) -> dict | None:
             if d1 >= SURGE_MIN and d1 >= SURGE_FACTOR * usual:
                 out[f'jail_hausse:{c.get("name")}:{j.get("jail")}'] = {
                     "label": str(j.get("jail"))[:40], "machine": None, "target": c.get("name"),
-                    "text": f"{d1} bannissement(s) en 24 h, contre {usual:.0f} par jour d'habitude (LogviewR)"}
+                    "text": f"{plural(d1, BAN)} en 24 h, contre {usual:.0f} par jour d'habitude (LogviewR)"}
     return out
 
 
@@ -606,11 +609,11 @@ def load_json(path: Path, default):
 
 def message(events: list[dict], now: str) -> str:
     """Résumé court (≤ 1900 car.) : sortie standard (planificateur) et/ou webhook."""
-    lines = [f"**MyServices** · {len(events)} changement(s) · {now}"]
+    lines = [f"**MyServices** · {plural(len(events), CHANGE)} · {now}"]
     for e in events[:15]:
         lines.append(f'{LABEL[e["kind"]]} `{e["label"]}` ({e.get("machine") or "?"}) : {e["detail"]}')
     if len(events) > 15:
-        lines.append(f"… et {len(events) - 15} autre(s)")
+        lines.append(f"… et {plural(len(events) - 15, 'autre')}")
     if CFG["public_url"]:
         lines.append(CFG["public_url"].rstrip("/") + "/#historique")
     return "\n".join(lines)[:1900]
@@ -723,7 +726,7 @@ def main() -> int:
         agcur = state.get("agents_silent", agcur)
 
     if dry:
-        print(f"=== DRY RUN (baseline={baseline}) · {len(events)} événement(s) ===")
+        print(f"=== DRY RUN (baseline={baseline}) · {plural(len(events), 'événement')} ===")
         for e in events:
             print(f'  {LABEL[e["kind"]]:<20} {e["label"]:<34} {e["detail"]}')
         return 0
@@ -731,7 +734,7 @@ def main() -> int:
     for e in events:
         e["at"], e["ts"] = now, now_dt.isoformat(timespec="seconds")
     history = prune(events + state.get("history", []), now_dt)
-    info = "baseline initialisée (aucune alerte au 1er run)" if baseline else f"{len(events)} changement(s)"
+    info = "baseline initialisée (aucune alerte au 1er run)" if baseline else plural(len(events), CHANGE)
     if events:
         if not baseline and os.environ.get("MYSERVICES_ALERTS_ENGINE") == "1":
             info += " · envoi par Réglages → Alertes"

@@ -34,6 +34,7 @@ from msv.collect import netscan
 from msv.collect import pulse
 from msv.collect import recheck
 from msv.core.config import CFG
+from msv.core.plural import plural
 
 HERE = Path(__file__).resolve().parents[2]   # the project folder (msv/api/server.py -> ../..)
 STATIC = HERE / "web"
@@ -423,7 +424,7 @@ def quick_recheck(gen: str) -> None:
         got = recheck.run(todo, myservices.probe_https)
         recheck.save(watcher.RECHECK_FILE, gen, got)
         still = recheck.confirmed(todo, got)
-        log(f"contrôle rapide : {len(todo)} service(s) réessayé(s), {len(still)} toujours en panne")
+        log(f"contrôle rapide : {plural(len(todo), 'service réessayé', 'services réessayés')}, {len(still)} toujours en panne")
         if still and enabled("watch"):
             run_chain(["watch"], "contrôle rapide")
     except Exception as e:  # a convenience: the next collection confirms as before
@@ -519,7 +520,7 @@ def keep_availability() -> None:
             log(f"⚠ {name} : {e}")
             continue
         if name == "disponibilité" and n:
-            log(f"disponibilité : {n} point(s)")
+            log(f"disponibilité : {plural(n, 'point')}")
 
 
 def keep_metrics() -> None:
@@ -548,7 +549,7 @@ def keep_history(name: str, alert: bool = False) -> None:
         log(f"⚠ historique : {e}")
         return
     if n:
-        log(f"historique : {n} événement(s) ajouté(s)")
+        log(f"historique : {plural(n, 'événement ajouté', 'événements ajoutés')}")
     if alert and added:
         try:
             for msg in alerts_store().dispatch(added):
@@ -745,7 +746,7 @@ def auto_adopt() -> None:
     tmp.write_text(json.dumps({"scan": st["ended"], "added": added + new}), encoding="utf-8")  # NOSONAR S2083: path from the config or environment, never from a request; only the content comes from the user
     tmp.replace(mark)
     if new:
-        log(f"mode automatique : {len(new)} machine(s) ajoutée(s) d'après la recherche réseau : {', '.join(new)}")
+        log(f"mode automatique : {plural(len(new), 'machine ajoutée', 'machines ajoutées')} d'après la recherche réseau : {', '.join(new)}")
         if enabled("collect"):
             run_chain(["collect"], "machines ajoutées par le mode automatique")
 
