@@ -3,6 +3,7 @@
 import { BarChart3, Bell, CalendarClock, History, Pencil, Plus, Radio, Send, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
+import { Overlay } from "../components/Overlay";
 import { Field, NoteLine, Switch } from "../components/form";
 import { IconChoice } from "../components/IconChoice";
 import { Badge, Card, Count, Dim } from "../components/ui";
@@ -95,7 +96,9 @@ function List({ st, reload }: Readonly<{ st: NotificationsState; reload: () => v
         ))}
       </ul>
       <NoteLine note={note} />
-      {editing && <Form key={editing === "new" ? "new" : editing.id} st={st} item={editing === "new" ? undefined : editing} onDone={() => { setEditing(null); reload(); }} onCancel={() => setEditing(null)} />}
+      {editing && <Overlay medium form title={editing === "new" ? <><Plus size={18} aria-hidden />{tx("Nouvelle notification")}</> : <><Pencil size={18} aria-hidden />{tx("Modifier « {0} »", editing.name)}</>} onClose={() => setEditing(null)}>
+        <Form key={editing === "new" ? "new" : editing.id} st={st} item={editing === "new" ? undefined : editing} onDone={() => { setEditing(null); reload(); }} onCancel={() => setEditing(null)} />
+      </Overlay>}
     </Card>
   );
 }
