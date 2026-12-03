@@ -22,6 +22,16 @@ export function tx(fr: string, ...args: unknown[]): string {
   return args.length ? s.replace(/\{(\d+)\}/g, (m, i) => (Number(i) < args.length ? String(args[Number(i)]) : m)) : s;
 }
 
+/** « 3 services » / « 1 service », translated (both French forms are keys of lib/en.ts); French: 0 and 1 are singular */
+export function plural(n: number, word: string, many = `${word}s`): string {
+  return `${n} ${tx(n > 1 ? many : word)}`;
+}
+
+/** The singular or the plural text, by count (French: 0 and 1 are singular): byCount(n, tx("…", n), tx("…", n)) */
+export function byCount<T>(n: number, one: T, many: T): T {
+  return n > 1 ? many : one;
+}
+
 export function setLang(lang: Lang): void {
   localStorage.setItem(KEY, lang);
   location.reload();
