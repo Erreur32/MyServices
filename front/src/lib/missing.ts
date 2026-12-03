@@ -19,7 +19,7 @@ export interface AlertsSetup { channels: number; on: number; active: boolean }
 /** The notification line: none set, all switched off, or no rule that sends; nothing when alerts do leave */
 function alertsLine(a: AlertsSetup): Missing | null {
   if (!a.channels) return { key: "channels", text: tx("Notifications pas réglées : aucun canal, les alertes restent sur cette page"), action: tx("Ajouter un canal"), href: "settings/alerts/channels" };
-  if (!a.on) return { key: "channels", text: tx("Notifications désactivées : {0} réglé(s) mais coupé(s), aucune alerte ne part", plural(a.channels, "canal", "canaux")), action: tx("Réactiver un canal"), href: "settings/alerts/channels" };
+  if (!a.on) return { key: "channels", text: tx("Notifications désactivées : {0}, aucune alerte ne part", plural(a.channels, "canal réglé mais coupé", "canaux réglés mais coupés")), action: tx("Réactiver un canal"), href: "settings/alerts/channels" };
   return a.active ? null : { key: "rules", text: tx("Notifications sans règle active : le canal est prêt, mais rien n'est envoyé"), action: tx("Créer une règle"), href: "settings/alerts/rules" };
 }
 

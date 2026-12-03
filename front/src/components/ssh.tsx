@@ -5,7 +5,7 @@ import { dur } from "../lib/format";
 import { liveText, type TaskInfo } from "../lib/tasks";
 import type { Connector, ConnectorStatus, Machine } from "../types";
 import { Badge, Dim } from "./ui";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { appIcon } from "../lib/appIcons";
 
 const SSH_KIND: Record<string, string> = { docker: tx("conteneurs Docker"), process: tx("services hors Docker"), adguard: "AdGuard" };
@@ -70,7 +70,7 @@ export function SshAccess({ alias, user, ip, port, refused, noIp, noAlias }: Rea
 /** One line for the state of the connection: connected, partly read, or refused */
 function ConnectionState({ refused, reading, failed }: Readonly<{ refused: boolean; reading: boolean; failed: number }>) {
   if (refused) return <Badge tone="bad" title={tx("La connexion SSH échoue : voir l'action requise en haut de la fenêtre")}>{tx("connexion refusée")}</Badge>;
-  if (failed > 0) return <Badge tone="warn" title={tx("SSH répond, mais certaines lectures échouent (détail plus bas)")}>{tx("connecté, {0} lecture(s) en échec", failed)}</Badge>;
+  if (failed > 0) return <Badge tone="warn" title={tx("SSH répond, mais certaines lectures échouent (détail plus bas)")}>{tx("connecté, {0}", plural(failed, "lecture en échec", "lectures en échec"))}</Badge>;
   return <Badge tone="ok" title={reading ? tx("SSH répond et toutes les lectures ont réussi") : tx("SSH répond")}>{reading ? tx("connecté, tout est lu") : tx("connecté")}</Badge>;
 }
 

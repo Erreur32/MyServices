@@ -5,7 +5,7 @@ import type { Backups, Data, Event, Events, Health, HealthHost, Host, Level } fr
 import type { Selected } from "./filter";
 import { splitHostName } from "./format";
 import { CHECK, CLEANUP, certIssue, checks, dnsDown, dnsSync, hostName, status } from "./status";
-import { tx } from "./i18n";
+import { plural, tx } from "./i18n";
 import { healthCauses, hungOnly } from "./machineWatch";
 import { machineTag } from "./richText";
 import { localVia } from "./eventOrigin";
@@ -44,10 +44,7 @@ export function names(list: string[], max = 3): string {
   return list.length > max ? tx("{0} … et {1} autre{2}", shown, list.length - max, list.length - max > 1 ? "s" : "") : shown;
 }
 
-/** « 3 services » / « 1 service », traduit (les deux formes françaises sont des clés de lib/en.ts) */
-export function plural(n: number, word: string, many = `${word}s`): string {
-  return `${n} ${tx(n > 1 ? many : word)}`;
-}
+export { plural };   // moved to lib/i18n (usable from any module without an import cycle); kept here for its importers
 
 
 const machineOf = (h: HealthHost) => splitHostName(h.name)[0];

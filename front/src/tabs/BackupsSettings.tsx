@@ -9,7 +9,7 @@ import { NoteLine, Switch, TagInput } from "../components/form";
 import { Badge, Card, Dim, Loading } from "../components/ui";
 import { bytes, dateTime } from "../lib/format";
 import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { appIcon } from "../lib/appIcons";
 import { BackupsHa, type HaState } from "./BackupsHa";
 import { BackupsVeeam, type VeeamState } from "./BackupsVeeam";
@@ -291,7 +291,7 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
   const valid = chosen.length > 0 && chosen.every(([, c]) => c.label.trim() && Number(c.age) >= 0.1 && Number(c.age) <= 365);
   const followItems = async (items: { ip: string; path: string; label: string; max_age_days: number }[]) => {
     setBusy(true);
-    const ok = await act(() => send("PUT", "backups/settings", { items }), tx("{0} dossier(s) suivi(s) : premier relevé en cours, l'onglet Sauvegardes apparaît ensuite", items.length), setNote);
+    const ok = await act(() => send("PUT", "backups/settings", { items }), tx("{0} : premier relevé en cours, l'onglet Sauvegardes apparaît ensuite", plural(items.length, "dossier suivi", "dossiers suivis")), setNote);
     setBusy(false);
     return ok;
   };
@@ -332,7 +332,7 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
         </button>
         <span className="text-xs text-dim">
           {cur.machines === 0 ? tx("Aucune machine n'est lue par SSH : activez l'accès SSH d'une machine (Réglages → Machines) pour y chercher des sauvegardes.")
-            : tx("Cherche, sur les {0} machine(s) lues par SSH, les dossiers de sauvegarde habituels :", cur.machines)} {cur.machines > 0 && <code className="font-mono text-xs">{cur.patterns.join("  ")}</code>}
+            : tx("Cherche, sur {0}, les dossiers de sauvegarde habituels :", plural(cur.machines, "machine lue par SSH", "machines lues par SSH"))} {cur.machines > 0 && <code className="font-mono text-xs">{cur.patterns.join("  ")}</code>}
           {cur.machines > 0 && <> · <a href="#settings/backups/paths" className="text-link hover:underline">{tx("autres emplacements : Emplacements cherchés")}</a></>}
         </span>
       </div>
@@ -349,9 +349,9 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
               <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 bg-bg px-3 py-2 text-sm font-semibold group-open:border-b group-open:border-line [&::-webkit-details-marker]:hidden">
                 <ChevronRight size={15} className="shrink-0 text-link transition-transform group-open:rotate-90" aria-hidden />
                 {machineOf(m.ip) && <MachineIcon m={machineOf(m.ip)!} reserve />}{m.name} <Dim>{m.ip}</Dim>
-                {!m.ok ? <Badge tone="bad">{tx("illisible")}</Badge> : <Badge tone={m.folders.length ? "info" : "off"}>{tx("{0} dossier(s)", m.folders.length)}</Badge>}
-                {followed > 0 && <Badge tone="ok">{tx("{0} déjà suivi(s)", followed)}</Badge>}
-                {ticked > 0 && <Badge tone="info">{tx("{0} cochée(s)", ticked)}</Badge>}
+                {!m.ok ? <Badge tone="bad">{tx("illisible")}</Badge> : <Badge tone={m.folders.length ? "info" : "off"}>{plural(m.folders.length, "dossier")}</Badge>}
+                {followed > 0 && <Badge tone="ok">{plural(followed, "déjà suivi", "déjà suivis")}</Badge>}
+                {ticked > 0 && <Badge tone="info">{plural(ticked, "cochée")}</Badge>}
               </summary>
               <div className="p-3">
               {!m.ok && <p className="text-xs text-bad">{m.error}</p>}
@@ -425,15 +425,15 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
   const veeamSets = countOf("veeam"), remoteSets = countOf("remote"), folderSets = countOf("folders");
   type Tile = { id: string; label: string; icon: string; Icon: LucideIcon; hint: string; state: string; missing?: boolean; action: string; panel: ReactNode };
   const tiles: Tile[] = [
-    { id: "folders", label: tx("Dossiers sur mes machines"), icon: "", Icon: FolderSearch, hint: tx("lus par SSH, cron détectés"), state: tx("{0} jeu(x)", folderSets), action: tx("Chercher"), panel: SEARCH },
-    { id: "vzdump", label: tx("Proxmox VE (vzdump)"), icon: "Proxmox VE", Icon: Archive, hint: tx("lus par SSH sur l'hôte"), state: tx("{0} jeu(x)", cur.vzdump.followed), action: tx("Chercher"), panel: <BackupsVzdump state={cur.vzdump} reload={load} /> },
-    { id: "ha", label: "Home Assistant", icon: "Home Assistant", Icon: Home, hint: tx("par le connecteur"), state: cur.ha.followed ? tx("{0} jeu(x)", 1) : tx("pas suivi"), missing: cur.ha.connectors.length === 0 && !cur.ha.followed, action: tx("Vérifier"), panel: <BackupsHa key={`${cur.ha.connector}|${cur.ha.connectors.join()}`} state={cur.ha} reload={load} /> },
-    { id: "remote", label: tx("Dossier distant"), icon: "", Icon: FolderTree, hint: tx("FTP, FTPS, Samba"), state: tx("{0} compte(s)", (cur.remote ?? []).length) + (remoteSets ? ` · ${tx("{0} jeu(x)", remoteSets)}` : ""), action: tx("Ajouter un compte"),
+    { id: "folders", label: tx("Dossiers sur mes machines"), icon: "", Icon: FolderSearch, hint: tx("lus par SSH, cron détectés"), state: plural(folderSets, "jeu", "jeux"), action: tx("Chercher"), panel: SEARCH },
+    { id: "vzdump", label: tx("Proxmox VE (vzdump)"), icon: "Proxmox VE", Icon: Archive, hint: tx("lus par SSH sur l'hôte"), state: plural(cur.vzdump.followed, "jeu", "jeux"), action: tx("Chercher"), panel: <BackupsVzdump state={cur.vzdump} reload={load} /> },
+    { id: "ha", label: "Home Assistant", icon: "Home Assistant", Icon: Home, hint: tx("par le connecteur"), state: cur.ha.followed ? plural(1, "jeu", "jeux") : tx("pas suivi"), missing: cur.ha.connectors.length === 0 && !cur.ha.followed, action: tx("Vérifier"), panel: <BackupsHa key={`${cur.ha.connector}|${cur.ha.connectors.join()}`} state={cur.ha} reload={load} /> },
+    { id: "remote", label: tx("Dossier distant"), icon: "", Icon: FolderTree, hint: tx("FTP, FTPS, Samba"), state: plural((cur.remote ?? []).length, "compte") + (remoteSets ? ` · ${plural(remoteSets, "jeu", "jeux")}` : ""), action: tx("Ajouter un compte"),
       panel: <BackupsRemote accounts={cur.remote ?? []} sets={live.filter((x) => x.path && !x.vzdump && !x.remote).map((x) => ({ id: x.id, label: x.label }))} reload={load} /> },
-    { id: "veeam", label: "Veeam", icon: "Veeam", Icon: ServerCog, hint: tx("API REST"), state: sourceState(veeamSets, tx("{0} job(s) suivi(s)", veeamSets), tx("aucun job suivi"), cur.veeam.configured, tx("compte à saisir")), action: tx("Chercher les jobs"), panel: <BackupsVeeam key={`${cur.veeam.url}|${cur.veeam.user}`} state={cur.veeam} reload={load} /> },
-    { id: "pbs", label: "Proxmox Backup Server", icon: "Proxmox Backup Server", Icon: DatabaseBackup, hint: tx("par le connecteur"), state: sourceState(cur.pbs.followed, tx("{0} groupe(s) suivi(s)", cur.pbs.followed), tx("aucun groupe suivi"), cur.pbs.connectors.length > 0, tx("connecteur absent")), missing: cur.pbs.connectors.length === 0, action: tx("Chercher"), panel: <BackupsPbs state={cur.pbs} reload={load} /> },
-    { id: "synology", label: "Synology Hyper Backup", icon: "Synology DSM", Icon: HardDrive, hint: tx("par le connecteur"), state: sourceState(cur.synology?.followed ?? 0, tx("{0} tâche(s) suivie(s)", cur.synology?.followed ?? 0), tx("aucune tâche suivie"), (cur.synology?.connectors.length ?? 0) > 0, tx("connecteur absent")), missing: !cur.synology?.connectors.length, action: tx("Chercher"), panel: <BackupsSynology state={cur.synology ?? { connectors: [], followed: 0 }} reload={load} /> },
-    { id: "manual", label: tx("À la main"), icon: "", Icon: PenLine, hint: tx("un dossier que la recherche n'a pas vu"), state: cur.machines ? tx("{0} machine(s) lues par SSH", cur.machines) : tx("aucune machine lue par SSH"), missing: cur.machines === 0, action: tx("Déclarer un dossier"), panel: MANUAL },
+    { id: "veeam", label: "Veeam", icon: "Veeam", Icon: ServerCog, hint: tx("API REST"), state: sourceState(veeamSets, plural(veeamSets, "job suivi", "jobs suivis"), tx("aucun job suivi"), cur.veeam.configured, tx("compte à saisir")), action: tx("Chercher les jobs"), panel: <BackupsVeeam key={`${cur.veeam.url}|${cur.veeam.user}`} state={cur.veeam} reload={load} /> },
+    { id: "pbs", label: "Proxmox Backup Server", icon: "Proxmox Backup Server", Icon: DatabaseBackup, hint: tx("par le connecteur"), state: sourceState(cur.pbs.followed, plural(cur.pbs.followed, "groupe suivi", "groupes suivis"), tx("aucun groupe suivi"), cur.pbs.connectors.length > 0, tx("connecteur absent")), missing: cur.pbs.connectors.length === 0, action: tx("Chercher"), panel: <BackupsPbs state={cur.pbs} reload={load} /> },
+    { id: "synology", label: "Synology Hyper Backup", icon: "Synology DSM", Icon: HardDrive, hint: tx("par le connecteur"), state: sourceState(cur.synology?.followed ?? 0, plural(cur.synology?.followed ?? 0, "tâche suivie", "tâches suivies"), tx("aucune tâche suivie"), (cur.synology?.connectors.length ?? 0) > 0, tx("connecteur absent")), missing: !cur.synology?.connectors.length, action: tx("Chercher"), panel: <BackupsSynology state={cur.synology ?? { connectors: [], followed: 0 }} reload={load} /> },
+    { id: "manual", label: tx("À la main"), icon: "", Icon: PenLine, hint: tx("un dossier que la recherche n'a pas vu"), state: cur.machines ? plural(cur.machines, "machine lue par SSH", "machines lues par SSH") : tx("aucune machine lue par SSH"), missing: cur.machines === 0, action: tx("Déclarer un dossier"), panel: MANUAL },
   ].sort((a, b) => Number(!!a.missing) - Number(!!b.missing));   // the wired sources first, the ones needing a connector last
   const opened = tiles.find((t) => t.id === open);
   const wired = tiles.filter((t) => t.id !== "manual" && !t.missing).length;
@@ -508,7 +508,7 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
   };
   return (
     <div className="flex flex-col gap-4">
-      <span className="text-sm text-muted">{tx("{0} jeu(x) suivi(s)", live.length)} · {tx("{0} source(s) branchée(s)", wired)}</span>
+      <span className="text-sm text-muted">{plural(live.length, "jeu suivi", "jeux suivis")} · {plural(wired, "source branchée", "sources branchées")}</span>
       <NoteLine note={note} />
       {pages[partOf(last)]}
     </div>

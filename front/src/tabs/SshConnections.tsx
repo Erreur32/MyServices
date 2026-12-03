@@ -16,7 +16,7 @@ import { FoldPanel } from "../components/FoldPanel";
 import { PageHead } from "../components/PageHead";
 import { MachineIcon } from "../components/MachineIcon";
 import { sshNeed, sshRows, type SshNeed, type SshRow, type SshState } from "../lib/accessLists";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { SettingsLink } from "../components/SettingsLink";
 import { primary } from "../lib/forms";
 
@@ -103,7 +103,7 @@ export function SshConnections({ st, snap }: Readonly<{ st: MachinesSettings; sn
   const th = (k: string, label: string) => <SortTh k={k} sort={sort} className="px-3 py-2">{label}</SortTh>;
   return (
     <div className="flex flex-col gap-4">
-      <PageHead icon={Terminal} title={tx("Connexions SSH")} tags={<span className="flex flex-wrap items-center gap-1.5 text-sm"><Badge tone="info" outline>{tx("{0} connexion(s)", rows.length)}</Badge></span>}
+      <PageHead icon={Terminal} title={tx("Connexions SSH")} tags={<span className="flex flex-wrap items-center gap-1.5 text-sm"><Badge tone="info" outline>{plural(rows.length, "connexion")}</Badge></span>}
         actions={<a href="#settings/machines/ssh/new" className={`${primary} py-1 no-underline`}><Plus size={14} aria-hidden />{tx("Connexion SSH")}</a>} />
       <div className="flex gap-2.5 overflow-x-auto pb-1">
         <StatTile n={count("ok")} label={tx("Lues")} tone="ok" />

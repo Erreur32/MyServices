@@ -1,7 +1,7 @@
 // The Fail2ban of every machine read by its agent or over SSH, on the Fail2ban page of Security: what each one bans now, its peak of 24 h and
 // whether it goes up (the same rule as the « Jail qui monte » alert). A machine opens its page.
 import { Server } from "lucide-react";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { STATE_ORDER, type F2bState, type MachineF2b } from "../lib/machineFail2ban";
 import { FoldPanel } from "./FoldPanel";
 import { InfoNote } from "./InfoNote";
@@ -35,7 +35,7 @@ function Row({ m }: Readonly<{ m: MachineF2b }>) {
       <td className="px-3 py-2 text-xs text-muted">{VIA[m.via] ?? m.via}</td>
       <td className="px-3 py-2"><span className="flex flex-wrap items-center gap-1">
         {banning.map((j) => <Badge key={j.name} outline tone={m.state === "rising" ? "warn" : "off"}>{j.name} · {j.banned}</Badge>)}
-        {read && quiet > 0 && <Dim>{banning.length ? tx("{0} autre(s) à 0", quiet) : tx("{0} jail(s), aucune IP bannie", quiet)}</Dim>}
+        {read && quiet > 0 && <Dim>{banning.length ? tx("{0} à 0", plural(quiet, "autre")) : tx("{0}, aucune IP bannie", plural(quiet, "jail"))}</Dim>}
       </span></td>
       <td className="px-3 py-2 text-right tabular-nums">{read ? <b>{m.total}</b> : <Dim>-</Dim>}</td>
       <td className="px-3 py-2 text-right tabular-nums">{read && m.peak != null ? m.peak : <Dim>-</Dim>}</td>

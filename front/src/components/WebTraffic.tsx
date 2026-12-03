@@ -7,7 +7,7 @@ import { faviconUrl, serviceIcon } from "../lib/appIcons";
 import type { Host } from "../types";
 import { LetterAvatar } from "./LetterAvatar";
 import { useSort } from "../lib/filter";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { LOAD_DISK, loadReading, toLook, topIps, VERDICT_ORDER, type SiteRow, type SiteVerdict, type WebMachine } from "../lib/webTraffic";
 import { DetailRow, DetailSection } from "./DetailSection";
 import { FoldPanel } from "./FoldPanel";
@@ -129,13 +129,13 @@ function MachinePanel({ m, hostOf }: Readonly<{ m: WebMachine; hostOf: (site: st
   const reading = READING[loadReading(m)], look = m.sites.filter(toLook).length;
   return (
     <FoldPanel id={`security.traffic.${m.id}`} icon={Activity} title={tx("Nginx Proxy Manager de {0}", m.name)} count={look || undefined} tone={m.web.rising || look ? "warn" : undefined}
-      end={<Dim>{tx("{0} site(s) servis, toutes machines confondues · journaux lus par {1}", m.sites.length, m.via === "agent" ? tx("l'agent") : "SSH")}</Dim>}>
+      end={<Dim>{tx("{0}, toutes machines confondues · journaux lus par {1}", plural(m.sites.length, "site servi", "sites servis"), m.via === "agent" ? tx("l'agent") : "SSH")}</Dim>}>
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
           <HourChart m={m} />
           <div className="lg:w-72">
             <DetailSection title={tx("Machine du NPM : {0}", m.name)} tone={m.web.rising ? "warn" : "link"}>
-              <DetailRow k={tx("Charge maintenant")}>{m.load == null ? <Dim>-</Dim> : <b>{m.load.toFixed(1)}</b>}<Dim>{tx("pour {0} cœur(s)", m.ncpu)}</Dim></DetailRow>
+              <DetailRow k={tx("Charge maintenant")}>{m.load == null ? <Dim>-</Dim> : <b>{m.load.toFixed(1)}</b>}<Dim>{tx("pour {0}", plural(m.ncpu, "cœur"))}</Dim></DetailRow>
               <DetailRow k={tx("Attente disque")}>{m.iowait == null ? <Dim>-</Dim> : <b className={m.iowait >= LOAD_DISK ? "text-warn" : ""}>{m.iowait} %</b>}</DetailRow>
               <DetailRow k={tx("Lecture")}><span className={reading[1]}>{reading[0]}</span></DetailRow>
             </DetailSection>

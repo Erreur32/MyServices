@@ -9,7 +9,7 @@ import { IconChoice } from "../components/IconChoice";
 import { Badge, Card, Count, Dim } from "../components/ui";
 import { dateTime } from "../lib/format";
 import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import type { AlertChannel, NotificationItem, NotificationsState } from "../types";
 import { CHANNEL_ICON } from "./Alerts";
 import { InfoNote } from "../components/InfoNote";
@@ -51,8 +51,8 @@ function describe(n: NotificationItem, st: NotificationsState): string {
   const c = n.config;
   if (n.kind === "report") {
     const days = c.days.length === 7 ? tx("tous les jours") : c.days.map((d) => DAYS[d]).join(" ");
-    const who = c.machines.length ? tx("{0} machine(s)", c.machines.length) : tx("toutes les machines");
-    return `${days} · ${c.at.join(", ")} · ${who} · ${tx("{0} capteur(s)", c.sensors.length)}`;
+    const who = c.machines.length ? plural(c.machines.length, "machine") : tx("toutes les machines");
+    return `${days} · ${c.at.join(", ")} · ${who} · ${plural(c.sensors.length, "capteur")}`;
   }
   const kinds = c.kinds.length ? c.kinds.map((k) => st.kinds.find((x) => x.id === k)?.label ?? k).join(", ") : tx("tous les événements");
   return [kinds, c.machine && `${tx("machine")} « ${c.machine} »`, c.match && `« ${c.match} »`, c.cooldown_min ? tx("au plus 1 fois / {0} min", c.cooldown_min) : null].filter(Boolean).join(" · ");
@@ -145,7 +145,7 @@ function Form({ st, item, onDone, onCancel }: Readonly<{ st: NotificationsState;
       {kind === "report" ? (
         <>
           <fieldset>
-            <legend className="mb-1.5 text-sm text-muted">{tx("Machines")} <Dim>· {machines.length ? tx("{0} choisie(s)", machines.length) : tx("toutes")}</Dim></legend>
+            <legend className="mb-1.5 text-sm text-muted">{tx("Machines")} <Dim>· {machines.length ? plural(machines.length, "choisie") : tx("toutes")}</Dim></legend>
             <div className="flex flex-wrap gap-1.5">
               <button type="button" aria-pressed={machines.length === 0} onClick={() => setMachines([])} className={chip(machines.length === 0)}>{tx("Toutes")}</button>
               {st.machines.map((m) => <button key={m.ip} type="button" aria-pressed={machines.includes(m.ip)} onClick={() => setMachines(toggled(machines, m.ip))} className={chip(machines.includes(m.ip))} title={m.ip}>{m.name}</button>)}
@@ -177,7 +177,7 @@ function Form({ st, item, onDone, onCancel }: Readonly<{ st: NotificationsState;
       ) : (
         <>
           <fieldset>
-            <legend className="mb-1.5 text-sm text-muted">{tx("Événements")} <Dim>· {kinds.length ? tx("{0} genre(s)", kinds.length) : tx("tous")}</Dim></legend>
+            <legend className="mb-1.5 text-sm text-muted">{tx("Événements")} <Dim>· {kinds.length ? plural(kinds.length, "genre") : tx("tous")}</Dim></legend>
             <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
               <button type="button" aria-pressed={kinds.length === 0} onClick={() => setKinds([])} className={chip(kinds.length === 0)}>{tx("Tous (flux en direct)")}</button>
               {Object.entries(st.groups).map(([g, gl]) => (

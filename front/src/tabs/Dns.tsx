@@ -10,7 +10,7 @@ import type { Selected } from "../lib/filter";
 import { Badge, ChipButton, Dim, Empty, TableCard, type Tone } from "../components/ui";
 import { LABEL_BAND } from "../components/DetailSection";
 import { appIcon, dnsHostIcon } from "../lib/appIcons";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { hm } from "../lib/format";
 import { usePageView, useRoute } from "../lib/route";
 import { StatTile } from "../components/StatTile";
@@ -98,7 +98,7 @@ function Figures({ g, fig, st, last, stamp, hours }: Readonly<{ g: Dns; fig: Dns
   let rwTone: "ok" | "warn" | undefined, rwSub = tx("aucune configuration lue");
   if (fig.rewrites != null) {
     rwTone = fig.diff ? "warn" : "ok";
-    rwSub = fig.diff ? tx("{0} différence(s) entre instances", fig.diff) : tx("identiques sur chaque instance");
+    rwSub = fig.diff ? plural(fig.diff, "différence entre instances", "différences entre instances") : tx("identiques sur chaque instance");
   }
   return (
     <>
@@ -154,7 +154,7 @@ const QUIET: Partial<Record<CompareRow["tone"], string>> = { info: tx("Info"), o
 function CloudflareCard({ rows, zones }: Readonly<{ rows: CompareRow[]; zones: number }>) {
   const n = cloudCounts(rows), logo = appIcon(["Cloudflare"]);
   return (
-    <InfoCard icon={logo ? <img src={logo} alt="" className="h-5 w-5" /> : <Cloud size={18} className="text-muted" aria-hidden />} title="Cloudflare" sub={tx("{0} zone(s), lecture seule", zones)}
+    <InfoCard icon={logo ? <img src={logo} alt="" className="h-5 w-5" /> : <Cloud size={18} className="text-muted" aria-hidden />} title="Cloudflare" sub={tx("{0}, lecture seule", plural(zones, "zone"))}
       tone={n.alerts ? "warn" : "ok"} state={n.alerts ? tx("{0} à corriger", n.alerts) : tx("rien à corriger")}
       rows={[[tx("Proxifiés"), String(n.proxied)], [tx("DNS seul"), String(n.dns)], [tx("Par joker"), String(n.wildcard)], [tx("Hors Cloudflare"), String(n.outside)]]} />
   );
@@ -213,7 +213,7 @@ function CompareTable({ g, rows, cloud, lit }: Readonly<{ g: Dns; rows: CompareR
 function ChecksCard({ g, diff }: Readonly<{ g: Dns; diff: number }>) {
   const invalid = g.invalid?.length ?? 0, total = diff + g.orphans.length + invalid;
   const row = (label: string, n: number): Row => [label, String(n), n ? "warn" : "ok"];
-  return <InfoCard icon={<ListChecks size={18} className="text-muted" aria-hidden />} title={tx("Contrôles des réécritures")} sub={tx("entre les instances AdGuard")} tone={total ? "warn" : "ok"} state={tx("{0} écart(s)", total)}
+  return <InfoCard icon={<ListChecks size={18} className="text-muted" aria-hidden />} title={tx("Contrôles des réécritures")} sub={tx("entre les instances AdGuard")} tone={total ? "warn" : "ok"} state={plural(total, "écart")}
     rows={[row(tx("Sur une seule instance"), diff), row(tx("Vers NPM sans host actif"), g.orphans.length), row(tx("Nom invalide"), invalid)]} />;
 }
 
@@ -279,7 +279,7 @@ export function Dns({ snap, initial }: Readonly<{ snap: Snapshot; initial?: Sele
   const all = [...g.rewrites_diff, ...g.user_rules_diff];
   const diff = all.filter((x) => !x.waiting), waiting = all.length - diff.length;   // a fresh difference waits one sync turn before it counts
   let content = tx("identique");
-  if (diff.length) content = tx("{0} différence(s)", diff.length);
+  if (diff.length) content = plural(diff.length, "différence");
   else if (waiting) content = tx("{0} en attente de la synchro", waiting);
   const fig = dnsFigures(g, snap.data.hosts, at);
   const tools = g.resolver ? tx("résolveur du conteneur : {0}", g.resolver.servers.join(", ")) : tx("AdGuard Home ×{0}", Object.keys(g.servers).length);
@@ -287,7 +287,7 @@ export function Dns({ snap, initial }: Readonly<{ snap: Snapshot; initial?: Sele
   const rows = dnsCompare(g, snap.data.hosts, snap.data.machine_list, zones, dnsWatch(g, snap.data.hosts, at));
   return (
     <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={NetworkIcon} title={tx("DNS")} tags={<HeadTags counts={[tx("{0} domaine(s) contrôlé(s)", fig.domains), machines.length > 0 ? tx("{0} nom(s) de machine", machines.length) : ""]} sources={[tools]} at={snap.data.generated} />} actions={<>{snap.me.role === "admin" && <ConnectorsLink types={["adguard", "pihole", "technitium", "dns-agent"]} />}<PeriodSwitch value={hours} onChange={setHours} /></>} />
+      <PageHead icon={NetworkIcon} title={tx("DNS")} tags={<HeadTags counts={[plural(fig.domains, "domaine contrôlé", "domaines contrôlés"), machines.length > 0 ? plural(machines.length, "nom de machine", "noms de machine") : ""]} sources={[tools]} at={snap.data.generated} />} actions={<>{snap.me.role === "admin" && <ConnectorsLink types={["adguard", "pihole", "technitium", "dns-agent"]} />}<PeriodSwitch value={hours} onChange={setHours} /></>} />
       <Figures g={g} fig={fig} st={st} last={last} stamp={String(at ?? "")} hours={hours} />
       {view === "all" ? <AllTables g={g} machineList={snap.data.machine_list} lit={lit} st={st} diff={diff} /> : <>
         <Anchor id="servers" lit={lit}><div className="grid items-start gap-3 md:grid-cols-2">

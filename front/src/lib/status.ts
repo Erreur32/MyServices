@@ -1,7 +1,7 @@
 // État d'un service et points à vérifier : même logique que la page actuelle (web/index.html, status() et
 // checks()), pour que les deux pages comptent pareil pendant la transition.
 import type { Dns, Host, Probe } from "../types";
-import { tx } from "./i18n";
+import { plural, tx } from "./i18n";
 
 export type StatusClass = "ok" | "warn" | "bad" | "off";
 
@@ -187,7 +187,7 @@ export function dnsSync(g: Dns, at = Date.now()): { cls: "ok" | "warn" | "bad"; 
   const late = !!sync && (!!sync.unreadable || age == null || (!!every && age > every * 1.25 + 5));
   const errs = sync?.errors_open ?? sync?.errors_24h ?? 0;   // only the errors no later sync has closed (older servers send errors_24h alone)
   const cls = !diff && !late && !errs ? "ok" : diff && !late && !errs ? "warn" : "bad";
-  const label = single ? tx("instance unique") : !sync ? (diff ? tx("{0} écart(s)", diff) : "identiques")
+  const label = single ? tx("instance unique") : !sync ? (diff ? plural(diff, "écart") : "identiques")
     : cls === "ok" ? tx("synchro à jour") : errs ? tx("synchro en erreur") : late ? tx("synchro en retard") : tx("{0} à synchroniser", diff);
   return { cls, label };
 }

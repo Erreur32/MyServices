@@ -18,7 +18,7 @@ import { ActivityHub } from "./ActivityHub";
 import { ApiMcp } from "./ApiMcp";
 import { BackupsSettings } from "./BackupsSettings";
 import { SystemSettings } from "./SystemSettings";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { lastSettingsSection, normalizeSection, rememberSettingsSection, showInUrl } from "../lib/settingsNav";
 import { navTrail } from "../lib/tabs";
 import { checkPassword, okField, PASSWORD_MIN } from "../lib/password";
@@ -132,7 +132,7 @@ function Accounts({ me }: Readonly<{ me: string }>) {
           <div className="mb-3 flex flex-wrap gap-2 text-xs">
             <Badge tone="info"><ShieldCheck size={11} aria-hidden />{tx("{0} admin", users.filter((u) => u.role === "admin" && !u.disabled).length)}</Badge>
             <Badge tone="off"><Eye size={11} aria-hidden />{tx("{0} en lecture seule", users.filter((u) => u.role === "viewer" && !u.disabled).length)}</Badge>
-            {users.some((u) => u.disabled) && <Badge tone="warn">{tx("{0} désactivé(s)", users.filter((u) => u.disabled).length)}</Badge>}
+            {users.some((u) => u.disabled) && <Badge tone="warn">{plural(users.filter((u) => u.disabled).length, "désactivé")}</Badge>}
           </div>
         )}
         {users === null ? <p className="text-sm text-muted">{tx("Chargement…")}</p> : (

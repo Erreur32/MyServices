@@ -1,7 +1,7 @@
 // The « To watch » table of the Security page: the findings, one row per problem instead of one per thing. Public sites that share
 // a gap make one row (« No HSTS, 5 sites »), machines whose SSH server has the same weak setting make one row; the rest stays one
 // row each. Red first, then in the order of the areas.
-import { tx } from "./i18n";
+import { plural, tx } from "./i18n";
 import { AREAS, type Area, type Finding } from "./securityFindings";
 
 export interface WatchRow { key: string; sev: Finding["sev"]; area: Area; title: string; sub?: string; detail: string; fix: string; items: Finding[] }
@@ -23,7 +23,7 @@ function siteRows(list: Finding[]): WatchRow[] {
   const by = new Map<string, Finding[]>();
   for (const f of list) for (const gap of f.detail.split(" · ")) by.set(gap, [...(by.get(gap) ?? []), f]);
   return [...by].map(([gap, items]) => ({
-    key: `sites/${gap}`, sev: "warn", area: "sites", title: gap, sub: tx("{0} site(s)", items.length), detail: items.map((f) => f.title).join(", "),
+    key: `sites/${gap}`, sev: "warn", area: "sites", title: gap, sub: plural(items.length, "site"), detail: items.map((f) => f.title).join(", "),
     fix: SITE_FIX[gap]?.() ?? items[0].fix, items,
   }));
 }
@@ -41,6 +41,6 @@ function sameRows(list: Finding[], what: (n: number) => string): WatchRow[] {
 export function watchRows(findings: Finding[]): WatchRow[] {
   const sites = findings.filter((f) => f.area === "sites"), ssh = findings.filter((f) => f.area === "ssh");
   const rest = findings.filter((f) => f.area !== "sites" && f.area !== "ssh").map(single);
-  return [...rest, ...siteRows(sites), ...sameRows(ssh, (n) => tx("{0} machine(s)", n))]
+  return [...rest, ...siteRows(sites), ...sameRows(ssh, (n) => plural(n, "machine"))]
     .sort((a, b) => Number(b.sev === "bad") - Number(a.sev === "bad") || AREAS.indexOf(a.area) - AREAS.indexOf(b.area) || b.items.length - a.items.length);
 }

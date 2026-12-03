@@ -8,7 +8,7 @@ import { ROOT, type Snapshot } from "../api";
 import { useSort } from "../lib/filter";
 import { bytes, hm } from "../lib/format";
 import { pictureReason, pictureText } from "../lib/picture";
-import { tx } from "../lib/i18n";
+import { byCount, plural, tx } from "../lib/i18n";
 import { sinceText } from "../lib/last24h";
 import { usePageView } from "../lib/route";
 import { cameraPlace, type CameraPlace, SLOW_DETECTOR_MS, STORAGE_FULL, streamAlerts, streamCameras, streamCards, streamFigures, streamDetectors, streamFlows, streamHourly, streamRecent, streamStorage, type CameraRow, type FlowRow, type StreamCard, type StreamRole } from "../lib/video";
@@ -60,7 +60,7 @@ function HourlyPanel({ hourly, peak, hourOf }: Readonly<{ hourly: number[]; peak
   return (
     <Panel icon={BarChart3} title={tx("Événements des 24 dernières heures")} aside={tx("par heure")}>
       <div className="grid h-28 grid-cols-[repeat(24,minmax(0,1fr))] items-end gap-[3px] border-b border-line" role="img" aria-label={tx("Histogramme des événements par heure")}>
-        {hourly.map((n, i) => <i key={hourOf(i)} title={tx("{0} h : {1} événement(s)", hourOf(i), n)} className={`block min-h-[2px] rounded-t-sm ${barColor(n, i === peak)}`} style={{ height: `${Math.max(2, (100 * n) / Math.max(1, hourly[peak]))}%` }} />)}
+        {hourly.map((n, i) => <i key={hourOf(i)} title={tx("{0} h : {1}", hourOf(i), plural(n, "événement"))} className={`block min-h-[2px] rounded-t-sm ${barColor(n, i === peak)}`} style={{ height: `${Math.max(2, (100 * n) / Math.max(1, hourly[peak]))}%` }} />)}
       </div>
       <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-[3px] text-center text-[10px] tabular-nums text-dim" aria-hidden>
         {hourly.map((_, i) => <span key={hourOf(i)} className={i % 4 === 0 ? "" : "invisible"}>{hourOf(i)}</span>)}
@@ -198,7 +198,7 @@ function Panel({ icon, title, aside, className = "", children }: Readonly<{ icon
 
 /** The line under the filming tile: how many are silent, else all or none read */
 function filmingSub(cameras: number, silent: number): string {
-  if (silent) return tx("{0} muette(s)", silent);
+  if (silent) return plural(silent, "muette");
   return cameras ? tx("toutes") : tx("aucune lue");
 }
 
@@ -222,7 +222,7 @@ function cardFacts(c: StreamCard, room: number): [string, string][] {
       [tx("Lecteurs"), String(s.streams.reduce((t, x) => t + x.readers, 0))],
     );
   }
-  if (s.live) out.push([tx("Direct"), s.live.online ? tx("à l'antenne, {0} spectateur(s)", s.live.viewers) : tx("hors antenne")]);
+  if (s.live) out.push([tx("Direct"), s.live.online ? tx("à l'antenne, {0}", plural(s.live.viewers, "spectateur")) : tx("hors antenne")]);
   return out.slice(0, room);
 }
 
@@ -471,7 +471,7 @@ function Recordings({ cards, cams }: Readonly<{ cards: StreamCard[]; cams: Camer
     <>
       <div className="grid gap-3 lg:grid-cols-2">
         {recorders.map((c) => {
-          const st = storage.find((s) => s.key === c.key), s = c.conn?.stream, mine = cams.filter((x) => x.card.key === c.key);
+          const st = storage.find((s) => s.key === c.key), s = c.conn?.stream, mine = cams.filter((x) => x.card.key === c.key), rec = mine.filter((x) => x.record).length;
           return (
             <FoldPanel key={c.key} id={`stream-rec-${c.key}`} icon={HardDrive} title={c.title} tone={st && st.pct >= STORAGE_FULL ? "warn" : "off"}
               extra={<><Dot tone={c.tone} /><Dim>{[c.machine, c.version].filter(Boolean).join(" · ")}</Dim></>}>
@@ -483,7 +483,7 @@ function Recordings({ cards, cams }: Readonly<{ cards: StreamCard[]; cams: Camer
                     <span className="text-right tabular-nums">{tx("{0} sur {1} ({2} %)", bytes(st.used), bytes(st.total), st.pct)}</span>
                   </div>
                 ) : <Dim>{tx("Place prise non lue : cet outil ne la donne pas par son API.")}</Dim>}
-                <span className="text-muted">{tx("{0} caméra(s) qui enregistrent sur {1}", mine.filter((x) => x.record).length, mine.length)}{s?.events != null && ` · ${tx("{0} événements en 24 h", s.events)}`}</span>
+                <span className="text-muted">{byCount(rec, tx("{0} caméra qui enregistre sur {1}", rec, mine.length), tx("{0} caméras qui enregistrent sur {1}", rec, mine.length))}{s?.events != null && ` · ${tx("{0} événements en 24 h", s.events)}`}</span>
                 {mine.some((x) => x.events != null) && (
                   <ul className="flex flex-col border-t border-line/60 pt-2 [&>li:nth-child(even)]:bg-bg/50">
                     {mine.filter((x) => x.events != null).sort((a, b) => (b.events ?? 0) - (a.events ?? 0)).map((x) => (

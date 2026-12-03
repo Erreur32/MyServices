@@ -17,7 +17,7 @@ import { reopenAssistant } from "../lib/assistant";
 import { act, primary, quiet, type Note } from "../lib/forms";
 import { pokeScan } from "../lib/scan";
 import { usePoll } from "../lib/polling";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import type { NetScan } from "../types";
 import { InfoNote } from "../components/InfoNote";
 
@@ -114,9 +114,9 @@ export function NetworkSettings({ snap, parts }: Readonly<{ snap: Snapshot; part
       <section className={`${CARD} ${TITLE}`} aria-label={tx("Découverte")}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h2 className="flex items-center gap-2 text-lg font-bold"><Radar size={18} aria-hidden />{tx("Découverte")}</h2>
-          {todo.length ? <Badge tone="warn">{tx("{0} chose(s) à faire", todo.length)}</Badge> : <Badge tone="ok">{tx("rien d'obligatoire à faire")}</Badge>}
-          {others.length > 0 && <Badge tone="info">{tx("{0} suggestion(s) facultative(s)", others.length)}</Badge>}
-          {apps.length > 0 && <a href="#settings/connectors/detected" className="text-sm text-link hover:underline">{tx("{0} appli(s) à activer", apps.length)} ›</a>}{/* the apps live in Connectors › Found, to link */}
+          {todo.length ? <Badge tone="warn">{plural(todo.length, "chose à faire", "choses à faire")}</Badge> : <Badge tone="ok">{tx("rien d'obligatoire à faire")}</Badge>}
+          {others.length > 0 && <Badge tone="info">{plural(others.length, "suggestion facultative", "suggestions facultatives")}</Badge>}
+          {apps.length > 0 && <a href="#settings/connectors/detected" className="text-sm text-link hover:underline">{plural(apps.length, "appli à activer", "applis à activer")} ›</a>}{/* the apps live in Connectors › Found, to link */}
           <span className="ml-auto flex items-center gap-2 text-sm font-semibold">{tx("Mode automatique")}<Switch on={cfg.auto} onChange={(on) => void saveAuto(on)} label={tx("Mode automatique")} /></span>
         </div>
         {/* what the mode does by itself, then what is always left to do by hand */}

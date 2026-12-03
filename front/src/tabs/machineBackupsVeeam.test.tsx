@@ -20,7 +20,7 @@ describe("MachineBackupsSection, Veeam", () => {
     expect(html).toContain("Sauvegardée par Veeam");
     expect(html).toContain("job « Weekly »");
     expect(html).toContain("dépôt NAS");
-    expect(html).toContain("4 point(s)");
+    expect(html).toContain("4 points");
     expect(html).toContain("Rattachée par le nom (« Nextcloud » dans Veeam)");
     expect(html).not.toContain("VM sauvegardées ici");
   });

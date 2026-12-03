@@ -5,7 +5,7 @@ import { read } from "../api";
 import { StatTile } from "./StatTile";
 import { periodLabel } from "./PeriodSwitch";
 import { curve, delta, nearest, stripCells, type Period, type TilePoint } from "../lib/tileHistory";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 
 /** What /machines/history and /services/history answer for a period */
 interface MachinesHistory { hours: Period; reach: TilePoint[]; health: TilePoint[]; cpu: TilePoint[]; mem: TilePoint[] }
@@ -119,6 +119,6 @@ export function BarsTile({ label, n, tone, sub, values, perDay = false }: Readon
     </div>
   );
   return (
-    <StatTile n={n} label={label} tone={tone} aside={values.length ? bars : null} sub={hot >= 0 ? tx("{0} : {1} bannissement(s)", slotOf(hot), values[hot]) : sub} />
+    <StatTile n={n} label={label} tone={tone} aside={values.length ? bars : null} sub={hot >= 0 ? tx("{0} : {1}", slotOf(hot), plural(values[hot], "bannissement")) : sub} />
   );
 }

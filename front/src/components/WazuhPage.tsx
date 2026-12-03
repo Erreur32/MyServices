@@ -4,7 +4,7 @@ import { pointConnectors } from "../lib/connectorPrefill";
 import { ShieldCheck } from "lucide-react";
 import type { Snapshot } from "../api";
 import { hm } from "../lib/format";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { scoreTone } from "../lib/wazuh";
 import { averageScore, wazuhRows, type WazuhRow } from "../lib/wazuhPage";
 import type { ServiceStatus } from "../types";
@@ -127,7 +127,7 @@ export function WazuhPage({ snap, admin }: Readonly<{ snap: Snapshot; admin: boo
       </div>
       {!w ? <Empty>{tx("Aucun Wazuh n'est relié : ajoutez le connecteur Wazuh dans Réglages, Connecteurs.")}</Empty> : <>
         <div className="flex flex-wrap gap-2">
-          {ag && <StatTile n={`${ag.active}/${ag.total}`} label={tx("Agents actifs")} tone={ag.disconnected ? "bad" : "ok"} sub={ag.disconnected ? tx("{0} déconnecté(s)", ag.disconnected) : tx("tous connectés")} />}
+          {ag && <StatTile n={`${ag.active}/${ag.total}`} label={tx("Agents actifs")} tone={ag.disconnected ? "bad" : "ok"} sub={ag.disconnected ? plural(ag.disconnected, "déconnecté") : tx("tous connectés")} />}
           <StatTile n={a ? a.total : "-"} label={tx("Alertes 24 h")} sub={a ? undefined : tx("indexeur non réglé")} />
           <StatTile n={a ? a.serious : "-"} label={tx("Alertes graves 24 h")} tone={a ? (a.serious ? "bad" : "ok") : undefined} sub={a ? tx("niveau {0} et plus", a.level) : undefined} />
           <StatTile n={hasVulns ? crit : "-"} label={tx("Vulnérabilités critiques")} tone={hasVulns ? (crit ? "bad" : "ok") : undefined} sub={hasVulns ? tx("{0} hautes", high) : tx("indexeur non réglé")} />

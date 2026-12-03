@@ -27,7 +27,7 @@ import { focusConnector } from "../lib/connectorPrefill";
 import { rolesOf } from "../lib/ssh";
 import { pokeScan } from "../lib/scan";
 import { hardwareRows } from "../lib/hardware";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
 import { describeAdvice } from "../lib/access";
 import { AddMachine } from "../components/AddMachine";
@@ -98,7 +98,7 @@ export function MachinesSettings({ snap, part }: Readonly<{ snap: Snapshot; part
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => setShowAccess(!showAccess)} aria-pressed={showAccess} aria-label={tx("Accès aux machines")} title={tx("Accès aux machines : agent, SSH ou connecteur, lequel choisir")}
           className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-xs font-semibold ${showAccess ? "border-link bg-link/15 text-txt" : "border-line text-muted hover:text-txt"}`}><Info size={12} aria-hidden />{tx("Accès")}</button>
-        {nOff > 0 && <Dim>{tx("{0} non suivie(s)", nOff)}</Dim>}
+        {nOff > 0 && <Dim>{plural(nOff, "non suivie", "non suivies")}</Dim>}
       </div>
       {showAccess && <AccessGuide />}
       {redetecting && <Redetect st={st} onDone={() => { setRedetecting(false); reload(); }} />}
@@ -223,7 +223,7 @@ function Redetect({ st, onDone }: Readonly<{ st: State; onDone: () => void }>) {
       }
     }
     setBusy(false);
-    if (failed) setNote({ ok: false, text: `${failed} ${tx("machine(s) non enregistrée(s)")}` });
+    if (failed) setNote({ ok: false, text: plural(failed, "machine non enregistrée", "machines non enregistrées") });
     else onDone();
   };
   return (

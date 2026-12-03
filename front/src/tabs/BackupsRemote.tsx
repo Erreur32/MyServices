@@ -11,7 +11,7 @@ import { SecretInput } from "../components/SecretInput";
 import { Badge, Card, Dim } from "../components/ui";
 import { bytes, dateTime } from "../lib/format";
 import { act, input, primary, quiet, type Note } from "../lib/forms";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
 
 type Proto = "ftp" | "ftps" | "smb";
@@ -65,7 +65,7 @@ export function BackupsRemote({ accounts, sets, reload }: Readonly<{ accounts: R
   return (
     <Card>
       <h2 className="mb-1 flex items-center gap-2 font-bold"><FolderTree size={16} />{tx("Dossier distant (FTP, FTPS, Samba)")}
-        {accounts.length > 0 && <Badge tone="ok">{tx("{0} compte(s)", accounts.length)}</Badge>}</h2>
+        {accounts.length > 0 && <Badge tone="ok">{plural(accounts.length, "compte")}</Badge>}</h2>
       <InfoNote className="mb-3">
         {tx("Un dossier de sauvegarde sur une Freebox, un NAS ou un serveur FTP / Samba. MyServices ne fait que lister les fichiers (nom, date, taille) : rien n'est écrit ni supprimé là-bas. Le mot de passe est chiffré et n'est jamais réaffiché. Partage déjà monté sur la machine de MyServices : aucun compte à saisir, voir le README.")}
       </InfoNote>
@@ -122,7 +122,7 @@ export function BackupsRemote({ accounts, sets, reload }: Readonly<{ accounts: R
           )}
           <Dim>
             {list.file_count > 0
-              ? `${tx("{0} fichier(s)", list.file_count)} · ${bytes(list.size)}${list.newest ? ` · ${tx("dernier fichier")} ${dateTime(list.newest * 1000)}` : ""}`
+              ? `${plural(list.file_count, "fichier")} · ${bytes(list.size)}${list.newest ? ` · ${tx("dernier fichier")} ${dateTime(list.newest * 1000)}` : ""}`
               : tx("aucun fichier directement dans ce dossier")}
           </Dim>
           {list.path !== "/" && (

@@ -42,7 +42,7 @@ describe("à surveiller", () => {
     expect(items.at(-1)!.tone).toBe("info");
     expect(WATCH_SECTION.auto_upd).toBe("updates");
     const stopped = healthItems(health({ system: { pm2: { available: true, running: false, apps: [{ name: "api", up: false, saved: true }] }, auto_upd: { available: true, enabled: true, days: 0, errors: ["x"] } } }));
-    expect(stopped.map((i) => i.text)).toEqual(["PM2 arrêté : 1 appli(s) enregistrée(s) ne tournent pas", "mises à jour automatiques en erreur"]);
+    expect(stopped.map((i) => i.text)).toEqual(["PM2 arrêté : 1 appli enregistrée ne tourne pas", "mises à jour automatiques en erreur"]);
     expect(healthItems(health({ checks: { mounts: "crit" } }))[0]).toMatchObject({ tone: "bad", kind: "mounts" });
   });
 
@@ -89,7 +89,7 @@ describe("à surveiller", () => {
     expect(it?.detail).toEqual(["nvme0: I/O error", "EXT4-fs error"]);
     expect(WATCH_SECTION.kernel).toBe("health");
     const hung = "nov. 02 11:08:18 echosystem kernel: INFO: task bash:2337998 blocked for more than 120 seconds.";
-    expect(healthItems(health({ kernel: { has_errors: true, samples: [hung, hung] } }))[0].text).toBe("2 processus bloqué(s) sur le disque à 11:08 (copie, sauvegarde ?)");
+    expect(healthItems(health({ kernel: { has_errors: true, samples: [hung, hung] } }))[0].text).toBe("2 processus bloqués sur le disque à 11:08 (copie, sauvegarde ?)");
     expect(healthItems(health({ kernel: { has_errors: true, samples: [hung, "EXT4-fs error"] } }))[0].text).toBe("erreurs noyau récentes");   // another error: never hidden behind the backup reading
   });
 
@@ -127,6 +127,6 @@ describe("à surveiller", () => {
     const [disk] = healthItems(health({ disks: [{ mount: "/", used_pct: 91, warning: true, avail_gb: 9, size_gb: 100 }], check_s: { disk: 0 } }));
     expect(disk.text).toBe("disque / rempli à 91 % (9,0 Go libres sur 100 Go)");   // first pass: no date yet
     const [upd] = healthItems(health({ apt: { upgradable: 3, security: 1, sample: ["curl"] } }));
-    expect(upd).toMatchObject({ text: "3 mise(s) à jour en attente, dont 1 de sécurité", detail: ["curl"] });
+    expect(upd).toMatchObject({ text: "3 mises à jour en attente, dont 1 de sécurité", detail: ["curl"] });
   });
 });

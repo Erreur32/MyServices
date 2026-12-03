@@ -18,7 +18,7 @@ import { WatchPanel } from "../components/WatchPanel";
 import { splitHostName } from "../lib/format";
 import { act, quiet, worstTone, type Note } from "../lib/forms";
 import { watchRows, type WatchRow } from "../lib/securityWatch";
-import { tx } from "../lib/i18n";
+import { byCount, plural, tx } from "../lib/i18n";
 import { areaKey, exposedSites, findingKey, portFinding, securityFindings, SENSITIVE, siteFinding, siteIssues, type Area, type Finding } from "../lib/securityFindings";
 import { risky } from "../lib/ssh";
 import { accessFindings } from "../lib/accessFindings";
@@ -65,10 +65,10 @@ function Figures({ snap, findings, admin }: Readonly<{ snap: Snapshot; findings:
     <div className="flex gap-2.5 overflow-x-auto pb-1">
       <StatTile n={sites.length} label={tx("Sites exposés")} tone={tone("sites")} sub={sites.length ? tx("{0} avec un manque · {1} « public voulu »", gaps, wanted) : tx("tous derrière une liste d'accès")} />
       <BarsTile n={sources.length ? bans24 : "-"} label={tx("Fail2ban, 24 h")} tone={sources.length ? tone("fail2ban") : undefined} values={sumSeries(sources.map((c) => c.stats?.hours ?? []))}
-        sub={sources.length ? tx("bannissements · {0} prison(s) · {1} menace(s)", jails, threats) : tx("non relié")} />
-      <StatTile n={ssh.length ? weakSsh : "-"} label={tx("Accès SSH")} tone={ssh.length ? tone("ssh") : undefined} sub={ssh.length ? tx("sur {0} machine(s), un réglage faible", ssh.length) : tx("aucune machine lue par SSH")} />
+        sub={sources.length ? tx("bannissements · {0} · {1}", plural(jails, "prison"), plural(threats, "menace")) : tx("non relié")} />
+      <StatTile n={ssh.length ? weakSsh : "-"} label={tx("Accès SSH")} tone={ssh.length ? tone("ssh") : undefined} sub={ssh.length ? tx("sur {0}, un réglage faible", plural(ssh.length, "machine")) : tx("aucune machine lue par SSH")} />
       <StatTile n={soon} label={tx("Certificats")} tone={tone("certs")} sub={certs[0] ? tx("le plus proche : {0}, {1} j", certs[0].name, certs[0].days) : tx("aucun certificat lu")} />
-      <StatTile n={ports} label={tx("Ports sensibles")} tone={tone("ports")} sub={ports ? tx("appareil(s) avec un port à fermer") : tx("rien vu par le scanner")} />
+      <StatTile n={ports} label={tx("Ports sensibles")} tone={tone("ports")} sub={ports ? byCount(ports, tx("appareil avec un port à fermer"), tx("appareils avec un port à fermer")) : tx("rien vu par le scanner")} />
       {admin && <StatTile n={access.length} label={tx("Accès à MyServices")} tone={tone("access")} sub={access[0]?.detail ?? tx("comptes, jetons, agents : rien à signaler")} />}
     </div>
   );
@@ -217,7 +217,7 @@ function SitesList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>)
               <span className="flex flex-wrap gap-1">   {/* marks in their own column, aligned from one row to the next */}
                 {r.public_ok && <Badge tone="info" title={tx("Marqué « site public voulu » dans Services")}>{tx("public voulu")}</Badge>}{off && <Badge tone="off">{tx("ignoré")}</Badge>}
               </span>
-              <span className="flex items-center gap-2" title={tx("{0} contrôle(s) sur {1} passent", ok, read.length)}>
+              <span className="flex items-center gap-2" title={byCount(ok, tx("{0} contrôle sur {1} passe", ok, read.length), tx("{0} contrôles sur {1} passent", ok, read.length))}>
                 <span className="h-2 flex-1 overflow-hidden rounded-full bg-line/60"><span className={`block h-full rounded-full ${barTone(pct)}`} style={{ width: `${pct}%` }} /></span>
                 <span className="w-8 text-right font-mono text-xs text-muted">{ok}/{read.length}</span>
               </span>
@@ -327,13 +327,13 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
   const sources = snap.data.security ?? [];
   const tools = [sources.length ? tx("Fail2ban par {0}", [...new Set(sources.map((c) => c.name))].join(", ")) : "", Object.keys(snap.data.npm_instances ?? {}).length ? tx("Nginx Proxy Manager ({0})", Object.keys(snap.data.npm_instances).length) : "",
     (snap.data.network ?? []).length ? "MynetworK" : ""];
-  const bySsh = tx("{0} machine(s) lue(s) par SSH", snap.data.machine_list.filter((m) => !m.disabled && m.info?.sshd).length);
+  const bySsh = plural(snap.data.machine_list.filter((m) => !m.disabled && m.info?.sshd).length, "machine lue par SSH", "machines lues par SSH");
   if (sub === "wazuh") return <WazuhPage snap={snap} admin={admin} />;   // its own entry of the side menu, shown when a Wazuh is read
   if (sub === "traffic") {   // its own entry of the side menu, under Security: the web traffic of the NPM logs
     const web = webMachines(snap.health);
     return (
       <div className="flex flex-col gap-4 py-4">
-        <PageHead icon={Activity} title={tx("Trafic web")} tags={<HeadTags counts={[tx("{0} machine(s) lue(s)", web.length)]} at={snap.data.generated} />} />
+        <PageHead icon={Activity} title={tx("Trafic web")} tags={<HeadTags counts={[plural(web.length, "machine lue", "machines lues")]} at={snap.data.generated} />} />
         {web.length ? <WebTraffic machines={web} hosts={snap.data.hosts} /> : <Empty>{tx("Aucun journal de Nginx Proxy Manager lu : il faut un agent Linux en version 11, ou l'accès SSH, sur la machine qui le fait tourner, avec Docker lisible par son compte.")}</Empty>}
       </div>
     );
@@ -342,7 +342,7 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
     const machines = machineFail2ban(snap.health), read = readF2b(machines).length;
     return (
       <div className="flex flex-col gap-4 py-4">
-        <PageHead icon={Ban} title={tx("Fail2ban")} tags={<HeadTags counts={read ? [tx("{0} machine(s) lue(s)", read)] : []} sources={[tools[0]]} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["logviewr"]} />} />
+        <PageHead icon={Ban} title={tx("Fail2ban")} tags={<HeadTags counts={read ? [plural(read, "machine lue", "machines lues")] : []} sources={[tools[0]]} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["logviewr"]} />} />
         {sources.length > 0 && <Fail2banStats sources={sources} />}
         {machines.length > 0 && <MachineFail2ban rows={machines} />}
         {sources.map((c) => <Fail2banCard key={`${c.connector}/${c.name}`} c={c} />)}
