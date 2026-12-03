@@ -3,8 +3,8 @@
 // with its pencil. The plumbing stays folded at the bottom.
 import { scoreTone } from "../lib/figureTones";
 import { usePageView } from "../lib/route";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ExternalLink, Eye, EyeOff, Globe, Layers, Plus, Server, Boxes } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ExternalLink, Eye, EyeOff, Globe, Layers, Plus, Server, SlidersHorizontal, Boxes } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { send, type Snapshot } from "../api";
 import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
 import { ipNum } from "../lib/format";
@@ -18,6 +18,7 @@ import { Badge, ChipButton, Empty, FilterBar, SearchBox, type Tone } from "../co
 import { ServiceDetail } from "./ServiceDetail";
 import { RereadButton, testService } from "../components/Reread";
 import { ServiceEdit } from "../components/ServiceEdit";
+import { Overlay } from "../components/Overlay";
 import { NoteLine } from "../components/form";
 import { pointConnectors } from "../lib/connectorPrefill";
 import type { Note } from "../lib/forms";
@@ -284,6 +285,7 @@ const groupPage = (g: ServiceGroup) => `#services/all/${encodeURIComponent(g.hos
 /** A service's own page (#services/all/<place>), alone in a frame: where it runs, the full sheet of the place picked, then its settings */
 function ServicePage({ g, hosts, focusKey, hiddenMap, watchKeys, admin }: Readonly<{ g: ServiceGroup; hosts: Host[]; focusKey: string; hiddenMap: HiddenMap; watchKeys: Set<string>; admin: boolean }>) {
   const [note, setNote] = useState<Note>(null), [dirty, setDirty] = useState(false), [pending, setPending] = useState<(() => void) | null>(null), [saved, setSaved] = useState(0);
+  const [editing, setEditing] = useState(false);
   const sheetKey = firstSheet(g, focusKey), sheet = g.hosts.find((r) => keyOfRow(r) === sheetKey);
   const guard = (go: () => void) => (dirty ? setPending(() => go) : go());   // unsaved settings: ask before they are lost
   const back = () => { location.hash = "#services/all"; };
@@ -292,7 +294,7 @@ function ServicePage({ g, hosts, focusKey, hiddenMap, watchKeys, admin }: Readon
   return (
     <div className="flex flex-col gap-3 py-4">
       <PageExit label={tx("Services")} onLeave={() => guard(back)} />
-      {pending && <LeaveAsk onQuit={() => { setPending(null); setDirty(false); pending(); }} onStay={() => setPending(null)} />}
+      {pending && !editing && <LeaveAsk onQuit={() => { setPending(null); setDirty(false); pending(); }} onStay={() => setPending(null)} />}
       <section className="flex flex-col gap-4 rounded-xl border border-link bg-bg2 p-3 ring-2 ring-link sm:p-4" aria-label={g.name}>
         <div className="flex flex-wrap items-center gap-3">
           <GroupLogo name={g.name} lead={lead} />
@@ -302,6 +304,7 @@ function ServicePage({ g, hosts, focusKey, hiddenMap, watchKeys, admin }: Readon
             {url && <a href={url} target="_blank" rel="noopener" className={`${quiet} no-underline`}>{(g.domains[0] ?? addressOf(g, lead))}<ExternalLink size={13} aria-hidden /></a>}
             {g.cards.length > 0 && <a href="#settings/connectors" onClick={() => pointConnectors([g.cards[0].connector])} className={`${quiet} no-underline`}>{tx("Connecteur {0}", g.cards[0].label)}</a>}
             {g.cards.some((c) => c.connector === "netatmo") && <a href="#domotique/netatmo" className={`${quiet} no-underline`}>{tx("Ouvrir la page")}</a>}
+            {sheet && admin && <button type="button" className={quiet} onClick={() => setEditing(true)}><SlidersHorizontal size={14} aria-hidden />{tx("Réglages")}</button>}
           </span>
         </div>
         {reasons.length > 0 && <div className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2">
@@ -320,11 +323,23 @@ function ServicePage({ g, hosts, focusKey, hiddenMap, watchKeys, admin }: Readon
           {admin && sheet.manual && sheet.ip && sheet.port && <ManualActions r={sheet} onEdit={() => guard(() => { location.hash = servicePage("manual", sheet); })} />}
           <ServiceDetail r={sheet} admin={admin} ports={portsOf(sheet, hosts)} related={relatedOf(sheet, hosts)} onOpen={(h) => guard(() => openService(h))} />
         </PageSection>}
-        {sheet && admin && <PageSection title={tx("Réglages")}>
-          <ServiceEdit key={`${keyOfRow(sheet)}#${saved}`} r={sheet} logo={<ServiceLogo r={sheet} auto />} onDirty={setDirty} onClose={() => { setDirty(false); setSaved(saved + 1); }} onCancel={() => guard(back)} />
-        </PageSection>}
       </section>
+      {editing && sheet && admin && <SettingsOverlay r={sheet} saved={saved} onDirty={setDirty} guard={guard} ask={pending && <LeaveAsk onQuit={() => { setPending(null); setDirty(false); pending(); }} onStay={() => setPending(null)} />}
+        onDone={(wasSaved) => { setDirty(false); setEditing(false); if (wasSaved) setSaved(saved + 1); }} />}
     </div>
+  );
+}
+
+/** The settings of the place picked, in a form window (closed by its own Save or Cancel only): Cancel with changes not saved asks first (« ask », shown in the window) */
+function SettingsOverlay({ r, saved, onDirty, guard, ask, onDone }: Readonly<{ r: Host; saved: number; onDirty: (d: boolean) => void; guard: (go: () => void) => void; ask: ReactNode; onDone: (saved: boolean) => void }>) {
+  const close = () => guard(() => onDone(false));
+  return (
+    <Overlay medium form title={<><SlidersHorizontal size={18} aria-hidden />{tx("Réglages")}<span className="font-normal text-muted">{r.name}</span></>} onClose={close}>
+      <div className="mt-3 flex flex-col gap-3">
+        {ask}
+        <ServiceEdit key={`${keyOfRow(r)}#${saved}`} r={r} logo={<ServiceLogo r={r} auto />} onDirty={onDirty} onClose={() => onDone(true)} onCancel={close} />
+      </div>
+    </Overlay>
   );
 }
 

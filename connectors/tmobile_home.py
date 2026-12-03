@@ -16,6 +16,7 @@ import hashlib
 from connectors.base import ConnectorError, Field, RateLimited
 from connectors.box_kit import Box, box_card
 from connectors.status_kit import MAX_FACTS, StatusConnector, fact, num
+from msv.core.plural import agree
 
 LOGIN_PATH = "auth/login"
 GATEWAY_PATH = "gateway?get=all"
@@ -56,7 +57,7 @@ def signal_fact(name: str, cell) -> dict | None:
     bars = num(cell.get("bars"))
     bands = cell.get("bands")
     parts = [
-        bars is not None and f"{bars:g} barre(s)",
+        bars is not None and f"{bars:g} {agree(bars, 'barre')}",
         (rsrp := num(cell.get("rsrp"))) is not None and f"RSRP {rsrp:g} dBm",
         (rsrq := num(cell.get("rsrq"))) is not None and f"RSRQ {rsrq:g} dB",
         (sinr := num(cell.get("sinr"))) is not None and f"SINR {sinr:g} dB",

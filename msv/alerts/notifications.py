@@ -18,6 +18,7 @@ from datetime import datetime
 
 from msv.alerts import alerts
 from msv.alerts import notify
+from msv.core.plural import plural
 
 SENSORS: dict[str, tuple[str, str]] = {   # clé -> (libellé, repère)
     "level": ("État de la santé", "🩺"), "cpu": ("Processeur", "⚙️"), "mem": ("Mémoire", "🧠"), "disk": ("Disque le plus rempli", "💽"),
@@ -111,7 +112,7 @@ def sensor_values(h: dict, m: dict | None) -> dict[str, str]:
     sm = h.get("smart") or {}
     if sm.get("accessible") and sm.get("disks"):
         bad = [d["device"] for d in sm["disks"] if d.get("failed") or not d.get("healthy", True)]
-        out["smart"] = f"{len(sm['disks'])} disque(s), " + (f"défaut : {', '.join(bad)}" if bad else "tous sains")
+        out["smart"] = f"{plural(len(sm['disks']), 'disque')}, " + (f"défaut : {', '.join(bad)}" if bad else "tous sains")
     sa = h.get("ssh_auth") or {}
     if sa.get("available"):
         out["ssh_failed"] = f"{sa.get('failed_24h', 0)}"

@@ -51,7 +51,7 @@
 > - **Les retours sont les bienvenus** : [questions et idées](https://github.com/Erreur32/MyServices/discussions), bugs et demandes de
 >   connecteur (voir plus bas). Les pull requests ne sont pas encore traitées.
 >
-> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.39.0`, `0.39.1`…).
+> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.39.1`, `0.39.2`…).
 > Détail : [CHANGELOG.md](CHANGELOG.md) (en anglais) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (en anglais).
 
 ## Local uniquement, respect de la vie privée
@@ -107,7 +107,7 @@ Puis ouvrez **`http://<IP>:8090/`** (l'appli est à la racine du site ; les anci
 
 > **L'application écoute sur le port `8090`.** C'est un réglage, pas une valeur figée : si le 8090 est déjà pris sur votre machine, mettez **`MYSERVICES_PORT=8095`** (ou un autre port libre) dans un fichier `.env` à côté de `docker-compose.yaml` (exemple : [`deploy/env.example`](deploy/env.example), téléchargé par le second `curl` ci-dessus), puis lancez `docker compose up -d` et ouvrez `http://<IP>:8095/`. Le conteneur utilise le réseau de l'hôte : modifier un `ports:` ne servirait à rien.
 
-Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.39.0` une version précise, `:main` le dernier commit de la branche `main`.
+Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.39.1` une version précise, `:main` le dernier commit de la branche `main`.
 Mise à jour : `docker compose pull && docker compose up -d` (réglages et données restent dans les volumes `./config` et `./data`).
 
 ---
@@ -324,7 +324,7 @@ Presque tout se règle dans la page (Réglages). Fichiers et variables, pour mé
 | `MYSERVICES_ALLOW` | réseaux autorisés à ouvrir la page (défaut : réseaux privés et boucle locale) |
 | `MYSERVICES_HOST_USER` | compte SSH de l'alias `hote` (la machine hôte) |
 | `MYSERVICES_COLLECT_AT` | horaire de la collecte, `minutes heures` (défaut `0,15,30,45 *`) ; idem avec `MYSERVICES_WATCH_AT`, `MYSERVICES_HEALTH_AT` et `MYSERVICES_BACKUPS_AT` |
-| `MYSERVICES_GITHUB_TOKEN` | jeton GitHub facultatif (aucun droit nécessaire) pour les dernières versions des logiciels installés à la main ; sans lui, requêtes anonymes, peu nombreuses et gardées en cache |
+| `MYSERVICES_GITHUB_TOKEN` | jeton GitHub facultatif (à grain fin, « Public repositories (read-only) », aucun droit) pour les dernières versions des logiciels installés à la main ; sans lui, requêtes anonymes, peu nombreuses et gardées en cache. Mettre la valeur dans `.env` et décommenter sa ligne sous `environment:` dans le compose |
 | `TZ` | fuseau horaire |
 
 Les horaires se modifient aussi à chaud dans Collecte › Tâches et horaires, sauf ceux fixés par une variable. Un exemple complet : [`deploy/compose.example.yaml`](deploy/compose.example.yaml).

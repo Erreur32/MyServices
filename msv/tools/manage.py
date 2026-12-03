@@ -23,6 +23,7 @@ app_user.drop_root()   # docker compose exec : root -> compte 10001, sinon la ba
 
 from msv.core.auth import AuthError, Store, db_path
 from msv.core.config import CFG
+from msv.core.plural import plural
 
 TOOL = "manage.py"
 
@@ -74,8 +75,9 @@ def main() -> int:
             tmp.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")  # NOSONAR S2083: path from the config or environment, never from a request; only the content comes from the user
             tmp.chmod(0o600)
             tmp.replace(f)
-            store.audit("secrets chiffrés", TOOL, None, f"{n} valeur(s)")
-            print(f"{n} secret(s) chiffré(s) dans {f} (clé : {secrets_store.key_path(f)}, à sauvegarder avec /config)")
+            store.audit("secrets chiffrés", TOOL, None, plural(n, "valeur"))
+            # fixed text: neither the count nor the key path (read from MYSERVICES_SECRET_KEY) is printed, CodeQL takes both for secrets
+            print(f"valeurs sensibles chiffrées dans {f} (clé : secret.key à côté, ou MYSERVICES_SECRET_KEY ; à sauvegarder avec /config)")
         elif cmd == "audit":
             for a in reversed(store.audit_log(int(args[1]) if len(args) > 1 else 50)):
                 print(f"{datetime.fromtimestamp(a['ts']):%Y-%m-%d %H:%M:%S} {a['ip'] or '-':15} {a['username'] or '-':12} "

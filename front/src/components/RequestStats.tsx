@@ -7,7 +7,7 @@ import { read, send } from "../api";
 import { copyText } from "../lib/clipboard";
 import { dateTime } from "../lib/format";
 import { quiet } from "../lib/forms";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { usePoll } from "../lib/polling";
 import { InfoNote } from "./InfoNote";
 import { useSort } from "../lib/filter";
@@ -52,7 +52,7 @@ export function PulseCosts({ pulses }: Readonly<{ pulses: PulseCost[] }>) {
       {pulses.map((p) => (
         <li key={p.name}>
           <b>{PULSE_NAME[p.name]}</b>{" "}
-          {p.every > 0 ? tx("{0} cible(s), une passe toutes les {1} s : {2} connexions par minute", p.targets, p.every, p.per_min) : tx("coupé")}
+          {p.every > 0 ? tx("{0}, une passe toutes les {1} s : {2} connexions par minute", plural(p.targets, "cible"), p.every, p.per_min) : tx("coupé")}
         </li>
       ))}
       <li className="text-muted">{tx("Pouls au total : {0} connexions par minute", total)}</li>

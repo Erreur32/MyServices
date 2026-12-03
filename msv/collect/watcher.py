@@ -47,6 +47,9 @@ from msv.alerts import notify
 from msv.collect import installed, pulse
 from msv.collect import recheck
 from msv.core.config import CFG, next_timer_run
+from msv.core.plural import plural
+
+BAN, CHANGE = "bannissement", "changement"   # words agreed with a count (msv.core.plural)
 
 NAME = "myservices-watcher"
 DATA = Path(CFG["web_dir"]) / "data.json"
@@ -66,7 +69,7 @@ COLLECTOR = CFG["collector_name"] or socket.gethostname()
 SEVERITY = {"panne": 3, "unhealthy": 3, "perime": 3, "securite": 2, "ui_hors": 1,
             "nouveau": 1, "disparu": 1, "retabli": 0, "dns": 2,
             "hors_ligne": 3, "ssh_down": 3, "en_ligne": 0, "ssh_ok": 0, "connecteur": 2, "connecteur_ok": 0, "connecteur_version": 1, "appareil": 1,
-            "vm_arret": 2, "vm_marche": 0, "stockage": 2, "stockage_ok": 0, "menace": 2, "nextcloud": 1, "maj_image": 1, "maj_machine": 1, "maj_logiciel": 1, "logiciel_arret": 2, "jail_hausse": 2, "web_pic": 2, "aspiration": 1}
+            "vm_arret": 2, "vm_marche": 0, "stockage": 2, "stockage_ok": 0, "menace": 2, "nextcloud": 1, "maj_image": 1, "maj_machine": 1, "maj_logiciel": 1, "logiciel_arret": 2, "agent_silencieux": 1, "agent_revenu": 0, "jail_hausse": 2, "web_pic": 2, "aspiration": 1}
 LABEL = {"panne": "🔴 Panne", "retabli": "🟢 Rétabli", "nouveau": "🆕 Nouveau", "disparu": "➖ Disparu",
          "securite": "🛡️ Sécurité", "ui_hors": "🌐 UI sans domaine", "unhealthy": "💔 Unhealthy",
          "perime": "⏱️ Données périmées", "hors_ligne": "📴 Machine hors ligne",
@@ -74,7 +77,7 @@ LABEL = {"panne": "🔴 Panne", "retabli": "🟢 Rétabli", "nouveau": "🆕 Nou
          "dns": "🧭 DNS", "connecteur": "🔌 Connecteur en panne", "connecteur_ok": "🔌 Connecteur rétabli", "connecteur_version": "🔌 Version non testée",
          "appareil": "📡 Nouvel appareil", "vm_arret": "⏹️ VM arrêtée", "vm_marche": "▶️ VM en marche",
          "stockage": "💽 Stockage presque plein", "stockage_ok": "💽 Stockage dégagé", "menace": "🚨 Nouvelle menace", "nextcloud": "☁️ Nextcloud à regarder",
-         "maj_image": "🐳 Image à mettre à jour", "maj_machine": "📦 Mises à jour machine", "maj_logiciel": "🧰 Logiciel à mettre à jour", "logiciel_arret": "🧰 Logiciel arrêté", "jail_hausse": "📈 Jail qui monte",
+         "maj_image": "🐳 Image à mettre à jour", "maj_machine": "📦 Mises à jour machine", "maj_logiciel": "🧰 Logiciel à mettre à jour", "logiciel_arret": "🧰 Logiciel arrêté", "agent_silencieux": "📡 Agent silencieux", "agent_revenu": "📡 Agent revenu", "jail_hausse": "📈 Jail qui monte",
          "web_pic": "🌊 Pic de trafic web", "aspiration": "🕸️ Aspiration diffuse"}
 STORAGE_FULL = 90   # % used of a Proxmox storage
 SURGE_MIN, SURGE_FACTOR = 20, 3   # a jail « goes up » from this many bans in 24 h AND this many times its usual daily number
@@ -333,7 +336,7 @@ def threat_snaps(data: dict) -> dict | None:
             what = "IP qui passe d'un jail à l'autre" if t.get("kind") == "ip_escalation" else f"campagne depuis {t.get('asn') or 'un même réseau'}"
             out[f'menace:{c.get("name")}:{t.get("key")}'] = {
                 "label": ", ".join(t.get("ips") or [])[:80] or "?", "target": ", ".join(t.get("jails") or []) or None,
-                "detail": f'{what} : {t.get("ip_count")} IP, {t.get("bans") or "?"} bannissement(s) (LogviewR)'}
+                "detail": f'{what} : {t.get("ip_count")} IP, {plural(t.get("bans") or "?", BAN)} (LogviewR)'}
     return out
 
 
@@ -356,6 +359,44 @@ def diff_points(kind: str, prev: dict | None, cur: dict | None) -> tuple[list[di
         return [], cur
     return [{"kind": kind, "key": k, "label": v["label"], "machine": v.get("machine"), "target": v.get("target"), "detail": v["text"]}
             for k, v in cur.items() if k not in prev], cur
+
+
+def silent_agents() -> dict[str, str] | None:
+    """{IP: name} of the agents that already sent a report and went silent (revoked ones left out); None when the base cannot be read
+    (then nothing changes: no « back » for every agent)."""
+    try:
+        from msv.core.auth import db_path
+        from msv.machines.agent_reports import fresh_reports
+        reports = fresh_reports(db_path(CFG))
+    except Exception as e:  # noqa: BLE001 - no base (an install without agents) or unreadable: the watcher goes on without it
+        print(f"⚠ agents : {e}", file=sys.stderr)
+        return None
+    return {ip: str(a.get("name") or ip) for ip, a in reports.items() if a.get("seen") and not a.get("fresh")}
+
+
+def keep_silent(prev: dict, cur: dict, silent: set[str]) -> None:
+    """A machine whose agent went silent sends no ports: its services read by the agent keep their last known state (in place), instead of
+    being announced gone, then new again when it comes back. The agent itself raises « agent_silencieux »."""
+    for k, p in prev.items():
+        if k not in cur and p.get("type") == "local" and str(p.get("target") or "").rpartition(":")[0] in silent:
+            cur[k] = p
+
+
+def agent_snaps(silent: dict[str, str] | None) -> dict | None:
+    if silent is None:
+        return None
+    return {f"agent_silencieux:{ip}": {"label": name, "machine": name, "target": ip, "text": "plus aucun relevé de son agent"} for ip, name in silent.items()}
+
+
+def diff_silent(prev: dict | None, cur: dict | None) -> tuple[list[dict], dict | None]:
+    """« agent_silencieux » when an agent goes silent, « agent_revenu » when it reports again (or is revoked); the first reading is the reference."""
+    if cur is None or prev is None:
+        return [], prev if cur is None else cur
+    ev = [{"kind": "agent_silencieux", "key": k, "label": v["label"], "machine": v["machine"], "target": v["target"], "detail": v["text"]}
+          for k, v in cur.items() if k not in prev]
+    ev += [{"kind": "agent_revenu", "key": k, "label": v["label"], "machine": v["machine"], "target": v["target"], "detail": "son agent envoie de nouveau ses relevés"}
+           for k, v in prev.items() if k not in cur]
+    return ev, cur
 
 
 def diff_nextcloud(prev: dict | None, cur: dict | None) -> tuple[list[dict], dict | None]:
@@ -384,7 +425,7 @@ def image_snaps(data: dict) -> dict | None:
 
 def _update_text(apt: dict) -> str:
     n, security = apt["upgradable"], apt.get("security")
-    text = f"{n} mise(s) à jour en attente" + (f", dont {security} de sécurité" if security else "")
+    text = f"{plural(n, 'mise à jour', 'mises à jour')} en attente" + (f", dont {security} de sécurité" if security else "")
     sample = ", ".join(str(s)[:60] for s in (apt.get("sample") or [])[:5])
     return f"{text} : {sample}" if sample else text
 
@@ -454,7 +495,7 @@ def jail_surge_snaps(data: dict) -> dict | None:
             if d1 >= SURGE_MIN and d1 >= SURGE_FACTOR * usual:
                 out[f'jail_hausse:{c.get("name")}:{j.get("jail")}'] = {
                     "label": str(j.get("jail"))[:40], "machine": None, "target": c.get("name"),
-                    "text": f"{d1} bannissement(s) en 24 h, contre {usual:.0f} par jour d'habitude (LogviewR)"}
+                    "text": f"{plural(d1, BAN)} en 24 h, contre {usual:.0f} par jour d'habitude (LogviewR)"}
     return out
 
 
@@ -568,11 +609,11 @@ def load_json(path: Path, default):
 
 def message(events: list[dict], now: str) -> str:
     """Résumé court (≤ 1900 car.) : sortie standard (planificateur) et/ou webhook."""
-    lines = [f"**MyServices** · {len(events)} changement(s) · {now}"]
+    lines = [f"**MyServices** · {plural(len(events), CHANGE)} · {now}"]
     for e in events[:15]:
         lines.append(f'{LABEL[e["kind"]]} `{e["label"]}` ({e.get("machine") or "?"}) : {e["detail"]}')
     if len(events) > 15:
-        lines.append(f"… et {len(events) - 15} autre(s)")
+        lines.append(f"… et {plural(len(events) - 15, 'autre')}")
     if CFG["public_url"]:
         lines.append(CFG["public_url"].rstrip("/") + "/#historique")
     return "\n".join(lines)[:1900]
@@ -612,6 +653,9 @@ def main() -> int:
         if k not in cur and ((src.get("npm") is False and p["type"] in NPM_TYPES)
                              or (src.get("apache") is False and str(p.get("service") or "").startswith("apache2"))):
             cur[k] = p
+    silent = silent_agents()
+    if silent:
+        keep_silent(state.get("snap") or {}, cur, set(silent))
     baseline = "snap" not in state
 
     events, pending = ([], {}) if baseline else diff(state["snap"], cur, state.get("pending", {}))
@@ -649,10 +693,11 @@ def main() -> int:
     tup, tdown = tool_snaps(hosts, installed.read_prefs(installed.prefs_file(STATE_DIR)))
     luev, lucur = diff_points("maj_logiciel", state.get("tool_updates"), tup)
     ldev, ldcur = diff_points("logiciel_arret", state.get("tools_down"), tdown)
+    agev, agcur = diff_silent(state.get("agents_silent"), agent_snaps(silent))
     peaks, scraped = web_snaps(hosts)
     wpev, wpcur = diff_points("web_pic", state.get("web_peaks"), peaks)
     asev, ascur = diff_points("aspiration", state.get("web_scraped"), scraped)
-    events = sorted(tev + xev + iev + uev + jev + mjev + wpev + asev + luev + ldev + events, key=lambda e: -SEVERITY[e["kind"]])
+    events = sorted(tev + xev + iev + uev + jev + mjev + wpev + asev + luev + ldev + agev + events, key=lambda e: -SEVERITY[e["kind"]])
     nev, ncur = diff_network(state.get("network"), network_snaps(data) if data.get("network") else None)
     events = sorted(nev + events, key=lambda e: -SEVERITY[e["kind"]])
     age = (datetime.now(timezone.utc) - datetime.fromisoformat(data["generated"])).total_seconds() / 60
@@ -678,9 +723,10 @@ def main() -> int:
         icur, jcur, ucur = state.get("images", icur), state.get("jails_up", jcur), state.get("machine_updates", ucur)
         mjcur, wpcur, ascur = state.get("machine_jails_up", mjcur), state.get("web_peaks", wpcur), state.get("web_scraped", ascur)
         lucur, ldcur = state.get("tool_updates", lucur), state.get("tools_down", ldcur)
+        agcur = state.get("agents_silent", agcur)
 
     if dry:
-        print(f"=== DRY RUN (baseline={baseline}) · {len(events)} événement(s) ===")
+        print(f"=== DRY RUN (baseline={baseline}) · {plural(len(events), 'événement')} ===")
         for e in events:
             print(f'  {LABEL[e["kind"]]:<20} {e["label"]:<34} {e["detail"]}')
         return 0
@@ -688,7 +734,7 @@ def main() -> int:
     for e in events:
         e["at"], e["ts"] = now, now_dt.isoformat(timespec="seconds")
     history = prune(events + state.get("history", []), now_dt)
-    info = "baseline initialisée (aucune alerte au 1er run)" if baseline else f"{len(events)} changement(s)"
+    info = "baseline initialisée (aucune alerte au 1er run)" if baseline else plural(len(events), CHANGE)
     if events:
         if not baseline and os.environ.get("MYSERVICES_ALERTS_ENGINE") == "1":
             info += " · envoi par Réglages → Alertes"
@@ -707,7 +753,7 @@ def main() -> int:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps({"snap": cur, "pending": pending, "history": history,  # NOSONAR S2083: path from the config or environment, never from a request; only the content comes from the user
                                       "machines": mcur, "mpending": mpending, "dns": dcur,
-                                      "connectors": ccur, "cpending": cpending, "network": ncur, "virt": vcur, "vpending": vpending, "threats": tcur, "nextcloud": xcur, "images": icur, "machine_updates": ucur, "jails_up": jcur, "machine_jails_up": mjcur, "web_peaks": wpcur, "web_scraped": ascur, "tool_updates": lucur, "tools_down": ldcur,
+                                      "connectors": ccur, "cpending": cpending, "network": ncur, "virt": vcur, "vpending": vpending, "threats": tcur, "nextcloud": xcur, "images": icur, "machine_updates": ucur, "jails_up": jcur, "machine_jails_up": mjcur, "web_peaks": wpcur, "web_scraped": ascur, "tool_updates": lucur, "tools_down": ldcur, "agents_silent": agcur,
                                       "stale_reported": state.get("stale_reported", False) if same_gen else age > STALE_MIN,
                                       "gen": data.get("generated"), "last_run": now},
                                      ensure_ascii=False), encoding="utf-8")

@@ -23,7 +23,7 @@ def fresh_output(ip: object, key: str) -> str | None:
 
 
 def fresh_reports(path: str | Path) -> dict[str, dict]:
-    """{IP: {"report": relevé, "seen": date, "fresh": bool}} pour les agents actifs ayant déjà envoyé un relevé."""
+    """{IP: {"report": relevé, "seen": date, "name": nom de l'agent, "fresh": bool}} pour les agents actifs ayant déjà envoyé un relevé."""
     out, now = {}, time.time()
     db = sqlite3.connect(str(path), timeout=10, isolation_level=None)
     try:
@@ -32,6 +32,6 @@ def fresh_reports(path: str | Path) -> dict[str, dict]:
     finally:
         db.close()
     for r in rows:
-        out[r["ip"]] = {"report": json.loads(r["report"]) if r["report"] else None, "seen": r["last_seen"],
+        out[r["ip"]] = {"report": json.loads(r["report"]) if r["report"] else None, "seen": r["last_seen"], "name": r["name"],
                         "fresh": bool(r["last_seen"] and now - r["last_seen"] <= FRESH_MULT * (r["interval"] or DEFAULT_INTERVAL))}
     return out

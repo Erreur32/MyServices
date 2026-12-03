@@ -23,7 +23,7 @@ describe("DNS in state mode", () => {
       rewrites_diff: [{ domain: "x.lan", answer: "10.0.0.1", only: "10.0.0.2" }, { domain: "y.lan", answer: "10.0.0.1", only: "10.0.0.2", waiting: true }] });
     const rows = dnsWatch(d, []);
     expect(rows.map((r) => [r.sev, r.area])).toEqual([["bad", "Instance"], ["warn", "Réécritures"]]);
-    expect(rows[1].title).toBe("1 différence(s) entre instances");
+    expect(rows[1].title).toBe("1 différence entre instances");
     expect(dnsFigures(d, []).serversUp).toBe(1);
   });
   it("two NPM: each domain names its own machine, the sources list both, an unknown machine keeps its address", () => {

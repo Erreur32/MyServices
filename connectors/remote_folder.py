@@ -18,6 +18,7 @@ import subprocess
 import time
 
 from connectors.base import Connector, ConnectorError, Field, Result
+from msv.core.plural import plural
 
 PROTOCOLS = ("ftp", "ftps", "smb")
 DEFAULT_PORT = {"ftp": 21, "ftps": 21, "smb": 445}
@@ -220,4 +221,4 @@ class RemoteFolder(Connector):
             n = len(self.list_dir("/"))
         except ConnectorError as e:
             return Result(False, str(e))
-        return Result(True, f"connecté : {n} élément(s) à la racine")
+        return Result(True, f"connecté : {plural(n, 'élément')} à la racine")

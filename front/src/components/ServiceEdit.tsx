@@ -3,7 +3,7 @@
 import { Bell, BellOff, BellRing, Globe, Pause, Plug, RotateCcw, Save, Unplug, Webhook } from "lucide-react";
 import { useEffect, useState, type ReactNode, type SyntheticEvent } from "react";
 import { read, send } from "../api";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { act, input, primary, quiet, type Note } from "../lib/forms";
 import { autoUrl, detectedName } from "../lib/status";
 import type { Host } from "../types";
@@ -149,7 +149,7 @@ export function ServiceEdit({ r, logo, onClose, onCancel = onClose, onDirty }: R
         </BlockFrame>
       </div>
       <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-2 rounded-lg border border-line/60 bg-card/95 px-3 py-2">
-        <span className="mr-auto text-sm text-muted">{n ? tx("{0} changement(s) non enregistré(s)", n) : tx("Aucun changement")}</span>
+        <span className="mr-auto text-sm text-muted">{n ? plural(n, "changement non enregistré", "changements non enregistrés") : tx("Aucun changement")}</span>
         <NoteLine note={note} />
         <button type="button" className={quiet} onClick={onCancel}>{tx("Annuler")}</button>
         <button type="submit" className={primary} disabled={busy || !n}><Save size={14} aria-hidden />{tx("Enregistrer")}</button>

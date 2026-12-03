@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { dateTime } from "../lib/format";
 import { act, button, primary, type Note } from "../lib/forms";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { onStream, streamConnected } from "../lib/stream";
 import { openConnector } from "../lib/connectorPrefill";
 import { pokeScan } from "../lib/scan";
@@ -155,7 +155,7 @@ function Item({ x, reload, machines, extra }: Readonly<{ x: DiscoveryItem; reloa
       </div>
       {extra && (
         <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className={`${todo ? FOLD_WARN : FOLD} [&>:not(summary)]:mx-3 [&>:last-child]:mb-3`}>
-          <summary className={FOLD_HEAD}><ChevronRight size={16} className={`shrink-0 ${todo ? "text-warn" : "text-link"} transition-transform group-open:rotate-90`} aria-hidden />{tx("Voir et choisir les machines trouvées")}{picked > 0 && <Badge tone="info">{tx("{0} cochée(s)", picked)}</Badge>}</summary>
+          <summary className={FOLD_HEAD}><ChevronRight size={16} className={`shrink-0 ${todo ? "text-warn" : "text-link"} transition-transform group-open:rotate-90`} aria-hidden />{tx("Voir et choisir les machines trouvées")}{picked > 0 && <Badge tone="info">{plural(picked, "cochée")}</Badge>}</summary>
           <div className="flex flex-col gap-3">{extra(setPicked)}</div>
         </details>
       )}
@@ -242,7 +242,7 @@ export function DiscoveryReminder({ machines }: Readonly<{ machines?: Machine[] 
           <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-warn/20 text-warn">
             <Bell size={18} aria-hidden />
             <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-warn px-1 text-[11px] font-bold leading-none text-bg shadow"
-              title={tx("{0} chose(s) à faire pour compléter la découverte", todo.length)}>{todo.length}</span>
+              title={plural(todo.length, "chose à faire pour compléter la découverte", "choses à faire pour compléter la découverte")}>{todo.length}</span>
           </span>
           <span className="min-w-0 flex-1">
             <h2 className="text-base font-bold">{tx("À faire pour compléter la découverte")}</h2>
@@ -291,7 +291,7 @@ export function DiscoveryBell({ machines }: Readonly<{ machines?: Machine[] }>) 
   const n = d?.todo ?? 0, sug = d?.suggest ?? 0;
   if (!n && !sug) return null;
   const todo = d!.items.filter((x) => x.state === "todo");
-  const label = n ? tx("{0} chose(s) à faire pour compléter la découverte", n) : tx("{0} suggestion(s) facultative(s)", sug);
+  const label = n ? plural(n, "chose à faire pour compléter la découverte", "choses à faire pour compléter la découverte") : plural(sug, "suggestion facultative", "suggestions facultatives");
   return (
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen(!open)} aria-haspopup="dialog" aria-expanded={open} title={label} aria-label={label}
@@ -320,7 +320,7 @@ export function DiscoveryBell({ machines }: Readonly<{ machines?: Machine[] }>) 
           {sug > 0 ? suggestionGroups(d!.items).map((g) => (
             <a key={g.href} href={g.href} onClick={() => setOpen(false)}
               className="flex items-center gap-2 border-t border-line/70 px-4 py-2.5 text-sm text-muted no-underline hover:bg-bg2 hover:text-txt">
-              <Lightbulb size={14} className="text-link" aria-hidden />{g.apps ? tx("{0} appli(s) à relier (facultatif)", g.n) : tx("{0} autre(s) suggestion(s) de découverte (facultatif)", g.n)}
+              <Lightbulb size={14} className="text-link" aria-hidden />{g.apps ? plural(g.n, "appli à relier (facultatif)", "applis à relier (facultatif)") : plural(g.n, "autre suggestion de découverte (facultatif)", "autres suggestions de découverte (facultatif)")}
               <ChevronRight size={14} className="ml-auto" aria-hidden />
             </a>
           )) : (

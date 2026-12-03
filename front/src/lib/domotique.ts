@@ -1,7 +1,7 @@
 // « Domotique » page: what the Netatmo connector (else Home Assistant) read, put in the order of a house (figures, sensors room by room, shutters, cameras).
 import type { Snapshot } from "../api";
 import type { HouseCurves, NetatmoModule } from "../types";
-import { LOCALE, tx } from "./i18n";
+import { LOCALE, plural, tx } from "./i18n";
 import { tapoDevices } from "./tapo";
 
 const SENSORS = ["NAMain", "NAModule1", "NAModule2", "NAModule3", "NAModule4", "NHC"];
@@ -75,7 +75,7 @@ export function house(snap: Snapshot) {
   const co2 = indoor.filter((m) => typeof m.values.co2 === "number").sort((a, b) => Number(b.values.co2) - Number(a.values.co2))[0];
   const worst = co2 ? Number(co2.values.co2) : 0;
   const tiles: { label: string; value: string; sub?: string; tone?: HouseTone }[] = [
-    { label: tx("Intérieur"), value: span(numbers(indoor, "temperature"), "°"), sub: tx("{0} pièce(s)", indoor.length) },
+    { label: tx("Intérieur"), value: span(numbers(indoor, "temperature"), "°"), sub: plural(indoor.length, "pièce") },
   ];
   if (outdoor.length) tiles.push({ label: tx("Extérieur"), value: span(numbers(outdoor, "temperature"), "°"), sub: outdoor[0].values.humidity != null ? tx("humidité {0} %", outdoor[0].values.humidity) : undefined });
   if (co2) tiles.push({ label: tx("CO2 le plus haut"), value: `${num(worst)} ppm`, sub: co2.name, tone: co2Tone(worst) });

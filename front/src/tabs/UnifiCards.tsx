@@ -7,7 +7,7 @@ import { read } from "../api";
 import { Badge, Dim, Empty } from "../components/ui";
 import { input, quiet } from "../lib/forms";
 import { appIcon, modelIcon } from "../lib/appIcons";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { usePoll } from "../lib/polling";
 import { useStoredFlag } from "../lib/storedFlag";
 import { applyOrder, cardDefaults, cardLayoutWidth, cardScale, clampSpan, GRID_COLUMNS, textZoom, TYPE_ORDER, useCardLayout } from "../lib/cardLayout";
@@ -203,7 +203,7 @@ export function UnifiCards() {
                   <Badge tone="off">{tx("Modèle")} : {d.model}</Badge>
                   <Badge tone="off">{(() => { const [Icon, label] = TYPE_ICON[d.type]; return <><Icon size={12} aria-hidden />{label}</>; })()}</Badge>
                   <Badge tone={d.exact ? "ok" : "warn"} title={d.exact ? d.modelKey ?? "" : tx("Pas de face avant dédiée à ce modèle : une face générique est dessinée")}>{d.exact ? tx("face avant dédiée") : tx("face générique")}</Badge>
-                  <Badge tone="off">{tx("{0} port(s)", d.portCount)}</Badge>
+                  <Badge tone="off">{plural(d.portCount, "port")}</Badge>
                 </div>
                 <div className="px-3 pb-4">
                   {cardReady && <DeviceCard deviceId={d.id} hass={hass} showPanel={showPanel} height={heights[d.id] ?? cardDefaults(d.type, d.portCount).height} uplinkPort={uplinks[d.id]} layoutWidth={cardLayoutWidth(d.portCount)} />}

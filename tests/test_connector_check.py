@@ -42,8 +42,8 @@ class CheckSaved(unittest.TestCase):
         self.assertIn("injoignable", msg)
 
     def test_passing_test(self):
-        with mock.patch("connectors.beszel.Beszel.test", return_value=Result(True, "2 système(s)", "0.21.0")):
-            self.assertEqual(settings.check_saved("beszel", "hub"), (True, "2 système(s)"))
+        with mock.patch("connectors.beszel.Beszel.test", return_value=Result(True, "2 systèmes", "0.21.0")):
+            self.assertEqual(settings.check_saved("beszel", "hub"), (True, "2 systèmes"))
 
     def test_connector_bug_is_readable(self):
         with mock.patch("connectors.beszel.Beszel.test", side_effect=KeyError("x")):
@@ -86,11 +86,11 @@ class SaveAndSwitch(unittest.TestCase):
         return r.json(), chk
 
     def test_passing_test_collects(self):
-        out, _ = self.save((True, "1 système(s)"))
+        out, _ = self.save((True, "1 système"))
         self.assertTrue(out["enabled"])
         self.assertEqual(settings.names("beszel"), ["hub"])
         self.reread.assert_called_once()
-        self.assertEqual(routes_services._tests()["beszel/hub"]["message"], "1 système(s)")   # the card shows it at once
+        self.assertEqual(routes_services._tests()["beszel/hub"]["message"], "1 système")   # the card shows it at once
 
     def test_failing_test_saves_switched_off(self):
         out, _ = self.save((False, "HTTP 400"))

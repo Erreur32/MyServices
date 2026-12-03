@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 
 from connectors.base import Connector, ConnectorError, Field, Result
+from msv.core.plural import plural
 
 STATUS = {0: "down", 1: "up", 2: "pending", 3: "maintenance"}
 LINE = re.compile(r'^([a-z_]+)\{(.*)\}\s+(\S+)$')
@@ -100,7 +101,7 @@ class UptimeKuma(Connector):
         except ConnectorError as e:
             return Result(False, str(e))
         down = sum(1 for m in mons if m["status"] == "down")
-        return Result(True, f"{len(mons)} sonde(s)" + (f", {down} en panne" if down else ""), v)
+        return Result(True, plural(len(mons), "sonde") + (f", {down} en panne" if down else ""), v)
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:

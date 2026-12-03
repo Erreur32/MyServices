@@ -14,6 +14,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from msv.core.plural import agree
+
 HERE = Path(__file__).resolve().parents[2]   # the project folder (msv/core/config.py -> ../..): config.json, agent/, web/
 
 DEFAULTS = {
@@ -98,7 +100,7 @@ def _read_user(f: Path, fatal: bool) -> dict:
             _fail(f"{f} : {e}", fatal)
     unknown = sorted(k for k in user if k not in DEFAULTS and not k.startswith("_"))
     if unknown:
-        print(f"{f} : clé(s) inconnue(s) ignorée(s) : {', '.join(unknown)}", file=sys.stderr)
+        print(f"{f} : {agree(len(unknown), 'clé inconnue ignorée', 'clés inconnues ignorées')} : {', '.join(unknown)}", file=sys.stderr)
     return {k: v for k, v in user.items() if k in DEFAULTS}
 
 

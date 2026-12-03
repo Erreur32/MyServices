@@ -8,7 +8,7 @@ import { rootDomain, rowKind, type RowKind } from "../lib/availability";
 import { useFilter, type Chip, type Facet, type Selected } from "../lib/filter";
 import { input } from "../lib/forms";
 import { dateTime, hm, longDay } from "../lib/format";
-import { LANG, tx } from "../lib/i18n";
+import { LANG, plural, tx } from "../lib/i18n";
 import { ChipButton, Empty } from "../components/ui";
 import { Dot } from "../components/marks";
 import { InfoNote } from "../components/InfoNote";
@@ -140,7 +140,7 @@ function Row({ x, step }: Readonly<{ x: Item; step: Report["step"] }>) {
         <span title={kind} className="shrink-0 text-dim"><Icon size={14} aria-label={kind} /></span>
       </span>
       <span className={`text-right font-mono text-sm font-bold tabular-nums ${pctTone(x.uptime)}`}>{pct(x.uptime)}</span>
-      <span className="text-xs text-dim tabular-nums">{x.ms != null && `${x.ms} ms`}{x.down > 0 && <span className="block text-bad">{tx("{0} relevé(s) en panne", x.down)}</span>}</span>
+      <span className="text-xs text-dim tabular-nums">{x.ms != null && `${x.ms} ms`}{x.down > 0 && <span className="block text-bad">{plural(x.down, "relevé en panne", "relevés en panne")}</span>}</span>
       <Strip cells={x.cells} step={step} />
     </li>
   );

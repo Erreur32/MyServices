@@ -1,7 +1,7 @@
 // The DNS tab in « state » mode: the four figures and the rows to watch, worked out from the snapshot (data.dns and the dns part of
 // each NPM host). One row per problem; the differences, orphans and invalid rewrites are grouped, their items in the detail.
 import type { Dns, Host } from "../types";
-import { tx } from "./i18n";
+import { plural, tx } from "./i18n";
 import { dnsSync, hostName } from "./status";
 
 export interface DnsRow { key: string; sev: "bad" | "warn"; area: string; title: string; detail: string; anchor: string }
@@ -43,7 +43,7 @@ export const serverList = (g: Dns): string => Object.entries(g.servers).map(([ip
 function rewriteRows(g: Dns): DnsRow[] {
   const out: DnsRow[] = [];
   const diff = [...g.rewrites_diff, ...g.user_rules_diff].filter((x) => !x.waiting);
-  if (diff.length) out.push({ key: "diff", sev: "warn", area: tx("Réécritures"), title: tx("{0} différence(s) entre instances", diff.length), detail: diff.slice(0, 4).map((x) => x.rule ?? x.domain).join(", ") + (diff.length > 4 ? "…" : ""), anchor: "diff" });
+  if (diff.length) out.push({ key: "diff", sev: "warn", area: tx("Réécritures"), title: plural(diff.length, "différence entre instances", "différences entre instances"), detail: diff.slice(0, 4).map((x) => x.rule ?? x.domain).join(", ") + (diff.length > 4 ? "…" : ""), anchor: "diff" });
   if (g.orphans.length) out.push({ key: "orphans", sev: "warn", area: tx("Réécritures"), title: tx("{0} vers un host NPM inactif", g.orphans.length), detail: g.orphans.slice(0, 4).map((x) => x.domain).join(", ") + (g.orphans.length > 4 ? "…" : ""), anchor: "orphans" });
   if (g.invalid?.length) out.push({ key: "invalid", sev: "warn", area: tx("Réécritures"), title: tx("{0} au nom invalide", g.invalid.length), detail: g.invalid.slice(0, 4).map((x) => x.domain).join(", "), anchor: "invalid" });
   return out;
@@ -53,7 +53,7 @@ export function dnsWatch(g: Dns, hosts: Host[], at = Date.now()): DnsRow[] {
   const out: DnsRow[] = [];
   for (const [ip, s] of Object.entries(g.servers)) {
     if (serverUp(s)) continue;
-    const why = s.resolver || s.readable ? tx("{0} requête(s) sans réponse", s.silent) : tx("configuration illisible");
+    const why = s.resolver || s.readable ? plural(s.silent, "requête sans réponse", "requêtes sans réponse") : tx("configuration illisible");
     out.push({ key: `srv/${ip}`, sev: "bad", area: tx("Instance"), title: s.name, detail: `${ip} · ${why}`, anchor: "servers" });
   }
   const sync = dnsSync(g, at);

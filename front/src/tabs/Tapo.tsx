@@ -9,7 +9,7 @@ import { useSort } from "../lib/filter";
 import { ipNum } from "../lib/format";
 import { appIcon } from "../lib/appIcons";
 import { linePath, scaleOf } from "../lib/domotique";
-import { LOCALE, tx } from "../lib/i18n";
+import { LOCALE, plural, tx } from "../lib/i18n";
 import { pictureReason, pictureText } from "../lib/picture";
 import { tapoGroups, tapoState, tapoSummary, wifiBars, type TapoTone } from "../lib/tapo";
 import { recorderAt } from "../lib/video";
@@ -170,7 +170,7 @@ export function Tapo({ snap }: Readonly<{ snap: Snapshot }>) {
       )}
       {g.all.length > 0 && (
         <nav className="flex gap-2.5 overflow-x-auto pb-1" aria-label={tx("Chiffres clés")}>
-          {s.watts !== null && <StatTile n={`${n(s.watts)} W`} label={tx("Consommation maintenant")} sub={tx("{0} prise(s) allumée(s)", g.plugs.filter((d) => d.on && d.power_w != null).length)} />}
+          {s.watts !== null && <StatTile n={`${n(s.watts)} W`} label={tx("Consommation maintenant")} sub={plural(g.plugs.filter((d) => d.on && d.power_w != null).length, "prise allumée", "prises allumées")} />}
           {s.today_kwh !== null && <StatTile n={`${n(s.today_kwh, 2)} kWh`} label={tx("Aujourd'hui")} sub={tx("depuis minuit")} />}
           {s.month_kwh !== null && <StatTile n={`${n(s.month_kwh, 1)} kWh`} label={tx("Ce mois")} sub={tx("depuis le 1er")} />}
           {s.cameras.total > 0 && <StatTile n={`${s.cameras.up} / ${s.cameras.total}`} label={tx("Caméras")} sub={tx("en ligne")} tone={s.cameras.up < s.cameras.total ? "warn" : undefined} />}

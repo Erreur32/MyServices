@@ -48,7 +48,7 @@ import { MachineIcon } from "../components/MachineIcon";
 import { FollowAsk, FollowIcon } from "../components/MachineFollow";
 import { InfoNote } from "../components/InfoNote";
 import { Badge, Cards, Count, Dim, Empty, Fill, FilterBar, GradientFill, Level, Pct, SearchBox, Table, Td, Th, type Tone } from "../components/ui";
-import { tx } from "../lib/i18n";
+import { byCount, plural, tx } from "../lib/i18n";
 import { hardwareRows } from "../lib/hardware";
 
 
@@ -133,7 +133,7 @@ function topDisk(h?: HealthHost) {
 function webLine(w: NonNullable<Machine["web"]>[number]): string {
   const ports = w.ports.map((p) => ":" + p).join(" ") || "-";
   const behind = w.behind ? " → " + (w.behind.name ?? w.behind.addr) : "";
-  const vhosts = w.vhosts ? " · " + tx("{0} vhost(s)", w.vhosts) : "";
+  const vhosts = w.vhosts ? " · " + plural(w.vhosts, "vhost") : "";
   const stopped = w.up ? "" : " · " + tx("arrêté");
   return `${ports}  ${modeLabel(w.mode)} · ${w.name}${behind}${vhosts}${stopped}`;
 }
@@ -145,11 +145,11 @@ function Servers({ m, snap, max }: { m: Machine; snap: Snapshot; max?: number })
   for (const w of m.web ?? []) groups.set(w.key, [...(groups.get(w.key) ?? []), w]);
   const chips: { key: string; icon: string | null; label: string; tip: string; bad?: boolean }[] = [...groups].map(([key, ws]) => {
     const stopped = ws.filter((w) => !w.up).length, down = stopped + (key === "apache" ? apDown : 0);
-    const head = [ws[0].label, ws.length > 1 ? tx("{0} instances", ws.length) : "", stopped ? tx("{0} arrêtée(s)", stopped) : "", key === "apache" && apDown ? tx("{0} en panne", apDown) : ""].filter(Boolean).join(" · ");
+    const head = [ws[0].label, ws.length > 1 ? tx("{0} instances", ws.length) : "", stopped ? plural(stopped, "arrêtée") : "", key === "apache" && apDown ? tx("{0} en panne", apDown) : ""].filter(Boolean).join(" · ");
     const lines = ws.map(webLine);
     return { key, icon: appIcon([ws[0].label]), label: ws[0].label, tip: [head, ...lines].join("\n"), bad: down > 0 };
   });
-  if (i.docker) chips.push({ key: "docker", icon: appIcon(["Docker"]), label: "Docker", tip: tx("Docker : {0} conteneur(s) en cours", i.docker) });
+  if (i.docker) chips.push({ key: "docker", icon: appIcon(["Docker"]), label: "Docker", tip: tx("Docker : {0}", plural(i.docker, "conteneur en cours", "conteneurs en cours")) });
   const shown = max && chips.length > max ? chips.slice(0, max) : chips, more = chips.slice(shown.length);
   return chips.length ? (
     <div className={`flex items-center gap-1 ${max ? "flex-nowrap" : "flex-wrap"}`}>
@@ -733,7 +733,7 @@ type Jail = NonNullable<NonNullable<HostSystem["fail2ban"]>["jails"]>[number];
 /** Fail2ban in one line, its jails are folded at the foot of the card */
 function JailsLine({ jails }: Readonly<{ jails: Jail[] }>) {
   const banned = jails.reduce((n, j) => n + j.banned, 0);
-  return <span className={banned ? "text-warn" : ""}>{tx("{0} bannie(s) · {1} prison(s)", banned, jails.length)}</span>;
+  return <span className={banned ? "text-warn" : ""}>{tx("{0} · {1}", plural(banned, "bannie"), plural(jails.length, "prison"))}</span>;
 }
 
 /** The long lists of the health card, folded at its foot: big log files, Fail2ban jails */
@@ -745,7 +745,7 @@ function HealthMore({ h }: Readonly<{ h: HealthHost }>) {
   return (
     <DetailMore label={`${what} (${logs.length + jails.length})`}>
       {logs.length > 0 && <DetailRow k={tx("Gros journaux")} wide><MiniTable rows={logs} /></DetailRow>}
-      {jails.length > 0 && <DetailRow k="Fail2ban" wide><MiniTable rows={jails.map((j) => ({ name: j.name, value: tx("{0} bannie(s)", j.banned), tone: j.banned ? "text-warn" : "", dim: !j.banned }))} /></DetailRow>}
+      {jails.length > 0 && <DetailRow k="Fail2ban" wide><MiniTable rows={jails.map((j) => ({ name: j.name, value: plural(j.banned, "bannie"), tone: j.banned ? "text-warn" : "", dim: !j.banned }))} /></DetailRow>}
     </DetailMore>
   );
 }
@@ -814,7 +814,7 @@ function SudoHint({ rule, file, note }: Readonly<{ rule?: string; file: string; 
 /** The services to restart after an update (needrestart), or the sudo rule it needs */
 function NeedRestart({ nr }: Readonly<{ nr: NonNullable<HostSystem["needrestart"]> }>) {
   if (!nr.access) return <SudoHint rule={nr.rule} file="myservices-needrestart" />;
-  if (nr.services?.length) return <span className="text-warn" title={nr.services.join("\n")}>{tx("{0} service(s) : {1}", nr.services.length, nr.services.slice(0, 4).join(", "))}</span>;
+  if (nr.services?.length) return <span className="text-warn" title={nr.services.join("\n")}>{tx("{0} : {1}", plural(nr.services.length, "service"), nr.services.slice(0, 4).join(", "))}</span>;
   return <Dim>{tx("aucun service")}</Dim>;
 }
 
@@ -827,7 +827,7 @@ function SystemUpdates({ s }: Readonly<{ s?: HostSystem }>) {
         <Row k={tx("Automatiques")} watch="auto_upd">
           {!u.enabled ? <Dim>{tx("désactivées")}</Dim> : (
             <span className={u.errors?.length || (u.days ?? 0) > UU_STALE_DAYS ? "text-warn" : ""} title={u.errors?.join("\n") || undefined}>
-              {u.days == null ? tx("activées, jamais passées") : tx("dernier passage il y a {0}", durShort(u.days * 86400))}{u.errors?.length ? ` · ${tx("{0} erreur(s)", u.errors.length)}` : ""}
+              {u.days == null ? tx("activées, jamais passées") : tx("dernier passage il y a {0}", durShort(u.days * 86400))}{u.errors?.length ? ` · ${plural(u.errors.length, "erreur")}` : ""}
             </span>
           )}
         </Row>
@@ -921,7 +921,7 @@ function VeeamBackedUp({ rows }: Readonly<{ rows: VeeamRow[] }>) {
             </span>
             <span className={`whitespace-nowrap text-right ${bkText(loc.level)}`}>{loc.age == null ? tx("jamais vue") : ageDays(loc.age)}</span>
             <span className="whitespace-nowrap text-right text-dim">{obj.size ? tx("VM {0}", bytes(obj.size)) : ""}</span>
-            <span className="whitespace-nowrap text-right text-dim">{obj.points == null ? "" : tx("{0} point(s)", obj.points)}</span>
+            <span className="whitespace-nowrap text-right text-dim">{obj.points == null ? "" : plural(obj.points, "point")}</span>
           </Fragment>
         ))}
       </ConsoleBox>
@@ -946,7 +946,7 @@ function VeeamHosted({ rows }: Readonly<{ rows: VeeamRow[] }>) {
             </span>
             <span className={`whitespace-nowrap text-right ${bkText(loc.level)}`}>{loc.age == null ? tx("jamais vue") : ageDays(loc.age)}</span>
             <span className="whitespace-nowrap text-right text-dim">{obj.size ? bytes(obj.size) : ""}</span>
-            <span className="whitespace-nowrap text-right text-dim">{obj.points == null ? "" : tx("{0} point(s)", obj.points)}</span>
+            <span className="whitespace-nowrap text-right text-dim">{obj.points == null ? "" : plural(obj.points, "point")}</span>
           </Fragment>
         ))}
       </ConsoleBox>
@@ -967,9 +967,9 @@ export function MachineBackupsSection({ m, backups }: Readonly<{ m: Machine; bac
   return (
     <Section sec="backups" icon={Archive} title={tx("Sauvegardes")} tone={BK_TONE[level] ?? "warn"} from={[{ label: tx("Sauvegardes"), href: "#backups" }]}>
       {host && (sets.length > 0 || copies.length > 0 || host.last_local) && <Row k={tx("État")}>
-        <span>{tx("{0} jeu(x) sur {1} à jour", ok, sets.length)}</span>
+        <span>{byCount(ok, tx("{0} jeu sur {1} à jour", ok, sets.length), tx("{0} jeux sur {1} à jour", ok, sets.length))}</span>
         {host.last_local && <Dim>· {tx("dernière sauvegarde il y a {0}", ageDays(host.last_local.age))}</Dim>}
-        {copies.length > 0 && <Dim>· {tx("{0} lieu(x) de copie", copies.length)}</Dim>}
+        {copies.length > 0 && <Dim>· {plural(copies.length, "lieu de copie", "lieux de copie")}</Dim>}
       </Row>}
       {veeam.mine.length > 0 && <VeeamBackedUp rows={veeam.mine} />}
       {veeam.hosted.length > 0 && <VeeamHosted rows={veeam.hosted} />}
@@ -981,7 +981,7 @@ export function MachineBackupsSection({ m, backups }: Readonly<{ m: Machine; bac
             return (
               <Fragment key={s.id}>
                 <span className="self-center" title={s.why?.join("\n") || undefined}><Dot tone={BK_TONE[s.level] ?? "warn"} /></span>
-                <span className="min-w-0 [overflow-wrap:anywhere] text-txt" title={s.label}>{s.label.replace(/^[^:]*: /, "")}<span className="text-dim"> · {s.schedule}{s.size ? ` · ${bytes(s.size)}` : ""} · </span><span className={missing ? "text-warn" : "text-dim"} title={tx("Copies ailleurs (🔒 = chiffrées)")}>{missing ? tx("aucune copie") : tx("{0} copie(s)", copies.length)}{locked ? ` · ${locked} 🔒` : ""}</span></span>
+                <span className="min-w-0 [overflow-wrap:anywhere] text-txt" title={s.label}>{s.label.replace(/^[^:]*: /, "")}<span className="text-dim"> · {s.schedule}{s.size ? ` · ${bytes(s.size)}` : ""} · </span><span className={missing ? "text-warn" : "text-dim"} title={tx("Copies ailleurs (🔒 = chiffrées)")}>{missing ? tx("aucune copie") : plural(copies.length, "copie")}{locked ? ` · ${locked} 🔒` : ""}</span></span>
                 <span className={`whitespace-nowrap text-right ${bkText(src?.level ?? s.level)}`}>{src?.age != null ? ageDays(src.age) : tx("jamais vue")}</span>
               </Fragment>
             );
@@ -1006,7 +1006,7 @@ export function MachineBackupsSection({ m, backups }: Readonly<{ m: Machine; bac
             <Fragment key={c.host}>
               <span className="self-center"><Dot tone={BK_TONE[c.level] ?? "warn"} /></span>
               <span className="min-w-0 [overflow-wrap:anywhere]" title={c.vias.join("\n")}><span className="text-txt">→ {c.label}</span><span className="text-dim"> · {c.vias.join(", ")}</span>{c.encrypted && <span className="text-violet-400"> · 🔒 {tx("chiffré")}</span>}</span>
-              <span className="whitespace-nowrap text-right text-dim">{tx("{0} jeu(x)", c.sets)}</span>
+              <span className="whitespace-nowrap text-right text-dim">{plural(c.sets, "jeu", "jeux")}</span>
               <span className={`whitespace-nowrap text-right ${bkText(c.level)}`}>{c.age != null ? ageDays(c.age) : tx("jamais vue")}</span>
             </Fragment>
           ))}
@@ -1028,9 +1028,9 @@ export function SharedBackupsSection({ m, backups, from }: Readonly<{ m: Machine
   const late = hosted.filter(({ l }) => ["warn", "crit", "down"].includes(l.level)).length;
   return (
     <Section sec="share" icon={FolderOpen} title={tx("Partage")} tone={worst >= 2 ? "bad" : "link"} from={from}>
-      <Row k={tx("Copies hébergées")}>{hosted.length ? tx("{0} jeu(x)", hosted.length) : <Dim>{tx("aucune")}</Dim>}</Row>
+      <Row k={tx("Copies hébergées")}>{hosted.length ? plural(hosted.length, "jeu", "jeux") : <Dim>{tx("aucune")}</Dim>}</Row>
       {disk && <Row k={tx("Espace")}><Fill pct={disk.pct} /><Pct value={disk.pct} /><Dim>{bytes(disk.avail)} {tx("libres")} · {disk.mount}</Dim></Row>}
-      {late > 0 && <Row k={tx("En retard")}><span className="text-warn">{tx("{0} jeu(x)", late)}</span></Row>}
+      {late > 0 && <Row k={tx("En retard")}><span className="text-warn">{plural(late, "jeu", "jeux")}</span></Row>}
       {host.sets.length > 0 && <Row k={tx("Jeux produits ici")}>{host.sets.length}</Row>}
       {hosted.length > 0 && (
         <DetailMore label={tx("Les {0} copies", hosted.length)}>
@@ -1231,7 +1231,7 @@ export function UnifiNetworkSection({ d, sys, net, from }: Readonly<{ d: UnifiDe
       {gateway && <>
         <Row k={tx("Appareils UniFi")}>{kinds.length ? kinds.map(([k, n]) => `${n} ${tx(k).toLowerCase()}`).join(" · ") : undefined}</Row>
         <Row k={tx("Clients du réseau")}>{clients.length ? `${clients.length} · ${wired} ${tx("filaires")} / ${clients.length - wired} Wi-Fi` : undefined}</Row>
-        {ssids.length > 0 && <Row k={tx("Réseaux Wi-Fi")}><ProbeChips items={ssids.map((x) => ({ name: x, value: tx("{0} appareil(s)", clients.filter((c) => c.essid === x).length), tone: "" }))} /></Row>}
+        {ssids.length > 0 && <Row k={tx("Réseaux Wi-Fi")}><ProbeChips items={ssids.map((x) => ({ name: x, value: plural(clients.filter((c) => c.essid === x).length, "appareil"), tone: "" }))} /></Row>}
       </>}
       {d.clients == null && !gateway && <Dim>-</Dim>}
     </Section>
@@ -1342,7 +1342,7 @@ const bandLabel = (b: string | null): string => (b ? BAND[b.toLowerCase()] ?? b.
 export function FreeboxWifi({ wifi }: Readonly<{ wifi: NonNullable<FreeboxInfo["wifi"]> }>) {
   const radios = wifi.aps ?? [], on = radios.filter((a) => a.state === "active").length;
   const nets = (wifi.networks ?? []).filter((n) => n.ssid);
-  const summary = [radios.length ? tx("{0} bande(s) active(s) sur {1}", on, radios.length) : "", wifi.stations_count == null ? "" : tx("{0} appareil(s)", wifi.stations_count)].filter(Boolean).join(" · ");
+  const summary = [radios.length ? byCount(on, tx("{0} bande active sur {1}", on, radios.length), tx("{0} bandes actives sur {1}", on, radios.length)) : "", wifi.stations_count == null ? "" : plural(wifi.stations_count, "appareil")].filter(Boolean).join(" · ");
   return <>
     <Row k="Wi-Fi">{wifi.enabled === false ? <span className="text-warn">{tx("coupé")}</span> : <Dim>{summary || tx("activé")}</Dim>}</Row>
     {radios.length > 0 && (
@@ -1486,12 +1486,12 @@ function AccessSection({ m, from }: Readonly<{ m: Machine; from: Origin[] }>) {
 function dockerValue(m: Machine): React.ReactNode {
   const i = m.info;
   if (m.containers === null) {
-    if (m.agent?.docker) return tx("{0} conteneur(s) (lus par l'agent)", m.agent.docker);
+    if (m.agent?.docker) return plural(m.agent.docker, "conteneur (lu par l'agent)", "conteneurs (lus par l'agent)");
     if (m.ssh && !m.agent) return <span className="text-warn">{tx("docker inaccessible (SSH ou groupe docker)")}</span>;   // SSH is the only way in and Docker cannot be read: a real problem
     return <Dim>{m.agent ? tx("aucun conteneur") : tx("non lu")}</Dim>;   // nothing reads Docker here: not a fault
   }
-  if (i?.docker) return tx("{0} conteneur(s) en cours", i.docker);
-  if (m.agent?.docker != null) return m.agent.docker ? tx("{0} conteneur(s) (lus par l'agent)", m.agent.docker) : <Dim>{tx("aucun conteneur")}</Dim>;
+  if (i?.docker) return plural(i.docker, "conteneur en cours", "conteneurs en cours");
+  if (m.agent?.docker != null) return m.agent.docker ? plural(m.agent.docker, "conteneur (lu par l'agent)", "conteneurs (lus par l'agent)") : <Dim>{tx("aucun conteneur")}</Dim>;
   return i?.docker_installed === false ? <Dim>{tx("absent")}</Dim> : undefined;
 }
 
@@ -1570,7 +1570,7 @@ export function HaInsideSection({ ha, from }: Readonly<{ ha: ServiceStatus; from
   const ok = (!health || (health.config_ok !== false && !(health.repairs_count ?? 0))) && !bad.length;
   return (
     <Section sec="ha-inside" icon={Puzzle} title={tx("Home Assistant : applis et intégrations")} tone={ok ? "ok" : "warn"} from={from}>
-      {apps && <Row k={tx("Applis")}>{apps.total} <Dim>· {tx("{0} en marche", apps.running)}{apps.stopped ? ` · ${tx("{0} arrêtée(s)", apps.stopped)}` : ""}</Dim></Row>}
+      {apps && <Row k={tx("Applis")}>{apps.total} <Dim>· {tx("{0} en marche", apps.running)}{apps.stopped ? ` · ${plural(apps.stopped, "arrêtée")}` : ""}</Dim></Row>}
       {stopped.length > 0 && <Row k={tx("Arrêtées")}><span className="min-w-0 break-words text-muted">{stopped.map((a) => a.name).join(", ")}</span></Row>}
       {ig && <Row k={tx("Intégrations")}>{ig.total} <Dim>· {tx("{0} chargées", loaded)}{notLoaded ? ` · ${tx("{0} non chargées", notLoaded)}` : ""}</Dim></Row>}
       {bad.length > 0 && <Row k={tx("En échec")}><span className="min-w-0 break-words text-warn">{bad.map((b) => `${b.domain}${b.title ? ` (${b.title})` : ""}`).join(", ")}</span></Row>}
@@ -1592,7 +1592,7 @@ function HaUpdates({ ha }: Readonly<{ ha: ServiceStatus }>) {
 /** The summary line of the pending updates: Windows updates, a box firmware, or packages */
 function updatesLabel(n: number, windows: boolean, firmware?: boolean): string {
   if (firmware) return tx("Mise à jour du firmware disponible");
-  return windows ? tx("{0} mise(s) à jour Windows", n) : tx("{0} paquet(s) à mettre à jour", n);
+  return windows ? plural(n, "mise à jour Windows", "mises à jour Windows") : plural(n, "paquet à mettre à jour", "paquets à mettre à jour");
 }
 
 function UpdatesFold({ h, windows }: Readonly<{ h: HealthHost; windows: boolean }>) {
@@ -1621,7 +1621,7 @@ function UpdatesChip({ h }: Readonly<{ h?: HealthHost }>) {
   const n = h?.apt?.upgradable ?? 0;
   if (!n && !h?.reboot_required) return null;
   const names = (h?.apt?.sample ?? []).slice(0, 12).join("\n");
-  const tip = [n ? tx("{0} mise(s) à jour en attente", n) : "", h?.reboot_required ? tx("redémarrage requis") : "", names].filter(Boolean).join("\n");
+  const tip = [n ? plural(n, "mise à jour en attente", "mises à jour en attente") : "", h?.reboot_required ? tx("redémarrage requis") : "", names].filter(Boolean).join("\n");
   return (
     <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-warn/50 bg-warn/10 px-1.5 py-0.5 text-[11px] font-semibold text-warn" title={tip}>
       {n > 0 && <><ArrowUpCircle size={12} aria-hidden />{n}</>}{h?.reboot_required && <RotateCw size={12} aria-hidden />}
@@ -1665,7 +1665,7 @@ export function HealthSection({ h, from }: Readonly<{ h?: HealthHost; from: Orig
             </span>
           </Row>
           <HealthRows h={h} />
-          <Row k="Systemd">{failed ? <span className="text-bad">{tx("{0} service(s) en échec", failed)}</span> : undefined}</Row>
+          <Row k="Systemd">{failed ? <span className="text-bad">{plural(failed, "service en échec", "services en échec")}</span> : undefined}</Row>
           <HealthMore h={h} />
         </> : <Dim>{tx("non suivie")}</Dim>}
       </Section>
@@ -1697,7 +1697,7 @@ function ProblemFlag({ h }: Readonly<{ h?: HealthHost }>) {
   const n = h && h.reachable !== false ? h.apt?.upgradable ?? 0 : 0;
   if (!n) return null;
   const names = (h?.apt?.sample ?? []).slice(0, 12).join("\n");
-  return <span className="text-xs text-warn" title={[tx("{0} mise(s) à jour en attente", n), names].filter(Boolean).join("\n")}>⚑ {n}</span>;
+  return <span className="text-xs text-warn" title={[plural(n, "mise à jour en attente", "mises à jour en attente"), names].filter(Boolean).join("\n")}>⚑ {n}</span>;
 }
 
 function HealthLevel({ m, h, followed, pills = false }: Readonly<{ m: Machine; h?: HealthHost; followed: boolean; pills?: boolean }>) {   // pills: the cause pills follow in the cell
@@ -1738,7 +1738,7 @@ function ServiceCount({ m, snap, onOpen }: Readonly<{ m: Machine; snap: Snapshot
   const rows = [...down.map((l) => `[[bad:${tx("panne")}]]\t${l}`), ...warn.map((l) => `[[warn:${tx("souci")}]]\t${l}`)];
   const more = rows.length > MAX_SVC_LINES ? [tx("… et {0} autres", rows.length - MAX_SVC_LINES)] : [];
   const head = [tx("{0} services", m.services), nDown ? tx("{0} en panne", nDown) : "", warn.length ? tx("{0} à souci", warn.length) : ""].filter(Boolean).join(" · ");
-  const tip = [head, ...rows.slice(0, MAX_SVC_LINES), ...more, ...(nHidden ? [`[[off:${tx("{0} masqué(s) des alertes", nHidden)}]]`] : []), ...(onOpen ? [tipAction(tx("Clic : liste des services de {0}", m.name))] : [])].join("\n");
+  const tip = [head, ...rows.slice(0, MAX_SVC_LINES), ...more, ...(nHidden ? [`[[off:${tx("{0} des alertes", plural(nHidden, "masqué"))}]]`] : []), ...(onOpen ? [tipAction(tx("Clic : liste des services de {0}", m.name))] : [])].join("\n");
   const inner = <>
     <span className="tabular-nums group-hover:text-link">{m.services}</span>
     {nDown > 0 && <span className="text-xs font-semibold tabular-nums text-bad">+{nDown}</span>}

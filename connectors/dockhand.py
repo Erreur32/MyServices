@@ -14,6 +14,7 @@ from __future__ import annotations
 import urllib.parse
 
 from connectors.base import Connector, ConnectorError, Field, Result
+from msv.core.plural import plural
 
 
 def _list(v) -> list:
@@ -87,7 +88,7 @@ class Dockhand(Connector):
         except ConnectorError as e:
             return Result(False, str(e))
         n = data["updates"]
-        return Result(True, f"{len(data['environments'])} environnement(s)" + (f", {n} mise(s) à jour d'image" if n else ""))
+        return Result(True, plural(len(data["environments"]), "environnement") + (f", {plural(n, 'mise à jour', 'mises à jour')} d'image" if n else ""))
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:

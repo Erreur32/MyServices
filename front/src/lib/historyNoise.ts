@@ -3,7 +3,7 @@
 //   Regroupements de la liste : les menaces d'un jour par jail, les coupures d'un même connecteur dans la journée.
 import type { StoredEvent } from "../types";
 import { dayKey } from "./format";
-import { tx } from "./i18n";
+import { plural, tx } from "./i18n";
 
 export type NoiseId = "menace" | "flap" | "appareil";
 export const NOISE: [NoiseId, string][] = [
@@ -92,7 +92,7 @@ export function collapse(events: StoredEvent[]): ListItem[] {
       out.push({ title: tx("fail2ban : {0} nouvelles menaces", list.length), detail: e.target ? tx("jails {0}", e.target) : "", kind: "menace", ts: list[0].ts, events: list });
     } else {
       const cuts = list.filter((x) => x.kind === "connecteur").length, last = list[0];   // newest first
-      out.push({ title: tx("{0} : {1} coupure(s)", last.label || last.key, cuts), detail: last.kind === "connecteur_ok" ? tx("rétabli") : tx("en panne"),
+      out.push({ title: tx("{0} : {1}", last.label || last.key, plural(cuts, "coupure")), detail: last.kind === "connecteur_ok" ? tx("rétabli") : tx("en panne"),
                  kind: last.kind, ts: last.ts, events: list });
     }
   }

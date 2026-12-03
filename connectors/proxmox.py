@@ -13,6 +13,7 @@ from __future__ import annotations
 import time
 
 from connectors.base import Connector, ConnectorError, Field, Result
+from msv.core.plural import plural
 
 MAX_GUESTS = 500
 
@@ -148,7 +149,7 @@ class ProxmoxVE(_Base):
         except ConnectorError as e:
             return Result(False, str(e))
         t = d["totals"]
-        return Result(True, f"{len(d['nodes'])} nœud(s), {t['vm']} VM, {t['lxc']} conteneur(s), {t['running']} en marche", v)
+        return Result(True, f"{plural(len(d['nodes']), 'nœud')}, {t['vm']} VM, {plural(t['lxc'], 'conteneur')}, {t['running']} en marche", v)
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:
@@ -199,4 +200,4 @@ class ProxmoxBackup(_Base):
             d = self.collect()
         except ConnectorError as e:
             return Result(False, str(e))
-        return Result(True, f"{len(d['datastores'])} magasin(s) de sauvegardes", v)
+        return Result(True, f"{plural(len(d['datastores']), 'magasin')} de sauvegardes", v)

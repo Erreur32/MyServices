@@ -152,7 +152,7 @@ class Threats(unittest.TestCase):
         self.assertEqual(ev, [])
         ev, known = watcher.diff_threats(known, watcher.threat_snaps(self.data("a", "b")))
         self.assertEqual([(e["kind"], e["label"], e["target"]) for e in ev], [("menace", "203.0.113.5", "sshd, nginx")])
-        self.assertIn("4 bannissement(s)", ev[0]["detail"])
+        self.assertIn("4 bannissements", ev[0]["detail"])
         self.assertEqual(watcher.diff_threats(known, watcher.threat_snaps(self.data("b")))[0], [])
         self.assertIsNone(watcher.threat_snaps(self.data("c", ok=False)))   # LogviewR not read: known threats kept
         self.assertEqual(watcher.diff_threats(known, None), ([], known))
@@ -169,9 +169,9 @@ class NextcloudPoints(unittest.TestCase):
                                     {"connector": "prometheus", "name": "p", "ok": True, "checks": [{"key": "x", "text": "y"}]}]}
 
     def test_une_fois_par_point(self):
-        ev, known = watcher.diff_nextcloud(None, watcher.nextcloud_snaps(self.data(("links", "1 lien(s) public(s) sans mot de passe"))))
+        ev, known = watcher.diff_nextcloud(None, watcher.nextcloud_snaps(self.data(("links", "1 lien public sans mot de passe"))))
         self.assertEqual(ev, [])
-        ev, known = watcher.diff_nextcloud(known, watcher.nextcloud_snaps(self.data(("links", "3 lien(s) public(s) sans mot de passe"),
+        ev, known = watcher.diff_nextcloud(known, watcher.nextcloud_snaps(self.data(("links", "3 liens publics sans mot de passe"),
                                                                                     ("update", "mise à jour de Nextcloud disponible : 30.0.2"))))
         self.assertEqual([(e["kind"], e["label"], e["detail"]) for e in ev], [("nextcloud", "cloud", "mise à jour de Nextcloud disponible : 30.0.2")])
         self.assertEqual(watcher.diff_nextcloud(known, None), ([], known))   # Nextcloud not read: points kept
@@ -197,7 +197,7 @@ class ImageUpdates(unittest.TestCase):
         cur = watcher.machine_update_snaps([host()], known)
         ev, known = watcher.diff_points("maj_machine", known, cur)
         self.assertEqual([(e["kind"], e["machine"], e["target"]) for e in ev], [("maj_machine", "nas", "10.0.0.2")])
-        self.assertIn("2 mise(s) à jour en attente, dont 1 de sécurité : gh → 2", ev[0]["detail"])
+        self.assertIn("2 mises à jour en attente, dont 1 de sécurité : gh → 2", ev[0]["detail"])
         for away in ({"reachable": False}, {"apt": {"upgradable": 0, "available": False}}):   # not read: back later is not new
             self.assertEqual(watcher.machine_update_snaps([host(**away)], known), known)
         self.assertEqual(watcher.machine_update_snaps([host(**none)], known), {})   # installed: it can come back as new
@@ -230,7 +230,7 @@ class JailSurges(unittest.TestCase):
                                                    ("npm-4xx", 55, 330),    # 55 today, 46 a day before: normal
                                                    ("nginx", 8, 8)))        # 8 bans: too few to matter
         self.assertEqual(list(snaps), ["jail_hausse:lv:sshd"])
-        self.assertIn("60 bannissement(s) en 24 h, contre 5 par jour", snaps["jail_hausse:lv:sshd"]["text"])
+        self.assertIn("60 bannissements en 24 h, contre 5 par jour", snaps["jail_hausse:lv:sshd"]["text"])
 
     def test_une_fois_puis_de_nouveau_apres_le_retour_au_calme(self):
         up = watcher.jail_surge_snaps(self.data(("sshd", 60, 90)))

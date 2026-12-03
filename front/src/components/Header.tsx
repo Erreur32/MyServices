@@ -5,7 +5,7 @@ import { DiscoveryBell } from "./DiscoveryCard";
 import { DropItem, DROP_PANEL, DropSep, useDropdown } from "./Dropdown";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { logout, type Snapshot } from "../api";
-import { LANG, setLang, tx } from "../lib/i18n";
+import { LANG, plural, setLang, tx } from "../lib/i18n";
 import { Flag } from "./Flag";
 import { appVersion } from "../lib/format";
 import { otherBranches } from "../lib/devState";
@@ -75,7 +75,7 @@ function DevState({ git: built, released, planned: builtPlanned }: Readonly<{ gi
           <code className={`${pill} text-muted`}>{sha}</code>
           {Number(ahead) > 0 && <span>{tx("+{0} depuis {1}", ahead, tag)}</span>}
           {dirty && <span className="text-warn">{tx("modifs non commitées")}</span>}
-          {otherBranches(others).map((b) => <code key={b.name} className={`${pill} text-muted`} title={tx("Branche active : {0} commit(s) pas encore ici", b.commits)}>{b.name} +{b.commits}</code>)}
+          {otherBranches(others).map((b) => <code key={b.name} className={`${pill} text-muted`} title={tx("Branche active : {0} pas encore ici", plural(b.commits, "commit"))}>{b.name} +{b.commits}</code>)}
         </span>
       ) : <span>git <code className={`${pill} text-muted`}>{git}</code></span>)}
       {planned && <span title={tx("Version prévue d'après le journal des changements")}>{tx("prévue")} <code className={`${pill} text-link`}>{planned}</code></span>}

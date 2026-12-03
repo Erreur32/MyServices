@@ -27,6 +27,7 @@ from datetime import datetime
 from connectors.base import Connector, ConnectorError, Field, Result
 from connectors.ha_mcp import HaMcp
 from connectors.netatmo import CAMERA, CURVE_TTL, from_home_assistant, ha_sensors, stream_of, summary
+from msv.core.plural import plural
 
 CAMERAS_TTL = 600   # seconds the names of the cameras are kept
 
@@ -79,13 +80,13 @@ def mcp_summary(m: dict | None) -> str:
         return " · ha-mcp : " + next(iter(m["errors"].values()))
     bits = []
     if m.get("backups"):
-        bits.append(f"{m['backups']['total']} sauvegarde(s)")
+        bits.append(plural(m["backups"]["total"], "sauvegarde"))
     if m.get("health"):
-        bits.append(f"{m['health']['repairs_count']} réparation(s)")
+        bits.append(plural(m["health"]["repairs_count"], "réparation"))
     if (m.get("health") or {}).get("config_ok") is False:
         bits.append("configuration invalide")
     if m.get("errors"):
-        bits.append(f"{len(m['errors'])} lecture(s) en échec")
+        bits.append(f"{plural(len(m['errors']), 'lecture')} en échec")
     return " · ha-mcp : " + ", ".join(bits) if bits else " · ha-mcp : connecté"
 
 
@@ -305,8 +306,8 @@ class HomeAssistantAPI(Connector):
         core = sum(u["group"] == "core" for u in d["updates"])
         other = len(d["updates"]) - core
         return Result(True, f"{d['name'] or 'Home Assistant'} · {d['entities']} entités · "
-                            + (f"Home Assistant : {core} mise(s) à jour" if core else "Home Assistant à jour")
-                            + (f" · {other} autre(s) (modules, appareils)" if other else "") + mcp_summary(d.get("mcp")), d["version"])
+                            + (f"Home Assistant : {plural(core, 'mise à jour', 'mises à jour')}" if core else "Home Assistant à jour")
+                            + (f" · {plural(other, 'autre')} (modules, appareils)" if other else "") + mcp_summary(d.get("mcp")), d["version"])
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:

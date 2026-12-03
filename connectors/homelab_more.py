@@ -19,6 +19,11 @@ from datetime import datetime, timezone
 
 from connectors.base import ConnectorError, Field, Result
 from connectors.status_kit import StatusConnector, container_env, duration, fact, host_port, num, rows, size
+from msv.core.plural import agree, plural
+
+CONTAINER, DEVICE = "conteneur", "appareil"   # words agreed with a count (msv.core.plural)
+AGENTS_DISCONNECTED = ("agent déconnecté", "agents déconnectés")
+AGENTS_NEVER = ("agent jamais connecté", "agents jamais connectés")
 
 VULN_SEVERITY = "vulnerability.severity"
 HTTP_401 = "HTTP 401"
@@ -92,7 +97,7 @@ class Pulse(StatusConnector):
         except ConnectorError as e:
             return Result(False, str(e))
         t = d["totals"]
-        return Result(True, f"{len(d['nodes'])} nœud(s), {t['vm']} VM, {t['lxc']} conteneur(s) LXC, {t['running']} en marche", self.version())
+        return Result(True, f"{plural(len(d['nodes']), 'nœud')}, {t['vm']} VM, {plural(t['lxc'], CONTAINER)} LXC, {t['running']} en marche", self.version())
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:
@@ -235,7 +240,7 @@ class Arcane(StatusConnector):
         except ConnectorError as e:
             return Result(False, str(e))
         total = sum(e["containers"]["total"] for e in d["environments"])
-        msg = f"{len(d['environments'])} environnement(s), {total} conteneur(s)" + (f", {d['updates']} mise(s) à jour d'image" if d["updates"] else "")
+        msg = f"{plural(len(d['environments']), 'environnement')}, {plural(total, CONTAINER)}" + (f", {plural(d['updates'], 'mise à jour', 'mises à jour')} d'image" if d["updates"] else "")
         if d.get("app_update"):
             msg += f" ; mise à jour d'Arcane disponible : {d['app_update']}"
         return Result(True, msg, self.version())
@@ -539,9 +544,9 @@ class NetAlertX(StatusConnector):
                 devs = rows(self.get("/devices/by-status?status=down", h))
                 problems = [f"« {d.get('devName') or d.get('devLastIP') or d.get('devMac') or '?'} » absent" for d in devs]
             except ConnectorError:
-                problems = [f"{down} appareil(s) absent(s)"]
+                problems = [f"{plural(down, DEVICE)} {agree(down, 'absent')}"]
         if new:
-            problems.append(f"{new} nouvel(s) appareil(s) à valider dans NetAlertX")
+            problems.append(f"{new} {agree(new, 'nouvel', 'nouveaux')} {agree(new, DEVICE)} à valider dans NetAlertX")
         return self.out(None, facts, problems)
 
     @classmethod
@@ -635,9 +640,9 @@ class Wazuh(StatusConnector):
                 lost = rows((_data(self.get("/agents?status=disconnected&select=name&limit=20", h)) or {}).get("affected_items"))
                 problems = [f"agent « {a.get('name') or a.get('id') or '?'} » déconnecté" for a in lost]
             except ConnectorError:
-                problems = [f"{disc} agent(s) déconnecté(s)"]
+                problems = [plural(disc, *AGENTS_DISCONNECTED)]
         if never:
-            problems.append(f"{never} agent(s) jamais connecté(s)")
+            problems.append(plural(never, *AGENTS_NEVER))
         agents = self.agents(h)
         read = {a["id"] for a in agents if a.get("status") == "active"}
         read = set(sorted(read)[:self.MAX_AGENTS])

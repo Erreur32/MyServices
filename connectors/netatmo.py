@@ -16,6 +16,7 @@ from pathlib import Path
 from connectors.base import Connector, ConnectorError, Field, RateLimited, Result
 from connectors.status_kit import MAX_FACTS, MAX_PROBLEMS, fact, num
 from msv.core import secrets_store
+from msv.core.plural import plural
 
 API = "https://api.netatmo.com"
 EARLY_S = 60       # refresh a token this close to its end
@@ -274,4 +275,4 @@ class Netatmo(Connector):
             d = self.collect()
         except ConnectorError as e:
             return Result(False, str(e))
-        return Result(True, f"{len(d['modules'])} appareil(s) lu(s)")
+        return Result(True, plural(len(d["modules"]), "appareil lu", "appareils lus"))

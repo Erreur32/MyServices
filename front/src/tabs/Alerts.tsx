@@ -12,6 +12,7 @@ import { dateTime } from "../lib/format";
 import type { AlertChannel, AlertRule, AlertsState, ChannelType } from "../types";
 import { tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
+import { Overlay } from "../components/Overlay";
 
 /** Logo de chaque type de canal (public/icons, simple-icons) ; le webhook générique n'a pas de marque : icône d'objet */
 export const CHANNEL_ICON: Record<ChannelType, React.ReactNode> = {
@@ -100,7 +101,9 @@ function Channels({ st, reload }: Readonly<{ st: AlertsState; reload: () => void
       <ul className="flex flex-col gap-2">
         {st.channels.map((c) => <ChannelRow key={c.id} c={c} reload={reload} />)}
       </ul>
-      {adding && <ChannelForm onDone={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />}
+      {adding && <Overlay form title={<><Plus size={18} aria-hidden />{tx("Ajouter un canal")}</>} onClose={() => setAdding(false)}>
+        <ChannelForm onDone={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />
+      </Overlay>}
     </Card>
   );
 }
@@ -137,7 +140,9 @@ function ChannelRow({ c, reload }: Readonly<{ c: AlertChannel; reload: () => voi
           </> : <button type="button" className={danger} onClick={() => setConfirm(true)}><Trash2 size={14} />{tx("Supprimer")}</button>}
         </div>
       </div>
-      {edit && <ChannelForm channel={c} onDone={() => { setEdit(false); reload(); }} onCancel={() => setEdit(false)} />}
+      {edit && <Overlay form title={<><Pencil size={18} aria-hidden />{tx("Modifier « {0} »", c.name)}</>} onClose={() => setEdit(false)}>
+        <ChannelForm channel={c} onDone={() => { setEdit(false); reload(); }} onCancel={() => setEdit(false)} />
+      </Overlay>}
       <NoteLine note={note} />
     </li>
   );
@@ -207,7 +212,9 @@ function Rules({ st, reload }: Readonly<{ st: AlertsState; reload: () => void }>
       <ul className="flex flex-col gap-2">
         {st.rules.map((r) => <RuleRow key={r.id} r={r} st={st} reload={reload} />)}
       </ul>
-      {adding && <RuleForm st={st} onDone={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />}
+      {adding && <Overlay medium form title={<><Plus size={18} aria-hidden />{tx("Nouvelle règle")}</>} onClose={() => setAdding(false)}>
+        <RuleForm st={st} onDone={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />
+      </Overlay>}
     </Card>
   );
 }
@@ -244,7 +251,9 @@ function RuleRow({ r, st, reload }: Readonly<{ r: AlertRule; st: AlertsState; re
           </> : <button type="button" className={danger} onClick={() => setConfirm(true)}><Trash2 size={14} />{tx("Supprimer")}</button>}
         </div>
       </div>
-      {edit && <RuleForm st={st} rule={r} onDone={() => { setEdit(false); reload(); }} onCancel={() => setEdit(false)} />}
+      {edit && <Overlay medium form title={<><Pencil size={18} aria-hidden />{tx("Modifier « {0} »", r.name)}</>} onClose={() => setEdit(false)}>
+        <RuleForm st={st} rule={r} onDone={() => { setEdit(false); reload(); }} onCancel={() => setEdit(false)} />
+      </Overlay>}
       <NoteLine note={note} />
     </li>
   );

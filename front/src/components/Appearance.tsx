@@ -2,7 +2,7 @@
 // lecture seule comprise (c'est un choix personnel, pas un réglage de l'application).
 import { Check, Image, Info, Languages, Moon, MousePointer2, MousePointerClick, Palette, PanelLeft, Sun } from "lucide-react";
 import { setFlyout, setHeaderLogo, useFlyout, useHeaderLogo, type FlyoutMode, type HeaderLogo, type Theme } from "../theme";
-import { LANG, setLang, tx, type Lang } from "../lib/i18n";
+import { byCount, LANG, setLang, tx, type Lang } from "../lib/i18n";
 import { Flag } from "./Flag";
 import { Card } from "./ui";
 import { IconChoice, type IconOption } from "./IconChoice";
@@ -63,7 +63,7 @@ function HintsCard() {
   return (
     <Card>
       <h2 className="mb-1 flex items-center gap-2 font-bold"><Info size={16} aria-hidden />{tx("Cadres d'information")}</h2>
-      <p className="mb-3 text-sm text-muted">{count ? tx("{0} cadre(s) masqué(s) avec leur croix. Les avertissements en orange ne se masquent pas.", count) : tx("Aucun cadre masqué. Chaque cadre d'information a une croix pour le masquer ; les avertissements en orange restent affichés.")}</p>
+      <p className="mb-3 text-sm text-muted">{count ? byCount(count, tx("{0} cadre masqué avec sa croix. Les avertissements en orange ne se masquent pas.", count), tx("{0} cadres masqués avec leur croix. Les avertissements en orange ne se masquent pas.", count)) : tx("Aucun cadre masqué. Chaque cadre d'information a une croix pour le masquer ; les avertissements en orange restent affichés.")}</p>
       <button type="button" className={quiet} disabled={!count} onClick={showAllHints}>{tx("Réafficher les cadres masqués")}</button>
     </Card>
   );

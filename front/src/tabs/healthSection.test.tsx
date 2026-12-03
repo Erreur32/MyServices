@@ -52,7 +52,7 @@ describe("section Mises à jour quand rien n'attend mais qu'un souci la vise", (
     const html = card({ auto_upd: { available: true, enabled: true, days: 1, errors: ["sendmail missing"] } } as HealthHost["system"]);
     expect(html).toContain('data-sec="updates"');
     expect(html).toContain('data-watch="auto_upd"');
-    expect(html).toContain("1 erreur(s)");
+    expect(html).toContain("1 erreur");
     expect(html).not.toContain("à jour</span>");
   });
   it("reste affichée pour un dernier passage trop ancien, un snap ou un service à redémarrer", () => {
@@ -134,7 +134,7 @@ describe("Wi-Fi de la Freebox", () => {
     networks: [{ ssid: "Maison", enabled: true, hidden: false, state: "active", band: "5g" }, { ssid: "Cache", enabled: false, hidden: true, state: null, band: "2d4g" }] };
   it("compte les bandes actives, détaille la bande active et grise celle qui est désactivée", () => {
     const html = renderToStaticMarkup(<FreeboxWifi wifi={wifi} />);
-    for (const x of ["1 bande(s) active(s) sur 2", "3 appareil(s)", "5G1", "5 GHz · ch. 52 · 160 MHz", "désactivée", "opacity-50", "Maison", "masqué"]) expect(html, x).toContain(x);
+    for (const x of ["1 bande active sur 2", "3 appareils", "5G1", "5 GHz · ch. 52 · 160 MHz", "désactivée", "opacity-50", "Maison", "masqué"]) expect(html, x).toContain(x);
   });
   it("Wi-Fi coupé : le dit", () => {
     expect(renderToStaticMarkup(<FreeboxWifi wifi={{ enabled: false, aps: [], stations_count: null }} />)).toContain("coupé");

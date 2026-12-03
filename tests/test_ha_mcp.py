@@ -212,7 +212,7 @@ class ConnectorMode(unittest.TestCase):
         from connectors.home_assistant import mcp_summary
         self.assertEqual(mcp_summary(None), "")
         full = ha_mcp.HaMcp(self.url, 5).collect()
-        self.assertEqual(mcp_summary(full), " · ha-mcp : 14 sauvegarde(s), 1 réparation(s), configuration invalide")
+        self.assertEqual(mcp_summary(full), " · ha-mcp : 14 sauvegardes, 1 réparation, configuration invalide")
         self.assertIn("injoignable", mcp_summary(ha_mcp.HaMcp("http://127.0.0.1:9/x", 2).collect()))
 
     def test_field_is_secret_and_optional(self):

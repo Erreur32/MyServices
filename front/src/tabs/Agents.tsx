@@ -2,7 +2,8 @@
 // Machines → Agents (tous les agents avec leurs gestes, agents révoqués). Un agent = un jeton lié à la machine, montré une seule fois avec la commande à coller.
 // Gérés seulement depuis une session admin.
 import { AgentTodo } from "../components/AgentGaps";
-import { ArrowUpCircle, Check, KeyRound, MonitorUp, Plus, Trash2 } from "lucide-react";
+import { ArrowUpCircle, Check, Download, KeyRound, MonitorUp, Plus, Trash2 } from "lucide-react";
+import { Overlay } from "../components/Overlay";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { read, send } from "../api";
 import { NoteLine } from "../components/form";
@@ -22,7 +23,7 @@ import { toHeader } from "../lib/headerNote";
 import { scoreTone } from "../lib/figureTones";
 import { dateTime, ipNum } from "../lib/format";
 import type { AgentInfo, AgentsState, Machine, MachineConf } from "../types";
-import { tx } from "../lib/i18n";
+import { byCount, plural, tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
 import { FoldPanel } from "../components/FoldPanel";
 import { PageHead } from "../components/PageHead";
@@ -164,9 +165,12 @@ function AgentActions({ a, kind, onChanged, onInstall }: Readonly<{ a: AgentInfo
 export function AgentBlock({ ip, name, kind, agent, create, onChanged }: Readonly<{ ip: string; name: string; kind: AgentKind; agent?: AgentInfo; create?: boolean; onChanged: () => void }>) {
   const [install, setInstall] = useState<InstallTarget | null>(create && !agent ? { ip, name, kind, auto: true } : null), [note, setNote] = useState<Note>(null);
   const [pointed, setPointed] = useState(() => location.hash === `#machines/${ip}/agent`), box = useRef<HTMLDivElement>(null);   // a link to this machine's agent: its frame opens, nothing is created before a choice
-  useEffect(() => { if (pointed) box.current?.scrollIntoView({ block: "center" }); }, [pointed]);
+  useEffect(() => { if (pointed && create) box.current?.scrollIntoView({ block: "center" }); }, [pointed, create]);
   const frame = install ?? (pointed && !agent ? { ip, name, kind, choose: true } : null);
-  if (frame) return <div ref={box}><AgentInstall key={frame.auto ? "renew" : "new"} target={frame} onChanged={onChanged} onClose={() => { setInstall(null); setPointed(false); }} /></div>;
+  if (frame) {   // the add-machine wizard keeps it in its flow; anywhere else it is a form window (the token shows once: no click beside may lose it)
+    const body = <AgentInstall key={frame.auto ? "renew" : "new"} target={frame} onChanged={onChanged} onClose={() => { setInstall(null); setPointed(false); }} />;
+    return create ? <div ref={box}>{body}</div> : <Overlay medium form title={<><Download size={18} aria-hidden />{tx("Agent de {0}", name)}</>} onClose={() => { setInstall(null); setPointed(false); }}>{body}</Overlay>;
+  }
   if (!agent) {
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line/60 bg-bg2/70 p-3 text-sm">
@@ -281,13 +285,13 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
   const toAsk = s.outdated.filter((a) => !a.auto_update && !downOf(a));   // the automatic ones update alone, a switched-off one cannot
   const updateLate = async () => {
     setBusy(true);
-    await act(() => Promise.all(toAsk.map((a) => send("POST", `agents/${a.id}/update`))), tx("demandée pour {0} agent(s) : chacun se met à jour à son prochain relevé", toAsk.length), toHeader(setNote));
+    await act(() => Promise.all(toAsk.map((a) => send("POST", `agents/${a.id}/update`))), byCount(toAsk.length, tx("demandée pour {0} agent : il se met à jour à son prochain relevé", toAsk.length), tx("demandée pour {0} agents : chacun se met à jour à son prochain relevé", toAsk.length)), toHeader(setNote));
     setBusy(false);
     reload();
   };
   return (
     <div className="flex flex-col gap-4">
-      <PageHead icon={MonitorUp} title={tx("Agents")} tags={<span className="flex flex-wrap items-center gap-1.5 text-sm"><Badge tone="info" outline>{tx("{0} agent(s)", s.live.length)}</Badge><Badge tone="ok" outline>{tx("{0} actif(s)", s.active)}</Badge></span>}
+      <PageHead icon={MonitorUp} title={tx("Agents")} tags={<span className="flex flex-wrap items-center gap-1.5 text-sm"><Badge tone="info" outline>{plural(s.live.length, "agent")}</Badge><Badge tone="ok" outline>{plural(s.active, "actif")}</Badge></span>}
         actions={<>
           <a href="#settings/machines/agents/new" className={`${primary} py-1 no-underline`}><Plus size={14} aria-hidden />{tx("Agent")}</a>
           <PeriodSwitch value={hours} onChange={setHours} />
@@ -295,7 +299,7 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
         </>} />
       <div className="flex flex-wrap gap-2.5 pb-1">
         <HistoryTile n={s.active} label={tx("Actifs")} tone="ok" kind="curve" points={hist?.running ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={ratio} goodHigh />
-        <HistoryTile n={avg ?? "-"} label={tx("Santé des agents")} tone={avg == null ? undefined : healthTone(avg)} fact={off ? tx("moyenne sur 100 · {0} machine(s) éteinte(s) non comptée(s)", off) : tx("moyenne sur 100")} scale={100} kind="curve" points={hist?.health ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]} / 100`} goodHigh />
+        <HistoryTile n={avg ?? "-"} label={tx("Santé des agents")} tone={avg == null ? undefined : healthTone(avg)} fact={off ? tx("moyenne sur 100 · {0}", plural(off, "machine éteinte non comptée", "machines éteintes non comptées")) : tx("moyenne sur 100")} scale={100} kind="curve" points={hist?.health ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]} / 100`} goodHigh />
         <StatTile n={s.silent} label={tx("Silencieux")} tone={s.silent ? "warn" : undefined} />
         <StatTile n={s.pending} label={tx("En attente")} />
         <StatTile n={s.rights} label={tx("Droits à compléter")} tone={s.rights ? "warn" : undefined} />

@@ -49,6 +49,7 @@ from msv.machines.winname import windows_name
 from msv.core.docker_state import allowed_names, intended_stop
 from msv.collect import installed, readers, tile_history
 from msv.remote.sshmux import SSH_MUX, ssh_run
+from msv.core.plural import agree, plural
 
 DOCKER_LABEL = "🐳 Docker"
 
@@ -1797,7 +1798,7 @@ def build_discord_payload(stats: dict) -> dict:
         if warn_disks:
             bits.append(", ".join(f"`{d['mount']}` {d['used_pct']}%" for d in warn_disks[:3]))
         if h["systemd"]["failed"]:
-            bits.append(f"{len(h['systemd']['failed'])} service(s) KO")
+            bits.append(f"{plural(len(h['systemd']['failed']), 'service')} KO")
         if h["kernel"]["has_errors"]:
             bits.append("erreurs kernel")
         if h["reboot_required"]:
@@ -1817,7 +1818,7 @@ def build_discord_payload(stats: dict) -> dict:
         if dk.get("accessible"):
             n = dk["unhealthy"] + dk["restarting"] + dk["exited"]
             if n:
-                bits.append(f"{n} conteneur(s) KO")
+                bits.append(f"{plural(n, 'conteneur')} KO")
         lines.append(f"{mark} **{h['name']}** : " + (" · ".join(bits) if bits else "RAS"))
 
     embed = {
@@ -2018,7 +2019,7 @@ def compute_host_blocks(h: dict) -> dict:
     disk_block = "".join(_disk_row(d) for d in main_disks) or "<div class='muted'>-</div>"
     if minor_disks:
         minor_rows = "".join(_disk_row(d) for d in minor_disks)
-        disk_block += (f"<details><summary>+{len(minor_disks)} petit(s) volume(s)</summary>"
+        disk_block += (f"<details><summary>+{plural(len(minor_disks), 'petit volume', 'petits volumes')}</summary>"
                        f"{minor_rows}</details>")
 
     failed = h["systemd"]["failed"]
@@ -2035,7 +2036,7 @@ def compute_host_blocks(h: dict) -> dict:
     kernel = h["kernel"]
     if kernel["has_errors"]:
         logs = "".join(f"<div>{html_lib.escape(l)}</div>" for l in kernel["samples"])
-        kernel_block = (f"<span class='badge warn'>{len(kernel['samples'])}</span> erreur(s) récente(s)"
+        kernel_block = (f"<span class='badge warn'>{len(kernel['samples'])}</span> {agree(len(kernel['samples']), 'erreur récente', 'erreurs récentes')}"
                         f"<details><summary>voir</summary><div class='logpre'>{logs}</div></details>")
     elif kernel.get("available") is False:
         kernel_block = "<div class='muted'>Non relevé (Beszel seul)</div>"
@@ -2050,7 +2051,7 @@ def compute_host_blocks(h: dict) -> dict:
     elif apt["upgradable"]:
         apt_cls = "crit" if apt["upgradable"] >= APT_CRIT_N else "warn"
         sample = "".join(f"<li>{html_lib.escape(str(s))}</li>" for s in apt["sample"])
-        apt_block = (f"<span class='badge {apt_cls}'>{apt['upgradable']}</span> paquet(s) à mettre à jour"
+        apt_block = (f"<span class='badge {apt_cls}'>{apt['upgradable']}</span> {agree(apt['upgradable'], 'paquet')} à mettre à jour"
                     + (f"<details><summary>voir</summary><ul class='top-list'>{sample}</ul></details>" if sample else ""))
     else:
         apt_block = "<div class='muted'>✅ Système à jour</div>"
@@ -2132,7 +2133,8 @@ def compute_host_blocks(h: dict) -> dict:
     else:
         scls = ssh_auth_level(ssh_auth)
         ssh_block = (f"<div class='muted'><span class='badge {scls}'>{ssh_auth['failed_24h']}</span> "
-                    + ("échec(s) de connexion Windows (24h)" if h.get("os") == "windows" else "tentative(s) échouée(s) (24h)")
+                    + (f"{agree(ssh_auth['failed_24h'], 'échec')} de connexion Windows (24h)" if h.get("os") == "windows"
+                       else f"{agree(ssh_auth['failed_24h'], 'tentative échouée', 'tentatives échouées')} (24h)")
                     + "</div>")
 
     smart = h["smart"]
@@ -2344,9 +2346,9 @@ def main() -> int:
             h["checks"] = {k: v for k, v in host_checks(h).items() if v in ("warn", "crit")}
     check_since = track_checks(hosts, prev_state.get("since", {}), now)
     tools_latest: dict = {}
-    try:   # latest release of the programs installed by hand: GitHub asked during a full pass only, a pass of one machine reads the cache
-        kinds = {str(c.get("type")) for c in CFG.get("connectors") or [] if isinstance(c, dict)}
-        tools_latest = installed.enrich(hosts, STATE_DIR, fetch=not only and not dry, connectors=kinds)
+    try:   # latest release of the programs installed by hand: a full pass asks GitHub again, a pass of one machine (an agent report) only asks
+        # for the repositories never read, so a new program or a fresh install shows its latest release within minutes, not at the next full pass
+        tools_latest = installed.enrich(hosts, STATE_DIR, fetch=installed.fetch_mode(dry, only), connectors=installed.connector_kinds(CFG))
     except (OSError, ValueError) as e:
         print(f"⚠ logiciels installés à la main : {e}", file=sys.stderr)
     overall = worst(*(h["level"] for h in hosts))

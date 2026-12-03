@@ -162,7 +162,7 @@ class CloudflareRead(unittest.TestCase):
     def test_a_missing_right_is_named_and_the_rest_still_reads(self):
         for refused, said in (("/settings/", "droit Zone Settings Read"), ("/dns_records", "droit DNS Read"), ("/graphql", "droit Analytics Read ou plan")):
             d = conn(Fake(refuse=(refused,))).collect()
-            self.assertIn(f"non lu sur 2 domaine(s) : {said} à vérifier", d["problems"])
+            self.assertIn(f"non lu sur 2 domaines : {said} à vérifier", d["problems"])
             self.assertEqual(len(d["cloudflare"]["zones"]), 2)
             self.assertEqual("Réglages différents" in [f["label"] for f in d["facts"]], refused != "/settings/")   # unread settings are not « none differ »
 
@@ -204,7 +204,7 @@ class CloudflareRead(unittest.TestCase):
 
     def test_paused_pending_and_left_out_domains(self):
         d = conn(Fake(zones=[zone("z1", "exemple.fr", paused=True, status="pending")], total=23)).collect()
-        self.assertEqual(d["problems"], ["« exemple.fr » en pause : Cloudflare ne le protège plus", "« exemple.fr » : état pending", "22 domaine(s) non lu(s), limite de 20"])
+        self.assertEqual(d["problems"], ["« exemple.fr » en pause : Cloudflare ne le protège plus", "« exemple.fr » : état pending", "22 domaines non lus, limite de 20"])
         self.assertEqual({f["label"]: f["value"] for f in d["facts"]}["Domaines"], "23")
         self.assertNotIn("Réglages différents", [f["label"] for f in d["facts"]])   # one domain has nothing to be compared with
 

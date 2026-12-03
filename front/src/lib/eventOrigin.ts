@@ -28,6 +28,7 @@ export function originOf(e: { kind: string; key: string }, healthSources: string
   const k = e.kind;
   if (k === "hors_ligne" || k === "en_ligne") return { method: tx("Ping"), via: [tx("Collecte")] };
   if (k === "ssh_down" || k === "ssh_ok") return { method: "SSH", via: [tx("Collecte")] };
+  if (k === "agent_silencieux" || k === "agent_revenu") return { method: tx("Agent"), via: [tx("Veille")] };
   if (k.startsWith("health_")) return { method: tx("Santé"), via: healthSources.map((s) => SOURCE[s] ?? s) };
   if (k.startsWith("connecteur")) {
     const type = e.key.replace(/^connecteur:/, "").split("/")[0];

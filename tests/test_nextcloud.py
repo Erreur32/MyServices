@@ -46,7 +46,7 @@ class Nextcloud(Base):
         self.route(ROUTE, info({"available": True, "available_version": "30.0.2"}, {"files_antivirus": "2.0.1"}, open_links=2, free=2 * 2**30, debug="yes"))
         d = self.conn("nextcloud", token=TOKEN).collect()
         self.assertEqual(d["problems"], ["mise à jour de Nextcloud disponible : 30.0.2", "appli « files_antivirus » : mise à jour 2.0.1",
-                                         "2 lien(s) public(s) sans mot de passe", "espace libre bas : 2,0 Go", "mode debug actif (à couper en production)"])
+                                         "2 liens publics sans mot de passe", "espace libre bas : 2,0 Go", "mode debug actif (à couper en production)"])
         facts = {f["label"]: f for f in d["facts"]}
         self.assertEqual((facts["Version"]["value"], facts["Version"]["tone"]), ("30.0.0.1 → 30.0.2", "warn"))
         self.assertEqual([c["key"] for c in d["checks"]], ["update", "app:files_antivirus", "links", "space", "debug"])

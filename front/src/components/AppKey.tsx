@@ -7,7 +7,7 @@ import { copyText } from "../lib/clipboard";
 import { button, primary, quiet, type Note } from "../lib/forms";
 import { NoteLine } from "./form";
 import { Badge, Card } from "./ui";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 
 /** Clé publique avec un début et une fin lisibles et le milieu masqué : « ssh-ed25519 AAAAC3Nz…kSLsU myservices » */
 function maskKey(key: string): string {
@@ -64,7 +64,7 @@ function KeyTools({ ssh, shown, onShow }: Readonly<{ ssh: SystemState["ssh"]; sh
       <span className="flex flex-wrap items-center gap-2">
         {algo && <Badge tone="info" title={tx("Type de clé")}>{algo}</Badge>}
         {ssh.fingerprint && <Badge tone="off" title={tx("Empreinte (SHA256) : sert à reconnaître la clé sans la montrer")}><span className="font-mono">{shown ? ssh.fingerprint : maskFp(ssh.fingerprint)}</span></Badge>}
-        <Badge tone="off">{ssh.known_hosts} {tx("machine(s) connue(s)")}</Badge>
+        <Badge tone="off">{plural(ssh.known_hosts ?? 0, "machine connue", "machines connues")}</Badge>
         <button type="button" className={quiet} onClick={onShow} aria-pressed={shown} title={shown ? tx("Masquer la clé") : tx("Afficher la clé")}>
           {shown ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}{shown ? tx("Masquer") : tx("Afficher")}
         </button>

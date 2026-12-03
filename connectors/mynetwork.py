@@ -29,6 +29,9 @@ from dataclasses import asdict
 from connectors.base import Connector, ConnectorError, Field, Result
 from connectors.box_kit import Box
 from connectors.status_kit import duration, fact
+from msv.core.plural import plural
+
+DEVICE = "appareil"   # word agreed with a count (msv.core.plural)
 
 FREEBOX_HOT = (75, 85)   # °C : warn, bad
 FREEBOX_LINES = {"ftth": "fibre", "xdsl": "dsl"}   # « ethernet » is whatever sits behind the port: never guessed (as in upnp_box.py)
@@ -114,6 +117,13 @@ def device(d: dict) -> dict:
             "status": d.get("status") or "unknown", "ping_ms": d.get("pingLatency"), "first_seen": _when(d.get("firstSeen")),
             "last_seen": _when(d.get("lastSeen")), "ports": ports, "ports_at": _when(info.get("lastPortScan"))}
 
+
+
+def _freebox_text(fb: dict) -> str:
+    """The Freebox part of the test message: its line state when read, else its number of hosts."""
+    if fb.get("connection"):
+        return "ligne " + str(fb["connection"].get("state"))
+    return plural(fb["hosts"], "hôte")
 
 class MynetworK(Connector):
     type = "mynetwork"
@@ -278,9 +288,9 @@ class MynetworK(Connector):
         except ConnectorError as e:
             return Result(False, str(e))
         u, fb = data["unifi"], data["freebox"]
-        return Result(True, f"{len(data['devices'])} appareil(s), {data['online']} en ligne" +
-                      (f", UniFi : {len(u['clients'])} client(s)" if u else "") + (f" (UniFi indisponible : {data['unifi_error']})" if data.get("unifi_error") and not u else "") +
-                      (", Freebox : " + ("ligne " + str(fb["connection"].get("state")) if fb.get("connection") else f"{fb['hosts']} hôte(s)") if fb else ""))
+        return Result(True, f"{plural(len(data['devices']), DEVICE)}, {data['online']} en ligne" +
+                      (f", UniFi : {plural(len(u['clients']), 'client')}" if u else "") + (f" (UniFi indisponible : {data['unifi_error']})" if data.get("unifi_error") and not u else "") +
+                      (", Freebox : " + _freebox_text(fb) if fb else ""))
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:
@@ -360,7 +370,7 @@ def freebox_status(row: dict) -> dict | None:
         facts.append(fact("Fibre", f"{ftth['sfp_pwr_rx']:.1f} dBm reçus", "ok" if ftth.get("sfp_has_signal") is not False else "bad"))
     wifi = fb.get("wifi") or {}
     if wifi.get("aps"):
-        facts.append(fact("Wi-Fi", f"{len(wifi['aps'])} borne(s)" + (f", {wifi['stations_count']} appareil(s)" if wifi.get("stations_count") is not None else "")))
+        facts.append(fact("Wi-Fi", plural(len(wifi["aps"]), "borne") + (f", {plural(wifi['stations_count'], DEVICE)}" if wifi.get("stations_count") is not None else "")))
     vms = [v for v in fb.get("vms") or [] if isinstance(v, dict)]
     if vms:
         facts.append(fact("Machines virtuelles", f"{sum(v.get('status') == 'running' for v in vms)} en marche sur {len(vms)}"))

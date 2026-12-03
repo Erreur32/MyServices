@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.39.0 → 0.39.1
+
+**Nothing to do.** No setting, volume, agent or database change. Behaviour that changes by itself: while a machine's agent is silent, its services keep their last state (no more « gone » then « new »), and one « agent silent » event is raised instead, then « agent back »; a rule you already have keeps its kinds (add « Agent MyServices silencieux » by hand in Notifications › Alert rules if you want it). On the home page, an NPM host whose service behind is down is counted as « service down » (a warning), no longer as an NPM failure. Optional: `MYSERVICES_GITHUB_TOKEN` (see `deploy/env.example`).
+
 ## 0.38.7 → 0.39.0
 
 **Nothing to do.** No setting, volume or database change. The Linux agent moves to v12: with automatic update on, it updates itself at its next report; otherwise click « Mettre à jour » on its row in Machines › Agents. No new key needed. Until then, Services › Installed by hand names the machines whose agent does not read the programs yet. Machines read over SSH need nothing.

@@ -1,7 +1,7 @@
 // Services › Installed by hand: programs put on the machines outside apt and Docker (curl | bash, a downloaded binary), their version against the
 // latest stable release of their repository and, for the ones that run all the time, whether their service runs. Read by each machine's agent or
 // over SSH (msv/collect/installed.py); nothing is ever updated from here: the official command is given, to run by hand.
-import { BellOff, EyeOff, Package, RotateCcw } from "lucide-react";
+import { BellOff, EyeOff, Package, Plus, RotateCcw } from "lucide-react";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import type { Snapshot } from "../api";
 import { Copyable } from "../components/form";
@@ -9,6 +9,7 @@ import { FoldPanel } from "../components/FoldPanel";
 import { HeadTags } from "../components/HeadTags";
 import { InfoNote } from "../components/InfoNote";
 import { LetterAvatar } from "../components/LetterAvatar";
+import { Overlay } from "../components/Overlay";
 import { PageHead } from "../components/PageHead";
 import { Badge, Cards, ChipButton, Empty, Table, Td, Th, type Tone } from "../components/ui";
 import { useSort } from "../lib/filter";
@@ -106,14 +107,14 @@ function ToolTable({ rows, pick, picked }: Readonly<{ rows: ToolRow[]; pick: (id
 }
 
 /** One row's sheet: versions, why, the update command to copy, and the admin's choices */
-function ToolSheet({ r, admin }: Readonly<{ r: ToolRow; admin: boolean }>) {
+function ToolSheet({ r, admin, onClose }: Readonly<{ r: ToolRow; admin: boolean; onClose: () => void }>) {
   const notes = r.latest_url || (r.repo ? `https://github.com/${r.repo}${NOTES_PATH}` : "");
   const line = (k: string, v: ReactNode) => <><dt className="whitespace-nowrap text-muted">{k}</dt><dd className="m-0 min-w-0">{v}</dd></>;
   const runLabel = r.unit_state ? RUN[r.unit_state][1] : "-";
   const runText = r.unit ? `${runLabel} (${r.unit})` : tx("outil lancé à la main, pas de service");
   return (
-    <FoldPanel icon={Package} title={tx("{0} sur {1}", r.label, r.machine)} extra={<StateBadge r={r} />} pinned>
-      <div className="flex flex-col gap-3">
+    <Overlay title={<><Package size={18} aria-hidden />{tx("{0} sur {1}", r.label, r.machine)}<StateBadge r={r} /></>} onClose={onClose}>
+      <div className="mt-3 flex flex-col gap-3">
         <dl className="m-0 grid grid-cols-[10.5rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
           {line(tx("Chemin"), <span className="block truncate font-mono" title={r.path}>{r.path}</span>)}
           {line(tx("Version installée"), <span className="font-mono">{r.version ?? "-"}</span>)}
@@ -132,12 +133,12 @@ function ToolSheet({ r, admin }: Readonly<{ r: ToolRow; admin: boolean }>) {
           <button type="button" className={quiet} onClick={() => void setToolPref("hidden", r.id, !r.hidden, "", r.label)}>{r.hidden ? tx("Afficher de nouveau") : tx("Masquer sur cette machine")}</button>
         </div>}
       </div>
-    </FoldPanel>
+    </Overlay>
   );
 }
 
 /** A program outside the catalog: the line to add on the machine itself (the agent never takes an order from the server) */
-function AddTool() {
+function AddTool({ onClose }: Readonly<{ onClose: () => void }>) {
   const [f, setF] = useState({ name: "", path: "", repo: "", arg: "--version", unit: "" });
   const field = (k: keyof typeof f, label: string, placeholder: string) => (
     <label className="flex flex-col gap-1 text-xs text-muted">{label}
@@ -145,8 +146,8 @@ function AddTool() {
     </label>
   );
   return (
-    <FoldPanel id="tools-add" icon={Package} title={tx("Ajouter un outil hors catalogue")} startFolded>
-      <div className="flex flex-col gap-3">
+    <Overlay title={<><Plus size={18} aria-hidden />{tx("Ajouter un outil hors catalogue")}</>} onClose={onClose}>
+      <div className="mt-3 flex flex-col gap-3">
         <InfoNote>{tx("L'agent n'obéit jamais au serveur : l'ajout se fait sur la machine, avec la commande ci-dessous. L'agent le lit à son prochain relevé des logiciels (6 h au plus).")}</InfoNote>
         <div className="grid gap-2.5 sm:grid-cols-2">
           {field("name", tx("Nom"), "websocat")}{field("path", tx("Chemin"), "/usr/local/bin/websocat")}
@@ -156,7 +157,7 @@ function AddTool() {
         <span className="text-sm">{tx("À coller sur la machine :")}</span>
         <Copyable text={addLine(f)} oneLine />
       </div>
-    </FoldPanel>
+    </Overlay>
   );
 }
 
@@ -175,7 +176,7 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
   const prefs = useToolPrefs(), admin = snap.me.role === "admin";
   const all = useMemo(() => toolRows(snap.health, prefs), [snap.health, prefs]);
   const { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, visible, rows, machines, hiddenCount } = useToolFilters(all);
-  const [picked, setPicked] = useState("");
+  const [picked, setPicked] = useState(""), [adding, setAdding] = useState(false);
   const unread = unreadMachines(snap.health);
   const pick = useCallback((id: string) => setPicked(id), []);
   const sel = all.find((r) => r.id === picked);
@@ -183,7 +184,8 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
   const empty = all.length ? tx("Aucun logiciel pour ce filtre.") : tx("Aucun logiciel installé à la main n'a encore été relevé.");
   return (
     <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={Package} title={tx("Logiciels installés à la main")} tags={<HeadTags counts={counts} at={snap.health?.timestamp ?? ""} />} />
+      <PageHead icon={Package} title={tx("Logiciels installés à la main")} tags={<HeadTags counts={counts} at={snap.health?.timestamp ?? ""} />}
+        actions={admin && <button type="button" className={quiet} onClick={() => setAdding(true)}><Plus size={14} aria-hidden />{tx("Ajouter un outil")}</button>} />
       <InfoNote>{tx("Programmes posés hors apt et Docker (curl | bash, binaire téléchargé). L'agent de chaque machine lit leur version toutes les 6 h, d'après son catalogue et sa liste locale ; MyServices compare avec la dernière version stable publiée sur GitHub. Rien n'est jamais mis à jour automatiquement : la commande est donnée, à lancer soi-même.")}</InfoNote>
       {unread.length > 0 && <InfoNote tone="warn">{tx("Agent à mettre à jour (version 12 ou plus) pour lire ses logiciels : {0}.", unread.join(", "))}</InfoNote>}
       <FoldPanel id="tools-list" icon={Package} title={tx("Logiciels")} count={rows.length} pinned>
@@ -197,8 +199,8 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
         </div>
         {rows.length === 0 ? <Empty>{empty}</Empty> : <ToolTable rows={rows} pick={pick} picked={picked} />}
       </FoldPanel>
-      {sel && <ToolSheet r={sel} admin={admin} />}
-      {admin && <AddTool />}
+      {sel && <ToolSheet r={sel} admin={admin} onClose={() => setPicked("")} />}
+      {adding && <AddTool onClose={() => setAdding(false)} />}
     </div>
   );
 }

@@ -13,7 +13,7 @@ import { FoldPanel } from "../components/FoldPanel";
 import { LEVEL } from "../lib/level";
 import { Dot } from "../components/marks";
 import { primary, quiet } from "../lib/forms";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { SettingsLink } from "../components/SettingsLink";
 import { StatTile } from "../components/StatTile";
 import { HistoryTile, useBackupsHistory } from "../components/HistoryTile";
@@ -152,7 +152,7 @@ function MachineHeader({ name, sets, m, cols }: Readonly<{ name: string; sets: B
         <span className="flex flex-wrap items-center gap-2.5">
           {m ? <MachineIcon m={m} /> : <Monitor size={16} className="text-dim" aria-hidden />}
           <b className="text-base">{name}</b>{m && m.ip !== name && <Dim>{m.ip}</Dim>}
-          <Badge tone="off">{tx("{0} jeu(x)", sets.length)}</Badge>
+          <Badge tone="off">{plural(sets.length, "jeu", "jeux")}</Badge>
           {worst.level !== "ok" && <Level level={worst.level} />}
         </span>
       </td>
@@ -190,7 +190,7 @@ function ByMachine({ b, initial, onSets, known }: Readonly<{ b: BackupsData; ini
     const worst = own.reduce((w, x) => (rank(x.level) > rank(w.level) ? x : w), own[0]);
     return (
       <button type="button" className={`${quiet} py-1`} title={[...own.map((x) => short(x.label) + " · " + (x.schedule ?? "")), tx("Voir ses jeux")].join("\n")} onClick={() => onSets(h)}>
-        <Layers size={14} aria-hidden /><Dot tone={LEVEL[worst.level]?.[0] ?? "off"} />{tx("{0} jeu(x)", own.length)}
+        <Layers size={14} aria-hidden /><Dot tone={LEVEL[worst.level]?.[0] ?? "off"} />{plural(own.length, "jeu", "jeux")}
       </button>
     );
   };
@@ -329,7 +329,7 @@ export function Backups({ snap, initial, route }: Readonly<{ snap: Snapshot; ini
       <div className="flex gap-2.5 overflow-x-auto pb-1">
         <HistoryTile n={fig.ok} label={tx("À jour")} tone="ok" fact={fig.offsiteExpected ? tx("copie ailleurs : {0} sur {1}", fig.offsiteOk, fig.offsiteExpected) : undefined} kind="curve" points={hist?.ok ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={ratio} goodHigh />
         <HistoryTile n={fig.warn} label={tx("En retard")} tone={fig.warn ? "warn" : undefined} kind="strip" points={hist?.late ?? null} hours={hours} now={now} figure={missing} fmt={(p) => tx("{0} en retard", missing(p))} goodHigh={false} />
-        <HistoryTile n={fig.bad} label={tx("Absente ou en erreur")} tone={fig.bad ? "bad" : undefined} fact={sm.no_offsite ? tx("{0} sans copie hors machine", sm.no_offsite) : undefined} kind="strip" points={hist?.bad ?? null} hours={hours} now={now} figure={missing} fmt={(p) => tx("{0} absente(s) ou en erreur", missing(p))} goodHigh={false} />
+        <HistoryTile n={fig.bad} label={tx("Absente ou en erreur")} tone={fig.bad ? "bad" : undefined} fact={sm.no_offsite ? tx("{0} sans copie hors machine", sm.no_offsite) : undefined} kind="strip" points={hist?.bad ?? null} hours={hours} now={now} figure={missing} fmt={(p) => plural(missing(p), "absente ou en erreur", "absentes ou en erreur")} goodHigh={false} />
         <StatTile n={fig.last ? dateTime(fig.last.mtime * 1000) : "-"} label={tx("Dernière archive")} sub={fig.last ? `${short(fig.last.set.label)} · ${fig.last.name}` : tx("aucune archive vue")} />
       </div>
 

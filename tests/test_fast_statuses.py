@@ -16,7 +16,7 @@ class Missing(unittest.TestCase):
     def test_only_what_the_collection_does_not_list(self):
         got = fast.statuses_missing(self.live, {("mynetwork", "mynetwork")})
         self.assertEqual([(r["type"], r["name"], r["ok"], r["message"]) for r in got],
-                         [("beszel", "beszel", True, "2 système(s)"), ("proxmox", "pve", False, "injoignable (timed out)")])
+                         [("beszel", "beszel", True, "2 systèmes"), ("proxmox", "pve", False, "injoignable (timed out)")])
 
     def test_followed_systems_are_counted_for_the_tag(self):
         got = fast.statuses_missing(self.live, set())

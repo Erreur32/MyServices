@@ -2,7 +2,7 @@
 import { CalendarDays, Clock, Globe, Radar, ShieldAlert } from "lucide-react";
 import type { Fail2banStats as Stats, SecurityConnector } from "../types";
 import { dateTime } from "../lib/format";
-import { tx } from "../lib/i18n";
+import { byCount, plural, tx } from "../lib/i18n";
 import { InfoNote } from "./InfoNote";
 import { ChartToggle } from "./ChartToggle";
 import { FoldPanel } from "./FoldPanel";
@@ -69,7 +69,7 @@ function Domains({ rows }: Readonly<{ rows: NonNullable<Stats["by_domain"]> }>) 
         <li key={r.domain} className="grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)_auto] items-center gap-x-4 px-2 py-1.5 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto]">
           <span className="truncate font-semibold">{r.domain}</span>
           <span className="h-2 overflow-hidden rounded-full bg-line/60"><span className="block h-full rounded-full bg-bad/70" style={{ width: `${(r.hits / max) * 100}%` }} /></span>
-          <span className="whitespace-nowrap text-xs text-dim"><b className="text-txt">{r.ips}</b> {tx("adresse(s)")} · {r.hits} {tx("ligne(s)")}</span>
+          <span className="whitespace-nowrap text-xs text-dim"><b className="text-txt">{r.ips}</b> {byCount(r.ips, tx("adresse"), tx("adresses"))} · {r.hits} {byCount(r.hits, tx("ligne"), tx("lignes"))}</span>
         </li>
       ))}
     </ul>
@@ -83,11 +83,11 @@ function TopIps({ ips }: Readonly<{ ips: Stats["top_ips"] }>) {
         <li key={w.ip} className="grid grid-cols-[minmax(0,13rem)_4rem_minmax(0,1fr)_auto] items-center gap-3 px-2 py-1.5">
           <span className="flex min-w-0 items-center gap-1.5"><code className="truncate font-mono text-xs">{w.ip}</code>
             {w.country && <Badge outline tone="off" title={[w.country, w.asn, w.org].filter(Boolean).join(" · ")}>{w.country}</Badge>}</span>
-          <Badge tone={w.bans > 2 ? "bad" : "warn"}>{w.bans} {tx("ban(s)")}</Badge>
+          <Badge tone={w.bans > 2 ? "bad" : "warn"}>{plural(w.bans, "ban")}</Badge>
           <span className="flex min-w-0 flex-wrap gap-1">
             {w.jails.map((j) => <Badge key={j} outline tone="off">{j}</Badge>)}
             {(w.org || w.asn) && <Badge outline tone="off" title={w.asn ?? undefined}>{w.org ?? w.asn}</Badge>}
-            {(w.domains ?? []).map((d) => <Badge key={d.domain} outline tone="info" title={tx("{0} ligne(s) de journal", d.hits)}><Globe size={11} aria-hidden />{d.domain}</Badge>)}
+            {(w.domains ?? []).map((d) => <Badge key={d.domain} outline tone="info" title={plural(d.hits, "ligne de journal", "lignes de journal")}><Globe size={11} aria-hidden />{d.domain}</Badge>)}
           </span>
           <span className="whitespace-nowrap text-xs text-dim">{w.failures ? `${w.failures} ${tx("échecs")} · ` : ""}{dateTime(w.last * 1000)}</span>
         </li>
@@ -115,11 +115,11 @@ export function Fail2banStats({ sources }: Readonly<{ sources: SecurityConnector
       <div className="grid gap-4 lg:grid-cols-2">
         <FoldPanel id="security.f2b.hours" icon={Clock} title={tx("Par heure, sur 24 h")}>
           <MiniBars values={s.hours} color="bg-warn" label={tx("Bannissements par heure sur 24 h")} from={tx("il y a 24 h")} to={tx("maintenant")}
-            titleOf={(i, n) => tx("{0} bannissement(s), il y a {1} h", n, 23 - i)} />
+            titleOf={(i, n) => tx("{0}, il y a {1} h", plural(n, "bannissement"), 23 - i)} />
         </FoldPanel>
         <FoldPanel id="security.f2b.days" icon={CalendarDays} title={tx("Par jour, sur 7 jours")}>
           <MiniBars values={s.days} color="bg-bad/80" label={tx("Bannissements par jour sur 7 jours")} from={tx("il y a 7 j")} to={tx("aujourd'hui")}
-            titleOf={(i, n) => tx("{0} bannissement(s), il y a {1} j", n, 6 - i)} />
+            titleOf={(i, n) => tx("{0}, il y a {1} j", plural(n, "bannissement"), 6 - i)} />
         </FoldPanel>
       </div>
       {(s.by_jail.length > 0 || (s.by_domain ?? []).length > 0) && (

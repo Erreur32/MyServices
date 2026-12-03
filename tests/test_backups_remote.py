@@ -168,7 +168,7 @@ class Assistant(unittest.TestCase):
         return {"name": "Freebox", "protocol": "ftp", "host": "192.168.1.254", "user": "ms", "password": SECRET, **kw}
 
     def test_essai_et_parcours_sans_rien_enregistrer(self):
-        self.assertEqual(ba.remote_test(self.acct()), {"ok": True, "message": "connecté : 1 élément(s) à la racine"})
+        self.assertEqual(ba.remote_test(self.acct()), {"ok": True, "message": "connecté : 1 élément à la racine"})
         out = ba.remote_browse(self.acct(), "/backups")
         self.assertEqual((out["folders"], out["file_count"], out["size"]), (["pve"], 2, 10 + 1))   # .hidden still listed here: browsing shows all
         self.assertEqual(self.config.read_text(encoding="utf-8"), "{}")

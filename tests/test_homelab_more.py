@@ -75,7 +75,7 @@ class Pulse(Base):
         self.assertEqual({k.lower(): v for k, v in SEEN[-1][2].items()}.get("x-api-token"), KEY)
         r = self.conn("pulse", token=KEY).test()
         self.assertTrue(r.ok, r.message)
-        self.assertEqual((r.message, r.version), ("1 nœud(s), 1 VM, 1 conteneur(s) LXC, 1 en marche", "6.5.0"))
+        self.assertEqual((r.message, r.version), ("1 nœud, 1 VM, 1 conteneur LXC, 1 en marche", "6.5.0"))
 
     def test_not_pulse(self):
         self.route("/api/version", {"autre": 1})
@@ -109,7 +109,7 @@ class Arcane(Base):
         r = self.conn("arcane", api_key=KEY).test()
         self.assertTrue(r.ok, r.message)
         self.assertEqual(r.version, "3.0.1")
-        self.assertIn("3 environnement(s), 9 conteneur(s), 1 mise(s) à jour d'image ; mise à jour d'Arcane disponible", r.message)
+        self.assertIn("3 environnements, 9 conteneurs, 1 mise à jour d'image ; mise à jour d'Arcane disponible", r.message)
 
     def test_arcane_2_environments_still_read(self):
         """An Arcane 2 has no /api/agents: the connector keeps its /api/environments routes."""
@@ -292,7 +292,7 @@ class NetAlertX(Base):
         d = self.conn("netalertx", token=KEY).collect()
         f = facts(d)
         self.assertEqual((f["Appareils"]["value"], f["Nouveaux"]["tone"], f["Absents (alerte)"]["tone"]), ("120", "warn", "bad"))
-        self.assertEqual(d["problems"], ["« Imprimante » absent", "2 nouvel(s) appareil(s) à valider dans NetAlertX"])
+        self.assertEqual(d["problems"], ["« Imprimante » absent", "2 nouveaux appareils à valider dans NetAlertX"])
 
     def test_refused(self):
         self.route("/devices/totals", {"success": False, "message": "ERROR: Not authorized", "error": "Forbidden"}, code=403)
@@ -311,7 +311,7 @@ class Wazuh(Base):
         f = facts(d)
         self.assertEqual(d["version"], "4.14.1")
         self.assertEqual((f["Agents"]["value"], f["Agents"]["tone"]), ("4/6 actifs", "bad"))
-        self.assertEqual(d["problems"], ["agent « pc-salon » déconnecté", "1 agent(s) jamais connecté(s)"])
+        self.assertEqual(d["problems"], ["agent « pc-salon » déconnecté", "1 agent jamais connecté"])
         self.assertEqual(SEEN[0][0], "POST")
         self.assertTrue(SEEN[0][2].get("Authorization", "").startswith("Basic "))
         self.assertEqual(SEEN[-1][2].get("Authorization"), "Bearer jwt")

@@ -10,6 +10,9 @@ import ipaddress
 from urllib.parse import urlparse
 
 from msv.diagram.archify_map import grouped, slug
+from msv.core.plural import plural
+
+MACHINE, DOMAIN = "machine", "domaine"   # words agreed with a count (msv.core.plural)
 
 # id = nom du fichier sans .html ; (titre, ce que le schéma montre, besoin)
 CATALOG: dict[str, tuple[str, str, str]] = {
@@ -176,7 +179,7 @@ def build_services(data: dict) -> dict:
     ip_of = {m["name"]: m["ip"] for m in data.get("machine_list") or []}
     groups = []
     for name in sorted(svc, key=lambda n: ADDRESS(ip_of.get(n))):
-        items = [{"id": x["id"], "label": x["label"], "sublabel": f"{x['kind']} · :{','.join(str(p) for p in x['ports'][:3])}" + (f" · {x['domains']} domaine(s)" if x["domains"] else ""),
+        items = [{"id": x["id"], "label": x["label"], "sublabel": f"{x['kind']} · :{','.join(str(p) for p in x['ports'][:3])}" + (f" · {plural(x['domains'], DOMAIN)}" if x["domains"] else ""),
                   "type": "database" if x["kind"] in ("docker",) else "backend"} for x in svc[name]]
         groups.append({"key": name, "label": name, "type": "backend", "via": "", "sub": ip_of.get(name, ""), "items": items})
     return grouped("Services par machine", data.get("generated", ""), "services.html", None, groups)
@@ -198,7 +201,7 @@ def build_domaines(data: dict) -> dict:
             items.append({"id": slug(f"{r['name']}-{r['port']}"), "label": r["name"], "sublabel": f":{r['port']} · {r['docroot'] or 'vhost'}" + (f" · +{r['more']}" if r["more"] else "")})
         groups.append({"key": f"apache-{machine}", "label": f"Apache {machine}", "type": "backend", "via": "vhosts", "items": items})
     total = sum(len(g["items"]) for g in groups)
-    hub = {"label": "Vos domaines", "sublabel": f"{total} domaine(s) · NPM et Apache", "type": "external"}
+    hub = {"label": "Vos domaines", "sublabel": f"{plural(total, DOMAIN)} · NPM et Apache", "type": "external"}
     spec = grouped("Domaines et leur chemin", data.get("generated", ""), "domaines.html", hub, groups)
     nginx = [m["name"] for m in data.get("machine_list") or [] if (m.get("info") or {}).get("nginx")]
     if nginx:
@@ -224,7 +227,7 @@ def build_virtualisation(data: dict) -> dict:
                            "items": [{"id": str(g.get("vmid") or slug(g.get("name") or "x")), "label": g.get("name") or f"#{g.get('vmid')}",
                                       "sublabel": f"{'VM' if g.get('type') == 'qemu' else 'LXC'} {g.get('vmid')} · {'en marche' if g.get('status') == 'running' else g.get('status') or '?'}",
                                       "type": "backend" if g.get("status") == "running" else "external"} for g in sorted(guests, key=lambda g: g.get("vmid") or 0)]})
-    hub = {"label": hubs[0].get("label") or "Proxmox", "sublabel": f"{sum(len(g['items']) for g in groups)} invité(s)", "type": "security"} if hubs else None
+    hub = {"label": hubs[0].get("label") or "Proxmox", "sublabel": plural(sum(len(g["items"]) for g in groups), "invité"), "type": "security"} if hubs else None
     return grouped("Machines virtuelles et conteneurs", data.get("generated", ""), "virtualisation.html", hub, groups)
 
 
@@ -237,23 +240,25 @@ def build_dns(data: dict) -> dict:
         items = []
         if not sv.get("readable", True):
             items.append({"id": "unreadable", "label": "Non lisible", "sublabel": "ni la liste ni les règles", "level": "warn", "type": "external"})
-        items += [{"id": "rewrites", "label": f"{sv.get('rewrites', 0)} réécriture(s)", "sublabel": "domaine -> adresse", "type": "database"},
-                  {"id": "rules", "label": f"{sv.get('user_rules', 0)} règle(s) perso", "sublabel": "filtres écrits à la main", "type": "database"}]
+        items += [{"id": "rewrites", "label": plural(sv.get("rewrites", 0), "réécriture"), "sublabel": "domaine -> adresse", "type": "database"},
+                  {"id": "rules", "label": f"{plural(sv.get('user_rules', 0), 'règle')} perso", "sublabel": "filtres écrits à la main", "type": "database"}]
         if sv.get("silent"):
-            items.append({"id": "silent", "label": f"{sv['silent']} muet(s)", "sublabel": "ne répondent pas", "level": "warn", "type": "external"})
+            items.append({"id": "silent", "label": plural(sv["silent"], "muet"), "sublabel": "ne répondent pas", "level": "warn", "type": "external"})
         for target, done in ((dns.get("sync") or {}).get(ip, {}).get("last_done") or {}).items():
             s = dns["sync"][ip]
-            items.append({"id": f"sync-{target}", "label": f"Copie vers {names.get(target, target)}", "sublabel": f"{done[:16].replace('T', ' ')} · {s.get('errors_24h', 0)} erreur(s) 24 h",
+            items.append({"id": f"sync-{target}", "label": f"Copie vers {names.get(target, target)}", "sublabel": f"{done[:16].replace('T', ' ')} · {plural(s.get('errors_24h', 0), 'erreur')} 24 h",
                           "level": "warn" if s.get("errors_open") else "ok", "type": "backend"})
         groups.append({"key": ip, "label": sv.get("name") or ip, "type": "security", "via": "AdGuard", "sub": f"{ip} · {sv.get('container') or 'AdGuard'}", "items": items})
     answers = [{"id": slug(m["ip"]), "label": m["name"], "sublabel": f"{m['ip']} -> " + (", ".join(m.get("answer") or []) or "pas de réécriture"),
                 "level": "ok" if m.get("state") == "ok" else None, "type": "frontend"} for m in dns.get("machines") or []]
-    groups.append({"key": "answers", "label": "Réponses aux machines", "type": "external", "via": "résolution", "sub": f"{len(answers)} machine(s)", "items": answers})
-    gaps = [(k, label) for k, label in (("rewrites_diff", "réécriture(s) différente(s)"), ("user_rules_diff", "règle(s) différente(s)"), ("orphans", "orpheline(s)"), ("invalid", "invalide(s)"))
+    groups.append({"key": "answers", "label": "Réponses aux machines", "type": "external", "via": "résolution", "sub": plural(len(answers), MACHINE), "items": answers})
+    gaps = [(k, one, many) for k, one, many in (("rewrites_diff", "réécriture différente", "réécritures différentes"),
+                                                ("user_rules_diff", "règle différente", "règles différentes"),
+                                                ("orphans", "orpheline", "orphelines"), ("invalid", "invalide", "invalides"))
             if dns.get(k)]
     if gaps:
         groups.append({"key": "gaps", "label": "Écarts à regarder", "type": "external", "via": "contrôle", "sub": "entre les deux serveurs", "dot": "amber",
-                       "items": [{"id": k, "label": f"{len(dns[k])} {label}", "sublabel": "voir DNS", "level": "warn"} for k, label in gaps]})
+                       "items": [{"id": k, "label": plural(len(dns[k]), one, many), "sublabel": "voir DNS", "level": "warn"} for k, one, many in gaps]})
     hub = {"label": "Résolution DNS", "sublabel": f"NPM {dns['npm_ip']}" if dns.get("npm_ip") else "AdGuard", "type": "security"}
     return grouped("Résolution DNS interne", data.get("generated", ""), "dns.html", hub, groups)
 
@@ -261,10 +266,10 @@ def build_dns(data: dict) -> dict:
 def build_supervision(data: dict) -> dict:
     """Un groupe par outil de supervision, avec dessous les machines qu'il voit (en pointillé le lien d'un outil qui ne répond pas)."""
     rows = _watchers(data)
-    groups = [{"key": tool, "label": tool, "type": "backend", "via": "surveille", "sub": f"{len(r['items'])} machine(s)", "items": r["items"]}
+    groups = [{"key": tool, "label": tool, "type": "backend", "via": "surveille", "sub": plural(len(r["items"]), MACHINE), "items": r["items"]}
               for tool, r in sorted(rows.items(), key=lambda kv: (-len(kv[1]["items"]), kv[0]))]
     total = len({i["id"] for r in rows.values() for i in r["items"]})
-    hub = {"label": "MyServices", "sublabel": f"{len(rows)} outil(s) · {total} machine(s)", "type": "security"}
+    hub = {"label": "MyServices", "sublabel": f"{plural(len(rows), 'outil')} · {plural(total, MACHINE)}", "type": "security"}
     return grouped("Qui surveille quoi", data.get("generated", ""), "supervision.html", hub, groups)
 
 

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ROOT } from "../api";
 import { dur } from "../lib/format";
 import type { ServiceStatus } from "../types";
-import { tx } from "../lib/i18n";
+import { byCount, tx } from "../lib/i18n";
 import { Count } from "./ui";
 import { CardHead } from "./InfraCards";
 
@@ -169,7 +169,7 @@ export function ServiceCard({ s }: Readonly<{ s: ServiceStatus }>) {
                   )}
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     {s.entities !== undefined && <Tile icon={<Layers size={16} />} value={s.entities} label={tx("entités")} />}
-                    {s.updates && (core ? <Tile icon={<ArrowUpCircle size={16} />} value={core} label={tx("mise(s) à jour de Home Assistant")} tone="text-warn" />
+                    {s.updates && (core ? <Tile icon={<ArrowUpCircle size={16} />} value={core} label={byCount(core, tx("mise à jour de Home Assistant"), tx("mises à jour de Home Assistant"))} tone="text-warn" />
                       : <Tile icon={<CheckCircle2 size={16} />} value="✓" label={tx("Home Assistant à jour")} tone="text-ok" />)}
                     {rest > 0 && <Tile icon={<Layers size={16} />} value={rest} label={tx("autres mises à jour (modules, appareils)")} tone="text-muted" />}
                   </div>

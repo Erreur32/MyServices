@@ -58,7 +58,7 @@ class Downloads(Base):
         self.route("/api/v1/status", {"version": "1.33.2", "updateAvailable": True, "restartRequired": False})
         self.route("/api/v1/request/count", {"total": 40, "pending": 3, "processing": 1, "available": 30})
         d = self.conn("overseerr", api_key=KEY).collect()
-        self.assertEqual(d["problems"], ["3 demande(s) à approuver", "mise à jour disponible"])
+        self.assertEqual(d["problems"], ["3 demandes à approuver", "mise à jour disponible"])
 
     def test_qbittorrent_login_and_errors(self):
         class Q(BaseHTTPRequestHandler):

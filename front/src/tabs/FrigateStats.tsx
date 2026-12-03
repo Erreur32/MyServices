@@ -5,7 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { FrigateProc, FrigateSystem, ServiceStatus } from "../types";
 import { dur } from "../lib/format";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { Empty, GradientFill, Td, Th } from "../components/ui";
 import { StatTile } from "../components/StatTile";
 import { InfoNote } from "../components/InfoNote";
@@ -68,7 +68,7 @@ function One({ s }: Readonly<{ s: ServiceStatus }>) {
       <h2 className="flex items-center gap-2 text-lg font-bold"><Gauge size={16} aria-hidden />{s.name}{f.version && <span className="ml-2 text-sm font-normal text-dim">{tx("version {0}", f.version)}</span>}</h2>
       <div className="flex gap-2.5 overflow-x-auto pb-1">
         <StatTile n={f.uptime == null ? "-" : dur(f.uptime)} label={tx("En marche depuis")} sub={update ? tx("{0} disponible", f.latest_version!) : tx("à jour")} tone={update ? "warn" : undefined} />
-        <StatTile n={f.detectors.length ? `${slowest.toFixed(0)} ms` : "-"} label={tx("Détection la plus lente")} tone={slowest > SLOW_MS ? "warn" : undefined} sub={tx("{0} détecteur(s)", f.detectors.length)} />
+        <StatTile n={f.detectors.length ? `${slowest.toFixed(0)} ms` : "-"} label={tx("Détection la plus lente")} tone={slowest > SLOW_MS ? "warn" : undefined} sub={plural(f.detectors.length, "détecteur")} />
         <StatTile n={f.cameras.length} label={tx("Caméras")} sub={tx("{0} en panne", f.cameras.filter((c) => c.fps === 0).length)} tone={f.cameras.some((c) => c.fps === 0) ? "warn" : undefined} />
         {temps.length > 0 && <StatTile n={`${Math.max(...temps.map(([, v]) => v)).toFixed(0)} °C`} label={tx("Température")} sub={temps.map(([k, v]) => `${k} ${v.toFixed(0)}`).join(" · ")} />}
       </div>
