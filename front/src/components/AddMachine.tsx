@@ -7,7 +7,7 @@ import { LOGIN, LoginRequired, send } from "../api";
 import { Field, NoteLine, Switch, TagInput } from "./form";
 import { act, input, primary, quiet, type Note } from "../lib/forms";
 import { Badge, Dim } from "./ui";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { pokeScan } from "../lib/scan";
 import type { Detection, MachineConf, MachinesSettings as State } from "../types";
 import { InfoNote } from "./InfoNote";
@@ -220,7 +220,7 @@ function FoundSummary({ d, web }: Readonly<{ d: Detection; web: number[] }>) {
   return (
     <>
       {bits.slice(0, 5).map((b) => <Badge key={b} tone="off" outline>{b}</Badge>)}
-      {web.length > 0 && <Dim>{tx("{0} service(s) web suivi(s)", web.length)}</Dim>}
+      {web.length > 0 && <Dim>{plural(web.length, "service web suivi", "services web suivis")}</Dim>}
       {bits.length === 0 && web.length === 0 && <Dim>{tx("rien de plus que le ping")}</Dim>}
     </>
   );

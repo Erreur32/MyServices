@@ -6,7 +6,7 @@ import { act, input, primary, quiet, type Note } from "../lib/forms";
 import { bytes, dateTime } from "../lib/format";
 import type { TaskInfo } from "../lib/tasks";
 import { useStoredFlag } from "../lib/storedFlag";
-import { tx } from "../lib/i18n";
+import { byCount, plural, tx } from "../lib/i18n";
 import { Field, NoteLine } from "./form";
 import { Badge, Card, Dim } from "./ui";
 import { InfoNote } from "./InfoNote";
@@ -122,7 +122,7 @@ function PreviewSummary({ pv }: Readonly<{ pv: Preview }>) {
   return (
     <p className="text-sm text-muted">
       {m.created ? tx("Archive du {0}", dateTime(m.created * 1000)) : tx("Archive sans date")}{m.app ? ` · MyServices ${m.app}` : ""}
-      {pv.ignored.length > 0 && <> · <Dim>{tx("{0} fichier(s) étranger(s) ignoré(s)", pv.ignored.length)}</Dim></>}
+      {pv.ignored.length > 0 && <> · <Dim>{plural(pv.ignored.length, "fichier étranger ignoré", "fichiers étrangers ignorés")}</Dim></>}
     </p>
   );
 }
@@ -182,7 +182,7 @@ function ImportCard() {
               const info = PARTS.find((x) => x.id === p.id)!;
               return (
                 <PartCheck key={p.id} part={info} checked={picked.includes(p.id)} disabled={p.problems.length > 0} onChange={(on) => toggle(p.id, on)}
-                  extra={<><Dim>{p.facts.users === undefined ? tx("{0} fichier(s), {1}", p.files.length, bytes(p.bytes)) : tx("{0} compte(s), {1} événement(s), {2}", p.facts.users, p.facts.events ?? 0, bytes(p.bytes))}</Dim>{p.exists_here && <Badge tone="info">{tx("remplace l'existant")}</Badge>}{p.needs_key && <Badge tone="warn"><KeyRound size={11} aria-hidden />{tx("mots de passe chiffrés : demande la clé")}</Badge>}{p.problems.map((x) => <Badge key={x} tone="bad">{x}</Badge>)}</>} />
+                  extra={<><Dim>{p.facts.users === undefined ? tx("{0}, {1}", plural(p.files.length, "fichier"), bytes(p.bytes)) : tx("{0}, {1}, {2}", plural(p.facts.users, "compte"), plural(p.facts.events ?? 0, "événement"), bytes(p.bytes))}</Dim>{p.exists_here && <Badge tone="info">{tx("remplace l'existant")}</Badge>}{p.needs_key && <Badge tone="warn"><KeyRound size={11} aria-hidden />{tx("mots de passe chiffrés : demande la clé")}</Badge>}{p.problems.map((x) => <Badge key={x} tone="bad">{x}</Badge>)}</>} />
               );
             })}
           </div>
@@ -208,8 +208,8 @@ function ImportCard() {
       <NoteLine note={note} />
       {done && (
         <div className="mt-3 flex flex-col gap-1 text-sm">
-          <p><b>{done.parts.join(", ")}</b> <span className="text-muted">· {tx("{0} fichier(s) écrit(s)", done.written.length)}</span></p>
-          {done.kept.length > 0 && <p className="text-muted">{tx("{0} ancien(s) fichier(s) gardé(s) à côté, en « .avant-import »", done.kept.length)}</p>}
+          <p><b>{done.parts.join(", ")}</b> <span className="text-muted">· {plural(done.written.length, "fichier écrit", "fichiers écrits")}</span></p>
+          {done.kept.length > 0 && <p className="text-muted">{byCount(done.kept.length, tx("{0} ancien fichier gardé à côté, en « .avant-import »", done.kept.length), tx("{0} anciens fichiers gardés à côté, en « .avant-import »", done.kept.length))}</p>}
           {done.relogin && <InfoNote tone="warn">{tx("Les comptes ont été remplacés : reconnectez-vous avec un compte de l'archive.")}</InfoNote>}
           {done.restart && <InfoNote tone="warn">{tx("Redémarrez le conteneur pour appliquer les réglages et la clé importés.")}</InfoNote>}
           {!!done.skipped?.length && <InfoNote tone="warn">{tx("Gardés tels quels (clé propre de cette installation) : {0}", done.skipped.map((f) => f.replace("ssh/", "")).join(", "))}</InfoNote>}

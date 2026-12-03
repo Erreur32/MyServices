@@ -2,7 +2,7 @@
 // Tout est dessiné en HTML / SVG sans bibliothèque ; les textes restent en HTML pour ne pas être déformés.
 import { useRef, useState } from "react";
 import { dateTime, hm, longDay } from "../lib/format";
-import { LOCALE, tx } from "../lib/i18n";
+import { LOCALE, plural, tx } from "../lib/i18n";
 import { GROUPS, GROUP_COLOR, GROUP_FILL, GROUP_NAME, groupOf, heat, ticks, yScale, type Bucket } from "../lib/historyChart";
 import type { StoredEvent } from "../types";
 
@@ -195,7 +195,7 @@ export function HeatChart({ events, active, onPick }: Readonly<{ events: StoredE
       <div className="mt-2 flex items-center justify-end gap-1.5" aria-label={tx("Échelle")}>
         <span>0</span>
         {HEAT_SCALE.map((o) => <span key={o} className="h-3 w-6 rounded-sm bg-link" style={{ opacity: o }} aria-hidden />)}
-        <span>{max} {tx("événement(s) par case")}</span>
+        <span>{plural(max, "événement par case", "événements par case")}</span>
       </div>
     </fieldset>
   );

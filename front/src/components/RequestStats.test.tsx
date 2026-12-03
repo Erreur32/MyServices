@@ -36,7 +36,7 @@ describe("Request counters table", () => {
 describe("Pulse costs", () => {
   it("gives the connections per minute of each pulse and their total, and says when one is off", () => {
     const html = renderToStaticMarkup(<PulseCosts pulses={[{ name: "machines", targets: 12, every: 30, per_min: 24 }, { name: "ports", targets: 40, every: 60, per_min: 40 }]} />);
-    expect(html).toContain("12 cible(s), une passe toutes les 30 s : 24 connexions par minute");
+    expect(html).toContain("12 cibles, une passe toutes les 30 s : 24 connexions par minute");
     expect(html).toContain("Pouls au total : 64 connexions par minute");
     expect(renderToStaticMarkup(<PulseCosts pulses={[{ name: "ports", targets: 0, every: 0, per_min: 0 }]} />)).toContain("coupé");
     expect(renderToStaticMarkup(<PulseCosts pulses={[]} />)).toBe("");

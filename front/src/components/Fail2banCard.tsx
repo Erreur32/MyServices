@@ -1,7 +1,7 @@
 // A Fail2ban / LogviewR source on the security page: its jails, the threats that are active now and the latest bans on aligned, striped columns.
 import { Ban, ShieldAlert } from "lucide-react";
 import { dateTime } from "../lib/format";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import type { SecurityConnector } from "../types";
 import { FoldPanel } from "./FoldPanel";
 import { Badge, Count, Dim } from "./ui";
@@ -87,7 +87,7 @@ export function Fail2banCard({ c }: Readonly<{ c: SecurityConnector }>) {
                 <li key={t.key} className="flex flex-wrap items-baseline gap-2 rounded-lg bg-bad/5 px-3 py-1.5">
                   <Badge tone="bad">{t.kind === "ip_escalation" ? tx("IP sur plusieurs jails") : tx("campagne {0}", t.asn ?? "")}</Badge>
                   <code className="font-mono text-xs">{t.ips.slice(0, 5).join(", ")}{t.ip_count > 5 ? ` +${t.ip_count - 5}` : ""}</code>
-                  <Dim>{t.jails.join(", ")}{t.bans != null ? ` · ${t.bans} ${tx("bannissement(s)")}` : ""}{t.last ? ` · ${tx("dernier")} ${dateTime(t.last * 1000)}` : ""}</Dim>
+                  <Dim>{t.jails.join(", ")}{t.bans != null ? ` · ${plural(t.bans, "bannissement")}` : ""}{t.last ? ` · ${tx("dernier")} ${dateTime(t.last * 1000)}` : ""}</Dim>
                 </li>
               ))}
             </ul>

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { Host, Machine, WebServer } from "../types";
 import { appIcon, appIconByText } from "../lib/appIcons";
 import { useSort } from "../lib/filter";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { matchesFilter, softwareRows, type SoftwareFilter, type SoftwareMode, type SoftwareRow } from "../lib/softwareRows";
 import { Dot } from "./marks";
 import { ChipButton, Dim, Td, Th } from "./ui";
@@ -44,9 +44,9 @@ function Firsts({ items, className = "" }: Readonly<{ items: string[]; className
 /** What a web server forwards to when no site of NPM says it: the hosts of an NPM, the vhosts of Apache / nginx, the app behind a relay */
 function Forwards({ r, proxies }: Readonly<{ r: SoftwareRow; proxies: number }>) {
   const w = r.web;
-  if (w?.key === "npm" && proxies) return <span className="text-dim">{tx("{0} hôte(s) proxy", proxies)}</span>;
+  if (w?.key === "npm" && proxies) return <span className="text-dim">{plural(proxies, "hôte proxy", "hôtes proxy")}</span>;
   if (r.paths.length) return <Firsts items={r.paths} className="text-muted" />;
-  if (w?.vhosts) return <span className="text-dim">{tx("{0} vhost(s)", w.vhosts)}</span>;
+  if (w?.vhosts) return <span className="text-dim">{plural(w.vhosts, "vhost")}</span>;
   if (w?.behind) return <span className="text-muted" title={w.target ?? undefined}>{w.behind.name ?? w.behind.addr}</span>;
   return <Dim>-</Dim>;
 }
@@ -65,7 +65,7 @@ function SoftwareLine({ r, proxies }: Readonly<{ r: SoftwareRow; proxies: number
         {r.localPorts.length > 0 && <span className="text-dim"> {r.localPorts.map((p) => `127.0.0.1:${p}`).join(" ")}</span>}
         {r.hostNet && <span className="ml-1.5 rounded border border-dashed border-line px-1 font-sans text-[11px] text-dim" title={tx("Réseau de l'hôte : pas de port publié, le port vient de sa configuration")}>{tx("réseau hôte")}</span>}
       </Td>
-      <Td className="truncate text-xs"><Forwards r={r} proxies={proxies} />{!!r.web?.vhosts_unreadable && <span className="ml-1.5 text-warn">{tx("{0} illisible(s)", r.web.vhosts_unreadable)}</span>}</Td>
+      <Td className="truncate text-xs"><Forwards r={r} proxies={proxies} />{!!r.web?.vhosts_unreadable && <span className="ml-1.5 text-warn">{plural(r.web.vhosts_unreadable, "illisible")}</span>}</Td>
     </tr>
   );
 }
@@ -86,7 +86,7 @@ export function SoftwareTable({ m, hosts, npmIps }: Readonly<{ m: Machine; hosts
     <div className="-mx-3 -mb-3 mt-1 border-t border-line/60">
       <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
         {FILTERS.filter(([f]) => count(f) > 0).map(([f, label]) => <ChipButton key={f} on={filter === f} count={count(f)} label={label} onClick={() => setFilter(f)} />)}
-        {boxes.length > 0 && <span className="ml-auto text-xs text-dim">{[tx("{0} en cours", up), boxes.length - up ? tx("{0} arrêté(s)", boxes.length - up) : "", alone ? tx("{0} sans service", alone) : ""].filter(Boolean).join(" · ")}</span>}
+        {boxes.length > 0 && <span className="ml-auto text-xs text-dim">{[tx("{0} en cours", up), boxes.length - up ? plural(boxes.length - up, "arrêté") : "", alone ? tx("{0} sans service", alone) : ""].filter(Boolean).join(" · ")}</span>}
       </div>
       {m.info?.via === "agent" && m.info.units === null && <p className="px-3 pb-2 text-xs text-muted">{tx("L'agent de cette machine est trop ancien pour lister ses services en marche.")} <a href="#settings/machines/agents" className="text-link hover:underline">{tx("Mettre à jour l'agent")}</a></p>}
       <div className="overflow-x-auto">
