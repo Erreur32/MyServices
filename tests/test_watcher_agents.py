@@ -8,8 +8,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from msv.collect import watcher  # noqa: E402
 from msv.alerts import alerts  # noqa: E402
 
+try:
+    from msv.core import auth  # noqa: F401
+except ImportError:   # its dependencies are only in the image
+    auth = None
+
 
 class SilentAgent(unittest.TestCase):
+    @unittest.skipIf(auth is None, "msv.core.auth absent : test à lancer dans l'image")
     def test_lecture_des_agents(self):
         reports = {"192.168.1.50": {"seen": 1, "fresh": False, "name": "Gamer32"}, "192.168.1.60": {"seen": 1, "fresh": True, "name": "Nas"},
                    "192.168.1.70": {"seen": None, "fresh": False}}
