@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from connectors.base import ConnectorError, Field
 from connectors.status_kit import StatusConnector, fact, num, size
+from msv.core.plural import plural
 
 ROUTE = "/ocs/v2.php/apps/serverinfo/api/v1/info?format=json"
 FREE_LOW = 10 * 2**30   # free space below 10 GiB: to look at
@@ -92,7 +93,7 @@ class Nextcloud(StatusConnector):
             checks.append(("update", f"mise à jour de Nextcloud disponible{f' : {newer}' if newer else ''}"))
         checks += [(f"app:{k}", f"appli « {k} » : mise à jour {v}") for k, v in list(app_updates.items())[:6]]
         if links_open:
-            checks.append(("links", f"{links_open} lien(s) public(s) sans mot de passe"))
+            checks.append(("links", f"{plural(links_open, 'lien public', 'liens publics')} sans mot de passe"))
         if free is not None and free < FREE_LOW:
             checks.append(("space", f"espace libre bas : {size(free)}"))
         if sysi.get("debug") == "yes":

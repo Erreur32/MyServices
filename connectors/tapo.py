@@ -18,6 +18,9 @@ from urllib.parse import quote
 from connectors.base import Connector, ConnectorError, Field, Result
 from connectors.homelab_stream import camera
 from connectors.status_kit import MAX_FACTS, MAX_PROBLEMS, fact, num
+from msv.core.plural import agree, plural
+
+DEVICE = "appareil"   # word agreed with a count (msv.core.plural)
 
 PICTURE_S = 15         # seconds for one picture of a stream (ffmpeg takes 1 to 2 s on a Tapo)
 DISCOVERY_S = 6        # seconds a discovery waits for the devices to answer
@@ -299,10 +302,11 @@ class Tapo(Connector):
         problems += [f"{d['name']} : pile faible" for d in devices if d.get("battery_low")]
         if errors:
             reasons = " ; ".join(dict.fromkeys(_reason(e) for e in errors if e.strip()))[:320] or "raison inconnue"
+            found = f"{plural(len(errors), DEVICE)} {agree(len(errors), 'trouvé')}"
             if any(w in e.lower() for e in errors for w in AUTH_WORDS):
-                problems.append(f"{len(errors)} appareil(s) trouvé(s) mais refusé(s) ({reasons}) : compte Tapo à vérifier ; une caméra demande son compte caméra, réglé dans l'appli Tapo")
+                problems.append(f"{found} mais {agree(len(errors), 'refusé')} ({reasons}) : compte Tapo à vérifier ; une caméra demande son compte caméra, réglé dans l'appli Tapo")
             else:
-                problems.append(f"{len(errors)} appareil(s) trouvé(s) mais illisible(s) ({reasons}) : ils répondent à la recherche, pas à la lecture")
+                problems.append(f"{found} mais {agree(len(errors), 'illisible')} ({reasons}) : ils répondent à la recherche, pas à la lecture")
         return {"version": None, "facts": facts[:MAX_FACTS], "problems": problems[:MAX_PROBLEMS], "devices": devices}
 
     def test(self) -> Result:
@@ -311,7 +315,7 @@ class Tapo(Connector):
             d = self.collect()
         except ConnectorError as e:
             return Result(False, str(e))
-        said = [f"{len(d['devices'])} appareil(s) lu(s)"]
+        said = [plural(len(d["devices"]), "appareil lu", "appareils lus")]
         for ip in self._accounts():   # a refused camera does not fail the test: the plugs are still read
             try:
                 self._picture(ip)

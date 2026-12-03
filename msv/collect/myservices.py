@@ -71,6 +71,7 @@ from msv.remote import npmapi
 
 from msv.core.config import CFG, next_timer_run
 from msv.remote.sshmux import SSH_MUX, ssh_run
+from msv.core.plural import plural
 
 OUT = os.path.join(CFG["web_dir"], "data.json")
 META = CFG["meta"]
@@ -163,7 +164,7 @@ def read_npm():
             cbase.merge_state(CONNECTORS_STATE, state, [f"{c.type}/{c.name}" for c in insts])
             sys.exit(f"NPM {conn.name} : {st.message}")
         if not st.ok:
-            print(f"⚠ NPM {conn.name} : {st.message} ; dernier résultat bon réutilisé ({st.failures} passage(s) en échec)",
+            print(f"⚠ NPM {conn.name} : {st.message} ; dernier résultat bon réutilisé ({plural(st.failures, 'passage')} en échec)",
                   file=sys.stderr)
         NPM_IPS[conn.name] = conn.lan_ip(MACHINES)
         acls = {a["id"]: a["name"] for a in got["acls"]}
@@ -230,9 +231,9 @@ def _process_read(conn, fresh: dict | None = None):
             if fresh is not None:
                 fresh[ip] = {"ports": read["ports"], "hidden": read.get("hidden", 0), "t": time.time()}
         got, hidden = read["ports"], read.get("hidden", 0)
-        ok, msg = True, f"{len(got)} port(s) en écoute" + (f" (relus il y a {age} min)" if age is not None else "")
+        ok, msg = True, f"{plural(len(got), 'port')} en écoute" + (f" (relus il y a {age} min)" if age is not None else "")
         if hidden:   # ss sans root : les ports des autres comptes n'ont pas de nom
-            warning = f"lecture partielle : {hidden} port(s) sans nom de processus, un accès root est nécessaire"
+            warning = f"lecture partielle : {plural(hidden, 'port')} sans nom de processus, un accès root est nécessaire"
     except Exception as e:  # SSH coupé, ss absent, bug : machine sans process ce passage, comme avant
         got, ok, msg = {}, False, str(e)
     CONNECTOR_STATUS.append(cbase.Status(conn.type, conn.conf.get("label") or conn.name, ok, msg, extra={"ip": conn.conf.get("ip")},

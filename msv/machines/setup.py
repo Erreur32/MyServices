@@ -50,6 +50,9 @@ from msv.alerts import notify
 from msv.remote import npmapi
 from msv.core.config import CFG, DEFAULTS, HERE
 from msv.remote.sshmux import SSH_MUX, ssh_run
+from msv.core.plural import agree, plural
+
+MACHINE, FOUND = "machine", "trouvée"   # words agreed with a count (msv.core.plural)
 
 HEALTH_URL = "health/"
 
@@ -299,7 +302,8 @@ def lan_scan(net: str, targets: list[str] | None = None, skip: set[str] = frozen
     known = len(hosts)
     hosts = [ip for ip in hosts if ip not in skip]
     if known > len(hosts):
-        print(f"  {known - len(hosts)} machine(s) déjà dans services-meta.json : ignorée(s)")
+        skipped = known - len(hosts)
+        print(f"  {plural(skipped, MACHINE)} déjà dans services-meta.json : {agree(skipped, 'ignorée')}")
 
     def ping(ip):
         return ip if subprocess.run(["ping", "-c1", "-W1", ip], capture_output=True).returncode == 0 else None
@@ -311,7 +315,7 @@ def lan_scan(net: str, targets: list[str] | None = None, skip: set[str] = frozen
                 done, pending = wait(pending, timeout=0.2, return_when=FIRST_COMPLETED)
                 up += [f.result() for f in done if f.result()]
                 if sys.stdout.isatty():  # compteur sur une ligne, réécrite
-                    print(f"\r  {len(hosts) - len(pending)}/{len(hosts)} testées, {len(up)} trouvée(s)"
+                    print(f"\r  {len(hosts) - len(pending)}/{len(hosts)} testées, {len(up)} {agree(len(up), FOUND)}"
                           f"  ({STOP_KEY} = arrêter)", end="", flush=True)
                 if key().lower() == STOP_KEY:
                     stopped = True
@@ -320,7 +324,7 @@ def lan_scan(net: str, targets: list[str] | None = None, skip: set[str] = frozen
         stopped = True
     finally:
         if stopped:
-            print(f"\n  recherche arrêtée : {len(up)} machine(s) déjà trouvée(s)")
+            print(f"\n  recherche arrêtée : {plural(len(up), MACHINE)} déjà {agree(len(up), FOUND)}")
         elif sys.stdout.isatty():
             print()  # fin de la ligne du compteur
         old = signal.signal(signal.SIGINT, signal.SIG_IGN)  # un 2e Ctrl+C ne casse pas l'arrêt en cours
@@ -330,7 +334,7 @@ def lan_scan(net: str, targets: list[str] | None = None, skip: set[str] = frozen
             signal.signal(signal.SIGINT, old)
 
     if up:
-        print(f"  identification de {len(up)} machine(s) : nom, ports…")
+        print(f"  identification de {plural(len(up), MACHINE)} : nom, ports…")
     with ThreadPoolExecutor(32) as ex:
         return dict(zip(up, ex.map(identify, up)))
 
@@ -599,7 +603,7 @@ def setup_meta() -> dict:
     if targets is not None:
         try:
             found = lan_scan(net, targets, skip=seen)
-            print(f"  {len(found)} machine(s) non déclarée(s) répondent ({STOP_KEY} : arrêter la liste)")
+            print(f"  {plural(len(found), 'machine non déclarée répond', 'machines non déclarées répondent')} ({STOP_KEY} : arrêter la liste)")
             for hip, (name, hints) in sorted(found.items(), key=lambda x: ipaddress.ip_address(x[0])):
                 what = ", ".join(hints) or "aucun port connu"
                 a = input(f"Ajouter {hip}{' (' + name + ')' if name else ''} : {what} ? [o/N/{STOP_KEY}] : ").strip().lower()
@@ -789,7 +793,7 @@ def setup_backups(val: dict, machines: dict) -> None:
         {"hosts": [], "sets": [], "discover": json.loads(EXAMPLE_BACKUPS.read_text(encoding="utf-8"))["discover"],
          "discover_ignore": {}, "cron_ignore": [], "syncthing": []}
     if path.exists():
-        ok(f"{path.name} : {len(bm.get('sets', []))} jeu(x) déjà décrit(s)")
+        ok(f"{path.name} : {plural(len(bm.get('sets', [])), 'jeu déjà décrit', 'jeux déjà décrits')}")
     veeam = next((h for h in bm["hosts"] if h.get("api") == "veeam"), None)
     if not yes("Veeam Backup & Replication (Windows) : suivre ses jobs ?" if not veeam else
                f"Veeam ({veeam['url']}) : chercher de nouveaux jobs ?", bool(veeam)):
@@ -824,7 +828,7 @@ def setup_backups(val: dict, machines: dict) -> None:
         if not yes("  Réessayer avec d'autres identifiants ?", True):
             return
     jobs = got["veeam_jobs"]
-    ok(f"API Veeam : {len(jobs)} job(s)")
+    ok(f"API Veeam : {plural(len(jobs), 'job')}")
     if veeam not in bm["hosts"]:
         bm["hosts"].append(veeam)
     known = {loc.get("veeam_job") for st in bm["sets"] for loc in st.get("locations", [])}
@@ -1059,10 +1063,10 @@ def check() -> int:
     if bm.exists():
         try:
             n = len(json.loads(bm.read_text(encoding="utf-8")).get("sets", []))
-            ok(f"sauvegardes : {n} jeu(x) dans {bm.name}" + ("" if CFG["backups_url"] else " (backups_url vide : onglet masqué)"))
+            ok(f"sauvegardes : {plural(n, 'jeu', 'jeux')} dans {bm.name}" + ("" if CFG["backups_url"] else " (backups_url vide : onglet masqué)"))
         except ValueError as e:
             bad(f"{bm} illisible : {e}")
-    print(f"\n{'✗ ' + str(len(FAILED)) + ' échec(s)' if FAILED else '✓ prêt'}")
+    print(f"\n{'✗ ' + plural(len(FAILED), 'échec') if FAILED else '✓ prêt'}")
     return 1 if FAILED else 0
 
 
@@ -1165,7 +1169,7 @@ def add_machine(target: str) -> int:
 
     print("\n== Vérification")
     check_machine(ip, m, aliases)
-    print(f"\n{'✗ ' + str(len(FAILED)) + ' échec(s)' if FAILED else '✓ prêt'} : "
+    print(f"\n{'✗ ' + plural(len(FAILED), 'échec') if FAILED else '✓ prêt'} : "
           "pris en compte au prochain passage du collecteur (ou bouton ⟳)")
     return 1 if FAILED else 0
 

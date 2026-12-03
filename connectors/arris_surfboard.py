@@ -27,6 +27,7 @@ import urllib.request
 from connectors.base import ConnectorError, Field, RateLimited
 from connectors.box_kit import Box, box_card
 from connectors.status_kit import MAX_FACTS, StatusConnector, fact, num
+from msv.core.plural import agree, plural
 
 MAX_BYTES = 2_000_000
 PAGES = ("cmconnectionstatus.html", "RgConnect.asp")   # the open status pages, in order
@@ -178,7 +179,7 @@ def signal_facts(down: list[dict], up: list[dict]) -> tuple[list[dict], list[str
     bad = len(down) - locked(down)
     facts.append(fact("Canaux descendants", f"{locked(down)} verrouillés sur {len(down)}", "warn" if bad else "ok"))
     if bad:
-        problems.append(f"{bad} canal(aux) descendant(s) non verrouillé(s)")
+        problems.append(f"{plural(bad, 'canal', 'canaux')} {agree(bad, 'descendant')} non {agree(bad, 'verrouillé')}")
     if up:
         facts.append(fact("Canaux montants", f"{locked(up)} verrouillés sur {len(up)}", "warn" if len(up) > locked(up) else "ok"))
     powers = [c["power"] for c in down if c["power"] is not None]

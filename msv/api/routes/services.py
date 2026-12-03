@@ -22,6 +22,7 @@ from msv.api.common import API, BackupsOut, HealthOut, PNG, admin_only, admin_wr
 from msv.api.routes.machines import network_stats
 from msv.api.routes.history import events
 from msv.api.routes.accounts import setup
+from msv.core.plural import plural
 
 router = APIRouter()
 
@@ -376,7 +377,7 @@ def security_ignore_set(body: SecurityIgnore, request: Request):
         clean = security_ignore.set_keys(setup.META, core.WEB, body.keys)
     except ValueError as e:
         return deny(400, str(e))
-    store().audit("sécurité : points ignorés", request.state.user["username"], ip_of(request), f"{len(clean)} point(s)")
+    store().audit("sécurité : points ignorés", request.state.user["username"], ip_of(request), plural(len(clean), "point"))
     return {"ok": True, "keys": clean}
 
 

@@ -17,6 +17,7 @@ import base64
 import urllib.parse
 
 from connectors.base import Connector, ConnectorError, Field, Result
+from msv.core.plural import plural
 
 REST_PREFIX = "/rest"
 
@@ -152,7 +153,7 @@ class VCenter(Connector):
         except ConnectorError as e:
             return Result(False, str(e))
         t = d["totals"]
-        return Result(True, f"{len(d['nodes'])} hôte(s) ESXi, {t['vm']} VM, {t['running']} en marche, {len(d['storage'])} datastore(s)", v)
+        return Result(True, f"{plural(len(d['nodes']), 'hôte')} ESXi, {t['vm']} VM, {t['running']} en marche, {plural(len(d['storage']), 'datastore')}", v)
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:

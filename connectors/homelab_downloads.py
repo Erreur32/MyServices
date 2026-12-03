@@ -14,6 +14,7 @@ import urllib.request
 
 from connectors.base import ConnectorError, Field
 from connectors.status_kit import StatusConnector, fact, host_port, num, rows
+from msv.core.plural import plural
 
 VERIFY = Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=True, help="à décocher pour un certificat auto-signé")
 
@@ -56,7 +57,7 @@ class Bazarr(StatusConnector):
         badges = self.get_opt("/api/badges", h) or {}
         ep, mv = int(num(badges.get("episodes"), 0)), int(num(badges.get("movies"), 0))
         facts = [fact("Épisodes sans sous-titres", ep, "warn" if ep else "ok"), fact("Films sans sous-titres", mv, "warn" if mv else "ok"),
-                 fact("Santé", f"{len(health)} problème(s)" if health else "OK", "bad" if health else "ok")]
+                 fact("Santé", plural(len(health), "problème") if health else "OK", "bad" if health else "ok")]
         if num(badges.get("providers")):
             facts.append(fact("Fournisseurs en pause", int(num(badges["providers"])), "warn"))
         problems = [f"{x.get('object') or '?'} : {x.get('issue') or '?'}" for x in health]
@@ -90,7 +91,7 @@ class Overseerr(StatusConnector):
         pending = int(num(cnt.get("pending"), 0))
         facts = [fact("Demandes en attente", pending, "warn" if pending else "ok"), fact("En cours", int(num(cnt.get("processing"), 0))),
                  fact("Disponibles", int(num(cnt.get("available"), 0))), fact("Total", int(num(cnt.get("total"), 0)))]
-        problems = [f"{pending} demande(s) à approuver"] if pending else []
+        problems = [f"{plural(pending, 'demande')} à approuver"] if pending else []
         if st.get("updateAvailable") is True:
             facts.append(fact("Mise à jour", "disponible", "warn"))
             problems.append("mise à jour disponible")

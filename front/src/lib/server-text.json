@@ -1183,6 +1183,68 @@
   "la caméra ne donne pas d'image par ONVIF": "the camera gives no picture over ONVIF"
  },
  "templates": [
+  ["^(1) canal descendant non verrouillé$", "$1 downstream channel not locked"],
+  ["^(\\d+) (?:canaux descendants non verrouillés|canal descendant non verrouillé)$", "$1 downstream channels not locked"],
+  ["^(1) barre(.*)$", "$1 bar$2"],
+  ["^(\\S+) (?:barres|barre)(.*)$", "$1 bars$2"],
+  ["^(1) nouvel appareil à valider dans NetAlertX$", "$1 new device to validate in NetAlertX"],
+  ["^(\\d+) (?:nouveaux appareils à valider dans NetAlertX|nouvel appareil à valider dans NetAlertX)$", "$1 new devices to validate in NetAlertX"],
+  ["^(1) hôte ESXi, (.+) VM, (.+) en marche, (1) datastore$", "$1 ESXi host, $2 VM, $3 running, $4 datastore"],
+  ["^(1) hôte ESXi, (.+) VM, (.+) en marche, (\\d+) (?:datastores|datastore)$", "$1 ESXi host, $2 VM, $3 running, $4 datastores"],
+  ["^(\\d+) (?:hôtes|hôte) ESXi, (.+) VM, (.+) en marche, (1) datastore$", "$1 ESXi hosts, $2 VM, $3 running, $4 datastore"],
+  ["^(\\d+) (?:hôtes|hôte) ESXi, (.+) VM, (.+) en marche, (\\d+) (?:datastores|datastore)$", "$1 ESXi hosts, $2 VM, $3 running, $4 datastores"],
+  ["^(1) nœud, (.+) VM, (1) conteneur LXC, (.+) en marche$", "$1 node, $2 VM, $3 LXC container, $4 running"],
+  ["^(1) nœud, (.+) VM, (\\d+) (?:conteneurs LXC|conteneur LXC), (.+) en marche$", "$1 node, $2 VM, $3 LXC containers, $4 running"],
+  ["^(\\d+) (?:nœuds|nœud), (.+) VM, (1) conteneur LXC, (.+) en marche$", "$1 nodes, $2 VM, $3 LXC container, $4 running"],
+  ["^(\\d+) (?:nœuds|nœud), (.+) VM, (\\d+) (?:conteneurs LXC|conteneur LXC), (.+) en marche$", "$1 nodes, $2 VM, $3 LXC containers, $4 running"],
+  ["^(1) nœud, (.+) VM, (1) conteneur, (.+) en marche$", "$1 node, $2 VM, $3 container, $4 running"],
+  ["^(1) nœud, (.+) VM, (\\d+) (?:conteneurs|conteneur), (.+) en marche$", "$1 node, $2 VM, $3 containers, $4 running"],
+  ["^(\\d+) (?:nœuds|nœud), (.+) VM, (1) conteneur, (.+) en marche$", "$1 nodes, $2 VM, $3 container, $4 running"],
+  ["^(\\d+) (?:nœuds|nœud), (.+) VM, (\\d+) (?:conteneurs|conteneur), (.+) en marche$", "$1 nodes, $2 VM, $3 containers, $4 running"],
+  ["^Environnements (.+)/(.+) en ligne, (1) conteneur$", "Environments $1/$2 online, $3 container"],
+  ["^Environnements (.+)/(.+) en ligne, (\\d+) (?:conteneurs|conteneur)$", "Environments $1/$2 online, $3 containers"],
+  ["^connecté : (1) tâche Hyper Backup lue$", "connected: $1 Hyper Backup task read"],
+  ["^connecté : (\\d+) (?:tâches Hyper Backup lues|tâche Hyper Backup lue)$", "connected: $1 Hyper Backup tasks read"],
+  ["^connecté : (1) groupe de sauvegarde lu$", "connected: $1 backup group read"],
+  ["^connecté : (\\d+) (?:groupes de sauvegarde lus|groupe de sauvegarde lu)$", "connected: $1 backup groups read"],
+  ["^connecté : (1) élément à la racine$", "connected: $1 item at the root"],
+  ["^connecté : (\\d+) (?:éléments|élément) à la racine$", "connected: $1 items at the root"],
+  ["^(1) jail, (1) bannissement en 24 h$", "$1 jail, $2 ban in 24 h"],
+  ["^(1) jail, (\\d+) (?:bannissements|bannissement) en 24 h$", "$1 jail, $2 bans in 24 h"],
+  ["^(\\d+) (?:jails|jail), (1) bannissement en 24 h$", "$1 jails, $2 ban in 24 h"],
+  ["^(\\d+) (?:jails|jail), (\\d+) (?:bannissements|bannissement) en 24 h$", "$1 jails, $2 bans in 24 h"],
+  ["^connecté : (1) job, (1) dépôt lus$", "connected: $1 job, $2 repository read"],
+  ["^connecté : (1) job, (\\d+) (?:dépôts|dépôt) lus$", "connected: $1 job, $2 repositories read"],
+  ["^connecté : (\\d+) (?:jobs|job), (1) dépôt lus$", "connected: $1 jobs, $2 repository read"],
+  ["^connecté : (\\d+) (?:jobs|job), (\\d+) (?:dépôts|dépôt) lus$", "connected: $1 jobs, $2 repositories read"],
+  ["^(1) agent jamais connecté$", "$1 agent never connected"],
+  ["^(\\d+) (?:agents jamais connectés|agent jamais connecté)$", "$1 agents never connected"],
+  ["^(1) magasin de sauvegardes$", "$1 backup store"],
+  ["^(\\d+) (?:magasins|magasin) de sauvegardes$", "$1 backup stores"],
+  ["^(1) système, (.+) en ligne$", "$1 system, $2 online"],
+  ["^(\\d+) (?:systèmes|système), (.+) en ligne$", "$1 systems, $2 online"],
+  ["^(1) bannissement : (.+)$", "$1 ban: $2"],
+  ["^(\\d+) (?:bannissements|bannissement) : (.+)$", "$1 bans: $2"],
+  ["^(1) appareil lu$", "$1 device read"],
+  ["^(\\d+) (?:appareils lus|appareil lu)$", "$1 devices read"],
+  ["^(1) demande à approuver$", "$1 request to approve"],
+  ["^(\\d+) (?:demandes|demande) à approuver$", "$1 requests to approve"],
+  ["^(1) appareil absent$", "$1 device absent"],
+  ["^(\\d+) (?:appareils absents|appareil absent)$", "$1 devices absent"],
+  ["^(1) agent déconnecté$", "$1 agent disconnected"],
+  ["^(\\d+) (?:agents déconnectés|agent déconnecté)$", "$1 agents disconnected"],
+  ["^(1) appareil trouvé mais refusé \\((.+)\\) : compte Tapo à vérifier ; une caméra demande son compte caméra, réglé dans l'appli Tapo$", "$1 device found but refused ($2): check the Tapo account; a camera needs its camera account, set in the Tapo app"],
+  ["^(\\d+) (?:appareils trouvés mais refusés|appareil trouvé mais refusé) \\((.+)\\) : compte Tapo à vérifier ; une caméra demande son compte caméra, réglé dans l'appli Tapo$", "$1 devices found but refused ($2): check the Tapo account; a camera needs its camera account, set in the Tapo app"],
+  ["^(1) appareil trouvé mais illisible \\((.+)\\) : ils répondent à la recherche, pas à la lecture$", "$1 device found but unreadable ($2): they answer the search, not the reading"],
+  ["^(\\d+) (?:appareils trouvés mais illisibles|appareil trouvé mais illisible) \\((.+)\\) : ils répondent à la recherche, pas à la lecture$", "$1 devices found but unreadable ($2): they answer the search, not the reading"],
+  ["^(1) appareil trouvé mais refusé : compte Tapo à vérifier$", "$1 device found but refused: check the Tapo account"],
+  ["^(\\d+) (?:appareils trouvés mais refusés|appareil trouvé mais refusé) : compte Tapo à vérifier$", "$1 devices found but refused: check the Tapo account"],
+  ["^non lu sur (1) domaine : droit (.+) ou plan à vérifier$", "not read on $1 domain: check the $2 right or the plan"],
+  ["^non lu sur (\\d+) (?:domaines|domaine) : droit (.+) ou plan à vérifier$", "not read on $1 domains: check the $2 right or the plan"],
+  ["^non lu sur (1) domaine : droit (.+) à vérifier$", "not read on $1 domain: check the $2 right"],
+  ["^non lu sur (\\d+) (?:domaines|domaine) : droit (.+) à vérifier$", "not read on $1 domains: check the $2 right"],
+  ["^(1) domaine non lu, limite de (.+)$", "$1 domain not read, limit of $2"],
+  ["^(\\d+) (?:domaines non lus|domaine non lu), limite de (.+)$", "$1 domains not read, limit of $2"],
   ["^connexion refusée par le routeur \\(code (.+)\\) : le compte doit exister dans /etc/config/rpcd$", "login refused by the router (code $1): the account must exist in /etc/config/rpcd"],
   ["^lecture refusée par le routeur \\(code (.+)\\) : ajoute les droits de lecture au compte \\(voir le guide\\)$", "reading refused by the router (code $1): add the read rights to the account (see the guide)"],
   ["^connexion verrouillée par le routeur après des erreurs de mot de passe : réessaie dans (\\d+) s$", "login locked by the router after wrong passwords: try again in $1 s"],
@@ -1192,8 +1254,6 @@
  ["^(.+) canaux, (.+) dBmV$", "$1 channels, $2 dBmV"],
  ["^(.+) verrouillés sur (.+)$", "$1 locked of $2"],
  ["^(.+) à (.+) dBmV$", "$1 to $2 dBmV"],
- ["^(.+) canal\\(aux\\) descendant\\(s\\) non verrouillé\\(s\\)$", "$1 downstream channel(s) not locked"],
- ["^(.+) barre\\(s\\)(.*)$", "$1 bar(s)$2"],
   ["^coupée \\((.+)\\)$", "down ($1)"],
   ["^recherche UPnP impossible \\((.+)\\)$", "UPnP search impossible ($1)"],
   [
@@ -1225,40 +1285,12 @@
    "$1: each instance must have a unique \"name\""
   ],
   [
-   "^(.+) nouvel\\(s\\) appareil\\(s\\) à valider dans NetAlertX$",
-   "$1 new device(s) to validate in NetAlertX"
-  ],
-  [
    "^réponse inattendue : l'adresse ne mène pas à (.+)$",
    "unexpected response: the address does not lead to $1"
   ],
   [
-   "^(.+) hôte\\(s\\) ESXi, (.+) VM, (.+) en marche, (.+) datastore\\(s\\)$",
-   "$1 ESXi host(s), $2 VM, $3 running, $4 datastore(s)"
-  ],
-  [
-   "^(.+) nœud\\(s\\), (.+) VM, (.+) conteneur\\(s\\) LXC, (.+) en marche$",
-   "$1 node(s), $2 VM, $3 LXC container(s), $4 running"
-  ],
-  [
    "^(.+) : mettre l'e-mail du compte, pas son nom$",
    "$1: use the account e-mail, not its name"
-  ],
-  [
-   "^Environnements (.+)/(.+) en ligne, (.+) conteneur\\(s\\)$",
-   "Environments $1/$2 online, $3 container(s)"
-  ],
-  [
-   "^connecté : (.+) tâche\\(s\\) Hyper Backup lue\\(s\\)$",
-   "connected: $1 Hyper Backup task(s) read"
-  ],
-  [
-   "^(.+) nœud\\(s\\), (.+) VM, (.+) conteneur\\(s\\), (.+) en marche$",
-   "$1 node(s), $2 VM, $3 container(s), $4 running"
-  ],
-  [
-   "^connecté : (.+) groupe\\(s\\) de sauvegarde lus$",
-   "connected: $1 backup group(s) read"
   ],
   [
    "^« (.+) » : mise à jour du client disponible$",
@@ -1301,10 +1333,6 @@
    "unknown connector \"$1\" (types: $2)"
   ],
   [
-   "^connecté : (.+) élément\\(s\\) à la racine$",
-   "connected: $1 item(s) at the root"
-  ],
-  [
    "^mise à jour de Pulse disponible : (.+)$",
    "Pulse update available: $1"
   ],
@@ -1313,28 +1341,12 @@
    "UPS \"$1\" unknown or unreadable"
   ],
   [
-   "^(.+) jail\\(s\\), (.+) bannissement\\(s\\) en 24 h$",
-   "$1 jail(s), $2 ban(s) in 24 h"
-  ],
-  [
-   "^connecté : (.+) job\\(s\\), (.+) dépôt\\(s\\) lus$",
-   "connected: $1 job(s), $2 repository(ies) read"
-  ],
-  [
-   "^(.+) agent\\(s\\) jamais connecté\\(s\\)$",
-   "$1 agent(s) never connected"
-  ],
-  [
    "^alertes Wazuh illisibles : (.+)$",
    "Wazuh alerts unreadable: $1"
   ],
   [
    "^passerelle « (.+) » : (.+) \\(perte (.+)\\)$",
    "gateway \"$1\": $2 (loss $3)"
-  ],
-  [
-   "^(.+) magasin\\(s\\) de sauvegardes$",
-   "$1 backup store(s)"
   ],
   [
    "^Web-Check injoignable \\((.+)\\)$",
@@ -1369,10 +1381,6 @@
    "camera \"$1\" has no image"
   ],
   [
-   "^(.+) système\\(s\\), (.+) en ligne$",
-   "$1 system(s), $2 online"
-  ],
-  [
    "^agent « (.+) » déconnecté$",
    "agent \"$1\" disconnected"
   ],
@@ -1405,10 +1413,6 @@
    "stream refused: HTTP $1"
   ],
   [
-   "^(.+) bannissement\\(s\\) : (.+)$",
-   "$1 ban(s): $2"
-  ],
-  [
    "^alerte Glances (.+) : (.+)$",
    "Glances alert $1: $2"
   ],
@@ -1423,10 +1427,6 @@
   [
    "^plateforme « (.+) » : (.+)$",
    "platform \"$1\": $2"
-  ],
-  [
-   "^(.+) appareil\\(s\\) lu\\(s\\)$",
-   "$1 device(s) read"
   ],
   [
    "^ligne Internet : (.+)$",
@@ -1569,20 +1569,8 @@
    "$1: low battery ($2%)"
   ],
   [
-   "^(.+) demande\\(s\\) à approuver$",
-   "$1 request(s) to approve"
-  ],
-  [
    "^GPU (.+) \\((.+)\\) à (.+) °C$",
    "GPU $1 ($2) at $3 °C"
-  ],
-  [
-   "^(.+) appareil\\(s\\) absent\\(s\\)$",
-   "$1 device(s) absent"
-  ],
-  [
-   "^(.+) agent\\(s\\) déconnecté\\(s\\)$",
-   "$1 agent(s) disconnected"
   ],
   [
    "^(.+) : lecture impossible \\((.+)\\)$",
@@ -1591,18 +1579,6 @@
   [
    "^(.+) : pile faible$",
    "$1: low battery"
-  ],
-  [
-   "^(\\d+) appareil\\(s\\) trouvé\\(s\\) mais refusé\\(s\\) \\((.+)\\) : compte Tapo à vérifier ; une caméra demande son compte caméra, réglé dans l'appli Tapo$",
-   "$1 device(s) found but refused ($2): check the Tapo account; a camera needs its camera account, set in the Tapo app"
-  ],
-  [
-   "^(\\d+) appareil\\(s\\) trouvé\\(s\\) mais illisible\\(s\\) \\((.+)\\) : ils répondent à la recherche, pas à la lecture$",
-   "$1 device(s) found but unreadable ($2): they answer the search, not the reading"
-  ],
-  [
-   "^(\\d+) appareil\\(s\\) trouvé\\(s\\) mais refusé\\(s\\) : compte Tapo à vérifier$",
-   "$1 device(s) found but refused: check the Tapo account"
   ],
   [
    "^aucun appareil lisible \\((.+)\\)$",
@@ -1627,18 +1603,6 @@
   [
    "^« (.+) » : HTTPS non forcé$",
    "« $1 »: HTTPS not forced"
-  ],
-  [
-   "^non lu sur (.+) domaine\\(s\\) : droit (.+) ou plan à vérifier$",
-   "not read on $1 domain(s): check the $2 right or the plan"
-  ],
-  [
-   "^non lu sur (.+) domaine\\(s\\) : droit (.+) à vérifier$",
-   "not read on $1 domain(s): check the $2 right"
-  ],
-  [
-   "^(.+) domaine\\(s\\) non lu\\(s\\), limite de (.+)$",
-   "$1 domain(s) not read, limit of $2"
   ]
  ]
 }

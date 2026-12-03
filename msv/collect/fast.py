@@ -18,6 +18,7 @@ from pathlib import Path
 
 from connectors.base import ConnectorError, RateLimited
 from connectors.mynetwork import compact_sheet
+from msv.core.plural import plural
 
 PORTS_MAX_AGE = 3600   # s, a port list older than this is called old (its scan date, not the time we read it)
 DETAILS_PER_PASS = 30   # ip-details calls per pass: the limit of MynetworK per minute and per token
@@ -163,7 +164,7 @@ def _missing_row(kind: str, name: str, src: dict) -> dict:
     if not ok:
         message = str(src.get("error") or "illisible")[:160]
     else:
-        message = f"{count} système(s)" if count else "OK"
+        message = plural(count, "système") if count else "OK"
     found = [{"name": "systèmes", "count": total}] if ok and total else []
     return {"type": kind, "name": name, "ok": ok, "message": message, "stale": False, "failures": 0, "since": None, "duration_s": 0.0,
             "version": src.get("version"), "version_tested": None, "extra": {}, "found": found, "warning": ""}

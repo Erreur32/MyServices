@@ -164,7 +164,7 @@ class CrowdSec(Base):
         d = self.conn("crowdsec", api_key="K").collect()
         self.assertEqual(SEEN[0][2].get("X-Api-Key"), "K")
         self.assertEqual({f["label"]: f["value"] for f in d["facts"]}["Décisions actives"], "26")
-        self.assertEqual(d["problems"], ["25 bannissement(s) : ssh-bf"])
+        self.assertEqual(d["problems"], ["25 bannissements : ssh-bf"])
 
     def test_aucune_decision(self):
         self.route("/v1/decisions", None)

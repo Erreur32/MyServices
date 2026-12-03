@@ -8,6 +8,7 @@ avec la dernière fois, la prochaine fois et l'action à faire s'il y en a une. 
 « suggest » = facultatif (relier une appli, suivre une machine trouvée…), proposé sans insister ; « ok » / « info » = rien à faire.
 """
 from __future__ import annotations
+from msv.core.plural import agree, plural
 
 AUTO, FIRST, MANUAL = "auto", "first", "manual"      # mode : toute seule / une fois à la main puis seule / à la main seulement
 TODO, SUGGEST = "todo", "suggest"                    # nécessaire / facultatif
@@ -58,7 +59,7 @@ def build(i: dict) -> list[dict]:
     else:
         add("backups-default", "Dossier /home/backup", FIRST,
             "Vérifié une seule fois, à la première lecture SSH de chaque machine : s'il existe, la sauvegarde est suivie tout de suite. "
-            "Si vous la retirez ensuite, elle ne revient pas.", None, None, "ok" if done >= n else "info", f"{done} machine(s) vérifiée(s) sur {n}",
+            "Si vous la retirez ensuite, elle ne revient pas.", None, None, "ok" if done >= n else "info", f"{plural(done, 'machine vérifiée', 'machines vérifiées')} sur {n}",
             {"label": "Voir Réglages → Sauvegardes", "href": "#settings/backups"})
     add("backups-other", "Autres dossiers de sauvegarde", MANUAL,
         "Jamais automatique : cliquer sur « Chercher » dans Réglages → Sauvegardes (ajoutez vos emplacements dans « Autres emplacements »), puis cocher et suivre.",
@@ -71,7 +72,7 @@ def build(i: dict) -> list[dict]:
 
     unknown = i.get("unknown_hosts") or 0
     if unknown:
-        add("hosts", f"{unknown} machine(s) trouvée(s) sur le réseau, pas encore suivie(s)", FIRST,
+        add("hosts", f"{plural(unknown, 'machine trouvée', 'machines trouvées')} sur le réseau, pas encore {agree(unknown, 'suivie')}", FIRST,
             "La recherche réseau les a vues, sans SSH, appli reconnue ni service utile (téléphones, objets connectés…) : le mode automatique "
             "ne les ajoute pas. Choisissez celles à suivre (ou à ignorer)." if i.get("auto_mode")
             else "La recherche réseau les a vues. Choisissez celles à suivre (ou à ignorer) : en mode manuel, MyServices ne les ajoute jamais seul.",

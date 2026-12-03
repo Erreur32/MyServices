@@ -36,6 +36,7 @@ from msv.core.config import CFG, HERE
 from connectors.backup_apis import DSM_FAIL, HomeAssistant, PbsBackups, SynologyBackups, Veeam
 from connectors.base import ConnectorError, Context
 from msv.remote.sshmux import SSH_MUX, ssh_run
+from msv.core.plural import plural
 
 CONNECTOR_OF = {Veeam: ("veeam",), HomeAssistant: ("home-assistant",), PbsBackups: ("proxmox-backup",), SynologyBackups: ("synology",)}  # types de config.json dont un hôte « connector » reprend les réglages
 META = Path(CFG["backups_meta"])
@@ -767,7 +768,7 @@ def analyse(meta: dict, res: dict, sres: dict, now: float) -> dict:
                     L["age"] = age_days(g["last_run"], now)
                     L["newest"] = {"name": loc["pbs_group"], "mtime": g["last_run"], "size": 0}
                     L["level"] = level_for_age(L["age"], max_age)
-                    L["detail"] = f"{g['count']} sauvegarde(s) gardée(s)"
+                    L["detail"] = plural(g["count"], "sauvegarde gardée", "sauvegardes gardées")
                 L["offsite"] = loc.get("offsite", True)
                 locs.append(L)
                 continue
@@ -782,7 +783,7 @@ def analyse(meta: dict, res: dict, sres: dict, now: float) -> dict:
                     L["encrypted"] = bool(top["protected"])
                     L["offsite"] = bool(hb["list"]["offsite"])   # constaté, pas supposé : la plus récente existe aussi hors de Home Assistant
                     where = ", ".join(top["locations"]) or "?"
-                    L["detail"] = (f"{hb['list']['total']} sauvegarde(s) ; la dernière est {'chiffrée' if top['protected'] else 'NON chiffrée'}, "
+                    L["detail"] = (f"{plural(hb['list']['total'], 'sauvegarde')} ; la dernière est {'chiffrée' if top['protected'] else 'NON chiffrée'}, "
                                    f"stockée : {where}" + ("" if L["offsite"] else " (uniquement sur Home Assistant)"))
                     if hb["last_attempt"] and hb["last_ok"] and hb["last_attempt"] > hb["last_ok"] + 3600:
                         L["level"], L["detail"] = "crit", "le dernier essai de sauvegarde a échoué"
@@ -957,7 +958,7 @@ def analyse(meta: dict, res: dict, sres: dict, now: float) -> dict:
                 issues.append({"level": "warn", "set": "Syncthing", "host_id": node["host"], "text": f"{hosts[node['host']]['label']} : pair {d['name']} déconnecté"})
         for f in (r or {}).get("folders", []):
             if f["errors"]:
-                issues.append({"level": "warn", "set": "Syncthing", "host_id": node["host"], "text": f"{hosts[node['host']]['label']} : {f['label']} a {f['errors']} erreur(s)"})
+                issues.append({"level": "warn", "set": "Syncthing", "host_id": node["host"], "text": f"{hosts[node['host']]['label']} : {f['label']} a {plural(f['errors'], 'erreur')}"})
 
     issues.sort(key=lambda i: -RANK[i["level"]])
     active = [x for x in sets_out if not x["archived"]]
@@ -1001,7 +1002,7 @@ def main() -> int:
     os.replace(tmp, OUT_JSON)
     sm = d["summary"]
     print(f"{d['generated']} backups : {sm['ok']} ok, {sm['warn']} warn, {sm['crit']} crit, "
-          f"{len(d['issues'])} point(s) d'attention", flush=True)
+          f"{plural(len(d['issues']), 'point')} d'attention", flush=True)
     return 0
 
 

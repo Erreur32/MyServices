@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from msv.api import server as core
 from msv.core.auth import db_path
 from msv.api.common import API, admin_only, admin_write, deny, ip_of, session_admin, store
+from msv.core.plural import plural
 
 router = APIRouter()
 
@@ -66,7 +67,7 @@ def backups_discover(request: Request):
 
 @router.put(API + "/backups/patterns", tags=["sauvegardes"], summary="Emplacements cherchés en plus de /home/backup, motifs glob permis (admin)")
 def backups_patterns(body: BackupPatterns, request: Request):
-    return backups_call(request, "emplacements de sauvegarde", f"{len(body.patterns)} emplacement(s)", lambda b: b.set_patterns(body.patterns, body.by_host))
+    return backups_call(request, "emplacements de sauvegarde", plural(len(body.patterns), "emplacement"), lambda b: b.set_patterns(body.patterns, body.by_host))
 
 
 @router.put(API + "/backups/settings", tags=["sauvegardes"], summary="Suivre des dossiers de sauvegarde : écrit l'inventaire, active l'onglet (admin)")
@@ -79,7 +80,7 @@ def backups_follow(body: BackupFollow, request: Request):
             system.set_backups_url(core, core.BACKUPS_FILE)
         core.run_chain(["backups", "collect"], "Réglages → Sauvegardes")
         return {"ok": True, **out}
-    return backups_call(request, "sauvegardes suivies", f"{len(body.items)} dossier(s)", go)
+    return backups_call(request, "sauvegardes suivies", plural(len(body.items), "dossier"), go)
 
 
 class VeeamAccount(BaseModel):
@@ -126,7 +127,7 @@ def backups_veeam_follow(body: VeeamFollow, request: Request):
             system.set_backups_url(core, core.BACKUPS_FILE)
         core.run_chain(["backups", "collect"], "Réglages → Sauvegardes (Veeam)")
         return {"ok": True, **out}
-    return backups_call(request, "jobs Veeam suivis", f"{body.url} : {len(body.jobs)} job(s)", go)
+    return backups_call(request, "jobs Veeam suivis", f"{body.url} : {plural(len(body.jobs), 'job')}", go)
 
 
 class RemoteAccount(BaseModel):
@@ -216,7 +217,7 @@ def backups_synology_follow(body: SynologyFollow, request: Request):
             system.set_backups_url(core, core.BACKUPS_FILE)
         core.run_chain(["backups", "collect"], "Réglages → Sauvegardes (Synology)")
         return {"ok": True, **out}
-    return backups_call(request, "tâches Hyper Backup suivies", f"{body.connector} : {len(body.tasks)} tâche(s)", go)
+    return backups_call(request, "tâches Hyper Backup suivies", f"{body.connector} : {plural(len(body.tasks), 'tâche')}", go)
 
 
 @router.post(API + "/backups/pbs/discover", tags=["sauvegardes"], summary="Lister les groupes de sauvegarde d'un Proxmox Backup Server par son connecteur, lecture seule (admin)")
@@ -234,7 +235,7 @@ def backups_pbs_follow(body: PbsFollow, request: Request):
             system.set_backups_url(core, core.BACKUPS_FILE)
         core.run_chain(["backups", "collect"], "Réglages → Sauvegardes (Proxmox Backup)")
         return {"ok": True, **out}
-    return backups_call(request, "groupes Proxmox Backup suivis", f"{body.connector} : {len(body.groups)} groupe(s)", go)
+    return backups_call(request, "groupes Proxmox Backup suivis", f"{body.connector} : {plural(len(body.groups), 'groupe')}", go)
 
 
 class AgentBackup(BaseModel):
@@ -263,7 +264,7 @@ def backups_agents_follow(body: AgentBackupsFollow, request: Request):
             system.set_backups_url(core, core.BACKUPS_FILE)
         core.run_chain(["backups", "collect"], "Réglages → Sauvegardes (agents Windows)")
         return {"ok": True, **out}
-    return backups_call(request, "sauvegardes des agents Windows suivies", f"{len(body.runs)} sauvegarde(s)", go)
+    return backups_call(request, "sauvegardes des agents Windows suivies", plural(len(body.runs), "sauvegarde"), go)
 
 
 class VzdumpGroup(BaseModel):
@@ -295,7 +296,7 @@ def backups_vzdump_follow(body: VzdumpFollow, request: Request):
             system.set_backups_url(core, core.BACKUPS_FILE)
         core.run_chain(["backups", "collect"], "Réglages → Sauvegardes (vzdump)")
         return {"ok": True, **out}
-    return backups_call(request, "sauvegardes vzdump suivies", f"{len(body.groups)} machine(s) invitée(s)", go)
+    return backups_call(request, "sauvegardes vzdump suivies", plural(len(body.groups), "machine invitée", "machines invitées"), go)
 
 
 @router.post(API + "/backups/ha/check", tags=["sauvegardes"], summary="Lire les sauvegardes de Home Assistant par son connecteur, sans rien enregistrer (admin)")
