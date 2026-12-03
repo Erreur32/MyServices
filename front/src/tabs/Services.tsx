@@ -31,6 +31,7 @@ import { ManualActions, ManualService, type ManualInitial } from "../components/
 import { StatTile } from "../components/StatTile";
 import { input, primary, quiet } from "../lib/forms";
 import { LeaveAsk, PageExit } from "../components/BackButton";
+import { ServicesInstalled } from "./ServicesInstalled";
 import { figures, mergePorts, toWatch } from "../lib/servicesState";
 import { groupPorts, groupServices, groupsTitle, hostDomains, sections, toCheck, type GroupTone, type ServiceGroup } from "../lib/serviceGroups";
 import { HeadTags } from "../components/HeadTags";
@@ -172,7 +173,7 @@ function HideToggle({ r, hidden, watched }: Readonly<{ r: Host; hidden: boolean;
   return <button type="button" className={`${ROW_BUTTON} !border-ok/50 !text-ok`} title={tip} aria-label={tx("Masquer des alertes")} onClick={toggle}><Eye size={16} aria-hidden /></button>;   // open eye in green: followed, crossed eye in orange: hidden, the state at a glance
 }
 
-const SERVICE_VIEWS = ["watch", "all", "fresh", "item", "edit", "manual", "new"] as const;
+const SERVICE_VIEWS = ["watch", "all", "fresh", "item", "edit", "manual", "new", "installed"] as const;
 /** #services/all/<key>: that service's card opened on that place; #services/manual/<key>: the settings of a declared one. #services/item and #services/edit were pages of their own: they lead to the card */
 const servicePage = (view: string, r: Host) => `services/${view}/${encodeURIComponent(keyOfRow(r))}`;
 const openService = (r: Host) => { location.hash = servicePage("all", r); };
@@ -452,6 +453,7 @@ export function Services({ snap, initial, route }: Readonly<{ snap: Snapshot; in
   if (moved) return null;
   const page = view === "manual" ? snap.data.hosts.find((r) => keyOfRow(r) === decodeURIComponent(pageKey)) : undefined;
   if (view === "new" || page) return <ServicePageSettings r={page} snap={snap} />;
+  if (view === "installed") return <ServicesInstalled snap={snap} />;
   if (view === "all" && focused) return <ServicePage key={focused.key} g={focused} hosts={snap.data.hosts} focusKey={focusKey} hiddenMap={hiddenMap} watchKeys={watchKeys} admin={admin} />;
   if (view !== "watch" && view !== "all" && view !== "fresh") return <Empty>{tx("Ce service n'existe plus.")} <a href="#services/all" className="text-link hover:underline">{tx("Tous les services")}</a></Empty>;
   return (

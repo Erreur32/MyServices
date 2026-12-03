@@ -1,0 +1,204 @@
+// Services › Installed by hand: programs put on the machines outside apt and Docker (curl | bash, a downloaded binary), their version against the
+// latest stable release of their repository and, for the ones that run all the time, whether their service runs. Read by each machine's agent or
+// over SSH (msv/collect/installed.py); nothing is ever updated from here: the official command is given, to run by hand.
+import { BellOff, EyeOff, Package, RotateCcw } from "lucide-react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import type { Snapshot } from "../api";
+import { Copyable } from "../components/form";
+import { FoldPanel } from "../components/FoldPanel";
+import { HeadTags } from "../components/HeadTags";
+import { InfoNote } from "../components/InfoNote";
+import { LetterAvatar } from "../components/LetterAvatar";
+import { PageHead } from "../components/PageHead";
+import { Badge, Cards, ChipButton, Empty, Table, Td, Th, type Tone } from "../components/ui";
+import { useSort } from "../lib/filter";
+import { input, quiet } from "../lib/forms";
+import { tx } from "../lib/i18n";
+import { addLine, setToolPref, toolRows, unreadMachines, updatesCount, useToolPrefs, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
+import { sinceText } from "../lib/last24h";
+
+const STATE: Record<ToolState, [Tone, string, number]> = {   // tone, label, order (the ones to look at first)
+  err: ["bad", tx("en erreur"), 0], maj: ["warn", tx("MAJ disponible"), 1], absent: ["off", tx("absent"), 2],
+  owner: ["off", tx("non lu"), 3], unknown: ["off", tx("sans release"), 4], ok: ["ok", tx("à jour"), 5],
+};
+const STATE_TIP: Partial<Record<ToolState, string>> = {
+  err: tx("La commande de version n'a rien donné de lisible en 3 s : outil cassé, ou option de version à corriger"),
+  absent: tx("Listé dans /etc/myservices-agent/tools mais absent de la machine"),
+  owner: tx("Non lancé : un autre compte que root peut modifier ce fichier. L'ajouter à /etc/myservices-agent/tools pour le lire quand même"),
+  unknown: tx("Aucune release stable publiée sur GitHub pour ce dépôt (ou dépôt inconnu)"),
+};
+const RUN: Record<Exclude<RunState, null>, [Tone, string]> = {
+  active: ["ok", tx("en marche")], failed: ["bad", tx("en échec")], stopped: ["bad", tx("arrêté")], disabled: ["off", tx("désactivé")], absent: ["off", tx("pas de service")],
+};
+type Filter = "all" | "maj" | "ok" | "down" | "err";
+const FILTERS: [Filter, string, (r: ToolRow) => boolean][] = [
+  ["all", tx("Tous"), () => true], ["maj", tx("MAJ disponible"), (r) => r.shown === "maj"], ["ok", tx("À jour"), (r) => r.shown === "ok"],
+  ["down", tx("Arrêtés"), (r) => r.down], ["err", tx("Absents ou en erreur"), (r) => r.shown === "err" || r.shown === "absent"],
+];
+const ALL = "all";
+const KINDS: [string, string][] = [[ALL, tx("Tous les types")], ["outil", tx("Outils")], ["continu", tx("En continu")]];
+const NOTES_PATH = "/releases";
+
+function StateBadge({ r }: Readonly<{ r: ToolRow }>) {
+  const [tone, label] = STATE[r.shown];
+  return <Badge tone={tone} title={STATE_TIP[r.shown]}>{r.ignored ? tx("ignorée") : label}</Badge>;
+}
+
+function RunBadge({ r }: Readonly<{ r: ToolRow }>) {
+  if (!r.unit_state) return null;
+  const [tone, label] = RUN[r.unit_state];
+  return <Badge tone={tone} outline title={r.unit ?? undefined}>{label}</Badge>;
+}
+
+function Name({ r }: Readonly<{ r: ToolRow }>) {
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      <LetterAvatar domain={r.label} size={22} />
+      <span className="min-w-0">
+        <span className="flex items-center gap-1.5 whitespace-nowrap font-semibold">{r.label}{r.muted && <BellOff size={12} className="text-dim" aria-label={tx("notifications coupées")} />}{r.hidden && <EyeOff size={12} className="text-dim" aria-label={tx("masqué")} />}</span>
+        <span className="block truncate font-mono text-xs text-dim" title={r.path}>{r.path}</span>
+      </span>
+    </span>
+  );
+}
+
+const sortKey = (r: ToolRow, k: string): string | number => {
+  switch (k) {
+    case "machine": return r.machine.toLowerCase();
+    case "state": return STATE[r.shown][2];
+    default: return r.label.toLowerCase();
+  }
+};
+
+/** The table and its filters */
+function ToolTable({ rows, pick, picked }: Readonly<{ rows: ToolRow[]; pick: (id: string) => void; picked: string }>) {
+  const sort = useSort(rows, sortKey, "state");
+  const now = Date.now();
+  const read = (r: ToolRow) => (r.readAt ? sinceText(Date.parse(r.readAt), now) : "");
+  return (
+    <>
+      <Table head={<><Th k="label" sort={sort}>{tx("Logiciel")}</Th><Th k="machine" sort={sort}>{tx("Machine")}</Th><Th>{tx("Type")}</Th><Th>{tx("Installé")}</Th>
+        <Th>{tx("Dernière")}</Th><Th k="state" sort={sort}>{tx("État")}</Th><Th>{tx("Marche")}</Th><Th>{tx("Relu")}</Th></>}>
+        {sort.sorted.map((r) => (
+          <tr key={r.id} onClick={() => pick(r.id)} aria-current={r.id === picked || undefined} className={`cursor-pointer hover:!bg-link/10 ${r.id === picked ? "bg-link/15" : "even:bg-bg/50"} ${r.hidden ? "opacity-60" : ""}`}>
+            <Td className="max-w-[18rem]"><Name r={r} /></Td>
+            <Td className="whitespace-nowrap">{r.machine}</Td>
+            <Td className="whitespace-nowrap text-muted">{r.kind === "continu" ? tx("en continu") : tx("outil")}</Td>
+            <Td className="whitespace-nowrap font-mono">{r.version ?? "-"}</Td>
+            <Td className="whitespace-nowrap font-mono text-muted">{r.latest ?? "-"}</Td>
+            <Td><StateBadge r={r} /></Td>
+            <Td><RunBadge r={r} /></Td>
+            <Td className="whitespace-nowrap text-muted">{read(r)}</Td>
+          </tr>
+        ))}
+      </Table>
+      <Cards>
+        {sort.sorted.map((r) => (
+          <button type="button" key={r.id} onClick={() => pick(r.id)} className={`flex flex-col gap-2 rounded-2xl border bg-card p-3.5 text-left ${r.id === picked ? "border-link" : "border-line"}`}>
+            <span className="flex items-start justify-between gap-2"><Name r={r} /><StateBadge r={r} /></span>
+            <span className="text-sm text-muted">{r.machine} · <span className="font-mono">{r.version ?? "-"}</span> → <span className="font-mono">{r.latest ?? "-"}</span></span>
+            <RunBadge r={r} />
+          </button>
+        ))}
+      </Cards>
+    </>
+  );
+}
+
+/** One row's sheet: versions, why, the update command to copy, and the admin's choices */
+function ToolSheet({ r, admin }: Readonly<{ r: ToolRow; admin: boolean }>) {
+  const notes = r.latest_url || (r.repo ? `https://github.com/${r.repo}${NOTES_PATH}` : "");
+  const line = (k: string, v: ReactNode) => <><dt className="whitespace-nowrap text-muted">{k}</dt><dd className="m-0 min-w-0">{v}</dd></>;
+  const runLabel = r.unit_state ? RUN[r.unit_state][1] : "-";
+  const runText = r.unit ? `${runLabel} (${r.unit})` : tx("outil lancé à la main, pas de service");
+  return (
+    <FoldPanel icon={Package} title={tx("{0} sur {1}", r.label, r.machine)} extra={<StateBadge r={r} />} pinned>
+      <div className="flex flex-col gap-3">
+        <dl className="m-0 grid grid-cols-[10.5rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+          {line(tx("Chemin"), <span className="block truncate font-mono" title={r.path}>{r.path}</span>)}
+          {line(tx("Version installée"), <span className="font-mono">{r.version ?? "-"}</span>)}
+          {line(tx("Dernière stable"), <span><span className="font-mono">{r.latest ?? "-"}</span>{r.repo && <span className="text-muted"> · {r.repo}</span>}</span>)}
+          {line(tx("Marche"), runText)}
+          {r.raw && line(tx("Sortie lue"), <span className="block truncate font-mono text-xs text-muted" title={r.raw}>{r.raw}</span>)}
+          {notes && line(tx("Notes de version"), <a href={notes} target="_blank" rel="noopener" className="text-link hover:underline">{tx("Ouvrir sur GitHub")}</a>)}
+        </dl>
+        {STATE_TIP[r.shown] && <InfoNote>{STATE_TIP[r.shown]}</InfoNote>}
+        {r.note && <InfoNote tone="warn">{r.note}</InfoNote>}
+        {r.update && <div className="flex flex-col gap-1.5"><span className="text-sm">{tx("Commande de mise à jour, à lancer soi-même sur {0} :", r.machine)}</span><Copyable text={r.update} oneLine /></div>}
+        {admin && <div className="flex flex-wrap gap-2">
+          {r.shown === "maj" && <button type="button" className={quiet} onClick={() => void setToolPref("ignored", r.id, true, r.latest ?? "", r.label)}>{tx("Ignorer la version {0}", r.latest ?? "")}</button>}
+          {r.ignored && <button type="button" className={quiet} onClick={() => void setToolPref("ignored", r.id, false, "", r.label)}><RotateCcw size={14} aria-hidden />{tx("Ne plus ignorer")}</button>}
+          <button type="button" className={quiet} onClick={() => void setToolPref("muted", r.key, !r.muted, "", r.label)}>{r.muted ? tx("Rétablir ses notifications") : tx("Couper ses notifications")}</button>
+          <button type="button" className={quiet} onClick={() => void setToolPref("hidden", r.id, !r.hidden, "", r.label)}>{r.hidden ? tx("Afficher de nouveau") : tx("Masquer sur cette machine")}</button>
+        </div>}
+      </div>
+    </FoldPanel>
+  );
+}
+
+/** A program outside the catalog: the line to add on the machine itself (the agent never takes an order from the server) */
+function AddTool() {
+  const [f, setF] = useState({ name: "", path: "", repo: "", arg: "--version", unit: "" });
+  const field = (k: keyof typeof f, label: string, placeholder: string) => (
+    <label className="flex flex-col gap-1 text-xs text-muted">{label}
+      <input className={`${input} font-mono`} value={f[k]} placeholder={placeholder} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+    </label>
+  );
+  return (
+    <FoldPanel id="tools-add" icon={Package} title={tx("Ajouter un outil hors catalogue")} startFolded>
+      <div className="flex flex-col gap-3">
+        <InfoNote>{tx("L'agent n'obéit jamais au serveur : l'ajout se fait sur la machine, avec la commande ci-dessous. L'agent le lit à son prochain relevé des logiciels (6 h au plus).")}</InfoNote>
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          {field("name", tx("Nom"), "websocat")}{field("path", tx("Chemin"), "/usr/local/bin/websocat")}
+          {field("repo", tx("Dépôt GitHub"), "vi/websocat")}{field("arg", tx("Option de version"), "--version")}
+          {field("unit", tx("Service systemd (si en continu)"), "")}
+        </div>
+        <span className="text-sm">{tx("À coller sur la machine :")}</span>
+        <Copyable text={addLine(f)} oneLine />
+      </div>
+    </FoldPanel>
+  );
+}
+
+/** The chips of the list: state, machine, type, and the hidden rows on demand */
+function useToolFilters(all: ToolRow[]) {
+  const [filter, setFilter] = useState<Filter>(ALL), [machine, setMachine] = useState(ALL), [kind, setKind] = useState(ALL), [showHidden, setShowHidden] = useState(false);
+  const visible = useMemo(() => all.filter((r) => showHidden || !r.hidden), [all, showHidden]);
+  const test = FILTERS.find(([k]) => k === filter)?.[2] ?? (() => true);
+  const anyMachine = machine === ALL, anyKind = kind === ALL;
+  const rows = visible.filter((r) => test(r) && (anyMachine || r.machine === machine) && (anyKind || r.kind === kind));
+  const machines = [...new Set(all.map((r) => r.machine))].sort((a, b) => a.localeCompare(b));
+  return { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, visible, rows, machines, hiddenCount: all.filter((r) => r.hidden).length };
+}
+
+export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
+  const prefs = useToolPrefs(), admin = snap.me.role === "admin";
+  const all = useMemo(() => toolRows(snap.health, prefs), [snap.health, prefs]);
+  const { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, visible, rows, machines, hiddenCount } = useToolFilters(all);
+  const [picked, setPicked] = useState("");
+  const unread = unreadMachines(snap.health);
+  const pick = useCallback((id: string) => setPicked(id), []);
+  const sel = all.find((r) => r.id === picked);
+  const counts = [tx("{0} MAJ disponibles", updatesCount(all)), tx("{0} arrêtés", visible.filter((r) => r.down).length), tx("{0} à jour", visible.filter((r) => r.shown === "ok").length)];
+  const empty = all.length ? tx("Aucun logiciel pour ce filtre.") : tx("Aucun logiciel installé à la main n'a encore été relevé.");
+  return (
+    <div className="flex flex-col gap-4 py-4">
+      <PageHead icon={Package} title={tx("Logiciels installés à la main")} tags={<HeadTags counts={counts} at={snap.health?.timestamp ?? ""} />} />
+      <InfoNote>{tx("Programmes posés hors apt et Docker (curl | bash, binaire téléchargé). L'agent de chaque machine lit leur version toutes les 6 h, d'après son catalogue et sa liste locale ; MyServices compare avec la dernière version stable publiée sur GitHub. Rien n'est jamais mis à jour automatiquement : la commande est donnée, à lancer soi-même.")}</InfoNote>
+      {unread.length > 0 && <InfoNote tone="warn">{tx("Agent à mettre à jour (version 12 ou plus) pour lire ses logiciels : {0}.", unread.join(", "))}</InfoNote>}
+      <FoldPanel id="tools-list" icon={Package} title={tx("Logiciels")} count={rows.length} pinned>
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          {FILTERS.map(([k, label, t]) => <ChipButton key={k} on={filter === k} count={visible.filter(t).length} label={label} onClick={() => setFilter(k)} />)}
+          <span className="mx-1 h-6 w-px bg-line" aria-hidden />
+          {[ALL, ...machines].map((m) => <ChipButton key={m} on={machine === m} label={m === ALL ? tx("Toutes les machines") : m} onClick={() => setMachine(m)} />)}
+          <span className="mx-1 h-6 w-px bg-line" aria-hidden />
+          {KINDS.map(([k, label]) => <ChipButton key={k} on={kind === k} label={label} onClick={() => setKind(k)} />)}
+          {hiddenCount > 0 && <ChipButton on={showHidden} mark={<EyeOff size={14} aria-hidden />} label={tx("{0} masqués", hiddenCount)} onClick={() => setShowHidden(!showHidden)} />}
+        </div>
+        {rows.length === 0 ? <Empty>{empty}</Empty> : <ToolTable rows={rows} pick={pick} picked={picked} />}
+      </FoldPanel>
+      {sel && <ToolSheet r={sel} admin={admin} />}
+      {admin && <AddTool />}
+    </div>
+  );
+}
