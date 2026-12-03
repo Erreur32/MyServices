@@ -8,7 +8,7 @@ import { useSort } from "../lib/filter";
 import type { Snapshot } from "../api";
 import { appIcon } from "../lib/appIcons";
 import { bytes, dur } from "../lib/format";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import type { BackupSet, Machine, VirtualizationConnector } from "../types";
 import { Badge, Card, Count, Dim, Empty, GradientFill, SortTh } from "../components/ui";
 import { PbsCard } from "../components/InfraCards";
@@ -54,7 +54,7 @@ function Stat({ icon, label, children, tone }: Readonly<{ icon?: React.ReactNode
 function NodeStats({ n, list }: Readonly<{ n: NonNullable<VirtualizationConnector["nodes"]>[number]; list: Guest[] }>) {
   const live = list.filter((g) => !g.template), run = live.filter((g) => g.status === "running");
   const vcpu = run.reduce((t, g) => t + (g.cpus ?? 0), 0), ram = run.reduce((t, g) => t + (g.maxmem ?? 0), 0);
-  const cpu = [n.model, n.sockets && n.cores ? tx("{0} socket(s), {1} cœurs", n.sockets, n.cores) : ""].filter(Boolean).join(" · ");
+  const cpu = [n.model, n.sockets && n.cores ? tx("{0}, {1}", plural(n.sockets, "socket"), plural(n.cores, "cœur")) : ""].filter(Boolean).join(" · ");
   const hot = n.temp_c != null && n.temp_c >= 85 ? "text-bad" : n.temp_c != null && n.temp_c >= 75 ? "text-warn" : "";
   const items = [
     n.load && <Stat key="load" label={tx("Charge")}>{n.load.map((x) => x.toFixed(2)).join(" · ")}</Stat>,
@@ -123,7 +123,7 @@ function GuestRow({ g, m, set, backups, docker, dockhand, onMachine }: Readonly<
       </td>
       <td className="px-3 py-2 align-top text-xs">
         {docker ? <span className="inline-flex items-center gap-1"><Container size={12} aria-hidden />{docker}</span> : null}
-        {dockhand && <span className="mt-0.5 block text-dim">Dockhand{dockhand.containers != null && ` · ${dockhand.containers}`}{dockhand.updates > 0 && <span className="text-warn"> · {tx("{0} mise(s) à jour", dockhand.updates)}</span>}</span>}
+        {dockhand && <span className="mt-0.5 block text-dim">Dockhand{dockhand.containers != null && ` · ${dockhand.containers}`}{dockhand.updates > 0 && <span className="text-warn"> · {plural(dockhand.updates, "mise à jour", "mises à jour")}</span>}</span>}
         {!docker && !dockhand && <Dim>-</Dim>}
       </td>
     </tr>
@@ -179,7 +179,7 @@ function Host({ c, snap, onMachine, hideStopped }: Readonly<{ c: VirtualizationC
                     <Server size={14} className="text-dim" aria-hidden /><b>{vmware ? tx("Hôte") : tx("Nœud")} {n.name}</b>
                     {c.connector === "vcenter" && <Badge tone={n.online ? "ok" : "bad"}>{n.online ? tx("connecté") : tx("injoignable")}</Badge>}
                     <span className="text-xs text-dim">{[n.model, n.cpus ? tx("{0} CPU", n.cpus) : "", n.uptime ? tx("en marche depuis {0}", dur(n.uptime)) : ""].filter(Boolean).join(" · ")}</span>
-                    <Badge tone="off">{tx("{0} invité(s)", list.length)}</Badge>
+                    <Badge tone="off">{plural(list.length, "invité")}</Badge>
                   </span>
                   <Gauge big label={tx("CPU")} pct={n.cpu_pct} />
                   <Gauge big label={tx("RAM")} pct={n.mem_pct} used={n.mem} total={n.maxmem} />
@@ -231,10 +231,11 @@ export function Virtualization({ snap, onMachine }: Readonly<{ snap: Snapshot; o
   });
   if (!pve.length && !pbs.length) return <Empty>{tx("Aucun hyperviseur trouvé : Proxmox VE, VMware ESXi, KVM / libvirt, Incus / LXD ou VirtualBox lus par SSH apparaissent ici tout seuls, Hyper-V par l'agent Windows, vCenter, Unraid et Proxmox Datacenter Manager par leur connecteur.")}</Empty>;
   const stopped = pve.reduce((n, c) => n + (c.guests ?? []).filter((g) => !g.template && g.status !== "running").length, 0);
+  const nHosts = tools.reduce((n, t) => n + t.hosts, 0);
   return (
     <div className="flex flex-col gap-4 py-1">
       <PageHead icon={Server} title={tx("Virtualisation")}
-        tags={<HeadTags counts={[tx("{0} hôte(s)", tools.reduce((n, t) => n + t.hosts, 0)), tx("{0} machine(s)", fig.guests)]} sources={tools.map((t) => t.label)} at={snap.data.generated} />}
+        tags={<HeadTags counts={[plural(nHosts, "hôte"), plural(fig.guests, "machine")]} sources={tools.map((t) => t.label)} at={snap.data.generated} />}
         actions={<>
           {stopped > 0 && (
             <button type="button" onClick={toggleHide} aria-pressed={hideStopped} title={tx("Cache les machines virtuelles arrêtées")}
@@ -247,7 +248,7 @@ export function Virtualization({ snap, onMachine }: Readonly<{ snap: Snapshot; o
       {pve.length > 0 && (
         <>
           <div className="flex flex-wrap gap-2.5 pb-1">
-            <HistoryTile n={`${fig.hostsUp}/${fig.hosts}`} label={tx("Hôtes en ligne")} tone={shareTone(fig.hostsUp, fig.hosts, "bad")} kind="strip" points={hist?.hosts ?? null} {...common} figure={missing} fmt={(p) => tx("{0} hôte(s) hors ligne", missing(p))} goodHigh />
+            <HistoryTile n={`${fig.hostsUp}/${fig.hosts}`} label={tx("Hôtes en ligne")} tone={shareTone(fig.hostsUp, fig.hosts, "bad")} kind="strip" points={hist?.hosts ?? null} {...common} figure={missing} fmt={(p) => plural(missing(p), "hôte hors ligne", "hôtes hors ligne")} goodHigh />
             <HistoryTile n={`${fig.running}/${fig.guests}`} label={tx("Machines en marche")} fact={tx("{0} machines suivies, modèles exclus", fig.guests)} dips={false} kind="curve" points={hist?.guests ?? null} {...common} figure={(p) => p[1]} fmt={ratio} goodHigh />
             <HistoryTile n={fig.cpu == null ? "-" : `${fig.cpu} %`} label={tx("Processeur moyen")} tone={hot(fig.cpu, 80)} fact={tx("des hôtes en ligne")} scale={100} kind="curve" points={hist?.cpu ?? null} {...common} figure={(p) => p[1]} fmt={level} goodHigh={false} />
             <HistoryTile n={fig.mem == null ? "-" : `${fig.mem} %`} label={tx("Mémoire moyenne")} tone={hot(fig.mem, 80)} fact={tx("des hôtes en ligne")} scale={100} kind="curve" points={hist?.mem ?? null} {...common} figure={(p) => p[1]} fmt={level} goodHigh={false} />
@@ -257,7 +258,7 @@ export function Virtualization({ snap, onMachine }: Readonly<{ snap: Snapshot; o
           <div className="flex flex-wrap gap-2">
             {tools.map((t) => (
               <span key={t.id} className={`rounded-full border px-3 py-0.5 text-xs ${t.down ? "border-bad/40 text-bad" : "border-line text-muted"}`}>
-                <b className="text-txt">{t.label}</b> {tx("{0} hôte(s) · {1} machine(s)", t.hosts, t.guests)}{t.down ? ` · ${tx("illisible")}` : ""}
+                <b className="text-txt">{t.label}</b> {tx("{0} · {1}", plural(t.hosts, "hôte"), plural(t.guests, "machine"))}{t.down ? ` · ${tx("illisible")}` : ""}
               </span>
             ))}
           </div>

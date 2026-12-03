@@ -8,7 +8,7 @@ import { Field, NoteLine } from "../components/form";
 import { Badge, Card, Dim } from "../components/ui";
 import { bytes, dateTime } from "../lib/format";
 import { act, input, primary, quiet, type Note } from "../lib/forms";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { SecretInput } from "../components/SecretInput";
 import { InfoNote } from "../components/InfoNote";
 import type { MachinesSettings, VeeamObject } from "../types";
@@ -39,7 +39,7 @@ function ObjectMachines({ job, c, names, set }: Readonly<{ job: Job; c: Choice; 
   };
   return (
     <div className="ml-6 flex w-full flex-col gap-1.5">
-      <span className="text-[11px] uppercase tracking-wide text-dim">{tx("Sauvegarde {0} élément(s)", job.objects.length)}</span>
+      <span className="text-[11px] uppercase tracking-wide text-dim">{tx("Sauvegarde {0}", plural(job.objects.length, "élément"))}</span>
       <div className={`${OBJECT_COLS} gap-y-1.5 text-xs`}>
         {job.objects.map((o) => {
           const found = o.machine_by === "chosen" ? null : o.machine, mine = c.machines ?? {};
@@ -65,7 +65,7 @@ function ObjectLine({ o, children }: Readonly<{ o: VeeamObject; children: React.
     <>
       <span className="truncate font-mono" title={o.name}>{o.name}</span>
       <span className="text-dim">{o.host ? tx("sur {0}", o.host) : o.type}</span>
-      <span className="whitespace-nowrap text-dim">{[o.size ? bytes(o.size) : "", o.points == null ? "" : tx("{0} point(s)", o.points)].filter(Boolean).join(" · ")}</span>
+      <span className="whitespace-nowrap text-dim">{[o.size ? bytes(o.size) : "", o.points == null ? "" : plural(o.points, "point")].filter(Boolean).join(" · ")}</span>
       {children}
     </>
   );
@@ -143,7 +143,7 @@ export function BackupsVeeam({ state, reload }: Readonly<{ state: VeeamState; re
   const follow = async () => {
     setBusy("follow");
     const items = chosen.map(([name, c]) => (c.copyOf ? { name, copy_of: c.copyOf } : { name, label: c.label.trim(), max_age_days: Number(c.age), machines: c.machines ?? {} }));
-    const ok = await act(() => send("PUT", "backups/veeam", { ...account, jobs: items }), tx("{0} job(s) suivi(s) : premier relevé en cours, l'onglet Sauvegardes apparaît ensuite", items.length), setNote);
+    const ok = await act(() => send("PUT", "backups/veeam", { ...account, jobs: items }), tx("{0} : premier relevé en cours, l'onglet Sauvegardes apparaît ensuite", plural(items.length, "job suivi", "jobs suivis")), setNote);
     setBusy("");
     if (ok) { setJobs(null); setPick({}); setPassword(""); reload(); }
   };
@@ -268,7 +268,7 @@ function AgentBackups({ reload }: Readonly<{ reload: () => void }>) {
   const follow = async () => {
     setBusy(true);
     const items = chosen.map(([k, c]) => { const [ip, tool] = k.split("|"); return { ip, tool, label: c.label.trim(), max_age_days: Number(c.age) }; });
-    const ok = await act(() => send("PUT", "backups/agents", { runs: items }), tx("{0} sauvegarde(s) suivie(s) : premier relevé en cours", items.length), setNote);
+    const ok = await act(() => send("PUT", "backups/agents", { runs: items }), tx("{0} : premier relevé en cours", plural(items.length, "sauvegarde suivie", "sauvegardes suivies")), setNote);
     setBusy(false);
     if (ok) { setRuns(null); setPick({}); reload(); }
   };

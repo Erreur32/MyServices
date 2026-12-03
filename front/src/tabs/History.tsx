@@ -14,7 +14,7 @@ import { Badge, ChipButton, Count, Empty, FilterBar } from "../components/ui";
 import { StatTile } from "../components/StatTile";
 import { periodFigures } from "../lib/historyFigures";
 import { Square } from "../components/marks";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { NOISE, collapse, saveHidden, savedHidden, scopeOf, unmasked, type NoiseId } from "../lib/historyNoise";
 import { EVENT_LIMIT, GROUPS, GROUP_COLOR, GROUP_NAME, STYLES, buckets, dayBuckets, groupOf, stepFor, type ChartStyle } from "../lib/historyChart";
 
@@ -163,7 +163,7 @@ function Events({ snap, middle }: Readonly<{ snap: Snapshot; middle: ReactNode }
         <StatTile n={fig.outages} label={tx("Pannes")} tone={fig.outages ? "bad" : "ok"} sub={tx("services et machines")} />
         <StatTile n={fig.serious} label={tx("Graves")} tone={fig.serious ? "bad" : "ok"} />
         <StatTile n={fig.back} label={tx("Retours à la normale")} tone={fig.back ? "ok" : undefined} />
-        {fig.top && <StatTile n={fig.top.machine} label={tx("Machine la plus touchée")} sub={tx("{0} événement(s)", fig.top.n)} />}
+        {fig.top && <StatTile n={fig.top.machine} label={tx("Machine la plus touchée")} sub={plural(fig.top.n, "événement")} />}
       </div>
 
       <div className="rounded-2xl border border-line bg-card p-4">
@@ -196,7 +196,7 @@ function Events({ snap, middle }: Readonly<{ snap: Snapshot; middle: ReactNode }
           {range && <button type="button" onClick={() => setRange(null)} className="rounded-lg border border-link px-2.5 py-1.5 text-sm text-txt">{range.label} ✕</button>}
           {cell && <button type="button" onClick={() => setCell(null)} className="rounded-lg border border-link px-2.5 py-1.5 text-sm capitalize text-txt">{heatDays()[cell.d]} {cell.h} h ✕</button>}
           {nHidden > 0 && <button type="button" onClick={() => setHide([])} className="text-sm text-link hover:underline" title={tx("Les menaces fail2ban, les connecteurs revenus vite et les appareils de la recherche réseau sont masqués")}>
-            {tx("{0} masqué(s) : tout afficher", nHidden)}</button>}
+            {tx("{0} : tout afficher", plural(nHidden, "masqué"))}</button>}
         </>} />
       {listed.length === 0 ? (
         <Empty>{ready.events.length ? tx("Aucun événement pour ce filtre.") : tx("Aucun événement sur cette période : rien n'est tombé, rien n'a changé.")}</Empty>

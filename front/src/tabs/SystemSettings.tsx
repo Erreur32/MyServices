@@ -12,7 +12,7 @@ import type { SystemState, SystemTask } from "../types";
 import { usePoll } from "../lib/polling";
 import { useHeaderTask } from "../lib/headerTasks";
 import { useStoredFlag } from "../lib/storedFlag";
-import { tx } from "../lib/i18n";
+import { byCount, tx } from "../lib/i18n";
 import { GITHUB, releaseOf } from "../lib/links";
 import { groupOf, inText, liveText, parseAt, period, runLength, runState, summarize, upcoming, TASK_GROUPS, type RunState } from "../lib/tasks";
 import { pokeScan } from "../lib/scan";
@@ -153,7 +153,7 @@ function TasksHeader({ tasks, netscan, ago, alive, now, edit, setEdit }: Readonl
           <Clock size={13} aria-hidden />{edit ? tx("Fermer les réglages") : tx("Modifier les horaires")}</button>
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted" aria-live="polite">
-        <span>{tx("{0} tâche(s) active(s) sur {1}", sum.enabled, items.length)}</span>
+        <span>{byCount(sum.enabled, tx("{0} tâche active sur {1}", sum.enabled, items.length), tx("{0} tâches actives sur {1}", sum.enabled, items.length))}</span>
         {sum.running > 0 && <Badge tone="info"><Loader2 size={12} aria-hidden className="motion-safe:animate-spin" />{tx("{0} en cours", sum.running)}</Badge>}
         {sum.failed > 0 && <Badge tone="bad"><TriangleAlert size={12} aria-hidden />{tx("{0} en échec", sum.failed)}</Badge>}
       </p>

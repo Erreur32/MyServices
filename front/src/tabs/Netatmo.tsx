@@ -7,7 +7,7 @@ import { StatTile } from "../components/StatTile";
 import { batteryTone, co2Pin, house, linePath, measures, moduleState, scaleOf, shutterState, type HouseTone, type Point } from "../lib/domotique";
 import { appIcon } from "../lib/appIcons";
 import { dateTime } from "../lib/format";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import type { HouseCurves, NetatmoModule } from "../types";
 
 const TEXT: Record<HouseTone, string> = { ok: "text-ok", warn: "text-warn", bad: "text-bad" };
@@ -176,7 +176,7 @@ function Chart({ metric, sensors, curves, colors }: Readonly<{ metric: (typeof M
 function Shutters({ list, title }: Readonly<{ list: NetatmoModule[]; title: string }>) {
   return (
     <section className={PANEL} aria-label={title}>
-      <div className={HEAD}><h2 className="text-sm font-bold">{title}</h2><span className="text-xs text-muted">{tx("{0} appareil(s)", list.length)}</span></div>
+      <div className={HEAD}><h2 className="text-sm font-bold">{title}</h2><span className="text-xs text-muted">{plural(list.length, "appareil")}</span></div>
       <ul className="px-4 py-2">
         {list.map((m) => {
           const pos = typeof m.values.current_position === "number" ? m.values.current_position : null;

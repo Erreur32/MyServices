@@ -7,7 +7,7 @@ import { Field, NoteLine } from "../components/form";
 import { Badge, Card, Dim } from "../components/ui";
 import { dateTime } from "../lib/format";
 import { act, input, primary, quiet, type Note } from "../lib/forms";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
 
 export interface SynologyState { connectors: string[]; followed: number }
@@ -37,7 +37,7 @@ export function BackupsSynology({ state, reload }: Readonly<{ state: SynologySta
   const follow = async () => {
     setBusy("follow");
     const items = chosen.map(([key, c]) => ({ key, label: c.label.trim(), max_age_days: Number(c.age) }));
-    const ok = await act(() => send("PUT", "backups/synology", { connector: name, tasks: items }), tx("{0} tâche(s) suivie(s) : premier relevé en cours, l'onglet Sauvegardes apparaît ensuite", items.length), setNote);
+    const ok = await act(() => send("PUT", "backups/synology", { connector: name, tasks: items }), tx("{0} : premier relevé en cours, l'onglet Sauvegardes apparaît ensuite", plural(items.length, "tâche suivie", "tâches suivies")), setNote);
     setBusy("");
     if (ok) { setTasks(null); setPick({}); reload(); }
   };
@@ -45,7 +45,7 @@ export function BackupsSynology({ state, reload }: Readonly<{ state: SynologySta
   return (
     <Card>
       <h2 className="mb-1 flex items-center gap-2 font-bold"><HardDrive size={16} />{tx("Synology (Hyper Backup)")}
-        {state.followed > 0 && <Badge tone="ok">{tx("{0} tâche(s) suivie(s)", state.followed)}</Badge>}</h2>
+        {state.followed > 0 && <Badge tone="ok">{plural(state.followed, "tâche suivie", "tâches suivies")}</Badge>}</h2>
       {state.connectors.length === 0 ? (
         <InfoNote>
           {tx("Aucun connecteur Synology DSM : ajoutez-le d'abord dans")} <a className="text-link hover:underline" href="#settings/connectors">{tx("Réglages → Connecteurs")}</a>

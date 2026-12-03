@@ -23,7 +23,7 @@ import { toHeader } from "../lib/headerNote";
 import { scoreTone } from "../lib/figureTones";
 import { dateTime, ipNum } from "../lib/format";
 import type { AgentInfo, AgentsState, Machine, MachineConf } from "../types";
-import { tx } from "../lib/i18n";
+import { byCount, plural, tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
 import { FoldPanel } from "../components/FoldPanel";
 import { PageHead } from "../components/PageHead";
@@ -285,13 +285,13 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
   const toAsk = s.outdated.filter((a) => !a.auto_update && !downOf(a));   // the automatic ones update alone, a switched-off one cannot
   const updateLate = async () => {
     setBusy(true);
-    await act(() => Promise.all(toAsk.map((a) => send("POST", `agents/${a.id}/update`))), tx("demandée pour {0} agent(s) : chacun se met à jour à son prochain relevé", toAsk.length), toHeader(setNote));
+    await act(() => Promise.all(toAsk.map((a) => send("POST", `agents/${a.id}/update`))), byCount(toAsk.length, tx("demandée pour {0} agent : il se met à jour à son prochain relevé", toAsk.length), tx("demandée pour {0} agents : chacun se met à jour à son prochain relevé", toAsk.length)), toHeader(setNote));
     setBusy(false);
     reload();
   };
   return (
     <div className="flex flex-col gap-4">
-      <PageHead icon={MonitorUp} title={tx("Agents")} tags={<span className="flex flex-wrap items-center gap-1.5 text-sm"><Badge tone="info" outline>{tx("{0} agent(s)", s.live.length)}</Badge><Badge tone="ok" outline>{tx("{0} actif(s)", s.active)}</Badge></span>}
+      <PageHead icon={MonitorUp} title={tx("Agents")} tags={<span className="flex flex-wrap items-center gap-1.5 text-sm"><Badge tone="info" outline>{plural(s.live.length, "agent")}</Badge><Badge tone="ok" outline>{plural(s.active, "actif")}</Badge></span>}
         actions={<>
           <a href="#settings/machines/agents/new" className={`${primary} py-1 no-underline`}><Plus size={14} aria-hidden />{tx("Agent")}</a>
           <PeriodSwitch value={hours} onChange={setHours} />
@@ -299,7 +299,7 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
         </>} />
       <div className="flex flex-wrap gap-2.5 pb-1">
         <HistoryTile n={s.active} label={tx("Actifs")} tone="ok" kind="curve" points={hist?.running ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={ratio} goodHigh />
-        <HistoryTile n={avg ?? "-"} label={tx("Santé des agents")} tone={avg == null ? undefined : healthTone(avg)} fact={off ? tx("moyenne sur 100 · {0} machine(s) éteinte(s) non comptée(s)", off) : tx("moyenne sur 100")} scale={100} kind="curve" points={hist?.health ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]} / 100`} goodHigh />
+        <HistoryTile n={avg ?? "-"} label={tx("Santé des agents")} tone={avg == null ? undefined : healthTone(avg)} fact={off ? tx("moyenne sur 100 · {0}", plural(off, "machine éteinte non comptée", "machines éteintes non comptées")) : tx("moyenne sur 100")} scale={100} kind="curve" points={hist?.health ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]} / 100`} goodHigh />
         <StatTile n={s.silent} label={tx("Silencieux")} tone={s.silent ? "warn" : undefined} />
         <StatTile n={s.pending} label={tx("En attente")} />
         <StatTile n={s.rights} label={tx("Droits à compléter")} tone={s.rights ? "warn" : undefined} />

@@ -8,7 +8,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { Snapshot } from "../api";
 import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
 import { dur } from "../lib/format";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { NETWORK_CARDS, hasNetwork } from "../lib/network";
 import type { ServiceStatus } from "../types";
 import { Badge, Cards, Count, Dim, Empty, FilterBar, Table, Td, Th } from "../components/ui";
@@ -181,13 +181,13 @@ function boxFigure(box?: ServiceStatus, fact?: { label: string; value: string })
 /** Equipment online, with the firmware updates available */
 function gearFigure(gearAll: Row[], gearDown: number, updates: number): Fig {
   if (!gearAll.length) return { n: "-", tone: undefined, sub: tx("aucun UniFi relié") };
-  return { n: `${gearAll.length - gearDown}/${gearAll.length}`, tone: gearDown ? "bad" : "ok", sub: updates ? tx("{0} mise(s) à jour disponible(s)", updates) : tx("à jour") };
+  return { n: `${gearAll.length - gearDown}/${gearAll.length}`, tone: gearDown ? "bad" : "ok", sub: updates ? plural(updates, "mise à jour disponible", "mises à jour disponibles") : tx("à jour") };
 }
 
 /** Devices online, with the ones not followed as a machine */
 function devFigure(devAll: Row[], unfollowed: number): Fig {
   if (!devAll.length) return { n: "-", tone: undefined, sub: tx("tous suivis") };
-  return { n: `${devAll.filter((r) => r.up).length}/${devAll.length}`, tone: unfollowed ? "warn" : "ok", sub: unfollowed ? tx("{0} pas suivi(s) comme machine", unfollowed) : tx("tous suivis") };
+  return { n: `${devAll.filter((r) => r.up).length}/${devAll.length}`, tone: unfollowed ? "warn" : "ok", sub: unfollowed ? plural(unfollowed, "pas suivi comme machine", "pas suivis comme machine") : tx("tous suivis") };
 }
 
 /** The five figures above the sub-menu */
@@ -200,7 +200,7 @@ function Figures({ box, boxFact, gearAll, gearDown, updates, wifi, wired, devAll
     <div className="flex flex-wrap gap-2.5 pb-1">   {/* up to seven tiles: a second line on a narrow page instead of a hidden one */}
       <StatTile n={b.n} label={tx("Accès Internet")} tone={b.tone} sub={b.sub} />
       <HistoryTile n={g.n} label={tx("Équipements en ligne")} tone={g.tone} fact={g.sub} kind="strip" points={hist?.gear ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={ratio} goodHigh />
-      <HistoryTile n={wifi + wired} label={tx("Clients")} fact={tx("{0} wifi · {1} filaires", wifi, wired)} kind="curve" points={hist?.clients ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => tx("{0} client(s)", p[1])} goodHigh />
+      <HistoryTile n={wifi + wired} label={tx("Clients")} fact={tx("{0} wifi · {1} filaires", wifi, wired)} kind="curve" points={hist?.clients ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => plural(p[1], "client")} goodHigh />
       <HistoryTile n={d.n} label={tx("Appareils en ligne")} tone={d.tone} fact={d.sub} kind="curve" dips={false} points={hist?.devices ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={ratio} goodHigh />
       {(["down", "up"] as const).map((dir) => {
         const sources = [{ id: "fbx", name: "Freebox", color: "rgb(var(--bad))", points: hist?.bw?.[`fbx.${dir}`] ?? null },
@@ -301,7 +301,7 @@ export function Network({ snap, onMachine, route, initial }: Readonly<{ snap: Sn
   const watch = toWatch(rows, internet, net);
   const box = internet.find((c) => c.connector !== "unifi"), boxFact = box?.facts?.find((x) => x.tone === "bad" || x.tone === "warn") ?? box?.facts?.[0];
   const gearKinds = { gw: gearAll.filter(isGateway).length, sw: gearAll.filter((r) => /switch|^usw|^us-/i.test(`${r.gear?.type ?? ""} ${r.gear?.model ?? ""}`)).length };
-  const gearWords = [gearKinds.gw ? tx("{0} passerelle(s)", gearKinds.gw) : "", gearKinds.sw ? tx("{0} switch(es)", gearKinds.sw) : "", gearAll.length - gearKinds.gw - gearKinds.sw > 0 ? tx("{0} borne(s)", gearAll.length - gearKinds.gw - gearKinds.sw) : ""].filter(Boolean);
+  const gearWords = [gearKinds.gw ? plural(gearKinds.gw, "passerelle") : "", gearKinds.sw ? plural(gearKinds.sw, "switch", "switches") : "", gearAll.length - gearKinds.gw - gearKinds.sw > 0 ? plural(gearAll.length - gearKinds.gw - gearKinds.sw, "borne") : ""].filter(Boolean);
   const sourceNames = [...new Set([...net.map((c) => c.label), ...cards.map((c) => c.label)])];
   const openWatch = (w: Watch) => { if (w.href) location.hash = w.href.slice(1); else pickSub(w.sub); };
   const firstView = SUBS.find((v) => v !== "watch" && has[v])!;

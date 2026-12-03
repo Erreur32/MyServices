@@ -8,7 +8,7 @@ import { NoteLine } from "../components/form";
 import { Badge, Card, Dim } from "../components/ui";
 import { bytes, dateTime } from "../lib/format";
 import { act, input, primary, quiet, type Note } from "../lib/forms";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
 
 export interface VzdumpState { followed: number }
@@ -45,7 +45,7 @@ export function BackupsVzdump({ state, reload }: Readonly<{ state: VzdumpState; 
       const c = pick[keyOf(h.ip, g)];
       return { ip: h.ip, dir: g.dir, kind: g.kind, vmid: g.vmid, network: g.network, label: c.label.trim(), max_age_days: Number(c.age) };
     });
-    const ok = await act(() => send("PUT", "backups/vzdump", { groups: items }), tx("{0} sauvegarde(s) suivie(s) : premier relevé en cours, l'onglet Sauvegardes apparaît ensuite", items.length), setNote);
+    const ok = await act(() => send("PUT", "backups/vzdump", { groups: items }), tx("{0} : premier relevé en cours, l'onglet Sauvegardes apparaît ensuite", plural(items.length, "sauvegarde suivie", "sauvegardes suivies")), setNote);
     setBusy("");
     if (ok) { setHosts(null); setPick({}); reload(); }
   };
@@ -53,7 +53,7 @@ export function BackupsVzdump({ state, reload }: Readonly<{ state: VzdumpState; 
   return (
     <Card>
       <h2 className="mb-1 flex items-center gap-2 font-bold"><Archive size={16} />{tx("Proxmox VE (vzdump)")}
-        {state.followed > 0 && <Badge tone="ok">{tx("{0} machine(s) invitée(s) suivie(s)", state.followed)}</Badge>}</h2>
+        {state.followed > 0 && <Badge tone="ok">{plural(state.followed, "machine invitée suivie", "machines invitées suivies")}</Badge>}</h2>
       <InfoNote className="mb-3">
         {tx("Les sauvegardes faites par Proxmox VE lui-même (vzdump, sans Proxmox Backup Server) sont lues par SSH sur l'hôte, en lecture seule : l'âge du dernier dump de chaque VM ou conteneur est surveillé. Une copie (rsync vers un NAS…) s'ajoute ensuite au jeu, ou se trouve avec « Trouver les copies ».")}
       </InfoNote>
@@ -80,7 +80,7 @@ export function BackupsVzdump({ state, reload }: Readonly<{ state: VzdumpState; 
                           {g.network && <> <Badge tone="info">{tx("stockage réseau")}</Badge></>}
                           <span className="block break-all font-mono text-xs text-dim">{g.dir}</span>
                           <span className="block text-xs text-dim">
-                            {tx("dernière sauvegarde")} {dateTime(g.newest * 1000)} · {bytes(g.size)} · {g.count} {tx("gardée(s)")}
+                            {tx("dernière sauvegarde")} {dateTime(g.newest * 1000)} · {bytes(g.size)} · {plural(g.count, "gardée")}
                           </span>
                         </span>
                       </label>

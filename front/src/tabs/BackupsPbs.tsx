@@ -8,7 +8,7 @@ import { Field, NoteLine } from "../components/form";
 import { Badge, Card, Dim } from "../components/ui";
 import { dateTime } from "../lib/format";
 import { act, input, primary, quiet, type Note } from "../lib/forms";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
 
 export interface PbsState { connectors: string[]; followed: number }
@@ -38,7 +38,7 @@ export function BackupsPbs({ state, reload }: Readonly<{ state: PbsState; reload
   const follow = async () => {
     setBusy("follow");
     const items = chosen.map(([key, c]) => ({ key, label: c.label.trim(), max_age_days: Number(c.age) }));
-    const ok = await act(() => send("PUT", "backups/pbs", { connector: name, groups: items }), tx("{0} groupe(s) suivi(s) : premier relevé en cours, l'onglet Sauvegardes apparaît ensuite", items.length), setNote);
+    const ok = await act(() => send("PUT", "backups/pbs", { connector: name, groups: items }), tx("{0} : premier relevé en cours, l'onglet Sauvegardes apparaît ensuite", plural(items.length, "groupe suivi", "groupes suivis")), setNote);
     setBusy("");
     if (ok) { setGroups(null); setPick({}); reload(); }
   };
@@ -46,7 +46,7 @@ export function BackupsPbs({ state, reload }: Readonly<{ state: PbsState; reload
   return (
     <Card>
       <h2 className="mb-1 flex items-center gap-2 font-bold"><DatabaseBackup size={16} />{tx("Proxmox Backup Server")}
-        {state.followed > 0 && <Badge tone="ok">{tx("{0} groupe(s) suivi(s)", state.followed)}</Badge>}</h2>
+        {state.followed > 0 && <Badge tone="ok">{plural(state.followed, "groupe suivi", "groupes suivis")}</Badge>}</h2>
       {state.connectors.length === 0 ? (
         <InfoNote>
           {tx("Aucun connecteur Proxmox Backup Server : ajoutez-le d'abord dans")} <a className="text-link hover:underline" href="#settings/connectors">{tx("Réglages → Connecteurs")}</a>
@@ -82,7 +82,7 @@ export function BackupsPbs({ state, reload }: Readonly<{ state: PbsState; reload
                         <span className="min-w-0">
                           <b className="break-all">{g.type}/{g.id}</b> <Dim>· {g.store}</Dim>
                           <span className="block text-xs text-dim">
-                            {g.last ? `${tx("dernière sauvegarde")} ${dateTime(g.last * 1000)}` : tx("aucune sauvegarde")} · {g.count} {tx("gardée(s)")}{g.comment && ` · ${g.comment}`}
+                            {g.last ? `${tx("dernière sauvegarde")} ${dateTime(g.last * 1000)}` : tx("aucune sauvegarde")} · {plural(g.count, "gardée")}{g.comment && ` · ${g.comment}`}
                           </span>
                         </span>
                       </label>
