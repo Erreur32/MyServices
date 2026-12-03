@@ -1,0 +1,181 @@
+"""Programs installed by hand (msv/collect/installed.py): the reading command, its parsing, the latest releases and the admin's choices."""
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+import urllib.error
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from msv.collect import installed  # noqa: E402
+
+OUT = ("T\tc\tcroc\t/usr/local/bin/croc\t1\tcroc version v10.4.3 \t-\t\t\n"
+       "T\tc\tbeszel-agent\t/opt/beszel-agent/beszel-agent\towner\t\tbeszel-agent\tLoadState=loaded ActiveState=active UnitFileState=enabled \t\n"
+       "T\tc\tpatchmon-agent\t/usr/local/bin/patchmon-agent\t1\t2.0.2\tpatchmon-agent\tActiveState=inactive LoadState=loaded UnitFileState=disabled \t\n"
+       "T\tc\tspf\t/usr/local/bin/spf\t1\tsuperfile version v1.5.0\t-\t\t\n"
+       "T\tc\twebsocat\t/usr/local/bin/websocat\t1\twebsocat 1.14.0\t-\t\t\n"
+       "T\tl\twebsocat\t/usr/local/bin/websocat\t1\twebsocat 1.14.0\t-\t\trepo=vi/websocat label=WebSocat\n"
+       "T\tl\tmytool\t/opt/mytool/run\tabsent\t\tmytool\tLoadState=not-found ActiveState=inactive \trepo=me/mytool unit=mytool\n"
+       "garbage line\n")
+
+
+class Fake:
+    """A urlopen stand-in: one answer per repository (status, body); an HTTPError for 304, 403, 404."""
+    def __init__(self, answers):
+        self.answers, self.asked = answers, []
+
+    def __call__(self, req, timeout=0):
+        repo = req.full_url.split("/repos/")[1].rsplit("/releases", 1)[0]
+        self.asked.append((repo, req.headers.get("If-none-match")))
+        status, body = self.answers[repo]
+        if status != 200:
+            raise urllib.error.HTTPError(req.full_url, status, "x", {}, io.BytesIO(b""))
+        r = io.BytesIO(json.dumps(body).encode())
+        r.status, r.headers = 200, {"ETag": f'"{repo}"'}
+        return _Ctx(r)
+
+
+class _Ctx:
+    def __init__(self, r):
+        self.r = r
+
+    def __enter__(self):
+        return self.r
+
+    def __exit__(self, *a):
+        return False
+
+
+class Parsing(unittest.TestCase):
+    def test_lecture_du_releve(self):
+        got = installed.parse(0, OUT)
+        self.assertTrue(got["available"])
+        by = {i["path"]: i for i in got["items"]}
+        self.assertEqual(len(got["items"]), 6)   # websocat found twice: the admin's line wins, one row
+        self.assertEqual((by["/usr/local/bin/croc"]["key"], by["/usr/local/bin/croc"]["version"]), ("croc", "10.4.3"))
+        self.assertEqual(by["/usr/local/bin/spf"]["key"], "superfile")   # binary name -> catalog key
+        self.assertEqual((by["/opt/beszel-agent/beszel-agent"]["read"], by["/opt/beszel-agent/beszel-agent"]["version"]), ("owner", None))
+        self.assertEqual(by["/opt/beszel-agent/beszel-agent"]["unit_state"], "active")
+        self.assertEqual(by["/usr/local/bin/patchmon-agent"]["unit_state"], "disabled")   # off on purpose: no alert
+        self.assertEqual((by["/usr/local/bin/websocat"]["src"], by["/usr/local/bin/websocat"]["label"]), ("l", "WebSocat"))
+        self.assertEqual((by["/opt/mytool/run"]["read"], by["/opt/mytool/run"]["repo"], by["/opt/mytool/run"]["unit_state"]), ("absent", "me/mytool", "absent"))
+
+    def test_commande_non_relevee(self):
+        self.assertEqual(installed.parse(127, "commande non relevée par l'agent"), {"available": False, "items": []})
+
+    def test_etat_du_service(self):
+        self.assertEqual(installed._unit_state("LoadState=loaded ActiveState=inactive UnitFileState=enabled"), "stopped")
+        self.assertEqual(installed._unit_state("LoadState=loaded ActiveState=failed UnitFileState=enabled"), "failed")
+        self.assertEqual(installed._unit_state("LoadState=loaded ActiveState=activating UnitFileState=enabled"), "active")
+        self.assertIsNone(installed._unit_state(""))
+
+    def test_numeros_de_version(self):
+        self.assertEqual(installed.version_of("ollama version is 0.40.19"), "0.40.19")
+        self.assertEqual(installed.version_of("Yazi     Version: 26.9.1 (8dd895c 2026-09-01)"), "26.9.1")
+        self.assertEqual(installed.version_of("2026.01.31"), "2026.01.31")
+        self.assertEqual(installed.version_of("uv 0.11.16 (x86_64-unknown-linux-gnu)"), "0.11.16")
+        self.assertIsNone(installed.version_of("usage: tool [options]"))
+        self.assertTrue(installed.newer("5.3", "5.0"))
+        self.assertTrue(installed.newer("v11.6.8", "10.4.3"))
+        self.assertTrue(installed.newer("1.14.2", "1.14"))
+        self.assertFalse(installed.newer("1.14", "1.14.0"))
+        self.assertFalse(installed.newer("0.21.2", "0.21.2"))
+        self.assertFalse(installed.newer(None, "1.0"))
+
+    def test_la_commande_tourne_et_reste_dans_les_limites(self):
+        cmd = installed.TOOLS_CMD
+        self.assertTrue(cmd.startswith(installed.MARK))
+        self.assertLess(len(cmd), 6000)   # agents.MAX_LINUX_CMD
+        r = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0)   # always 0: the agent keeps its output in cache
+        self.assertTrue(installed.parse(r.returncode, r.stdout)["available"])
+
+
+class Latest(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+
+    def test_cache_et_requetes_conditionnelles(self):
+        fake = Fake({"schollz/croc": (200, {"tag_name": "v11.6.8", "html_url": "https://github.com/schollz/croc/releases/tag/v11.6.8"}),
+                     "me/none": (404, None)})
+        got = installed.latest_releases({"schollz/croc", "me/none"}, self.dir, now=1000.0, opener=fake)
+        self.assertEqual(got["schollz/croc"]["version"], "11.6.8")
+        self.assertNotIn("me/none", got)   # no release published
+        fake.asked.clear()
+        installed.latest_releases({"schollz/croc"}, self.dir, now=2000.0, opener=fake)
+        self.assertEqual(fake.asked, [])   # still fresh: nothing asked
+        fake.answers["schollz/croc"] = (304, None)
+        got = installed.latest_releases({"schollz/croc"}, self.dir, now=1000.0 + installed.LATEST_TTL + 1, opener=fake)
+        self.assertEqual(fake.asked, [("schollz/croc", '"schollz/croc"')])   # asked with its ETag
+        self.assertEqual(got["schollz/croc"]["version"], "11.6.8")   # 304: kept
+
+    def test_quota_atteint_et_github_injoignable(self):
+        fake = Fake({"a/a": (403, None), "b/b": (200, {"tag_name": "1.0"})})
+        self.assertEqual(installed.latest_releases({"a/a", "b/b"}, self.dir, now=1.0, opener=fake), {})
+        self.assertEqual(len(fake.asked), 1)   # stopped at the first refusal
+
+        def down(req, timeout=0):
+            raise OSError("no network")
+        self.assertEqual(installed.latest_releases({"b/b"}, self.dir, now=2.0, opener=down), {})
+        self.assertEqual(installed.latest_releases({"b/b"}, self.dir, fetch=False), {})
+
+    def test_enrich_et_etats(self):
+        hosts = [{"id": "h1", "tools": installed.parse(0, OUT)}]
+        (self.dir / "tools-latest.json").write_text(json.dumps({
+            "schollz/croc": {"version": "11.6.8", "url": "u", "at": 9e12}, "yorukot/superfile": {"version": "1.5.0", "at": 9e12}}))
+        installed.enrich(hosts, self.dir, fetch=False)
+        st = {i["key"]: i["state"] for i in hosts[0]["tools"]["items"]}
+        self.assertEqual(st["croc"], "maj")
+        self.assertEqual(st["superfile"], "ok")
+        self.assertEqual(st["beszel-agent"], "owner")
+        self.assertEqual(st["websocat"], "unknown")
+        self.assertEqual(st["mytool"], "absent")
+
+
+class Prefs(unittest.TestCase):
+    def test_reglages(self):
+        path = Path(tempfile.mkdtemp()) / "tools-prefs.json"
+        self.assertEqual(installed.read_prefs(path), {"ignored": {}, "muted": [], "hidden": []})
+        installed.set_pref(path, "ignored", "h1|/usr/local/bin/croc", True, "11.6.8")
+        installed.set_pref(path, "muted", "croc", True)
+        installed.set_pref(path, "hidden", "h1|/usr/local/bin/spf", True)
+        installed.set_pref(path, "muted", "croc", True)   # twice: once in the list
+        prefs = installed.read_prefs(path)
+        self.assertEqual(prefs["muted"], ["croc"])
+        item = {"path": "/usr/local/bin/croc", "version": "10.4.3", "latest": "11.6.8", "state": "maj"}
+        self.assertEqual(installed.effective(item, "h1", prefs), "ok")
+        self.assertEqual(installed.effective({**item, "latest": "11.7.0"}, "h1", prefs), "maj")   # a newer one comes back
+        installed.set_pref(path, "muted", "croc", False)
+        self.assertEqual(installed.read_prefs(path)["muted"], [])
+        with self.assertRaises(ValueError):
+            installed.set_pref(path, "ignored", "k", True)   # a version is needed
+        with self.assertRaises(ValueError):
+            installed.set_pref(path, "other", "k", True)
+
+
+
+class Events(unittest.TestCase):
+    def test_evenements_et_reglages(self):
+        from msv.collect import watcher
+        items = installed.parse(0, OUT.replace("UnitFileState=disabled", "UnitFileState=enabled"))["items"]
+        for i in items:
+            i["latest"] = "11.6.8" if i["key"] == "croc" else None
+            i["state"] = installed.state_of(i)
+        hosts = [{"id": "h1", "name": "Jarvis · 192.168.1.10", "reachable": True, "tools": {"available": True, "items": items}}]
+        none = {"ignored": {}, "muted": [], "hidden": []}
+        up, down = watcher.tool_snaps(hosts, none)
+        self.assertEqual(list(up), ["maj_logiciel:h1:/usr/local/bin/croc:11.6.8"])
+        self.assertEqual(list(down), ["logiciel_arret:h1:patchmon-agent"])   # enabled and not running
+        self.assertEqual(down["logiciel_arret:h1:patchmon-agent"]["machine"], "Jarvis")
+        up, down = watcher.tool_snaps(hosts, {**none, "muted": ["croc", "patchmon-agent"]})
+        self.assertEqual((up, down), ({}, {}))
+        up, _ = watcher.tool_snaps(hosts, {**none, "ignored": {"h1|/usr/local/bin/croc": "11.6.8"}})
+        self.assertEqual(up, {})
+        self.assertEqual(watcher.tool_snaps([{"id": "h2", "reachable": True, "tools": {"available": False, "items": []}}], none), (None, None))
+        self.assertEqual(watcher.tool_snaps(None, none), (None, None))
+
+
+if __name__ == "__main__":
+    unittest.main()

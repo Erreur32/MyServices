@@ -1,0 +1,365 @@
+"""Programs installed by hand (curl | bash, a downloaded binary): outside apt and Docker, so no other reading follows their updates.
+
+One read-only command, run by the Linux agent like its other fixed commands and over SSH for a machine without agent (same text, same
+output). It looks for the tools of CATALOG in the usual places, and for the ones a local admin lists in LOCAL_LIST on the machine itself:
+the agent never runs anything the server sends, so a tool outside the catalog is added there, on the machine, never from the page.
+
+For each program found it prints its path, the first lines of « <program> --version » (a few seconds at most) and, for a program that runs all
+the time, the state of its systemd unit. A program is only run when it belongs to root or to the reading account and nobody else may write it:
+a binary another account owns (a user's home, a daemon's own account) is reported, never run, unless an admin lists it in LOCAL_LIST.
+
+The health pass then adds the latest stable release of each repository (GitHub, cached, conditional requests) and the state of each row.
+The page, the alerts and the watcher apply the admin's choices (a version ignored, notifications muted, a row hidden: PREFS_FILE).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+
+LOCAL_LIST = "/etc/myservices-agent/tools"
+MARK = "# msv-tools"   # the start of the command: an agent installed with an older catalog reports under its own text (health.replay_runner)
+VERSION_TIMEOUT = 3    # seconds for one « --version »
+LATEST_TTL = 12 * 3600   # seconds a latest release is kept before being asked again
+LATEST_PER_PASS = 15     # repositories asked at most in one pass: the anonymous GitHub quota (60 an hour) is shared by the whole network
+SSH_TTL = 6 * 3600       # seconds between two readings of the same machine over SSH (the agent keeps its output as long: LINUX_AGENT_CACHE)
+
+
+@dataclass(frozen=True)
+class Tool:
+    key: str                 # stable name (prefs, alerts)
+    label: str
+    repo: str                # owner/name on GitHub: where its latest stable release is read
+    binary: str = ""         # file name when it differs from the key
+    arg: str = "--version"
+    unit: str = ""           # systemd unit of a program that runs all the time
+    update: str = ""         # the official update command, shown to copy (never run)
+    note: str = ""           # shown with the row (a version that follows its server, a major version...)
+
+    @property
+    def bin(self) -> str:
+        return self.binary or self.key
+
+    @property
+    def kind(self) -> str:
+        return "continu" if self.unit else "outil"
+
+
+_FOLLOWS = "Sa version suit celle du serveur {0} auquel il se rapporte : comparer avec la version du serveur avant de mettre à jour."
+# Adding a tool changes the command text: raise agents.LINUX_VERSION so the agents fetch the new list (an older one keeps reading its own).
+CATALOG: tuple[Tool, ...] = (
+    Tool("croc", "croc", "schollz/croc", update="curl https://getcroc.com | bash -s -- -p /usr/local/bin",
+         note="Une version majeure peut empêcher les échanges avec les machines restées sur la précédente : les mettre à jour ensemble."),
+    Tool("beszel-agent", "Beszel agent", "henrygd/beszel", unit="beszel-agent", update="sudo /opt/beszel-agent/beszel-agent update"),
+    Tool("hawser", "Hawser", "Finsys/hawser", unit="hawser"),
+    Tool("patchmon-agent", "PatchMon agent", "PatchMon/PatchMon", unit="patchmon-agent", note=_FOLLOWS.format("PatchMon")),
+    Tool("pulse-agent", "Pulse agent", "rcourtman/Pulse", unit="pulse-agent", note=_FOLLOWS.format("Pulse")),
+    Tool("ollama", "Ollama", "ollama/ollama", unit="ollama", update="curl -fsSL https://ollama.com/install.sh | sh"),
+    Tool("uv", "uv", "astral-sh/uv", update="uv self update"),
+    Tool("yt-dlp", "yt-dlp", "yt-dlp/yt-dlp", update="sudo yt-dlp -U"),
+    Tool("herdr", "herdr", "herdrdev/herdr"),
+    Tool("superfile", "superfile", "yorukot/superfile", binary="spf"),
+    Tool("yazi", "Yazi", "sxyazi/yazi"),
+    Tool("llmfit", "llmfit", "AlexsJones/llmfit"),
+    Tool("gdu", "gdu", "dundee/gdu"),
+    Tool("starship", "Starship", "starship/starship", update="curl -sS https://starship.rs/install.sh | sh"),
+    Tool("zellij", "Zellij", "zellij-org/zellij"),
+    Tool("aichat", "AIChat", "sigoden/aichat"),
+    Tool("bandwhich", "bandwhich", "imsnif/bandwhich"),
+    Tool("cheat", "cheat", "cheat/cheat"),
+    Tool("nnn", "nnn", "jarun/nnn", arg="-V"),
+    Tool("sshm", "sshm", "Gu1llaum-3/sshm"),
+    Tool("websocat", "websocat", "vi/websocat"),
+    Tool("witr", "witr", "pranshuparmar/witr"),
+    Tool("adguardvpn-cli", "AdGuard VPN CLI", "AdguardTeam/AdGuardVPNCLI"),
+    Tool("docker-compose", "docker-compose (standalone)", "docker/compose",
+         note="Binaire à part : « docker compose » (avec une espace) utilise en général le plugin de Docker, pas ce fichier."),
+    Tool("go-hass-agent", "Go Hass Agent", "joshuar/go-hass-agent", arg="version"),
+    Tool("orla", "Orla", "harvard-cns/orla"),
+    Tool("lazygit", "lazygit", "jesseduffield/lazygit"),
+    Tool("lazydocker", "lazydocker", "jesseduffield/lazydocker"),
+)
+BY_BIN = {t.bin: t for t in CATALOG}
+BY_KEY = {t.key: t for t in CATALOG}
+_SAFE = re.compile(r"[A-Za-z0-9._-]+")
+
+
+def tools_cmd(catalog: tuple[Tool, ...] = CATALOG) -> str:
+    """The read-only command: « T <src> <name> <path> <ran> <output> <unit> <unit state> <extra> » per program found (tab-separated).
+    src c: found from the catalog, l: listed in LOCAL_LIST. ran: 1 (run), owner (not run: someone else may change it), absent (listed, not there)."""
+    entries = "\n".join(f"{t.bin} {t.arg} {t.unit or '-'}" for t in catalog if _SAFE.fullmatch(t.bin) and _SAFE.fullmatch(t.arg) and _SAFE.fullmatch(t.unit or "-"))
+    return (
+        f"{MARK} 1\n"
+        "me=$(id -u)\n"
+        "p() {\n"
+        "  f=$3; s=\n"
+        "  [ \"$5\" != - ] && s=$(systemctl show -p LoadState -p ActiveState -p UnitFileState \"$5\" 2>/dev/null | tr '\\n' ' ')\n"
+        "  if [ ! -e \"$f\" ]; then printf 'T\\t%s\\t%s\\t%s\\tabsent\\t\\t%s\\t%s\\t%s\\n' \"$1\" \"$2\" \"$f\" \"$5\" \"$s\" \"$6\"; return; fi\n"
+        "  o=$(stat -Lc '%u %a' \"$f\" 2>/dev/null); u=${o%% *}; m=${o##* }; r=owner; v=\n"
+        "  if [ -x \"$f\" ] && { [ \"$1\" = l ] || { { [ \"$u\" = 0 ] || [ \"$u\" = \"$me\" ]; } && [ $(( 8#${m:-777} & 18 )) = 0 ]; }; }; then\n"
+        f"    r=1; v=$(timeout -k 1 {VERSION_TIMEOUT} \"$f\" $4 </dev/null 2>&1 | head -n 3 | tr '\\t\\n' '  ' | cut -c1-200)\n"
+        "  fi\n"
+        "  printf 'T\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \"$1\" \"$2\" \"$f\" \"$r\" \"$v\" \"$5\" \"$s\" \"$6\"\n"
+        "}\n"
+        "while read -r n a s; do\n"
+        "  for f in /usr/local/bin/$n /usr/local/sbin/$n /opt/$n/$n /opt/$n/bin/$n /root/.local/bin/$n /home/*/.local/bin/$n; do\n"
+        "    [ -f \"$f\" ] && p c \"$n\" \"$f\" \"$a\" \"$s\" ''\n"
+        "  done\n"
+        "done <<'EOF'\n"
+        f"{entries}\n"
+        "EOF\n"
+        f"if [ -r {LOCAL_LIST} ]; then\n"
+        "  while read -r n f x; do\n"
+        "    case \"$n\" in ''|'#'*) continue;; esac\n"
+        "    a=--version; s=-\n"
+        "    for t in $x; do case $t in arg=*) a=${t#arg=};; unit=*) s=${t#unit=};; esac; done\n"
+        "    p l \"$n\" \"$f\" \"$a\" \"$s\" \"$x\"\n"
+        f"  done < {LOCAL_LIST}\n"
+        "fi\n"
+        "exit 0"
+    )
+
+
+TOOLS_CMD = tools_cmd()
+_VERSION = re.compile(r"(?<![\w.])v?(\d+(?:\.\d+){1,3})(?:[-+][0-9A-Za-z.]+)?")
+
+
+def version_of(text: str) -> str | None:
+    """The first version number of a « --version » output (« croc version v10.4.3 », « ollama version is 0.40.19 », « 2026.01.31 »)."""
+    m = _VERSION.search(text or "")
+    return m.group(1) if m else None
+
+
+def parse_version(v: str | None) -> tuple[int, ...] | None:
+    nums = re.findall(r"\d+", str(v or "").lstrip("vV").split("-")[0].split("+")[0])
+    return tuple(int(n) for n in nums[:4]) if nums else None
+
+
+def newer(latest: str | None, current: str | None) -> bool:
+    """True only when `latest` is strictly newer (missing zeros count as zeros: 5.3 > 5.0, 1.14.2 > 1.14)."""
+    a, b = parse_version(latest), parse_version(current)
+    if not a or not b:
+        return False
+    n = max(len(a), len(b))
+    return a + (0,) * (n - len(a)) > b + (0,) * (n - len(b))
+
+
+def _extra(text: str) -> dict:
+    """key=value words of a LOCAL_LIST line (repo, arg, unit, label)."""
+    out = {}
+    for w in (text or "").split():
+        k, sep, v = w.partition("=")
+        if sep and k in ("repo", "arg", "unit", "label") and v:
+            out[k] = v[:120]
+    return out
+
+
+def _unit_state(raw: str) -> str | None:
+    """active, failed, stopped (enabled but not running: the one to warn about), disabled (off on purpose), absent (no such unit); None when
+    systemctl said nothing."""
+    props = dict(w.partition("=")[::2] for w in raw.split() if "=" in w)
+    if not props:
+        return None
+    if props.get("LoadState") != "loaded":
+        return "absent"
+    act = props.get("ActiveState", "")
+    if act in ("active", "activating", "reloading"):
+        return "active"
+    if act == "failed":
+        return "failed"
+    return "stopped" if props.get("UnitFileState") in ("enabled", "enabled-runtime", "static", "alias", "indirect") else "disabled"
+
+
+def parse(rc: int, out: str) -> dict:
+    """{available, items} from the command's output; available False when the command did not run (an agent older than this reading)."""
+    if rc == 127 and MARK not in out and not out.startswith("T\t"):
+        return {"available": False, "items": []}
+    items, seen = [], {}
+    for ln in (out or "").splitlines():
+        cols = ln.split("\t")
+        if len(cols) < 8 or cols[0] != "T":
+            continue
+        src, name, path, ran, raw, unit, ustate = cols[1:8]
+        extra = _extra(cols[8] if len(cols) > 8 else "")
+        tool = BY_BIN.get(name) if src == "c" else BY_KEY.get(name) or BY_BIN.get(name)
+        unit = "" if unit == "-" else unit
+        item = {"key": tool.key if tool else name[:80], "label": extra.get("label") or (tool.label if tool else name[:80]), "path": path[:300], "src": src,
+                "kind": "continu" if unit else "outil", "repo": extra.get("repo") or (tool.repo if tool else ""), "update": tool.update if tool else "",
+                "note": tool.note if tool else "", "unit": unit or None, "unit_state": _unit_state(ustate) if unit else None,
+                "version": version_of(raw) if ran == "1" else None, "raw": raw.strip()[:200] if ran == "1" else "", "read": ran}
+        if path in seen:   # a listed tool also found from the catalog: the admin's line wins
+            if src == "l":
+                items[seen[path]] = item
+            continue
+        seen[path] = len(items)
+        items.append(item)
+    return {"available": True, "items": items}
+
+
+# ───────────── Latest releases (GitHub) ─────────────
+
+def _latest_file(state_dir: Path) -> Path:
+    return Path(state_dir) / "tools-latest.json"
+
+
+def _read_json(path: Path) -> dict:
+    try:
+        got = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def _write_json(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _ask(repo: str, etag: str | None, opener) -> tuple[int, dict | None, str | None]:
+    """(HTTP status, release, ETag) of the latest release; 304 when unchanged (it does not count against the quota)."""
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "myservices-tools-check"}
+    if etag:
+        headers["If-None-Match"] = etag
+    if token := os.environ.get("MYSERVICES_GITHUB_TOKEN", "").strip():
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest", headers=headers)
+    try:
+        with opener(req, timeout=8) as r:
+            return r.status, json.loads(r.read(500_000)), r.headers.get("ETag")
+    except urllib.error.HTTPError as e:
+        return e.code, None, None
+
+
+def latest_releases(repos: set[str], state_dir: Path, fetch: bool = True, now: float | None = None, opener=urllib.request.urlopen) -> dict:
+    """{repo: {version, tag, url, at}} of the repositories, from the cache; the oldest ones past LATEST_TTL are asked again (at most
+    LATEST_PER_PASS a pass, none when fetch is False). GitHub out of reach keeps what was known."""
+    now = now or time.time()
+    path = _latest_file(state_dir)
+    cache = _read_json(path)
+    stale = sorted((r for r in repos if re.fullmatch(r"[\w.-]+/[\w.-]+", r) and (r not in cache or now - cache[r].get("at", 0) > LATEST_TTL)),
+                   key=lambda r: ((cache.get(r) or {}).get("at", 0), r))
+    changed = False
+    for repo in stale[:LATEST_PER_PASS] if fetch else []:
+        old = cache.get(repo) or {}
+        try:
+            status, rel, etag = _ask(repo, old.get("etag"), opener)
+        except (OSError, ValueError):
+            break   # GitHub out of reach: the next pass tries again
+        if status == 304:
+            cache[repo] = {**old, "at": now}
+        elif status == 200 and isinstance(rel, dict) and rel.get("tag_name"):
+            tag = str(rel["tag_name"])[:80]
+            cache[repo] = {"tag": tag, "version": version_of(tag) or tag.lstrip("vV"), "url": str(rel.get("html_url") or "")[:300], "etag": etag, "at": now}
+        elif status == 404:   # no release published: asked again only after the usual delay
+            cache[repo] = {"missing": True, "at": now}
+        elif status in (403, 429):
+            break   # quota reached: the rest waits
+        changed = True
+    if changed:
+        _write_json(path, cache)
+    return {r: cache[r] for r in repos if r in cache and not cache[r].get("missing")}
+
+
+def state_of(item: dict) -> str:
+    """ok, maj (a newer stable release), err (the version could not be read), absent (listed, not there), owner (not run), unknown (no release)."""
+    if item.get("read") == "absent":
+        return "absent"
+    if item.get("read") == "owner":
+        return "owner"
+    if not item.get("version"):
+        return "err"
+    if not item.get("latest"):
+        return "unknown"
+    return "maj" if newer(item["latest"], item["version"]) else "ok"
+
+
+def enrich(hosts: list[dict], state_dir: Path, fetch: bool = True, opener=urllib.request.urlopen) -> None:
+    """Adds the latest release and the state to every program of every machine (in place)."""
+    repos = {i["repo"] for h in hosts for i in (h.get("tools") or {}).get("items") or [] if i.get("repo")}
+    latest = latest_releases(repos, state_dir, fetch=fetch, opener=opener) if repos else {}
+    for h in hosts:
+        for i in (h.get("tools") or {}).get("items") or []:
+            rel = latest.get(i.get("repo") or "") or {}
+            i["latest"], i["latest_url"] = rel.get("version"), rel.get("url")
+            i["state"] = state_of(i)
+
+
+# ───────────── Readings over SSH: one every SSH_TTL per machine ─────────────
+
+def _ssh_file(state_dir: Path) -> Path:
+    return Path(state_dir) / "tools-ssh.json"
+
+
+def ssh_cached(state_dir: Path, alias: str | None, now: float | None = None) -> list | None:
+    """[rc, output] of the last reading of this machine over SSH while it is younger than SSH_TTL; None: to read again."""
+    hit = _read_json(_ssh_file(state_dir)).get(str(alias))
+    if isinstance(hit, list) and len(hit) == 3 and (now or time.time()) - hit[0] < SSH_TTL:
+        return [hit[1], hit[2]]
+    return None
+
+
+def ssh_store(state_dir: Path, alias: str | None, rc: int, out: str, now: float | None = None) -> None:
+    if rc != 0:
+        return
+    path = _ssh_file(state_dir)
+    cache = _read_json(path)
+    cache[str(alias)] = [now or time.time(), rc, out[:50000]]
+    try:
+        _write_json(path, cache)
+    except OSError:
+        pass
+
+
+# ───────────── The admin's choices ─────────────
+
+PREF_KINDS = ("ignored", "muted", "hidden")
+
+
+def prefs_file(state_dir: Path) -> Path:
+    return Path(state_dir) / "tools-prefs.json"
+
+
+def read_prefs(path: Path) -> dict:
+    """{ignored: {row: version}, muted: [tool key], hidden: [row]}: a row is « machine id|path »."""
+    got = _read_json(Path(path))
+    ign = got.get("ignored")
+    return {"ignored": {str(k): str(v) for k, v in ign.items()} if isinstance(ign, dict) else {},
+            "muted": [str(x) for x in got.get("muted") or [] if isinstance(x, str)],
+            "hidden": [str(x) for x in got.get("hidden") or [] if isinstance(x, str)]}
+
+
+def set_pref(path: Path, kind: str, key: str, on: bool, value: str = "") -> dict:
+    """Ignore a version of a row (value), mute a tool's notifications, or hide a row; on False undoes it."""
+    if kind not in PREF_KINDS or not key or len(key) > 400 or len(value) > 80:
+        raise ValueError("réglage invalide")
+    cur = read_prefs(path)
+    if kind == "ignored":
+        cur["ignored"].pop(key, None)
+        if on:
+            if not value:
+                raise ValueError("version attendue")
+            cur["ignored"][key] = value
+    else:
+        items = [x for x in cur[kind] if x != key]
+        cur[kind] = items + [key] if on else items
+    _write_json(Path(path), cur)
+    return cur
+
+
+def row_key(host_id: str, item: dict) -> str:
+    return f"{host_id}|{item.get('path')}"
+
+
+def effective(item: dict, host_id: str, prefs: dict) -> str:
+    """The row's state once the admin's choices apply: a version ignored makes it « ok » until a newer one comes out."""
+    st = item.get("state") or state_of(item)
+    if st == "maj" and prefs.get("ignored", {}).get(row_key(host_id, item)) == item.get("latest"):
+        return "ok"
+    return st
