@@ -184,21 +184,30 @@ def parse(rc: int, out: str) -> dict:
         cols = ln.split("\t")
         if len(cols) < 8 or cols[0] != "T":
             continue
-        src, name, path, ran, raw, unit, ustate = cols[1:8]
-        extra = _extra(cols[8] if len(cols) > 8 else "")
-        tool = BY_BIN.get(name) if src == "c" else BY_KEY.get(name) or BY_BIN.get(name)
-        unit = "" if unit == "-" else unit
-        item = {"key": tool.key if tool else name[:80], "label": extra.get("label") or (tool.label if tool else name[:80]), "path": path[:300], "src": src,
-                "kind": "continu" if unit else "outil", "repo": extra.get("repo") or (tool.repo if tool else ""), "update": tool.update if tool else "",
-                "note": tool.note if tool else "", "unit": unit or None, "unit_state": _unit_state(ustate) if unit else None,
-                "version": version_of(raw) if ran == "1" else None, "raw": raw.strip()[:200] if ran == "1" else "", "read": ran}
-        if path in seen:   # a listed tool also found from the catalog: the admin's line wins
-            if src == "l":
-                items[seen[path]] = item
-            continue
-        seen[path] = len(items)
-        items.append(item)
+        item = _item(cols)
+        path = item["path"]
+        if path not in seen:
+            seen[path] = len(items)
+            items.append(item)
+        elif item["src"] == "l":   # a listed tool also found from the catalog: the admin's line wins
+            items[seen[path]] = item
     return {"available": True, "items": items}
+
+
+def _item(cols: list[str]) -> dict:
+    """One program from one line of the command's output."""
+    src, name, path, ran, raw, unit, ustate = cols[1:8]
+    extra = _extra(cols[8] if len(cols) > 8 else "")
+    tool = BY_BIN.get(name) if src == "c" else BY_KEY.get(name) or BY_BIN.get(name)
+    unit = "" if unit == "-" else unit
+    if tool:
+        ref = {"key": tool.key, "label": tool.label, "repo": tool.repo, "update": tool.update, "note": tool.note}
+    else:
+        ref = {"key": name[:80], "label": name[:80], "repo": "", "update": "", "note": ""}
+    read = ran == "1"
+    return {**ref, "label": extra.get("label") or ref["label"], "repo": extra.get("repo") or ref["repo"], "path": path[:300], "src": src,
+            "kind": "continu" if unit else "outil", "unit": unit or None, "unit_state": _unit_state(ustate) if unit else None,
+            "version": version_of(raw) if read else None, "raw": raw.strip()[:200] if read else "", "read": ran}
 
 
 # ───────────── Latest releases (GitHub) ─────────────
