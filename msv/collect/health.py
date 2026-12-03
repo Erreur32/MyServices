@@ -47,12 +47,13 @@ from msv.core.config import CFG, db_path, next_timer_run
 from msv.core import inventory_cache, nosudo
 from msv.machines.winname import windows_name
 from msv.core.docker_state import allowed_names, intended_stop
-from msv.collect import readers, tile_history
+from msv.collect import installed, readers, tile_history
 from msv.remote.sshmux import SSH_MUX, ssh_run
 
 DOCKER_LABEL = "🐳 Docker"
 
-STATE_FILE = Path(CFG["state_dir"]) / "health.json"
+STATE_DIR = Path(CFG["state_dir"])
+STATE_FILE = STATE_DIR / "health.json"
 DOCKER_CACHE = os.path.join(CFG["cache_dir"], "docker.json")   # the collection's Docker inventory (myservices.DOCKER_CACHE): its container states are refreshed here
 CONNECTORS_STATE = Path(CFG["state_dir"]) / "connectors.json"   # shared readings of the connectors (readers.py, the collection)
 OUT_DIR = Path(CFG["web_dir"]) / "health"
@@ -1635,7 +1636,14 @@ def read_linux(run, host: dict) -> dict:
     alias = None if host.get("mode") == "local" else host.get("target")
     skip = tuple(k for k in ("nr", "f2b") if nosudo.skipped(alias, k))
     cmds = [system_cmd(skip) if c == SYSTEM_CMD else c for c in LINUX_AGENT_COMMANDS] if skip else LINUX_AGENT_COMMANDS
+    tools = installed.ssh_cached(STATE_DIR, alias)   # programs installed by hand: read again every few hours only, like the agent does
+    if tools is not None:
+        cmds = [c for c in cmds if c != installed.TOOLS_CMD]
     recorded = run_batch(run, cmds)
+    if tools is not None:
+        recorded[installed.TOOLS_CMD] = tools
+    elif installed.TOOLS_CMD in recorded:
+        installed.ssh_store(STATE_DIR, alias, *recorded[installed.TOOLS_CMD])
     if skip:   # the collectors read the output under the usual command
         recorded[SYSTEM_CMD] = recorded.pop(system_cmd(skip), [127, ""])
     sec = _sections(recorded.get(SYSTEM_CMD, [1, ""])[1])
@@ -1671,10 +1679,10 @@ def collect_host(host: dict) -> dict:
 
 # Commands the Linux agent runs on its own machine (the SSH collectors' commands, fixed); smart_cmd(<disk>) is added per disk it finds.
 LINUX_AGENT_COMMANDS = [DISKS_CMD, SYSTEMD_CMD, DOCKER_PS_CMD, DOCKER_STATS_CMD, APT_CMD, KERNEL_CMD, REBOOT_CMD, LOAD_CMD,
-                        _RES_CMD, _TEMP_CMD, VIRT_CMD, SSH_AUTH_CMD, SMART_LIST_CMD, LOGS_CMD, GPU_CMD, SYSTEM_CMD, WEBLOG_CMD]
-SLOW_CMDS = ("docker stats", "apt list", "snap refresh", "nginx-proxy-manager")   # allowed 40 s instead of 20 (the same rule in agent.py)
+                        _RES_CMD, _TEMP_CMD, VIRT_CMD, SSH_AUTH_CMD, SMART_LIST_CMD, LOGS_CMD, GPU_CMD, SYSTEM_CMD, WEBLOG_CMD, installed.TOOLS_CMD]
+SLOW_CMDS = ("docker stats", "apt list", "snap refresh", "nginx-proxy-manager", installed.MARK)   # allowed 40 s instead of 20 (the same rule in agent.py)
 # Linux agent (version 3): outputs it keeps and sends again instead of running the command at each report, with their lifetime (s)
-LINUX_AGENT_CACHE = {APT_CMD: 3600, LOGS_CMD: 3600, WEBLOG_CMD: 600}
+LINUX_AGENT_CACHE = {APT_CMD: 3600, LOGS_CMD: 3600, WEBLOG_CMD: 600, installed.TOOLS_CMD: installed.SSH_TTL}
 SMART_CACHE = 6 * 3600   # SMART of each disk: every 6 h
 
 
@@ -1725,6 +1733,8 @@ def replay_runner(recorded):
 
     def run(cmd: str, timeout: int = 15) -> tuple[int, str]:
         r = recorded.get(cmd)
+        if r is None and cmd.startswith(installed.MARK):   # programs installed by hand: an agent with an older catalog reports under its own text
+            r = next((v for k, v in recorded.items() if k.startswith(installed.MARK)), None)
         if isinstance(r, (list, tuple)) and len(r) == 2 and isinstance(r[0], int) and isinstance(r[1], str):
             return r[0], r[1]
         return 127, "commande non relevée par l'agent"
@@ -1752,10 +1762,11 @@ def collect_linux(host: dict, run) -> dict:
     if docker.get("accessible") and system.get("docker_loops"):
         docker["loops"] = system["docker_loops"]
     system.pop("docker_loops", None)
+    tools = installed.parse(*run(installed.TOOLS_CMD, timeout=40))
     h = {"id": host["id"], "name": host["name"], "reachable": True,
          "disks": disks, "systemd": systemd, "docker": docker, "apt": apt, "kernel": kernel,
          "reboot_required": reboot_required, "load": load, "ssh_auth": ssh_auth, "smart": smart, "temp": temp, "gpu": gpu, "res": res, "logs": logs,
-         "system": system}
+         "system": system, "tools": tools}
     if web:
         h["web"] = web
     h["level"] = host_level(h)
@@ -2326,6 +2337,10 @@ def main() -> int:
         if h.get("reachable") and "disks" in h:
             h["checks"] = {k: v for k, v in host_checks(h).items() if v in ("warn", "crit")}
     check_since = track_checks(hosts, prev_state.get("since", {}), now)
+    try:   # latest release of the programs installed by hand: GitHub asked during a full pass only, a pass of one machine reads the cache
+        installed.enrich(hosts, STATE_DIR, fetch=not only and not dry)
+    except (OSError, ValueError) as e:
+        print(f"⚠ logiciels installés à la main : {e}", file=sys.stderr)
     overall = worst(*(h["level"] for h in hosts))
     connectors = [{"type": st.type, "name": st.name, "ok": st.ok, "message": st.message} for st in besz_status] or previous_connectors   # a pass of one machine reads no Beszel: it keeps the last states
     stats = {"timestamp": ts, "hosts": hosts, "asleep": asleep, "overall_level": overall, "connectors": connectors}
