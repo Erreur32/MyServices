@@ -128,7 +128,7 @@ def tools_cmd(catalog: tuple[Tool, ...] = CATALOG) -> str:
 
 
 TOOLS_CMD = tools_cmd()
-_VERSION = re.compile(r"(?<![\w.])v?(\d+(?:\.\d+){1,3})(?:[-+][0-9A-Za-z.]+)?")
+_VERSION = re.compile(r"(?<![\w.])v?(\d+(?:\.\d+){1,3})")   # a suffix (-rc1, +build) is not part of the number
 
 
 def version_of(text: str) -> str | None:
@@ -164,7 +164,7 @@ def _extra(text: str) -> dict:
 def _unit_state(raw: str) -> str | None:
     """active, failed, stopped (enabled but not running: the one to warn about), disabled (off on purpose), absent (no such unit); None when
     systemctl said nothing."""
-    props = dict(w.partition("=")[::2] for w in raw.split() if "=" in w)
+    props = {k: v for k, _, v in (w.partition("=") for w in raw.split() if "=" in w)}
     if not props:
         return None
     if props.get("LoadState") != "loaded":
@@ -248,6 +248,18 @@ def _ask(repo: str, etag: str | None, opener) -> tuple[int, dict | None, str | N
         return e.code, None, None
 
 
+def _keep(cache: dict, repo: str, status: int, rel, etag: str | None, now: float) -> None:
+    """What GitHub answered for one repository, into the cache: 304 keeps the release known, 404 marks a repository with no release."""
+    old = cache.get(repo) or {}
+    if status == 304:
+        cache[repo] = {**old, "at": now}
+    elif status == 200 and isinstance(rel, dict) and rel.get("tag_name"):
+        tag = str(rel["tag_name"])[:80]
+        cache[repo] = {"tag": tag, "version": version_of(tag) or tag.lstrip("vV"), "url": str(rel.get("html_url") or "")[:300], "etag": etag, "at": now}
+    elif status == 404:   # no release published: asked again only after the usual delay
+        cache[repo] = {"missing": True, "at": now}
+
+
 def latest_releases(repos: set[str], state_dir: Path, fetch: bool = True, now: float | None = None, opener=urllib.request.urlopen) -> dict:
     """{repo: {version, tag, url, at}} of the repositories, from the cache; the oldest ones past LATEST_TTL are asked again (at most
     LATEST_PER_PASS a pass, none when fetch is False). GitHub out of reach keeps what was known."""
@@ -258,20 +270,13 @@ def latest_releases(repos: set[str], state_dir: Path, fetch: bool = True, now: f
                    key=lambda r: ((cache.get(r) or {}).get("at", 0), r))
     changed = False
     for repo in stale[:LATEST_PER_PASS] if fetch else []:
-        old = cache.get(repo) or {}
         try:
-            status, rel, etag = _ask(repo, old.get("etag"), opener)
+            status, rel, etag = _ask(repo, (cache.get(repo) or {}).get("etag"), opener)
         except (OSError, ValueError):
             break   # GitHub out of reach: the next pass tries again
-        if status == 304:
-            cache[repo] = {**old, "at": now}
-        elif status == 200 and isinstance(rel, dict) and rel.get("tag_name"):
-            tag = str(rel["tag_name"])[:80]
-            cache[repo] = {"tag": tag, "version": version_of(tag) or tag.lstrip("vV"), "url": str(rel.get("html_url") or "")[:300], "etag": etag, "at": now}
-        elif status == 404:   # no release published: asked again only after the usual delay
-            cache[repo] = {"missing": True, "at": now}
-        elif status in (403, 429):
+        if status in (403, 429):
             break   # quota reached: the rest waits
+        _keep(cache, repo, status, rel, etag, now)
         changed = True
     if changed:
         _write_json(path, cache)
