@@ -128,13 +128,18 @@ def tools_cmd(catalog: tuple[Tool, ...] = CATALOG) -> str:
 
 
 TOOLS_CMD = tools_cmd()
-_VERSION = re.compile(r"(?<![\w.])v?(\d+(?:\.\d+){1,3})")   # a suffix (-rc1, +build) is not part of the number
+_WORDS = re.compile(r"[\s,;:()\[\]/=]+")
 
 
 def version_of(text: str) -> str | None:
-    """The first version number of a « --version » output (« croc version v10.4.3 », « ollama version is 0.40.19 », « 2026.01.31 »)."""
-    m = _VERSION.search(text or "")
-    return m.group(1) if m else None
+    """The first version number of a « --version » output (« croc version v10.4.3 », « ollama version is 0.40.19 », « 2026.01.31 »): a word of
+    2 to 4 numbers joined by dots, a leading « v » and a suffix (-rc1, +build) left out. Word by word, so no pattern can backtrack."""
+    for word in _WORDS.split(text or ""):
+        num = word.removeprefix("v").removeprefix("V").split("-")[0].split("+")[0].rstrip(".")
+        parts = num.split(".")
+        if 2 <= len(parts) <= 4 and all(p.isascii() and p.isdigit() for p in parts):
+            return num
+    return None
 
 
 def parse_version(v: str | None) -> tuple[int, ...] | None:
