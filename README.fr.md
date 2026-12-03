@@ -324,7 +324,7 @@ Presque tout se règle dans la page (Réglages). Fichiers et variables, pour mé
 | `MYSERVICES_ALLOW` | réseaux autorisés à ouvrir la page (défaut : réseaux privés et boucle locale) |
 | `MYSERVICES_HOST_USER` | compte SSH de l'alias `hote` (la machine hôte) |
 | `MYSERVICES_COLLECT_AT` | horaire de la collecte, `minutes heures` (défaut `0,15,30,45 *`) ; idem avec `MYSERVICES_WATCH_AT`, `MYSERVICES_HEALTH_AT` et `MYSERVICES_BACKUPS_AT` |
-| `MYSERVICES_GITHUB_TOKEN` | jeton GitHub facultatif (aucun droit nécessaire) pour les dernières versions des logiciels installés à la main ; sans lui, requêtes anonymes, peu nombreuses et gardées en cache |
+| `MYSERVICES_GITHUB_TOKEN` | jeton GitHub facultatif (à grain fin, « Public repositories (read-only) », aucun droit) pour les dernières versions des logiciels installés à la main ; sans lui, requêtes anonymes, peu nombreuses et gardées en cache. Mettre la valeur dans `.env` et décommenter sa ligne sous `environment:` dans le compose |
 | `TZ` | fuseau horaire |
 
 Les horaires se modifient aussi à chaud dans Collecte › Tâches et horaires, sauf ceux fixés par une variable. Un exemple complet : [`deploy/compose.example.yaml`](deploy/compose.example.yaml).

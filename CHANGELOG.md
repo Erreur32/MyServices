@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Changed
+- **Programs installed by hand: latest releases within minutes.** A pass started by an agent report now asks GitHub for the repositories never read (at most 15 at once), so a fresh install or a new program shows its latest release without waiting for the next full health pass. Releases already known are still refreshed by the full pass only.
+- **`MYSERVICES_GITHUB_TOKEN`** is now in `deploy/compose.example.yaml` (commented) and `deploy/env.example`, with how to create it.
+
 ## v0.39.0 (2026-12-03)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

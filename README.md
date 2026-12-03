@@ -323,7 +323,7 @@ Almost everything is set in the page (Settings). Files and variables, for refere
 | `MYSERVICES_ALLOW` | networks allowed to open the page (default: private networks and loopback) |
 | `MYSERVICES_HOST_USER` | SSH account of the `hote` alias (the host machine) |
 | `MYSERVICES_COLLECT_AT` | schedule of the collection, `minutes hours` (default `0,15,30,45 *`); same with `MYSERVICES_WATCH_AT`, `MYSERVICES_HEALTH_AT` and `MYSERVICES_BACKUPS_AT` |
-| `MYSERVICES_GITHUB_TOKEN` | optional GitHub token (no scope needed) for the latest releases of the programs installed by hand; without it, anonymous requests, few and cached |
+| `MYSERVICES_GITHUB_TOKEN` | optional GitHub token (fine-grained, « Public repositories (read-only) », no permission) for the latest releases of the programs installed by hand; without it, anonymous requests, few and cached. Put the value in `.env` and uncomment its line under `environment:` in the compose file |
 | `TZ` | time zone |
 
 Schedules can also be edited live in Collection › Tasks and schedules, except one set by a variable. A full example is in [`deploy/compose.example.yaml`](deploy/compose.example.yaml).
