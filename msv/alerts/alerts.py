@@ -42,7 +42,7 @@ KINDS = {
     "menace": ("Nouvelle menace (LogviewR)", "securite"),
     "nextcloud": ("Nextcloud : point à regarder", "connecteurs"),
     "maj_image": ("Image de conteneur à mettre à jour", "connecteurs"), "maj_machine": ("Mises à jour de machine en attente", "machines"),
-    "maj_logiciel": ("Logiciel installé à la main à mettre à jour", "machines"), "logiciel_arret": ("Logiciel installé à la main arrêté", "machines"), "jail_hausse": ("Jail Fail2ban qui monte", "securite"),
+    "maj_logiciel": ("Logiciel installé à la main à mettre à jour", "machines"), "logiciel_arret": ("Logiciel installé à la main arrêté", "machines"), "agent_silencieux": ("Agent MyServices silencieux", "machines"), "jail_hausse": ("Jail Fail2ban qui monte", "securite"),
     "web_pic": ("Pic de trafic web", "securite"), "aspiration": ("Aspiration diffuse d'un site", "securite"),
     "dns": ("DNS", "securite"), "connecteur": ("Connecteur en panne", "connecteurs"),
     "connecteur_version": ("Version de service non testée", "connecteurs"),
@@ -53,7 +53,7 @@ KINDS = {
 }
 GROUPS = {"services": "Services", "machines": "Machines", "sante": "Santé", "securite": "Sécurité / DNS",
           "connecteurs": "Connecteurs et collecte", "inventaire": "Inventaire"}
-RESOLVES = {"retabli": "panne", "en_ligne": "hors_ligne", "ssh_ok": "ssh_down", "connecteur_ok": "connecteur", "vm_marche": "vm_arret", "stockage_ok": "stockage",
+RESOLVES = {"retabli": "panne", "en_ligne": "hors_ligne", "agent_revenu": "agent_silencieux", "ssh_ok": "ssh_down", "connecteur_ok": "connecteur", "vm_marche": "vm_arret", "stockage_ok": "stockage",
             "health_ok": ("health_crit", "health_warn", "health_down")}
 CHANNELS = {"discord": ("url",), "telegram": ("token", "chat_id"), "webhook": ("url", "token")}
 SECRET_FIELDS = {"url", "token"}  # chat_id n'est pas un secret
@@ -63,7 +63,7 @@ SENT_KEEP_DAYS = 90
 # Préréglages : ajoutés désactivés, à relire avant de les activer (comme GpuViewR)
 PRESETS = [
     {"name": "Pannes de services", "kinds": ["panne", "unhealthy"], "resolved": True, "cooldown_min": 60},
-    {"name": "Machines hors ligne", "kinds": ["hors_ligne", "ssh_down", "health_down", "vm_arret", "logiciel_arret"], "resolved": True, "cooldown_min": 60},
+    {"name": "Machines hors ligne", "kinds": ["hors_ligne", "ssh_down", "health_down", "vm_arret", "logiciel_arret", "agent_silencieux"], "resolved": True, "cooldown_min": 60},
     {"name": "Santé critique", "kinds": ["health_crit"], "resolved": True, "cooldown_min": 360},
     {"name": "Sécurité et DNS", "kinds": ["securite", "ui_hors", "dns", "menace", "jail_hausse", "web_pic", "aspiration"], "resolved": False, "cooldown_min": 1440},
     {"name": "Connecteurs et collecte", "kinds": ["connecteur", "connecteur_version", "perime", "maj_image"], "resolved": True, "cooldown_min": 120},
@@ -336,7 +336,7 @@ def label(kind: str) -> str:
     if kind in KINDS:
         return KINDS[kind][0]
     return {"retabli": "Service rétabli", "en_ligne": "Machine en ligne", "ssh_ok": "SSH rétabli",
-            "connecteur_ok": "Connecteur rétabli", "health_ok": "Santé bonne", "vm_marche": "VM en marche", "stockage_ok": "Stockage dégagé", "essai": "Essai"}.get(kind, kind)
+            "connecteur_ok": "Connecteur rétabli", "health_ok": "Santé bonne", "vm_marche": "VM en marche", "stockage_ok": "Stockage dégagé", "agent_revenu": "Agent revenu", "essai": "Essai"}.get(kind, kind)
 
 
 def line(e: dict) -> str:
