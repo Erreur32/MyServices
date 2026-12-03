@@ -76,7 +76,8 @@ def main() -> int:
             tmp.chmod(0o600)
             tmp.replace(f)
             store.audit("secrets chiffrés", TOOL, None, plural(n, "valeur"))
-            print(f"{plural(n, 'secret chiffré', 'secrets chiffrés')} dans {f} (clé : {secrets_store.key_path(f)}, à sauvegarder avec /config)")
+            done = plural(n, "valeur chiffrée", "valeurs chiffrées")   # a count only: nothing of a value is ever printed
+            print(f"{done} dans {f} (clé : {secrets_store.key_path(f)}, à sauvegarder avec /config)")
         elif cmd == "audit":
             for a in reversed(store.audit_log(int(args[1]) if len(args) > 1 else 50)):
                 print(f"{datetime.fromtimestamp(a['ts']):%Y-%m-%d %H:%M:%S} {a['ip'] or '-':15} {a['username'] or '-':12} "
