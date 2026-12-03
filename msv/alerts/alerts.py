@@ -41,7 +41,8 @@ KINDS = {
     "securite": ("Sécurité (ACL, SSL)", "securite"), "ui_hors": ("Interface sans domaine", "securite"),
     "menace": ("Nouvelle menace (LogviewR)", "securite"),
     "nextcloud": ("Nextcloud : point à regarder", "connecteurs"),
-    "maj_image": ("Image de conteneur à mettre à jour", "connecteurs"), "maj_machine": ("Mises à jour de machine en attente", "machines"), "jail_hausse": ("Jail Fail2ban qui monte", "securite"),
+    "maj_image": ("Image de conteneur à mettre à jour", "connecteurs"), "maj_machine": ("Mises à jour de machine en attente", "machines"),
+    "maj_logiciel": ("Logiciel installé à la main à mettre à jour", "machines"), "logiciel_arret": ("Logiciel installé à la main arrêté", "machines"), "jail_hausse": ("Jail Fail2ban qui monte", "securite"),
     "web_pic": ("Pic de trafic web", "securite"), "aspiration": ("Aspiration diffuse d'un site", "securite"),
     "dns": ("DNS", "securite"), "connecteur": ("Connecteur en panne", "connecteurs"),
     "connecteur_version": ("Version de service non testée", "connecteurs"),
@@ -62,7 +63,7 @@ SENT_KEEP_DAYS = 90
 # Préréglages : ajoutés désactivés, à relire avant de les activer (comme GpuViewR)
 PRESETS = [
     {"name": "Pannes de services", "kinds": ["panne", "unhealthy"], "resolved": True, "cooldown_min": 60},
-    {"name": "Machines hors ligne", "kinds": ["hors_ligne", "ssh_down", "health_down", "vm_arret"], "resolved": True, "cooldown_min": 60},
+    {"name": "Machines hors ligne", "kinds": ["hors_ligne", "ssh_down", "health_down", "vm_arret", "logiciel_arret"], "resolved": True, "cooldown_min": 60},
     {"name": "Santé critique", "kinds": ["health_crit"], "resolved": True, "cooldown_min": 360},
     {"name": "Sécurité et DNS", "kinds": ["securite", "ui_hors", "dns", "menace", "jail_hausse", "web_pic", "aspiration"], "resolved": False, "cooldown_min": 1440},
     {"name": "Connecteurs et collecte", "kinds": ["connecteur", "connecteur_version", "perime", "maj_image"], "resolved": True, "cooldown_min": 120},

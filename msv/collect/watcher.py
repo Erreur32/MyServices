@@ -44,7 +44,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from msv.alerts import notify
-from msv.collect import pulse
+from msv.collect import installed, pulse
 from msv.collect import recheck
 from msv.core.config import CFG, next_timer_run
 
@@ -66,7 +66,7 @@ COLLECTOR = CFG["collector_name"] or socket.gethostname()
 SEVERITY = {"panne": 3, "unhealthy": 3, "perime": 3, "securite": 2, "ui_hors": 1,
             "nouveau": 1, "disparu": 1, "retabli": 0, "dns": 2,
             "hors_ligne": 3, "ssh_down": 3, "en_ligne": 0, "ssh_ok": 0, "connecteur": 2, "connecteur_ok": 0, "connecteur_version": 1, "appareil": 1,
-            "vm_arret": 2, "vm_marche": 0, "stockage": 2, "stockage_ok": 0, "menace": 2, "nextcloud": 1, "maj_image": 1, "maj_machine": 1, "jail_hausse": 2, "web_pic": 2, "aspiration": 1}
+            "vm_arret": 2, "vm_marche": 0, "stockage": 2, "stockage_ok": 0, "menace": 2, "nextcloud": 1, "maj_image": 1, "maj_machine": 1, "maj_logiciel": 1, "logiciel_arret": 2, "jail_hausse": 2, "web_pic": 2, "aspiration": 1}
 LABEL = {"panne": "🔴 Panne", "retabli": "🟢 Rétabli", "nouveau": "🆕 Nouveau", "disparu": "➖ Disparu",
          "securite": "🛡️ Sécurité", "ui_hors": "🌐 UI sans domaine", "unhealthy": "💔 Unhealthy",
          "perime": "⏱️ Données périmées", "hors_ligne": "📴 Machine hors ligne",
@@ -74,7 +74,7 @@ LABEL = {"panne": "🔴 Panne", "retabli": "🟢 Rétabli", "nouveau": "🆕 Nou
          "dns": "🧭 DNS", "connecteur": "🔌 Connecteur en panne", "connecteur_ok": "🔌 Connecteur rétabli", "connecteur_version": "🔌 Version non testée",
          "appareil": "📡 Nouvel appareil", "vm_arret": "⏹️ VM arrêtée", "vm_marche": "▶️ VM en marche",
          "stockage": "💽 Stockage presque plein", "stockage_ok": "💽 Stockage dégagé", "menace": "🚨 Nouvelle menace", "nextcloud": "☁️ Nextcloud à regarder",
-         "maj_image": "🐳 Image à mettre à jour", "maj_machine": "📦 Mises à jour machine", "jail_hausse": "📈 Jail qui monte",
+         "maj_image": "🐳 Image à mettre à jour", "maj_machine": "📦 Mises à jour machine", "maj_logiciel": "🧰 Logiciel à mettre à jour", "logiciel_arret": "🧰 Logiciel arrêté", "jail_hausse": "📈 Jail qui monte",
          "web_pic": "🌊 Pic de trafic web", "aspiration": "🕸️ Aspiration diffuse"}
 STORAGE_FULL = 90   # % used of a Proxmox storage
 SURGE_MIN, SURGE_FACTOR = 20, 3   # a jail « goes up » from this many bans in 24 h AND this many times its usual daily number
@@ -406,6 +406,33 @@ def machine_update_snaps(hosts: list[dict] | None, prev: dict | None) -> dict | 
     return out
 
 
+UNIT_DOWN = {"stopped": "activé mais arrêté", "failed": "en échec"}
+
+
+def tool_snaps(hosts: list[dict] | None, prefs: dict) -> tuple[dict | None, dict | None]:
+    """Programs installed by hand: (newer stable release, service enabled but not running), by stable key, once the admin's choices apply (a
+    version ignored, notifications muted, a row hidden). A machine not read this time, or whose agent does not read them yet, keeps what was known
+    by leaving the whole reading out: None when no machine reads them."""
+    if hosts is None:
+        return None, None
+    rows = [(h, i) for h in hosts if h.get("reachable") and (h.get("tools") or {}).get("available") for i in h["tools"].get("items") or []]
+    if not rows:
+        return None, None
+    updates, down = {}, {}
+    for h, i in rows:
+        if installed.row_key(h.get("id"), i) in prefs["hidden"] or i.get("key") in prefs["muted"]:
+            continue
+        name, _, ip = str(h.get("name") or h.get("id")).partition(" · ")
+        if installed.effective(i, h.get("id"), prefs) == "maj":
+            updates[f'maj_logiciel:{h.get("id")}:{i.get("path")}:{i.get("latest")}'] = {
+                "label": i.get("label"), "machine": name, "target": i.get("path"),
+                "text": f"{i.get('version')} installé, {i.get('latest')} disponible ({i.get('repo')})"}
+        if i.get("unit_state") in UNIT_DOWN:
+            down[f'logiciel_arret:{h.get("id")}:{i.get("unit")}'] = {
+                "label": i.get("label"), "machine": name, "target": ip or None, "text": f"service {i.get('unit')} {UNIT_DOWN[i['unit_state']]}"}
+    return updates, down
+
+
 def health_hosts() -> list[dict] | None:
     try:
         return json.loads(HEALTH_STATS.read_text(encoding="utf-8")).get("hosts")
@@ -619,10 +646,13 @@ def main() -> int:
     jev, jcur = diff_points("jail_hausse", state.get("jails_up"), jail_surge_snaps(data))
     hosts = health_hosts()
     mjev, mjcur = diff_points("jail_hausse", state.get("machine_jails_up"), machine_jail_snaps(hosts))   # apart: one source unread keeps the other
+    tup, tdown = tool_snaps(hosts, installed.read_prefs(installed.prefs_file(STATE_DIR)))
+    luev, lucur = diff_points("maj_logiciel", state.get("tool_updates"), tup)
+    ldev, ldcur = diff_points("logiciel_arret", state.get("tools_down"), tdown)
     peaks, scraped = web_snaps(hosts)
     wpev, wpcur = diff_points("web_pic", state.get("web_peaks"), peaks)
     asev, ascur = diff_points("aspiration", state.get("web_scraped"), scraped)
-    events = sorted(tev + xev + iev + uev + jev + mjev + wpev + asev + events, key=lambda e: -SEVERITY[e["kind"]])
+    events = sorted(tev + xev + iev + uev + jev + mjev + wpev + asev + luev + ldev + events, key=lambda e: -SEVERITY[e["kind"]])
     nev, ncur = diff_network(state.get("network"), network_snaps(data) if data.get("network") else None)
     events = sorted(nev + events, key=lambda e: -SEVERITY[e["kind"]])
     age = (datetime.now(timezone.utc) - datetime.fromisoformat(data["generated"])).total_seconds() / 60
@@ -647,6 +677,7 @@ def main() -> int:
         tcur, xcur, ncur = state.get("threats", tcur), state.get("nextcloud", xcur), state.get("network", ncur)
         icur, jcur, ucur = state.get("images", icur), state.get("jails_up", jcur), state.get("machine_updates", ucur)
         mjcur, wpcur, ascur = state.get("machine_jails_up", mjcur), state.get("web_peaks", wpcur), state.get("web_scraped", ascur)
+        lucur, ldcur = state.get("tool_updates", lucur), state.get("tools_down", ldcur)
 
     if dry:
         print(f"=== DRY RUN (baseline={baseline}) · {len(events)} événement(s) ===")
@@ -676,7 +707,7 @@ def main() -> int:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps({"snap": cur, "pending": pending, "history": history,  # NOSONAR S2083: path from the config or environment, never from a request; only the content comes from the user
                                       "machines": mcur, "mpending": mpending, "dns": dcur,
-                                      "connectors": ccur, "cpending": cpending, "network": ncur, "virt": vcur, "vpending": vpending, "threats": tcur, "nextcloud": xcur, "images": icur, "machine_updates": ucur, "jails_up": jcur, "machine_jails_up": mjcur, "web_peaks": wpcur, "web_scraped": ascur,
+                                      "connectors": ccur, "cpending": cpending, "network": ncur, "virt": vcur, "vpending": vpending, "threats": tcur, "nextcloud": xcur, "images": icur, "machine_updates": ucur, "jails_up": jcur, "machine_jails_up": mjcur, "web_peaks": wpcur, "web_scraped": ascur, "tool_updates": lucur, "tools_down": ldcur,
                                       "stale_reported": state.get("stale_reported", False) if same_gen else age > STALE_MIN,
                                       "gen": data.get("generated"), "last_run": now},
                                      ensure_ascii=False), encoding="utf-8")
