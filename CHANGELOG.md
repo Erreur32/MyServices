@@ -11,6 +11,16 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Added
+- **Services › Installed by hand.** Programs put on the machines outside apt and Docker (`curl | bash`, a downloaded binary) are followed: their version against the latest stable GitHub release, and, for the ones that run all the time, whether their systemd service runs. A catalog of about thirty common tools (croc, uv, yt-dlp, Beszel agent, Ollama, Hawser, Yazi…) is found by itself; any other tool is added on the machine in `/etc/myservices-agent/tools` (the page writes the line to paste: the agent never takes an order from the server). Read by the Linux agent (version 12) or over SSH, every 6 hours. A program is only run (`--version`, 3 s at most) when root or the reading account owns it and nobody else may change it. Nothing is ever updated for you: the official command is shown, to run yourself. Per row: ignore a version, mute its notifications, hide it on one machine.
+- **Two new alert kinds**: a program installed by hand whose service is enabled but stopped or failed (added to the « Machines offline » preset), and a program with a newer stable release (history only, unless a rule asks for it). A service disabled on purpose raises nothing.
+- **Home › Updates** counts the programs to update, only when there is at least one.
+- **`MYSERVICES_GITHUB_TOKEN`** (optional): a GitHub token for those latest releases. Without it, anonymous requests: at most 15 a pass, each release kept 12 hours, conditional requests that do not count against the quota.
+
+### Changed
+- **Linux agent version 12**: it reads the programs installed by hand. With automatic update on, it updates itself at its next report.
+- **CI: the GitHub release is created by the image workflow**, once the tag's image is published and checked, from `RELEASE-NOTES.md` (nothing done when it already exists).
+
 ## v0.38.7 (2026-12-03)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

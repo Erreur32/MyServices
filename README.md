@@ -72,6 +72,7 @@ tells you what needs your attention.
 - **More than 80 connectors**: Nginx Proxy Manager, AdGuard Home, Home Assistant, Proxmox, UniFi, MynetworK, Beszel, Ollama, Frigate… (which ones are proven: see [Connectors](#connectors)).
 - **Live tiles with a history**: reachability, health, processor and memory, services, backups, and the speed of your Internet link (Freebox and UniFi), over 24 hours, 3 days or 7 days.
 - **A history** of every event, with what detected it and where the data came from.
+- **Programs installed by hand** (`curl | bash`, a downloaded binary): their version against the latest stable GitHub release, and whether their service runs. Never updated for you: the official command is shown, to run yourself.
 - **Service icons**: each service shows its logo or the favicon of its own site, read directly on the service, never through a third party.
 - **Diagrams** drawn for you (network, machine access, backups, alerts, and more in one click).
 - **Alerts and notifications** on Discord, Telegram and webhook.
@@ -129,7 +130,7 @@ One menu on the left holds every page, in five groups; the views of a page are i
 | Group | Pages |
 |---|---|
 | **Overview** | **Home** (dashboard: what needs your attention, then counters that open the page already filtered; Events: from the last 24 h to one year, as dots, bars, curve or heat map; Availability) |
-| **Inventory** | **Machines** (every machine, each with its own page and settings; devices seen by your tools but not followed; agents; SSH connections and the app's SSH key), **Services** (NPM hosts and local services, each with its page, read and edited in place; new services; declare a service), **Network** (UniFi, Internet box, scan, equipment and devices, diagnostic), **DNS** (AdGuard Home: servers, details), **Cloudflare** (what to improve and why, traffic, security, server and cache, DNS, domains side by side, each proxied name checked against NPM, Apache or nginx), **Virtualization**, **Home automation** (overview, Netatmo, Tapo), **AI and agents** (overview, models, agents and MCP, GPU; shown once an AI service or connector exists), **Video and cameras** (overview, cameras, streams, recordings, Frigate; shown once a Stream service or a video connector exists), **Diagrams** |
+| **Inventory** | **Machines** (every machine, each with its own page and settings; devices seen by your tools but not followed; agents; SSH connections and the app's SSH key), **Services** (NPM hosts and local services, each with its page, read and edited in place; new services; installed by hand; declare a service), **Network** (UniFi, Internet box, scan, equipment and devices, diagnostic), **DNS** (AdGuard Home: servers, details), **Cloudflare** (what to improve and why, traffic, security, server and cache, DNS, domains side by side, each proxied name checked against NPM, Apache or nginx), **Virtualization**, **Home automation** (overview, Netatmo, Tapo), **AI and agents** (overview, models, agents and MCP, GPU; shown once an AI service or connector exists), **Video and cameras** (overview, cameras, streams, recordings, Frigate; shown once a Stream service or a video connector exists), **Diagrams** |
 | **Protection** | **Security** (overview, exposed sites, SSH access, network ports, certificates, Fail2ban, Wazuh), **Backups** (by machine, sets, add backups, to link, copies elsewhere, paths searched) |
 | **Collection** | **Connectors** (mine, available, found to link, already read over SSH or by an agent), **Discovery** (automatic mode, what to do, other suggestions), **Tasks and schedules** |
 | **Administration** | **Notifications** (channels, alert rules, my notifications, examples, last sent), **Accounts and access** (accounts and sessions, API and MCP tokens), **Application** (updates, e-mail, export and import, requests, audit log, logs, information) |
@@ -322,6 +323,7 @@ Almost everything is set in the page (Settings). Files and variables, for refere
 | `MYSERVICES_ALLOW` | networks allowed to open the page (default: private networks and loopback) |
 | `MYSERVICES_HOST_USER` | SSH account of the `hote` alias (the host machine) |
 | `MYSERVICES_COLLECT_AT` | schedule of the collection, `minutes hours` (default `0,15,30,45 *`); same with `MYSERVICES_WATCH_AT`, `MYSERVICES_HEALTH_AT` and `MYSERVICES_BACKUPS_AT` |
+| `MYSERVICES_GITHUB_TOKEN` | optional GitHub token (no scope needed) for the latest releases of the programs installed by hand; without it, anonymous requests, few and cached |
 | `TZ` | time zone |
 
 Schedules can also be edited live in Collection › Tasks and schedules, except one set by a variable. A full example is in [`deploy/compose.example.yaml`](deploy/compose.example.yaml).
