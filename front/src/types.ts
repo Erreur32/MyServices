@@ -520,6 +520,7 @@ export interface Health {
   hosts: HealthHost[];
   asleep?: AsleepHost[];
   tools_latest?: Record<string, { version: string | null; url: string | null }>;   // latest stable release per GitHub repository (installed.py)
+  tools_github?: GithubStatus | null;   // what GitHub answered at the last pass that asked it (installed.github_status)
 }
 
 export interface BackupLocation {
@@ -989,4 +990,18 @@ export interface UnifiDevice {
   uptime?: number; cpu_pct?: number | string | null; mem_pct?: number | string | null; upgradable?: boolean | null; upgrade_to_firmware?: string | null;
   temperature?: number | null; mem_total?: number | null; mem_used?: number | null;   // from the system summary, gateway only
   network_update?: boolean;                                                             // the UniFi Network application it runs has an update
+}
+
+/** What GitHub answered at the last pass that asked it for the latest releases (msv/collect/installed.py, github-status.json) */
+export interface GithubStatus {
+  at: number;
+  asked: number;
+  ok: number;
+  none: number;
+  refused: number;
+  quota: boolean;
+  unreachable: boolean;
+  remaining: number | null;
+  limit: number | null;
+  token: boolean;   // MYSERVICES_GITHUB_TOKEN set now
 }
