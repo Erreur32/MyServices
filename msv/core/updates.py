@@ -84,9 +84,22 @@ def tool_rows(hosts: list[dict], prefs: dict, include_hidden: bool = False) -> l
                         "path": i.get("path"), "version": i.get("version"), "latest": i.get("latest"), "latest_url": i.get("latest_url"),
                         "state": installed.effective(i, h.get("id"), prefs), "repo": i.get("repo"), "update_command": i.get("update"),
                         "note": i.get("note") or None, "unit": i.get("unit"), "unit_state": i.get("unit_state"),
-                        "ignored_version": prefs.get("ignored", {}).get(row), "muted": i.get("key") in prefs.get("muted", []), "hidden": hidden})
+                        "ignored_version": prefs.get("ignored", {}).get(row), "muted": i.get("key") in prefs.get("muted", []), "hidden": hidden,
+                        "agent_of": i.get("hub_label"), "hub": i.get("hub"), "compared_with": "server" if i.get("latest_from") == "hub" else "github"})
     rank = {s: n for n, s in enumerate(TOOL_STATES)}
     return sorted(out, key=lambda x: (rank.get(x["state"], 9), x["machine"].casefold(), str(x["label"]).casefold()))
+
+
+def hubs_of(rows: list[dict]) -> dict[str, dict]:
+    """{server: its agents installed by hand}: how many, how many with an update, on which machines."""
+    out: dict[str, dict] = {}
+    for r in rows:
+        if r.get("hub"):
+            h = out.setdefault(r["hub"], {"label": r["agent_of"], "agents": 0, "updates": 0, "machines": []})
+            h["agents"] += 1
+            h["updates"] += r["state"] == "maj"
+            h["machines"].append(r["machine"])
+    return out
 
 
 def unread_tool_machines(hosts: list[dict]) -> list[str]:
