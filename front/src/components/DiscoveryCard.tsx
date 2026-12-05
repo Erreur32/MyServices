@@ -33,7 +33,7 @@ let shared: { items: DiscoveryItem[]; muted?: string[]; todo: number; suggest: n
 const listeners = new Set<(d: NonNullable<typeof shared>) => void>();
 let timer: ReturnType<typeof setInterval> | undefined, inflight = false, again = false, offStream: (() => void) | undefined;
 const loadShared = (force = true) => {
-  if (inflight) { if (force) again = true; return; }   // asked during a read after a change: read once more when it ends, or the change is missed; a panel mounting meanwhile just waits
+  if (inflight) { if (force) { again = true; } return; }   // asked during a read after a change: read once more when it ends, or the change is missed; a panel mounting meanwhile just waits
   inflight = true;
   read<NonNullable<typeof shared>>("discoveries")
     .then((d) => { shared = d; listeners.forEach((f) => f(d)); })
