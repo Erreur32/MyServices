@@ -24,7 +24,7 @@ const GROUP_LABEL: Record<string, string> = {
 };
 const GROUP_TIP: Record<string, string> = {
   collector: tx("Dernier passage, collecte programmée, santé du réseau, total des mises à jour, version de MyServices"),
-  machines: tx("Un appareil par machine : en ligne, processeur, mémoire, disque, température, conteneurs (en marche, malades, arrêtés, qui redémarrent), paquets, services en marche et tombés, services système en échec, échecs SSH sur 24 h, redémarrage requis"),
+  machines: tx("Un appareil par machine : en ligne, processeur, mémoire, disque, température, conteneurs (en marche, malades, arrêtés, qui redémarrent), paquets, services en marche et tombés, services système en échec, échecs SSH sur 24 h, redémarrage requis, adresse IP, dernière lecture"),
   services: tx("Services en ligne et tombés"),
   tools: tx("Une entité « mise à jour » par logiciel installé à la main, sur l'appareil de sa machine"),
   backups: tx("Sauvegardes en retard"),
