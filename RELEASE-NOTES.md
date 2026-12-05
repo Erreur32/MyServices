@@ -1,23 +1,26 @@
-# Release notes: MyServices 0.45.1
+# Release notes: MyServices 0.45.2
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.45.1** (5 December 2026) fixes two annoyances seen on a real install: a container shown « down » while it was fine, and an agent that tried to send a mail every five minutes.
+**0.45.2** (5 December 2026) reads Glances 5 again, tells you what GitHub answers, and lets the container stop cleanly.
 
 ## For everyone
 
-**No more false « down » for a container that listens nowhere**
-- Some containers run on the host network and carry a port in their configuration (`PORT`, `BIND`) without listening on it. The agent of BanviewR is one: it only connects out to its central, but keeps the `PORT` its image sets for the normal mode. MyServices took that port as a service, found it closed, and showed the container « down ».
-- Now such a port becomes a service only when the machine's agent sees it open. The container itself is still followed (running, stopped, unhealthy). Without a fresh agent report, nothing changes.
+**Glances 5 read again**
+- Glances 5.0, released today, moved its API to `/api/5` and dropped the `/status` route: the connector showed « HTTP 404 ». It now reads Glances 5, and still reads Glances 4 and 3 as before. Nothing to set: the connector finds the version by itself.
 
-**Linux agent 14: no more security mail at every run**
-- Without the optional `smartctl` sudo rule, the agent still asked for the SMART health of the disks. sudo refused, and tried to mail a security alert each time (« exim: could not open panic log » in the agent's journal, or a real mail when the mail system could write).
-- The agent now reads its sudo rules first (`sudo -n -l`, which runs nothing and mails nothing) and asks for SMART only when the rule is there. Agents with auto update on take version 14 by themselves.
+**What GitHub answers, on the page**
+- Services › Installed by hand now has a line above the list: whether the GitHub token (`MYSERVICES_GITHUB_TOKEN`) is read, and how many requests are left this hour. It turns orange when GitHub refuses the token, when the quota is reached, or when GitHub is out of reach. No command is needed any more to check a token; the MCP gives the same state.
+
+**A clean stop**
+- `docker stop` ended in `Exited (1)`, with « tini: Unexpected error when forwarding signal » in the log: the app was cut instead of closing, and another MyServices watching this machine took it for a crash. The container now stops with code 0. Nothing to change in the compose.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.45.1` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
-- **Agents**: Linux v14 (auto update), Windows unchanged (v11).
-- **Open ports**: read from the `ss -tlnpH` of the Linux agent report, every port, its program known or not (an agent without sudo sees them all).
+- **Image**: `ghcr.io/erreur32/myservices:0.45.2` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Agents**: unchanged (Linux v14, Windows v11).
+- **Entrypoint**: switches to 10001 first, then `exec tini -s --` the app (tini kept as PID 1, subreaper too); it no longer needs `CAP_KILL`.
+- **GitHub state**: `github-status.json` in the state folder, written at each pass that asks GitHub; in `GET /api/v1/tools` and the MCP `list_installed_tools` as `github`.
+- **Code quality**: 56 old SonarCloud remarks fixed, among them 22 regular expressions rewritten without super-linear backtracking.
 - **Updating**: `docker compose pull`, then `docker compose up -d`. See [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).
