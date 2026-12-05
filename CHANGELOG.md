@@ -11,6 +11,13 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Added
+- **Traefik connector**: HTTP routers and services in error or warning, with Traefik's own reason, from its API (`/api`, read only; basic authentication optional). Found by its image.
+- **Caddy connector**: reverse proxy upstreams down and a refused configuration reload, from Caddy's Prometheus metrics (never its admin API, which writes).
+- **Apache connector (mod_status)**: uptime, requests per second and busy workers, with a problem when no worker is free (`/server-status?auto`). Apache's sites stay read over SSH or by the agent.
+- **ntfy connector**: the server's health (`/v1/health`) and its message count; an access token only when the server refuses visitors.
+- **VMware ESXi without vCenter, by its API**: a host whose SSH is off (the default) is read with a local read-only account (vSphere Web Services, `/sdk`): host, VMs (IP, OS, CPU, memory) and datastores, in one session closed at the end. Same rows as the SSH reading; a host read by the API is not read again by SSH.
+
 ## v0.44.0 (2026-12-05)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
