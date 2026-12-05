@@ -130,8 +130,9 @@ class Esxi(unittest.TestCase):
 
     def test_wrong_password_is_said(self):
         Fake.password = "autre"
+        c = self.conn()
         with self.assertRaisesRegex(ConnectorError, "compte refusé"):
-            self.conn().collect()
+            c.collect()
         self.assertNotIn("Logout", [s[0] for s in Fake.seen])
 
     def test_a_vcenter_goes_to_its_own_connector(self):
@@ -150,8 +151,9 @@ class Esxi(unittest.TestCase):
         self.assertEqual(Fake.seen[0][0], "RetrieveServiceContent")
 
     def test_not_an_address(self):
+        c = self.conn(url="esxi.lan")
         with self.assertRaises(ConnectorError):
-            self.conn(url="esxi.lan").collect()
+            c.collect()
 
     def test_faults_said_plainly(self):
         from connectors.esxi import refused
