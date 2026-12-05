@@ -123,7 +123,6 @@ export const NAV: NavGroup[] = [
       sub("connectors-available", "settings/connectors/available", "settings", Plus, tx("Disponibles")),
       sub("connectors-detected", "settings/connectors/detected", "settings", Radar, tx("Détectés à relier")),
       sub("connectors-read", "settings/connectors/read", "settings", Server, tx("Déjà lus par SSH ou agent")),
-      sub("connectors-mqtt", "settings/connectors/mqtt", "settings", Radio, tx("Sortie MQTT")),   // MyServices' state sent to Home Assistant
     ] },
     { id: "discovery", hash: "settings/discovery", tab: "settings", icon: ScanSearch, label: tx("Découverte") },   // its mode, what to do, the other suggestions
     { id: "tasks", hash: "settings/tasks", tab: "settings", icon: Timer, label: tx("Tâches et horaires") },
@@ -138,7 +137,10 @@ export const NAV: NavGroup[] = [
     ] },
     { id: "access", hash: "settings/accounts", tab: "settings", icon: Users, label: tx("Comptes et accès"), subs: [
       sub("accounts", "settings/accounts", "settings", Users, tx("Comptes et sessions")),
-      sub("api", "settings/api", "settings", Webhook, tx("Jetons API et MCP")),
+    ] },
+    { id: "integrations", hash: "settings/api", tab: "settings", icon: Workflow, label: tx("Intégrations"), subs: [   // what other tools read or receive from MyServices
+      sub("api", "settings/api", "settings", Webhook, tx("API et MCP")),
+      sub("mqtt", "settings/mqtt", "settings", Radio, tx("Home Assistant (MQTT)")),
     ] },
     { id: "app", hash: "settings/updates", tab: "settings", icon: SlidersHorizontal, label: tx("Application"), subs: [
       sub("updates", "settings/updates", "settings", RefreshCw, tx("Mises à jour")),
