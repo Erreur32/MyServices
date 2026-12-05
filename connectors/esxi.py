@@ -31,13 +31,17 @@ ENVELOPE = ('<?xml version="1.0" encoding="UTF-8"?><soapenv:Envelope xmlns:soape
             'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="urn:vim25"><soapenv:Body>{}</soapenv:Body></soapenv:Envelope>')
 SESSION_MANAGER = '<_this type="SessionManager">{}</_this>'
 
-HOST_PROPS = ("name", "runtime.connectionState", "summary.quickStats.overallCpuUsage", "summary.quickStats.overallMemoryUsage", "summary.quickStats.uptime",
+CPU_USED = "summary.quickStats.overallCpuUsage"
+POWER = "runtime.powerState"
+DS_NAME = "summary.name"
+DS_TYPE = "summary.type"
+HOST_PROPS = ("name", "runtime.connectionState", CPU_USED, "summary.quickStats.overallMemoryUsage", "summary.quickStats.uptime",
               "summary.hardware.cpuMhz", "summary.hardware.numCpuCores", "summary.hardware.numCpuThreads", "summary.hardware.memorySize",
               "summary.hardware.vendor", "summary.hardware.model")
-VM_PROPS = ("name", "runtime.powerState", "config.template", "summary.config.numCpu", "summary.config.memorySizeMB", "summary.quickStats.overallCpuUsage",
+VM_PROPS = ("name", POWER, "config.template", "summary.config.numCpu", "summary.config.memorySizeMB", CPU_USED,
             "summary.quickStats.guestMemoryUsage", "summary.quickStats.uptimeSeconds", "summary.storage.committed", "summary.storage.uncommitted",
             "guest.ipAddress", "guest.hostName", "guest.guestFullName", "guest.toolsStatus")
-DS_PROPS = ("summary.name", "summary.type", "summary.capacity", "summary.freeSpace", "summary.accessible")
+DS_PROPS = (DS_NAME, DS_TYPE, "summary.capacity", "summary.freeSpace", "summary.accessible")
 SHARED_TYPES = ("NFS", "NFS41", "vsan", "VVOL")
 
 
@@ -91,26 +95,29 @@ def objects(root) -> tuple[list[tuple[str, str, dict]], str | None]:
         return [], None
     out = []
     for o in ret:
-        if _local(o.tag) != "objects":
-            continue
-        obj = _child(o, "obj")
-        props = {}
-        for p in o:
-            if _local(p.tag) == "propSet":
-                val = _child(p, "val")
-                props[_text(p, "name") or ""] = val.text if val is not None else None
+        obj = _child(o, "obj") if _local(o.tag) == "objects" else None
         if obj is not None:
-            out.append((obj.get("type") or "", obj.text or "", props))
+            out.append((obj.get("type") or "", obj.text or "", _props(o)))
     return out, _text(ret, "token")
+
+
+def _props(o) -> dict:
+    """{property path: text} of one object of the answer (an unset value is None)."""
+    props = {}
+    for p in o:
+        if _local(p.tag) == "propSet":
+            val = _child(p, "val")
+            props[_text(p, "name") or ""] = val.text if val is not None else None
+    return props
 
 
 def to_rows(found: list[tuple[str, str, dict]]) -> dict:
     """Host, VMs and datastores in the shape of the virtualization rows (as esxi_ssh.parse)."""
     node = _node(next((p for t, _, p in found if t == "HostSystem"), {}))
     name, mhz = node["name"], node.pop("mhz")
-    guests = [_guest(vid, p, name, mhz) for t, vid, p in found if t == "VirtualMachine" and p.get("runtime.powerState")]
+    guests = [_guest(vid, p, name, mhz) for t, vid, p in found if t == "VirtualMachine" and p.get(POWER)]
     guests.sort(key=lambda g: (not isinstance(g["vmid"], int), str(g["vmid"]).zfill(8)))
-    storage = [_datastore(p, name) for t, _, p in found if t == "Datastore" and p.get("summary.name")]
+    storage = [_datastore(p, name) for t, _, p in found if t == "Datastore" and p.get(DS_NAME)]
     live = [g for g in guests if not g["template"]]
     return {"nodes": [node], "guests": guests, "storage": storage, "backups": None,
             "totals": {"vm": len(live), "lxc": 0, "running": sum(1 for g in live if g["status"] == "running"),
@@ -124,7 +131,7 @@ def _node(host: dict) -> dict:
     used = used_mb * 2**20 if used_mb is not None else None
     model = " ".join(x for x in (host.get("summary.hardware.vendor"), host.get("summary.hardware.model")) if x)
     return {"name": host.get("name") or "esxi", "online": host.get("runtime.connectionState", "connected") == "connected",
-            "cpu_pct": _pct(_int(host.get("summary.quickStats.overallCpuUsage")), mhz * cores), "mem_pct": _pct(used, mem),
+            "cpu_pct": _pct(_int(host.get(CPU_USED)), mhz * cores), "mem_pct": _pct(used, mem),
             "uptime": _int(host.get("summary.quickStats.uptime")), "cpus": _int(host.get("summary.hardware.numCpuThreads")) or cores or None,
             "mem": used, "maxmem": mem, "model": model or None, "mhz": mhz}
 
@@ -132,17 +139,17 @@ def _node(host: dict) -> dict:
 def _datastore(p: dict, node: str) -> dict:
     cap, free = _int(p.get("summary.capacity")), _int(p.get("summary.freeSpace"))
     used = cap - free if cap is not None and free is not None else None
-    return {"name": p["summary.name"], "node": node, "type": p.get("summary.type"), "shared": p.get("summary.type") in SHARED_TYPES,
+    return {"name": p[DS_NAME], "node": node, "type": p.get(DS_TYPE), "shared": p.get(DS_TYPE) in SHARED_TYPES,
             "status": "unavailable" if p.get("summary.accessible") == "false" else "available", "used": used, "total": cap, "used_pct": _pct(used, cap)}
 
 
 def _guest(vid: str, p: dict, node: str, mhz: int) -> dict:
-    on = p.get("runtime.powerState") == "poweredOn"
+    on = p.get(POWER) == "poweredOn"
     mem_mb, cpus, guest_mb = _int(p.get("summary.config.memorySizeMB")), _int(p.get("summary.config.numCpu")), _int(p.get("summary.quickStats.guestMemoryUsage"))
     disk = (_int(p.get("summary.storage.committed")) or 0) + (_int(p.get("summary.storage.uncommitted")) or 0)
     return {"vmid": int(vid) if vid.isdigit() else vid, "name": p.get("name"), "type": "vm", "node": node, "status": "running" if on else "stopped",
             "template": p.get("config.template") == "true",
-            "cpu_pct": _pct(_int(p.get("summary.quickStats.overallCpuUsage")), (cpus or 0) * mhz) if on else None,
+            "cpu_pct": _pct(_int(p.get(CPU_USED)), (cpus or 0) * mhz) if on else None,
             "mem_pct": _pct(guest_mb, mem_mb) if on else None, "uptime": _int(p.get("summary.quickStats.uptimeSeconds")) if on else None,
             "cpus": cpus, "mem": (guest_mb or 0) * 2**20 if on else None, "maxmem": mem_mb * 2**20 if mem_mb else None, "maxdisk": disk or None,
             "tags": [], "os": p.get("guest.guestFullName"), "ip": p.get("guest.ipAddress"), "hostname": p.get("guest.hostName"), "tools": p.get("guest.toolsStatus")}
