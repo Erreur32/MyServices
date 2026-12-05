@@ -143,7 +143,7 @@ export function ServiceEdit({ r, logo, onClose, onCancel = onClose, onDirty }: R
             <Check on={f.direct_ok} set={(v) => set("direct_ok", v)} label={tx("Accès direct voulu")} hint={tx("Interface ouverte hors NPM volontairement : pas comptée comme un accès à protéger")} icon={<Plug size={14} aria-hidden />} />
             <Item label={tx("Alertes")} tail={reset("alerts", "all")}>
               <IconChoice label={tx("Alertes")} value={f.alerts} options={ALERTS} onPick={(v) => set("alerts", v)} />
-              <Src>{tx("les notifications envoyées pour ce service (Réglages › Alertes)")}</Src>
+              <Src>{tx("les notifications envoyées pour ce service (Notifications)")}</Src>
             </Item>
           </Fields>
         </BlockFrame>
