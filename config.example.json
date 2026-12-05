@@ -23,7 +23,7 @@
   "ssh_cache_ttl": 1800,
   "cache_slack": 300,
   "probe_timeout": 4,
-  "dns_qps": 8,
+  "dns_qps": 4,
   "stale_min": 75,
   "confirm_runs": 2,
   "retention_days": 90,
