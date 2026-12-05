@@ -262,7 +262,7 @@ _glances_plugins: dict[str, tuple[float, set | None]] = {}   # url -> (when to a
 
 class Glances(StatusConnector):
     """Glances: processor, memory, load, fullest disk and active alerts of one machine. No account by default (optional web password).
-    Routes (GET): /api/4/status, quicklook, load, fs, system, uptime, alert (/api/3 for Glances 3)."""
+    Routes (GET): /api/4/status, quicklook, load, fs, system, uptime, alert (/api/5 and /version for Glances 5, /api/3 for Glances 3)."""
     type = "glances"
     label = "Glances"
     images = ("nicolargo/glances",)
@@ -289,17 +289,21 @@ class Glances(StatusConnector):
         _glances_plugins[self.conf["url"]] = (time.time() + GLANCES_OFF_RETRY, names)
         return names
 
+    def _api(self, h) -> tuple[str, dict | None]:
+        """(API prefix, version answer): Glances 4 (/api/4/status), Glances 5 (/api/5/version, no /status any more), else Glances 3."""
+        for api, route in (("/api/4", "status"), ("/api/5", "version")):
+            try:
+                return api, self.get(f"{api}/{route}", h)
+            except ConnectorError as e:
+                if not str(e).startswith(HTTP_404):
+                    raise
+        return "/api/3", None   # Glances 3: no /status route
+
     def collect(self) -> dict:
         h = None
         if self.conf.get("password"):
             h = {"Authorization": "Basic " + base64.b64encode(f"{self.conf.get('username') or 'glances'}:{self.conf['password']}".encode()).decode()}
-        api = "/api/4"
-        try:
-            st = self.get(f"{api}/status", h)
-        except ConnectorError as e:
-            if not str(e).startswith(HTTP_404):
-                raise
-            api, st = "/api/3", None   # Glances 3: no /status route
+        api, st = self._api(h)
         ql = self.get(f"{api}/quicklook", h)
         if not isinstance(ql, dict) or "cpu" not in ql:
             raise ConnectorError("réponse inattendue : l'adresse ne mène pas à Glances")
@@ -331,7 +335,8 @@ class Glances(StatusConnector):
         if isinstance(system, dict) and system.get("hr_name"):
             facts.insert(0, fact("Système", system["hr_name"]))
         problems = [f"disque {f.get('mnt_point', '?')} plein à {num(f.get('percent'), 0):.0f} %" for f in fs if num(f.get("percent"), 0) >= 90]
-        for a in opt("alert") or []:   # version 4 gives objects, version 3 a list (begin, end, state, type…)
+        alerts = opt("alert")
+        for a in (alerts.get("data") if isinstance(alerts, dict) else alerts) or []:   # version 4 and 5 give objects, version 3 a list (begin, end, state, type…)
             a = a if isinstance(a, dict) else dict(zip(("begin", "end", "state", "type"), a)) if isinstance(a, list) else {}
             if a.get("end") in (-1, None) and str(a.get("state", "")).upper() in ("WARNING", "CRITICAL"):
                 problems.append(f"alerte Glances {a.get('type', '?')} : {str(a['state']).lower()}")
