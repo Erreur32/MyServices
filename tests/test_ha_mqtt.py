@@ -101,8 +101,10 @@ SRC = {
     "services": {"up": 120, "total": 123}, "backups": {"ok": 20, "warn": 1, "crit": 1, "sets": 22},
     "updates": {"summary": {"total": 7}, "myservices": {"version": "0.40.0", "latest": "v0.41.0", "url": "u"}, "agents": [{"machine": "pc"}]},
     "health": {"hosts": [
-        {"id": "jarvis", "name": "Jarvis · 10.0.0.10", "reachable": True, "level": "ok", "res": {"available": True, "cpu_pct": 3.6, "mem_pct": 12.0},
-         "disks": [{"used_pct": 79}, {"used_pct": 40}], "docker": {"accessible": True, "total": 14, "stopped": 5}, "apt": {"upgradable": 4},
+        {"id": "jarvis", "name": "Jarvis · 10.0.0.10", "reachable": True, "sources": ["ssh"], "level": "ok", "res": {"available": True, "cpu_pct": 3.6, "mem_pct": 12.0},
+         "disks": [{"used_pct": 79}, {"used_pct": 40}], "apt": {"upgradable": 4},
+         "docker": {"accessible": True, "total": 14, "stopped": 5, "unhealthy": 1, "restarting": 0, "stopped_list": [{"name": "koboldcpp"}]},
+         "systemd": {"failed": [{"unit": "backup.service"}]}, "ssh_auth": {"available": True, "failed_24h": 12},
          "temp": {"available": True, "celsius": 61.2}},
         {"id": "pc", "name": "PC · 10.0.0.50", "reachable": False, "level": "down", "apt": {"available": False}}]},
     "tools": [{"host_id": "jarvis", "key": "croc", "label": "croc", "version": "10.2.1", "latest": "10.2.2", "latest_url": "r"},
@@ -110,6 +112,7 @@ SRC = {
               {"host_id": "jarvis", "key": "patchmon-agent", "label": "PatchMon agent", "version": "2.0.2", "latest": "2.1.8", "agent_of": "PatchMon"},
               {"host_id": "jarvis", "key": "gone", "label": "gone", "version": None}],
     "agents": [{"ip": "10.0.0.50", "version": "5", "latest_version": "7"}, {"ip": "10.0.0.10", "version": "1", "revoked": 1}],
+    "machines": [{"ip": "10.0.0.10", "services": 20, "down": 2}, {"ip": "10.0.0.50", "services": None}],
 }
 
 
@@ -135,9 +138,23 @@ class BuildTest(unittest.TestCase):
         self.assertEqual((c["device"]["name"], c["device"]["via_device"], c["device_class"]), ("Jarvis", "myservices", "connectivity"))
         st = json.loads(self.out.states["myservices/machine/jarvis/state"])
         self.assertEqual((st["cpu"], st["mem"], st["disk"], st["containers"], st["packages"], st["temp"], st["online"]), (3.6, 12.0, 79, 9, 4, 61.2, "ON"))
+        self.assertEqual((st["containers_unhealthy"], st["containers_stopped"], st["containers_restarting"], st["containers_stopped_names"]), (1, 5, 0, ["koboldcpp"]))
+        self.assertEqual((st["systemd_failed"], st["systemd_units"], st["ssh_failed"], st["services_running"], st["services_down"]), (1, ["backup.service"], 12, 18, 2))
+        units = self.conf("sensor", "myservices_jarvis", "systemd_failed")
+        self.assertEqual(units["json_attributes_topic"], "myservices/machine/jarvis/state")
+        self.assertIn("value_json.systemd_units", units["json_attributes_template"])
+        self.assertNotIn("json_attributes_topic", self.conf("sensor", "myservices_jarvis", "ssh_failed"))
         pc = json.loads(self.out.states["myservices/machine/pc/state"])
         self.assertEqual(pc, {"online": "OFF", "level": "down", "reboot": "OFF"})   # nothing read: left out, never 0
         self.assertNotIn("homeassistant/sensor/myservices_pc/cpu/config", self.out.configs)
+
+    def test_system_services_only_when_read(self):
+        host = {"id": "nas", "name": "NAS · 10.0.0.9", "reachable": True, "sources": ["beszel"], "systemd": {"failed": []}}
+        out = ha_mqtt.build({"health": {"hosts": [host]}})
+        self.assertNotIn("systemd_failed", json.loads(out.states["myservices/machine/nas/state"]))
+        host["systemd"]["failed"] = [{"unit": "smbd.service"}]
+        out = ha_mqtt.build({"health": {"hosts": [host]}})
+        self.assertEqual(json.loads(out.states["myservices/machine/nas/state"])["systemd_failed"], 1)
 
     def test_updates_never_installable(self):
         for topic, conf in self.out.configs.items():
