@@ -1,4 +1,4 @@
-// Réglages → Système → E-mail : the SMTP server that sends the « Forgot your password? » links, and a test sent to one's own address
+// Application › E-mail: the SMTP server that sends the « Forgot your password? » links, and a test sent to one's own address
 import { Mail, Send, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { read, send } from "../api";
