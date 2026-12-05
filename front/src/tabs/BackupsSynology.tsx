@@ -88,10 +88,10 @@ export function BackupsSynology({ state, reload }: Readonly<{ state: SynologySta
                       {t.followed && <Badge tone="ok">{tx("déjà suivie")}</Badge>}
                       {c?.on && (
                         <div className="flex flex-wrap items-center gap-2">
-                          <input className={`${input} w-56 py-1 text-xs`} value={c.label} maxLength={80} aria-label={tx("Nom")}
+                          <input className={`${input} !w-56 py-1 text-xs`} value={c.label} maxLength={80} aria-label={tx("Nom")}
                             onChange={(e) => setPick({ ...pick, [t.key]: { ...c, label: e.target.value } })} />
                           <label className="flex items-center gap-1 text-xs text-dim">{tx("alerte après")}
-                            <input className={`${input} w-16 py-1 text-xs`} type="number" min={0.1} max={365} step="any" value={c.age} aria-label={tx("Âge maximum en jours")}
+                            <input className={`${input} !w-16 py-1 text-xs`} type="number" min={0.1} max={365} step="any" value={c.age} aria-label={tx("Âge maximum en jours")}
                               onChange={(e) => setPick({ ...pick, [t.key]: { ...c, age: e.target.value } })} />{tx("j")}
                           </label>
                         </div>
