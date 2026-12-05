@@ -39,6 +39,8 @@ from connectors.backup_apis import HomeAssistant, PbsBackups, SynologyBackups, V
 from connectors.base import ConnectorError, Context
 from connectors.remote_folder import RemoteFolder, check_path
 
+UNKNOWN_SET = "jeu inconnu"
+
 AGE_MIN, AGE_MAX = 0.1, 365.0
 AGE_DEFAULT = 2.0
 LABEL_MAX = 80
@@ -376,7 +378,7 @@ def update_set(set_id: str, label: str | None = None, max_age_days: float | None
     meta = _read()
     s = next((x for x in meta.get("sets", []) if x["id"] == set_id), None)
     if s is None:
-        raise BackupError("jeu inconnu")
+        raise BackupError(UNKNOWN_SET)
     _set_text(s, label, schedule)
     if max_age_days is not None:
         if not AGE_MIN <= float(max_age_days) <= AGE_MAX:
@@ -463,7 +465,7 @@ def update_location(set_id: str, index: int, ip: str | None = None, path: str | 
     meta = _read()
     s = next((x for x in meta.get("sets", []) if x["id"] == set_id), None)
     if s is None:
-        raise BackupError("jeu inconnu")
+        raise BackupError(UNKNOWN_SET)
     if not 0 <= index < len(s.get("locations", [])):
         raise BackupError("emplacement inconnu")
     loc = s["locations"][index]
@@ -483,7 +485,7 @@ def add_copy(set_id: str, ip: str, path: str, network: bool = False) -> dict:
     meta = _read()
     s = next((x for x in meta.get("sets", []) if x["id"] == set_id), None)
     if s is None:
-        raise BackupError("jeu inconnu")
+        raise BackupError(UNKNOWN_SET)
     if not (s.get("locations") or [{}])[0].get("path"):
         raise BackupError("copie déclarable seulement pour un dossier (Veeam, PBS, Synology et Home Assistant ont déjà leur copie)")
     hosts = {h["id"]: h for h in meta.setdefault("hosts", [])}
@@ -508,7 +510,7 @@ def remove_copy(set_id: str, index: int) -> None:
     meta = _read()
     s = next((x for x in meta.get("sets", []) if x["id"] == set_id), None)
     if s is None:
-        raise BackupError("jeu inconnu")
+        raise BackupError(UNKNOWN_SET)
     if not 1 <= index < len(s.get("locations", [])):
         raise BackupError("copie inconnue")
     del s["locations"][index]
@@ -595,7 +597,7 @@ def unfollow(set_id: str) -> None:
     meta = _read()
     keep = [s for s in meta.get("sets", []) if s["id"] != set_id]
     if len(keep) == len(meta.get("sets", [])):
-        raise BackupError("jeu inconnu")
+        raise BackupError(UNKNOWN_SET)
     meta["sets"] = keep
     _write(meta)
 
@@ -1207,7 +1209,7 @@ def remote_follow(conf: dict, path: str, label: str = "", max_age_days: float = 
     if copy_of:
         s = next((x for x in meta["sets"] if x["id"] == copy_of), None)
         if s is None:
-            raise BackupError("jeu inconnu")
+            raise BackupError(UNKNOWN_SET)
         src = (s.get("locations") or [{}])[0]
         if not src.get("path"):
             raise BackupError("copie déclarable seulement pour un dossier (Veeam, PBS, Synology et Home Assistant ont déjà leur copie)")
