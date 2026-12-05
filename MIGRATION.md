@@ -5,6 +5,12 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.44.0 → 0.45.0
+
+**Nothing to do.** No volume, agent or database change. Two things to know:
+- The DNS check now asks each DNS server 4 times per second instead of 8 (`dns_qps`), so that it stays well under AdGuard Home's limit of 20 per second for a whole /24. If your `config.json` already holds `"dns_qps": 8` (copied from an older `config.example.json`), that value stays: set it to 4, or remove the line, to get the new default.
+- Five new connectors (Traefik, Caddy, Apache mod_status, ntfy, VMware ESXi without vCenter) appear in Collection › Connectors › Available; nothing is set up by itself. An ESXi host read by the new connector is no longer read over SSH.
+
 ## 0.43.0 → 0.44.0
 
 **Nothing to do.** No setting, volume, agent or database change, no new key. Behaviour that changes by itself, at the next collection: more services get an application (Actual Budget, ComfyUI, Tailscale, Exim, AdGuard Home outside Docker…), so a few cards change name, category or icon on the Services page; a container without a known application shows the title its image declares, or its name without Docker Compose's « -1 ». An application you set by hand on a service stays as it is.
