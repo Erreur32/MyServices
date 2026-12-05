@@ -90,7 +90,7 @@ function UpdatePill({ update }: Readonly<{ update?: UpdateNews | null }>) {
   const tag = update.tag, fresh = announcedTag() !== tag;
   return (
     <span className="hidden items-center overflow-hidden rounded-full border border-link/50 bg-link/10 text-xs motion-safe:animate-[ms-pop_.45s_ease-out] sm:inline-flex">
-      <a href="#settings/updates" className="inline-flex items-center gap-1.5 py-1 pl-2.5 pr-1.5 font-semibold text-link no-underline hover:bg-link/15" title={tx("Nouvelle version publiée : voir Réglages → Mises à jour")}>
+      <a href="#settings/updates" className="inline-flex items-center gap-1.5 py-1 pl-2.5 pr-1.5 font-semibold text-link no-underline hover:bg-link/15" title={tx("Nouvelle version publiée : voir Application › Mises à jour")}>
         <span className="relative grid place-items-center">
           {fresh && <span className="absolute h-3.5 w-3.5 rounded-full bg-link/50 motion-safe:animate-ping" aria-hidden />}
           <ArrowUpCircle size={14} aria-hidden />
