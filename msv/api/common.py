@@ -396,6 +396,9 @@ def find(rel: str) -> Path | None:
     return None
 
 
+HEALTH_STATS = "health/stats.json"   # the health report the tasks produce
+
+
 def network_updates(only: list[str] | None = None, include_hidden: bool = False) -> dict:
     """Updates of the whole network (msv.core.updates) from what the tasks produced: one source for GET /api/v1/updates and the MCP tool."""
     import sqlite3
@@ -409,7 +412,7 @@ def network_updates(only: list[str] | None = None, include_hidden: bool = False)
         agent_rows = None
     rel = about.cached(state_dir, version)
     mine = {"version": version, "latest": rel.get("tag"), "update_available": rel.get("available"), "url": rel.get("url")}
-    return updates.build(read_produced(core.DATA_FILE) or {}, read_produced("health/stats.json") or {},
+    return updates.build(read_produced(core.DATA_FILE) or {}, read_produced(HEALTH_STATS) or {},
                          installed.read_prefs(installed.prefs_file(state_dir)), agent_rows, mine, only, include_hidden)
 
 
@@ -417,7 +420,7 @@ def installed_tools(machine: str | None = None, state: str | None = None, query:
     """Programs installed by hand on every machine (msv.core.updates.tool_rows), filtered: one source for GET /api/v1/tools and the MCP tool."""
     from msv.collect import installed
     from msv.core import updates
-    health = read_produced("health/stats.json") or {}
+    health = read_produced(HEALTH_STATS) or {}
     hosts = health.get("hosts") or []
     rows = updates.tool_rows(hosts, installed.read_prefs(installed.prefs_file(Path(core.CFG["state_dir"]))), include_hidden)
     m, q = (machine or "").casefold(), (query or "").casefold()
@@ -432,7 +435,7 @@ def installed_tools(machine: str | None = None, state: str | None = None, query:
 def mqtt_sources() -> dict:
     """What the MQTT export publishes (msv.export.ha_mqtt.build), from what the tasks produced: one place for the passes and the page."""
     from msv.collect import tile_history
-    data, health = read_produced(core.DATA_FILE) or {}, read_produced("health/stats.json") or {}
+    data, health = read_produced(core.DATA_FILE) or {}, read_produced(HEALTH_STATS) or {}
     up = tile_history.services_points(data).get(tile_history.SERVICES_UP)
     tools = installed_tools(include_hidden=False)["tools"]
     try:
