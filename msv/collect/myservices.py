@@ -250,7 +250,7 @@ def _docker_read(conn):
         got = {"containers": None, "internal": {}}
         print(f"⚠ docker {conn.conf.get('label')} : erreur interne ({type(e).__name__}: {e})", file=sys.stderr)
     n = got["containers"]
-    msg = "pas de Docker sur cette machine" if got.get("absent") else f"{len(n)} conteneurs" if n is not None else "docker inaccessible (SSH ou groupe docker)"
+    msg = "pas de Docker sur cette machine" if got.get("absent") else plural(len(n), "conteneur") if n is not None else "docker inaccessible (SSH ou groupe docker)"
     CONNECTOR_STATUS.append(cbase.Status(conn.type, conn.conf.get("label") or conn.name, n is not None, msg, extra={"ip": conn.conf.get("ip")},
                                          duration_s=round(time.time() - t0, 2)))
     return got
