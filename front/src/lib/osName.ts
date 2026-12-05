@@ -17,15 +17,18 @@ function dropLinuxEdition(s: string): string {
   return s;
 }
 
+/** « Windows Server 2022 Standard … » -> « Windows Server 2022 »: everything from the edition on */
+function windowsServer(s: string): string {
+  const ed = /\s(?:standard|datacenter|essentials)\b/i.exec(s);
+  return (ed ? s.slice(0, ed.index) : s).trim();
+}
+
 export function shortOs(name?: string | null): string {
   let s = (name || "").trim().replace(/\s+/g, " ");
   if (!s) return "";
   if (/windows/i.test(s)) {
     s = s.replace(/^microsoft\s+/i, "").replace(new RegExp(word("édition|edition").source, "giu"), "").replace(/\s+/g, " ").trim();
-    if (/windows server/i.test(s)) {
-      const ed = /\s(?:standard|datacenter|essentials)\b/i.exec(s);
-      return (ed ? s.slice(0, ed.index) : s).trim();
-    }
+    if (/windows server/i.test(s)) return windowsServer(s);
     const rel = /\b(\d{2}H[12]|20H2|2004)\s*$/i.exec(s)?.[1];   // version de fonctionnalités (23H2) : seul morceau utile après l'édition
     for (const [rx, abbr] of EDITIONS) {
       const m = rx.exec(s);
