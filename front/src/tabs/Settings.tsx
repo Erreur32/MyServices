@@ -9,6 +9,7 @@ import { Badge, Card, Count, Dim } from "../components/ui";
 import { Field, NoteLine } from "../components/form";
 import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
 import { NotificationsHub } from "./NotificationsHub";
+import { MqttSettings } from "../components/MqttSettings";
 import { Connectors, connectorsPart } from "./Connectors";
 import { MachinesSection } from "./MachinesSection";
 import { discoveryMoved, NetworkSettings } from "./NetworkSettings";
@@ -43,7 +44,7 @@ function SectionPanel({ section, snap }: Readonly<{ section: string; snap: Snaps
   switch (section) {
     case "accounts": return <Accounts me={snap.me.username} />;
     case "alerts": return <NotificationsHub />;
-    case "connectors": return <Connectors snap={snap} part={connectorsPart(location.hash.split("/")[2])} />;
+    case "connectors": return location.hash.split("/")[2] === "mqtt" ? <MqttSettings /> : <Connectors snap={snap} part={connectorsPart(location.hash.split("/")[2])} />;
     case "machines": return <MachinesSection snap={snap} />;
     case "discovery": return <NetworkSettings snap={snap} parts={["mode", "suggestions", "forgotten"]} />;   // Collection › Discovery
     case "updates": return <UpdatesSettings />;
