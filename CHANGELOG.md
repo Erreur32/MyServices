@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.43.0 (2026-12-05)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Changed
 - **Linux agent v13**: it stops reading Nginx Proxy Manager at the first list that fails (NPM down or refused), instead of waiting up to 30 s for each of the others; the NPM page shows that error. Auto update brings it.
 - **Linux agent install number**: `install.sh` writes its number in the agent's `config.json` and the agent sends it back. When a later version's install sets more than auto update can (a script beside the agent, sudo rules, docker group, timer), Machines › Agents shows « Command to run again » on the agents installed before. Agents installed before this version send no number and are never flagged.

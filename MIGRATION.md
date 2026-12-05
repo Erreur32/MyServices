@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.42.0 → 0.43.0
+
+**Nothing to do.** No setting, volume or database change, no new key. The Linux agent moves to v13: with automatic update on, it updates itself at its next report; otherwise click « Update » on its row in Machines › Agents. Nothing to reinstall: agents installed before this version send no install number and are never shown « Command to run again ». Agents installed from now on carry the number, so that a later version can ask for the command again when its install sets more than auto update can.
+
 ## 0.41.0 → 0.42.0
 
 **Nothing to do.** No setting, volume or agent change, no new key. The accounts database gains three columns and one table at the first start (done by itself, nothing lost). Behaviour that changes by itself: nothing until an account turns two-factor sign-in on in **Profile › Two-factor sign-in**; from then on its sign-in asks for a code after the password. API and MCP tokens are not affected. Before turning it on, keep the ten recovery codes somewhere safe: an admin can turn it off for another account (**Accounts and access**, « Turn off 2FA »), never for their own. The key is encrypted with `config/secret.key`: restored without that file, the app codes are refused, but a recovery code still signs in; then turn two-factor sign-in off and on again in Profile.
