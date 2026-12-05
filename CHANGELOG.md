@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Fixed
+- **Glances in a container, « Fullest disk »**: Glances 5 run in a container lists every file mounted into it (the NVIDIA libraries on Tower: 76 rows for 2 disks), so the fullest disk could read « /usr/bin/nvidia-debugdump » and a full disk would have been reported once per file. The rows are now counted once per device, under their host name (« /rootfs/mnt/media » is shown « /mnt/media »), for the fact, the full-disk problems and the machine's disks.
+
 ## v0.45.4 (2026-12-05)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
