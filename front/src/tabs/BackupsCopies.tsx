@@ -12,7 +12,7 @@ export interface CopyRow { index: number; host: string; path: string; offsite: b
 /** One place of a set (0 = the source, then its copies), as the settings page edits it */
 export interface LocRow { index: number; host: string; ip?: string | null; path: string | null; pattern: string; depth: number; via: string; encrypted: boolean; every_days?: number; offsite: boolean; editable: boolean; remote?: boolean }
 type LocChange = Partial<{ ip: string; path: string; pattern: string; depth: number; via: string; encrypted: boolean; every_days: number }>;
-export interface SshMachine { ip: string; name: string }
+export interface SshMachine { ip: string; name: string; mount?: string }   // mount: a storage read through its mount point (a Freebox, a NAS), for a copy only
 export interface CopyGuess { set_id: string; set_label: string; ip: string; name: string; path: string; archive: string; network: boolean; offsite: boolean }
 interface Folder { path: string; readable: boolean }
 export interface FoundFolders { ip: string; ok: boolean; folders: Folder[] }
@@ -57,7 +57,7 @@ export function LocationForm({ setId, loc, machines, busy, onDone, onCancel, set
         {loc.remote ? <span>{loc.host} <Dim>({tx("compte distant")})</Dim></span> : (
           <select className={`${input} py-1 text-xs`} value={v.ip} onChange={put("ip")} aria-label={tx("Machine")}>
             {!known && <option value={loc.ip ?? ""}>{loc.host}</option>}
-            {machines.map((m) => <option key={m.ip} value={m.ip}>{m.name} ({m.ip})</option>)}
+            {machines.map((m) => <option key={m.ip} value={m.ip}>{m.name} ({m.mount ? tx("stockage monté sur {0}", m.mount) : m.ip})</option>)}
           </select>
         )}
       </LocField>
@@ -80,8 +80,8 @@ export function LocationForm({ setId, loc, machines, busy, onDone, onCancel, set
 }
 
 /** Copies of one followed folder: list, edit, remove, and a small form to add one (machine as pills, folder typed or picked from the search) */
-export function SetCopies({ setId, origin, copies, locations = [], machines, found, busy, onDone, setNote }: Readonly<{
-  setId: string; origin: string; copies: CopyRow[]; locations?: LocRow[]; machines: SshMachine[]; found: FoundFolders[] | null; busy: boolean;
+export function SetCopies({ setId, origin, copies, locations = [], machines, storages = [], found, busy, onDone, setNote }: Readonly<{
+  setId: string; origin: string; copies: CopyRow[]; locations?: LocRow[]; machines: SshMachine[]; storages?: SshMachine[]; found: FoundFolders[] | null; busy: boolean;
   onDone: () => void; setNote: (n: Note) => void;
 }>) {
   const [editing, setEditing] = useState<number | null>(null);   // the copy whose form is open
@@ -116,7 +116,7 @@ export function SetCopies({ setId, origin, copies, locations = [], machines, fou
         ))}
         {!adding && <button type="button" className={`${quiet} ml-auto px-2 py-0.5 text-xs`} disabled={busy} onClick={() => setAdding(true)}><Plus size={12} />{tx("Ajouter une copie")}</button>}
       </div>
-      {open && <LocationForm key={open.index} setId={setId} loc={open} machines={machines} busy={busy} onDone={() => { setEditing(null); onDone(); }} onCancel={() => setEditing(null)} setNote={setNote} />}
+      {open && <LocationForm key={open.index} setId={setId} loc={open} machines={[...machines, ...storages]} busy={busy} onDone={() => { setEditing(null); onDone(); }} onCancel={() => setEditing(null)} setNote={setNote} />}
       {adding && (
         <div className="mt-2 flex flex-col gap-2 rounded-lg bg-bg2/60 p-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
