@@ -6,6 +6,7 @@ import { sinceTag } from "./richText";
 import { shortProbe } from "./machineFigures";
 import { MSTATE, mState } from "./machines";
 import { byCount, plural, tx } from "./i18n";
+import { leadWords } from "./textScan";
 
 export type WatchTone = "bad" | "warn" | "info";
 export type WatchKind = "down" | "ssh" | "disk" | "systemd" | "docker" | "kernel" | "smart" | "load" | "ssh_auth" | "mem" | "temp" | "reboot" | "updates" | "services" | "connector" | "access"
@@ -207,6 +208,8 @@ export const worst = (items: WatchItem[]): number => items.reduce((n, i) => Math
 
 /** A journalctl line « oct. 17 21:02:11 host kernel: message » split into its time and its message (the host and « kernel: » add nothing here) */
 export function kernelLine(line: string): { when: string; msg: string } {
-  const m = /^(\S+\s+\d+\s+\d{2}:\d{2}:\d{2})\s+\S+\s+(?:kernel:\s*)?(.*)$/.exec(line.trim());
-  return m ? { when: m[1], msg: m[2] } : { when: "", msg: line.trim() };
+  const t = line.trim(), w = leadWords(t, 4);
+  if (!w || !/^\d+$/.test(w.words[1]) || !/^\d{2}:\d{2}:\d{2}$/.test(w.words[2])) return { when: "", msg: t };
+  const msg = w.rest.startsWith("kernel:") ? w.rest.slice(7).trimStart() : w.rest;
+  return { when: t.slice(0, t.indexOf(w.words[2], w.words[0].length) + w.words[2].length), msg };
 }
