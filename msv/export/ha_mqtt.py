@@ -239,7 +239,9 @@ def _services(row: dict | None) -> dict:
 
 def _machine_state(h: dict, svc: dict | None = None) -> dict:
     """The values of one machine that exist in its health report (a value never read is left out, not sent as 0)."""
+    ip, read_at = str(h.get("name") or "").partition(" · ")[2], h.get("read_at")
     return {"online": onoff(h.get("reachable")), "level": h.get("level") or "na", "reboot": onoff(h.get("reboot_required")),
+            **({"ip": ip} if ip else {}), **({"read_at": read_at} if read_at else {}),
             **_measures(h), **_docker(h.get("docker") or {}), **_system(h), **_services(svc)}
 
 
@@ -276,6 +278,10 @@ def _machine_values(out: Out, node: str, dev: dict, h: dict, svc: dict | None = 
     _binary(out, node, dev, topic, "online", "En ligne", device_class="connectivity")
     _binary(out, node, dev, topic, "reboot", "Redémarrage requis", device_class="problem", entity_category="diagnostic")
     _sensor(out, node, dev, topic, "level", "Santé", icon="mdi:heart-pulse")
+    if "ip" in st:
+        _sensor(out, node, dev, topic, "ip", "Adresse IP", icon="mdi:ip-network", entity_category="diagnostic")
+    if "read_at" in st:
+        _sensor(out, node, dev, topic, "read_at", "Dernière lecture", device_class="timestamp", entity_category="diagnostic")
     for key, name, extra in MEASURES:
         if key in st:
             extra = dict(extra)
