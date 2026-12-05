@@ -245,14 +245,15 @@ def _machine_state(h: dict, svc: dict | None = None) -> dict:
             **_measures(h), **_docker(h.get("docker") or {}), **_system(h), **_services(svc)}
 
 
+DOCKER_ICON = "mdi:docker"
 MEASURES = (("cpu", "Processeur", {"unit_of_measurement": "%", "icon": "mdi:cpu-64-bit"}),
             ("mem", "Mémoire", {"unit_of_measurement": "%", "icon": "mdi:memory"}),
             ("disk", "Disque le plus plein", {"unit_of_measurement": "%", "icon": "mdi:harddisk"}),
             ("temp", "Température", {"unit_of_measurement": "°C", "device_class": "temperature"}),
-            ("containers", "Conteneurs en marche", {"icon": "mdi:docker"}),
+            ("containers", "Conteneurs en marche", {"icon": DOCKER_ICON}),
             ("packages", "Paquets à mettre à jour", {"icon": "mdi:package-up"}),
-            ("containers_unhealthy", "Conteneurs malades", {"icon": "mdi:docker"}),
-            ("containers_stopped", "Conteneurs arrêtés", {"icon": "mdi:docker", "attrs": "containers_stopped_names"}),
+            ("containers_unhealthy", "Conteneurs malades", {"icon": DOCKER_ICON}),
+            ("containers_stopped", "Conteneurs arrêtés", {"icon": DOCKER_ICON, "attrs": "containers_stopped_names"}),
             ("containers_restarting", "Conteneurs qui redémarrent", {"icon": "mdi:restart-alert"}),
             ("systemd_failed", "Services système en échec", {"icon": "mdi:alert-octagon", "attrs": "systemd_units"}),
             ("ssh_failed", "Échecs de connexion SSH (24 h)", {"icon": "mdi:shield-alert"}),
