@@ -1,5 +1,5 @@
-// Réglages → Sauvegardes → Proxmox Backup : le compte (jeton DatastoreAudit) est celui du connecteur Proxmox Backup Server
-// (Réglages → Connecteurs), rien n'est ressaisi ici. « Chercher » liste les groupes (une VM, un conteneur ou un hôte par magasin)
+// Sauvegardes → Proxmox Backup : le compte (jeton DatastoreAudit) est celui du connecteur Proxmox Backup Server
+// (Collecte › Connecteurs), rien n'est ressaisi ici. « Chercher » liste les groupes (une VM, un conteneur ou un hôte par magasin)
 // sans rien enregistrer ; on coche ceux à suivre, comme les jobs Veeam.
 import { Loader2, Search, DatabaseBackup } from "lucide-react";
 import { useState } from "react";
@@ -50,7 +50,7 @@ export function BackupsPbs({ state, reload }: Readonly<{ state: PbsState; reload
         {state.followed > 0 && <Badge tone="ok">{plural(state.followed, "groupe suivi", "groupes suivis")}</Badge>}</h2>
       {state.connectors.length === 0 ? (
         <InfoNote>
-          {tx("Aucun connecteur Proxmox Backup Server : ajoutez-le d'abord dans")} <a className="text-link hover:underline" href="#settings/connectors">{tx("Réglages → Connecteurs")}</a>
+          {tx("Aucun connecteur Proxmox Backup Server : ajoutez-le d'abord dans")} <a className="text-link hover:underline" href="#settings/connectors">{tx("Collecte › Connecteurs")}</a>
           {tx(" (jeton en lecture seule, rôle DatastoreAudit). Ses sauvegardes se suivent ensuite ici, sans ressaisir le compte.")}
         </InfoNote>
       ) : (
