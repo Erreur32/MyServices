@@ -22,6 +22,6 @@
 - **Agents**: unchanged (Linux v12, Windows v11).
 - **API** (read token): `GET /api/v1/agents/overview`, `GET /api/v1/containers` (new), and `GET /api/v1/availability`, which had no token level and was reached by a session only. The full agent list (`GET /api/v1/agents`, with token hints) stays admin.
 - **CI**: `dependency-review` refuses a pull request adding a dependency with a known vulnerability of high severity or above; OpenSSF **Scorecard** scores the repository each week (badge in the README).
-- **Code quality**: a first SonarCloud batch (the blocker and the 52 « bugs »), without any change in behaviour.
+- **Code quality**: a first SonarCloud batch (the blocker and 51 of the 52 « bugs »), without any change in behaviour.
 - **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing else to do. See [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).
