@@ -54,7 +54,7 @@ APPS: tuple[App, ...] = (
     App("dockhand", "Dockhand", "Infra / virtualisation", title=r"dockhand", connector="dockhand"),
     App("web-check", "Web-Check", "Outils", title=r"web[ -]check", connector="web-check"),
     # Reconnues pour le nom et la catégorie, sans connecteur
-    App("apache", "Apache", "Web / perso", title=r"apache2? .*default page"),  # pas « Index of / » : nginx et Python l'affichent aussi
+    App("apache", "Apache", "Web / perso", title=r"apache2? .*default page", images=("httpd",), connector="apache"),  # pas « Index of / » : nginx et Python l'affichent aussi
     App("syncthing", "Syncthing", "Fichiers / sync", ports=(8384,), title=r"syncthing", images=("syncthing/syncthing", "linuxserver/syncthing")),
     App("netdata", "Netdata", "Monitoring", ports=(19999,), title=r"netdata", images=("netdata/netdata",), connector="netdata"),
     App("portainer", "Portainer", "Infra / virtualisation", ports=(9443,), title=r"portainer", images=("portainer/portainer-ce", "portainer/portainer-ee"), connector="portainer"),
@@ -104,7 +104,8 @@ APPS: tuple[App, ...] = (
     App("vaultwarden", "Vaultwarden", "Outils", title=r"vaultwarden|bitwarden web vault", images=("vaultwarden/server",)),
     App("gitea", "Gitea", "Outils", title=r"gitea", fp=r"i_like_gitea", images=("gitea/gitea",)),
     App("gitlab", "GitLab", "Outils", title=r"gitlab", fp=r"_gitlab_session", images=("gitlab/gitlab-ce", "gitlab/gitlab-ee")),
-    App("traefik", "Traefik", "Réseau / DNS", title=r"traefik", images=("traefik",)),
+    App("traefik", "Traefik", "Réseau / DNS", title=r"traefik", images=("traefik",), connector="traefik"),
+    App("caddy", "Caddy", "Réseau / DNS", images=("caddy", "lucaslorentz/caddy-docker-proxy"), connector="caddy"),
     App("transmission", "Transmission", "Médias", ports=(9091,), title=r"transmission", fp=r"x-transmission-session-id", connector="transmission"),
     App("qbittorrent", "qBittorrent", "Médias", title=r"qbittorrent", connector="qbittorrent"),
     App("prowlarr", "Prowlarr", "Médias", ports=(9696,), title=r"^prowlarr", images=("linuxserver/prowlarr", "hotio/prowlarr"), connector="arr"),
@@ -197,7 +198,7 @@ APPS: tuple[App, ...] = (
     App("telegraf", "Telegraf", "Monitoring", ui="api", images=("telegraf",), proc=r"^telegraf\b"),
     App("promtail", "Promtail", "Monitoring", ui="api", ports=(9080,), images=("grafana/promtail",), proc=r"^promtail"),
     App("alloy", "Grafana Alloy", "Monitoring", images=("grafana/alloy",), proc=r"^alloy\b"),
-    App("ntfy", "ntfy", "Outils", title=r"^ntfy", images=("binwiederhier/ntfy",)),
+    App("ntfy", "ntfy", "Outils", title=r"^ntfy", images=("binwiederhier/ntfy",), connector="ntfy"),
     App("gotify", "Gotify", "Outils", title=r"^gotify", images=("gotify/server",)),
     App("myspeed", "MySpeed", "Réseau / DNS", ports=(5216,), title=r"^myspeed", images=("germannewsmaker/myspeed",)),
     App("readarr", "Readarr", "Médias", title=r"^readarr", images=("linuxserver/readarr", "hotio/readarr"), connector="arr"),
