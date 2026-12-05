@@ -198,7 +198,7 @@ function Redetect({ st, onDone }: Readonly<{ st: State; onDone: () => void }>) {
     });
   }, []);
   const withChanges = (res?.machines ?? []).filter((r) => r.note === null);
-  const toggle = (id: string) => setOff((o) => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; });
+  const toggle = (id: string) => setOff((o) => { const n = new Set(o); if (!n.delete(id)) { n.add(id); } return n; });
   const apply = async () => {
     setBusy(true); setNote(null);
     let failed = 0;
