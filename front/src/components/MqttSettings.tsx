@@ -1,4 +1,4 @@
-// Réglages › Connecteurs › Sortie MQTT: MyServices publishes its state to a MQTT broker after each pass, and Home Assistant creates the devices
+// Administration › Integrations › Home Assistant (MQTT): MyServices publishes its state to a MQTT broker after each pass, and Home Assistant creates the devices
 // and their entities by itself (MQTT Discovery). Read only for Home Assistant: nothing it does reaches MyServices.
 import { Radio, RefreshCw, Send, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
