@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.45.4 → 0.45.5
+
+**Nothing to do.** No volume, agent or database change. A Glances run in a container now shows one row per disk: its disks may be renamed as on the host (« /rootfs » is shown « / », « /rootfs/mnt/media » « /mnt/media »).
+
 ## 0.45.3 → 0.45.4
 
 **Nothing to do.** No volume, agent or database change. Programs whose latest release was never known (a GitHub answer over 500 KB stopped the whole pass) are filled in at the next passes after the update.
