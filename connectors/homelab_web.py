@@ -31,6 +31,12 @@ def _text(raw) -> str:
     return raw.decode("utf-8", "replace") if isinstance(raw, (bytes, bytearray)) else str(raw or "")
 
 
+def _trouble(kind: str, r: dict) -> str:
+    name = r.get("name") or "?"
+    why = next((str(e) for e in r.get("error") or [] if e), "")
+    return f"{kind} « {name} » : {why[:120]}" if why else f"{kind} « {name} » en erreur"
+
+
 class Traefik(StatusConnector):
     """Traefik: HTTP routers and services in error or warning, by its API (read only)."""
     type = "traefik"
@@ -51,23 +57,31 @@ class Traefik(StatusConnector):
         if not isinstance(over, dict) or "http" not in over:
             raise ConnectorError("réponse inattendue : l'adresse ne mène pas à l'API Traefik")
         version = (self.get_opt("/api/version", _basic(self.conf)) or {}).get("Version")
+        facts, troubled = self.overview_facts(over)
+        return self.out(version, facts, self._problems() if troubled else [])
+
+    @staticmethod
+    def overview_facts(over: dict) -> tuple[list[dict], bool]:
+        """The facts of /api/overview, and whether a router or service is in error or warning."""
         http = over.get("http") or {}
         rt, sv = http.get("routers") or {}, http.get("services") or {}
-        tcp = (over.get("tcp") or {}).get("routers") or {}
-        errors = int(num(rt.get("errors"), 0)) + int(num(sv.get("errors"), 0))
-        warnings = int(num(rt.get("warnings"), 0)) + int(num(sv.get("warnings"), 0))
-        facts = [fact("Routeurs HTTP", int(num(rt.get("total"), 0))), fact("Services HTTP", int(num(sv.get("total"), 0))),
+        count = lambda d, k: int(num(d.get(k), 0))   # noqa: E731
+        errors, warnings = count(rt, "errors") + count(sv, "errors"), count(rt, "warnings") + count(sv, "warnings")
+        facts = [fact("Routeurs HTTP", count(rt, "total")), fact("Services HTTP", count(sv, "total")),
                  fact("En erreur", errors, "bad" if errors else "ok"), fact("Avertissements", warnings, "warn" if warnings else None)]
-        if tcp.get("total"):
-            facts.append(fact("Routeurs TCP", int(num(tcp.get("total"), 0))))
+        tcp = count((over.get("tcp") or {}).get("routers") or {}, "total")
+        if tcp:
+            facts.append(fact("Routeurs TCP", tcp))
+        return facts, bool(errors or warnings)
+
+    def _problems(self) -> list[str]:
+        """The routers and services not enabled, with the reason Traefik gives."""
         problems = []
-        if errors or warnings:
-            for kind, path in (("routeur", "/api/http/routers"), ("service", "/api/http/services")):
-                for r in rows(self.get_opt(path, _basic(self.conf)))[:200]:
-                    if r.get("status") not in (None, "enabled"):
-                        why = next((str(e) for e in r.get("error") or [] if e), "")
-                        problems.append(f"{kind} « {r.get('name') or '?'} » : {why[:120]}" if why else f"{kind} « {r.get('name') or '?'} » en erreur")
-        return self.out(version, facts, problems[:BAD_LIST])
+        for kind, path in (("routeur", "/api/http/routers"), ("service", "/api/http/services")):
+            for r in rows(self.get_opt(path, _basic(self.conf)))[:200]:
+                if r.get("status") not in (None, "enabled"):
+                    problems.append(_trouble(kind, r))
+        return problems[:BAD_LIST]
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:
@@ -76,7 +90,7 @@ class Traefik(StatusConnector):
 
 
 PROM_LINE = re.compile(r'^([a-zA-Z_:][\w:]*)(?:\{([^}]*)\})?\s+(\S+)')
-PROM_LABEL = re.compile(r'(\w+)="((?:[^"\\]|\\.)*)"')
+PROM_LABEL = re.compile(r'(\w+)="([^"\\]*(?:\\.[^"\\]*)*)"')   # unrolled: no backtracking on a long label
 
 
 def prometheus(text: str) -> list[tuple[str, dict, float]]:
