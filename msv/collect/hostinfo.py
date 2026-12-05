@@ -68,7 +68,7 @@ def parse_gpus(raw: str) -> list[str]:
     out = []
     for item in filter(None, (x.strip() for x in raw.split("|"))):
         name = item.split(": ", 1)[-1]
-        name = re.sub(r"\s*\(rev [0-9a-f]+\)", "", name)
+        name = re.sub(r"\s*+\(rev [0-9a-f]++\)", "", name)
         name = re.sub(r"\b(Corporation|Corp\.|Inc\.?|Co\., Ltd\.|Advanced Micro Devices, Inc\. \[AMD/ATI\])\s*", lambda m: "AMD " if m.group(1).startswith("Advanced") else "", name).strip()
         if name and not VIRTUAL_GPU.search(name) and name not in out:
             out.append(name[:80])
@@ -122,10 +122,10 @@ def ssh_config() -> dict[str, dict]:
     except OSError:
         return out
     for line in lines:
-        m = re.match(r"\s*(\w+)\s+(.+?)\s*$", line)
-        if not m:
+        kv = line.split(None, 1)   # « Key value », value without its outer spaces
+        if len(kv) < 2 or not re.fullmatch(r"\w++", kv[0]):
             continue
-        k, v = m.group(1).lower(), m.group(2)
+        k, v = kv[0].lower(), kv[1].strip()
         if k == "host":
             cur = {"alias": v.split()[0], "port": 22, "user": None, "identity": None}
         elif cur is not None:
@@ -156,7 +156,7 @@ def sshlist_entries() -> tuple[dict[str, dict], dict[str, str]]:
     except OSError:
         return {}, {}
     extras = {}
-    for user, host, note in re.findall(r'^\s*"ssh (?:(\S+)@)?([\w.-]+)\|([^"]*)"', txt, re.M):
+    for user, host, note in re.findall(r'^\s*+"ssh (?:([^\s@"|]++)@)?([\w.-]++)\|([^"]*+)"', txt, re.M):
         extras[host] = {"alias": f"ssh {user + '@' if user else ''}{host}", "port": 22, "user": user or None,
                         "identity": None, "note": note}
     notes = dict(re.findall(r'^\s*\["([^"]+)"\]="([^"]*)"', txt, re.M))
@@ -175,8 +175,10 @@ def key_fingerprint(identity: str | None) -> str | None:
     if not identity:
         return None
     pub = Path(os.path.expanduser(identity) + ".pub")
-    m = re.search(r"(SHA256:\S+).*\((\w+)\)", _run(["ssh-keygen", "-lf", str(pub)]))
-    return f"{m.group(2)} {m.group(1)}" if m else None
+    out = _run(["ssh-keygen", "-lf", str(pub)])   # « 256 SHA256:… comment (ED25519) »
+    fp = next((t for t in out.split() if t.startswith("SHA256:")), None)
+    kinds = re.findall(r"\((\w++)\)", out[out.find(fp) + len(fp):]) if fp else []
+    return f"{kinds[-1]} {fp}" if kinds else None
 
 
 def host_key(ip: str, port: int) -> str | None:
@@ -225,7 +227,7 @@ def parse_apache(text: str) -> tuple[list[dict], list[str], list[int], dict]:
             continue
         elif conf:
             s = line.strip()
-            m = re.match(r"<VirtualHost\s+[^:>]*:(\d+)", s, re.I)
+            m = re.match(r"<VirtualHost\s++[^:>]*+:(\d+)", s, re.I)
             if m:
                 cur = {"port": int(m.group(1)), "names": [], "docroot": None, "conf": os.path.basename(conf)}
                 vhosts.append(cur)
