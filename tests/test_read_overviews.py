@@ -93,6 +93,20 @@ class ReadOverviews(unittest.TestCase):
         self.assertIn("machine", tools["list_events"]["inputSchema"]["properties"])
         self.assertIn("source", tools["list_events"]["inputSchema"]["properties"])
 
+    def test_mcp_tools_answer(self):
+        ctx = {"token": {"name": "t", "level": "read"}, "audit": lambda a: None}
+
+        def call(name, args):
+            msg = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": name, "arguments": args}}
+            return mcp_server.handle(msg, ctx, None, {})["result"]["structuredContent"]
+        common.AGENTS.create("10.0.0.30", "pc", "admin", "windows")
+        self.assertEqual(call("list_agents", {"state": "en attente", "query": "pc"})["count"], 1)
+        self.assertEqual(len(call("list_containers", {"machine": "jarvis", "problems_only": True, "states": True})["hosts"]), 1)
+        rep = {"days": 3, "step": "day", "items": [{"key": "machine:t", "kind": "machine", "label": "Tower", "uptime": 97.5, "cells": []}]}
+        with unittest.mock.patch("msv.collect.availability.report", return_value=rep):
+            self.assertEqual(call("get_availability", {"days": 3, "below": 99, "kind": "machine", "limit": 5})["count"], 1)
+            self.assertEqual(call("get_availability", {})["days"], 3)
+
 
 if __name__ == "__main__":
     unittest.main()
