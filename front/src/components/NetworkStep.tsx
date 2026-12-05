@@ -230,7 +230,7 @@ function HomeAssistantLink({ host, onLinked }: Readonly<{ host: NetHost; onLinke
       {!open && (
         <div className="mt-2 flex flex-wrap gap-2">
           <button type="button" className={primary} onClick={() => setOpen(true)}><Plug size={14} aria-hidden />{tx("Relier Home Assistant")}</button>
-          <span className="self-center text-sm text-dim">{tx("ou plus tard : Réglages → Connecteurs")}</span>
+          <span className="self-center text-sm text-dim">{tx("ou plus tard : Collecte › Connecteurs")}</span>
         </div>
       )}
       {open && type && (
