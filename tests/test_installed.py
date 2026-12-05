@@ -145,6 +145,56 @@ class Latest(unittest.TestCase):
         self.assertEqual(st["mytool"], "absent")
 
 
+class Hubs(unittest.TestCase):
+    """An agent installed by hand and the server it reports to: its label, and its version compared with the server's when it must follow it."""
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        (self.dir / "tools-latest.json").write_text(json.dumps({
+            "PatchMon/PatchMon": {"version": "2.1.8", "url": "p", "at": 9e12}, "rcourtman/Pulse": {"version": "6.5.0", "url": "r", "at": 9e12}}))
+
+    def items(self, out, hubs=None):
+        hosts = [{"id": "h1", "tools": installed.parse(0, out)}]
+        installed.enrich(hosts, self.dir, fetch=False, hubs=hubs)
+        return {i["key"]: i for i in hosts[0]["tools"]["items"]}
+
+    def test_server_of_each_agent(self):
+        got = self.items(OUT)
+        self.assertEqual((got["beszel-agent"]["hub"], got["beszel-agent"]["hub_label"], got["beszel-agent"]["follows_hub"]), ("beszel", "Beszel", False))
+        self.assertEqual((got["patchmon-agent"]["hub"], got["patchmon-agent"]["follows_hub"]), ("patchmon", True))
+        self.assertIsNone(got["croc"]["hub"])
+        self.assertIsNone(got["mytool"]["hub"])   # outside the catalog
+
+    def test_server_version_unknown_keeps_github(self):
+        got = self.items(OUT)["patchmon-agent"]
+        self.assertEqual((got["latest"], got["latest_from"], got["state"]), ("2.1.8", "github", "maj"))
+
+    def test_follows_its_server(self):
+        out = "T\tc\tpulse-agent\t/usr/local/bin/pulse-agent\t1\tv6.4.1\tpulse-agent\tActiveState=active \t\n"
+        same = self.items(out, {"pulse": "6.4.1"})["pulse-agent"]
+        self.assertEqual((same["latest"], same["latest_url"], same["latest_from"], same["state"]), ("6.4.1", None, "hub", "ok"))   # GitHub has 6.5.0
+        behind = self.items(out, {"pulse": "6.6.0"})["pulse-agent"]
+        self.assertEqual((behind["latest"], behind["state"]), ("6.6.0", "maj"))
+
+    def test_hub_versions_from_the_last_collection(self):
+        data = self.dir / "data.json"
+        data.write_text(json.dumps({"connectors": [{"type": "pulse", "ok": True, "version": "6.4.1"}, {"type": "beszel", "ok": False, "version": "0.1"},
+                                                   {"type": "dockhand", "version": "1.0.60"}, {"type": "npm", "version": "2.1"}]}))
+        self.assertEqual(installed.hub_versions(data), {"pulse": "6.4.1", "dockhand": "1.0.60"})
+        self.assertEqual(installed.hub_versions(self.dir / "missing.json"), {})
+
+    def test_every_hub_is_a_known_app(self):
+        try:
+            from msv.machines import known_apps
+        except ImportError:   # its dependencies live in the image
+            self.skipTest("known_apps needs the image")
+        apps = {a.key: a for a in known_apps.APPS}
+        for h in installed.HUBS.values():
+            self.assertEqual(apps[h.key].label, h.label, h.key)
+        for t in installed.CATALOG:
+            self.assertTrue(not t.hub or t.hub in installed.HUBS, t.key)
+            self.assertTrue(not t.follows or t.hub, t.key)
+
+
 class Prefs(unittest.TestCase):
     def test_reglages(self):
         path = Path(tempfile.mkdtemp()) / "tools-prefs.json"
