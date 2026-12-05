@@ -259,6 +259,9 @@ def _write_json(path: Path, data: dict) -> None:
     tmp.replace(path)
 
 
+RELEASE_MAX = 4_000_000   # bytes read of a release: Pulse's latest, with its long notes and assets, is over 600 KB
+
+
 def _quota(headers) -> tuple[int | None, int | None]:
     """(requests left this hour, hourly limit) from GitHub's X-RateLimit headers; None when absent."""
     def num(k):
@@ -279,7 +282,7 @@ def _ask(repo: str, etag: str | None, opener) -> tuple[int, dict | None, str | N
     req = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest", headers=headers)
     try:
         with opener(req, timeout=8) as r:
-            return r.status, json.loads(r.read(500_000)), r.headers.get("ETag"), _quota(r.headers)
+            return r.status, json.loads(r.read(RELEASE_MAX)), r.headers.get("ETag"), _quota(r.headers)
     except urllib.error.HTTPError as e:
         return e.code, None, None, _quota(e.headers)
 
@@ -302,11 +305,15 @@ OUTCOME = {200: "ok", 304: "ok", 404: "none", 401: "refused"}   # 401: a token G
 def _refresh(cache: dict, repos: list[str], opener, now: float) -> tuple[bool, dict]:
     """Asks GitHub for each repository in turn, into the cache; stops at the quota or when GitHub is out of reach.
     Returns (cache changed, what GitHub answered: counts per outcome, quota left, for github-status.json)."""
-    seen = {"at": now, "asked": 0, "ok": 0, "none": 0, "refused": 0, "other": 0, "quota": False, "unreachable": False, "remaining": None, "limit": None}
+    seen = {"at": now, "asked": 0, "ok": 0, "none": 0, "refused": 0, "other": 0, "unreadable": 0, "quota": False, "unreachable": False,
+            "remaining": None, "limit": None}
     for repo in repos:
         try:
             status, rel, etag, (seen["remaining"], seen["limit"]) = _ask(repo, (cache.get(repo) or {}).get("etag"), opener)
-        except (OSError, ValueError):
+        except ValueError:
+            seen["unreadable"] += 1
+            continue   # an answer that is not JSON (cut, a proxy page): this repository only, the next ones are still asked
+        except OSError:
             seen["unreachable"] = True
             break   # GitHub out of reach: the next pass tries again
         seen["asked"] += 1
