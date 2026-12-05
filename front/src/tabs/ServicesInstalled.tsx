@@ -195,7 +195,8 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
   const unread = unreadMachines(snap.health);
   const pick = useCallback((id: string) => setPicked(id), []);
   const sel = all.find((r) => r.id === picked);
-  const counts = [tx("{0} MAJ disponibles", updatesCount(all)), tx("{0} arrêtés", visible.filter((r) => r.down).length), tx("{0} à jour", visible.filter((r) => r.shown === "ok").length)];
+  const kept = all.filter((r) => showHidden || !r.hidden);   // the header counts the whole page, whatever is typed in the search
+  const counts = [tx("{0} MAJ disponibles", updatesCount(all)), tx("{0} arrêtés", kept.filter((r) => r.down).length), tx("{0} à jour", kept.filter((r) => r.shown === "ok").length)];
   const empty = all.length ? tx("Aucun logiciel pour ce filtre.") : tx("Aucun logiciel installé à la main n'a encore été relevé.");
   return (
     <div className="flex flex-col gap-4 py-4">
