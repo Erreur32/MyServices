@@ -54,7 +54,7 @@ def digest_header(challenge: str, user: str, password: str, method: str, uri: st
     challenge (Basic, a hash or a qop not handled): the caller then reports the refusal as it came."""
     if not challenge.lower().startswith("digest "):
         return None
-    p = {m[0].lower(): m[1] or m[2] for m in re.findall(r'(\w+)=(?:"([^"]*)"|([^\s,]+))', challenge[7:])}
+    p = {m[0].lower(): m[1] or m[2] for m in re.findall(r'(\w++)=(?:"([^"]*+)"|([^\s,]++))', challenge[7:])}
     algorithm = p.get("algorithm", "MD5")
     hasher = DIGEST_HASHES.get(algorithm.lower())
     if not hasher or "auth" not in [q.strip() for q in p.get("qop", "").split(",")] or not p.get("nonce"):
