@@ -3847,7 +3847,7 @@ export const EN: Record<string, string> = {
   "Sauvegardes en retard": "Backups late",
   "Services en ligne et tombés": "Services up and down",
   "Sujet de base": "Base topic",
-  "Un appareil par machine : en ligne, processeur, mémoire, disque, température, conteneurs, paquets, redémarrage requis": "One device per machine: online, processor, memory, disk, temperature, containers, packages, restart required",
+  "Un appareil par machine : en ligne, processeur, mémoire, disque, température, conteneurs (en marche, malades, arrêtés, qui redémarrent), paquets, services en marche et tombés, services système en échec, échecs SSH sur 24 h, redémarrage requis": "One device per machine: online, processor, memory, disk, temperature, containers (running, unhealthy, stopped, restarting), packages, services running and down, failed system services, failed SSH logins over 24 h, restart required",
   "Un groupe décoché est retiré de Home Assistant à la publication suivante. Une machine disparue de MyServices aussi.": "A group unticked is removed from Home Assistant at the next publication. So is a machine gone from MyServices.",
   "Une entité « mise à jour » par logiciel installé à la main, sur l'appareil de sa machine": "One « update » entity per program installed by hand, on its machine's device",
   "allumé": "on",
