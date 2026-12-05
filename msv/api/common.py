@@ -394,3 +394,36 @@ def find(rel: str) -> Path | None:
         if f.is_relative_to(base) and f.is_file():
             return f
     return None
+
+
+def network_updates(only: list[str] | None = None, include_hidden: bool = False) -> dict:
+    """Updates of the whole network (msv.core.updates) from what the tasks produced: one source for GET /api/v1/updates and the MCP tool."""
+    import sqlite3
+    from msv.collect import installed
+    from msv.core import about, updates
+    state_dir = Path(core.CFG["state_dir"])
+    version = os.environ.get("MYSERVICES_VERSION", "dev")
+    try:
+        agent_rows = agents_store().listing()
+    except (OSError, sqlite3.Error):
+        agent_rows = None
+    rel = about.cached(state_dir, version)
+    mine = {"version": version, "latest": rel.get("tag"), "update_available": rel.get("available"), "url": rel.get("url")}
+    return updates.build(read_produced(core.DATA_FILE) or {}, read_produced("health/stats.json") or {},
+                         installed.read_prefs(installed.prefs_file(state_dir)), agent_rows, mine, only, include_hidden)
+
+
+def installed_tools(machine: str | None = None, state: str | None = None, query: str | None = None, include_hidden: bool = False) -> dict:
+    """Programs installed by hand on every machine (msv.core.updates.tool_rows), filtered: one source for GET /api/v1/tools and the MCP tool."""
+    from msv.collect import installed
+    from msv.core import updates
+    health = read_produced("health/stats.json") or {}
+    hosts = health.get("hosts") or []
+    rows = updates.tool_rows(hosts, installed.read_prefs(installed.prefs_file(Path(core.CFG["state_dir"]))), include_hidden)
+    m, q = (machine or "").casefold(), (query or "").casefold()
+    rows = [r for r in rows if (not m or m in (r["machine"].casefold(), str(r["ip"]), str(r["host_id"]).casefold()))
+            and (not state or r["state"] == state)
+            and (not q or q in f'{r["label"]} {r["key"]} {r["path"]} {r["repo"]} {r["machine"]}'.casefold())]
+    counts = {s: sum(1 for r in rows if r["state"] == s) for s in updates.TOOL_STATES}
+    return {"generated": health.get("timestamp"), "count": len(rows), "by_state": {k: v for k, v in counts.items() if v},
+            "tools": rows, "machines_not_read": updates.unread_tool_machines(hosts)}
