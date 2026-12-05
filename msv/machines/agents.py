@@ -23,7 +23,8 @@ from msv.machines.agent_reports import DEFAULT_INTERVAL, FRESH_MULT, fresh_repor
 from msv.machines.winname import windows_name
 
 VERSION = "11"               # Windows agent (agent.ps1)
-LINUX_VERSION = "12"          # Linux agent (agent.py)
+LINUX_VERSION = "13"          # Linux agent (agent.py)
+INSTALL_REV = 1               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
 KINDS = ("windows", "linux")
 PS_AGENT = "agent.ps1"       # script de l'agent Windows
 SCRIPT_OF = {"windows": PS_AGENT, "linux": "agent.py"}
@@ -380,15 +381,28 @@ def rights_gaps(report: dict | None) -> list[str]:
     return gaps + ["hypervisors"] if virt_ssh.agent_refused(cmds) or pve_ssh.agent_refused(cmds) else gaps
 
 
-def options_of(report: dict | None) -> dict:
-    """What a Linux agent says its install reads, in the words of the install page (AgentOptions): only what is set, and only safe paths,
-    because these values go in a command the admin pastes as root."""
+def _raw_options(report: dict | None) -> dict:
+    """The « options » line of a Linux agent report, as sent; {} when missing or unreadable."""
     got = (((report or {}).get("data") or {}).get("cmds") or {}).get("options")
     try:
         raw = json.loads(got[1]) if isinstance(got, list) and len(got) == 2 else {}
     except (TypeError, ValueError):
         return {}
-    if not isinstance(raw, dict):
+    return raw if isinstance(raw, dict) else {}
+
+
+def install_behind(report: dict | None) -> bool:
+    """True when the agent's install is older than install.sh (INSTALL_REV): auto update replaced agent.py only, the page asks to run the
+    command again. An agent that sends no number (installed before it existed) says nothing: never asked for."""
+    rev = _raw_options(report).get("install")
+    return isinstance(rev, int) and not isinstance(rev, bool) and rev < INSTALL_REV
+
+
+def options_of(report: dict | None) -> dict:
+    """What a Linux agent says its install reads, in the words of the install page (AgentOptions): only what is set, and only safe paths,
+    because these values go in a command the admin pastes as root."""
+    raw = _raw_options(report)
+    if not raw:
         return {}
     out: dict = {k: True for k in ("sudo", "dns", "backups", "borgmatic") if raw.get(k) is True}
     if (linux_inventory(report) or {}).get("containers"):   # its account reads Docker now: a new command keeps the box ticked
@@ -615,7 +629,7 @@ def script(name: str) -> str:
     if name == "install.sh":
         from msv.remote import npmapi
         from msv.remote.pve_ssh import PVE_CMD
-        return text.replace("__NPM_SCRIPT_URL__", npmapi.SCRIPT_URL).replace("__NPM_SCRIPT_SHA256__", npmapi.SCRIPT_SHA256).replace("__PVE_CMD__", PVE_CMD)
+        return text.replace("__NPM_SCRIPT_URL__", npmapi.SCRIPT_URL).replace("__NPM_SCRIPT_SHA256__", npmapi.SCRIPT_SHA256).replace("__PVE_CMD__", PVE_CMD).replace("__INSTALL_REV__", str(INSTALL_REV))
     if name == PS_AGENT:
         from msv.collect import health
         text = text.replace("#__COLLECT__", health.WIN_PS.strip()).replace("__VERSION__", VERSION)
