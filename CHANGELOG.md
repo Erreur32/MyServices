@@ -23,7 +23,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 ### Fixed
 - **Plurals**: « 1 active » token, active connectors, devices found, MQTT publications and removals, containers and archives counted in messages now agree with their number.
 
-- **Code quality** (SonarCloud): rows read from SQLite are turned into dicts before use (51 false « bugs »), the health pass's `main()` no longer returns a constant, a redundant alternative left the secrets pattern of `scripts/safety.py` (same matches).
+- **Code quality** (SonarCloud): rows read from SQLite are turned into dicts before use (51 false « bugs »), the health pass's `main()` no longer returns a constant.
 
 ### Changed
 - **Tokens**: `GET /api/v1/availability` is now open to a read token (it had no level, so only a session reached it).
