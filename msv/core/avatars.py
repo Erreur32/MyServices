@@ -69,9 +69,20 @@ def _strip_plain_doctype(raw: bytes) -> bytes:
     return raw[:start] + raw[end + 1:]
 
 
+def _check_instructions(raw: bytes) -> None:
+    """Only the XML declaration may start with « <? »: the parser drops the others without a word, yet a browser follows
+    <?xml-stylesheet?> and loads its style sheet. A « <? » inside a comment is refused too, which costs nothing."""
+    at = raw.find(b"<?")
+    while at >= 0:
+        if not (at == raw.find(b"<?") and raw[at:at + 6].lower() in (b"<?xml ", b"<?xml\t", b"<?xml\n", b"<?xml\r")):
+            raise AvatarError("SVG refusé : instruction de traitement (<?…?>) non permise")
+        at = raw.find(b"<?", at + 2)
+
+
 def _check_svg(raw: bytes) -> None:
     from defusedxml import DefusedXmlException
     from defusedxml.ElementTree import ParseError, fromstring
+    _check_instructions(raw)
     try:
         root = fromstring(_strip_plain_doctype(raw), forbid_dtd=True, forbid_entities=True, forbid_external=True)   # no DTD, entity or outside file
     except DefusedXmlException:
