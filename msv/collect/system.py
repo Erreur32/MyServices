@@ -1,4 +1,4 @@
-"""Réglages → Système (version Docker) : clé SSH de l'app, tâches et horaires, export de /config, informations.
+"""Server side of several settings pages (Docker version): the app's SSH key (Machines › SSH connections), Tasks and schedules, Application (updates, export of /config, e-mail), information.
 
 Horaires : écrits dans « schedule » de config.json et appliqués tout de suite au planificateur (server.TASKS) ;
 une tâche fixée par MYSERVICES_<TÂCHE>_AT n'est pas modifiable ici. Export : archive tar.gz de /config
@@ -407,7 +407,7 @@ def _host_relay() -> str:
 
 
 def mail_settings(core) -> dict:
-    """Settings → System → E-mail, without the password (only whether it is set)."""
+    """Application › E-mail, without the password (only whether it is set)."""
     from msv.alerts import mailer
     c = core.CFG
     return {"host": c.get("smtp_host") or "", "port": int(c.get("smtp_port") or 587), "security": c.get("smtp_security") or "starttls",
