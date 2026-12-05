@@ -187,6 +187,8 @@ def install_options(cfg, now):
     out = {"sudo": has_sudo(now), "dns": isinstance(cfg.get("dns"), dict), "borgmatic": bool(cfg.get("borgmatic")), "backups": isinstance(cfg.get("backups"), dict)}
     if out["backups"]:
         out["backupDirs"] = extra_backup_dirs()
+    if isinstance(cfg.get("install"), int):
+        out["install"] = cfg["install"]   # the number of install.sh that set this machine up
     if isinstance(cfg.get("npm"), dict):
         path = str(cfg["npm"].get("path"))
         out["npm"] = "" if path.startswith(DIR + os.sep) else path   # empty: set by the install, as the box says
@@ -222,6 +224,8 @@ def npm_lists(npm):
         if len(text) > NPM_MAX:
             rc, text = 1, "npm-api.sh: list too long"
         out["npm " + opt] = [rc, text[-500:] if rc else text]
+        if rc:
+            break   # NPM down or refused: the next lists would fail the same way, up to 30 s each
     return out
 
 
