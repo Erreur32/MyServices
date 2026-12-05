@@ -468,6 +468,6 @@ def machines_refresh(ip: str, request: Request):
         nonlocal ip
         ip = m.resolve(ip)   # l'IP, ou le nom de la machine (la page envoie parfois le nom du connecteur)
         m.expire_inventory(ip)
-        started = [t for t, args in (("collect", ()), ("health", ("--only", ip))) if core.enabled(t) and core.run_task(t, f"relecture de {ip} (Réglages → Machines)", args)]
+        started = [t for t, args in (("collect", ()), ("health", ("--only", ip))) if core.enabled(t) and core.run_task(t, f"relecture de {ip} (Machines)", args)]
         return {"ok": True, "started": started, "busy": not started}
     return machine_call(request, "machine relue", ip, go)
