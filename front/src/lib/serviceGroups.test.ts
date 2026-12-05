@@ -1,7 +1,7 @@
 // The list of services: one line per application, one per site, the plumbing apart, and a state that follows the worst news.
 import { describe, expect, it } from "vitest";
 import type { Host, ServiceStatus } from "../types";
-import { groupPorts, groupServices, groupsTitle, sections } from "./serviceGroups";
+import { containerLabel, groupPorts, groupServices, groupsTitle, sections } from "./serviceGroups";
 
 const host = (o: Record<string, unknown>) => ({ type: "local", enabled: true, domains: [], ip: "10.0.0.1", port: 80, backend: { up: true }, service: { kind: "docker", name: "x" }, ...o }) as unknown as Host;
 const app = (label: string, extra = {}) => ({ key: label, label, confidence: "sure", connector: null, ...extra });
@@ -22,6 +22,15 @@ describe("service groups", () => {
     expect(g[0].tech).toBe(false);
     expect(g[0].name).toBe("nginx");
     expect(groupPorts(g[0])).toEqual([80, 443, 8089, 8090]);
+  });
+
+  it("a container no application was found for shows a readable name, one card whatever its case", () => {
+    expect(containerLabel({ name: "pl_mail-php-1", compose: "pl_mail" })).toBe("pl_mail-php");
+    expect(containerLabel({ name: "tts-2" })).toBe("tts-2");   // not made by Compose: kept as it is
+    expect(containerLabel({ name: "web", title: "Hermes WebUI" })).toBe("Hermes WebUI");
+    expect(containerLabel({ name: "comfyui", title: "openSUSE Tumbleweed Base Container" })).toBe("comfyui");
+    const c = (name: string, machine: string) => host({ service: { kind: "docker", name }, machine, ip: machine, port: 3000 });
+    expect(groupServices([c("Topviewr", "10.0.0.1"), c("TopViewr", "10.0.0.2")], [])).toHaveLength(1);
   });
 
   it("a program is one card on every machine and port, whatever its case; an interpreter stays one per address", () => {
