@@ -157,7 +157,7 @@ export function NetworkSettings({ snap, parts }: Readonly<{ snap: Snapshot; part
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-card px-3 py-2 text-sm">
           <Search size={15} className="text-muted" aria-hidden /><b>{tx("Recherche sur le réseau")}</b>
           <SearchState running={running} everyH={cfg.every_h} last={last} />
-          {last ? <span className="text-dim">{tx("dernière :")} {dateTime(last)} · {scan.found.length} {tx("appareils")}</span> : <Dim>{tx("aucune recherche faite")}</Dim>}
+          {last ? <span className="text-dim">{tx("dernière :")} {dateTime(last)} · {plural(scan.found.length, "appareil")}</span> : <Dim>{tx("aucune recherche faite")}</Dim>}
           {next && !running && <span className="text-dim">{tx("prochaine à partir de {0}", dateTime(next))}</span>}
           <span className="ml-auto flex flex-wrap gap-2">
             <button type="button" className={primary} disabled={running} onClick={() => void scanNow()}>
