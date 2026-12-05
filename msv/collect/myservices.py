@@ -1563,8 +1563,9 @@ def main():
     pve_taken = {api_link.host_ip(c.get("url")) for c in virtualization if c.get("connector") == "proxmox"}
     pve_agent = pve_ssh.agent_rows(agent_fresh, machines_out, pve_taken)
     virtualization += pve_agent + pve_ssh.rows(machines_out, sshc, pve_taken | {r["ip"] for r in pve_agent})
-    # ESXi hosts read by SSH, unless a vCenter connector already lists them (by IP or by name)
+    # ESXi hosts read by SSH, unless a vCenter connector already lists them (by IP or by name) or the ESXi connector reads them by their API
     vc_hosts = {x for c in virtualization if c.get("connector") == "vcenter" for n in c.get("nodes") or [] for x in (n.get("ip"), n.get("name"))}
+    vc_hosts |= {api_link.host_ip(c.get("url")) for c in virtualization if c.get("connector") == "esxi"}
     virtualization += esxi_ssh.rows(machines_out, sshc, {m["ip"] for m in machines_out if m["ip"] in vc_hosts or m["name"] in vc_hosts})
     virtualization += virt_ssh.rows(machines_out, sshc)   # KVM / libvirt, Incus / LXD, VirtualBox read by SSH
     names = {m["ip"]: m["name"] for m in machines_out}
