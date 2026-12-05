@@ -132,6 +132,12 @@ def onoff(v: object) -> str:
     return "ON" if v else "OFF"
 
 
+def release_version(v: object) -> str | None:
+    """« v0.40.0-430881b2… » (the image's version, with its commit) or « v0.40.0 » as « 0.40.0 »; None for a dev build."""
+    m = re.match(r"v?(\d+(?:\.\d+)*(?:-(?:rc|beta|alpha)\.?\d*)?)", str(v or ""))
+    return m.group(1) if m else None
+
+
 def _g_collector(out: Out, src: dict, dev: dict, topic: str) -> dict:
     upd = src.get("updates") or {}
     _sensor(out, NODE, dev, topic, "last_pass", "Dernier passage", device_class="timestamp")
@@ -139,9 +145,8 @@ def _g_collector(out: Out, src: dict, dev: dict, topic: str) -> dict:
     _sensor(out, NODE, dev, topic, "health", "Santé du réseau", icon="mdi:heart-pulse")
     _sensor(out, NODE, dev, topic, "updates", "Mises à jour disponibles", icon="mdi:package-up", state_class="measurement")
     mine = upd.get("myservices") or {}
-    if str(mine.get("version") or "")[:1].isdigit():   # a dev build (« dev ») has no release to compare with
-        latest = str(mine.get("latest") or "").lstrip("v") or None
-        _update(out, NODE, dev, "myservices", "MyServices", mine["version"], latest, mine.get("url"))
+    if installed := release_version(mine.get("version")):   # a dev build (« dev ») has no release to compare with
+        _update(out, NODE, dev, "myservices", "MyServices", installed, release_version(mine.get("latest")), mine.get("url"))
     return {"last_pass": src.get("last_pass"), "collector": onoff(src.get("collector_running")), "health": src.get("health_level") or "na",
             "updates": (upd.get("summary") or {}).get("total", 0)}
 

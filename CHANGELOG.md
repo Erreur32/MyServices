@@ -11,6 +11,21 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.40.1 (2026-12-05)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **README**: a Home Assistant section: what it receives, three ready-made cards (every machine like its device page, the MyServices summary, every update waiting) and four automations (machine offline, container restarting in a loop, failed SSH logins, one more service down); the MQTT export is now listed as checked on a real installation.
+
+### Security
+- **SVG images** (avatars, custom icons): a processing instruction such as `<?xml-stylesheet?>` is now refused; the parser dropped it without a word, while a browser opening the file follows it.
+
+### Fixed
+- **Installed by hand**: the « stopped » and « up to date » counts of the page header no longer follow the search box.
+- **Home Assistant (MQTT) page**: the port stays next to the broker's address.
+- **Home Assistant over MQTT**: the « MyServices » update entity was missing on an installed image, whose version carries its commit (`v0.40.0-430881b2…`); it now shows `0.40.0` against the latest release.
+
 ## v0.40.0 (2026-12-05)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

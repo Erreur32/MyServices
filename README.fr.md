@@ -51,7 +51,7 @@
 > - **Les retours sont les bienvenus** : [questions et idées](https://github.com/Erreur32/MyServices/discussions), bugs et demandes de
 >   connecteur (voir plus bas). Les pull requests ne sont pas encore traitées.
 >
-> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.40.0`, `0.40.1`…).
+> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.40.1`, `0.40.2`…).
 > Détail : [CHANGELOG.md](CHANGELOG.md) (en anglais) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (en anglais).
 
 ## Local uniquement, respect de la vie privée
@@ -89,9 +89,10 @@ Vérifié sur le vrai réseau de l'auteur (environ 20 machines et 200 services) 
 - **Suivi** : historique, disponibilité, contrôles de santé, règles d'alerte, et alertes sur Discord et Telegram.
 - **Sauvegardes** : dossiers suivis par SSH, et leurs copies sur un partage Freebox.
 - **Accès** : comptes, API REST et serveur MCP.
+- **Home Assistant par MQTT** : appareils et capteurs créés dans le Home Assistant de l'auteur (broker Mosquitto).
 - **Connecteurs** : ceux [en gras dans le tableau](#connecteurs).
 
-Pas encore validé sur une vraie installation : les autres connecteurs, dont Proxmox, Veeam et Synology (en attente d'un testeur), et l'export vers Home Assistant par MQTT (vérifié seulement contre un broker Mosquitto).
+Pas encore validé sur une vraie installation : les autres connecteurs, dont Proxmox, Veeam et Synology (en attente d'un testeur).
 
 ## Démarrage rapide (sur une machine de test)
 
@@ -108,7 +109,7 @@ Puis ouvrez **`http://<IP>:8090/`** (l'appli est à la racine du site ; les anci
 
 > **L'application écoute sur le port `8090`.** C'est un réglage, pas une valeur figée : si le 8090 est déjà pris sur votre machine, mettez **`MYSERVICES_PORT=8095`** (ou un autre port libre) dans un fichier `.env` à côté de `docker-compose.yaml` (exemple : [`deploy/env.example`](deploy/env.example), téléchargé par le second `curl` ci-dessus), puis lancez `docker compose up -d` et ouvrez `http://<IP>:8095/`. Le conteneur utilise le réseau de l'hôte : modifier un `ports:` ne servirait à rien.
 
-Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.40.0` une version précise, `:main` le dernier commit de la branche `main`.
+Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.40.1` une version précise, `:main` le dernier commit de la branche `main`.
 Mise à jour : `docker compose pull && docker compose up -d` (réglages et données restent dans les volumes `./config` et `./data`).
 
 ---
@@ -338,6 +339,125 @@ Les horaires se modifient aussi à chaud dans Collecte › Tâches et horaires, 
 Une API REST (`/api/v1/…`, documentation OpenAPI à `/api/v1/docs`) et un **serveur MCP** (`/mcp`, jeton `msv_mcp_`) laissent vos outils et assistants IA lire les mêmes données. Créez des jetons dans Administration › Intégrations › API et MCP, avec la durée de validité de votre choix : **read** (par défaut), **runs** (lecture + demander une collecte) ou **admin** (réglages compris ; une durée est obligatoire et votre mot de passe est demandé). Chaque outil MCP a son interrupteur.
 
 Les mises à jour de tout le réseau en un appel : `GET /api/v1/updates` et l'outil MCP `get_updates` (MyServices lui-même, paquets système et redémarrages requis, agents MyServices, images de conteneurs plus récentes, services lus par connecteur, logiciels installés à la main ; un résumé chiffré d'abord, `only=` choisit les sections). Les logiciels installés à la main, machine par machine : `GET /api/v1/tools` et l'outil MCP `list_installed_tools` (chaque agent avec le serveur auquel il se rapporte). Les deux sont en lecture seule et ouverts à un jeton **read**.
+
+</details>
+
+<details>
+<summary><b>Home Assistant par MQTT : ce qu'il reçoit, cartes, automatisations</b></summary>
+
+**L'allumer** : **Administration › Intégrations › Home Assistant (MQTT)**. Saisissez le broker (Mosquitto…), un compte et son mot de passe, cliquez sur « Tester la connexion », puis allumez l'interrupteur. Home Assistant crée tout seul les appareils (MQTT Discovery), sans YAML. Lecture seule : Home Assistant n'agit jamais sur MyServices.
+
+**Ce que Home Assistant reçoit** (Paramètres › Appareils et services › MQTT) :
+- Un appareil **MyServices** : dernier passage, collecte programmée, santé du réseau, services en ligne et tombés, machines suivies et en ligne, sauvegardes en retard, mises à jour disponibles, agents à mettre à jour, et une entité de mise à jour pour MyServices lui-même.
+- Un appareil **par machine** (modèle « Machine suivie ») : en ligne, redémarrage requis, processeur, mémoire, disque le plus plein, température, conteneurs en marche, malades, arrêtés et qui redémarrent, paquets à mettre à jour, services en marche et tombés, services système en échec, échecs de connexion SSH sur 24 h, adresse IP, dernière lecture.
+- Une entité **mise à jour** par logiciel installé à la main et par agent MyServices, sur l'appareil de sa machine. Sans bouton « Installer ».
+- Les identifiants viennent du nom de la machine et de celui du capteur : `binary_sensor.jarvis_en_ligne`, `sensor.jarvis_processeur`, `sensor.myservices_services_tombes`, `update.dev_uv`…
+- Les listes sont en attributs : `containers_stopped_names`, `systemd_units`.
+
+**Cartes** : il faut deux cartes de HACS, **Device Card** (homeassistant-extras, qui fournit `custom:integration-card`) et **auto-entities**. Dans un tableau de bord : crayon › « + Ajouter une carte » › « Manuel », collez un bloc, enregistrez.
+
+```yaml
+# Toutes les machines, chacune comme sa page d'appareil (une nouvelle machine apparaît toute seule)
+type: custom:integration-card
+integration: mqtt
+title: Machines
+include_devices: "{{ integration_entities('mqtt') | map('device_id') | reject('none') | unique | select('is_device_attr', 'model', 'Machine suivie') | list }}"
+sort_devices:
+  type: name
+columns: 3
+features:
+  - compact
+  - hide_device_model
+inverse_percent:
+  - sensor.*_disque_le_plus_plein
+  - sensor.*_memoire
+  - sensor.*_processeur
+```
+
+```yaml
+# Le résumé MyServices
+type: custom:auto-entities
+card:
+  type: entities
+  title: MyServices
+filter:
+  include:
+    - device: MyServices
+sort:
+  method: name
+```
+
+```yaml
+# Toutes les mises à jour en attente, toutes machines
+type: custom:auto-entities
+card:
+  type: entities
+  title: Mises à jour en attente
+filter:
+  include:
+    - domain: update
+      device_manufacturer: MyServices
+      state: "on"
+sort:
+  method: name
+show_empty: false
+```
+
+`inverse_percent` fait passer les barres au rouge quand la valeur est haute (un disque plein n'est pas vert).
+
+**Automatisations** : quatre à coller dans **Paramètres › Automatisations › Créer › Modifier en YAML** (une à la fois, sans le `-` du début), ou dans `automations.yaml`. Remplacez le nom de la machine par le vôtre, et `notify.notify` par votre téléphone (`notify.mobile_app_…`).
+
+```yaml
+# Une machine reste hors ligne 5 minutes
+- alias: "MyServices : Jarvis hors ligne"
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.jarvis_en_ligne
+      to: "off"
+      for: "00:05:00"
+  actions:
+    - action: notify.notify
+      data:
+        message: "Jarvis est hors ligne depuis 5 minutes"
+
+# Un conteneur redémarre en boucle depuis 10 minutes
+- alias: "MyServices : conteneur qui redémarre sur Jarvis"
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.jarvis_conteneurs_qui_redemarrent
+      above: 0
+      for: "00:10:00"
+  actions:
+    - action: notify.notify
+      data:
+        message: "{{ states('sensor.jarvis_conteneurs_qui_redemarrent') }} conteneur(s) qui redémarrent sur Jarvis"
+
+# Plus de 50 échecs de connexion SSH sur 24 h
+- alias: "MyServices : tentatives SSH sur Tower"
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.tower_echecs_de_connexion_ssh_24_h
+      above: 50
+  actions:
+    - action: notify.notify
+      data:
+        message: "{{ trigger.to_state.state }} échecs de connexion SSH sur Tower en 24 h"
+
+# Un service tombé de plus (pas à chaque passage tant que le nombre ne bouge pas)
+- alias: "MyServices : un service tombé de plus"
+  triggers:
+    - trigger: state
+      entity_id: sensor.myservices_services_tombes
+  conditions:
+    - condition: template
+      value_template: "{{ trigger.to_state.state | int(0) > trigger.from_state.state | int(0) }}"
+  actions:
+    - action: notify.notify
+      data:
+        message: "Services tombés : {{ trigger.from_state.state }} → {{ trigger.to_state.state }}"
+```
+
+Les noms des conteneurs arrêtés et des services système en échec sont dans les attributs des capteurs (`containers_stopped_names`, `systemd_units`), à mettre dans un message. Tout est en lecture seule : Home Assistant n'agit jamais sur MyServices.
 
 </details>
 

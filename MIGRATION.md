@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.40.0 → 0.40.1
+
+**Nothing to do.** No setting, volume, agent or database change. Behaviour that changes by itself: an SVG avatar or custom icon holding a processing instruction (`<?xml-stylesheet?>` or any `<?…?>` other than the XML declaration) is now refused at upload; one already saved stays as it is. With the MQTT export on, Home Assistant gets the « MyServices » update entity at the next publication.
+
 ## 0.39.1 → 0.40.0
 
 **Nothing to do.** No volume, agent or database change, no new key. The API and MCP tokens page moved from Accounts and access to **Administration › Integrations › API and MCP** (old `#settings/api` links still work).

@@ -1,32 +1,32 @@
-# Release notes: MyServices 0.40.0
+# Release notes: MyServices 0.40.1
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.40.0** (5 December 2026) sends MyServices to Home Assistant, gives your AI assistant and your scripts every update of the network in one call, and links each agent installed by hand to the service it reports to.
+**0.40.1** (5 December 2026) finishes the Home Assistant export of 0.40.0, explains it in the README with cards and automations ready to paste, and closes a gap in the SVG check.
 
 ## For everyone
 
 **Home Assistant over MQTT**
-- New: **Administration › Integrations › Home Assistant (MQTT)**. Enter your broker (Mosquitto…), an account and its password, click « Test connection », turn the switch on: Home Assistant creates the devices by itself (MQTT Discovery), no YAML.
-- One **MyServices** device: last pass, network health, services up and down, machines online, backups late, updates waiting, agents to update.
-- One device **per machine**: online, processor, memory, fullest disk, temperature, containers (running, unhealthy, stopped, restarting), packages waiting, services running and down, failed system services, failed SSH logins over 24 h, restart required, IP address, last reading. The names of the stopped containers and of the failed services come as attributes.
-- One **update** entity per program installed by hand and per MyServices agent. Read only: Home Assistant shows the new version, never installs it.
-- Published after each collection, health and backups pass, only what changed. A machine that disappears, or a group you untick, is removed from Home Assistant. « Remove from Home Assistant » takes everything away at once.
-- Cards: the custom « Device Card » (its « Integration Card ») shows every machine like its device page.
+- The **« MyServices » update entity** now appears on an installed image: its version carries its commit (`v0.40.0-430881b2…`), which was taken for a development build. Home Assistant shows `0.40.1` against the latest release.
+- The export is now listed as checked on a real installation (the author's Home Assistant, Mosquitto broker).
+- **Administration › Integrations › Home Assistant (MQTT)**: the port stays next to the broker's address.
 
-**Administration › Integrations**
-- A new menu entry for what other tools read from MyServices: **API and MCP** (the tokens, moved from Accounts and access) and **Home Assistant (MQTT)**. Old `#settings/api` links still work.
+**README: a Home Assistant section**
+- What Home Assistant receives: the MyServices device, one device per machine, the update entities, how entity IDs are built, the lists given as attributes.
+- Three cards to paste (with Device Card and auto-entities from HACS): every machine like its device page (a new machine shows up by itself), the MyServices summary, every update waiting.
+- Four automations to paste: a machine offline for 5 minutes, a container restarting in a loop, more than 50 failed SSH logins over 24 h, one more service down.
 
 **Services › Installed by hand**
-- A **search box**: a program by its name, path, repository, machine, systemd unit or version, combined with the chips.
-- **Agents linked to their server**: PatchMon, Pulse, Beszel, Dockhand (Hawser) and Home Assistant (Go Hass Agent) agents say « agent of PatchMon », with a link to the server. The server's page gets an « Agents » section (one row per machine) and its card says « 7 agents » (orange when some need an update). An agent that must follow its server's version (Pulse) is compared with the server, no longer with GitHub.
+- The « stopped » and « up to date » counts of the page header no longer follow the search box: they count the whole page, like « updates available ».
+
+**Security**
+- An SVG avatar or custom icon holding a processing instruction (`<?xml-stylesheet?>` or any other `<?…?>` than the XML declaration) is refused. The parser dropped it without a word, while a browser opening the file follows it. Files already saved stay as they are.
 
 **Updating**: `docker compose pull`, then `docker compose up -d` (with the `:latest` image). Nothing else to do. See [MIGRATION.md](MIGRATION.md).
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.40.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Image**: `ghcr.io/erreur32/myservices:0.40.1` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
 - **Agents**: unchanged (Linux v12, Windows v11).
-- **API and MCP**: `GET /api/v1/updates` and `get_updates` (every update of the network, with a summary; `only=` keeps some sections), `GET /api/v1/tools` and `list_installed_tools` (programs installed by hand, with `agent_of`, grouped by server). A read token reaches both.
-- **MQTT**: `GET`/`PUT /api/v1/system/mqtt`, `POST /api/v1/system/mqtt/test`, `/publish`, `/remove` (admin, audited). MQTT 3.1.1 client in the standard library (`msv/export/mqtt.py`), no new dependency; TLS always verified; the password encrypted at rest.
+- **API and MCP**: unchanged.
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).
