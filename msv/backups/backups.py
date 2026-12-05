@@ -821,7 +821,7 @@ def analyse(meta: dict, res: dict, sres: dict, now: float) -> dict:
                     L["age"] = age_days(oldest["mtime"], now)
                     L["oldest"] = oldest
                     L["level"] = level_for_age(L["age"], max_age)
-                    L["detail"] = f"{len(latest)} archives, la plus ancienne : {oldest['name']}"
+                    L["detail"] = f"{plural(len(latest), 'archive')}, la plus ancienne : {oldest['name']}"
                 else:
                     L["age"] = age_days(files[0]["mtime"], now)
                     L["level"] = level_for_age(L["age"], max_age)
