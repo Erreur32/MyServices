@@ -23,8 +23,12 @@ DATASTORE_TYPES = ("VMFS", "NFS", "vsan", "VVOL")   # not the boot volumes (vfat
 def vim_fields(text: str) -> dict[str, str | None]:
     """« key = value, » lines of a vim-cmd dump: {key: value} (first occurrence, quotes removed, <unset> = None)."""
     out: dict[str, str | None] = {}
-    for m in re.finditer(r"^\s*(\w+) = (.*?),?\s*$", text, re.M):
-        k, v = m.group(1), m.group(2).strip()
+    for line in text.splitlines():
+        m = re.match(r"\s*+(\w++) = ", line)
+        if not m:
+            continue
+        v = line[m.end():].rstrip()
+        k, v = m.group(1), (v[:-1] if v.endswith(",") else v).strip()
         if k in out or v.endswith(("{", "[")):
             continue
         out[k] = None if v == "<unset>" else v.strip("'\"")
