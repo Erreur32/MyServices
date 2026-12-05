@@ -70,15 +70,18 @@ def header_params(text: str) -> dict[str, str]:
         if text[j:j + 1] != "=":
             i = j
             continue
-        k = j + 1
-        close = text.find('"', k + 1) if text[k:k + 1] == '"' else -1
-        if close >= 0:
-            out[text[i:j]], i = text[k + 1:close], close + 1
-            continue
-        e = k
-        while e < n and not text[e].isspace() and text[e] != ",":
-            e += 1
-        if e > k:
-            out[text[i:j]] = text[k:e]
-        i = max(e, j + 1)
+        value, end = _param_value(text, j + 1)
+        if value is not None:
+            out[text[i:j]] = value
+        i = max(end, j + 1)
     return out
+
+
+def _param_value(text: str, k: int) -> tuple[str | None, int]:
+    """The value of a header parameter that starts at k (« "quoted" » or a bare run up to a blank or a comma) and where it ends; None when empty."""
+    if text[k:k + 1] == '"' and (close := text.find('"', k + 1)) >= 0:
+        return text[k + 1:close], close + 1
+    e = k
+    while e < len(text) and not text[e].isspace() and text[e] != ",":
+        e += 1
+    return (text[k:e] if e > k else None), e
