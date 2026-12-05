@@ -103,7 +103,7 @@ export function MqttSettings() {
       <form onSubmit={save} className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <DetailSection icon={Radio} title={tx("Broker")} tone="link" right={<Switch on={st.enabled} disabled={busy} onChange={turn} label={tx("Publier vers Home Assistant")} />}>
           <DetailRow k={tx("Adresse")}>
-            <input className={`${input} min-w-0 flex-1 font-mono`} value={st.host} placeholder="192.168.1.10" aria-label={tx("Adresse")} onChange={(e) => set({ host: e.target.value })} />
+            <input className={`${input} min-w-0 flex-1 font-mono`} value={st.host} placeholder="homeassistant.local" aria-label={tx("Adresse")} onChange={(e) => set({ host: e.target.value })} />
             <input className={`${input} w-24 font-mono`} type="number" min={1} max={65535} value={st.port} aria-label={tx("Port")} onChange={(e) => set({ port: Number(e.target.value) })} />
           </DetailRow>
           <DetailRow k={tx("Chiffrement")}>
