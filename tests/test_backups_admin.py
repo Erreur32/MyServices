@@ -282,6 +282,21 @@ class Copies(Base):
         s = ba.current()["sets"][0]
         self.assertEqual((s["copies"], s["expect_offsite"]), ([], False))
 
+    def test_copy_moved_to_a_mounted_storage(self):
+        """A Freebox (no SSH, read through its mount point on the MyServices host) takes a copy whose folder is under that mount point."""
+        meta = json.loads(self.meta.read_text(encoding="utf-8"))
+        meta["hosts"].append({"id": "freebox", "label": "Freebox NVME", "ip": "192.168.1.254", "ssh": None, "kind": "stockage CIFS", "mount": "/mnt/freebox/"})
+        self.meta.write_text(json.dumps(meta), encoding="utf-8")
+        ba.add_copy(self.sid, "10.0.0.5", "/mnt/freebox/backup/serveur")
+        self.assertEqual(ba.current()["storages"], [{"ip": "192.168.1.254", "name": "Freebox NVME", "mount": "/mnt/freebox"}])
+        ba.update_location(self.sid, 1, ip="192.168.1.254")
+        s = ba.current()["sets"][0]
+        self.assertEqual((s["copies"][0]["host"], s["copies"][0]["path"]), ("Freebox NVME", "/mnt/freebox/backup/serveur"))
+        for args in ((self.sid, 0, "192.168.1.254", "/mnt/freebox/x"),   # the source stays on a machine
+                     (self.sid, 1, "192.168.1.254", "/srv/elsewhere")):     # a folder outside the mount point
+            with self.assertRaises(ba.BackupError, msg=args):
+                ba.update_location(*args)
+
     def test_copie_sur_la_meme_machine_n_exige_rien(self):
         self.assertEqual(ba.add_copy(self.sid, "10.0.0.2", "/mnt/disque2/backup"), {"offsite": False})
         self.assertFalse(ba.current()["sets"][0]["expect_offsite"])
