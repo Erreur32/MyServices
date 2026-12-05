@@ -43,16 +43,20 @@ def agents(rows: list[dict]) -> list[dict]:
 
 def containers(data: dict) -> list[dict]:
     """Containers whose image has a newer version, as told by the container tools (Dockhand, Dozzle, Portainer, Arcane)."""
-    out = []
-    for c in data.get("containers") or []:
-        if not c.get("ok") or c.get("stale") or c.get("links_only"):
-            continue
-        for env in c.get("environments") or []:
-            for u in env.get("updates") or []:
-                if name := str(u.get("container") or "")[:80]:
-                    out.append({"container": name, "image": str(u.get("image") or "")[:120] or None,
-                                "machine": env.get("name") or env.get("host"), "source": c.get("name")})
+    out = [row for c in data.get("containers") or [] if c.get("ok") and not c.get("stale") and not c.get("links_only")
+           for row in _tool_container_updates(c)]
     return sorted(out, key=lambda x: (str(x["machine"]).casefold(), x["container"].casefold()))
+
+
+def _tool_container_updates(c: dict) -> list[dict]:
+    """The containers with a newer image in each environment of one container tool."""
+    out = []
+    for env in c.get("environments") or []:
+        for u in env.get("updates") or []:
+            if name := str(u.get("container") or "")[:80]:
+                out.append({"container": name, "image": str(u.get("image") or "")[:120] or None,
+                            "machine": env.get("name") or env.get("host"), "source": c.get("name")})
+    return out
 
 
 def services(data: dict, latest: dict) -> list[dict]:
