@@ -203,15 +203,44 @@ def _measures(h: dict) -> dict:
     return st
 
 
-def _machine_state(h: dict) -> dict:
-    """The values of one machine that exist in its health report (a value never read is left out, not sent as 0)."""
-    docker, apt = h.get("docker") or {}, h.get("apt") or {}
-    st = {"online": onoff(h.get("reachable")), "level": h.get("level") or "na", "reboot": onoff(h.get("reboot_required")), **_measures(h)}
-    if docker.get("accessible"):
-        st["containers"] = int(docker.get("total") or 0) - int(docker.get("stopped") or 0)
-    if apt.get("available") is not False and h.get("reachable"):
+def _docker(docker: dict) -> dict:
+    """Containers running, unhealthy, stopped and restarting, with the names of the stopped ones (an attribute in Home Assistant)."""
+    if not docker.get("accessible"):
+        return {}
+    stopped = int(docker.get("stopped") or 0)
+    return {"containers": int(docker.get("total") or 0) - stopped, "containers_unhealthy": int(docker.get("unhealthy") or 0),
+            "containers_stopped": stopped, "containers_restarting": int(docker.get("restarting") or 0),
+            "containers_stopped_names": [str(c.get("name")) for c in docker.get("stopped_list") or [] if isinstance(c, dict)][:LIST_MAX]}
+
+
+def _system(h: dict) -> dict:
+    """Packages waiting, failed system services (systemd, or Windows through the agent; their names as an attribute) and failed SSH logins
+    over 24 h: only on a machine read now."""
+    if not h.get("reachable"):
+        return {}
+    st, apt, ssh = {}, h.get("apt") or {}, h.get("ssh_auth") or {}
+    if apt.get("available") is not False:
         st["packages"] = apt.get("upgradable") or 0
+    failed, read_by = (h.get("systemd") or {}).get("failed"), set(h.get("sources") or [h.get("source")])
+    if isinstance(failed, list) and (failed or read_by & {"ssh", "agent"}):   # Beszel alone: an empty list may mean « not read »
+        st |= {"systemd_failed": len(failed), "systemd_units": [str(u.get("unit")) for u in failed if isinstance(u, dict)][:LIST_MAX]}
+    if ssh.get("available"):
+        st["ssh_failed"] = int(ssh.get("failed_24h") or 0)
     return st
+
+
+def _services(row: dict | None) -> dict:
+    """The services of the machine, as the Machines page counts them: running and down."""
+    if not row or row.get("services") is None:
+        return {}
+    down = int(row.get("down") or 0)
+    return {"services_running": int(row["services"]) - down, "services_down": down}
+
+
+def _machine_state(h: dict, svc: dict | None = None) -> dict:
+    """The values of one machine that exist in its health report (a value never read is left out, not sent as 0)."""
+    return {"online": onoff(h.get("reachable")), "level": h.get("level") or "na", "reboot": onoff(h.get("reboot_required")),
+            **_measures(h), **_docker(h.get("docker") or {}), **_system(h), **_services(svc)}
 
 
 MEASURES = (("cpu", "Processeur", {"unit_of_measurement": "%", "icon": "mdi:cpu-64-bit"}),
@@ -219,7 +248,15 @@ MEASURES = (("cpu", "Processeur", {"unit_of_measurement": "%", "icon": "mdi:cpu-
             ("disk", "Disque le plus plein", {"unit_of_measurement": "%", "icon": "mdi:harddisk"}),
             ("temp", "Température", {"unit_of_measurement": "°C", "device_class": "temperature"}),
             ("containers", "Conteneurs en marche", {"icon": "mdi:docker"}),
-            ("packages", "Paquets à mettre à jour", {"icon": "mdi:package-up"}))
+            ("packages", "Paquets à mettre à jour", {"icon": "mdi:package-up"}),
+            ("containers_unhealthy", "Conteneurs malades", {"icon": "mdi:docker"}),
+            ("containers_stopped", "Conteneurs arrêtés", {"icon": "mdi:docker", "attrs": "containers_stopped_names"}),
+            ("containers_restarting", "Conteneurs qui redémarrent", {"icon": "mdi:restart-alert"}),
+            ("systemd_failed", "Services système en échec", {"icon": "mdi:alert-octagon", "attrs": "systemd_units"}),
+            ("ssh_failed", "Échecs de connexion SSH (24 h)", {"icon": "mdi:shield-alert"}),
+            ("services_running", "Services en marche", {"icon": "mdi:check-network"}),
+            ("services_down", "Services tombés", {"icon": "mdi:alert-circle"}))
+LIST_MAX = 30   # names sent as an attribute, at most
 
 
 def _tool(out: Out, node: str, dev: dict, t: dict) -> None:
@@ -232,15 +269,18 @@ def _tool(out: Out, node: str, dev: dict, t: dict) -> None:
             t.get("latest_url"), summary)
 
 
-def _machine_values(out: Out, node: str, dev: dict, h: dict) -> None:
-    """A machine's state topic and its sensors: only the values its health report has."""
-    topic, st = f"{out.base}/machine/{slug(h.get('id'))}/state", _machine_state(h)
+def _machine_values(out: Out, node: str, dev: dict, h: dict, svc: dict | None = None) -> None:
+    """A machine's state topic and its sensors: only the values its health report has. A list of names (`attrs`) becomes an attribute of its sensor."""
+    topic, st = f"{out.base}/machine/{slug(h.get('id'))}/state", _machine_state(h, svc)
     out.state(topic, st)
     _binary(out, node, dev, topic, "online", "En ligne", device_class="connectivity")
     _binary(out, node, dev, topic, "reboot", "Redémarrage requis", device_class="problem", entity_category="diagnostic")
     _sensor(out, node, dev, topic, "level", "Santé", icon="mdi:heart-pulse")
     for key, name, extra in MEASURES:
         if key in st:
+            extra = dict(extra)
+            if attrs := extra.pop("attrs", None):
+                extra |= {"json_attributes_topic": topic, "json_attributes_template": f'{{{{ {{"noms": value_json.{attrs}}} | tojson }}}}'}
             _sensor(out, node, dev, topic, key, name, state_class="measurement", **extra)
 
 
@@ -256,10 +296,10 @@ def _agents_by_ip(rows: list[dict]) -> dict:
     return out
 
 
-def _machine(out: Out, h: dict, groups: set[str], tools: list[dict], agent: dict | None) -> None:
+def _machine(out: Out, h: dict, groups: set[str], tools: list[dict], agent: dict | None, svc: dict | None = None) -> None:
     node, dev = f"{NODE}_{slug(h.get('id'))}", _device_machine(h)
     if "machines" in groups:
-        _machine_values(out, node, dev, h)
+        _machine_values(out, node, dev, h, svc)
     if "tools" in groups:
         for t in tools:
             if t.get("version"):
@@ -270,16 +310,18 @@ def _machine(out: Out, h: dict, groups: set[str], tools: list[dict], agent: dict
 
 def build(src: dict, prefix: str = DEFAULT_PREFIX, base: str = DEFAULT_BASE, groups: list[str] | None = None) -> Out:
     """Every message of one publication. `src`: version, page_url, last_pass, collector_running, health_level, health (stats.json),
-    services {up, total}, backups (summary), updates (msv.core.updates.build), tools (tool rows), agents (agent rows)."""
+    services {up, total}, backups (summary), updates (msv.core.updates.build), tools (tool rows), agents (agent rows),
+    machines (data.json machine_list: services and down per address)."""
     out, want = Out(prefix, base), set(groups if groups is not None else GROUPS)
     _global(out, src, want)
     by_host: dict[str, list[dict]] = {}
     for t in src.get("tools") or []:
         by_host.setdefault(str(t.get("host_id")), []).append(t)
     agents = _agents_by_ip(src.get("agents") or [])
+    services = {m.get("ip"): m for m in src.get("machines") or [] if isinstance(m, dict)}
     for h in (src.get("health") or {}).get("hosts") or []:
         ip = str(h.get("name") or "").partition(" · ")[2]
-        _machine(out, h, want, by_host.get(str(h.get("id")), []), agents.get(ip))
+        _machine(out, h, want, by_host.get(str(h.get("id")), []), agents.get(ip), services.get(ip))
     return out
 
 
