@@ -2355,7 +2355,8 @@ def main() -> None:
         print(f"⚠ logiciels installés à la main : {e}", file=sys.stderr)
     overall = worst(*(h["level"] for h in hosts))
     connectors = [{"type": st.type, "name": st.name, "ok": st.ok, "message": st.message} for st in besz_status] or previous_connectors   # a pass of one machine reads no Beszel: it keeps the last states
-    stats = {"timestamp": ts, "hosts": hosts, "asleep": asleep, "overall_level": overall, "connectors": connectors, "tools_latest": tools_latest}
+    stats = {"timestamp": ts, "hosts": hosts, "asleep": asleep, "overall_level": overall, "connectors": connectors, "tools_latest": tools_latest,
+             "tools_github": installed.github_status(STATE_DIR)}
     print(f"→ global={overall.upper()}")
 
     if dry:
