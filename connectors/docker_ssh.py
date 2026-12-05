@@ -29,6 +29,28 @@ def publish_ports(spec):
     return sorted(out)
 
 
+def port_pairs(spec: str) -> list[tuple[int, int]]:
+    """(host port, container port) of each single TCP port `docker ps` shows (« 0.0.0.0:8080->80/tcp, [::]:8080->80/tcp »), whatever the
+    address it is bound to; ranges and UDP left out. Read piece by piece, no regular expression."""
+    out = []
+    for part in (spec or "").split(","):
+        left, arrow, right = part.strip().partition("->")
+        host, inner = left.rpartition(":")[2], right.removesuffix("/tcp")
+        if arrow and right.endswith("/tcp") and host.isdecimal() and inner.isdecimal():
+            out.append((int(host), int(inner)))
+    return out
+
+
+def ipv4_port(spec: str, inner: int) -> tuple[str, int] | None:
+    """(IPv4 address, host port) the container port `inner` is published on, the first one `docker ps` shows; None when it is not."""
+    for part in (spec or "").split(","):
+        left, _, right = part.strip().partition("->")
+        ip, _, host = left.rpartition(":")
+        if right == f"{inner}/tcp" and host.isdecimal() and ip.count(".") == 3 and all(x.isdecimal() for x in ip.split(".")):
+            return ip, int(host)
+    return None
+
+
 def loopback_ports(spec):
     """Ports TCP publiés sur la boucle locale de l'hôte (127.0.0.1:3011->3000/tcp) : invisibles du LAN, mais un relais de la même
     machine (Anubis, Apache, nginx) peut les viser ; servent à nommer ce qu'il y a derrière lui."""
