@@ -140,6 +140,7 @@ class LinuxAgentScripts(unittest.TestCase):
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         asked = []
         ns["run"] = lambda cmd, timeout: (asked.append(cmd) or (0, "sda\nnvme0n1\nnvme0n1\n" if cmd == health.SMART_LIST_CMD else "x"))
+        ns["sudo_rules"] = lambda now: {"on": True, "smart": True}   # the smartctl rule is there (MSV_SMART)
         cmds = ns["collect"]()
         self.assertEqual(asked, health.LINUX_AGENT_COMMANDS + agents.inventory_commands()
                          + [health.smart_cmd("sda"), health.smart_cmd("nvme0")])   # one per disk, deduplicated
@@ -150,6 +151,7 @@ class LinuxAgentScripts(unittest.TestCase):
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         asked = []
         ns["run"] = lambda cmd, timeout: (asked.append(cmd) or (0, "sda;reboot\n$(id)\nsdb\n" if cmd == health.SMART_LIST_CMD else "x"))
+        ns["sudo_rules"] = lambda now: {"on": True, "smart": True}   # the smartctl rule is there (MSV_SMART)
         ns["collect"]()
         self.assertEqual(asked[-1], health.smart_cmd("sdb"))
         self.assertFalse([c for c in asked if "sda;reboot" in c or "$(id)" in c])           # a disk name is never interpolated unchecked
@@ -166,6 +168,7 @@ class LinuxAgentScripts(unittest.TestCase):
             ns = self.agent(str(Path(d) / "cache.json"))
             asked = []
             ns["run"] = lambda cmd, timeout: (asked.append(cmd) or (0, "sda\n" if cmd == health.SMART_LIST_CMD else "x"))
+            ns["sudo_rules"] = lambda now: {"on": True, "smart": True}   # the smartctl rule is there (MSV_SMART)
             first = ns["collect"]()
             asked.clear()
             second = ns["collect"]()
@@ -396,6 +399,22 @@ class LinuxAgentScripts(unittest.TestCase):
             self.assertEqual(got, {"sudo": True, "dns": True, "borgmatic": True, "backups": True, "backupDirs": ["/mnt/nas"], "npm": ""})
             self.assertNotIn("secret", json.dumps(got))
             self.assertEqual(ns["install_options"]({"npm": {"path": "/srv/npm-api.sh"}}, 100000 + ns["SUDO_EVERY"])["npm"], "/srv/npm-api.sh")
+
+    def test_smart_only_with_its_sudo_rule(self):
+        """Without the smartctl rule, sudo refuses and mails a security alert: the agent does not ask at all."""
+        import tempfile as tf
+        for rules, asked in (("    (root) NOPASSWD: /usr/sbin/needrestart -b -r l\n", False),
+                             ("    (root) NOPASSWD: /usr/sbin/needrestart -b -r l, /usr/sbin/smartctl -H /dev/*\n", True)):
+            ns = {"__name__": "agent_test", "__file__": "agent.py"}
+            exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
+            with tf.TemporaryDirectory() as d:
+                ns.update(DIR=d, SUDO_STATE=str(Path(d, "sudo.json")), COMMANDS=[ns["SMART_LIST"]], save_cache=lambda *a: None)
+                ns["load_cache"] = lambda path=None: {} if path is None else json.loads(Path(path).read_text()) if Path(path).exists() else {}
+                ran = []
+                ns["run_cached"] = lambda cmd, *a: ran.append(cmd) or (0, "sda\n")
+                ns["run"] = lambda cmd, timeout: (0, rules)
+                got = ns["collect"]()
+                self.assertEqual(any("smartctl -H /dev/sda" in c for c in got), asked, rules)
 
     def test_options_lues_par_le_serveur_sans_chemin_dangereux(self):
         rep = lambda o: {"data": {"cmds": {"options": [0, json.dumps(o)]}}}  # noqa: E731
