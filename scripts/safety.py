@@ -75,8 +75,8 @@ SECRETS = [
 ]
 # nom = "valeur" écrit en dur
 ASSIGN = re.compile(
-    r"""(?ix)\b([\w.-]*(?:password|passwd|passphrase|secret|token|api[_-]?key|private[_-]?key)[\w.-]*)
-        ["']?\s*[:=]\s*["']([^"'\s$<{}\[\]()]{8,})["']""")
+    r"""(?ix)\b([\w.-]++)["']?\s*+[:=]\s*+["']([^"'\s$<{}\[\]()]{8,})["']""")
+SECRET_NAME = re.compile(r"(?i)password|passwd|passphrase|secret|token|api[_-]?key|private[_-]?key")   # a name that says it holds a secret
 PLACEHOLDER = re.compile(
     r"(?i)^(?:[/~.][\w./~-]*|x+|\*+|\.+|change[-_]?me|example|exemple|secret|password|motdepasse|mot-de-passe|none|null|true|false|"
     r"your[-_].*|<.*>|dummy.*|fake.*|test.*|demo.*|todo|redacted|enc:v1:.*)$")
@@ -127,6 +127,8 @@ def scan_line(where: str, path: str, line: str) -> None:
             problems.append(f"{where}  {what}  ->  {line.strip()[:90]}")
     for m in ASSIGN.finditer(line):
         v = m.group(2)
+        if not SECRET_NAME.search(m.group(1)):
+            continue
         faux = path.startswith("tests/") and not (len(v) >= 20 and re.search(r"\d", v) and re.search(r"[A-Za-z]", v))
         if not faux and not PLACEHOLDER.match(v):
             problems.append(f"{where}  valeur en dur pour « {m.group(1)} »  ->  {line.strip()[:90]}")
