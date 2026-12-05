@@ -18,6 +18,8 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 - **SVG images** (avatars, custom icons): a processing instruction such as `<?xml-stylesheet?>` is now refused; the parser dropped it without a word, while a browser opening the file follows it.
 
 ### Fixed
+- **Installed by hand**: the « stopped » and « up to date » counts of the page header no longer follow the search box.
+- **Home Assistant (MQTT) page**: the port stays next to the broker's address.
 - **Home Assistant over MQTT**: the « MyServices » update entity was missing on an installed image, whose version carries its commit (`v0.40.0-430881b2…`); it now shows `0.40.0` against the latest release.
 
 ## v0.40.0 (2026-12-05)
