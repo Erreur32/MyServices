@@ -457,3 +457,28 @@ def set_mail_settings(core, host: str, port: int, security: str, user: str, pass
     _update_config(core, change, secret=bool(vals.get("smtp_password")))
     core.CFG.update(vals)
     return mail_settings(core)
+
+
+def set_mqtt_settings(core, conf: dict) -> dict:
+    """Saves the MQTT export (Home Assistant); password None or empty: the saved one is kept, « - » clears it. Defaults are not written."""
+    from msv.core.config import DEFAULTS
+    from msv.export import ha_mqtt
+    vals = {"mqtt_enabled": bool(conf.get("enabled")), "mqtt_host": str(conf.get("host") or "").strip(), "mqtt_port": int(conf.get("port") or 1883),
+            "mqtt_tls": bool(conf.get("tls")), "mqtt_user": str(conf.get("user") or "").strip(),
+            "mqtt_prefix": str(conf.get("prefix") or ha_mqtt.DEFAULT_PREFIX).strip(), "mqtt_base": str(conf.get("base") or ha_mqtt.DEFAULT_BASE).strip(),
+            "mqtt_groups": [g for g in ha_mqtt.GROUPS if g in (conf.get("groups") or [])]}
+    ha_mqtt.check(vals["mqtt_host"], vals["mqtt_port"], vals["mqtt_prefix"], vals["mqtt_base"], conf.get("groups") or [])
+    if vals["mqtt_enabled"] and not vals["mqtt_host"]:
+        raise ValueError("adresse du broker requise pour publier")
+    if pw := conf.get("password"):
+        vals["mqtt_password"] = "" if pw == "-" else pw
+
+    def change(raw: dict) -> None:
+        for k, v in vals.items():
+            if v == DEFAULTS.get(k) or v == "":
+                raw.pop(k, None)   # default: not written
+            else:
+                raw[k] = v
+    _update_config(core, change, secret=bool(vals.get("mqtt_password")))
+    core.CFG.update(vals)
+    return ha_mqtt.settings(core.CFG)
