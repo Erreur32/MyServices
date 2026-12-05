@@ -371,7 +371,8 @@ TOOLS = {
                                            "include_hidden": {"type": "boolean", "description": "compter aussi les logiciels masqués par l'admin"}}}, t_updates),
     "list_installed_tools": ("read", "Logiciels installés à la main (hors apt et Docker : croc, uv, beszel-agent, patchmon-agent…), machine par machine : "
                              "version, dernière version, état une fois les choix de l'admin appliqués (maj, ok, unknown, err, absent, owner), "
-                             "service systemd, commande de mise à jour ; machines dont ils ne sont pas lus.",
+                             "service systemd, commande de mise à jour, serveur dont c'est l'agent (agent_of : Beszel, Dockhand, PatchMon, Pulse…) ; "
+                             "agents regroupés par serveur ; machines dont ils ne sont pas lus.",
                              {**OBJ, "properties": {"machine": {"type": "string", "description": "nom, IP ou identifiant de la machine"},
                                                     "state": {"type": "string", "enum": ["maj", "ok", "unknown", "err", "absent", "owner"]},
                                                     "query": {"type": "string", "description": "texte cherché (nom, chemin, dépôt)"},
