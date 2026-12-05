@@ -11,6 +11,14 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Added
+- **More applications recognized**: Actual Budget, ComfyUI, Kokoro TTS, YoutubeDL-Material, Networking Toolbox, NextExplorer, MyServices, BanviewR, TopviewR, Tailscale, Exim and Go Hass Agent; AdGuard Home and Anubis also when they run outside Docker.
+- **Two new clues** for a container whose image is only an id (built locally, pulled by digest): the title its image declares (`org.opencontainers.image.title`, « llama.cpp ») and its own name when it is exactly an application's (« umami »). A base image's title (« openSUSE Tumbleweed Base Container ») is ignored. Both give a « probable » match, after the image.
+
+### Changed
+- **Services without a known application**: their card shows the title the image declares when it says something, else the container name without Docker Compose's replica number (« pl_mail-php-1 » becomes « pl_mail-php »); containers whose names differ only by case are one card.
+- **Help texts and messages point to today's menu** (about thirty): « Collection › Connectors », « Collection › Tasks and schedules », « Application › Updates », « Machines », « Notifications »… instead of the old « Settings → … ». The connector field « Read every (min) » and its help are now translated.
+
 ## v0.43.0 (2026-12-05)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
