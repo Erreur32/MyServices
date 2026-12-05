@@ -27,7 +27,7 @@ import { ChoiceFields } from "../components/ChoiceFields";
 
 export interface SetRow { id: string; label: string; origin: string; origin_ip?: string | null; path: string | null; veeam_job: string | null; agent_backup?: string | null; pbs_group: string | null; synology_task?: string | null; vzdump?: string | null; remote?: boolean; max_age_days: number; ha: boolean; editable: boolean; expect_offsite: boolean; copies?: CopyRow[]; cadence_days?: number | null; archived?: boolean; schedule?: string; retention?: string; note?: string; mode?: "latest" | "each"; locations?: LocRow[] }
 const AGES = [2, 8, 15, 31];   // thresholds advised from the observed rhythm: daily, weekly, every 15 days, monthly
-interface Current { sets: SetRow[]; exists: boolean; tab: boolean; patterns: string[]; host_patterns?: Record<string, string[]>; default_path: string; machines: number; ssh_machines?: SshMachine[]; veeam: VeeamState; ha: HaState; pbs: PbsState; synology?: SynologyState; vzdump: VzdumpState; remote?: RemoteAccountState[] }
+interface Current { sets: SetRow[]; exists: boolean; tab: boolean; patterns: string[]; host_patterns?: Record<string, string[]>; default_path: string; machines: number; ssh_machines?: SshMachine[]; storages?: SshMachine[]; veeam: VeeamState; ha: HaState; pbs: PbsState; synology?: SynologyState; vzdump: VzdumpState; remote?: RemoteAccountState[] }
 interface Folder { path: string; size: number | null; newest: number | null; newest_name: string; readable: boolean; followed: boolean; default?: boolean }
 interface Found { ip: string; name: string; ssh: string; ok: boolean; error: string; folders: Folder[] }
 interface Choice { on: boolean; label: string; age: string }
@@ -153,8 +153,8 @@ function SetField({ k, children }: Readonly<{ k: string; children: ReactNode }>)
 }
 
 /** One followed set on a settings page of its own (#settings/backups/<set id>), opened by « Set » in Backups → Sets */
-function SetPage({ s, m, issues, sshMachines, found, busy, onChange, onRemove, onDone, setNote }: Readonly<{
-  s: SetRow; m?: Machine; issues: Issue[]; sshMachines: SshMachine[]; found: Found[] | null; busy: boolean;
+function SetPage({ s, m, issues, sshMachines, storages, found, busy, onChange, onRemove, onDone, setNote }: Readonly<{
+  s: SetRow; m?: Machine; issues: Issue[]; sshMachines: SshMachine[]; storages: SshMachine[]; found: Found[] | null; busy: boolean;
   onChange: (body: SetChange, done?: string) => Promise<boolean>; onRemove: () => void; onDone: () => void; setNote: (n: Note) => void;
 }>) {
   const [edit, setEdit] = useState<"" | "rename" | "path" | "remove">("");
@@ -217,7 +217,7 @@ function SetPage({ s, m, issues, sshMachines, found, busy, onChange, onRemove, o
       {s.path && (
         <div className="border-t border-line/60 pt-3">
           <h3 className="mb-2 flex items-center gap-2 text-sm font-bold"><Copy size={14} aria-hidden />{tx("Copies ailleurs")}</h3>
-          <SetCopies setId={s.id} origin={s.origin} copies={s.copies ?? []} locations={s.locations} machines={sshMachines} found={found} busy={busy} onDone={onDone} setNote={setNote} />
+          <SetCopies setId={s.id} origin={s.origin} copies={s.copies ?? []} locations={s.locations} machines={sshMachines} storages={storages} found={found} busy={busy} onDone={onDone} setNote={setNote} />
         </div>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line/60 pt-3">
@@ -496,7 +496,7 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
             {dirty && <button type="button" className={`${primary} mt-2`} disabled={busy} onClick={() => void savePatterns()}>{tx("Enregistrer les emplacements")}</button>}
       </Card>,
       unlinked: <UnlinkedBackups b={backups} />,
-      set: one ? <SetPage s={one} m={machineOf(one.origin_ip)} issues={issuesOf(one.id)} sshMachines={cur.ssh_machines ?? []} found={found} busy={busyId === one.id}
+      set: one ? <SetPage s={one} m={machineOf(one.origin_ip)} issues={issuesOf(one.id)} sshMachines={cur.ssh_machines ?? []} storages={cur.storages ?? []} found={found} busy={busyId === one.id}
         onChange={(body, done) => change(one.id, body, done)} onRemove={() => void remove(one.id)} onDone={load} setNote={setNote} />
         : <Card><p className="text-sm text-muted">{tx("Ce jeu n'existe plus.")} <a href="#backups/all" className="text-link hover:underline">{tx("Jeux")} ›</a></p></Card>,
   };
