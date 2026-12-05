@@ -77,6 +77,7 @@ EXPOSE 8090
 HEALTHCHECK --interval=60s --timeout=5s --start-period=20s \
   CMD python3 -c "import urllib.request,os; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"MYSERVICES_PORT\"]}/healthz', timeout=4)"
 # tini en PID 1 : récupère les processus orphelins (ssh lancés par les tâches), sinon ils restent zombies sous server.py jusqu'à
-# remplir la limite de processus du conteneur (« can't start new thread »)
-ENTRYPOINT ["/usr/bin/tini", "--", "/app/entrypoint.sh"]
+# remplir la limite de processus du conteneur (« can't start new thread »). entrypoint.sh execs tini AFTER switching to the account
+# 10001: a tini left as root without CAP_KILL cannot forward the stop signal to the app (Exited (1) instead of 143).
+ENTRYPOINT ["/app/entrypoint.sh"]
 CMD ["python3", "-m", "msv.api.run"]
