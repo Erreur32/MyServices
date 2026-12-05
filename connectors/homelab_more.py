@@ -21,6 +21,11 @@ from connectors.base import ConnectorError, Field, Result
 from connectors.status_kit import StatusConnector, container_env, duration, fact, host_port, num, rows, size
 from msv.core.plural import agree, plural
 
+VERIFY_TLS_LABEL = "Vérifier le certificat HTTPS"
+API_TOKEN_LABEL = "Jeton d'API"
+API_KEY_LABEL = "Clé d'API"
+PASSWORD_LABEL = "Mot de passe"
+
 CONTAINER, DEVICE = "conteneur", "appareil"   # words agreed with a count (msv.core.plural)
 AGENTS_DISCONNECTED = ("agent déconnecté", "agents déconnectés")
 AGENTS_NEVER = ("agent jamais connecté", "agents jamais connectés")
@@ -30,7 +35,7 @@ HTTP_401 = "HTTP 401"
 HTTP_403 = "HTTP 403"
 HTTP_404 = "HTTP 404"
 
-VERIFY = Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=True, help="à décocher pour un certificat auto-signé")
+VERIFY = Field("verify_tls", VERIFY_TLS_LABEL, "bool", default=True, help="à décocher pour un certificat auto-signé")
 DAY_MS = 86_400_000
 
 
@@ -51,7 +56,7 @@ class Pulse(StatusConnector):
     images = ("rcourtman/pulse", "ghcr.io/rcourtman/pulse")
     fields = (
         Field("url", "Adresse de Pulse", "url", required=True, help="http://<IP>:7655"),
-        Field("token", "Jeton d'API", "password", required=True, secret=True, help="Settings → Security → API tokens, portée monitoring:read"),
+        Field("token", API_TOKEN_LABEL, "password", required=True, secret=True, help="Settings → Security → API tokens, portée monitoring:read"),
         VERIFY,
     )
     setup_fields = ("url", "token")
@@ -163,7 +168,7 @@ class Arcane(StatusConnector):
     images = ("ghcr.io/getarcaneapp/manager", "ghcr.io/getarcaneapp/arcane", "ghcr.io/ofkm/arcane")
     fields = (
         Field("url", "Adresse d'Arcane", "url", required=True, help="http://<IP>:3552"),
-        Field("api_key", "Clé d'API", "password", required=True, secret=True, help="Settings → API Keys"),
+        Field("api_key", API_KEY_LABEL, "password", required=True, secret=True, help="Settings → API Keys"),
         VERIFY,
     )
     setup_fields = ("url", "api_key")
@@ -264,7 +269,7 @@ class Glances(StatusConnector):
     fields = (
         Field("url", "Adresse de Glances", "url", required=True, help="http://<IP>:61208"),
         Field("username", "Utilisateur (si Glances a un mot de passe)", help="facultatif : option --password de Glances"),
-        Field("password", "Mot de passe", "password", secret=True),
+        Field("password", PASSWORD_LABEL, "password", secret=True),
         VERIFY,
     )
     setup_fields = ("url",)
@@ -461,7 +466,7 @@ class SpeedtestTracker(StatusConnector):
     images = ("linuxserver/speedtest-tracker", "ghcr.io/alexjustesen/speedtest-tracker")
     fields = (
         Field("url", "Adresse de Speedtest Tracker", "url", required=True, help="http://<IP>:<port>"),
-        Field("token", "Jeton d'API", "password", required=True, secret=True, help="/admin/api-tokens, capacité « Read results »"),
+        Field("token", API_TOKEN_LABEL, "password", required=True, secret=True, help="/admin/api-tokens, capacité « Read results »"),
         Field("max_age_h", "Dernier test trop ancien après (heures)", "number", default=48),
         VERIFY,
     )
@@ -522,7 +527,7 @@ class NetAlertX(StatusConnector):
     images = ("jokobsk/netalertx", "ghcr.io/jokob-sk/netalertx", "ghcr.io/netalertx/netalertx")
     fields = (
         Field("url", "Adresse de l'API NetAlertX", "url", required=True, help="http://<IP>:20212 (port de l'API, pas celui de la page)"),
-        Field("token", "Jeton d'API", "password", required=True, secret=True, help="Settings → Core → API_TOKEN"),
+        Field("token", API_TOKEN_LABEL, "password", required=True, secret=True, help="Settings → Core → API_TOKEN"),
         VERIFY,
     )
     setup_fields = ("url", "token")
@@ -592,8 +597,8 @@ class Wazuh(StatusConnector):
     fields = (
         Field("url", "Adresse de l'API Wazuh", "url", required=True, help="https://<IP>:55000"),
         Field("username", "Utilisateur d'API", required=True, help="un utilisateur avec le rôle « readonly »"),
-        Field("password", "Mot de passe", "password", required=True, secret=True),
-        Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=False, help="certificat auto-signé par défaut chez Wazuh"),
+        Field("password", PASSWORD_LABEL, "password", required=True, secret=True),
+        Field("verify_tls", VERIFY_TLS_LABEL, "bool", default=False, help="certificat auto-signé par défaut chez Wazuh"),
         Field("indexer_url", "Adresse de l'indexeur (alertes)", "url", help="https://<IP>:9200 ; vide : pas d'alertes"),
         Field("indexer_username", "Utilisateur de l'indexeur", help="un utilisateur avec le rôle « readall »"),
         Field("indexer_password", "Mot de passe de l'indexeur", "password", secret=True),
@@ -782,7 +787,7 @@ class Umami(_Analytics):
     fields = (
         Field("url", "Adresse d'Umami", "url", required=True, help="http://<IP>:3000"),
         Field("username", "Utilisateur", required=True, help="un compte « View only »"),
-        Field("password", "Mot de passe", "password", required=True, secret=True),
+        Field("password", PASSWORD_LABEL, "password", required=True, secret=True),
         VERIFY,
     )
     setup_fields = ("url", "username", "password")
@@ -821,7 +826,7 @@ class Rybbit(_Analytics):
     images = ("ghcr.io/rybbit-io/rybbit-client", "ghcr.io/rybbit-io/rybbit-backend")
     fields = (
         Field("url", "Adresse de Rybbit", "url", required=True, help="l'adresse de la page Rybbit (elle relaie /api vers le serveur)"),
-        Field("api_key", "Clé d'API", "password", required=True, secret=True, help="Settings → Account → API keys"),
+        Field("api_key", API_KEY_LABEL, "password", required=True, secret=True, help="Settings → Account → API keys"),
         Field("sites", "Sites à suivre (numéros, séparés par des virgules)", help="facultatif : tous les sites de vos organisations sinon"),
         VERIFY,
     )
@@ -857,7 +862,7 @@ class Tautulli(StatusConnector):
     images = ("tautulli/tautulli", "linuxserver/tautulli", "ghcr.io/tautulli/tautulli")
     fields = (
         Field("url", "Adresse de Tautulli", "url", required=True, help="http://<IP>:8181"),
-        Field("api_key", "Clé d'API", "password", required=True, secret=True, help="Settings → Web Interface → API key"),
+        Field("api_key", API_KEY_LABEL, "password", required=True, secret=True, help="Settings → Web Interface → API key"),
         VERIFY,
     )
     setup_fields = ("url", "api_key")
@@ -904,7 +909,7 @@ class Webmin(StatusConnector):
     images = ()
     fields = (
         Field("url", "Adresse de Webmin", "url", required=True, help="https://<IP>:10000"),
-        Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=False, help="certificat auto-signé par défaut chez Webmin"),
+        Field("verify_tls", VERIFY_TLS_LABEL, "bool", default=False, help="certificat auto-signé par défaut chez Webmin"),
     )
     setup_fields = ("url",)
     guide = ("Aucun compte à créer : MyServices lit seulement la version de Webmin dans l'en-tête de la page de connexion.",)
