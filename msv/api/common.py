@@ -427,3 +427,30 @@ def installed_tools(machine: str | None = None, state: str | None = None, query:
     counts = {s: sum(1 for r in rows if r["state"] == s) for s in updates.TOOL_STATES}
     return {"generated": health.get("timestamp"), "count": len(rows), "by_state": {k: v for k, v in counts.items() if v},
             "tools": rows, "servers": updates.hubs_of(rows), "machines_not_read": updates.unread_tool_machines(hosts)}
+
+
+def mqtt_sources() -> dict:
+    """What the MQTT export publishes (msv.export.ha_mqtt.build), from what the tasks produced: one place for the passes and the page."""
+    from msv.collect import tile_history
+    data, health = read_produced(core.DATA_FILE) or {}, read_produced("health/stats.json") or {}
+    up = tile_history.services_points(data).get(tile_history.SERVICES_UP)
+    tools = installed_tools(include_hidden=False)["tools"]
+    try:
+        agent_rows = agents_store().listing()
+    except Exception:   # noqa: BLE001 - the agents' base unreadable: the rest is still published
+        agent_rows = []
+    return {"version": os.environ.get("MYSERVICES_VERSION", "dev"), "page_url": core.CFG.get("page_url") or "", "last_pass": data.get("generated"),
+            "collector_running": core.enabled("collect"), "health_level": health.get("overall_level"), "health": health,
+            "services": {"up": up[0], "total": up[1]} if up else None, "backups": (read_produced("backups.json") or {}).get("summary"),
+            "updates": network_updates(), "tools": tools, "agents": agent_rows}
+
+
+def mqtt_publish(trigger: str) -> dict | None:
+    """One publication to the broker when the export is on (after a pass, or « Publish now »); None when it is off."""
+    from msv.export import ha_mqtt
+    if not core.CFG.get("mqtt_enabled") or not core.CFG.get("mqtt_host"):
+        return None
+    out = ha_mqtt.publish(core.CFG, Path(core.CFG["state_dir"]), mqtt_sources(), trigger)
+    if not out.get("ok") and not out.get("skipped"):
+        core.log(f"⚠ MQTT : {out.get('message')}")
+    return out
