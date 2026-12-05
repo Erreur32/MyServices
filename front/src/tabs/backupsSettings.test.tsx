@@ -4,7 +4,7 @@ import { BackupsSettings, sourceOf, type SetRow } from "./BackupsSettings";
 
 const base: SetRow = { id: "a", label: "x", origin: "srv", path: null, veeam_job: null, pbs_group: null, max_age_days: 2, ha: false, editable: false, expect_offsite: false };
 
-describe("Réglages › Sauvegardes", () => {
+describe("Sauvegardes", () => {
   it("names the source of a set from its first location", () => {
     expect(sourceOf({ ...base, path: "/home/backup" })).toBe("folders");
     expect(sourceOf({ ...base, path: "/x", remote: true })).toBe("remote");
