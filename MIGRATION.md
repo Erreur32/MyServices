@@ -5,6 +5,13 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.45.1 → 0.45.2
+
+**Nothing to do.** No volume, agent or database change. Three things to know:
+- The image now starts tini after switching to the account 10001 (the entrypoint does it). Nothing changes in the compose; a `docker stop` now ends with code 0 instead of `Exited (1)`.
+- A Glances connector that showed « HTTP 404 » after an update to Glances 5 reads again by itself.
+- Services › Installed by hand shows a line on what GitHub answered: if it says the token is refused, create `MYSERVICES_GITHUB_TOKEN` again with « Public repositories (read-only) ».
+
 ## 0.45.0 → 0.45.1
 
 **Nothing to do.** No volume or database change. The Linux agents update themselves to version 14 at their next report (auto update on); an agent with auto update off shows its update in Collection › Agents. Two things to know:
