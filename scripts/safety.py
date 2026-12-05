@@ -22,6 +22,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+DIFF_FILTER = "--diff-filter=ACMR"
+
 ROOT = Path(__file__).resolve().parent.parent
 DENY_FILE = ROOT / ".safety-deny"
 IMAGES_OK = ROOT / "scripts" / "images-relues.txt"  # 32 premiers caractères du sha256 des images relues à l'œil (« empreinte  chemin »)
@@ -73,7 +75,7 @@ SECRETS = [
 ]
 # nom = "valeur" écrit en dur
 ASSIGN = re.compile(
-    r"""(?ix)\b([\w.-]*(?:password|passwd|passphrase|secret|token|api[_-]?key|apikey|private[_-]?key)[\w.-]*)
+    r"""(?ix)\b([\w.-]*(?:password|passwd|passphrase|secret|token|api[_-]?key|private[_-]?key)[\w.-]*)
         ["']?\s*[:=]\s*["']([^"'\s$<{}\[\]()]{8,})["']""")
 PLACEHOLDER = re.compile(
     r"(?i)^(?:[/~.][\w./~-]*|x+|\*+|\.+|change[-_]?me|example|exemple|secret|password|motdepasse|mot-de-passe|none|null|true|false|"
@@ -137,14 +139,14 @@ def scan_line(where: str, path: str, line: str) -> None:
 
 def scan_diff(label: str, args: list[str]) -> None:
     """Lignes ajoutées d'un diff + chemins ajoutés ou modifiés."""
-    names = git("diff", *args, "--name-only", "--diff-filter=ACMR", "-z").split("\0")
+    names = git("diff", *args, "--name-only", DIFF_FILTER, "-z").split("\0")
     for p in filter(None, names):
         if forbidden(p):
             problems.append(f"{label}  fichier interdit : {p}")
         elif PRIVATE_IP.search(p) or any(rx.search(p) for rx in DENY):
             problems.append(f"{label}  chemin sensible : {p}")
     path, n = "", 0
-    for ln in git("diff", *args, "-U0", "--no-color", "--no-ext-diff", "--diff-filter=ACMR").splitlines():
+    for ln in git("diff", *args, "-U0", "--no-color", "--no-ext-diff", DIFF_FILTER).splitlines():
         if ln.startswith("+++ "):
             path = ln[6:] if ln.startswith("+++ b/") else ""
         elif ln.startswith("@@"):
@@ -154,7 +156,7 @@ def scan_diff(label: str, args: list[str]) -> None:
             n += 1
             scan_line(f"{label} {path}:{n}", path, ln[1:])
     # images (illisibles par le scanner) et gros fichiers
-    for ln in git("diff", *args, "--numstat", "--diff-filter=ACMR").splitlines():
+    for ln in git("diff", *args, "--numstat", DIFF_FILTER).splitlines():
         a, b, p = (ln.split("\t") + ["", "", ""])[:3]
         if IMAGE.search(p):
             check_image(label, args, p)
