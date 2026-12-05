@@ -15,7 +15,7 @@ export const MSTATE: Record<MState, [Tone, string, string]> = {
   nossh: ["off", tx("en ligne, sans accès"), tx("Répond au ping, ni agent ni SSH")],
   off: ["off", tx("éteinte (voulu)"), tx("Éteinte volontairement, aucune alerte")],
   down: ["bad", tx("injoignable"), tx("Ne répond ni au ping ni en SSH")],
-  disabled: ["off", tx("non suivie"), tx("Désactivée dans Réglages → Machines : ni ping, ni SSH, ni santé, aucune alerte")],
+  disabled: ["off", tx("non suivie"), tx("Désactivée dans Machines : ni ping, ni SSH, ni santé, aucune alerte")],
 };
 export const ORDER: MState[] = ["ssh", "agent", "api", "network", "box", "manual", "refused", "nossh", "off", "down", "disabled"];
 
