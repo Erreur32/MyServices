@@ -30,6 +30,7 @@ SESSION_DAYS = 14                # modifiable (Réglages → Comptes) : set_sess
 SESSION_DAYS_MAX = 90
 LOGIN_MAX_FAIL = 10
 LOGIN_WINDOW = 15 * 60
+_ADD_FAILURE = "INSERT INTO login_failures (ip, ts) VALUES (?, ?)"
 USERNAME_RE = re.compile(r"^[a-zA-Z0-9._@-]{2,64}$")
 PASSWORD_MIN = 12
 
@@ -224,7 +225,7 @@ class Store:
     def note_failure(self, ip: str) -> None:
         """Counts a request against the same limit as a failed sign-in (forgotten password asked)."""
         with self._db() as db:
-            db.execute("INSERT INTO login_failures (ip, ts) VALUES (?, ?)", (ip, time.time()))
+            db.execute(_ADD_FAILURE, (ip, time.time()))
 
     def delete_user(self, username: str) -> None:
         with _lock, self._db() as db:
@@ -267,7 +268,7 @@ class Store:
             ok = False
         if not ok:
             with self._db() as db:
-                db.execute("INSERT INTO login_failures (ip, ts) VALUES (?, ?)", (ip, time.time()))
+                db.execute(_ADD_FAILURE, (ip, time.time()))
             return None
         return row
 
@@ -282,7 +283,7 @@ class Store:
                 raise OtpNeeded()
             if not self._otp_ok(dict(row), otp):
                 with self._db() as db:
-                    db.execute("INSERT INTO login_failures (ip, ts) VALUES (?, ?)", (ip, time.time()))
+                    db.execute(_ADD_FAILURE, (ip, time.time()))
                 return None
         token, csrf, now = secrets.token_urlsafe(32), secrets.token_urlsafe(24), time.time()
         with self._db() as db:
