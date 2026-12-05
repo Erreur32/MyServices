@@ -12,7 +12,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### Added
-- **README**: ready-made Home Assistant automations (machine offline, container restarting in a loop, failed SSH logins, one more service down); the MQTT export is now listed as checked on a real installation.
+- **README**: a Home Assistant section: what it receives, three ready-made cards (every machine like its device page, the MyServices summary, every update waiting) and four automations (machine offline, container restarting in a loop, failed SSH logins, one more service down); the MQTT export is now listed as checked on a real installation.
 
 ### Security
 - **SVG images** (avatars, custom icons): a processing instruction such as `<?xml-stylesheet?>` is now refused; the parser dropped it without a word, while a browser opening the file follows it.
