@@ -1,6 +1,6 @@
 // Réglages (admins) : une section à la fois, ouverte depuis le menu de gauche (Administration, ou le sujet qu'elle règle).
 // Comptes : les comptes (ajout, rôle, activation, nouveau mot de passe, suppression). Autres sections : un fichier chacune dans tabs/.
-import { ArrowRight, Eye, KeyRound, Plus, ShieldCheck, Timer, Trash2, UserCheck, UserPlus, UserRound, Users, UserX } from "lucide-react";
+import { ArrowRight, Eye, KeyRound, Plus, ShieldCheck, ShieldOff, Smartphone, Timer, Trash2, UserCheck, UserPlus, UserRound, Users, UserX } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { dateTime } from "../lib/format";
@@ -203,6 +203,8 @@ function AddUser({ onDone }: Readonly<{ onDone: () => void }>) {
   );
 }
 
+const confirm2fa = (name: string) => confirm(tx("Couper la double authentification de {0} ? Il se connectera avec son seul mot de passe jusqu'à ce qu'il la rallume.", name));
+
 function UserRow({ u, self, onDone }: Readonly<{ u: User; self: boolean; onDone: () => void }>) {
   const [note, setNote] = useState<Note>(null);
   const [pwOpen, setPwOpen] = useState(false), [pw, setPw] = useState("");
@@ -223,6 +225,7 @@ function UserRow({ u, self, onDone }: Readonly<{ u: User; self: boolean; onDone:
         </div>
         <Badge tone={u.role === "admin" ? "info" : "off"}>{u.role === "admin" ? <ShieldCheck size={11} aria-hidden /> : <Eye size={11} aria-hidden />}{ROLE[u.role]}</Badge>
         {u.disabled ? <Badge tone="warn">{tx("désactivé")}</Badge> : <Badge tone="ok">{tx("actif")}</Badge>}
+        {!!u.otp && <Badge tone="info" outline><Smartphone size={11} aria-hidden />2FA</Badge>}
         {!self && (
           <div className="flex flex-wrap gap-1.5">
             <span className="inline-flex rounded-lg border border-line bg-bg2 p-0.5" role="radiogroup" aria-label={tx("Rôle de {0}", u.username)}>
@@ -241,6 +244,12 @@ function UserRow({ u, self, onDone }: Readonly<{ u: User; self: boolean; onDone:
             <button type="button" className={quiet} onClick={() => { setPwOpen(!pwOpen); setNote(null); }} aria-expanded={pwOpen}>
               <KeyRound size={14} />{tx("Mot de passe")}
             </button>
+            {!!u.otp && (
+              <button type="button" className={quiet} title={tx("Téléphone perdu : le compte se connecte avec son seul mot de passe, puis la rallume dans son profil")}
+                onClick={() => { if (confirm2fa(u.username)) void run(() => send("POST", `${path}/otp/reset`), tx("double authentification de {0} coupée", u.username)); }}>
+                <ShieldOff size={14} />{tx("Couper la 2FA")}
+              </button>
+            )}
             {confirm ? (
               <>
                 <button type="button" className={danger} onClick={() => void run(() => send("DELETE", path), `${u.username} supprimé`)}>{tx("Confirmer")}</button>
