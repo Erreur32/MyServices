@@ -190,6 +190,7 @@ def current() -> dict:
     return {"sets": sets, "exists": _path().exists(), "tab": bool(config.CFG.get("backups_url")),
             "patterns": patterns_of(meta), "host_patterns": meta.get("discover_by_host", {}), "default_path": DEFAULT_PATH, "machines": len(_machines()),
             "ssh_machines": [{"ip": ip, "name": m["name"]} for ip, m in sorted(_machines().items(), key=lambda x: x[1]["name"].lower())],
+            "storages": [{"ip": ip, "name": st["name"], "mount": st["mount"]} for ip, st in sorted(_storages(meta).items(), key=lambda x: x[1]["name"].lower())],
             "veeam": _veeam_state(), "ha": _ha_state(meta), "pbs": _pbs_state(meta), "synology": _synology_state(meta),
             "vzdump": {"followed": sum(1 for s in meta.get("sets", []) if (s.get("locations") or [{}])[0].get("vzdump"))},
             "remote": _remote_state()}
@@ -404,17 +405,38 @@ def update_set(set_id: str, label: str | None = None, max_age_days: float | None
     _write(meta)
 
 
+def _storages(meta: dict) -> dict:
+    """Storages read through their mount point on the MyServices host (a Freebox, a NAS mounted in CIFS / NFS), with no SSH of their own:
+    {ip: {id, name, mount}}. A copy can be put there when its folder is under that mount point."""
+    return {h["ip"]: {"id": h["id"], "name": h.get("label") or h["id"], "mount": str(h["mount"]).rstrip("/")}
+            for h in meta.get("hosts", []) if h.get("mount") and h.get("ip") and not h.get("api")}
+
+
+def _storage_only(storage: dict) -> str:
+    return f"{storage['name']} : seulement pour une copie, dans un dossier sous {storage['mount']}"
+
+
+def _under(path: str, mount: str) -> bool:
+    return (path.rstrip("/") + "/").startswith(mount + "/")
+
+
 def _move_location(meta: dict, s: dict, index: int, ip: str, path: str | None) -> None:
-    """A folder place of a set goes to another machine (SSH); the source takes the set's origin with it."""
+    """A folder place of a set goes to another machine (SSH), or, for a copy, to a mounted storage when its folder is under the mount point;
+    the source takes the set's origin with it."""
     loc, hosts = s["locations"][index], {h["id"]: h for h in meta.setdefault("hosts", [])}
     if ip == hosts.get(loc.get("host"), {}).get("ip"):
         return
     if hosts.get(loc.get("host"), {}).get("api"):
         raise BackupError("dossier lu par un compte distant : sa machine ne change pas ici")
-    machines = _machines()
-    if ip not in machines:
+    machines, storage = _machines(), _storages(meta).get(ip)
+    if ip in machines:
+        hid = _machine_host(meta, hosts, ip, machines[ip])
+    elif storage and index > 0 and _under(path or loc["path"], storage["mount"]):
+        hid = storage["id"]
+    elif storage:
+        raise BackupError(_storage_only(storage))
+    else:
         raise BackupError(f"machine {ip or '?'} inconnue ou sans accès SSH")
-    hid = _machine_host(meta, hosts, ip, machines[ip])
     if any(j != index and l.get("host") == hid and l.get("path") == (path or loc["path"]).rstrip("/") for j, l in enumerate(s["locations"])):
         raise BackupError(ALREADY_IN_SET)
     loc["host"] = hid
@@ -473,6 +495,9 @@ def update_location(set_id: str, index: int, ip: str | None = None, path: str | 
         raise BackupError("cet emplacement n'est pas un dossier : il vient de sa source")
     if ip is not None:
         _move_location(meta, s, index, ip, path)
+    storage = next((st for st in _storages(meta).values() if st["id"] == loc.get("host")), None)
+    if storage and path is not None and not _under(path, storage["mount"]):
+        raise BackupError(_storage_only(storage))
     _location_fields(loc, path, pattern, depth, via, encrypted, every_days)
     _write(meta)
 
