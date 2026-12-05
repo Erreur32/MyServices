@@ -322,19 +322,21 @@ class Glances(StatusConnector):
         load = opt("load") or {}
         system = opt("system") or {}
         fs = [f for f in rows(opt("fs")) if num(f.get("percent")) is not None]
-        fullest = max(fs, key=lambda f: num(f.get("percent"), 0), default=None)
+        disks = _real_disks(fs)   # one row per disk: Glances in a container lists every file mounted into it
+        fullest = max(disks, key=lambda d: num(d[1].get("percent"), 0), default=None)
         cpu, mem = num(ql.get("cpu")), num(ql.get("mem"))
         facts = [fact("Processeur", f"{cpu:.0f} %" if cpu is not None else "?", "bad" if (cpu or 0) >= 90 else None),
                  fact("Mémoire", f"{mem:.0f} %" if mem is not None else "?", "bad" if (mem or 0) >= 90 else "warn" if (mem or 0) >= 80 else None)]
         if isinstance(load, dict) and num(load.get("min5")) is not None:
             facts.append(fact("Charge (5 min)", f"{num(load['min5']):.2f} / {int(num(load.get('cpucore'), 0)) or '?'} cœurs"))
         if fullest:
-            p = num(fullest.get("percent"), 0)
-            facts.append(fact("Disque le plus plein", f"{fullest.get('mnt_point', '?')} {p:.0f} % ({size(fullest.get('free'))} libres)",
+            name, f = fullest
+            p = num(f.get("percent"), 0)
+            facts.append(fact("Disque le plus plein", f"{name} {p:.0f} % ({size(f.get('free'))} libres)",
                               "bad" if p >= 95 else "warn" if p >= 90 else None))
         if isinstance(system, dict) and system.get("hr_name"):
             facts.insert(0, fact("Système", system["hr_name"]))
-        problems = [f"disque {f.get('mnt_point', '?')} plein à {num(f.get('percent'), 0):.0f} %" for f in fs if num(f.get("percent"), 0) >= 90]
+        problems = [f"disque {name} plein à {num(f.get('percent'), 0):.0f} %" for name, f in disks if num(f.get("percent"), 0) >= 90]
         alerts = opt("alert")
         for a in (alerts.get("data") if isinstance(alerts, dict) else alerts) or []:   # version 4 and 5 give objects, version 3 a list (begin, end, state, type…)
             a = a if isinstance(a, dict) else dict(zip(("begin", "end", "state", "type"), a)) if isinstance(a, list) else {}
@@ -354,21 +356,37 @@ SKIP_MOUNTS = ("/snap/", "/var/lib/docker/", "/run/", "/boot/efi", "/dev/", "/pr
 NOT_A_DISK = ("/etc/", "/usr/", "/glances", "/app/", "/config", "/var/run/")
 
 
+def _disk_name(mnt: str, dev) -> str:
+    """How a Glances mount is shown: as on the host (« /rootfs/mnt/media » -> « /mnt/media », Glances in a container sees the host
+    under /rootfs), or the device for a file mounted into the container."""
+    if mnt.startswith(NOT_A_DISK):
+        return str(dev)
+    if mnt == "/rootfs" or mnt.startswith("/rootfs/"):
+        return mnt.removeprefix("/rootfs") or "/"
+    return mnt
+
+
+def _real_disks(fs: list[dict]) -> list[tuple[str, dict]]:
+    """[(name, row)]: one row per device, its best mount (a real folder before a file mounted into the container, then the shortest);
+    snaps, Docker layers and system mounts left out."""
+    best: dict = {}
+    for f in fs:
+        mnt, dev = str(f.get("mnt_point") or ""), f.get("device_name") or f.get("mnt_point")
+        rank = (mnt.startswith(NOT_A_DISK), len(mnt))
+        if not mnt.startswith(SKIP_MOUNTS) and "/var/lib/docker/" not in mnt and (dev not in best or rank < best[dev][0]):
+            best[dev] = (rank, f)
+    return [(_disk_name(str(f.get("mnt_point") or ""), dev), f) for dev, (_, f) in best.items()]
+
+
 def _glances_host(cpu, mem, load, fs: list[dict], sensors) -> dict:
     """The machine Glances runs on, in the shape of a Beszel system (health.py, source « API »): processor, memory, load,
     real disks (bind mounts and snaps left out), hottest processor sensor."""
     gb = 1024 ** 3
-    best: dict = {}   # device -> its shortest real mount (the same disk is often mounted several times)
-    for f in fs:
-        mnt, dev = str(f.get("mnt_point") or ""), f.get("device_name") or f.get("mnt_point")
-        if num(f.get("size")) and not mnt.startswith(SKIP_MOUNTS) and (dev not in best or len(mnt) < len(str(best[dev].get("mnt_point")))):
-            best[dev] = f
     disks = []
-    for dev, f in best.items():
-        mnt, total = str(f.get("mnt_point")), num(f.get("size"))
+    for name, f in _real_disks([f for f in fs if num(f.get("size"))]):
+        total = num(f.get("size"))
         used = num(f.get("used"), total * num(f.get("percent"), 0) / 100)
-        disks.append({"mount": str(dev) if mnt.startswith(NOT_A_DISK) else mnt, "size_gb": round(total / gb, 1), "used_gb": round(used / gb, 1),
-                      "used_pct": round(num(f.get("percent"), 0))})
+        disks.append({"mount": name, "size_gb": round(total / gb, 1), "used_gb": round(used / gb, 1), "used_pct": round(num(f.get("percent"), 0))})
     temps = [num(t.get("value")) for t in rows(sensors) if t.get("type") == "temperature_core" and num(t.get("value")) is not None]
     load = load if isinstance(load, dict) else {}
     out = {"status": "up", "via": "Glances", "cpu": cpu, "mem_pct": mem, "disks": disks,
