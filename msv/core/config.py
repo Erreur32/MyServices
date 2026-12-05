@@ -38,7 +38,7 @@ DEFAULTS = {
     "ssh_cache_ttl": 1800,               # s, test des méthodes d'authentification SSH
     "cache_slack": 300,                  # s, marge pour qu'un cache expire au passage suivant
     "probe_timeout": 4,                  # s, sondes TCP / HTTP
-    "dns_qps": 8,                        # requêtes DNS/s par AdGuard (ratelimit AdGuard par défaut : 20/s par /24)
+    "dns_qps": 4,                        # requêtes DNS/s par AdGuard (ratelimit AdGuard par défaut : 20/s par /24, partagé avec tout le LAN)
     "stale_min": 45,                     # min, data.json plus vieux = collecteur arrêté (alerte du watcher)
     "confirm_runs": 2,                   # passages consécutifs avant d'annoncer une panne / un rétablissement
     "retention_days": 90,                # historique du watcher
