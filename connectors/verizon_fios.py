@@ -37,7 +37,7 @@ SESSIONS_FULL = "le routeur Fios a atteint son nombre maximal de sessions ouvert
 UNREADABLE = "réponse illisible du routeur Fios (format non géré)"
 # Memory of the process: address -> fingerprint of the password the box refused.
 REFUSED_BY: dict[str, str] = {}
-ROD = re.compile(r'addROD\("(?P<key>[^"]+)",\s*(?P<val>.*?)\);\s*', re.DOTALL)
+ROD = re.compile(r'addROD\("(?P<key>[^"]++)",\s*+(?P<val>(?:[^)]++|\)(?!;))*+)\);\s*+', re.DOTALL)
 
 
 class Refused(ConnectorError):
