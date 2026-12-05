@@ -22,6 +22,7 @@ from pathlib import Path
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+from msv.core import totp
 from msv.core.config import db_path  # noqa: F401  (re-exported: most callers import it from here)
 
 ROLES = ("admin", "viewer")
@@ -59,11 +60,17 @@ CREATE TABLE IF NOT EXISTS resets (
 CREATE TABLE IF NOT EXISTS audit (
   id INTEGER PRIMARY KEY, ts REAL NOT NULL, username TEXT, ip TEXT, action TEXT NOT NULL, detail TEXT);
 CREATE INDEX IF NOT EXISTS audit_ts ON audit(ts);
+CREATE TABLE IF NOT EXISTS otp_recovery (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, code_hash TEXT NOT NULL, used REAL);
 """
 
 
 class AuthError(Exception):
     """Refus lisible (mot de passe trop court, nom pris…)."""
+
+
+class OtpNeeded(Exception):
+    """Right password, two-factor sign-in on: the code is asked for (no session yet, no failure counted)."""
 
 
 class Store:
@@ -78,6 +85,10 @@ class Store:
             if "avatar" not in cols:   # added in 0.11.11 (avatars.py: checked image, its type)
                 db.execute("ALTER TABLE users ADD COLUMN avatar BLOB")
                 db.execute("ALTER TABLE users ADD COLUMN avatar_type TEXT")
+            if "otp_secret" not in cols:   # added in 0.42.0 (two-factor sign-in, msv/core/totp.py): secrets sealed, last step used
+                db.execute("ALTER TABLE users ADD COLUMN otp_secret TEXT")
+                db.execute("ALTER TABLE users ADD COLUMN otp_pending TEXT")
+                db.execute("ALTER TABLE users ADD COLUMN otp_step INTEGER NOT NULL DEFAULT 0")
         try:
             Path(self.path).chmod(0o600)
         except OSError:
@@ -99,7 +110,7 @@ class Store:
     def users(self) -> list[dict]:
         with self._db() as db:
             return [dict(r) for r in db.execute(
-                "SELECT id, username, role, created, last_login, disabled, email FROM users ORDER BY username")]
+                "SELECT id, username, role, created, last_login, disabled, email, otp_secret IS NOT NULL AS otp FROM users ORDER BY username")]
 
     def has_users(self) -> bool:
         with self._db() as db:
@@ -260,11 +271,19 @@ class Store:
             return None
         return row
 
-    def login(self, username: str, password: str, ip: str) -> tuple[str, str, dict] | None:
-        """(jeton de session, jeton CSRF, compte) ; None si refus."""
+    def login(self, username: str, password: str, ip: str, otp: str | None = None) -> tuple[str, str, dict] | None:
+        """(jeton de session, jeton CSRF, compte) ; None si refus. With two-factor sign-in on: OtpNeeded without a code, None (a failure
+        counted) with a wrong one."""
         row = self.verify(username, password, ip)
         if row is None:
             return None
+        if row["otp_secret"]:
+            if not totp.clean(otp):
+                raise OtpNeeded()
+            if not self._otp_ok(dict(row), otp):
+                with self._db() as db:
+                    db.execute("INSERT INTO login_failures (ip, ts) VALUES (?, ?)", (ip, time.time()))
+                return None
         token, csrf, now = secrets.token_urlsafe(32), secrets.token_urlsafe(24), time.time()
         with self._db() as db:
             if _ph.check_needs_rehash(row["password"]):
@@ -275,6 +294,72 @@ class Store:
             db.execute("DELETE FROM login_failures WHERE ip = ?", (ip,))
             db.execute("DELETE FROM sessions WHERE expires < ?", (now,))
         return token, csrf, {"username": row["username"], "role": row["role"]}
+
+    # ── two-factor sign-in (TOTP) ──
+    def _otp_ok(self, row: dict, code: str | None) -> str | None:
+        """« totp » or « recovery » when the code is right (a TOTP code used once, a recovery code spent); None otherwise."""
+        step = totp.match(totp.unseal(row["otp_secret"]), code, row["otp_step"] or 0)
+        with _lock, self._db() as db:
+            if step is not None:   # « otp_step < ? »: two requests with the same code, only the first one passes
+                return "totp" if db.execute("UPDATE users SET otp_step = ? WHERE id = ? AND otp_step < ?", (step, row["id"], step)).rowcount else None
+            spent = db.execute("UPDATE otp_recovery SET used = ? WHERE user_id = ? AND code_hash = ? AND used IS NULL",
+                               (time.time(), row["id"], totp.recovery_hash(code or ""))).rowcount
+        return "recovery" if spent else None
+
+    def _otp_row(self, username: str) -> dict:
+        with self._db() as db:
+            row = db.execute("SELECT id, otp_secret, otp_pending, otp_step FROM users WHERE username = ?", (username,)).fetchone()
+        if row is None:
+            raise AuthError(f"compte « {username} » inconnu")
+        return dict(row)
+
+    def otp_status(self, username: str) -> dict:
+        row = self._otp_row(username)
+        with self._db() as db:
+            left = db.execute("SELECT COUNT(*) FROM otp_recovery WHERE user_id = ? AND used IS NULL", (row["id"],)).fetchone()[0]
+        return {"on": bool(row["otp_secret"]), "pending": bool(row["otp_pending"]), "recovery_left": left if row["otp_secret"] else 0}
+
+    def otp_begin(self, username: str) -> str:
+        """A new secret, kept aside until a first code confirms it (otp_enable): the one in use, if any, stays until then."""
+        row, secret = self._otp_row(username), totp.new_secret()
+        with _lock, self._db() as db:
+            db.execute("UPDATE users SET otp_pending = ? WHERE id = ?", (totp.seal(secret), row["id"]))
+        return secret
+
+    def otp_enable(self, username: str, code: str | None) -> list[str]:
+        """The first code of the app confirms the new secret: two-factor sign-in on, new recovery codes (shown once)."""
+        row = self._otp_row(username)
+        if not row["otp_pending"]:
+            raise AuthError("aucune activation en cours : recommencer")
+        step = totp.match(totp.unseal(row["otp_pending"]), code)
+        if step is None:
+            raise AuthError("code incorrect : vérifier l'heure du téléphone, puis saisir le code affiché maintenant")
+        with _lock, self._db() as db:
+            db.execute("UPDATE users SET otp_secret = otp_pending, otp_pending = NULL, otp_step = ? WHERE id = ?", (step, row["id"]))
+        return self._new_recovery(row["id"])
+
+    def otp_check(self, username: str, code: str | None) -> bool:
+        """For changes made while signed in (turn off, new recovery codes): the app's code or a recovery code."""
+        row = self._otp_row(username)
+        return bool(row["otp_secret"]) and self._otp_ok(row, code) is not None
+
+    def otp_new_recovery(self, username: str) -> list[str]:
+        return self._new_recovery(self._otp_row(username)["id"])
+
+    def _new_recovery(self, user_id: int) -> list[str]:
+        codes = totp.recovery_codes()
+        with _lock, self._db() as db:
+            db.execute("DELETE FROM otp_recovery WHERE user_id = ?", (user_id,))
+            db.executemany("INSERT INTO otp_recovery (user_id, code_hash) VALUES (?, ?)", [(user_id, totp.recovery_hash(c)) for c in codes])
+        return codes
+
+    def otp_off(self, username: str) -> bool:
+        """Two-factor sign-in off (by the account, or reset by an admin); True when it was on."""
+        row = self._otp_row(username)
+        with _lock, self._db() as db:
+            db.execute("UPDATE users SET otp_secret = NULL, otp_pending = NULL, otp_step = 0 WHERE id = ?", (row["id"],))
+            db.execute("DELETE FROM otp_recovery WHERE user_id = ?", (row["id"],))
+        return bool(row["otp_secret"])
 
     def session(self, token: str | None) -> dict | None:
         """Compte de la session (username, role, csrf), prolongée à l'usage ; None si absente ou expirée."""
