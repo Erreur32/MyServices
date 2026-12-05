@@ -28,6 +28,7 @@ from connectors.base import ConnectorError, Field, RateLimited
 from connectors.box_kit import Box, box_card
 from connectors.status_kit import MAX_FACTS, StatusConnector, fact, num
 from msv.core.plural import agree, plural
+from msv.core import textscan
 
 MAX_BYTES = 2_000_000
 PAGES = ("cmconnectionstatus.html", "RgConnect.asp")   # the open status pages, in order
@@ -163,8 +164,25 @@ def hnap_channels(down: str, up: str) -> tuple[list[dict], list[dict]]:
 
 def uptime_s(text) -> int | None:
     """« 1 days 14h:12m:38s.00 », « 27 day(s) 10h:12m:37s » or « 7 days 14:23:56 » in seconds."""
-    found = re.search(r"(?:(\d++)\s*+d\D*+)?(\d++)\s*+h?:\s*+(\d++)\s*+m?:\s*+(\d++)", str(text or ""))
-    return None if not found else int(found[1] or 0) * 86400 + int(found[2]) * 3600 + int(found[3]) * 60 + int(found[4])
+    r = textscan.runs(str(text or ""))
+    for i, t in enumerate(r):
+        if not t.isdecimal():
+            continue
+        if r[i + 1:i + 2] and r[i + 1].startswith("d"):   # « 7 days », « 27 day(s) »: the clock is the next number
+            j = next((k for k in range(i + 2, len(r)) if r[k].isdecimal()), len(r))
+            if (clock := _clock(r, j)) is not None:
+                return int(t) * 86400 + clock
+        if (clock := _clock(r, i)) is not None:
+            return clock
+    return None
+
+
+def _clock(r: list[str], i: int) -> int | None:
+    """Seconds of « 14h:12m:38s » or « 14:23:56 » read from the runs at i (hours, « h: » or « : », minutes, « m: » or « : », seconds)."""
+    h, sep1, m, sep2, s = (r[i:i + 5] + [""] * 5)[:5]
+    if h.isdecimal() and sep1 in (":", "h:") and m.isdecimal() and sep2 in (":", "m:") and s.isdecimal():
+        return int(h) * 3600 + int(m) * 60 + int(s)
+    return None
 
 
 def locked(channels: list[dict]) -> int:
