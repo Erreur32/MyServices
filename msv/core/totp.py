@@ -43,7 +43,7 @@ def _key(secret: str) -> bytes:
 
 def code_at(secret: str, step: int) -> str:
     """The code of one step (HOTP, RFC 4226, SHA-1 as every app uses)."""
-    mac = hmac.new(_key(secret), struct.pack(">Q", step), hashlib.sha1).digest()
+    mac = hmac.new(_key(secret), struct.pack(">Q", step), hashlib.sha1).digest()   # NOSONAR S4790: HMAC-SHA1 is what RFC 6238 and every authenticator app use; HMAC keeps it safe
     off = mac[-1] & 0x0F
     return str((struct.unpack(">I", mac[off:off + 4])[0] & 0x7FFFFFFF) % 10 ** DIGITS).zfill(DIGITS)
 
