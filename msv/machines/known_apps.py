@@ -163,6 +163,8 @@ APPS: tuple[App, ...] = (
     App("pulse-agent", "Pulse (agent)", "Monitoring", ui="none", images=("rcourtman/pulse-docker-agent", "ghcr.io/rcourtman/pulse-agent"),
         proc=r"^pulse-(agent|docker-agent|host-agent|sensor-proxy)", agent_of="pulse"),
     App("gpuviewr", "GpuViewR", "IA", title=r"^gpuviewr", connector="gpuviewr"),
+    App("patchmon", "PatchMon", "Monitoring", title=r"^patchmon\b"),
+    App("patchmon-agent", "PatchMon (agent)", "Monitoring", ui="none", proc=r"^patchmon-agent", agent_of="patchmon"),   # outbound to its server: no port
     App("gpuviewr-agent", "GpuViewR (agent)", "IA", ui="none", images=("ghcr.io/erreur32/gpuviewr-agent",), agent_of="gpuviewr"),   # outbound WebSocket: no port
     App("netalertx", "NetAlertX", "Réseau / DNS", ports=(20211, 20212), title=r"netalert", connector="netalertx", api="http://{ip}:20212"),
     App("speedtest-tracker", "Speedtest Tracker", "Réseau / DNS", title=r"speedtest tracker", connector="speedtest-tracker"),
@@ -292,7 +294,7 @@ def annotate(row: dict, keep_category: bool = False, app_key: str | None = None)
         return
     app, how = hit
     row["app"] = {"key": app.key, "label": app.label, "confidence": how, "connector": app.connector,
-                  **({"agent_of": _BY_KEY[app.agent_of].label} if app.agent_of else {}), **({"hand": True} if forced else {})}
+                  **({"agent_of": _BY_KEY[app.agent_of].label, "hub": app.agent_of} if app.agent_of else {}), **({"hand": True} if forced else {})}
     if how == POSSIBLE:
         return
     if not keep_category and row.get("category") == "Autre":
