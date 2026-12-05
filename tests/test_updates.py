@@ -18,7 +18,7 @@ def tool(key, version, latest, path=None, **kw):
 HOSTS = [
     {"id": "jarvis", "name": "Jarvis · 10.0.0.10", "reachable": True, "apt": {"upgradable": 4, "security": 1, "sample": ["curl → 8"]},
      "tools": {"available": True, "items": [tool("croc", "10.2.1", "10.2.2"), tool("uv", "0.9.4", "0.9.4"),
-                                            tool("hawser", "0.2.4", "0.2.5", unit="hawser", unit_state="active")]}},
+                                            tool("hawser", "0.2.4", "0.2.5", unit="hawser", unit_state="active", hub="dockhand", hub_label="Dockhand")]}},
     {"id": "tower", "name": "Tower · 10.0.0.9", "reachable": True, "apt": {"upgradable": 0}, "reboot_required": True,
      "tools": {"available": True, "items": [tool("croc", "10.2.2", "10.2.2")]}},
     {"id": "box", "name": "Box · 10.0.0.1", "reachable": True, "apt": {"upgradable": 0}},
@@ -65,6 +65,12 @@ class ToolRowsTest(unittest.TestCase):
         self.assertTrue(next(r for r in rows if r["key"] == "uv")["muted"])
         self.assertNotIn("hawser", [r["key"] for r in rows])
         self.assertTrue(next(r for r in updates.tool_rows(HOSTS, prefs, include_hidden=True) if r["key"] == "hawser")["hidden"])
+
+    def test_agents_grouped_by_server(self):
+        rows = updates.tool_rows(HOSTS, NO_PREFS)
+        hawser = next(r for r in rows if r["key"] == "hawser")
+        self.assertEqual((hawser["agent_of"], hawser["hub"], hawser["compared_with"]), ("Dockhand", "dockhand", "github"))
+        self.assertEqual(updates.hubs_of(rows), {"dockhand": {"label": "Dockhand", "agents": 1, "updates": 1, "machines": ["Jarvis"]}})
 
     def test_updates_first_and_unread_machines(self):
         rows = updates.tool_rows(HOSTS, NO_PREFS)
