@@ -3821,6 +3821,7 @@ export const EN: Record<string, string> = {
   "{0} ne remonte aucun point.": "{0} reports nothing.",
   "Aucun connecteur ne correspond.": "No connector matches.",
   "Chercher un connecteur": "Search a connector",
+  "Chercher un logiciel (nom, chemin, dépôt, machine…)": "Search a program (name, path, repository, machine…)",
   "Coupés": "Off",
   "Ce que le connecteur lit": "What the connector reads",
   "Ouvrir la page": "Open the page",
