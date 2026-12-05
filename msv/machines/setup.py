@@ -235,7 +235,7 @@ def is_vm(alias: str) -> bool:
 
 def npm_admin(ports: str) -> tuple[str, int]:
     """(adresse d'écoute, port hôte) de l'admin NPM (port 81 du conteneur) d'après docker ps."""
-    m = re.search(r"(\d+\.\d+\.\d+\.\d+):(\d+)->81/tcp", ports)
+    m = re.search(r"(\d++\.\d++\.\d++\.\d++):(\d++)->81/tcp", ports)
     return (m.group(1), int(m.group(2))) if m else ("0.0.0.0", 81)
 
 
@@ -1093,7 +1093,7 @@ def propose_connectors(ip: str, conts: list[tuple[str, str, str]]) -> None:
                 continue
             if any(c.type == cls.type and already(c) for c in have):
                 continue
-            pairs = [(int(h), int(c_)) for h, c_ in re.findall(r"(?:[\d.]+:)?(\d+)->(\d+)/tcp", ports)]
+            pairs = [(int(h), int(c_)) for h, c_ in re.findall(r"(?:[\d.]++:)?(\d++)->(\d++)/tcp", ports)]
             proposed = cls.discover(image, ip, pairs) or {}
             if not yes(f"{cls.label} trouvé (conteneur {name}) : l'ajouter comme connecteur ?"):
                 continue
