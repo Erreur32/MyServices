@@ -27,6 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 import connectors
 from msv.collect import hostinfo
 from msv.machines import setup
+from msv.core.plural import plural
 
 # Champs d'une machine réglables depuis la page (le reste du fichier est gardé tel quel)
 FLAGS = ("off", "gateway", "npm", "npm_only", "vm", "disabled")
@@ -114,7 +115,7 @@ def detect(target: str) -> dict:
             if setup.is_vm(alias) and "vm" not in m:
                 m["vm"] = True
                 detected.append("vm")
-            notes.append(f"✓ SSH {alias} : Linux" + (f", Docker {len(conts)} conteneurs" if conts is not None
+            notes.append(f"✓ SSH {alias} : Linux" + (f", Docker {plural(len(conts), 'conteneur')}" if conts is not None
                                                       else " ; Docker inaccessible (absent, ou compte hors du groupe docker)"))
             if "adguard" not in m and (ag := setup.find_adguard(alias, conts)):
                 m["adguard"] = ag
