@@ -23,6 +23,7 @@ import { CopyGuesses, LocationForm, SetCopies, type CopyRow, type LocRow, type S
 import { UnlinkedBackups } from "./Backups";
 import { useRoute } from "../lib/route";
 import { InfoNote } from "../components/InfoNote";
+import { ChoiceFields } from "../components/ChoiceFields";
 
 export interface SetRow { id: string; label: string; origin: string; origin_ip?: string | null; path: string | null; veeam_job: string | null; agent_backup?: string | null; pbs_group: string | null; synology_task?: string | null; vzdump?: string | null; remote?: boolean; max_age_days: number; ha: boolean; editable: boolean; expect_offsite: boolean; copies?: CopyRow[]; cadence_days?: number | null; archived?: boolean; schedule?: string; retention?: string; note?: string; mode?: "latest" | "each"; locations?: LocRow[] }
 const AGES = [2, 8, 15, 31];   // thresholds advised from the observed rhythm: daily, weekly, every 15 days, monthly
@@ -374,14 +375,7 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
                       </label>
                       {f.default && !f.followed && f.readable && <Badge tone="info" title={tx("Dossier de sauvegarde par défaut")}>{tx("chemin par défaut")}</Badge>}
                       {f.followed ? <Badge tone="ok">{tx("déjà suivi")}</Badge> : !f.readable ? <Badge tone="warn">{tx("illisible par le compte SSH")}</Badge> : c?.on && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <input className={`${input} !w-56 py-1 text-xs`} value={c.label} maxLength={80} aria-label={tx("Nom")}
-                            onChange={(e) => setPick({ ...pick, [k]: { ...c, label: e.target.value } })} />
-                          <label className="flex items-center gap-1 text-xs text-dim">{tx("alerte après")}
-                            <input className={`${input} !w-16 py-1 text-xs`} type="number" min={0.1} max={365} step="any" value={c.age} aria-label={tx("Âge maximum en jours")}
-                              onChange={(e) => setPick({ ...pick, [k]: { ...c, age: e.target.value } })} />{tx("j")}
-                          </label>
-                        </div>
+                        <ChoiceFields c={c} set={(v) => setPick({ ...pick, [k]: v })} />
                       )}
                     </li>
                   );
