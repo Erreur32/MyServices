@@ -27,8 +27,20 @@ SCAN_BUDGET = 90       # seconds for a whole folder walk
 SCAN_MAX = 5000        # entries read at most in one folder (the newest 60 files are kept)
 KEEP = 60              # files kept per folder, newest first (as the SSH agent does)
 MONTHS = {m: i for i, m in enumerate(("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 1)}
-LIST_RX = re.compile(r"^([\-dl])\S+\s+\d+\s+\S+\s+\S+\s+(\d+)\s+(\w{3})\s+(\d+)\s+(\d{4}|\d\d:\d\d)\s+(.+)$")
-SMB_RX = re.compile(r"^\s{2}(.+?)\s+([A-Za-z]*)\s+(\d+)\s+(\w{3}\s+\w{3}\s+\d+\s+\d\d:\d\d:\d\d\s+\d{4})\s*$")
+LIST_RX = re.compile(r"^([\-dl])\S++\s++\d++\s++\S++\s++\S++\s++(\d++)\s++(\w{3})\s++(\d++)\s++(\d{4}|\d\d:\d\d)\s++(.+)$")
+SMB_DATE = re.compile(r"\w{3} \w{3} \d++ \d\d:\d\d:\d\d \d{4}")
+
+
+def smb_fields(line: str) -> tuple[str, str, str, str] | None:
+    """(name, attributes, size, date) of a `smbclient ls` line, read from its end (the name may hold spaces): "  name  D  0  Mon Jan  1 12:00:00 2024"."""
+    if len(line) < 3 or not line[:2].isspace():
+        return None
+    parts = line[2:].rstrip().rsplit(None, 6)
+    if len(parts) < 7 or not parts[1].isdigit() or not SMB_DATE.fullmatch(" ".join(parts[2:])):
+        return None
+    rest = parts[0].rsplit(None, 1)
+    name, attrs = (rest[0], rest[1]) if len(rest) == 2 and rest[1].isascii() and rest[1].isalpha() else (parts[0], "")
+    return name, attrs, parts[1], " ".join(parts[2:])
 HOST_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
 
 
@@ -64,10 +76,10 @@ def parse_list_line(line: str, now: float) -> dict | None:
 
 def parse_smb_line(line: str) -> dict | None:
     """One line of smbclient's `ls` -> {name, is_dir, size, mtime}; None for « . », « .. », the footer and noise."""
-    m = SMB_RX.match(line)
-    if not m or m.group(1) in (".", ".."):
+    got = smb_fields(line)
+    if not got or got[0] in (".", ".."):
         return None
-    name, attrs, size, when = m.groups()
+    name, attrs, size, when = got
     try:
         mtime = int(time.mktime(time.strptime(re.sub(r"\s+", " ", when), "%a %b %d %H:%M:%S %Y")))
     except ValueError:
