@@ -1,6 +1,6 @@
 // Small text scans written without regular expressions that can backtrack (Sonar S8786): each one reads the text once.
 
-const blank = (c: string | undefined) => c !== undefined && c.trim() === "";
+const blank = (c: string | undefined) => c?.trim() === "";
 
 /** `s` without its trailing `ch`, however many (a URL's final slashes) */
 export function trimEndChar(s: string, ch: string): string {
