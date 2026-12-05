@@ -192,7 +192,7 @@ function FoundStep({ d, web, setWeb }: Readonly<{ d: Detection; web: number[]; s
       )}
       {d.connectors.length > 0 && (
         <InfoNote>
-          {tx("Services reconnus, à ajouter ensuite dans Réglages → Connecteurs :")}{" "}
+          {tx("Services reconnus, à ajouter ensuite dans Collecte › Connecteurs :")}{" "}
           {d.connectors.map((c) => <span key={c.type} className="mr-2"><b className="text-txt">{c.label}</b>{c.proposed.url && <Dim> {c.proposed.url}</Dim>}</span>)}
         </InfoNote>
       )}
