@@ -113,6 +113,14 @@ class SignIn(unittest.TestCase):
         self.assertEqual(self.sign_in(fourth, otp=recovery[0]).status_code, 401)   # a recovery code is spent once
         self.assertEqual(self.c.get(BASE + "/me/otp").json(), {"on": True, "pending": False, "recovery_left": 9})
 
+    def test_lost_secret_key_leaves_recovery_codes(self):
+        from cryptography.fernet import Fernet
+        secret, recovery = self.turn_on()
+        Path(os.environ["MYSERVICES_SECRET_KEY"]).write_bytes(Fernet.generate_key())   # data/ restored next to another key
+        other = TestClient(api.app, client=("192.168.1.64", 50000))
+        self.assertEqual(self.sign_in(other, otp=totp.code_at(secret, int(time.time() // 30) + 1)).status_code, 401)   # refused, no crash
+        self.assertEqual(self.sign_in(other, otp=recovery[2]).status_code, 200)
+
     def test_turn_off_needs_password_and_code(self):
         _, recovery = self.turn_on()
         self.assertEqual(self.c.post(BASE + "/me/otp/disable", json={"password": PW, "code": "999999"}).status_code, 401)
