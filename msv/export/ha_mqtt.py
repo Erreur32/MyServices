@@ -139,7 +139,7 @@ def _g_collector(out: Out, src: dict, dev: dict, topic: str) -> dict:
     _sensor(out, NODE, dev, topic, "health", "Santé du réseau", icon="mdi:heart-pulse")
     _sensor(out, NODE, dev, topic, "updates", "Mises à jour disponibles", icon="mdi:package-up", state_class="measurement")
     mine = upd.get("myservices") or {}
-    if mine.get("version"):
+    if str(mine.get("version") or "")[:1].isdigit():   # a dev build (« dev ») has no release to compare with
         latest = str(mine.get("latest") or "").lstrip("v") or None
         _update(out, NODE, dev, "myservices", "MyServices", mine["version"], latest, mine.get("url"))
     return {"last_pass": src.get("last_pass"), "collector": onoff(src.get("collector_running")), "health": src.get("health_level") or "na",
@@ -244,6 +244,18 @@ def _machine_values(out: Out, node: str, dev: dict, h: dict) -> None:
             _sensor(out, node, dev, topic, key, name, state_class="measurement", **extra)
 
 
+def _agents_by_ip(rows: list[dict]) -> dict:
+    """The agent of each address that has sent its version: an agent never installed (no version) is left out, and of several the most recent report wins."""
+    out: dict = {}
+    for a in rows:
+        if a.get("revoked") or not a.get("version"):
+            continue
+        cur = out.get(a.get("ip"))
+        if cur is None or (a.get("last_seen") or 0) > (cur.get("last_seen") or 0):
+            out[a.get("ip")] = a
+    return out
+
+
 def _machine(out: Out, h: dict, groups: set[str], tools: list[dict], agent: dict | None) -> None:
     node, dev = f"{NODE}_{slug(h.get('id'))}", _device_machine(h)
     if "machines" in groups:
@@ -264,7 +276,7 @@ def build(src: dict, prefix: str = DEFAULT_PREFIX, base: str = DEFAULT_BASE, gro
     by_host: dict[str, list[dict]] = {}
     for t in src.get("tools") or []:
         by_host.setdefault(str(t.get("host_id")), []).append(t)
-    agents = {a.get("ip"): a for a in src.get("agents") or [] if not a.get("revoked")}
+    agents = _agents_by_ip(src.get("agents") or [])
     for h in (src.get("health") or {}).get("hosts") or []:
         ip = str(h.get("name") or "").partition(" · ")[2]
         _machine(out, h, want, by_host.get(str(h.get("id")), []), agents.get(ip))
