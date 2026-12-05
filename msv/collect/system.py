@@ -459,9 +459,8 @@ def set_mail_settings(core, host: str, port: int, security: str, user: str, pass
     return mail_settings(core)
 
 
-def set_mqtt_settings(core, conf: dict) -> dict:
-    """Saves the MQTT export (Home Assistant); password None or empty: the saved one is kept, « - » clears it. Defaults are not written."""
-    from msv.core.config import DEFAULTS
+def _mqtt_values(conf: dict) -> dict:
+    """The config keys of the MQTT export from the page's values, checked; the password only when one is typed (« - » clears it)."""
     from msv.export import ha_mqtt
     vals = {"mqtt_enabled": bool(conf.get("enabled")), "mqtt_host": str(conf.get("host") or "").strip(), "mqtt_port": int(conf.get("port") or 1883),
             "mqtt_tls": bool(conf.get("tls")), "mqtt_user": str(conf.get("user") or "").strip(),
@@ -472,13 +471,26 @@ def set_mqtt_settings(core, conf: dict) -> dict:
         raise ValueError("adresse du broker requise pour publier")
     if pw := conf.get("password"):
         vals["mqtt_password"] = "" if pw == "-" else pw
+    return vals
+
+
+def _write_unless_default(vals: dict):
+    """A config change that writes each value, or removes it when it is the default or empty."""
+    from msv.core.config import DEFAULTS
 
     def change(raw: dict) -> None:
         for k, v in vals.items():
             if v == DEFAULTS.get(k) or v == "":
-                raw.pop(k, None)   # default: not written
+                raw.pop(k, None)
             else:
                 raw[k] = v
-    _update_config(core, change, secret=bool(vals.get("mqtt_password")))
+    return change
+
+
+def set_mqtt_settings(core, conf: dict) -> dict:
+    """Saves the MQTT export (Home Assistant); password None or empty: the saved one is kept, « - » clears it. Defaults are not written."""
+    from msv.export import ha_mqtt
+    vals = _mqtt_values(conf)
+    _update_config(core, _write_unless_default(vals), secret=bool(vals.get("mqtt_password")))
     core.CFG.update(vals)
     return ha_mqtt.settings(core.CFG)
