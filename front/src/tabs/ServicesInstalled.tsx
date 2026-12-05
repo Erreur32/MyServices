@@ -11,11 +11,11 @@ import { InfoNote } from "../components/InfoNote";
 import { LetterAvatar } from "../components/LetterAvatar";
 import { Overlay } from "../components/Overlay";
 import { PageHead } from "../components/PageHead";
-import { Badge, Cards, ChipButton, Empty, Table, Td, Th, type Tone } from "../components/ui";
-import { useSort } from "../lib/filter";
+import { Badge, Cards, ChipButton, Empty, SearchBox, Table, Td, Th, type Tone } from "../components/ui";
+import { searchHit, useSort } from "../lib/filter";
 import { input, quiet } from "../lib/forms";
 import { tx } from "../lib/i18n";
-import { addLine, setToolPref, toolRows, unreadMachines, updatesCount, useToolPrefs, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
+import { addLine, setToolPref, toolRows, toolText, unreadMachines, updatesCount, useToolPrefs, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
 import { sinceText } from "../lib/last24h";
 
 const STATE: Record<ToolState, [Tone, string, number]> = {   // tone, label, order (the ones to look at first)
@@ -164,18 +164,19 @@ function AddTool({ onClose }: Readonly<{ onClose: () => void }>) {
 /** The chips of the list: state, machine, type, and the hidden rows on demand */
 function useToolFilters(all: ToolRow[]) {
   const [filter, setFilter] = useState<Filter>(ALL), [machine, setMachine] = useState(ALL), [kind, setKind] = useState(ALL), [showHidden, setShowHidden] = useState(false);
-  const visible = useMemo(() => all.filter((r) => showHidden || !r.hidden), [all, showHidden]);
+  const [q, setQ] = useState("");
+  const visible = useMemo(() => all.filter((r) => (showHidden || !r.hidden) && searchHit(toolText(r), q)), [all, showHidden, q]);
   const test = FILTERS.find(([k]) => k === filter)?.[2] ?? (() => true);
   const anyMachine = machine === ALL, anyKind = kind === ALL;
   const rows = visible.filter((r) => test(r) && (anyMachine || r.machine === machine) && (anyKind || r.kind === kind));
   const machines = [...new Set(all.map((r) => r.machine))].sort((a, b) => a.localeCompare(b));
-  return { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, visible, rows, machines, hiddenCount: all.filter((r) => r.hidden).length };
+  return { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, q, setQ, visible, rows, machines, hiddenCount: all.filter((r) => r.hidden).length };
 }
 
 export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
   const prefs = useToolPrefs(), admin = snap.me.role === "admin";
   const all = useMemo(() => toolRows(snap.health, prefs), [snap.health, prefs]);
-  const { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, visible, rows, machines, hiddenCount } = useToolFilters(all);
+  const { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, q, setQ, visible, rows, machines, hiddenCount } = useToolFilters(all);
   const [picked, setPicked] = useState(""), [adding, setAdding] = useState(false);
   const unread = unreadMachines(snap.health);
   const pick = useCallback((id: string) => setPicked(id), []);
@@ -188,7 +189,8 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
         actions={admin && <button type="button" className={quiet} onClick={() => setAdding(true)}><Plus size={14} aria-hidden />{tx("Ajouter un outil")}</button>} />
       <InfoNote>{tx("Programmes posés hors apt et Docker (curl | bash, binaire téléchargé). L'agent de chaque machine lit leur version toutes les 6 h, d'après son catalogue et sa liste locale ; MyServices compare avec la dernière version stable publiée sur GitHub. Rien n'est jamais mis à jour automatiquement : la commande est donnée, à lancer soi-même.")}</InfoNote>
       {unread.length > 0 && <InfoNote tone="warn">{tx("Agent à mettre à jour (version 12 ou plus) pour lire ses logiciels : {0}.", unread.join(", "))}</InfoNote>}
-      <FoldPanel id="tools-list" icon={Package} title={tx("Logiciels")} count={rows.length} pinned>
+      <FoldPanel id="tools-list" icon={Package} title={tx("Logiciels")} count={rows.length} pinned
+        center={all.length > 0 && <SearchBox value={q} onChange={setQ} placeholder={tx("Chercher un logiciel (nom, chemin, dépôt, machine…)")} count={[rows.length, all.length]} />}>
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
           {FILTERS.map(([k, label, t]) => <ChipButton key={k} on={filter === k} count={visible.filter(t).length} label={label} onClick={() => setFilter(k)} />)}
           <span className="mx-1 h-6 w-px bg-line" aria-hidden />
