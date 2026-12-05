@@ -50,7 +50,7 @@
 > - **Feedback is welcome**: [questions and ideas](https://github.com/Erreur32/MyServices/discussions), bug reports and connector requests
 >   (see below). Pull requests are not handled yet.
 >
-> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.39.1`, `0.39.2`…).
+> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.40.0`, `0.40.1`…).
 > Details: [CHANGELOG.md](CHANGELOG.md) (always in English) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (in English).
 
 ## Local only, private by design
@@ -77,6 +77,7 @@ tells you what needs your attention.
 - **Diagrams** drawn for you (network, machine access, backups, alerts, and more in one click).
 - **Alerts and notifications** on Discord, Telegram and webhook.
 - A **REST API** and an **MCP server** for your tools and AI assistants.
+- **Home Assistant over MQTT**: after each pass, MyServices publishes its state to your broker and Home Assistant creates the devices and sensors by itself (MQTT Discovery), read only.
 
 ## What is tested and working
 
@@ -89,7 +90,7 @@ Checked on the author's real network (about 20 machines and 200 services):
 - **Access**: accounts, REST API and MCP server.
 - **Connectors**: those [in bold in the table](#connectors).
 
-Not validated on a real installation yet: the other connectors, including Proxmox, Veeam and Synology (waiting for a tester).
+Not validated on a real installation yet: the other connectors, including Proxmox, Veeam and Synology (waiting for a tester), and the export to Home Assistant over MQTT (checked against a Mosquitto broker only).
 
 ## Quick start (on a test machine)
 
@@ -106,7 +107,7 @@ Then open **`http://<IP>:8090/`** (the app is at the root of the site; the old `
 
 > **The app listens on port `8090`.** It is a setting, not a fixed value: if 8090 is already taken on your machine, put **`MYSERVICES_PORT=8095`** (or any free port) in a `.env` file next to `docker-compose.yaml` (example: [`deploy/env.example`](deploy/env.example), downloaded by the second `curl` above), then run `docker compose up -d` and open `http://<IP>:8095/`. The container uses the host network, so editing a `ports:` mapping would do nothing.
 
-Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.39.1` pins a version, `:main` tracks the latest commit of the `main` branch.
+Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.40.0` pins a version, `:main` tracks the latest commit of the `main` branch.
 Update: `docker compose pull && docker compose up -d` (settings and data live in the `./config` and `./data` volumes).
 
 ---
@@ -133,7 +134,7 @@ One menu on the left holds every page, in five groups; the views of a page are i
 | **Inventory** | **Machines** (every machine, each with its own page and settings; devices seen by your tools but not followed; agents; SSH connections and the app's SSH key), **Services** (NPM hosts and local services, each with its page, read and edited in place; new services; installed by hand; declare a service), **Network** (UniFi, Internet box, scan, equipment and devices, diagnostic), **DNS** (AdGuard Home: servers, details), **Cloudflare** (what to improve and why, traffic, security, server and cache, DNS, domains side by side, each proxied name checked against NPM, Apache or nginx), **Virtualization**, **Home automation** (overview, Netatmo, Tapo), **AI and agents** (overview, models, agents and MCP, GPU; shown once an AI service or connector exists), **Video and cameras** (overview, cameras, streams, recordings, Frigate; shown once a Stream service or a video connector exists), **Diagrams** |
 | **Protection** | **Security** (overview, exposed sites, SSH access, network ports, certificates, Fail2ban, Wazuh), **Backups** (by machine, sets, add backups, to link, copies elsewhere, paths searched) |
 | **Collection** | **Connectors** (mine, available, found to link, already read over SSH or by an agent), **Discovery** (automatic mode, what to do, other suggestions), **Tasks and schedules** |
-| **Administration** | **Notifications** (channels, alert rules, my notifications, examples, last sent), **Accounts and access** (accounts and sessions, API and MCP tokens), **Application** (updates, e-mail, export and import, requests, audit log, logs, information) |
+| **Administration** | **Notifications** (channels, alert rules, my notifications, examples, last sent), **Accounts and access** (accounts and sessions), **Integrations** (API and MCP, Home Assistant over MQTT), **Application** (updates, e-mail, export and import, requests, audit log, logs, information) |
 
 Profile, Help and About are in the account menu, top right.
 
@@ -333,7 +334,9 @@ Schedules can also be edited live in Collection › Tasks and schedules, except 
 <details>
 <summary><b>API and MCP</b></summary>
 
-A REST API (`/api/v1/…`, OpenAPI documentation at `/api/v1/docs`) and an **MCP server** (`/mcp`, `msv_mcp_` token) let your tools and AI assistants read the same data. Create tokens in Administration › Accounts and access › API and MCP tokens, with a validity you choose: **read** (the default), **runs** (read + ask for a collection) or **admin** (settings included; a duration is required and your password is asked). Each MCP tool has its own switch.
+A REST API (`/api/v1/…`, OpenAPI documentation at `/api/v1/docs`) and an **MCP server** (`/mcp`, `msv_mcp_` token) let your tools and AI assistants read the same data. Create tokens in Administration › Integrations › API and MCP, with a validity you choose: **read** (the default), **runs** (read + ask for a collection) or **admin** (settings included; a duration is required and your password is asked). Each MCP tool has its own switch.
+
+Updates of the whole network in one call: `GET /api/v1/updates` and the MCP tool `get_updates` (MyServices itself, system packages and restarts required, MyServices agents, newer container images, services read by a connector, programs installed by hand; a summary with counts first, `only=` picks sections). Programs installed by hand, machine by machine: `GET /api/v1/tools` and the MCP tool `list_installed_tools` (each agent with the server it reports to). Both are read only and open to a **read** token.
 
 </details>
 

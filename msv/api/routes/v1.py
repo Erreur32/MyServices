@@ -3,15 +3,15 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from msv.api import server as core
 from msv.core import models
-from msv.api.common import API, find, read_produced, refresh_from, typed
+from msv.api.common import API, find, installed_tools, network_updates, read_produced, refresh_from, typed
 from msv.api.routes.page import files
 
 router = APIRouter()
@@ -118,3 +118,19 @@ def services_v1(machine: str | None = None, type: Literal["proxy", "redirect", "
     if type:
         items = [s for s in items if s.type == type]
     return ServicesOut(generated=d.get("generated"), services=items, skipped=skipped)
+
+
+UpdateSection = Literal["myservices", "machines", "agents", "containers", "services", "tools"]
+
+
+@router.get(API + "/updates", tags=["modèle"], summary="Mises à jour de tout le réseau : MyServices, paquets des machines, agents, images des conteneurs, "
+            "services lus par connecteur, logiciels installés à la main ; résumé chiffré d'abord")
+def updates_v1(only: Annotated[list[UpdateSection] | None, Query()] = None, include_hidden: bool = False):
+    return network_updates(only, include_hidden)
+
+
+@router.get(API + "/tools", tags=["modèle"], summary="Logiciels installés à la main, machine par machine : version, dernière version, état "
+            "(maj, ok, unknown, err, absent, owner) une fois les choix de l'admin appliqués ; filtrables")
+def tools_v1(machine: str | None = None, state: Literal["maj", "ok", "unknown", "err", "absent", "owner"] | None = None,
+             q: str | None = None, include_hidden: bool = False):
+    return installed_tools(machine, state, q, include_hidden)

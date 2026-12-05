@@ -17,6 +17,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from msv.core.updates import SECTIONS as UPDATE_SECTIONS
+
 SETTINGS_PATH = "/machines/settings/{ip}"
 
 PROTOCOL = "2025-06-18"
@@ -165,6 +167,18 @@ def t_events(core, args, ctx):
     rows = history.query(db_path(core.CFG), since=time.time() - hours * 3600, kind=args.get("kind") or None,
                          q=args.get("query") or None, limit=max(1, min(int(args.get("limit") or 100), 1000)))
     return {"hours": hours, "events": rows}
+
+
+def t_updates(core, args, ctx):
+    from msv.api.common import network_updates
+    only = [s for s in args.get("only") or [] if s in UPDATE_SECTIONS] or None
+    return network_updates(only, bool(args.get("include_hidden")))
+
+
+def t_tools(core, args, ctx):
+    from msv.api.common import installed_tools
+    out = installed_tools(args.get("machine") or None, args.get("state") or None, args.get("query") or None, bool(args.get("include_hidden")))
+    return {**out, "tools": out["tools"][:max(1, min(int(args.get("limit") or 200), 1000))]}
 
 
 def t_run_collect(core, args, ctx):
@@ -349,6 +363,21 @@ TOOLS = {
                                            "kind": {"type": "string", "description": "genre (panne, retabli, hors_ligne…)"},
                                            "query": {"type": "string"},
                                            "limit": {"type": "integer", "minimum": 1, "maximum": 1000}}}, t_events),
+    "get_updates": ("read", "Mises à jour de tout le réseau en un appel : MyServices lui-même, paquets système en attente et redémarrage requis par machine, "
+                    "agents MyServices à mettre à jour, images de conteneurs plus récentes, services lus par connecteur (Hermes, Ollama), logiciels "
+                    "installés à la main ; résumé chiffré d'abord. Rien n'est installé.",
+                    {**OBJ, "properties": {"only": {"type": "array", "items": {"type": "string", "enum": list(UPDATE_SECTIONS)},
+                                                    "description": "seulement ces sections"},
+                                           "include_hidden": {"type": "boolean", "description": "compter aussi les logiciels masqués par l'admin"}}}, t_updates),
+    "list_installed_tools": ("read", "Logiciels installés à la main (hors apt et Docker : croc, uv, beszel-agent, patchmon-agent…), machine par machine : "
+                             "version, dernière version, état une fois les choix de l'admin appliqués (maj, ok, unknown, err, absent, owner), "
+                             "service systemd, commande de mise à jour, serveur dont c'est l'agent (agent_of : Beszel, Dockhand, PatchMon, Pulse…) ; "
+                             "agents regroupés par serveur ; machines dont ils ne sont pas lus.",
+                             {**OBJ, "properties": {"machine": {"type": "string", "description": "nom, IP ou identifiant de la machine"},
+                                                    "state": {"type": "string", "enum": ["maj", "ok", "unknown", "err", "absent", "owner"]},
+                                                    "query": {"type": "string", "description": "texte cherché (nom, chemin, dépôt)"},
+                                                    "include_hidden": {"type": "boolean"},
+                                                    "limit": {"type": "integer", "minimum": 1, "maximum": 1000}}}, t_tools),
     "run_collect": ("runs", "Demande un passage de la collecte (comme le bouton ⟳ ; délai minimal entre deux).",
                     {**OBJ, "properties": {}}, t_run_collect),
     "connectors_config": ("admin", "Réglages des connecteurs : lister, essayer sans enregistrer, enregistrer (testé d'abord, collecte "

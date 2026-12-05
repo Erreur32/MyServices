@@ -5,6 +5,12 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.39.1 → 0.40.0
+
+**Nothing to do.** No volume, agent or database change, no new key. The API and MCP tokens page moved from Accounts and access to **Administration › Integrations › API and MCP** (old `#settings/api` links still work).
+
+Optional: **Administration › Integrations › Home Assistant (MQTT)** publishes MyServices' state to your MQTT broker (Mosquitto…) for Home Assistant. Off until you set it: broker address and port, an account allowed to write `homeassistant/#` and the base topic (`myservices/#` by default), then « Test connection », the switch and « Publish now ». The password is encrypted in `config.json` like the other secrets. Only one MyServices should publish to a given base topic: turn the export off (and « Remove from Home Assistant ») on a test install before turning it on in production.
+
 ## 0.39.0 → 0.39.1
 
 **Nothing to do.** No setting, volume, agent or database change. Behaviour that changes by itself: while a machine's agent is silent, its services keep their last state (no more « gone » then « new »), and one « agent silent » event is raised instead, then « agent back »; a rule you already have keeps its kinds (add « Agent MyServices silencieux » by hand in Notifications › Alert rules if you want it). On the home page, an NPM host whose service behind is down is counted as « service down » (a warning), no longer as an NPM failure. Optional: `MYSERVICES_GITHUB_TOKEN` (see `deploy/env.example`).

@@ -1,5 +1,15 @@
 {
  "exact": {
+  "export MQTT coupé ou broker non réglé": "MQTT export off or broker not set",
+  "adresse du broker vide": "broker address empty",
+  "adresse du broker requise pour publier": "broker address needed to publish",
+  "adresse du broker invalide": "invalid broker address",
+  "le sujet de base doit différer du préfixe Discovery": "the base topic must differ from the Discovery prefix",
+  "compte ou mot de passe refusé": "account or password refused",
+  "compte ou mot de passe refusé (non autorisé par le broker)": "account or password refused (not authorized by the broker)",
+  "réponse inattendue : est-ce bien un broker MQTT ?": "unexpected answer: is it really an MQTT broker?",
+  "connexion fermée par le broker": "connection closed by the broker",
+  "publication déjà en cours": "publication already running",
   "API REST introuvable (vCenter 6.7 ou plus récent ?)": "REST API not found (vCenter 6.7 or newer?)",
   "Shinobi refuse l'image : cocher « Can View Snapshots » sur la clé d'API (Shinobi › API)": "Shinobi refuses the picture: tick « Can View Snapshots » on the API key (Shinobi › API)",
   "Archify n'est pas installé dans cette image": "Archify is not installed in this image",

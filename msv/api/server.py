@@ -178,6 +178,16 @@ def _after_success(name: str) -> None:
         schedule_recheck()
     if name == "health":
         keep_metrics()
+    if name in ("watch", "health", "backups"):   # Home Assistant over MQTT: the values of the pass that just ended
+        threading.Thread(target=_mqtt_after, args=(name,), daemon=True, name="mqtt").start()
+
+
+def _mqtt_after(name: str) -> None:
+    try:
+        from msv.api.common import mqtt_publish
+        mqtt_publish(f"passage {name}")
+    except Exception as e:   # noqa: BLE001 - the export never stops a task
+        log(f"⚠ MQTT : {e}")
 
 
 def _wait(name: str) -> None:

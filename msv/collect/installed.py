@@ -40,6 +40,8 @@ class Tool:
     unit: str = ""           # systemd unit of a program that runs all the time
     update: str = ""         # the official update command, shown to copy (never run)
     note: str = ""           # shown with the row (a version that follows its server, a major version...)
+    hub: str = ""            # key of HUBS: the server this agent reports to
+    follows: bool = False    # its version must match its server's: compared with the server's version when a connector gives it
 
     @property
     def bin(self) -> str:
@@ -50,15 +52,24 @@ class Tool:
         return "continu" if self.unit else "outil"
 
 
+@dataclass(frozen=True)
+class Hub:
+    key: str                 # the app's key in msv.machines.known_apps (its agents carry agent_of = this key)
+    label: str
+    connector: str = ""      # the connector that reads the server, and gives its version
+
+
+HUBS = {h.key: h for h in (Hub("beszel", "Beszel", "beszel"), Hub("dockhand", "Dockhand", "dockhand"), Hub("pulse", "Pulse", "pulse"),
+                           Hub("patchmon", "PatchMon"), Hub("homeassistant", "Home Assistant", "home-assistant"))}
 _FOLLOWS = "Sa version suit celle du serveur {0} auquel il se rapporte : comparer avec la version du serveur avant de mettre à jour."
 # Adding a tool changes the command text: raise agents.LINUX_VERSION so the agents fetch the new list (an older one keeps reading its own).
 CATALOG: tuple[Tool, ...] = (
     Tool("croc", "croc", "schollz/croc", update="curl https://getcroc.com | bash -s -- -p /usr/local/bin",
          note="Une version majeure peut empêcher les échanges avec les machines restées sur la précédente : les mettre à jour ensemble."),
-    Tool("beszel-agent", "Beszel agent", "henrygd/beszel", unit="beszel-agent", update="sudo /opt/beszel-agent/beszel-agent update"),
-    Tool("hawser", "Hawser", "Finsys/hawser", unit="hawser"),
-    Tool("patchmon-agent", "PatchMon agent", "PatchMon/PatchMon", unit="patchmon-agent", note=_FOLLOWS.format("PatchMon")),
-    Tool("pulse-agent", "Pulse agent", "rcourtman/Pulse", unit="pulse-agent", note=_FOLLOWS.format("Pulse")),
+    Tool("beszel-agent", "Beszel agent", "henrygd/beszel", unit="beszel-agent", update="sudo /opt/beszel-agent/beszel-agent update", hub="beszel"),
+    Tool("hawser", "Hawser", "Finsys/hawser", unit="hawser", hub="dockhand"),
+    Tool("patchmon-agent", "PatchMon agent", "PatchMon/PatchMon", unit="patchmon-agent", note=_FOLLOWS.format("PatchMon"), hub="patchmon", follows=True),
+    Tool("pulse-agent", "Pulse agent", "rcourtman/Pulse", unit="pulse-agent", note=_FOLLOWS.format("Pulse"), hub="pulse", follows=True),
     Tool("ollama", "Ollama", "ollama/ollama", unit="ollama", update="curl -fsSL https://ollama.com/install.sh | sh"),
     Tool("uv", "uv", "astral-sh/uv", update="uv self update"),
     Tool("yt-dlp", "yt-dlp", "yt-dlp/yt-dlp", update="sudo yt-dlp -U"),
@@ -79,7 +90,7 @@ CATALOG: tuple[Tool, ...] = (
     Tool("adguardvpn-cli", "AdGuard VPN CLI", "AdguardTeam/AdGuardVPNCLI"),
     Tool("docker-compose", "docker-compose (standalone)", "docker/compose",
          note="Binaire à part : « docker compose » (avec une espace) utilise en général le plugin de Docker, pas ce fichier."),
-    Tool("go-hass-agent", "Go Hass Agent", "joshuar/go-hass-agent", arg="version"),
+    Tool("go-hass-agent", "Go Hass Agent", "joshuar/go-hass-agent", arg="version", hub="homeassistant"),
     Tool("orla", "Orla", "harvard-cns/orla"),
     Tool("lazygit", "lazygit", "jesseduffield/lazygit"),
     Tool("lazydocker", "lazydocker", "jesseduffield/lazydocker"),
@@ -314,16 +325,37 @@ def connector_kinds(cfg: dict) -> set[str]:
     return {str(c.get("type")) for c in cfg.get("connectors") or [] if isinstance(c, dict)}
 
 
-def enrich(hosts: list[dict], state_dir: Path, fetch: bool | str = True, opener=urllib.request.urlopen, connectors: set[str] | None = None) -> dict:
-    """Adds the latest release and the state to every program of every machine (in place). Returns {repo: {version, url}} of those programs
-    and of the connectors of CONNECTOR_REPOS in use (`connectors`: their types), for the page."""
+def hub_versions(data_json: Path) -> dict[str, str]:
+    """{hub key: version of its server} from the connectors of the last collection (data.json); nothing when it cannot be read."""
+    conns = _read_json(Path(data_json)).get("connectors")
+    by_type: dict[str, str] = {}
+    for c in conns if isinstance(conns, list) else []:
+        if isinstance(c, dict) and c.get("ok", True) and c.get("version"):
+            by_type.setdefault(str(c.get("type")), str(c["version"]))
+    return {h.key: by_type[h.connector] for h in HUBS.values() if h.connector in by_type}
+
+
+def _set_latest(item: dict, rel: dict, hubs: dict[str, str]) -> None:
+    """The release a program is compared with: its GitHub latest, or its server's version for an agent that must follow it (when known)."""
+    tool = BY_KEY.get(item.get("key") or "")
+    hub = HUBS.get(tool.hub) if tool else None
+    item["hub"], item["hub_label"], item["hub_connector"] = (hub.key, hub.label, hub.connector or None) if hub else (None, None, None)
+    item["follows_hub"] = bool(hub and tool.follows)
+    item["latest"], item["latest_url"], item["latest_from"] = rel.get("version"), rel.get("url"), "github"
+    if item["follows_hub"] and hubs.get(hub.key):
+        item["latest"], item["latest_url"], item["latest_from"] = hubs[hub.key], None, "hub"
+
+
+def enrich(hosts: list[dict], state_dir: Path, fetch: bool | str = True, opener=urllib.request.urlopen, connectors: set[str] | None = None,
+           hubs: dict[str, str] | None = None) -> dict:
+    """Adds the latest release, the server it reports to and the state to every program of every machine (in place). Returns {repo: {version, url}}
+    of those programs and of the connectors of CONNECTOR_REPOS in use (`connectors`: their types), for the page. `hubs`: hub_versions()."""
     repos = {i["repo"] for h in hosts for i in (h.get("tools") or {}).get("items") or [] if i.get("repo")}
     repos |= {CONNECTOR_REPOS[c] for c in connectors or () if c in CONNECTOR_REPOS}
     latest = latest_releases(repos, state_dir, fetch=fetch, opener=opener) if repos else {}
     for h in hosts:
         for i in (h.get("tools") or {}).get("items") or []:
-            rel = latest.get(i.get("repo") or "") or {}
-            i["latest"], i["latest_url"] = rel.get("version"), rel.get("url")
+            _set_latest(i, latest.get(i.get("repo") or "") or {}, hubs or {})
             i["state"] = state_of(i)
     return {r: {"version": v.get("version"), "url": v.get("url")} for r, v in latest.items()}
 

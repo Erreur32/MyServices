@@ -106,7 +106,7 @@ class Identify(unittest.TestCase):
                "service": {"kind": "docker", "name": "dozzle-agent", "image": "amir20/dozzle:latest", "inner": 7007}}
         ka.annotate(row)
         self.assertEqual(row["app"]["key"], "dozzle-agent")
-        self.assertEqual(row["app"]["agent_of"], "Dozzle")
+        self.assertEqual((row["app"]["agent_of"], row["app"]["hub"]), ("Dozzle", "dozzle"))
         self.assertIsNone(row["app"]["connector"])
         self.assertEqual((row["category"], row["web"]), ("Monitoring", "none"))
         self.assertEqual(ka.propose([{**row, "ip": "10.0.0.5", "id": 1}], []), [])   # never proposed as a Dozzle server

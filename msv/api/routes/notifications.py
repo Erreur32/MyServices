@@ -340,6 +340,90 @@ def mail_put(body: MailConf, request: Request):
     return out
 
 
+class MqttConf(BaseModel):
+    enabled: bool = False
+    host: str = Field("", max_length=253)
+    port: int = 1883
+    tls: bool = False
+    user: str = Field("", max_length=254)
+    password: str | None = Field(None, max_length=256)   # left empty it is kept, « - » clears it
+    prefix: str = Field("homeassistant", max_length=80)
+    base: str = Field("myservices", max_length=80)
+    groups: list[str] = Field(default_factory=list, max_length=10)
+
+
+def mqtt_page() -> dict:
+    from msv.export import ha_mqtt
+    st = ha_mqtt.read_state(Path(core.CFG["state_dir"]))
+    entities = sum(1 for t in st["topics"] if t.endswith("/config"))
+    return {**ha_mqtt.settings(core.CFG), "groups_all": list(ha_mqtt.GROUPS), "entities": entities, "runs": st["runs"]}
+
+
+@router.get(API + "/system/mqtt", tags=["système"], summary="Export MQTT vers Home Assistant : réglages sans le mot de passe, dernières publications (admin)")
+def mqtt_get(request: Request):
+    return admin_only(request) or mqtt_page()
+
+
+@router.put(API + "/system/mqtt", tags=["système"], summary="Export MQTT vers Home Assistant : broker, compte, sujets, groupes publiés (admin)")
+def mqtt_put(body: MqttConf, request: Request):
+    from msv.collect import system
+    if denied := admin_write(request):
+        return denied
+    try:
+        system.set_mqtt_settings(core, body.model_dump())
+    except ValueError as e:
+        return deny(400, str(e))
+    store().audit("export MQTT réglé" if body.enabled else "export MQTT coupé", request.state.user["username"], ip_of(request), f"{body.host}:{body.port}")
+    return mqtt_page()
+
+
+@router.post(API + "/system/mqtt/test", tags=["système"], summary="Tester la connexion au broker et le droit d'écrire (admin)")
+def mqtt_test(request: Request, body: MqttConf | None = None):
+    """With a body: tries those values without saving them (an empty password takes the saved one); without: the saved settings."""
+    from msv.export import ha_mqtt
+    from msv.export.mqtt import MqttError
+    if denied := admin_write(request):
+        return denied
+    cfg = dict(core.CFG)
+    if body and body.host:
+        cfg.update({"mqtt_host": body.host.strip(), "mqtt_port": body.port, "mqtt_tls": body.tls, "mqtt_user": body.user.strip(), "mqtt_base": body.base})
+        if body.password:
+            cfg["mqtt_password"] = "" if body.password == "-" else body.password
+    try:
+        ha_mqtt.check(cfg.get("mqtt_host") or "", int(cfg.get("mqtt_port") or 1883), cfg.get("mqtt_prefix") or "homeassistant", cfg.get("mqtt_base") or "myservices", [])
+        return ha_mqtt.test(cfg)
+    except ValueError as e:
+        return deny(400, str(e))
+    except MqttError as e:   # the broker's answer, in words (unreachable, account refused…), shown by the page
+        return deny(502, str(e))
+
+
+@router.post(API + "/system/mqtt/publish", tags=["système"], summary="Publier maintenant vers Home Assistant (admin)")
+def mqtt_publish_now(request: Request):
+    from msv.api.common import mqtt_publish
+    if denied := admin_write(request):
+        return denied
+    out = mqtt_publish("à la demande")
+    if out is None:
+        return deny(400, "export MQTT coupé ou broker non réglé")
+    store().audit("export MQTT publié", request.state.user["username"], ip_of(request), out.get("message", ""))
+    return {**out, "page": mqtt_page()}
+
+
+@router.post(API + "/system/mqtt/remove", tags=["système"], summary="Retirer de Home Assistant tout ce que MyServices y a publié (admin)")
+def mqtt_remove(request: Request):
+    from msv.export import ha_mqtt
+    from msv.export.mqtt import MqttError
+    if denied := admin_write(request):
+        return denied
+    try:
+        out = ha_mqtt.remove_all(core.CFG, Path(core.CFG["state_dir"]))
+    except MqttError as e:
+        return deny(502, str(e))
+    store().audit("export MQTT retiré de Home Assistant", request.state.user["username"], ip_of(request), out["message"])
+    return {**out, "page": mqtt_page()}
+
+
 @router.post(API + "/system/mail/test", tags=["système"], summary="Envoyer un e-mail de test à sa propre adresse (admin)")
 def mail_test(request: Request, body: MailConf | None = None):
     """With a body: tries those values without saving them; without: the saved settings."""

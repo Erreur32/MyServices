@@ -20,6 +20,9 @@ export interface ToolRow extends ToolItem {
 const EMPTY: ToolPrefs = { ignored: {}, muted: [], hidden: [] };
 export const rowId = (hostId: string, path: string): string => `${hostId}|${path}`;
 
+/** The words a search looks into: name, key, path, repository, machine and its address, systemd unit, versions, the server of an agent */
+export const toolText = (r: ToolRow): string => [r.label, r.key, r.path, r.repo, r.machine, r.ip, r.unit, r.version, r.latest, r.hub_label].filter(Boolean).join(" ");
+
 /** The row's state: a version ignored makes it « ok » until a newer one comes out */
 export function shownState(item: ToolItem, ignoredVersion: string | undefined): ToolState {
   const st = (item.state ?? "unknown") as ToolState;

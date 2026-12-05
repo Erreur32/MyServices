@@ -161,6 +161,22 @@ class ApiModels(unittest.TestCase):
         self.assertEqual(tokens.api_route_level("GET", "machines"), "read")
         self.assertEqual(tokens.api_route_level("GET", "machines/settings"), "admin")  # inchangé
 
+    def test_updates_and_tools_with_a_read_token(self):
+        self.full()
+        tok = self.c.post(BASE + "/tokens", json={"kind": "api", "name": "lecteur", "level": "read"}, headers=self.h).json()["token"]
+        auth_h = {"Authorization": f"Bearer {tok}"}
+        with mock.patch.dict(server.CFG, {"state_dir": str(self.d)}):
+            up = self.anon.get(f"{BASE}/updates", headers=auth_h)
+            only = self.anon.get(f"{BASE}/updates?only=machines&only=tools", headers=auth_h).json()
+            tools = self.anon.get(f"{BASE}/tools?machine=nas", headers=auth_h)
+        self.assertEqual(up.status_code, 200)
+        self.assertEqual(list(up.json())[0], "summary")
+        self.assertEqual(set(only), {"summary", "generated", "machines", "tools"})
+        self.assertEqual((tools.status_code, tools.json()["count"]), (200, 0))
+        paths = self.c.get(BASE + "/openapi.json").json()["paths"]
+        self.assertIn("/api/v1/updates", paths)
+        self.assertIn("/api/v1/tools", paths)
+
     def test_no_token(self):
         self.full()
         for p in ("machines", "services", "health", "backups"):

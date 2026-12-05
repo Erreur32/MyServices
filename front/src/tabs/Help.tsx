@@ -33,7 +33,7 @@ const HABITS = [
   tx("Un service connu en panne, ou que vous ne voulez plus suivre ? L'œil barré de sa ligne, dans Services › Tous les services, le retire des alertes et des compteurs."),
   tx("Pour ne plus lire un connecteur sans le supprimer, coupez son interrupteur « Collecte » : ses réglages sont gardés."),
   tx("L'Historique garde les événements un an : choisissez la période et le style de graphique, votre choix est mémorisé."),
-  tx("Un assistant IA peut lire MyServices par son serveur MCP, et le régler si vous allumez ses outils de configuration : Comptes et accès › Jetons API et MCP."),
+  tx("Un assistant IA peut lire MyServices par son serveur MCP, et le régler si vous allumez ses outils de configuration : Intégrations › API et MCP."),
 ];
 
 const FIXES: { problem: string; fix: ReactNode }[] = [
