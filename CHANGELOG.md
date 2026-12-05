@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.40.1 (2026-12-05)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **README**: a Home Assistant section: what it receives, three ready-made cards (every machine like its device page, the MyServices summary, every update waiting) and four automations (machine offline, container restarting in a loop, failed SSH logins, one more service down); the MQTT export is now listed as checked on a real installation.
 
