@@ -90,7 +90,20 @@ class Traefik(StatusConnector):
 
 
 PROM_LINE = re.compile(r'^([a-zA-Z_:][\w:]*)(?:\{([^}]*)\})?\s+(\S+)')
-PROM_LABEL = re.compile(r'(\w+)="([^"\\]*(?:\\.[^"\\]*)*)"')   # unrolled: no backtracking on a long label
+
+
+def labels(text: str) -> dict[str, str]:
+    """« a="x",b="y\\"z" » -> {"a": "x", "b": 'y\\"z'}: read character by character (an escaped quote stays in its value)."""
+    out, i, n = {}, 0, len(text)
+    while (eq := text.find('="', i)) >= 0:
+        key, j, val = text[i:eq].strip(" ,"), eq + 2, []
+        while j < n and text[j] != '"':
+            step = 2 if text[j] == "\\" else 1
+            val.append(text[j:j + step])
+            j += step
+        out[key] = "".join(val)
+        i = j + 1
+    return out
 
 
 def prometheus(text: str) -> list[tuple[str, dict, float]]:
@@ -99,7 +112,7 @@ def prometheus(text: str) -> list[tuple[str, dict, float]]:
     for line in text.splitlines():
         m = PROM_LINE.match(line)
         if m and not line.startswith("#") and (v := num(m[3])) is not None:
-            out.append((m[1], dict(PROM_LABEL.findall(m[2] or "")), v))
+            out.append((m[1], labels(m[2] or ""), v))
     return out
 
 
