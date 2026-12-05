@@ -62,13 +62,29 @@ PACKAGED_UNITS = ("/lib/", "/usr/lib/", "/run/")   # unit files shipped by a pac
 VIRTUAL_GPU = re.compile(r"virtio|qxl|cirrus|bochs|vmware svga|vga adapter|hyper-v|virtualbox|microsoft corporation", re.I)
 
 
+def drop_revision(name: str) -> str:
+    """« Intel HD Graphics 630 (rev 04) » -> « Intel HD Graphics 630 »: each « (rev <hex>) » and the blanks before it."""
+    at = name.find("(rev ")
+    while at >= 0:
+        end = at + 5
+        while end < len(name) and name[end] in "0123456789abcdef":
+            end += 1
+        if end > at + 5 and name[end:end + 1] == ")":
+            head = name[:at].rstrip()
+            name, at = head + name[end + 1:], len(head)
+        else:
+            at += 1
+        at = name.find("(rev ", at)
+    return name
+
+
 def parse_gpus(raw: str) -> list[str]:
     """Graphics adapters from the « lspci » lines (« VGA compatible controller: Intel Corporation HD Graphics 630 (rev 04) »): the model only,
     the vendor name shortened, the revision dropped. Empty when lspci is missing or finds nothing (a headless machine shows no GPU)."""
     out = []
     for item in filter(None, (x.strip() for x in raw.split("|"))):
         name = item.split(": ", 1)[-1]
-        name = re.sub(r"\s*+\(rev [0-9a-f]++\)", "", name)
+        name = drop_revision(name)
         name = re.sub(r"\b(Corporation|Corp\.|Inc\.?|Co\., Ltd\.|Advanced Micro Devices, Inc\. \[AMD/ATI\])\s*", lambda m: "AMD " if m.group(1).startswith("Advanced") else "", name).strip()
         if name and not VIRTUAL_GPU.search(name) and name not in out:
             out.append(name[:80])
