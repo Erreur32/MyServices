@@ -13,14 +13,15 @@ from pydantic import BaseModel, Field
 from msv.api import common
 from msv.api import server as core
 from msv.core import auth as auth_mod
-from msv.core.auth import AuthError
-from msv.api.common import API, COOKIE, CSRF_COOKIE, LEGACY, SETUP_WINDOW, admin_only, admin_write, deny, ip_of, store
+from msv.core.auth import AuthError, OtpNeeded
+from msv.api.common import API, COOKIE, CSRF_COOKIE, LEGACY, SECURITY_HEADERS, SETUP_WINDOW, admin_only, admin_write, deny, ip_of, store
 
 router = APIRouter()
 
 class Login(BaseModel):
     username: str = Field(max_length=64)
     password: str = Field(max_length=256)
+    otp: str | None = Field(default=None, max_length=32)   # two-factor sign-in: the app's code or a recovery code
 
 
 def cookie_secure(request: Request) -> bool:
@@ -33,10 +34,13 @@ def login(body: Login, request: Request):
     if store().too_many_failures(ip):
         store().audit("connexion refusée (trop d'échecs)", body.username, ip)
         return deny(429, "trop d'échecs : réessayer dans 15 minutes")
-    got = store().login(body.username, body.password, ip)
+    try:
+        got = store().login(body.username, body.password, ip, body.otp)
+    except OtpNeeded:   # right password: the page asks for the code (nothing else is said about the account)
+        return JSONResponse({"error": "code de double authentification requis", "otp": True}, status_code=401, headers=SECURITY_HEADERS)
     if got is None:
         store().audit("connexion échouée", body.username, ip)
-        return deny(401, "compte ou mot de passe incorrect")
+        return deny(401, "compte, mot de passe ou code incorrect" if body.otp else "compte ou mot de passe incorrect")
     store().audit("connexion", got[2]["username"], ip)
     return session_response(got, request)
 
@@ -176,6 +180,17 @@ def user_password(name: str, body: PasswordReset, request: Request):
     except AuthError as e:
         return deny(400, str(e))
     return account_done(request, "mot de passe changé (admin)", name)
+
+
+@router.post(API + "/users/{name}/otp/reset", tags=["comptes"], summary="Couper la double authentification d'un compte (admin : téléphone perdu)")
+def user_otp_reset(name: str, request: Request):
+    if denied := admin_write(request, name):
+        return denied
+    try:
+        was_on = store().otp_off(name)
+    except AuthError as e:
+        return deny(404, str(e))
+    return account_done(request, "double authentification coupée (admin)", name) if was_on else {"ok": True}
 
 
 @router.delete(API + "/users/{name}", tags=["comptes"], summary="Supprimer un compte (admin)")
