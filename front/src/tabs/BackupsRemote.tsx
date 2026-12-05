@@ -1,4 +1,4 @@
-// Réglages → Sauvegardes → Dossier distant : un dossier de sauvegarde sur une Freebox, un NAS ou un serveur FTP / Samba.
+// Sauvegardes → Dossier distant : un dossier de sauvegarde sur une Freebox, un NAS ou un serveur FTP / Samba.
 // Même déroulement que Veeam : on saisit le compte, on essaie, on parcourt les dossiers (lecture seule, rien n'est enregistré),
 // puis « Suivre » enregistre le compte (mot de passe chiffré, jamais réaffiché) et le dossier : comme un jeu à part, ou comme la
 // copie d'un jeu déjà suivi (la sauvegarde d'une machine copiée sur la Freebox).
