@@ -313,23 +313,30 @@ def annotate(row: dict, keep_category: bool = False, app_key: str | None = None)
     nom « port N » -> nom de l'appli, catégorie « Autre » -> celle de l'appli, interface non sondée -> son type.
     Un simple port (« possible ») ne change rien d'autre que row["app"]. keep_category : catégorie réglée à la main.
     app_key : the app set by hand (services-meta.json « app »), taken as sure and marked « hand »."""
-    s = row.get("service") or {}
     fp = row.pop("fingerprint", None)
     forced = app_key in _BY_KEY
-    if forced:
-        hit = (_BY_KEY[app_key], SURE)
-    else:
-        proc = s.get("name") if s.get("kind") == "process" else None
-        hit = identify(image=s.get("image"), title=row.get("page_title"), port=row.get("port"), fingerprint=fp, proc=proc, inner=s.get("inner"))
-        if hit is None and s.get("kind") == "docker":   # nothing else said it: what the container says of itself
-            hit = identify(declared=s.get("title")) or identify(declared=s.get("name"))
+    hit = (_BY_KEY[app_key], SURE) if forced else _found(row, fp)
     if hit is None:
         return
     app, how = hit
     row["app"] = {"key": app.key, "label": app.label, "confidence": how, "connector": app.connector,
                   **({"agent_of": _BY_KEY[app.agent_of].label, "hub": app.agent_of} if app.agent_of else {}), **({"hand": True} if forced else {})}
-    if how == POSSIBLE:
-        return
+    if how != POSSIBLE:
+        _complete(row, app, keep_category)
+
+
+def _found(row: dict, fp: str | None) -> tuple[App, str] | None:
+    """The app a row's own clues name: image, page, port, fingerprint, program; for a container, then what it says of itself."""
+    s = row.get("service") or {}
+    proc = s.get("name") if s.get("kind") == "process" else None
+    hit = identify(image=s.get("image"), title=row.get("page_title"), port=row.get("port"), fingerprint=fp, proc=proc, inner=s.get("inner"))
+    if hit is None and s.get("kind") == "docker":   # nothing else said it: what the container says of itself
+        hit = identify(declared=s.get("title")) or identify(declared=s.get("name"))
+    return hit
+
+
+def _complete(row: dict, app: App, keep_category: bool) -> None:
+    """What a probable or sure app fills in: category « Autre », web interface not probed, name « port N »."""
     if not keep_category and row.get("category") == "Autre":
         row["category"] = app.category
     if row.get("web") is None:
