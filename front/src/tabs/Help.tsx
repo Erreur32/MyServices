@@ -34,6 +34,7 @@ const HABITS = [
   tx("Pour ne plus lire un connecteur sans le supprimer, coupez son interrupteur « Collecte » : ses réglages sont gardés."),
   tx("L'Historique garde les événements un an : choisissez la période et le style de graphique, votre choix est mémorisé."),
   tx("Un assistant IA peut lire MyServices par son serveur MCP, et le régler si vous allumez ses outils de configuration : Intégrations › API et MCP."),
+  tx("Protégez chaque compte par la double authentification (Mon profil › Double authentification) : un code donné par une appli après le mot de passe. Gardez les codes de secours à l'abri."),
 ];
 
 const FIXES: { problem: string; fix: ReactNode }[] = [
@@ -41,6 +42,7 @@ const FIXES: { problem: string; fix: ReactNode }[] = [
   { problem: tx("Une machine n'est pas lue"), fix: tx("Pour un agent, vérifiez dans Machines › Agents qu'il a envoyé un premier relevé. Pour SSH, autorisez la clé de l'app sur la machine (Machines › Connexions SSH) et vérifiez le compte et le port.") },
   { problem: tx("Les chiffres ne bougent pas"), fix: tx("La collecte passe à heures fixes : Collecte › Tâches et horaires, bouton « Relancer », ou le bouton d'actualisation de la page.") },
   { problem: tx("Un service apparaît ou disparaît"), fix: tx("C'est normal : les nouveautés et les disparitions sont notées dans l'Historique (« Nouveau », « Disparu »).") },
+  { problem: tx("Téléphone perdu (double authentification)"), fix: tx("Connectez-vous avec un code de secours à la place du code de l'appli, puis, dans Mon profil, coupez-la (mot de passe et un autre code de secours) et rallumez-la avec le nouveau téléphone. Plus de code de secours : un admin la coupe pour ce compte dans Comptes et accès.") },
   { problem: tx("Qui a changé quoi ?"), fix: tx("Application › Journal d'audit liste chaque action des comptes (et des jetons MCP), filtrable et exportable en CSV. Application › Journaux montre ce que le conteneur écrit.") },
 ];
 
