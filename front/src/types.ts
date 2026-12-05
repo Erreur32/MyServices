@@ -52,7 +52,7 @@ export interface Host {
   npm?: string;
   scheme?: string;
   category?: string;
-  app?: { key: string; label: string; confidence: "sure" | "probable" | "possible"; connector: string | null; agent_of?: string; hand?: boolean };
+  app?: { key: string; label: string; confidence: "sure" | "probable" | "possible"; connector: string | null; agent_of?: string; hub?: string; hand?: boolean };
   tags?: string[];
   description?: string;
   display_name?: string;   // set by hand on the service page (services-meta « name »)
@@ -511,6 +511,8 @@ export interface ToolItem {
   key: string; label: string; path: string; src: "c" | "l"; kind: "outil" | "continu"; repo: string; update: string; note: string;
   unit: string | null; unit_state: "active" | "failed" | "stopped" | "disabled" | "absent" | null; version: string | null; raw: string; read: string;
   latest?: string | null; latest_url?: string | null; state?: "ok" | "maj" | "err" | "absent" | "owner" | "unknown";
+  hub?: string | null; hub_label?: string | null; hub_connector?: string | null;   // the server this agent reports to (installed.py HUBS)
+  follows_hub?: boolean; latest_from?: "github" | "hub";   // « hub »: latest is its server's version, which it must follow
 }
 
 export interface Health {
