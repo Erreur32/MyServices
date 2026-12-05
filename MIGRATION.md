@@ -5,6 +5,12 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.45.0 → 0.45.1
+
+**Nothing to do.** No volume or database change. The Linux agents update themselves to version 14 at their next report (auto update on); an agent with auto update off shows its update in Collection › Agents. Two things to know:
+- A container on the host network whose configured port (`PORT`, `BIND`) is not open on its machine no longer becomes a service checked on that port: if such a line showed « down » (an agent that only connects out, like BanviewR's), it disappears; the container itself is still followed.
+- Without the optional `smartctl` sudo rule, the agent no longer asks for the SMART health of the disks, so sudo no longer tries to mail a security alert at every run. To get the SMART health, reinstall the agent with `MSV_SMART=1` added after `sudo env` in its install command.
+
 ## 0.44.0 → 0.45.0
 
 **Nothing to do.** No volume, agent or database change. Two things to know:
