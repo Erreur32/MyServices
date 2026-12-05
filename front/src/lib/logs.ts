@@ -1,4 +1,4 @@
-// Réglages → Journaux : tri des lignes du conteneur.
+// Application › Journaux : tri des lignes du conteneur.
 
 /** Origine d'une ligne : « [collect] … » = sortie d'une tâche, le reste = le serveur */
 export const sourceOf = (text: string) => /^\s*\[(\w+)\]/.exec(text)?.[1] ?? "server";
