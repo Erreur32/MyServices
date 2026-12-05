@@ -16,7 +16,7 @@ import { Badge, Cards, ChipButton, Empty, SearchBox, Table, Td, Th, type Tone } 
 import { searchHit, useSort } from "../lib/filter";
 import { input, quiet } from "../lib/forms";
 import { tx } from "../lib/i18n";
-import { addLine, setToolPref, toolRows, toolText, unreadMachines, updatesCount, useToolPrefs, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
+import { addLine, githubNote, setToolPref, toolRows, toolText, unreadMachines, updatesCount, useToolPrefs, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
 import { hubPage } from "../lib/hubAgents";
 import { sinceText } from "../lib/last24h";
 
@@ -193,6 +193,7 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
   const { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, q, setQ, visible, rows, machines, hiddenCount } = useToolFilters(all);
   const [picked, setPicked] = useState(""), [adding, setAdding] = useState(false);
   const unread = unreadMachines(snap.health);
+  const github = githubNote(snap.health?.tools_github);
   const pick = useCallback((id: string) => setPicked(id), []);
   const sel = all.find((r) => r.id === picked);
   const kept = all.filter((r) => showHidden || !r.hidden);   // the header counts the whole page, whatever is typed in the search
@@ -203,6 +204,7 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
       <PageHead icon={Package} title={tx("Logiciels installés à la main")} tags={<HeadTags counts={counts} at={snap.health?.timestamp ?? ""} />}
         actions={admin && <button type="button" className={quiet} onClick={() => setAdding(true)}><Plus size={14} aria-hidden />{tx("Ajouter un outil")}</button>} />
       <InfoNote>{tx("Programmes posés hors apt et Docker (curl | bash, binaire téléchargé). L'agent de chaque machine lit leur version toutes les 6 h, d'après son catalogue et sa liste locale ; MyServices compare avec la dernière version stable publiée sur GitHub. Rien n'est jamais mis à jour automatiquement : la commande est donnée, à lancer soi-même.")}</InfoNote>
+      {github && <InfoNote tone={github.tone}>{github.text}</InfoNote>}
       {unread.length > 0 && <InfoNote tone="warn">{tx("Agent à mettre à jour (version 12 ou plus) pour lire ses logiciels : {0}.", unread.join(", "))}</InfoNote>}
       <FoldPanel id="tools-list" icon={Package} title={tx("Logiciels")} count={rows.length} pinned
         center={all.length > 0 && <SearchBox value={q} onChange={setQ} placeholder={tx("Chercher un logiciel (nom, chemin, dépôt, machine…)")} count={[rows.length, all.length]} />}>
