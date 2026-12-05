@@ -32,6 +32,8 @@ from msv.alerts import notify
 from msv.core import secrets_store
 from msv.core.plural import plural
 
+UNKNOWN_CHANNEL = "canal inconnu"
+
 # Genres d'événements, par famille (même regroupement que l'onglet Historique). Chaque genre « problème »
 # a son retour à la normale : envoyé avec la règle si elle le demande.
 KINDS = {
@@ -158,7 +160,7 @@ class Alerts:
         with self._db() as db:
             r = db.execute("SELECT * FROM alert_channels WHERE id = ?", (cid,)).fetchone()
             if r is None:
-                raise AlertError("canal inconnu")
+                raise AlertError(UNKNOWN_CHANNEL)
             if conf is not None:
                 old = self._open(r["config"])
                 merged = {k: (conf.get(k) or old.get(k, "") if k in SECRET_FIELDS else conf.get(k, old.get(k, "")))
@@ -173,7 +175,7 @@ class Alerts:
     def delete_channel(self, cid: int) -> None:
         with self._db() as db:
             if not db.execute("DELETE FROM alert_channels WHERE id = ?", (cid,)).rowcount:
-                raise AlertError("canal inconnu")
+                raise AlertError(UNKNOWN_CHANNEL)
 
     def test_channel(self, cid: int) -> tuple[bool, str]:
         """Message d'essai sur ce canal (noté dans le journal)."""
@@ -188,7 +190,7 @@ class Alerts:
         with self._db() as db:
             r = db.execute("SELECT * FROM alert_channels WHERE id = ?", (cid,)).fetchone()
         if r is None:
-            raise AlertError("canal inconnu")
+            raise AlertError(UNKNOWN_CHANNEL)
         return {"id": r["id"], "name": r["name"], "type": r["type"], "enabled": bool(r["enabled"]), **self._open(r["config"])}
 
     # ── règles ──
