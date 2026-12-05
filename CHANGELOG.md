@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Changed
+- **DNS check slower by default**: 4 queries per second to each DNS server instead of 8 (`dns_qps`). AdGuard Home drops what goes past 20 per second for a whole /24, for every device of the network: two AdGuard asked at once no longer come close. A `dns_qps` already written in `config.json` is kept.
+
 ### Added
 - **Traefik connector**: HTTP routers and services in error or warning, with Traefik's own reason, from its API (`/api`, read only; basic authentication optional). Found by its image.
 - **Caddy connector**: reverse proxy upstreams down and a refused configuration reload, from Caddy's Prometheus metrics (never its admin API, which writes).
