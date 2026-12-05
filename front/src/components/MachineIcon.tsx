@@ -14,7 +14,7 @@ interface Props {
   scan?: { os?: string; apps: string[]; ssh?: boolean };
   /** conservé pour les appelants ; l'icône générique garde déjà la place alignée */
   reserve?: boolean;
-  /** grande icône (aperçu dans le choix d'icône de Réglages → Machines) */
+  /** grande icône (aperçu dans le choix d'icône de Machines) */
   large?: boolean;
   /** rendu à la place de l'icône générique quand rien n'est reconnu (choix d'icône « Auto ») */
   empty?: React.ReactNode;
