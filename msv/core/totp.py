@@ -16,6 +16,8 @@ import time
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
+from cryptography.fernet import InvalidToken
+
 from msv.core import secrets_store
 
 STEP = 30            # seconds per code
@@ -91,3 +93,12 @@ def unseal(stored: str) -> str:
         return stored
     f = secrets_store._fernet(_config_file())
     return f.decrypt(stored[len(secrets_store.PREFIX):].encode()).decode()
+
+
+def readable(stored: str) -> str | None:
+    """The secret, or None when it cannot be decrypted (config/secret.key missing or replaced): the sign-in then refuses app codes
+    instead of failing, and the account can still use a recovery code."""
+    try:
+        return unseal(stored)
+    except (secrets_store.SecretError, InvalidToken, ValueError):
+        return None
