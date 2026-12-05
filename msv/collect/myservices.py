@@ -500,6 +500,12 @@ BLOCKED_IPS = {"0.0.0.0"}  # réponse d'AdGuard pour un nom bloqué (blocking_mo
 DNS_QPS = CFG["dns_qps"]
 
 
+def env_port_open(open_ports: set[int] | None, port: int) -> bool:
+    """A port read in a host-network container's configuration (PORT, BIND) is a service only when the machine listens on it: an agent that only
+    connects out (BanviewR's) keeps the PORT of its image and listens nowhere. Unknown (no fresh agent report) counts as open."""
+    return open_ports is None or port in open_ports
+
+
 def _on(alias, sh):
     """Commande shell sur la machine : en local pour la collectrice ("local"), sinon par SSH."""
     return ["bash", "-c", sh] if alias == "local" else ["ssh", *SSH_MUX, "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", alias, sh]
@@ -1171,6 +1177,7 @@ def main():
             if agent_sys[ip]:
                 agent_sys[ip].update(docker=len(wdock) if wdock is not None else None, apps=[{"key": x.key, "label": x.label} for x in apps])
     agent_listen = {ip: lp for ip in agent_fresh if (lp := agents.listening_ports(agent_fresh[ip]))}   # ports of the fresh reports, for silent ports (by_agent)
+    agent_open = {ip: op for ip in agent_fresh if (op := agents.open_ports(agent_fresh[ip])) is not None}   # every open port, for the host-network containers
     meta = load_meta()
     # Machine hôte de MyServices (« host » : true) sans process lus par SSH : ses ports en écoute, lus sur place
     # (premier démarrage : de quoi remplir la page avant toute clé SSH ; les conteneurs reconnus passent devant)
@@ -1333,7 +1340,7 @@ def main():
     # Hors NPM : ports docker publiés non proxifiés, process LAN des process_hosts, ajouts manuels
     for ip, conts in dock.items():
         for c in conts or []:
-            for hp, inner in [*c["ports"], *((p, p) for p in c.get("listen") or [])]:
+            for hp, inner in [*c["ports"], *((p, p) for p in c.get("listen") or [] if env_port_open(agent_open.get(ip), p))]:
                 if (ip, hp) not in used:
                     used.add((ip, hp))
                     rows.append(row("local", f"{ip}:{hp}", ip, hp, name=c["name"],

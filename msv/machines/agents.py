@@ -23,7 +23,7 @@ from msv.machines.agent_reports import DEFAULT_INTERVAL, FRESH_MULT, fresh_repor
 from msv.machines.winname import windows_name
 
 VERSION = "11"               # Windows agent (agent.ps1)
-LINUX_VERSION = "13"          # Linux agent (agent.py)
+LINUX_VERSION = "14"          # Linux agent (agent.py)
 INSTALL_REV = 1               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
 KINDS = ("windows", "linux")
 PS_AGENT = "agent.ps1"       # script de l'agent Windows
@@ -423,6 +423,17 @@ def listening_ports(report: dict | None) -> set[int] | None:
     inv = linux_inventory(report)
     found = inv["ports"] if inv else ports_of(report)
     return set(found) or None if found is not None else None
+
+
+def open_ports(report: dict | None) -> set[int] | None:
+    """Every TCP port a fresh Linux agent report shows open, its program known or not (an agent without sudo does not see other accounts'
+    programs, their ports are open all the same); None without a readable `ss`, so that nothing is taken for closed."""
+    from connectors.process import LISTEN_SH
+    cmds = ((report or {}).get("data") or {}).get("cmds") if (report or {}).get("data", {}).get("kind") == "linux" else None
+    got = cmds.get(LISTEN_SH) if isinstance(cmds, dict) else None
+    if not (isinstance(got, list) and len(got) == 2 and got[0] == 0):
+        return None
+    return {int(m.group(1)) for line in str(got[1]).splitlines() if len(cols := line.split()) > 3 and (m := re.search(r":(\d+)$", cols[3]))}
 
 
 def services_of(report: dict | None) -> list[dict]:

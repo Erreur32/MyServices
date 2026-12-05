@@ -165,13 +165,19 @@ def keep_backup_request(req):
         save_cache(state, BACKUP_STATE)
 
 
-def has_sudo(now):
-    """True when the install gave the sudo rules (MSV_SUDO): needrestart is always one of them."""
+def sudo_rules(now):
+    """What the sudo rules allow, read by `sudo -n -l` (it runs nothing and mails nothing) once every SUDO_EVERY: "on" when the install
+    gave them (MSV_SUDO, needrestart is always one of them), "smart" when smartctl is allowed (MSV_SMART)."""
     state = load_cache(SUDO_STATE)
-    if now - state.get("at", 0) >= SUDO_EVERY:
-        state = {"at": now, "on": "needrestart" in run("sudo -n -l", 10)[1]}
+    if now - state.get("at", 0) >= SUDO_EVERY or "smart" not in state:
+        rules = run("sudo -n -l", 10)[1]
+        state = {"at": now, "on": "needrestart" in rules, "smart": "smartctl" in rules or "NOPASSWD: ALL" in rules}
         save_cache(state, SUDO_STATE)
-    return bool(state.get("on"))
+    return state
+
+
+def has_sudo(now):
+    return bool(sudo_rules(now).get("on"))
 
 
 def extra_backup_dirs():
@@ -236,7 +242,7 @@ def collect():
     # SMART: one command per disk found (an NVMe namespace is asked through its controller), same rule as the SSH collection
     rc, out = cmds.get(SMART_LIST, [1, ""])
     seen = set()
-    if rc == 0:
+    if rc == 0 and sudo_rules(now).get("smart"):   # without the rule, sudo would refuse and mail a security alert at every run
         for dev in out.split():
             m = re.match(r"^(nvme\d+)n\d+$", dev)
             target = m.group(1) if m else dev

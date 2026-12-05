@@ -140,6 +140,7 @@ class LinuxAgentScripts(unittest.TestCase):
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         asked = []
         ns["run"] = lambda cmd, timeout: (asked.append(cmd) or (0, "sda\nnvme0n1\nnvme0n1\n" if cmd == health.SMART_LIST_CMD else "x"))
+        ns["sudo_rules"] = lambda now: {"on": True, "smart": True}   # the smartctl rule is there (MSV_SMART)
         cmds = ns["collect"]()
         self.assertEqual(asked, health.LINUX_AGENT_COMMANDS + agents.inventory_commands()
                          + [health.smart_cmd("sda"), health.smart_cmd("nvme0")])   # one per disk, deduplicated
@@ -150,6 +151,7 @@ class LinuxAgentScripts(unittest.TestCase):
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         asked = []
         ns["run"] = lambda cmd, timeout: (asked.append(cmd) or (0, "sda;reboot\n$(id)\nsdb\n" if cmd == health.SMART_LIST_CMD else "x"))
+        ns["sudo_rules"] = lambda now: {"on": True, "smart": True}   # the smartctl rule is there (MSV_SMART)
         ns["collect"]()
         self.assertEqual(asked[-1], health.smart_cmd("sdb"))
         self.assertFalse([c for c in asked if "sda;reboot" in c or "$(id)" in c])           # a disk name is never interpolated unchecked
@@ -166,6 +168,7 @@ class LinuxAgentScripts(unittest.TestCase):
             ns = self.agent(str(Path(d) / "cache.json"))
             asked = []
             ns["run"] = lambda cmd, timeout: (asked.append(cmd) or (0, "sda\n" if cmd == health.SMART_LIST_CMD else "x"))
+            ns["sudo_rules"] = lambda now: {"on": True, "smart": True}   # the smartctl rule is there (MSV_SMART)
             first = ns["collect"]()
             asked.clear()
             second = ns["collect"]()
@@ -397,6 +400,22 @@ class LinuxAgentScripts(unittest.TestCase):
             self.assertNotIn("secret", json.dumps(got))
             self.assertEqual(ns["install_options"]({"npm": {"path": "/srv/npm-api.sh"}}, 100000 + ns["SUDO_EVERY"])["npm"], "/srv/npm-api.sh")
 
+    def test_smart_only_with_its_sudo_rule(self):
+        """Without the smartctl rule, sudo refuses and mails a security alert: the agent does not ask at all."""
+        import tempfile as tf
+        for rules, asked in (("    (root) NOPASSWD: /usr/sbin/needrestart -b -r l\n", False),
+                             ("    (root) NOPASSWD: /usr/sbin/needrestart -b -r l, /usr/sbin/smartctl -H /dev/*\n", True)):
+            ns = {"__name__": "agent_test", "__file__": "agent.py"}
+            exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
+            with tf.TemporaryDirectory() as d:
+                ns.update(DIR=d, SUDO_STATE=str(Path(d, "sudo.json")), COMMANDS=[ns["SMART_LIST"]], save_cache=lambda *a: None)
+                ns["load_cache"] = lambda path=None: {} if path is None else json.loads(Path(path).read_text()) if Path(path).exists() else {}
+                ran = []
+                ns["run_cached"] = lambda cmd, *a: ran.append(cmd) or (0, "sda\n")
+                ns["run"] = lambda cmd, timeout: (0, rules)
+                got = ns["collect"]()
+                self.assertEqual(any("smartctl -H /dev/sda" in c for c in got), asked, rules)
+
     def test_options_lues_par_le_serveur_sans_chemin_dangereux(self):
         rep = lambda o: {"data": {"cmds": {"options": [0, json.dumps(o)]}}}  # noqa: E731
         self.assertEqual(agents.options_of(rep({"sudo": True, "dns": False, "backups": True, "backupDirs": ["/mnt/nas", "/x; rm", 3], "npm": "/a/npm-api.sh"})),
@@ -547,6 +566,24 @@ class LinuxAgentScripts(unittest.TestCase):
         self.assertIsNone(agents.linux_inventory({"data": {"kind": "linux", "cmds": denied}})["containers"])   # inaccessible, not absent
         missing = {docker_ssh.DOCKER_SH: [127, "sh: 1: docker: not found"]}
         self.assertEqual(agents.linux_inventory({"data": {"kind": "linux", "cmds": missing}})["containers"], [])   # no Docker here
+
+    def test_open_ports_with_or_without_their_program(self):
+        from connectors import process
+        rep = lambda out, kind="linux": {"data": {"kind": kind, "cmds": {process.LISTEN_SH: [0, out]}}}  # noqa: E731
+        ss = ('LISTEN 0 128 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=1,fd=3))\n'
+              "LISTEN 0 128 127.0.0.1:8923 0.0.0.0:*\n"   # a program of another account: no name without root, open all the same
+              "LISTEN 0 128 [::]:3000 [::]:*\n")
+        self.assertEqual(agents.open_ports(rep(ss)), {22, 8923, 3000})
+        self.assertIsNone(agents.open_ports({"data": {"kind": "linux", "cmds": {process.LISTEN_SH: [1, "ss: not found"]}}}))
+        self.assertIsNone(agents.open_ports({"data": {"kind": "linux", "cmds": {}}}))
+        self.assertIsNone(agents.open_ports(rep(ss, "windows")))
+        self.assertIsNone(agents.open_ports(None))
+
+    def test_host_network_port_kept_only_when_open(self):
+        from msv.collect import myservices
+        self.assertFalse(myservices.env_port_open({22, 3000}, 3025))   # an agent that only connects out: PORT of its image, nothing listens
+        self.assertTrue(myservices.env_port_open({22, 3025}, 3025))
+        self.assertTrue(myservices.env_port_open(None, 3025))          # no fresh agent report: kept, as before
 
     def test_inventaire_servi_par_l_agent_seulement_complet(self):
         from msv.collect import hostinfo
