@@ -14,6 +14,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 ### Added
 - **README**: ready-made Home Assistant automations (machine offline, container restarting in a loop, failed SSH logins, one more service down); the MQTT export is now listed as checked on a real installation.
 
+### Security
+- **SVG images** (avatars, custom icons): a processing instruction such as `<?xml-stylesheet?>` is now refused; the parser dropped it without a word, while a browser opening the file follows it.
+
 ### Fixed
 - **Home Assistant over MQTT**: the « MyServices » update entity was missing on an installed image, whose version carries its commit (`v0.40.0-430881b2…`); it now shows `0.40.0` against the latest release.
 
