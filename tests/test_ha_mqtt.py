@@ -86,14 +86,16 @@ class ClientTest(unittest.TestCase):
         self.assertTrue(b.closed)
 
     def test_refused_account(self):
+        client = mqtt.Client("h", connector=FakeBroker(refuse=4))
         with self.assertRaisesRegex(mqtt.MqttError, "compte ou mot de passe refusé"):
-            mqtt.Client("h", connector=FakeBroker(refuse=4)).open()
+            client.open()
 
     def test_unreachable(self):
         def down(addr, timeout=0):
             raise OSError("connection refused")
+        client = mqtt.Client("h", connector=down)
         with self.assertRaisesRegex(mqtt.MqttError, "injoignable"):
-            mqtt.Client("h", connector=down).open()
+            client.open()
 
 
 SRC = {
