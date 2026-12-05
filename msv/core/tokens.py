@@ -149,8 +149,8 @@ def api_route_level(method: str, sub: str) -> str | None:
     return None
 
 
-def _public(r: sqlite3.Row) -> dict:
-    now = time.time()
+def _public(row: sqlite3.Row) -> dict:
+    r, now = dict(row), time.time()
     state = "révoqué" if r["revoked"] else "expiré" if r["expires"] and r["expires"] < now else "actif"
     return {"id": r["id"], "kind": r["kind"], "name": r["name"], "level": r["level"], "hint": r["hint"],
             "created": r["created"], "created_by": r["created_by"], "expires": r["expires"], "revoked": r["revoked"],
