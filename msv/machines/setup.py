@@ -52,6 +52,11 @@ from msv.core.config import CFG, DEFAULTS, HERE
 from msv.remote.sshmux import SSH_MUX, ssh_run
 from msv.core.plural import agree, plural
 
+ASK_NAME = "  Nom"
+ASK_ROLE = "  Rôle (libre)"
+ASK_KEEP = "  Garder quand même ?"
+ASK_INSTANCE = "  Nom de l'instance"
+
 MACHINE, FOUND = "machine", "trouvée"   # words agreed with a count (msv.core.plural)
 
 HEALTH_URL = "health/"
@@ -543,7 +548,7 @@ def setup_meta() -> dict:
         meta["process_hosts"][ip] = "local"
         ok(f"{ip} : cette machine ({'docker : ' + str(len(conts)) + ' conteneurs' if conts is not None else 'docker inaccessible'})")
     if gw and gw not in machines and yes(f"Ajouter la passerelle {gw} ?"):
-        machines[gw] = {"name": ask("  Nom", "Passerelle"), "role": "passerelle", "ssh": None, "gateway": True}
+        machines[gw] = {"name": ask(ASK_NAME, "Passerelle"), "role": "passerelle", "ssh": None, "gateway": True}
 
     seen = set(machines)
     for host, s in hostinfo.ssh_config().items():
@@ -572,7 +577,7 @@ def setup_meta() -> dict:
                  "windows": "Windows, OpenSSH ✓ : santé"}.get(kind, "SSH injoignable")
         if not yes(f"Ajouter {s['alias']} ({hip}, {state}) ?", bool(kind)):
             continue
-        m = {"name": ask("  Nom", s["alias"]), "role": ask("  Rôle (libre)", ""), "ssh": None}
+        m = {"name": ask(ASK_NAME, s["alias"]), "role": ask(ASK_ROLE, ""), "ssh": None}
         if kind:
             attach_ssh(m, s["alias"], kind, conts)
         machines[hip] = m
@@ -612,7 +617,7 @@ def setup_meta() -> dict:
                     break
                 if a not in ("o", "oui", "y", "yes"):
                     continue
-                m = {"name": ask("  Nom", name or hip), "role": ask("  Rôle (libre)", hints[0] if hints else ""), "ssh": None}
+                m = {"name": ask(ASK_NAME, name or hip), "role": ask(ASK_ROLE, hints[0] if hints else ""), "ssh": None}
                 machines[hip] = m  # seulement une fois nom et rôle donnés
                 ask_extras(meta, hip, m, hints)
                 if "SSH" in hints:
@@ -693,13 +698,13 @@ def setup_npm(val: dict, machines: dict) -> None:
             ok(res)
         else:
             warn(f"échec : npm-api.conf à côté du script ? test : {path} --info")
-            if not yes("  Garder quand même ?", False):
+            if not yes(ASK_KEEP, False):
                 continue
         ip = npmapi.instance_ip(inst, triples)
         if ip and ip in known:
             warn(f"NPM {ip} déjà déclaré : pas de 2e instance (chaque host serait affiché deux fois)")
             continue
-        inst["name"] = ask("  Nom de l'instance", machines.get(ip, {}).get("name") or "NPM")
+        inst["name"] = ask(ASK_INSTANCE, machines.get(ip, {}).get("name") or "NPM")
         kept.append(inst)
         known.add(ip)
         used.add(os.path.realpath(path))
@@ -719,7 +724,7 @@ def setup_npm(val: dict, machines: dict) -> None:
             how = f"admin {bind}:{port}" + (", lu par SSH" if inst.get("ssh") else "")
             if not yes(f"NPM détecté sur {machines[mip]['name']} ({mip}, {how}) : l'ajouter ?"):
                 continue
-            inst["name"] = ask("  Nom de l'instance", inst["name"])
+            inst["name"] = ask(ASK_INSTANCE, inst["name"])
             api = ask("  Chemin de npm-api.sh déjà configuré pour ce NPM (vide = identifiants de l'admin)")
             if api:
                 inst = {"name": inst["name"], "ip": mip, "api": os.path.expanduser(api)}
@@ -729,13 +734,13 @@ def setup_npm(val: dict, machines: dict) -> None:
                     break
             if res:
                 ok(f"{inst['name']} : {res}")
-            elif not yes("  Garder quand même ?", False):
+            elif not yes(ASK_KEEP, False):
                 continue
             kept.append(inst)
             known.add(mip)
 
     while yes("Ajouter une instance NPM à la main ?", False):
-        inst = {"name": ask("  Nom de l'instance")}
+        inst = {"name": ask(ASK_INSTANCE)}
         mode = ask("  Accès : 1 = npm-api.sh déjà configuré, 2 = URL directe + identifiants, 3 = par SSH + identifiants", "1")
         if mode == "1":
             inst["api"] = os.path.expanduser(ask("  Chemin de npm-api.sh"))
@@ -749,7 +754,7 @@ def setup_npm(val: dict, machines: dict) -> None:
         res = npm_test(inst)
         if res:
             ok(f"{inst['name']} : {res}")
-        if res or yes("  Garder quand même ?", False):
+        if res or yes(ASK_KEEP, False):
             kept.append(inst)
     if not kept:
         ok("pas de NPM : annuaire docker, process et services manuels seulement")
@@ -1144,7 +1149,7 @@ def add_machine(target: str) -> int:
     else:
         if not (up or alias) and not yes("Elle ne répond pas : l'ajouter quand même ?", False):
             return 1
-        m = {"name": ask("  Nom", name or alias or ip), "role": ask("  Rôle (libre)", hints[0] if hints else ""), "ssh": None}
+        m = {"name": ask(ASK_NAME, name or alias or ip), "role": ask(ASK_ROLE, hints[0] if hints else ""), "ssh": None}
 
     kind = None
     if alias and not m.get("gateway"):
