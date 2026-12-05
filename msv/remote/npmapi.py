@@ -216,7 +216,7 @@ def check_script(path: str, ssh: str | None = None) -> list[dict]:
              '[ -r "$D/npm-api.conf" ] && sed -n "s/^[[:space:]]*\\(NGINX_IP\\|NGINX_PORT\\|API_USER\\)=\\(.*\\)$/\\1=\\2/p" "$D/npm-api.conf" | head -3')
     code, out = _run_remote(ssh, probe, timeout=15)
     if code == 255 or (ssh and code != 0 and not out.startswith(("EXEC", "NOEXEC", "MISSING"))):
-        return [{"level": "bad", "text": f"machine {ssh} injoignable en SSH ({out[-120:] or 'sans réponse'}) : vérifier son accès dans Réglages → Machines"}]
+        return [{"level": "bad", "text": f"machine {ssh} injoignable en SSH ({out[-120:] or 'sans réponse'}) : vérifier son accès dans Machines"}]
     lines = out.splitlines()
     tips: list[dict] = []
     if "EXEC" in lines:
