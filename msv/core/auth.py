@@ -298,7 +298,8 @@ class Store:
     # ── two-factor sign-in (TOTP) ──
     def _otp_ok(self, row: dict, code: str | None) -> str | None:
         """« totp » or « recovery » when the code is right (a TOTP code used once, a recovery code spent); None otherwise."""
-        step = totp.match(totp.unseal(row["otp_secret"]), code, row["otp_step"] or 0)
+        key = totp.readable(row["otp_secret"])   # None when config/secret.key is missing or another one: recovery codes still work
+        step = totp.match(key, code, row["otp_step"] or 0) if key else None
         with _lock, self._db() as db:
             if step is not None:   # « otp_step < ? »: two requests with the same code, only the first one passes
                 return "totp" if db.execute("UPDATE users SET otp_step = ? WHERE id = ? AND otp_step < ?", (step, row["id"], step)).rowcount else None
@@ -331,7 +332,8 @@ class Store:
         row = self._otp_row(username)
         if not row["otp_pending"]:
             raise AuthError("aucune activation en cours : recommencer")
-        step = totp.match(totp.unseal(row["otp_pending"]), code)
+        key = totp.readable(row["otp_pending"])
+        step = totp.match(key, code) if key else None
         if step is None:
             raise AuthError("code incorrect : vérifier l'heure du téléphone, puis saisir le code affiché maintenant")
         with _lock, self._db() as db:
