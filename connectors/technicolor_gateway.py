@@ -28,6 +28,7 @@ from connectors.base import ConnectorError, Field, RateLimited
 from connectors.box_kit import Box, box_card, public_address
 from connectors.status_kit import StatusConnector
 from connectors.vodafone_station import link_up
+from msv.core.textscan import numbers_then
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0", "Accept-Language": "en-GB,en;q=0.5"}
 MAX_BYTES = 2_000_000
@@ -110,7 +111,7 @@ class Page(HTMLParser):
 
     def rates(self, label: str) -> tuple[int | None, int | None]:
         """(upstream, downstream) in bit/s of a « label  x Mbps  y Mbps » row."""
-        found = re.findall(r"(\d++(?:\.\d++)?)\s*+([KkMmGg])bps", " ".join(self.after(label)))[:2]
+        found = [(v, w[0]) for v, w in numbers_then(" ".join(self.after(label)), decimals=True) if w[:1] in "KkMmGg" and w[1:4] == "bps"][:2]
         bps = [round(float(v) * {"k": 1e3, "m": 1e6, "g": 1e9}[u.lower()]) for v, u in found]
         return (bps[0] if bps else None, bps[1] if len(bps) > 1 else None)
 
@@ -119,7 +120,7 @@ def uptime_of(text: str | None) -> int | None:
     """« 2 days 3 hours 4 minutes 5 seconds » or « 2d 3h… » or « 3:04:05 » in seconds."""
     if not text:
         return None
-    units = re.findall(r"(\d++)\s*+([dhms])", text.lower())
+    units = [(v, w[0]) for v, w in numbers_then(text.lower()) if w[:1] in "dhms" and w]
     if units:
         return sum(int(v) * {"d": 86400, "h": 3600, "m": 60, "s": 1}[u] for v, u in units)
     clock = re.fullmatch(r"(?:(\d+):)?(\d+):(\d+)", text.strip())
