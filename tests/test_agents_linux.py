@@ -407,6 +407,45 @@ class LinuxAgentScripts(unittest.TestCase):
         self.assertEqual(agents.options_of({"data": {"cmds": {"options": [0, "not json"]}}}), {})
         self.assertEqual(agents.options_of(rep(["x"])), {})
 
+    def test_install_number_written_sent_and_compared(self):
+        text = agents.script("install.sh")
+        self.assertNotIn("__INSTALL_REV__", text)
+        self.assertIn(f"INSTALL_REV={agents.INSTALL_REV} ", text)
+        self.assertIn('"install": %d', text)
+        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
+        ns["has_sudo"] = lambda now: False
+        self.assertEqual(ns["install_options"]({"install": 1}, 0)["install"], 1)
+        self.assertNotIn("install", ns["install_options"]({}, 0))
+        rep = lambda o: {"data": {"cmds": {"options": [0, json.dumps(o)]}}}  # noqa: E731
+        self.assertTrue(agents.install_behind(rep({"install": agents.INSTALL_REV - 1})))
+        self.assertFalse(agents.install_behind(rep({"install": agents.INSTALL_REV})))
+        self.assertFalse(agents.install_behind(rep({"sudo": True})))   # installed before the number: never asked for
+        self.assertFalse(agents.install_behind(rep({"install": True})))
+        self.assertFalse(agents.install_behind(None))
+        self.assertNotIn("install", agents.options_of(rep({"install": 0, "sudo": True})))   # never put in the next command
+
+    def test_npm_stops_at_the_first_list_that_fails(self):
+        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
+        calls = []
+        ns["run"] = lambda cmd, timeout: calls.append(cmd) or (1, "curl: (7) Failed to connect to 127.0.0.1 port 81")
+        out = ns["npm_lists"]({"path": "/opt/myservices-agent/npm/npm-api.sh"})
+        self.assertEqual(len(calls), 1)
+        self.assertEqual([v[0] for v in out.values()], [1])
+
+    def test_npm_server_reports_the_failed_list_of_a_cut_report(self):
+        from msv.remote import npmapi
+        from unittest import mock
+        first = next(iter(npmapi.LISTS.values()))[1]
+        rep = {"fresh": True, "report": {"data": {"cmds": {f"npm {first}": [1, "curl: (7) Failed to connect"]}}}}
+        with mock.patch("msv.machines.agent_reports.fresh_reports", return_value={"10.0.0.9": rep}):
+            with self.assertRaisesRegex(npmapi.NPMError, "Failed to connect"):
+                npmapi._from_agent({"agent": "10.0.0.9", "name": "npm"})
+            rep["report"]["data"]["cmds"] = {}
+            with self.assertRaisesRegex(npmapi.NPMError, "MSV_NPM"):
+                npmapi._from_agent({"agent": "10.0.0.9", "name": "npm"})
+
     def test_options_keep_docker_ticked_when_the_agent_reads_containers(self):
         from connectors import docker_ssh
         ps = "web|nginx:1|0.0.0.0:8080->80/tcp|Up 2 days|site||||\n" + docker_ssh.ENV_MARK + "\n"
