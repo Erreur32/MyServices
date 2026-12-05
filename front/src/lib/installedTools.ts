@@ -53,6 +53,7 @@ export function githubNote(g: GithubStatus | null | undefined): { text: string; 
   const left = g.remaining != null && g.limit != null ? tx("{0} sur {1} requêtes restantes cette heure", g.remaining, g.limit) : tx("quota inconnu");
   if (g.refused > 0) return { tone: "warn", text: tx("GitHub refuse le jeton MYSERVICES_GITHUB_TOKEN (expiré ou révoqué) : recréez-le avec « Public repositories (read-only) ».") };
   if (g.unreachable) return { tone: "warn", text: tx("GitHub injoignable au dernier passage : les dernières versions connues sont gardées.") };
+  if (g.unreadable) return { tone: "warn", text: tx("{0} réponse(s) GitHub illisible(s) au dernier passage : ces programmes sont redemandés au passage suivant ({1}).", g.unreadable, left) };
   if (g.quota) {
     return { tone: "warn", text: g.token ? tx("Quota GitHub atteint malgré le jeton ({0}) : la suite attend le prochain passage.", left)
       : tx("Quota GitHub anonyme atteint (60 par heure pour toute votre adresse IP) : un jeton MYSERVICES_GITHUB_TOKEN lève cette limite.") };
