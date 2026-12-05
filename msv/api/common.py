@@ -442,7 +442,7 @@ def mqtt_sources() -> dict:
     return {"version": os.environ.get("MYSERVICES_VERSION", "dev"), "page_url": core.CFG.get("page_url") or "", "last_pass": data.get("generated"),
             "collector_running": core.enabled("collect"), "health_level": health.get("overall_level"), "health": health,
             "services": {"up": up[0], "total": up[1]} if up else None, "backups": (read_produced("backups.json") or {}).get("summary"),
-            "updates": network_updates(), "tools": tools, "agents": agent_rows}
+            "updates": network_updates(), "tools": tools, "agents": agent_rows, "machines": data.get("machine_list") or []}
 
 
 def mqtt_publish(trigger: str) -> dict | None:
