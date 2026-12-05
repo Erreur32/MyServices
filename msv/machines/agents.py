@@ -574,8 +574,8 @@ def script_sha256(name: str = PS_AGENT) -> str:
     return hashlib.sha256(script(name).encode("utf-8")).hexdigest()
 
 
-def _public(r: sqlite3.Row) -> dict:
-    now = time.time()
+def _public(row: sqlite3.Row) -> dict:
+    r, now = dict(row), time.time()
     interval = r["interval"] or DEFAULT_INTERVAL
     if r["revoked"]:
         state = "révoqué"
