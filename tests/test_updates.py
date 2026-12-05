@@ -82,7 +82,7 @@ class RightsTest(unittest.TestCase):
     def test_read_token_reaches_the_new_routes(self):
         for sub in ("updates", "tools", "tools/prefs"):
             self.assertEqual(tokens.api_route_level("GET", sub), "read", sub)
-        self.assertEqual(tokens.api_route_level("POST", "tools/prefs"), None)
+        self.assertIsNone(tokens.api_route_level("POST", "tools/prefs"))
 
     def test_mcp_tools_listed_for_a_read_token(self):
         ctx = {"token": {"name": "t", "level": "read"}, "audit": lambda a: None}
