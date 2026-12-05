@@ -88,9 +88,10 @@ Checked on the author's real network (about 20 machines and 200 services):
 - **Follow-up**: history, availability, health checks, alert rules, and alerts on Discord and Telegram.
 - **Backups**: folders followed over SSH, and their copies on a Freebox share.
 - **Access**: accounts, REST API and MCP server.
+- **Home Assistant over MQTT**: devices and sensors created in the author's Home Assistant (Mosquitto broker).
 - **Connectors**: those [in bold in the table](#connectors).
 
-Not validated on a real installation yet: the other connectors, including Proxmox, Veeam and Synology (waiting for a tester), and the export to Home Assistant over MQTT (checked against a Mosquitto broker only).
+Not validated on a real installation yet: the other connectors, including Proxmox, Veeam and Synology (waiting for a tester).
 
 ## Quick start (on a test machine)
 
@@ -337,6 +338,67 @@ Schedules can also be edited live in Collection › Tasks and schedules, except 
 A REST API (`/api/v1/…`, OpenAPI documentation at `/api/v1/docs`) and an **MCP server** (`/mcp`, `msv_mcp_` token) let your tools and AI assistants read the same data. Create tokens in Administration › Integrations › API and MCP, with a validity you choose: **read** (the default), **runs** (read + ask for a collection) or **admin** (settings included; a duration is required and your password is asked). Each MCP tool has its own switch.
 
 Updates of the whole network in one call: `GET /api/v1/updates` and the MCP tool `get_updates` (MyServices itself, system packages and restarts required, MyServices agents, newer container images, services read by a connector, programs installed by hand; a summary with counts first, `only=` picks sections). Programs installed by hand, machine by machine: `GET /api/v1/tools` and the MCP tool `list_installed_tools` (each agent with the server it reports to). Both are read only and open to a **read** token.
+
+</details>
+
+<details>
+<summary><b>Home Assistant over MQTT: ready-made automations</b></summary>
+
+Turn the export on in **Administration › Integrations › Home Assistant (MQTT)**. Home Assistant then has one **MyServices** device and one device per machine. Entity IDs come from the machine's name and the sensor's name, for example `binary_sensor.jarvis_en_ligne`, `sensor.jarvis_conteneurs_qui_redemarrent` or `sensor.myservices_services_tombes` (Settings › Devices and services › MQTT shows them all).
+
+Four automations to paste in **Settings › Automations › Create › Edit in YAML** (one at a time, without the leading `-`), or in `automations.yaml`. Replace the machine name with yours, and `notify.notify` with your phone (`notify.mobile_app_…`).
+
+```yaml
+# A machine stays offline for 5 minutes
+- alias: "MyServices: Jarvis offline"
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.jarvis_en_ligne
+      to: "off"
+      for: "00:05:00"
+  actions:
+    - action: notify.notify
+      data:
+        message: "Jarvis has been offline for 5 minutes"
+
+# A container restarts in a loop for 10 minutes
+- alias: "MyServices: container restarting on Jarvis"
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.jarvis_conteneurs_qui_redemarrent
+      above: 0
+      for: "00:10:00"
+  actions:
+    - action: notify.notify
+      data:
+        message: "{{ states('sensor.jarvis_conteneurs_qui_redemarrent') }} container(s) restarting on Jarvis"
+
+# More than 50 failed SSH logins over 24 h
+- alias: "MyServices: SSH attempts on Tower"
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.tower_echecs_de_connexion_ssh_24_h
+      above: 50
+  actions:
+    - action: notify.notify
+      data:
+        message: "{{ trigger.to_state.state }} failed SSH logins on Tower over 24 h"
+
+# One more service down (not each pass while the count stays the same)
+- alias: "MyServices: one more service down"
+  triggers:
+    - trigger: state
+      entity_id: sensor.myservices_services_tombes
+  conditions:
+    - condition: template
+      value_template: "{{ trigger.to_state.state | int(0) > trigger.from_state.state | int(0) }}"
+  actions:
+    - action: notify.notify
+      data:
+        message: "Services down: {{ trigger.from_state.state }} → {{ trigger.to_state.state }}"
+```
+
+The names of the stopped containers and of the failed system services are in the sensors' attributes (`containers_stopped_names`, `systemd_units`), to put in a message. Everything is read only: Home Assistant never acts on MyServices.
 
 </details>
 
