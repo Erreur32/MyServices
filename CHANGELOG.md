@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.45.3 (2026-12-05)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **A copy on a mounted storage**: a storage with no SSH of its own, read through its mount point (a Freebox or a NAS declared with `mount`), is now offered as the machine of a copy, in Backups › a set › « Edit this copy » and through the MCP (`backups_config`, `update_location`), when the copy's folder is under that mount point. The same Freebox seen through Monitor or another machine can so be named once. The source of a set stays on a machine.
 
