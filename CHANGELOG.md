@@ -11,8 +11,15 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.45.4 (2026-12-05)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Fixed
 - **Installed programs, 7 latest versions never known**: a release answer from GitHub over 500 KB (Pulse's latest is over 600 KB, with its long notes and assets) was read cut, so it was not JSON, and the whole pass stopped there, counted as « GitHub unreachable ». As the repositories never asked go first in alphabetical order, the pass stopped on it every time, before asking any other. Up to 4 MB of an answer is now read, and an answer that still cannot be read skips that repository only; the status line in Services › Installed names it (« N unreadable GitHub answer(s) ») apart from « GitHub unreachable ».
+
+### Changed
+- **Text parsers without backtracking expressions** (Sonar S8786): Markdown inline tokens, changelog headings, OS names, kernel lines, the uptimes of the Arris, Hitron and Technicolor boxes, the Digest challenge and the Uptime Kuma labels are read in one pass (`msv/core/textscan.py`, `front/src/lib/textScan.ts`), with the same results. Four nested `if` written on one line get their braces.
 
 ## v0.45.3 (2026-12-05)
 
