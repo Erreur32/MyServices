@@ -25,6 +25,7 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
 import connectors
+from connectors import docker_ssh
 from msv.collect import hostinfo
 from msv.machines import setup
 from msv.core.plural import plural
@@ -248,7 +249,7 @@ def _connectors(ip: str, conts: list) -> list[dict]:
             if cls.type in ("adguard", "docker", "process") or cls.type in done:
                 continue
             done.add(cls.type)  # un seul par type (ex. dozzle et dozzle-agent)
-            pairs = [(int(h), int(c)) for h, c in re.findall(r"(?:[\d.]++:)?(\d++)->(\d++)/tcp", ports)]
+            pairs = docker_ssh.port_pairs(ports)
             out.append({"type": cls.type, "label": cls.label, "container": name,
                         "proposed": cls.discover(image, ip, pairs) or {}})
     return out
