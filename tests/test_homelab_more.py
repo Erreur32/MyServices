@@ -190,6 +190,21 @@ class Glances(Base):
                                       {"mount": "/dev/sdc1", "size_gb": 50.0, "used_gb": 5.0, "used_pct": 10},
                                       {"mount": "/data", "size_gb": 1000.0, "used_gb": 900.0, "used_pct": 90}])
 
+    def test_v5(self):
+        """Glances 5: /api/5, no /status route any more (the version comes from /version), fs under « data »."""
+        self.route("/api/5/version", {"version": "5.0.0", "time_since_update": 2.0, "_levels": {}})
+        self.route("/api/5/quicklook", {"cpu": 6.2, "mem": 31.5, "_levels": {}})
+        self.route("/api/5/load", {"min1": 0.84, "min5": 0.82, "min15": 0.79, "cpucore": 16, "_levels": {}})
+        self.route("/api/5/system", {"hr_name": "Debian GNU/Linux 13 64bit"})
+        self.route("/api/5/fs", {"data": [{"mnt_point": "/rootfs", "percent": 25.0, "free": 400 * 2**30}, {"mnt_point": "/data", "percent": 92.0, "free": 2**30}],
+                                 "free_space": 0, "_levels": {}})
+        self.route("/api/5/alert", [{"begin": 1, "end": -1, "state": "WARNING", "type": "LOAD"}])
+        d = self.conn("glances").collect()
+        f = facts(d)
+        self.assertEqual(d["version"], "5.0.0")
+        self.assertEqual((f["Processeur"]["value"], f["Charge (5 min)"]["value"], f["Disque le plus plein"]["tone"]), ("6 %", "0.82 / 16 cœurs", "warn"))
+        self.assertEqual(d["problems"], ["disque /data plein à 92 %", "alerte Glances LOAD : warning"])
+
     def test_v3_fallback(self):
         self.route("/api/3/quicklook", {"cpu": 5, "mem": 20})
         self.route("/api/3/alert", [[1, -1, "WARNING", "LOAD", 3.0]])
