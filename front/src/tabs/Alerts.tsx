@@ -1,4 +1,4 @@
-// Réglages → Alertes, sur le modèle de GpuViewR : canaux (Discord, Telegram, webhook ; bouton Essayer),
+// Notifications, sur le modèle de GpuViewR : canaux (Discord, Telegram, webhook ; bouton Essayer),
 // règles (genres d'événements, machine, texte, canaux, délai, retours à la normale), préréglages ajoutés
 // désactivés, et les derniers envois. Les secrets ne reviennent jamais du serveur : champ vide = inchangé.
 import { Bell, ChevronDown, ChevronUp, Eye, EyeOff, History, ListChecks, Pencil, Plus, Radio, Send, Trash2, Webhook } from "lucide-react";
