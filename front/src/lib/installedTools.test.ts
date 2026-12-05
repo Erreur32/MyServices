@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Health, ServiceStatus, ToolItem } from "../types";
-import { addLine, newer, serviceUpdate, shownState, toolRows, unreadMachines, updatesCount, withPref } from "./installedTools";
+import { searchHit } from "./filter";
+import { addLine, newer, serviceUpdate, shownState, toolRows, toolText, unreadMachines, updatesCount, withPref } from "./installedTools";
 
 const item = (o: Partial<ToolItem>): ToolItem => ({
   key: "croc", label: "croc", path: "/usr/local/bin/croc", src: "c", kind: "outil", repo: "schollz/croc", update: "", note: "",
@@ -51,5 +52,18 @@ describe("installed tools", () => {
     expect(serviceUpdate([card("ollama", "0.41.0")], h)).toBeNull();
     expect(serviceUpdate([card("hermes", "0.1")], h)).toBeNull();   // its latest release not read yet
     expect(serviceUpdate([card("ollama", null)], null)).toBeNull();
+  });
+
+  it("a search finds a program by name, path, repository, machine or systemd unit", () => {
+    const rows = toolRows(H, NONE);
+    const hit = (q: string) => rows.filter((r) => searchHit(toolText(r), q)).map((r) => r.key);
+    expect(hit("hawser")).toEqual(["hawser"]);
+    expect(hit("10.4.3")).toEqual(["croc"]);
+    expect(hit("/usr/local/bin")).toEqual(["croc", "hawser"]);
+    expect(hit("jarvis HAWSER")).toEqual(["hawser"]);
+    expect(hit("10.0.0.1 failed")).toEqual([]);
+    expect(hit("10.0.0.1 0.2.54")).toEqual(["hawser"]);
+    expect(hit("absent")).toEqual([]);
+    expect(hit("")).toHaveLength(rows.length);
   });
 });
