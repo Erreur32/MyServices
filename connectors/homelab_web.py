@@ -13,6 +13,7 @@ import re
 
 from connectors.base import ConnectorError, Field
 from connectors.status_kit import StatusConnector, duration, fact, host_port, num, rows
+from msv.core.textscan import labels
 
 VERIFY = Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=True, help="à décocher pour un certificat auto-signé")
 USER = Field("username", "Compte (facultatif)", "text", help="seulement si la page est protégée par une authentification basique")
@@ -90,20 +91,6 @@ class Traefik(StatusConnector):
 
 
 PROM_LINE = re.compile(r'^([a-zA-Z_:][\w:]*)(?:\{([^}]*)\})?\s+(\S+)')
-
-
-def labels(text: str) -> dict[str, str]:
-    """« a="x",b="y\\"z" » -> {"a": "x", "b": 'y\\"z'}: read character by character (an escaped quote stays in its value)."""
-    out, i, n = {}, 0, len(text)
-    while (eq := text.find('="', i)) >= 0:
-        key, j, val = text[i:eq].strip(" ,"), eq + 2, []
-        while j < n and text[j] != '"':
-            step = 2 if text[j] == "\\" else 1
-            val.append(text[j:j + step])
-            j += step
-        out[key] = "".join(val)
-        i = j + 1
-    return out
 
 
 def prometheus(text: str) -> list[tuple[str, dict, float]]:
