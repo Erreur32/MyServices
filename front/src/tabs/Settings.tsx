@@ -27,7 +27,7 @@ import { PasswordRules } from "../components/PasswordRules";
 import { InfoNote } from "../components/InfoNote";
 
 /** The sections, reached from the side menu (#settings/<section>[/<part>]); their place in the menu: lib/tabs.ts (NAV) */
-const SECTIONS = new Set(["machines", "connectors", "discovery", "backups", "alerts", "accounts", "api", "tasks", "updates", "requests", "mail", "export"]);
+const SECTIONS = new Set(["machines", "connectors", "discovery", "backups", "alerts", "accounts", "api", "tasks", "updates", "requests", "mail", "export", "mqtt"]);
 
 const ROLE: Record<User["role"], string> = { admin: "admin", viewer: tx("lecture seule") };
 const ROLE_CHOICE: IconOption<User["role"]>[] = [
@@ -44,12 +44,13 @@ function SectionPanel({ section, snap }: Readonly<{ section: string; snap: Snaps
   switch (section) {
     case "accounts": return <Accounts me={snap.me.username} />;
     case "alerts": return <NotificationsHub />;
-    case "connectors": return location.hash.split("/")[2] === "mqtt" ? <MqttSettings /> : <Connectors snap={snap} part={connectorsPart(location.hash.split("/")[2])} />;
+    case "connectors": return <Connectors snap={snap} part={connectorsPart(location.hash.split("/")[2])} />;
     case "machines": return <MachinesSection snap={snap} />;
     case "discovery": return <NetworkSettings snap={snap} parts={["mode", "suggestions", "forgotten"]} />;   // Collection › Discovery
     case "updates": return <UpdatesSettings />;
     case "requests": return <ActivityHub />;
     case "api": return <ApiMcp />;
+    case "mqtt": return <MqttSettings />;   // Integrations › Home Assistant (MQTT)
     case "mail": return <SystemSettings part="mail" snap={snap} />;
     case "export": return <SystemSettings part="export" snap={snap} />;
     case "backups": return <BackupsSettings machines={snap.data.machine_list} issues={snap.backups?.issues ?? []} backups={snap.backups} />;
