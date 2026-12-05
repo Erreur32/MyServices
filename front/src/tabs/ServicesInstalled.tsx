@@ -4,6 +4,7 @@
 import { BellOff, EyeOff, Package, Plus, RotateCcw } from "lucide-react";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import type { Snapshot } from "../api";
+import type { Host } from "../types";
 import { Copyable } from "../components/form";
 import { FoldPanel } from "../components/FoldPanel";
 import { HeadTags } from "../components/HeadTags";
@@ -16,9 +17,10 @@ import { searchHit, useSort } from "../lib/filter";
 import { input, quiet } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import { addLine, setToolPref, toolRows, toolText, unreadMachines, updatesCount, useToolPrefs, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
+import { hubPage } from "../lib/hubAgents";
 import { sinceText } from "../lib/last24h";
 
-const STATE: Record<ToolState, [Tone, string, number]> = {   // tone, label, order (the ones to look at first)
+export const STATE: Record<ToolState, [Tone, string, number]> = {   // tone, label, order (the ones to look at first)
   err: ["bad", tx("en erreur"), 0], maj: ["warn", tx("MAJ disponible"), 1], absent: ["off", tx("absent"), 2],
   owner: ["off", tx("non lu"), 3], unknown: ["off", tx("sans release"), 4], ok: ["ok", tx("à jour"), 5],
 };
@@ -28,7 +30,7 @@ const STATE_TIP: Partial<Record<ToolState, string>> = {
   owner: tx("Non lancé : un autre compte que root peut modifier ce fichier. L'ajouter à /etc/myservices-agent/tools pour le lire quand même"),
   unknown: tx("Aucune release stable publiée sur GitHub pour ce dépôt (ou dépôt inconnu)"),
 };
-const RUN: Record<Exclude<RunState, null>, [Tone, string]> = {
+export const RUN: Record<Exclude<RunState, null>, [Tone, string]> = {
   active: ["ok", tx("en marche")], failed: ["bad", tx("en échec")], stopped: ["bad", tx("arrêté")], disabled: ["off", tx("désactivé")], absent: ["off", tx("pas de service")],
 };
 type Filter = "all" | "maj" | "ok" | "down" | "err";
@@ -37,12 +39,21 @@ const FILTERS: [Filter, string, (r: ToolRow) => boolean][] = [
   ["down", tx("Arrêtés"), (r) => r.down], ["err", tx("Absents ou en erreur"), (r) => r.shown === "err" || r.shown === "absent"],
 ];
 const ALL = "all";
-const KINDS: [string, string][] = [[ALL, tx("Tous les types")], ["outil", tx("Outils")], ["continu", tx("En continu")]];
+const AGENT = "agent";
+const KINDS: [string, string][] = [[ALL, tx("Tous les types")], ["outil", tx("Outils")], ["continu", tx("En continu")], [AGENT, tx("Agents de service")]];
+const kindOk = (r: ToolRow, kind: string): boolean => kind === ALL || (kind === AGENT ? Boolean(r.hub) : r.kind === kind);
 const NOTES_PATH = "/releases";
 
 function StateBadge({ r }: Readonly<{ r: ToolRow }>) {
   const [tone, label] = STATE[r.shown];
   return <Badge tone={tone} title={STATE_TIP[r.shown]}>{r.ignored ? tx("ignorée") : label}</Badge>;
+}
+
+/** « agent de PatchMon », a link to its server's page when that server is followed; else the program's type */
+function KindCell({ r, hosts }: Readonly<{ r: ToolRow; hosts: Host[] }>) {
+  if (!r.hub) return <>{r.kind === "continu" ? tx("en continu") : tx("outil")}</>;
+  const page = hubPage(r.hub, r.hub_connector, hosts), text = tx("agent de {0}", r.hub_label ?? r.hub);
+  return page ? <a href={page} onClick={(e) => e.stopPropagation()} className="text-link hover:underline" title={tx("Ouvrir la page de {0}", r.hub_label ?? r.hub)}>{text}</a> : <>{text}</>;
 }
 
 function RunBadge({ r }: Readonly<{ r: ToolRow }>) {
@@ -72,7 +83,7 @@ const sortKey = (r: ToolRow, k: string): string | number => {
 };
 
 /** The table and its filters */
-function ToolTable({ rows, pick, picked }: Readonly<{ rows: ToolRow[]; pick: (id: string) => void; picked: string }>) {
+function ToolTable({ rows, hosts, pick, picked }: Readonly<{ rows: ToolRow[]; hosts: Host[]; pick: (id: string) => void; picked: string }>) {
   const sort = useSort(rows, sortKey, "state");
   const now = Date.now();
   const read = (r: ToolRow) => (r.readAt ? sinceText(Date.parse(r.readAt), now) : "");
@@ -84,7 +95,7 @@ function ToolTable({ rows, pick, picked }: Readonly<{ rows: ToolRow[]; pick: (id
           <tr key={r.id} onClick={() => pick(r.id)} aria-current={r.id === picked || undefined} className={`cursor-pointer hover:!bg-link/10 ${r.id === picked ? "bg-link/15" : "even:bg-bg/50"} ${r.hidden ? "opacity-60" : ""}`}>
             <Td className="max-w-[18rem]"><Name r={r} /></Td>
             <Td className="whitespace-nowrap">{r.machine}</Td>
-            <Td className="whitespace-nowrap text-muted">{r.kind === "continu" ? tx("en continu") : tx("outil")}</Td>
+            <Td className="whitespace-nowrap text-muted"><KindCell r={r} hosts={hosts} /></Td>
             <Td className="whitespace-nowrap font-mono">{r.version ?? "-"}</Td>
             <Td className="whitespace-nowrap font-mono text-muted">{r.latest ?? "-"}</Td>
             <Td><StateBadge r={r} /></Td>
@@ -107,7 +118,7 @@ function ToolTable({ rows, pick, picked }: Readonly<{ rows: ToolRow[]; pick: (id
 }
 
 /** One row's sheet: versions, why, the update command to copy, and the admin's choices */
-function ToolSheet({ r, admin, onClose }: Readonly<{ r: ToolRow; admin: boolean; onClose: () => void }>) {
+function ToolSheet({ r, hosts, admin, onClose }: Readonly<{ r: ToolRow; hosts: Host[]; admin: boolean; onClose: () => void }>) {
   const notes = r.latest_url || (r.repo ? `https://github.com/${r.repo}${NOTES_PATH}` : "");
   const line = (k: string, v: ReactNode) => <><dt className="whitespace-nowrap text-muted">{k}</dt><dd className="m-0 min-w-0">{v}</dd></>;
   const runLabel = r.unit_state ? RUN[r.unit_state][1] : "-";
@@ -118,7 +129,10 @@ function ToolSheet({ r, admin, onClose }: Readonly<{ r: ToolRow; admin: boolean;
         <dl className="m-0 grid grid-cols-[10.5rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
           {line(tx("Chemin"), <span className="block truncate font-mono" title={r.path}>{r.path}</span>)}
           {line(tx("Version installée"), <span className="font-mono">{r.version ?? "-"}</span>)}
-          {line(tx("Dernière stable"), <span><span className="font-mono">{r.latest ?? "-"}</span>{r.repo && <span className="text-muted"> · {r.repo}</span>}</span>)}
+          {r.latest_from === "hub"
+            ? line(tx("Version du serveur"), <span><span className="font-mono">{r.latest ?? "-"}</span><span className="text-muted"> · {r.hub_label}</span></span>)
+            : line(tx("Dernière stable"), <span><span className="font-mono">{r.latest ?? "-"}</span>{r.repo && <span className="text-muted"> · {r.repo}</span>}</span>)}
+          {r.hub && line(tx("Agent de"), <KindCell r={r} hosts={hosts} />)}
           {line(tx("Marche"), runText)}
           {r.raw && line(tx("Sortie lue"), <span className="block truncate font-mono text-xs text-muted" title={r.raw}>{r.raw}</span>)}
           {notes && line(tx("Notes de version"), <a href={notes} target="_blank" rel="noopener" className="text-link hover:underline">{tx("Ouvrir sur GitHub")}</a>)}
@@ -167,8 +181,8 @@ function useToolFilters(all: ToolRow[]) {
   const [q, setQ] = useState("");
   const visible = useMemo(() => all.filter((r) => (showHidden || !r.hidden) && searchHit(toolText(r), q)), [all, showHidden, q]);
   const test = FILTERS.find(([k]) => k === filter)?.[2] ?? (() => true);
-  const anyMachine = machine === ALL, anyKind = kind === ALL;
-  const rows = visible.filter((r) => test(r) && (anyMachine || r.machine === machine) && (anyKind || r.kind === kind));
+  const anyMachine = machine === ALL;
+  const rows = visible.filter((r) => test(r) && (anyMachine || r.machine === machine) && kindOk(r, kind));
   const machines = [...new Set(all.map((r) => r.machine))].sort((a, b) => a.localeCompare(b));
   return { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, q, setQ, visible, rows, machines, hiddenCount: all.filter((r) => r.hidden).length };
 }
@@ -196,12 +210,12 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
           <span className="mx-1 h-6 w-px bg-line" aria-hidden />
           {[ALL, ...machines].map((m) => <ChipButton key={m} on={machine === m} label={m === ALL ? tx("Toutes les machines") : m} onClick={() => setMachine(m)} />)}
           <span className="mx-1 h-6 w-px bg-line" aria-hidden />
-          {KINDS.map(([k, label]) => <ChipButton key={k} on={kind === k} label={label} onClick={() => setKind(k)} />)}
+          {KINDS.map(([k, label]) => <ChipButton key={k} on={kind === k} count={k === ALL ? undefined : visible.filter((r) => kindOk(r, k)).length} label={label} onClick={() => setKind(k)} />)}
           {hiddenCount > 0 && <ChipButton on={showHidden} mark={<EyeOff size={14} aria-hidden />} label={tx("{0} masqués", hiddenCount)} onClick={() => setShowHidden(!showHidden)} />}
         </div>
-        {rows.length === 0 ? <Empty>{empty}</Empty> : <ToolTable rows={rows} pick={pick} picked={picked} />}
+        {rows.length === 0 ? <Empty>{empty}</Empty> : <ToolTable rows={rows} hosts={snap.data.hosts} pick={pick} picked={picked} />}
       </FoldPanel>
-      {sel && <ToolSheet r={sel} admin={admin} onClose={() => setPicked("")} />}
+      {sel && <ToolSheet r={sel} hosts={snap.data.hosts} admin={admin} onClose={() => setPicked("")} />}
       {adding && <AddTool onClose={() => setAdding(false)} />}
     </div>
   );
