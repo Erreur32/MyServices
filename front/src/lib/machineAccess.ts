@@ -1,4 +1,4 @@
-// Enregistrer l'accès SSH d'une machine déjà suivie : même appel que le réglage « Lecture par SSH » de sa carte (Réglages → Machines),
+// Enregistrer l'accès SSH d'une machine déjà suivie : même appel que le réglage « Lecture par SSH » de sa carte (Machines),
 // utilisé aussi par la fenêtre de l'assistant. L'alias vient du guide SSH (compte, clé, commande à lancer sur la machine).
 import { read, send } from "../api";
 import type { MachinesSettings } from "../types";
