@@ -95,6 +95,11 @@ class PasswordChange(BaseModel):
     new: str = Field(max_length=256)
 
 
+class OtpStep(BaseModel):
+    password: str | None = Field(default=None, max_length=256)   # asked again to start, turn off or renew the recovery codes
+    code: str | None = Field(default=None, max_length=32)        # the app's code (or a recovery code to turn off or renew)
+
+
 @router.get(API + "/me/sessions", tags=["comptes"], summary="Mes sessions ouvertes")
 def my_sessions(request: Request):
     u = request.state.user or {}
@@ -131,6 +136,7 @@ def set_session_days(body: SessionDays, request: Request):
 
 
 SESSION_NEEDED = "session requise"   # account changes (e-mail, avatar): a signed-in person, never an API token
+TOO_MANY_FAILURES = "trop d'échecs : réessayer dans 15 minutes"   # sign-in and account checks blocked for the address
 
 
 class EmailBody(BaseModel):
@@ -300,7 +306,7 @@ def password_reset_state(token: str = ""):
 def password_reset(body: Reset, request: Request):
     ip = ip_of(request)
     if store().too_many_failures(ip):
-        return deny(429, "trop d'échecs : réessayer dans 15 minutes")
+        return deny(429, TOO_MANY_FAILURES)
     try:
         name = store().use_reset(body.token, body.password)
     except AuthError as e:
@@ -456,7 +462,7 @@ def change_password(body: PasswordChange, request: Request):
     if not common.AUTH or not u:
         return deny(400, "comptes désactivés")
     if store().too_many_failures(ip):  # même limite qu'à la connexion : pas d'essais sans fin avec une session volée
-        return deny(429, "trop d'échecs : réessayer dans 15 minutes")
+        return deny(429, TOO_MANY_FAILURES)
     if store().verify(u["username"], body.current, ip) is None:  # échec compté comme une connexion ratée
         return deny(401, "mot de passe actuel incorrect")
     try:
@@ -465,3 +471,72 @@ def change_password(body: PasswordChange, request: Request):
         return deny(400, str(e))
     store().audit("mot de passe changé", u["username"], ip)
     return {"ok": True, "message": "mot de passe changé : se reconnecter"}
+
+
+def _me_only(request: Request) -> tuple[dict, str, JSONResponse | None]:
+    """The signed-in account for its own two-factor settings: a session (never an API token), with the sign-in failure limit."""
+    u, ip = request.state.user or {}, ip_of(request)
+    if not common.AUTH or not u or u.get("token"):
+        return u, ip, deny(400, "réservé à un compte connecté (pas à un jeton)")
+    if store().too_many_failures(ip):
+        return u, ip, deny(429, TOO_MANY_FAILURES)
+    return u, ip, None
+
+
+def _password_again(u: dict, body: OtpStep, ip: str) -> JSONResponse | None:
+    if store().verify(u["username"], body.password or "", ip) is None:   # a failure counted like a sign-in
+        return deny(401, "mot de passe incorrect")
+    return None
+
+
+@router.get(API + "/me/otp", tags=["comptes"], summary="Ma double authentification : allumée, codes de secours restants")
+def otp_state(request: Request):
+    u, _, denied = _me_only(request)
+    return denied or store().otp_status(u["username"])
+
+
+@router.post(API + "/me/otp/setup", tags=["comptes"], summary="Commencer la double authentification : nouvelle clé et lien otpauth (mot de passe demandé)")
+def otp_setup(body: OtpStep, request: Request):
+    from msv.core import totp
+    u, ip, denied = _me_only(request)
+    if denied or (denied := _password_again(u, body, ip)):
+        return denied
+    secret = store().otp_begin(u["username"])
+    return {"secret": secret, "uri": totp.uri(secret, u["username"]), "digits": totp.DIGITS, "period": totp.STEP}
+
+
+@router.post(API + "/me/otp/enable", tags=["comptes"], summary="Confirmer avec le premier code : double authentification allumée, codes de secours (montrés une fois)")
+def otp_enable(body: OtpStep, request: Request):
+    u, ip, denied = _me_only(request)
+    if denied:
+        return denied
+    try:
+        codes = store().otp_enable(u["username"], body.code)
+    except AuthError as e:
+        return deny(400, str(e))
+    store().audit("double authentification allumée", u["username"], ip)
+    return {"on": True, "recovery": codes}
+
+
+@router.post(API + "/me/otp/disable", tags=["comptes"], summary="Couper ma double authentification (mot de passe et code demandés)")
+def otp_disable(body: OtpStep, request: Request):
+    u, ip, denied = _me_only(request)
+    if denied or (denied := _password_again(u, body, ip)):
+        return denied
+    if not store().otp_check(u["username"], body.code):
+        return deny(401, "code incorrect")
+    store().otp_off(u["username"])
+    store().audit("double authentification coupée", u["username"], ip)
+    return {"on": False}
+
+
+@router.post(API + "/me/otp/recovery", tags=["comptes"], summary="Nouveaux codes de secours : les anciens ne valent plus (mot de passe et code demandés)")
+def otp_recovery(body: OtpStep, request: Request):
+    u, ip, denied = _me_only(request)
+    if denied or (denied := _password_again(u, body, ip)):
+        return denied
+    if not store().otp_check(u["username"], body.code):
+        return deny(401, "code incorrect")
+    codes = store().otp_new_recovery(u["username"])
+    store().audit("codes de secours renouvelés", u["username"], ip)
+    return {"recovery": codes}

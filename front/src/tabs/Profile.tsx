@@ -13,6 +13,7 @@ import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import { checkPassword, okField, PASSWORD_MIN } from "../lib/password";
 import { InfoNote } from "../components/InfoNote";
+import { TwoFactor } from "../components/TwoFactor";
 
 interface MySession { created: number; expires: number; ip: string | null; current: boolean }
 
@@ -27,7 +28,7 @@ export function Profile({ username, role, email, mailReady, mailError, avatar, l
         </span>
       </div>
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        <div className="flex flex-col gap-4"><MyAvatar username={username} initial={avatar} /><MyEmail initial={email} admin={role === "admin"} mailReady={mailReady} mailError={mailError} /><MyPassword /><Sessions /></div>
+        <div className="flex flex-col gap-4"><MyAvatar username={username} initial={avatar} /><MyEmail initial={email} admin={role === "admin"} mailReady={mailReady} mailError={mailError} /><MyPassword /><TwoFactor /><Sessions /></div>
         <section aria-label={tx("Apparence")}><h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-widest text-dim">{tx("Apparence")}</h2><Appearance look={look} /></section>
       </div>
     </div>

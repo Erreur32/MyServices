@@ -220,7 +220,7 @@ export async function send<T = { ok: boolean }>(method: "POST" | "PATCH" | "PUT"
     headers: { "X-CSRF-Token": csrf(), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (r.status === 401 && !path.endsWith("password")) throw new LoginRequired();
+  if (r.status === 401 && !path.endsWith("password") && !path.startsWith("me/otp/")) throw new LoginRequired();   // a wrong password or code there is no lost session
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof j.error === "string" ? serverText(j.error) : `HTTP ${r.status}`);
   if (!READ_ONLY.test(path)) refreshSnapshot();   // a change: every tab shows it now, and follows the collection it may start
@@ -230,7 +230,7 @@ export async function send<T = { ok: boolean }>(method: "POST" | "PATCH" | "PUT"
 
 /** Writes after which data.json cannot have changed yet: tries, checks, secrets, sign-in, the assistant's own progress, a detection
  *  proposal, and « read this machine again » (the pass it starts ends with a reload by the scan bar): no reload after them */
-const READ_ONLY = /(\/test|\/check|\/preview|\/reveal|\/refresh|\/redetect|^login|^logout|password|^assistant)$/;
+const READ_ONLY = /(\/test|\/check|\/preview|\/reveal|\/refresh|\/redetect|^login|^logout|password|^assistant|^me\/otp\/\w+)$/;
 
 /** Téléchargement d'un fichier produit par une écriture (export) : renvoie le Blob et son nom. */
 export async function download(path: string, body: unknown): Promise<{ blob: Blob; name: string }> {

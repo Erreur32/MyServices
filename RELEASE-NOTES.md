@@ -1,27 +1,25 @@
-# Release notes: MyServices 0.41.0
+# Release notes: MyServices 0.42.0
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.41.0** (5 December 2026) lets your AI assistant and your scripts see the agents, the containers and the uptime like the pages do, makes counts agree with their number, and adds two security checks to the project itself.
+**0.42.0** (5 December 2026) adds two-factor sign-in: after the password, a code given by an app on your phone.
 
 ## For everyone
 
-**Your AI assistant sees more (MCP, read only)**
-- **`list_agents`**: the MyServices agents, the silent ones first, with their last report, their version and the latest one, and whether an update is stuck. Nothing of their token is shown.
-- **`list_containers`**: Docker on each machine: running, stopped (with their image), unhealthy, restarting, the problems seen, the busiest ones. Machines with a problem first.
-- **`get_availability`**: the uptime of services, machines and Uptime Kuma probes over 1 to 90 days, the worst first; « only below 99 % » in one question.
-- **`list_events`** also filters by machine and by source (services and machines, or health).
-- They are on like every new tool: switch each one off in **Administration › Integrations › API and MCP › MCP tools** if you prefer.
-
-**Counts that agree**
-- « 1 active » token (no longer « 1 actifs »), the active connectors of a machine, the devices found by the network scan, the MQTT publications and removals, the containers and archives counted in messages.
+**Two-factor sign-in (optional, per account)**
+- **Turn it on** in **My profile › Two-factor sign-in**: type your password, scan the QR code with an app (Google Authenticator, Aegis, 2FAS or a password manager), or type the key by hand, then confirm with the first 6-digit code.
+- **Ten recovery codes** are shown once: keep them safe (password manager, paper). Each one signs in once if the phone is lost. « New recovery codes » replaces them; a warning appears when fewer than three are left.
+- **Signing in**: the page asks for the code only once the password is right, and keeps the password typed. A recovery code works in the same field.
+- **Turning it off** asks for the password and a code (from the app or a recovery code).
+- **Phone lost and no recovery code left**: an admin turns it off for that account in **Accounts and access** (« Turn off 2FA », written in the audit log), never for their own account. The accounts list shows a « 2FA » badge.
+- **Help** has a line on it, and what to do when the phone is lost.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.41.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Image**: `ghcr.io/erreur32/myservices:0.42.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
 - **Agents**: unchanged (Linux v12, Windows v11).
-- **API** (read token): `GET /api/v1/agents/overview`, `GET /api/v1/containers` (new), and `GET /api/v1/availability`, which had no token level and was reached by a session only. The full agent list (`GET /api/v1/agents`, with token hints) stays admin.
-- **CI**: `dependency-review` refuses a pull request adding a dependency with a known vulnerability of high severity or above; OpenSSF **Scorecard** scores the repository each week (badge in the README).
-- **Code quality**: a first SonarCloud batch (the blocker and 51 of the 52 « bugs »), without any change in behaviour.
-- **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing else to do. See [MIGRATION.md](MIGRATION.md).
+- **How it works**: time-based codes (TOTP, RFC 6238: SHA-1, 6 digits, 30 s), one step early or late accepted for a clock a little off. Each code is accepted once (replay refused), wrong codes count like wrong passwords (10 in 15 minutes and the address waits). The key is encrypted in the database with `config/secret.key` (`enc:v1`); recovery codes are stored as hashes. If that key is lost, app codes are refused but recovery codes still sign in.
+- **API**: `GET /api/v1/me/otp`, `POST /api/v1/me/otp/setup|enable|disable|recovery` (a signed-in account only, never a token), `POST /api/v1/users/{name}/otp/reset` (admin). `POST /api/v1/login` takes an optional `otp` and answers `{"otp": true}` when the code is needed. API and MCP tokens are not affected.
+- **New front dependency**: `uqr` (QR code matrix, MIT, no dependency), drawn as an SVG path.
+- **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing else to do; the accounts database gains its new columns by itself. See [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).
