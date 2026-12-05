@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.42.0 (2026-12-05)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **Two-factor sign-in** (Profile › Two-factor sign-in): a time-based code (TOTP, RFC 6238) from an app after the password, set up with a QR code or the key typed by hand, confirmed by a first code; ten one-time recovery codes, shown once and renewable; turned off with the password and a code. The sign-in page asks for the code only once the password is right. Each code is accepted once (replay refused), a clock 30 s off is tolerated, failures count like wrong passwords. The key is stored encrypted with the secrets key (`enc:v1`); if that key is lost, app codes are refused and recovery codes still sign in. An admin can turn it off for another account (Accounts and access, « Turn off 2FA », audited); the accounts list shows a « 2FA » badge. API and MCP tokens are not affected. New front dependency: `uqr` (QR code matrix, MIT, no dependency), drawn as an SVG path.
 
