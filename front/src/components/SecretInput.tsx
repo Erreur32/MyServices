@@ -23,7 +23,7 @@ export function RevealAsk({ reveal, onValue }: Readonly<{ reveal: (password: str
   return (
     <span className="flex flex-wrap items-center gap-2 rounded-lg border border-link/40 bg-link/5 p-2 text-xs text-muted">
       {tx("Votre mot de passe, pour afficher la valeur enregistrée :")}
-      <input className={`${input} w-44 py-1`} type="password" autoComplete="current-password" value={pw} autoFocus
+      <input className={`${input} !w-44 py-1`} type="password" autoComplete="current-password" value={pw} autoFocus
         onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (pw) void fetchIt(); } }} />
       <button type="button" className="inline-flex items-center gap-1 rounded-md border border-link bg-link/15 px-2 py-1 font-semibold text-txt disabled:opacity-50"
         disabled={!pw || busy} onClick={() => void fetchIt()}>{busy ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Eye size={12} aria-hidden />}{tx("Afficher")}</button>
