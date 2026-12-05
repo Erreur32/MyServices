@@ -1683,6 +1683,7 @@
   ["^routeur « (.+?) » : (.+)$", "router « $1 »: $2"],
   ["^service « (.+?) » : (.+)$", "service « $1 »: $2"],
   ["^(.+) VM, (.+) en marche, (1) datastore$", "$1 VM, $2 running, $3 datastore"],
-  ["^(.+) VM, (.+) en marche, (\\d+) (?:datastores|datastore)$", "$1 VM, $2 running, $3 datastores"]
+  ["^(.+) VM, (.+) en marche, (\\d+) (?:datastores|datastore)$", "$1 VM, $2 running, $3 datastores"],
+  ["^(.+) : seulement pour une copie, dans un dossier sous (.+)$", "$1: only for a copy, in a folder under $2"]
  ]
 }
