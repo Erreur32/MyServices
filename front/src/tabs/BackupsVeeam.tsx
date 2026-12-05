@@ -91,9 +91,9 @@ function ObjectsFollowed({ job, names }: Readonly<{ job: Job; names: Names }>) {
 function ChoiceFields({ c, set }: Readonly<{ c: Choice; set: (c: Choice) => void }>) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <input className={`${input} w-56 py-1 text-xs`} value={c.label} maxLength={80} aria-label={tx("Nom")} onChange={(e) => set({ ...c, label: e.target.value })} />
+      <input className={`${input} !w-56 py-1 text-xs`} value={c.label} maxLength={80} aria-label={tx("Nom")} onChange={(e) => set({ ...c, label: e.target.value })} />
       <label className="flex items-center gap-1 text-xs text-dim">{tx("alerte après")}
-        <input className={`${input} w-16 py-1 text-xs`} type="number" min={0.1} max={365} step="any" value={c.age} aria-label={tx("Âge maximum en jours")}
+        <input className={`${input} !w-16 py-1 text-xs`} type="number" min={0.1} max={365} step="any" value={c.age} aria-label={tx("Âge maximum en jours")}
           onChange={(e) => set({ ...c, age: e.target.value })} />{tx("j")}
       </label>
     </div>
@@ -207,7 +207,7 @@ export function BackupsVeeam({ state, reload }: Readonly<{ state: VeeamState; re
                   )}
                   {c?.on && isCopy(j) && (
                     <label className="flex items-center gap-1 text-xs text-dim">{tx("copie de")}
-                      <select className={`${input} w-48 py-1 text-xs`} value={c.copyOf} aria-label={tx("Job copié")}
+                      <select className={`${input} !w-48 py-1 text-xs`} value={c.copyOf} aria-label={tx("Job copié")}
                         onChange={(e) => setPick({ ...pick, [j.name]: { ...c, copyOf: e.target.value } })}>
                         <option value="">{tx("aucun : jeu séparé")}</option>
                         {copied.map((n) => <option key={n} value={n}>{n}</option>)}
