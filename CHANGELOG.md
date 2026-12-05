@@ -11,6 +11,11 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Added
+- **Updates of the whole network in one call.** `GET /api/v1/updates` and the MCP tool `get_updates` list, with a summary first: MyServices itself, system packages waiting and restarts required on each machine, MyServices agents older than the script served, containers with a newer image, services read by a connector (Hermes, Ollama) with their latest release, and programs installed by hand with an update. The admin's choices apply (a version ignored, a row hidden). `only=` keeps some sections. Nothing is fetched: it reads what the tasks already produced.
+- **Programs installed by hand in the API and the MCP.** `GET /api/v1/tools` and the MCP tool `list_installed_tools`: every program, machine by machine, with its version, latest release, state once the admin's choices apply, systemd unit and update command, filterable by machine, state and text; the machines where they are not read are listed too.
+- A **read** API token now reaches `updates`, `tools` and `tools/prefs` (read).
+
 ## v0.39.1 (2026-12-03)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
