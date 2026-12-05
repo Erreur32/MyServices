@@ -205,6 +205,19 @@ class Glances(Base):
         self.assertEqual((f["Processeur"]["value"], f["Charge (5 min)"]["value"], f["Disque le plus plein"]["tone"]), ("6 %", "0.82 / 16 cœurs", "warn"))
         self.assertEqual(d["problems"], ["disque /data plein à 92 %", "alerte Glances LOAD : warning"])
 
+
+    def test_v5_in_a_container_one_row_per_disk(self):
+        """Glances 5 in a container (Tower) lists every file mounted into it: the fullest disk and the full ones are counted per device."""
+        nv = [{"mnt_point": m, "device_name": "/dev/sda1", "size": 2e12, "percent": 74.8, "free": 4e11}
+              for m in ("/usr/bin/nvidia-smi", "/etc/hosts", "/rootfs/var/lib/docker/rootfs/overlayfs/1/usr/bin/nvidia-smi")]
+        fs = nv + [{"mnt_point": "/rootfs", "device_name": "/dev/sda1", "size": 2e12, "percent": 74.8, "free": 4e11},
+                   {"mnt_point": "/rootfs/mnt/media", "device_name": "/dev/sdb2", "size": 2e12, "percent": 91.0, "free": 1e11},
+                   {"mnt_point": "/rootfs/home/media", "device_name": "/dev/sdb2", "size": 2e12, "percent": 91.0, "free": 1e11},
+                   {"mnt_point": "/glances/conf/glances.conf", "device_name": "/dev/sdc1", "size": 1e11, "percent": 10.0, "free": 9e10}]
+        from connectors import homelab_more
+        disks = homelab_more._real_disks(fs)
+        self.assertEqual(sorted(n for n, _ in disks), ["/", "/dev/sdc1", "/mnt/media"])
+        self.assertEqual(max(disks, key=lambda d: d[1]["percent"])[0], "/mnt/media")
     def test_v3_fallback(self):
         self.route("/api/3/quicklook", {"cpu": 5, "mem": 20})
         self.route("/api/3/alert", [[1, -1, "WARNING", "LOAD", 3.0]])
