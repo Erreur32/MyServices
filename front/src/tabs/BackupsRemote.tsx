@@ -128,14 +128,14 @@ export function BackupsRemote({ accounts, sets, reload }: Readonly<{ accounts: R
           {list.path !== "/" && (
             <div className="flex flex-col gap-2 border-t border-line pt-3">
               <div className="flex flex-wrap items-center gap-3">
-                <input className={`${input} w-64 py-1 text-xs`} value={label} maxLength={80} aria-label={tx("Nom")} onChange={(e) => setLabel(e.target.value)} />
+                <input className={`${input} !w-64 py-1 text-xs`} value={label} maxLength={80} aria-label={tx("Nom")} onChange={(e) => setLabel(e.target.value)} />
                 <label className="flex items-center gap-1 text-xs text-dim">{tx("alerte après")}
-                  <input className={`${input} w-16 py-1 text-xs`} type="number" min={0.1} max={365} step="any" value={age} aria-label={tx("Âge maximum en jours")} onChange={(e) => setAge(e.target.value)} />{tx("j")}
+                  <input className={`${input} !w-16 py-1 text-xs`} type="number" min={0.1} max={365} step="any" value={age} aria-label={tx("Âge maximum en jours")} onChange={(e) => setAge(e.target.value)} />{tx("j")}
                 </label>
               </div>
               {sets.length > 0 && (
                 <label className="flex flex-wrap items-center gap-2 text-xs text-dim">{tx("Ce dossier est")}
-                  <select className={`${input} w-auto py-1 text-xs`} value={copyOf} onChange={(e) => setCopyOf(e.target.value)} aria-label={tx("Rôle du dossier")}>
+                  <select className={`${input} !w-auto py-1 text-xs`} value={copyOf} onChange={(e) => setCopyOf(e.target.value)} aria-label={tx("Rôle du dossier")}>
                     <option value="">{tx("une sauvegarde à part")}</option>
                     {sets.map((s) => <option key={s.id} value={s.id}>{tx("la copie de : {0}", s.label)}</option>)}
                   </select>
