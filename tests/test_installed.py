@@ -35,7 +35,7 @@ class Fake:
         quota = {"X-RateLimit-Remaining": str(4990 - len(self.asked)), "X-RateLimit-Limit": "5000"}
         if status != 200:
             raise urllib.error.HTTPError(req.full_url, status, "x", quota, io.BytesIO(b""))
-        r = io.BytesIO(json.dumps(body).encode())
+        r = io.BytesIO(body if isinstance(body, bytes) else json.dumps(body).encode())
         r.status, r.headers = 200, {"ETag": f'"{repo}"', **quota}
         return _Ctx(r)
 
@@ -138,6 +138,19 @@ class Latest(unittest.TestCase):
             installed.latest_releases({"d/d"}, self.dir, now=7.0, opener=quota)
             got = installed.github_status(self.dir)
         self.assertEqual((got["quota"], got["token"], got["asked"]), (True, False, 1))
+
+    def test_an_unreadable_answer_skips_that_repository_only(self):
+        """A release answer that is not JSON (cut, a proxy page) no longer stops the pass: the next repositories are still asked."""
+        fake = Fake({"a/a": (200, b'{"tag_name": "1.0", "body": "cut'), "b/b": (200, {"tag_name": "2.0"})})
+        got = installed.latest_releases({"a/a", "b/b"}, self.dir, now=1.0, opener=fake)
+        self.assertEqual(list(got), ["b/b"])
+        st = installed.github_status(self.dir)
+        self.assertEqual((st["unreadable"], st["ok"], st["unreachable"]), (1, 1, False))
+
+    def test_a_long_release_is_read_whole(self):
+        notes = "x" * 700_000   # Pulse's latest release is over 600 KB
+        got = installed.latest_releases({"rcourtman/Pulse"}, self.dir, now=1.0, opener=Fake({"rcourtman/Pulse": (200, {"tag_name": "v6.10.0", "body": notes})}))
+        self.assertEqual(got["rcourtman/Pulse"]["version"], "6.10.0")
 
     def test_quota_atteint_et_github_injoignable(self):
         fake = Fake({"a/a": (403, None), "b/b": (200, {"tag_name": "1.0"})})
