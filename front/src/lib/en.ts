@@ -4502,4 +4502,7 @@ export const EN: Record<string, string> = {
   "double authentification de {0} coupée": "two-factor sign-in of {0} off",
   "Couper la 2FA": "Turn off 2FA",
   "Couper la double authentification de {0} ? Il se connectera avec son seul mot de passe jusqu'à ce qu'il la rallume.": "Turn off two-factor sign-in for {0}? They will sign in with their password alone until they turn it back on.",
+  "Protégez chaque compte par la double authentification (Mon profil › Double authentification) : un code donné par une appli après le mot de passe. Gardez les codes de secours à l'abri.": "Protect each account with two-factor sign-in (My profile › Two-factor sign-in): a code given by an app after the password. Keep the recovery codes safe.",
+  "Téléphone perdu (double authentification)": "Phone lost (two-factor sign-in)",
+  "Connectez-vous avec un code de secours à la place du code de l'appli, puis, dans Mon profil, coupez-la (mot de passe et un autre code de secours) et rallumez-la avec le nouveau téléphone. Plus de code de secours : un admin la coupe pour ce compte dans Comptes et accès.": "Sign in with a recovery code instead of the app code, then, in My profile, turn it off (password and another recovery code) and on again with the new phone. No recovery code left: an admin turns it off for this account in Accounts and access.",
 };
