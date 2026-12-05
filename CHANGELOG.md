@@ -14,6 +14,11 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 ### Added
 - **API and MCP, read only** (open to a read token): `GET /api/v1/agents/overview` and `list_agents` (MyServices agents: state, silent ones first, version and the latest one, update stuck; revoked agents and every detail of their token left out), `GET /api/v1/containers` and `list_containers` (Docker per machine from the health pass: running, stopped with their image, unhealthy, restarting, problems seen, busiest; machines with a problem first), `get_availability` (uptime of services, machines and Uptime Kuma probes, worst first, `below`, `kind`, `query` filters, the cells only on request). `list_events` also filters by `machine` and `source`.
 
+- **CI**: `dependency-review` refuses a pull request that adds a dependency with a known vulnerability of high severity or above; `Scorecard` (OpenSSF) scores the repository's security practices each week and on each push to main, with its badge in the README.
+
+### Fixed
+- **Plurals**: « 1 active » token, active connectors, devices found, MQTT publications and removals, containers and archives counted in messages now agree with their number.
+
 ### Changed
 - **Tokens**: `GET /api/v1/availability` is now open to a read token (it had no level, so only a session reached it).
 
