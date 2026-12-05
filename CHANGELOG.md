@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.45.2 (2026-12-05)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **What GitHub answers, on the page**: Services › Installed by hand now says whether the GitHub token (`MYSERVICES_GITHUB_TOKEN`) is read and how many requests are left this hour, and warns when GitHub refuses the token, when the quota is reached or when GitHub is out of reach. The same state is given by the MCP (`list_installed_tools`, `github`) and `GET /api/v1/tools`, so a token can be checked without a command.
 
