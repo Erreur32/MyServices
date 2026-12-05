@@ -127,10 +127,10 @@ export interface Machine {
   role?: string;
   ping: boolean;
   off: boolean;
-  icon?: string | null;  // icône choisie dans Réglages → Machines (clé de lib/machineIcons.ts) ; absent = automatique
+  icon?: string | null;  // icône choisie dans Machines (clé de lib/machineIcons.ts) ; absent = automatique
   detected?: string[];  // réglages confirmés par la détection (gateway, vm, npm, off) : les autres interrupteurs sont grisés
   ttl?: number | null;  // TTL du ping : 128 = Windows probable, 255 = matériel réseau
-  disabled?: boolean;  // machine non suivie (Réglages → Machines) : ni ping, ni SSH, ni santé
+  disabled?: boolean;  // machine non suivie (Machines) : ni ping, ni SSH, ni santé
   local?: boolean;
   gateway?: boolean;
   services: number;
@@ -650,7 +650,7 @@ export interface User {
   otp?: number;   // two-factor sign-in on (1)
 }
 
-/** Réglages → Alertes (api/v1/alerts) ; secrets jamais renvoyés (« set » dit s'ils sont renseignés). */
+/** Notifications (api/v1/alerts) ; secrets jamais renvoyés (« set » dit s'ils sont renseignés). */
 export type ChannelType = "discord" | "telegram" | "webhook";
 export interface AlertChannel {
   id: number;
@@ -690,7 +690,7 @@ export interface AlertsState {
   presets: { name: string; kinds: string[]; resolved: boolean; cooldown_min: number }[];
 }
 
-/** Réglages → Connecteurs (api/v1/connectors/settings) */
+/** Collecte › Connecteurs (api/v1/connectors/settings) */
 export interface ConnectorField {
   name: string;
   label: string;
@@ -753,7 +753,7 @@ export interface AuditEntry {
   detail: string | null;
 }
 
-/** Réglages → Machines (api/v1/machines/…) : entrée de services-meta.json */
+/** Machines (api/v1/machines/…) : entrée de services-meta.json */
 export interface MachineConf {
   name: string;
   role?: string;
@@ -812,7 +812,7 @@ export interface RedetectItem {
 }
 export interface Redetection { machines: RedetectItem[]; changes: number }
 
-/** Réglages → API et MCP (api/v1/tokens) */
+/** Integrations › API and MCP (api/v1/tokens) */
 export interface ApiToken {
   id: number;
   kind: "api" | "mcp";
@@ -837,7 +837,7 @@ export interface AgentHardware {
   gpu?: { name: string; res?: string | null }[]; net?: { name: string; ip: string }[];
 }
 
-/** Réglages → Agents (api/v1/agents) */
+/** Machines › Agents (api/v1/agents) */
 export interface AgentInfo {
   kind?: "windows" | "linux";  // type d'agent : script PowerShell ou Python
   hostname?: string | null;     // nom de poste retenu au premier relevé
@@ -874,7 +874,7 @@ export interface Advice {
 }
 export interface AgentsState { agents: AgentInfo[]; report_path: string }
 
-/** Réglages → Système (api/v1/system) */
+/** Tasks and schedules, Application and the app's SSH key (api/v1/system) */
 export interface SystemTask {
   name: string; label: string; at: string; default: string; fixed: boolean; enabled: boolean; running: boolean;
   started: number | null; ended: number | null; result: string | null; timeout_s: number;
@@ -962,7 +962,7 @@ export interface VirtualizationConnector extends InfraConnector {
   datastores?: { name: string; used_pct?: number | null; last_backup?: number | null; groups: number; age_h?: number | null }[];
 }
 
-/** Réglages → Notifications (api/v1/notifications) */
+/** Notifications (api/v1/notifications) */
 export interface NotificationReport { machines: string[]; sensors: string[]; at: string[]; days: number[] }
 export interface NotificationEvents { kinds: string[]; machine: string; match: string; resolved: boolean; cooldown_min: number }
 export interface NotificationItem {
