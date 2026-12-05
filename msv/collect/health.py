@@ -336,12 +336,13 @@ def collect_apt(run) -> dict:
     if rc != 0:
         return info
     for ln in out.splitlines():
-        m = re.match(r"^(\S+)/\S+\s+(\S+)\s+", ln)
-        if not m:
+        tok = ln.split()   # « paquet/suite version arch [upgradable from: …] »
+        pkg, _, suite = tok[0].rpartition("/") if len(tok) > 2 and not ln[:1].isspace() else ("", "", "")
+        if not (pkg and suite):
             continue
         info["upgradable"] += 1
         if len(info["sample"]) < 8:
-            info["sample"].append(f"{m.group(1)} → {m.group(2)}")
+            info["sample"].append(f"{pkg} → {tok[1]}")
     return info
 
 
