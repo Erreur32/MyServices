@@ -158,8 +158,9 @@ class Store:
 
     def avatar(self, username: str) -> tuple[bytes, str] | None:
         with self._db() as db:
-            row = db.execute("SELECT avatar, avatar_type FROM users WHERE username = ?", (username,)).fetchone()
-        return (row["avatar"], row["avatar_type"]) if row and row["avatar"] else None
+            found = db.execute("SELECT avatar, avatar_type FROM users WHERE username = ?", (username,)).fetchone()
+        row = dict(found) if found else {}
+        return (row["avatar"], row["avatar_type"]) if row.get("avatar") else None
 
     def set_avatar(self, username: str, raw: bytes | None, mime: str | None) -> None:
         """Image already checked by avatars.check; None: removed."""
@@ -338,14 +339,14 @@ def check_password(password: str) -> None:
         raise AuthError(f"mot de passe : {PASSWORD_MIN} caractères minimum")
 
 
-def _user_row(db: sqlite3.Connection, username: str) -> sqlite3.Row:
+def _user_row(db: sqlite3.Connection, username: str) -> dict:
     row = db.execute("SELECT id, role, disabled FROM users WHERE username = ?", (username,)).fetchone()
     if row is None:
         raise AuthError(f"compte « {username} » inconnu")
-    return row
+    return dict(row)
 
 
-def _last_admin(db: sqlite3.Connection, row: sqlite3.Row) -> bool:
+def _last_admin(db: sqlite3.Connection, row: dict) -> bool:
     """Ce compte est-il le seul admin actif ? (le retirer laisserait la page sans admin)"""
     if row["role"] != "admin" or row["disabled"]:
         return False

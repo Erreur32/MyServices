@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 from msv.export.mqtt import Client, MqttError
+from msv.core.plural import plural
 
 GROUPS = ("collector", "machines", "services", "tools", "backups", "agents")
 EXPIRE = 1800            # s: a sensor not refreshed for that long becomes unavailable in Home Assistant (a pass runs every 15 min)
@@ -387,7 +388,7 @@ def publish(cfg: dict, state_dir: Path, src: dict, trigger: str) -> dict:
             _write_state(state_dir, st)
             return {"ok": False, "message": str(e)}
         st["topics"] = {t: _print(p) for t, p in msgs.items()}
-        result = f"{len(out.configs)} entités publiées" + (f", {len(gone)} retirées" if gone else "")
+        result = plural(len(out.configs), "entité publiée", "entités publiées") + (f", {plural(len(gone), 'retirée')}" if gone else "")
         _note(st, trigger, len(msgs) + len(gone), changed, result, True)
         _write_state(state_dir, st)
         return {"ok": True, "message": result, "entities": len(out.configs), "removed": len(gone)}
@@ -406,6 +407,6 @@ def remove_all(cfg: dict, state_dir: Path) -> dict:
                 c.publish(t, "", retain=True)
             c.publish(f"{s['base']}/status", "offline", retain=True)
         st["topics"] = {}
-        _note(st, "retrait", len(topics) + 1, len(topics), f"{len(topics)} messages retirés de Home Assistant", True)
+        _note(st, "retrait", len(topics) + 1, len(topics), f"{plural(len(topics), 'message retiré', 'messages retirés')} de Home Assistant", True)
         _write_state(state_dir, st)
-        return {"ok": True, "message": f"{len(topics)} messages retirés de Home Assistant"}
+        return {"ok": True, "message": f"{plural(len(topics), 'message retiré', 'messages retirés')} de Home Assistant"}

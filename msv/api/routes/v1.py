@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from msv.api import server as core
 from msv.core import models
-from msv.api.common import API, find, installed_tools, network_updates, read_produced, refresh_from, typed
+from msv.api.common import API, agents_overview, containers_overview, find, installed_tools, network_updates, read_produced, refresh_from, typed
 from msv.api.routes.page import files
 
 router = APIRouter()
@@ -127,6 +127,18 @@ UpdateSection = Literal["myservices", "machines", "agents", "containers", "servi
             "services lus par connecteur, logiciels installés à la main ; résumé chiffré d'abord")
 def updates_v1(only: Annotated[list[UpdateSection] | None, Query()] = None, include_hidden: bool = False):
     return network_updates(only, include_hidden)
+
+
+@router.get(API + "/agents/overview", tags=["modèle"], summary="Agents MyServices en lecture : état (actif, silencieux, en attente), version et dernière "
+            "version, mise à jour bloquée ; sans les révoqués ni rien de leur jeton ; silencieux d'abord")
+def agents_overview_v1(state: Literal["actif", "silencieux", "en attente"] | None = None, q: str | None = None):
+    return agents_overview(state, q)
+
+
+@router.get(API + "/containers", tags=["modèle"], summary="Conteneurs Docker par machine (passe de santé) : nombres, arrêtés avec leur image, "
+            "malades, qui redémarrent, problèmes vus, les plus gourmands ; machines à problème d'abord")
+def containers_v1(machine: str | None = None, problems_only: bool = False, states: bool = False):
+    return containers_overview(machine, problems_only, states)
 
 
 @router.get(API + "/tools", tags=["modèle"], summary="Logiciels installés à la main, machine par machine : version, dernière version, état "

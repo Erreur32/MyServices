@@ -11,7 +11,7 @@ import { Badge, Card, Count, Dim } from "../components/ui";
 import { copyText } from "../lib/clipboard";
 import { dateTime } from "../lib/format";
 import type { ApiToken, TokensState } from "../types";
-import { tx } from "../lib/i18n";
+import { byCount, tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
 
 const LEVEL: Record<ApiToken["level"], [string, string]> = {
@@ -151,9 +151,10 @@ function Created({ c, origin, mcpPath, onClose }: Readonly<{ c: { token: string;
 }
 
 function TokenList({ tokens, reload }: Readonly<{ tokens: ApiToken[]; reload: () => void }>) {
+  const activeTokens = tokens.filter((t) => t.state === "actif").length;
   return (
     <Card>
-      <h2 className="mb-2 flex items-center gap-2 font-bold"><KeyRound size={16} aria-hidden />{tx("Jetons")} <Count n={tokens.filter((t) => t.state === "actif").length} tone="ok" /> <Dim>{tx("actifs")}</Dim></h2>
+      <h2 className="mb-2 flex items-center gap-2 font-bold"><KeyRound size={16} aria-hidden />{tx("Jetons")} <Count n={activeTokens} tone="ok" /> <Dim>{byCount(activeTokens, tx("actif"), tx("actifs"))}</Dim></h2>
       {tokens.length === 0 ? <p className="text-sm text-muted">{tx("Aucun jeton.")}</p> : (
         <ul className="flex flex-col divide-y divide-line/60">{tokens.map((t) => <TokenRow key={t.id} t={t} reload={reload} />)}</ul>
       )}

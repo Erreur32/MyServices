@@ -134,7 +134,7 @@ def allows(level: str, needed: str) -> bool:
 # Droits d'un jeton d'API sur les routes REST : (méthode, motif de chemin sous api/v1/) -> niveau requis.
 # Absent de la liste = refusé (TOKEN_ROUTE_NOT_ALLOWED) : jetons, comptes, mots de passe, déconnexion.
 API_ROUTES: list[tuple[str, re.Pattern, str]] = [
-    ("GET", re.compile(r"^(status|tasks|connectors|events|events/per-day|me|machines|services|health|backups|updates|tools|tools/prefs)$"), "read"),
+    ("GET", re.compile(r"^(status|tasks|connectors|events|events/per-day|me|machines|services|health|backups|updates|tools|tools/prefs|agents/overview|containers|availability)$"), "read"),
     ("POST", re.compile(r"^refresh$"), "runs"),
     ("GET", re.compile(r"^(audit|alerts|connectors/settings|machines/settings|system)$"), "admin"),
     ("*", re.compile(r"^system/tasks/.+$"), "admin"),
@@ -149,8 +149,8 @@ def api_route_level(method: str, sub: str) -> str | None:
     return None
 
 
-def _public(r: sqlite3.Row) -> dict:
-    now = time.time()
+def _public(row: sqlite3.Row) -> dict:
+    r, now = dict(row), time.time()
     state = "révoqué" if r["revoked"] else "expiré" if r["expires"] and r["expires"] < now else "actif"
     return {"id": r["id"], "kind": r["kind"], "name": r["name"], "level": r["level"], "hint": r["hint"],
             "created": r["created"], "created_by": r["created_by"], "expires": r["expires"], "revoked": r["revoked"],

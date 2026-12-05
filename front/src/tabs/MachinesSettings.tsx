@@ -27,7 +27,7 @@ import { focusConnector } from "../lib/connectorPrefill";
 import { rolesOf } from "../lib/ssh";
 import { pokeScan } from "../lib/scan";
 import { hardwareRows } from "../lib/hardware";
-import { plural, tx } from "../lib/i18n";
+import { byCount, plural, tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
 import { describeAdvice } from "../lib/access";
 import { AddMachine } from "../components/AddMachine";
@@ -725,7 +725,7 @@ function AgentSummary({ agent }: Readonly<{ agent?: AgentInfo }>) {
 function ConnectorSummary({ linked }: Readonly<{ linked: Linked }>) {
   if (linked.length === 0) return <Badge tone="off">{tx("aucun")}</Badge>;
   const active = linked.filter((c) => c.state === "ok").length;
-  return <Badge tone={active === linked.length ? "ok" : "warn"}>{active}/{linked.length} {tx("actifs")}</Badge>;
+  return <Badge tone={active === linked.length ? "ok" : "warn"}>{active}/{linked.length} {byCount(active, tx("actif"), tx("actifs"))}</Badge>;
 }
 
 function SshSwitchRow({ ctl, live, ss, proc, autoSave }: Readonly<{ ctl: SshCtl; live?: Live; ss: SaveState; proc: boolean; autoSave: AutoSave }>) {

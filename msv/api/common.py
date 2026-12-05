@@ -432,6 +432,68 @@ def installed_tools(machine: str | None = None, state: str | None = None, query:
             "tools": rows, "servers": updates.hubs_of(rows), "machines_not_read": updates.unread_tool_machines(hosts)}
 
 
+AGENT_STATES = ("silencieux", "en attente", "actif")   # the order of the answer: the silent ones first
+AGENT_KEEP = ("id", "name", "ip", "hostname", "kind", "os", "version", "latest_version", "outdated", "update_stuck", "auto_update",
+              "state", "last_seen", "interval")   # never the token's hint, who created it, the address it last came from or the server's URL
+
+
+def agents_overview(state: str | None = None, query: str | None = None) -> dict:
+    """The MyServices agents for a read token (GET /api/v1/agents/overview and the MCP tool): state (actif, silencieux, en attente), version
+    and the latest one, update stuck; revoked agents left out. Silent ones first."""
+    q = (query or "").casefold()
+    rows = [{k: a.get(k) for k in AGENT_KEEP} for a in agents_store().listing() if not a.get("revoked")]
+    rows = [r for r in rows if (not state or r["state"] == state) and (not q or q in f'{r["name"]} {r["ip"]} {r["hostname"]} {r["os"]}'.casefold())]
+    rank = {s: n for n, s in enumerate(AGENT_STATES)}
+    rows.sort(key=lambda r: (rank.get(r["state"], 9), str(r["name"]).casefold()))
+    summary = {s: sum(1 for r in rows if r["state"] == s) for s in AGENT_STATES}
+    return {"count": len(rows), "by_state": {k: v for k, v in summary.items() if v}, "to_update": sum(1 for r in rows if r["outdated"]),
+            "agents": rows}
+
+
+def _containers_of(h: dict, with_states: bool) -> dict:
+    dk = h.get("docker") or {}
+    total, stopped = int(dk.get("total") or 0), int(dk.get("stopped") or 0)
+    row = {"machine": h.get("name"), "ip": h.get("ip"), "total": total, "running": total - stopped, "stopped": stopped,
+           "unhealthy": int(dk.get("unhealthy") or 0), "restarting": int(dk.get("restarting") or 0),
+           "stopped_list": [{k: c.get(k) for k in ("name", "status", "image")} for c in dk.get("stopped_list") or [] if isinstance(c, dict)],
+           "issues": dk.get("issues") or [], "top_cpu": [{k: c.get(k) for k in ("name", "cpu", "mem_pct")} for c in dk.get("top") or [] if isinstance(c, dict)]}
+    if with_states:
+        row["states"] = dk.get("states") or {}
+    return row
+
+
+def _docker_trouble(r: dict) -> bool:
+    return bool(r["unhealthy"] or r["restarting"] or r["issues"])
+
+
+def containers_overview(machine: str | None = None, problems_only: bool = False, with_states: bool = False) -> dict:
+    """Docker on each machine from the health pass (GET /api/v1/containers and the MCP tool): counts, the stopped ones with their image,
+    the problems seen, the busiest; `with_states` adds every container's « docker ps » status. Machines with a problem first."""
+    health = read_produced(HEALTH_STATS) or {}
+    m = (machine or "").casefold()
+    rows = [_containers_of(h, with_states) for h in health.get("hosts") or [] if (h.get("docker") or {}).get("accessible")
+            and (not m or m in f'{h.get("name")} {h.get("ip")}'.casefold())]
+    if problems_only:
+        rows = [r for r in rows if _docker_trouble(r)]
+    rows.sort(key=lambda r: (not _docker_trouble(r), str(r["machine"]).casefold()))
+    return {"generated": health.get("timestamp"), "machines": len(rows), "containers": sum(r["total"] for r in rows),
+            "stopped": sum(r["stopped"] for r in rows), "unhealthy": sum(r["unhealthy"] for r in rows),
+            "restarting": sum(r["restarting"] for r in rows), "hosts": rows}
+
+
+def availability_overview(days: int = 30, query: str | None = None, kind: str | None = None, below: float | None = None,
+                          limit: int = 200, cells: bool = False) -> dict:
+    """Uptime of services, machines and probes (msv.collect.availability.report), worst first, for the MCP tool: without the cells of each
+    day unless asked (they weigh most of the answer)."""
+    from msv.collect import availability
+    rep = availability.report(db_path(core.CFG), days)
+    q = (query or "").casefold()
+    items = [i for i in rep["items"] if (not kind or i.get("kind") == kind) and (below is None or i["uptime"] < below)
+             and (not q or q in f'{i.get("label")} {i.get("machine")} {i.get("target")} {i.get("key")}'.casefold())]
+    keep = [{k: v for k, v in i.items() if cells or k != "cells"} for i in items[:max(1, min(int(limit), 1000))]]
+    return {"days": rep["days"], "step": rep["step"], "count": len(items), "items": keep}
+
+
 def mqtt_sources() -> dict:
     """What the MQTT export publishes (msv.export.ha_mqtt.build), from what the tasks produced: one place for the passes and the page."""
     from msv.collect import tile_history

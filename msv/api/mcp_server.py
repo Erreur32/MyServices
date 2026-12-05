@@ -165,6 +165,7 @@ def t_events(core, args, ctx):
     from msv.core.auth import db_path
     hours = max(1, min(int(args.get("hours") or 24), 24 * 365))
     rows = history.query(db_path(core.CFG), since=time.time() - hours * 3600, kind=args.get("kind") or None,
+                         machine=args.get("machine") or None, source=args.get("source") or None,
                          q=args.get("query") or None, limit=max(1, min(int(args.get("limit") or 100), 1000)))
     return {"hours": hours, "events": rows}
 
@@ -179,6 +180,23 @@ def t_tools(core, args, ctx):
     from msv.api.common import installed_tools
     out = installed_tools(args.get("machine") or None, args.get("state") or None, args.get("query") or None, bool(args.get("include_hidden")))
     return {**out, "tools": out["tools"][:max(1, min(int(args.get("limit") or 200), 1000))]}
+
+
+def t_agents(core, args, ctx):
+    from msv.api.common import agents_overview
+    return agents_overview(args.get("state") or None, args.get("query") or None)
+
+
+def t_containers(core, args, ctx):
+    from msv.api.common import containers_overview
+    return containers_overview(args.get("machine") or None, bool(args.get("problems_only")), bool(args.get("states")))
+
+
+def t_availability(core, args, ctx):
+    from msv.api.common import availability_overview
+    below = args.get("below")
+    return availability_overview(int(args.get("days") or 30), args.get("query") or None, args.get("kind") or None,
+                                 float(below) if below is not None else None, int(args.get("limit") or 200), bool(args.get("cells")))
 
 
 def t_run_collect(core, args, ctx):
@@ -361,6 +379,8 @@ TOOLS = {
     "list_events": ("read", "Historique : pannes, rétablissements, machines hors ligne, santé… sur les N dernières heures.",
                     {**OBJ, "properties": {"hours": {"type": "integer", "minimum": 1, "maximum": 8760},
                                            "kind": {"type": "string", "description": "genre (panne, retabli, hors_ligne…)"},
+                                           "machine": {"type": "string", "description": "nom exact de la machine, tel que list_machines le donne"},
+                                           "source": {"type": "string", "enum": ["watcher", "health"], "description": "watcher : services et machines ; health : santé"},
                                            "query": {"type": "string"},
                                            "limit": {"type": "integer", "minimum": 1, "maximum": 1000}}}, t_events),
     "get_updates": ("read", "Mises à jour de tout le réseau en un appel : MyServices lui-même, paquets système en attente et redémarrage requis par machine, "
@@ -378,6 +398,23 @@ TOOLS = {
                                                     "query": {"type": "string", "description": "texte cherché (nom, chemin, dépôt)"},
                                                     "include_hidden": {"type": "boolean"},
                                                     "limit": {"type": "integer", "minimum": 1, "maximum": 1000}}}, t_tools),
+    "list_agents": ("read", "Agents MyServices posés sur les machines : état (actif, silencieux, en attente du premier relevé), dernier relevé, "
+                    "version et dernière version, à mettre à jour, mise à jour bloquée ; silencieux d'abord. Rien du jeton de l'agent.",
+                    {**OBJ, "properties": {"state": {"type": "string", "enum": ["actif", "silencieux", "en attente"]},
+                                           "query": {"type": "string", "description": "texte cherché (nom, IP, système)"}}}, t_agents),
+    "list_containers": ("read", "Conteneurs Docker par machine, relevés par la tâche santé : en marche, arrêtés (nom, état, image), malades, "
+                        "qui redémarrent, problèmes vus, les plus gourmands en processeur ; machines à problème d'abord.",
+                        {**OBJ, "properties": {"machine": {"type": "string", "description": "nom ou IP de la machine"},
+                                               "problems_only": {"type": "boolean", "description": "seulement les machines avec un conteneur malade, qui redémarre ou un problème"},
+                                               "states": {"type": "boolean", "description": "ajouter l'état « docker ps » de chaque conteneur"}}}, t_containers),
+    "get_availability": ("read", "Disponibilité des services, machines et sondes sur 1 à 90 jours : taux, nombre de relevés en panne, temps de "
+                         "réponse moyen, dernier état ; les pires d'abord.",
+                         {**OBJ, "properties": {"days": {"type": "integer", "minimum": 1, "maximum": 90},
+                                                "query": {"type": "string", "description": "texte cherché (nom, machine, cible)"},
+                                                "kind": {"type": "string", "enum": ["service", "machine", "kuma"], "description": "kuma : sonde Uptime Kuma"},
+                                                "below": {"type": "number", "description": "seulement sous ce taux (en %)"},
+                                                "limit": {"type": "integer", "minimum": 1, "maximum": 1000},
+                                                "cells": {"type": "boolean", "description": "ajouter une case par jour (ou par quart d'heure sur 1 jour)"}}}, t_availability),
     "run_collect": ("runs", "Demande un passage de la collecte (comme le bouton ⟳ ; délai minimal entre deux).",
                     {**OBJ, "properties": {}}, t_run_collect),
     "connectors_config": ("admin", "Réglages des connecteurs : lister, essayer sans enregistrer, enregistrer (testé d'abord, collecte "
