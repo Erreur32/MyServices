@@ -160,7 +160,7 @@ function SessionDays() {
           <span className="flex flex-wrap items-center gap-1.5">
             {[1, 7, 14, 30, 90].map((d) => <button key={d} type="button" aria-pressed={n === d} onClick={() => setDays(String(d))}
               className={`rounded-full border px-2.5 py-1 text-xs font-medium ${n === d ? "border-link bg-link/15 text-txt" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`}>{d}</button>)}
-            <input className={`${input} w-20 py-1`} type="number" min={1} max={90} value={days} onChange={(e) => setDays(e.target.value)} aria-label={tx("Jours")} />
+            <input className={`${input} !w-20 py-1`} type="number" min={1} max={90} value={days} onChange={(e) => setDays(e.target.value)} aria-label={tx("Jours")} />
           </span>
         </div>
         <button type="submit" className={quiet} disabled={!valid || n === cur}>{tx("Enregistrer")}</button>
