@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.40.1 → 0.41.0
+
+**Nothing to do.** No setting, volume, agent or database change. Behaviour that changes by itself: three new read-only MCP tools (`list_agents`, `list_containers`, `get_availability`) are on, like every new tool; turn them off one by one in **Administration › Integrations › API and MCP › MCP tools** if you do not want them. A **read** token now reaches `GET /api/v1/availability`, `GET /api/v1/agents/overview` and `GET /api/v1/containers`.
+
 ## 0.40.0 → 0.40.1
 
 **Nothing to do.** No setting, volume, agent or database change. Behaviour that changes by itself: an SVG avatar or custom icon holding a processing instruction (`<?xml-stylesheet?>` or any `<?…?>` other than the XML declaration) is now refused at upload; one already saved stays as it is. With the MQTT export on, Home Assistant gets the « MyServices » update entity at the next publication.
