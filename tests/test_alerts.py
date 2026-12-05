@@ -71,6 +71,12 @@ class Engine(unittest.TestCase):
         os.environ.pop("MYSERVICES_SECRET_KEY", None)
         self.tmp.cleanup()
 
+    def test_unknown_channel(self):
+        for call in (lambda: self.a.update_channel(999, name="x"), lambda: self.a.delete_channel(999), lambda: self.a.test_channel(999)):
+            with self.assertRaises(alerts.AlertError) as e:
+                call()
+            self.assertEqual(str(e.exception), alerts.UNKNOWN_CHANNEL)
+
     def test_secret_sealed_and_masked(self):
         cid = self.a.add_channel("Hook", "webhook", {"url": self.url + "/x", "token": "jeton-secret"})
         raw = sqlite3.connect(self.db).execute("SELECT config FROM alert_channels").fetchone()[0]
