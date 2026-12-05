@@ -108,7 +108,7 @@ function ExportCard() {
       </div>
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void go(); }}>
         <Field label={tx("Ton mot de passe")}>
-          <input className={`${input} w-64`} type="password" required autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+          <input className={`${input} !w-64`} type="password" required autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
         </Field>
         <button type="submit" className={primary} disabled={busy || chosen.length === 0}><Download size={14} aria-hidden />{tx("Télécharger")}</button>
       </form>
@@ -197,7 +197,7 @@ function ImportCard() {
           {warning && <p className="flex items-start gap-2 rounded-lg border border-warn/50 bg-warn/10 px-3 py-2 text-sm text-warn"><ShieldAlert size={16} className="mt-0.5 shrink-0" aria-hidden />{warning}</p>}
           <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void apply(); }}>
             <Field label={tx("Ton mot de passe")}>
-              <input className={`${input} w-64`} type="password" required autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+              <input className={`${input} !w-64`} type="password" required autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
             </Field>
             {risky && <label className="flex items-center gap-2 pb-2 text-sm text-muted"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />{tx("Je sais que les fichiers existants seront remplacés")}</label>}
             <button type="submit" className={primary} disabled={busy || picked.length === 0 || Boolean(warning) || (Boolean(risky) && !sure)}><Upload size={14} aria-hidden />{tx("Importer la sélection")}</button>
