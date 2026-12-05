@@ -1,13 +1,13 @@
 // Profile › Two-factor sign-in: a code from an app (Google Authenticator, Aegis, 2FAS, a password manager) asked after the password.
 // Turning it on: the password again, the key as a QR code (drawn here from its matrix, no HTML injected) or typed by hand, then a first
 // code; ten recovery codes are shown once. Turning it off or renewing the recovery codes asks for the password and a code.
-import { KeyRound, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react";
+import { Copy, KeyRound, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { encode } from "uqr";
 import { read, send } from "../api";
-import { Copyable, Field, NoteLine } from "./form";
-import { InfoNote } from "./InfoNote";
+import { Field, NoteLine } from "./form";
 import { Badge, Card } from "./ui";
+import { copyText } from "../lib/clipboard";
 import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
 
@@ -25,15 +25,27 @@ function QrCode({ text }: Readonly<{ text: string }>) {
   );
 }
 
+/** One « Copy » button for what is shown just above (no second copy of the text) */
+function CopyButton({ text }: Readonly<{ text: string }>) {
+  const [done, setDone] = useState<boolean | null>(null);
+  const copy = async () => { setDone(await copyText(text)); setTimeout(() => setDone(null), 2500); };
+  return (
+    <span className="flex items-center gap-2">
+      <button type="button" className={quiet} onClick={() => void copy()}><Copy size={14} aria-hidden />{tx("Copier")}</button>
+      {done !== null && <span className={`text-xs ${done ? "text-ok" : "text-warn"}`}>{done ? tx("Copié dans le presse-papiers") : tx("Copie impossible : sélectionner le texte et le copier à la main")}</span>}
+    </span>
+  );
+}
+
 /** The key in groups of four, easier to type in an app */
 const grouped = (s: string) => s.replace(/(.{4})/g, "$1 ").trim();
 
 function RecoveryCodes({ codes }: Readonly<{ codes: string[] }>) {
   return (
     <div className="flex flex-col gap-2">
-      <InfoNote tone="warn">{tx("Codes de secours, montrés une seule fois : garde-les à l'abri (gestionnaire de mots de passe, papier). Chacun ouvre une session une fois si le téléphone est perdu.")}</InfoNote>
+      <p className="text-sm font-semibold text-warn">{tx("Codes de secours, montrés une seule fois : garde-les à l'abri (gestionnaire de mots de passe, papier). Chacun ouvre une session une fois si le téléphone est perdu.")}</p>
       <ul className="grid grid-cols-2 gap-1 font-mono text-sm sm:grid-cols-5">{codes.map((c) => <li key={c} className="rounded bg-bg2 px-2 py-1 text-center">{c}</li>)}</ul>
-      <Copyable text={codes.join("\n")} />
+      <div><CopyButton text={codes.join("\n")} /></div>
     </div>
   );
 }
@@ -74,7 +86,7 @@ function TurnOn({ onDone }: Readonly<{ onDone: (codes: string[]) => void }>) {
         <div className="flex min-w-0 flex-1 flex-col gap-2 text-sm">
           <p className="text-muted">{tx("1. Dans l'appli, ajoute un compte en scannant ce QR code, ou en saisissant la clé :")}</p>
           <code className="break-all font-mono text-txt">{grouped(setup.secret)}</code>
-          <Copyable text={setup.secret} oneLine />
+          <div><CopyButton text={setup.secret} /></div>
           <p className="text-muted">{tx("2. Saisis le code à 6 chiffres qu'elle affiche :")}</p>
           <input className={`${input} !w-40 font-mono tracking-widest`} inputMode="numeric" autoComplete="one-time-code" maxLength={8} required
             aria-label={tx("Code à 6 chiffres")} value={code} onChange={(e) => setCode(e.target.value)} />
@@ -102,7 +114,7 @@ function WhenOn({ st, onCodes, onOff }: Readonly<{ st: OtpState; onCodes: (codes
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted">{plural(st.recovery_left, "code de secours restant", "codes de secours restants")}</p>
-      {st.recovery_left < 3 && <InfoNote tone="warn">{tx("Il reste peu de codes de secours : en créer de nouveaux.")}</InfoNote>}
+      {st.recovery_left < 3 && <p className="text-sm text-warn">{tx("Il reste peu de codes de secours : en créer de nouveaux.")}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={tx("Mot de passe actuel")}>
           <input className={input} type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
