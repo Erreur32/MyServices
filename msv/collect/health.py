@@ -2372,7 +2372,7 @@ def main() -> None:
     payload = build_discord_payload(stats)
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
     if os.environ.get("MYSERVICES_ALERTS_ENGINE") == "1":
-        print("= Alertes envoyées par Réglages → Alertes (changements de niveau).")
+        print("= Alertes envoyées par Notifications (changements de niveau).")
     elif HASH_FILE.exists() and HASH_FILE.read_text().strip() == digest:
         print("= Même contenu, pas d'alerte.")
     else:
