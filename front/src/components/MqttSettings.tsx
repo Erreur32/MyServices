@@ -75,7 +75,16 @@ export function MqttSettings() {
     }
     setBusy(false);
   };
-  const publish = () => void run(async () => { const r = await send<{ message: string; page: MqttState }>("POST", "system/mqtt/publish"); setSt(r.page); }, tx("publié"));
+  /** The switch saves at once (with what is typed): the server publishes only an export saved as on */
+  const turn = (on: boolean) => void run(async () => { setSt(await send<MqttState>("PUT", "system/mqtt", { ...payload(), enabled: on })); setPw(""); },
+    on ? tx("export allumé") : tx("export coupé"));
+  /** Saves what is typed first, then publishes: what is sent is what the page shows */
+  const publish = () => void run(async () => {
+    await send<MqttState>("PUT", "system/mqtt", payload());
+    setPw("");
+    const r = await send<{ message: string; page: MqttState }>("POST", "system/mqtt/publish");
+    setSt(r.page);
+  }, tx("publié"));
   const remove = () => {
     if (!confirm(tx("Retirer de Home Assistant tous les appareils et entités publiés par MyServices ? Ils reviennent au prochain passage si l'export reste allumé."))) return;
     void run(async () => { const r = await send<{ message: string; page: MqttState }>("POST", "system/mqtt/remove"); setSt(r.page); }, tx("retiré de Home Assistant"));
@@ -92,7 +101,7 @@ export function MqttSettings() {
       </div>
       <InfoNote>{tx("MyServices publie son état sur votre broker MQTT (Mosquitto…) après chaque passage de la collecte, de la santé et des sauvegardes. Home Assistant crée tout seul les appareils et les capteurs (MQTT Discovery), sans YAML. Lecture seule : Home Assistant ne pilote rien dans MyServices, et les mises à jour n'y ont pas de bouton « Installer ».")}</InfoNote>
       <form onSubmit={save} className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <DetailSection icon={Radio} title={tx("Broker")} tone="link" right={<Switch on={st.enabled} onChange={(on) => set({ enabled: on })} label={tx("Publier vers Home Assistant")} />}>
+        <DetailSection icon={Radio} title={tx("Broker")} tone="link" right={<Switch on={st.enabled} disabled={busy} onChange={turn} label={tx("Publier vers Home Assistant")} />}>
           <DetailRow k={tx("Adresse")}>
             <input className={`${input} min-w-0 flex-1 font-mono`} value={st.host} placeholder="192.168.1.10" aria-label={tx("Adresse")} onChange={(e) => set({ host: e.target.value })} />
             <input className={`${input} w-24 font-mono`} type="number" min={1} max={65535} value={st.port} aria-label={tx("Port")} onChange={(e) => set({ port: Number(e.target.value) })} />
