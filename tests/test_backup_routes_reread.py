@@ -66,8 +66,8 @@ class Reread(unittest.TestCase):
     def test_run_now_names_the_page_and_the_user(self):
         run = mock.MagicMock(return_value=True)
         request = SimpleNamespace(state=SimpleNamespace(user={"username": "ana"}))
-        with mock.patch.object(routes, "admin_write", lambda r: None), mock.patch.object(routes.core, "enabled", lambda n: True), \
-                mock.patch.object(routes.core, "run_task", run), mock.patch.object(routes, "store"), mock.patch.object(routes, "ip_of", lambda r: "10.0.0.9"):
+        with mock.patch.object(routes, "admin_write", return_value=None), mock.patch.object(routes.core, "enabled", return_value=True), \
+                mock.patch.object(routes.core, "run_task", run), mock.patch.object(routes, "store"), mock.patch.object(routes, "ip_of", return_value="10.0.0.9"):
             self.assertEqual(routes.system_run("collect", request), {"ok": True})
         run.assert_called_once_with("collect", "Collecte › Tâches et horaires, ana")
 
