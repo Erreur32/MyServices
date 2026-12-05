@@ -154,6 +154,18 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(json.loads(self.out.states["myservices/machine/pc/update/agent"])["latest_version"], "7")
         self.assertNotIn("myservices/machine/jarvis/update/agent", self.out.states)   # revoked agent
 
+    def test_agent_without_version_or_older_report(self):
+        rows = [{"ip": "10.0.0.50", "version": None, "last_seen": None},                      # created, never installed
+                {"ip": "10.0.0.10", "version": "6", "latest_version": "7", "last_seen": 100},
+                {"ip": "10.0.0.10", "version": "7", "latest_version": "7", "last_seen": 200}]   # the same machine, a newer report
+        out = ha_mqtt.build({**SRC, "agents": rows})
+        self.assertNotIn("myservices/machine/pc/update/agent", out.states)
+        self.assertEqual(json.loads(out.states["myservices/machine/jarvis/update/agent"])["installed_version"], "7")
+
+    def test_dev_build_has_no_update_entity(self):
+        out = ha_mqtt.build({**SRC, "updates": {**SRC["updates"], "myservices": {"version": "dev", "latest": "v0.41.0"}}})
+        self.assertNotIn("myservices/global/update/myservices", out.states)
+
     def test_groups_left_out(self):
         out = ha_mqtt.build(SRC, groups=["machines"])
         self.assertFalse([t for t in out.configs if "/update/" in t])
