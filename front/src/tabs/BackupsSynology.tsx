@@ -1,4 +1,4 @@
-// Réglages → Sauvegardes → Synology : le compte (lecture seule) est celui du connecteur Synology DSM (Réglages → Connecteurs), rien
+// Sauvegardes → Synology : le compte (lecture seule) est celui du connecteur Synology DSM (Collecte › Connecteurs), rien
 // n'est ressaisi ici. « Chercher » liste les tâches Hyper Backup sans rien enregistrer ; on coche celles à suivre, comme les jobs Veeam.
 import { HardDrive, Loader2, Search } from "lucide-react";
 import { useState } from "react";
@@ -49,7 +49,7 @@ export function BackupsSynology({ state, reload }: Readonly<{ state: SynologySta
         {state.followed > 0 && <Badge tone="ok">{plural(state.followed, "tâche suivie", "tâches suivies")}</Badge>}</h2>
       {state.connectors.length === 0 ? (
         <InfoNote>
-          {tx("Aucun connecteur Synology DSM : ajoutez-le d'abord dans")} <a className="text-link hover:underline" href="#settings/connectors">{tx("Réglages → Connecteurs")}</a>
+          {tx("Aucun connecteur Synology DSM : ajoutez-le d'abord dans")} <a className="text-link hover:underline" href="#settings/connectors">{tx("Collecte › Connecteurs")}</a>
           {tx(" (compte dédié, sans droit d'administration). Ses tâches Hyper Backup se suivent ensuite ici, sans ressaisir le compte.")}
         </InfoNote>
       ) : (
