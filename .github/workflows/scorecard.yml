@@ -11,13 +11,16 @@ on:
   branch_protection_rule:
   workflow_dispatch:
 
-permissions: read-all
+permissions:
+  contents: read
 
 jobs:
   analysis:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      contents: read
+      actions: read
       security-events: write   # upload the results to Code scanning
       id-token: write          # publish the results (badge)
     steps:
