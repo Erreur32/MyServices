@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Fixed
+- **Home Assistant over MQTT**: the « MyServices » update entity was missing on an installed image, whose version carries its commit (`v0.40.0-430881b2…`); it now shows `0.40.0` against the latest release.
+
 ## v0.40.0 (2026-12-05)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
