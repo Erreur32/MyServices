@@ -72,9 +72,9 @@ export function SshParams({ ip, known, alias, defaults, onApplied, probe, first,
     <div className="flex flex-col gap-3">
       {first && <InfoNote>{tx("Première activation : indiquez le compte et le port, autorisez la clé de l'app sur la machine, puis « Enregistrer et tester ».")}</InfoNote>}
       <div className="flex flex-wrap items-end gap-2">
-        <Field label={tx("Adresse SSH")}><input className={`${input} w-56`} maxLength={253} value={host} disabled={handWritten} autoComplete="off" onChange={(e) => setHost(e.target.value)} placeholder={ip} /></Field>
-        <Field label={tx("Port")}><input className={`${input} w-24`} type="number" min={1} max={65535} value={port} disabled={handWritten} onChange={(e) => setPort(e.target.value)} /></Field>
-        <Field label={tx("Compte")}><input className={`${input} w-40`} maxLength={32} value={user} disabled={handWritten} autoComplete="off" onChange={(e) => setUser(e.target.value.trim())} /></Field>
+        <Field label={tx("Adresse SSH")}><input className={`${input} !w-56`} maxLength={253} value={host} disabled={handWritten} autoComplete="off" onChange={(e) => setHost(e.target.value)} placeholder={ip} /></Field>
+        <Field label={tx("Port")}><input className={`${input} !w-24`} type="number" min={1} max={65535} value={port} disabled={handWritten} onChange={(e) => setPort(e.target.value)} /></Field>
+        <Field label={tx("Compte")}><input className={`${input} !w-40`} maxLength={32} value={user} disabled={handWritten} autoComplete="off" onChange={(e) => setUser(e.target.value.trim())} /></Field>
         <button type="button" className={quiet} disabled={busy || !userOk || !portOk || !hostOk} onClick={() => void apply()}>
           {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <KeyRound size={14} aria-hidden />}{handWritten ? tx("Tester la connexion") : tx("Enregistrer et tester")}
         </button>
