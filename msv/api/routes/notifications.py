@@ -136,6 +136,7 @@ def set_session_days(body: SessionDays, request: Request):
 
 
 SESSION_NEEDED = "session requise"   # account changes (e-mail, avatar): a signed-in person, never an API token
+TOO_MANY_FAILURES = "trop d'échecs : réessayer dans 15 minutes"   # sign-in and account checks blocked for the address
 
 
 class EmailBody(BaseModel):
@@ -305,7 +306,7 @@ def password_reset_state(token: str = ""):
 def password_reset(body: Reset, request: Request):
     ip = ip_of(request)
     if store().too_many_failures(ip):
-        return deny(429, "trop d'échecs : réessayer dans 15 minutes")
+        return deny(429, TOO_MANY_FAILURES)
     try:
         name = store().use_reset(body.token, body.password)
     except AuthError as e:
@@ -461,7 +462,7 @@ def change_password(body: PasswordChange, request: Request):
     if not common.AUTH or not u:
         return deny(400, "comptes désactivés")
     if store().too_many_failures(ip):  # même limite qu'à la connexion : pas d'essais sans fin avec une session volée
-        return deny(429, "trop d'échecs : réessayer dans 15 minutes")
+        return deny(429, TOO_MANY_FAILURES)
     if store().verify(u["username"], body.current, ip) is None:  # échec compté comme une connexion ratée
         return deny(401, "mot de passe actuel incorrect")
     try:
@@ -478,7 +479,7 @@ def _me_only(request: Request) -> tuple[dict, str, JSONResponse | None]:
     if not common.AUTH or not u or u.get("token"):
         return u, ip, deny(400, "réservé à un compte connecté (pas à un jeton)")
     if store().too_many_failures(ip):
-        return u, ip, deny(429, "trop d'échecs : réessayer dans 15 minutes")
+        return u, ip, deny(429, TOO_MANY_FAILURES)
     return u, ip, None
 
 
