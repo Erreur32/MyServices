@@ -548,6 +548,24 @@ class LinuxAgentScripts(unittest.TestCase):
         missing = {docker_ssh.DOCKER_SH: [127, "sh: 1: docker: not found"]}
         self.assertEqual(agents.linux_inventory({"data": {"kind": "linux", "cmds": missing}})["containers"], [])   # no Docker here
 
+    def test_open_ports_with_or_without_their_program(self):
+        from connectors import process
+        rep = lambda out, kind="linux": {"data": {"kind": kind, "cmds": {process.LISTEN_SH: [0, out]}}}  # noqa: E731
+        ss = ('LISTEN 0 128 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=1,fd=3))\n'
+              "LISTEN 0 128 127.0.0.1:8923 0.0.0.0:*\n"   # a program of another account: no name without root, open all the same
+              "LISTEN 0 128 [::]:3000 [::]:*\n")
+        self.assertEqual(agents.open_ports(rep(ss)), {22, 8923, 3000})
+        self.assertIsNone(agents.open_ports({"data": {"kind": "linux", "cmds": {process.LISTEN_SH: [1, "ss: not found"]}}}))
+        self.assertIsNone(agents.open_ports({"data": {"kind": "linux", "cmds": {}}}))
+        self.assertIsNone(agents.open_ports(rep(ss, "windows")))
+        self.assertIsNone(agents.open_ports(None))
+
+    def test_host_network_port_kept_only_when_open(self):
+        from msv.collect import myservices
+        self.assertFalse(myservices.env_port_open({22, 3000}, 3025))   # an agent that only connects out: PORT of its image, nothing listens
+        self.assertTrue(myservices.env_port_open({22, 3025}, 3025))
+        self.assertTrue(myservices.env_port_open(None, 3025))          # no fresh agent report: kept, as before
+
     def test_inventaire_servi_par_l_agent_seulement_complet(self):
         from msv.collect import hostinfo
         from connectors import docker_ssh, process
