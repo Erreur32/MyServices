@@ -6,14 +6,15 @@ import { quiet } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import type { TapoDevice } from "../types";
 import { RevealAsk, SecretInput } from "./SecretInput";
+import { firstWord } from "../lib/textScan";
 
 export interface CameraAccount { ip: string; user: string; password: string }
 
 /** Rows of the saved text, like tapo._accounts: the password is the rest of the entry, spaces included */
 export function parseAccounts(text: string): CameraAccount[] {
   return text.split(";").map((p) => p.trim()).filter(Boolean).map((p) => {
-    const m = /^(\S+)(?:\s+(\S+)(?:\s+(.+))?)?$/.exec(p);
-    return { ip: m?.[1] ?? p, user: m?.[2] ?? "", password: m?.[3] ?? "" };
+    const [ip, after] = firstWord(p), [user, password] = firstWord(after);
+    return { ip, user, password };
   });
 }
 
