@@ -1,10 +1,9 @@
 // Markdown minimal et sûr (aucun HTML injecté) pour le journal des changements : titres ###, listes, > citations, **gras**, `code`, [texte](https://…).
 import type { ReactNode } from "react";
-
-const INLINE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+import { inlineParts } from "../lib/textScan";
 
 function inline(text: string): ReactNode[] {
-  return text.split(INLINE).filter(Boolean).map((part, i) => {
+  return inlineParts(text).map((part, i) => {
     if (part.startsWith("**")) return <b key={i} className="font-semibold text-txt">{part.slice(2, -2)}</b>;
     if (part.startsWith("`")) return <code key={i} className="rounded bg-bg2 px-1 py-0.5 font-mono text-[11px] text-ok">{part.slice(1, -1)}</code>;
     const link = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(part);
