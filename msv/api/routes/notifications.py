@@ -392,8 +392,10 @@ def mqtt_test(request: Request, body: MqttConf | None = None):
     try:
         ha_mqtt.check(cfg.get("mqtt_host") or "", int(cfg.get("mqtt_port") or 1883), cfg.get("mqtt_prefix") or "homeassistant", cfg.get("mqtt_base") or "myservices", [])
         return ha_mqtt.test(cfg)
-    except (ValueError, MqttError) as e:
-        return {"ok": False, "message": str(e)}
+    except ValueError as e:
+        return deny(400, str(e))
+    except MqttError as e:   # the broker's answer, in words (unreachable, account refused…), shown by the page
+        return deny(502, str(e))
 
 
 @router.post(API + "/system/mqtt/publish", tags=["système"], summary="Publier maintenant vers Home Assistant (admin)")
