@@ -425,6 +425,17 @@ def listening_ports(report: dict | None) -> set[int] | None:
     return set(found) or None if found is not None else None
 
 
+def open_ports(report: dict | None) -> set[int] | None:
+    """Every TCP port a fresh Linux agent report shows open, its program known or not (an agent without sudo does not see other accounts'
+    programs, their ports are open all the same); None without a readable `ss`, so that nothing is taken for closed."""
+    from connectors.process import LISTEN_SH
+    cmds = ((report or {}).get("data") or {}).get("cmds") if (report or {}).get("data", {}).get("kind") == "linux" else None
+    got = cmds.get(LISTEN_SH) if isinstance(cmds, dict) else None
+    if not (isinstance(got, list) and len(got) == 2 and got[0] == 0):
+        return None
+    return {int(m.group(1)) for line in str(got[1]).splitlines() if len(cols := line.split()) > 3 and (m := re.search(r":(\d+)$", cols[3]))}
+
+
 def services_of(report: dict | None) -> list[dict]:
     """Services Windows en marche d'un relevé d'agent : [{"name", "display"}] (300 au plus), vide pour un agent ancien."""
     out = []
