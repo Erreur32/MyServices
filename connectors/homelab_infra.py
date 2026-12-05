@@ -19,6 +19,9 @@ from connectors.base import ConnectorError, Field, Result
 from connectors.status_kit import StatusConnector, container_env, fact, num, post_form, raw_tcp, rows, size, duration
 from msv.core.plural import plural
 
+UPDATES_LABEL = "Mises à jour"
+API_KEY_LABEL = "Clé d'API"
+
 BATTERY_CHARGE = "battery.charge"
 
 VERIFY = Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=True, help="à décocher pour un certificat auto-signé")
@@ -31,7 +34,7 @@ class OPNsense(StatusConnector):
     images = ()
     fields = (
         Field("url", "Adresse d'OPNsense", "url", required=True, help="https://<IP>"),
-        Field("key", "Clé d'API", "password", required=True, secret=True),
+        Field("key", API_KEY_LABEL, "password", required=True, secret=True),
         Field("secret", "Secret d'API", "password", required=True, secret=True),
         VERIFY,
     )
@@ -51,7 +54,7 @@ class OPNsense(StatusConnector):
         upd = int(num(fw.get("updates") or len(fw.get("upgrade_packages") or []) + len(fw.get("new_packages") or []), 0))
         reboot = str(fw.get("needs_reboot", "0")) in ("1", "true", "True")
         facts = [fact("Passerelles", f"{len(gws) - len(down)}/{len(gws)} en ligne", "bad" if down else "ok" if gws else None),
-                 fact("Mises à jour", upd or "à jour", "warn" if upd else "ok")]
+                 fact(UPDATES_LABEL, upd or "à jour", "warn" if upd else "ok")]
         if reboot:
             facts.append(fact("Redémarrage", "requis", "warn"))
         problems = [f"passerelle « {g.get('name')} » : {g.get('status_translated') or g.get('status')} (perte {g.get('loss', '?')})" for g in down]
@@ -164,7 +167,7 @@ class TrueNAS(StatusConnector):
     images = ()
     fields = (
         Field("url", "Adresse de TrueNAS", "url", required=True, help="https://<IP>"),
-        Field("api_key", "Clé d'API", "password", required=True, secret=True, help="Profil → Clés d'API"),
+        Field("api_key", API_KEY_LABEL, "password", required=True, secret=True, help="Profil → Clés d'API"),
         VERIFY,
     )
     setup_fields = ("url", "api_key")
@@ -318,7 +321,7 @@ class UniFi(StatusConnector):
         upd = [d["name"] or d["mac"] for d in devices if d.get("updatable")]   # both kept on the rows: the Network tab shows them
         facts = [fact("Appareils", f"{len(devices) - len(off)}/{len(devices)} en ligne", "bad" if off else "ok"), fact("Clients", total), fact("Sites", sites)]
         if upd:
-            facts.append(fact("Mises à jour", len(upd), "warn"))
+            facts.append(fact(UPDATES_LABEL, len(upd), "warn"))
         return {**self.out(version, facts, [f"appareil « {n} » hors ligne" for n in off] + [f"appareil « {n} » : mise à jour disponible" for n in upd]),
                 "unifi": {"clients": clients, "devices": devices}}   # for the matching layer (IP / MAC), like MynetworK's UniFi lists
 
@@ -436,7 +439,7 @@ class Tailscale(StatusConnector):
         Field("server", "Service", "choice", required=True, default="tailscale", choices=("tailscale", "headscale")),
         Field("url", "Adresse (Headscale uniquement)", "url", help="https://headscale.exemple ; vide pour Tailscale"),
         Field("tailnet", "Tailnet (Tailscale)", "text", default="-", help="« - » = le tailnet de la clé"),
-        Field("api_key", "Clé d'API", "password", required=True, secret=True, help="Tailscale : Settings → Keys → API access token (90 j max) ; Headscale : headscale apikeys create"),
+        Field("api_key", API_KEY_LABEL, "password", required=True, secret=True, help="Tailscale : Settings → Keys → API access token (90 j max) ; Headscale : headscale apikeys create"),
     )
     setup_fields = ("server", "url", "api_key")
     guide = ("Tailscale : https://login.tailscale.com/admin/settings/keys → « Generate access token » (expire au bout de 90 jours au plus : à renouveler).",
@@ -464,7 +467,7 @@ class Tailscale(StatusConnector):
                 if n.get("updateAvailable"):
                     outdated.append(str(n.get("hostname") or n.get("name")))
         off = [n["name"] for n in nodes if not n["online"]]
-        facts = [fact("Machines", f"{len(nodes) - len(off)}/{len(nodes)} en ligne"), fact("Mises à jour", len(outdated) or "à jour", "warn" if outdated else "ok")]
+        facts = [fact("Machines", f"{len(nodes) - len(off)}/{len(nodes)} en ligne"), fact(UPDATES_LABEL, len(outdated) or "à jour", "warn" if outdated else "ok")]
         return self.out(None, facts, [f"« {n} » hors ligne" for n in off[:8]] + [f"« {n} » : mise à jour du client disponible" for n in outdated[:4]])
 
     def test(self):

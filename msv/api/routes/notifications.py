@@ -16,6 +16,8 @@ from msv.core.auth import AuthError
 from msv.api.common import API, COOKIE, admin_only, admin_write, deny, ip_of, store
 from msv.core.plural import plural
 
+ACCOUNTS_OFF = "comptes désactivés"
+
 router = APIRouter()
 
 class NotificationBody(BaseModel):
@@ -104,7 +106,7 @@ class OtpStep(BaseModel):
 def my_sessions(request: Request):
     u = request.state.user or {}
     if not common.AUTH or not u:
-        return deny(400, "comptes désactivés")
+        return deny(400, ACCOUNTS_OFF)
     return {"sessions": store().sessions_of(u["username"], request.cookies.get(COOKIE)), "days": auth_mod.SESSION_DAYS}
 
 
@@ -147,7 +149,7 @@ class EmailBody(BaseModel):
 def set_my_email(body: EmailBody, request: Request):
     u = request.state.user or {}
     if not common.AUTH or not u or u.get("token"):
-        return deny(400, "comptes désactivés" if not AUcommon.TH else SESSION_NEEDED)
+        return deny(400, ACCOUNTS_OFF if not AUcommon.TH else SESSION_NEEDED)
     try:
         email = store().set_email(u["username"], body.email)
     except AuthError as e:
@@ -165,7 +167,7 @@ def set_my_avatar(body: AvatarBody, request: Request):
     from msv.core import avatars
     u = request.state.user or {}
     if not common.AUTH or not u or u.get("token"):
-        return deny(400, "comptes désactivés" if not AUcommon.TH else SESSION_NEEDED)
+        return deny(400, ACCOUNTS_OFF if not AUcommon.TH else SESSION_NEEDED)
     try:
         raw, mime = avatars.from_data_url(body.image)
     except avatars.AvatarError as e:
@@ -179,7 +181,7 @@ def set_my_avatar(body: AvatarBody, request: Request):
 def delete_my_avatar(request: Request):
     u = request.state.user or {}
     if not common.AUTH or not u or u.get("token"):
-        return deny(400, "comptes désactivés" if not AUcommon.TH else SESSION_NEEDED)
+        return deny(400, ACCOUNTS_OFF if not AUcommon.TH else SESSION_NEEDED)
     store().set_avatar(u["username"], None, None)
     store().audit("avatar retiré", u["username"], ip_of(request))
     return {"ok": True, "avatar": None}
@@ -271,7 +273,7 @@ def password_forgot(body: Forgot, request: Request):
     from msv.alerts import mailer
     ip = ip_of(request)
     if not common.AUTH:
-        return deny(400, "comptes désactivés")
+        return deny(400, ACCOUNTS_OFF)
     if not mailer.ready(core.CFG):
         return deny(503, "envoi d'e-mails non réglé : demander à un administrateur")
     if store().too_many_failures(ip):
@@ -460,7 +462,7 @@ def mail_test(request: Request, body: MailConf | None = None):
 def change_password(body: PasswordChange, request: Request):
     u, ip = request.state.user or {}, ip_of(request)
     if not common.AUTH or not u:
-        return deny(400, "comptes désactivés")
+        return deny(400, ACCOUNTS_OFF)
     if store().too_many_failures(ip):  # même limite qu'à la connexion : pas d'essais sans fin avec une session volée
         return deny(429, TOO_MANY_FAILURES)
     if store().verify(u["username"], body.current, ip) is None:  # échec compté comme une connexion ratée

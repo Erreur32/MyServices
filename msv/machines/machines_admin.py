@@ -25,9 +25,12 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
 import connectors
+from connectors import docker_ssh
 from msv.collect import hostinfo
 from msv.machines import setup
 from msv.core.plural import plural
+
+BAD_IP = "IP invalide"
 
 # Champs d'une machine réglables depuis la page (le reste du fichier est gardé tel quel)
 FLAGS = ("off", "gateway", "npm", "npm_only", "vm", "disabled")
@@ -246,7 +249,7 @@ def _connectors(ip: str, conts: list) -> list[dict]:
             if cls.type in ("adguard", "docker", "process") or cls.type in done:
                 continue
             done.add(cls.type)  # un seul par type (ex. dozzle et dozzle-agent)
-            pairs = [(int(h), int(c)) for h, c in re.findall(r"(?:[\d.]+:)?(\d+)->(\d+)/tcp", ports)]
+            pairs = docker_ssh.port_pairs(ports)
             out.append({"type": cls.type, "label": cls.label, "container": name,
                         "proposed": cls.discover(image, ip, pairs) or {}})
     return out
@@ -385,7 +388,7 @@ def save(ip: str, m: dict, process: bool | None = None, extra: list[dict] | None
     try:
         ip = str(ipaddress.ip_address(ip))
     except ValueError:
-        raise MachineError("IP invalide") from None
+        raise MachineError(BAD_IP) from None
     meta = _meta()
     machines = meta.setdefault("machines", {})
     old = machines.get(ip, {})
@@ -407,7 +410,7 @@ def patch(ip: str, fields: dict) -> dict:
     try:
         ip = str(ipaddress.ip_address(ip))
     except ValueError:
-        raise MachineError("IP invalide") from None
+        raise MachineError(BAD_IP) from None
     old = _meta().get("machines", {}).get(ip)
     if old is None:
         raise MachineError("machine non déclarée : l'enregistrer d'abord")
@@ -520,7 +523,7 @@ def probe_alias(ip: str, windows: bool = False) -> dict:
     try:
         ip = str(ipaddress.ip_address(ip))
     except ValueError:
-        raise MachineError("IP invalide") from None
+        raise MachineError(BAD_IP) from None
     alias = _alias_for(ip)
     if not alias:
         raise MachineError("aucun accès SSH ne vise cette machine : préparer l'accès d'abord")
@@ -535,7 +538,7 @@ def remove_alias(ip: str) -> dict:
     try:
         ip = str(ipaddress.ip_address(ip))
     except ValueError:
-        raise MachineError("IP invalide") from None
+        raise MachineError(BAD_IP) from None
     alias = _alias_for(ip)
     if not alias or not alias.startswith("m-"):
         return {"removed": False}
@@ -679,7 +682,7 @@ def add_alias(ip: str, user: str = "root", port: int = 22, host: str | None = No
     try:
         ip = str(ipaddress.ip_address(ip))
     except ValueError:
-        raise MachineError("IP invalide") from None
+        raise MachineError(BAD_IP) from None
     if not _ALIAS_USER.fullmatch(user or ""):   # fullmatch: « $ » would let a final newline through into the SSH config
         raise MachineError("compte SSH : lettres minuscules, chiffres, . _ - (32 au plus)")
     if not isinstance(port, int) or not 1 <= port <= 65535:

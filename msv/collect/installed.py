@@ -234,6 +234,16 @@ def _latest_file(state_dir: Path) -> Path:
     return Path(state_dir) / "tools-latest.json"
 
 
+def _status_file(state_dir: Path) -> Path:
+    return Path(state_dir) / "github-status.json"
+
+
+def github_status(state_dir: Path) -> dict | None:
+    """What GitHub answered at the last pass that asked it (github-status.json), with whether a token is set now: for the page and the MCP."""
+    got = _read_json(_status_file(state_dir))
+    return {**got, "token": bool(os.environ.get("MYSERVICES_GITHUB_TOKEN", "").strip())} if got else None
+
+
 def _read_json(path: Path) -> dict:
     try:
         got = json.loads(path.read_text(encoding="utf-8"))
@@ -249,8 +259,18 @@ def _write_json(path: Path, data: dict) -> None:
     tmp.replace(path)
 
 
-def _ask(repo: str, etag: str | None, opener) -> tuple[int, dict | None, str | None]:
-    """(HTTP status, release, ETag) of the latest release; 304 when unchanged (it does not count against the quota)."""
+def _quota(headers) -> tuple[int | None, int | None]:
+    """(requests left this hour, hourly limit) from GitHub's X-RateLimit headers; None when absent."""
+    def num(k):
+        try:
+            return int((headers or {}).get(k))
+        except (TypeError, ValueError):
+            return None
+    return num("X-RateLimit-Remaining"), num("X-RateLimit-Limit")
+
+
+def _ask(repo: str, etag: str | None, opener) -> tuple[int, dict | None, str | None, tuple[int | None, int | None]]:
+    """(HTTP status, release, ETag, quota) of the latest release; 304 when unchanged (it does not count against the quota)."""
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "myservices-tools-check"}
     if etag:
         headers["If-None-Match"] = etag
@@ -259,9 +279,9 @@ def _ask(repo: str, etag: str | None, opener) -> tuple[int, dict | None, str | N
     req = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest", headers=headers)
     try:
         with opener(req, timeout=8) as r:
-            return r.status, json.loads(r.read(500_000)), r.headers.get("ETag")
+            return r.status, json.loads(r.read(500_000)), r.headers.get("ETag"), _quota(r.headers)
     except urllib.error.HTTPError as e:
-        return e.code, None, None
+        return e.code, None, None, _quota(e.headers)
 
 
 def _keep(cache: dict, repo: str, status: int, rel, etag: str | None, now: float) -> None:
@@ -276,6 +296,28 @@ def _keep(cache: dict, repo: str, status: int, rel, etag: str | None, now: float
         cache[repo] = {"missing": True, "at": now}
 
 
+OUTCOME = {200: "ok", 304: "ok", 404: "none", 401: "refused"}   # 401: a token GitHub does not accept (expired, revoked)
+
+
+def _refresh(cache: dict, repos: list[str], opener, now: float) -> tuple[bool, dict]:
+    """Asks GitHub for each repository in turn, into the cache; stops at the quota or when GitHub is out of reach.
+    Returns (cache changed, what GitHub answered: counts per outcome, quota left, for github-status.json)."""
+    seen = {"at": now, "asked": 0, "ok": 0, "none": 0, "refused": 0, "other": 0, "quota": False, "unreachable": False, "remaining": None, "limit": None}
+    for repo in repos:
+        try:
+            status, rel, etag, (seen["remaining"], seen["limit"]) = _ask(repo, (cache.get(repo) or {}).get("etag"), opener)
+        except (OSError, ValueError):
+            seen["unreachable"] = True
+            break   # GitHub out of reach: the next pass tries again
+        seen["asked"] += 1
+        if status in (403, 429):
+            seen["quota"] = True
+            break   # quota reached: the rest waits
+        seen[OUTCOME.get(status, "other")] += 1
+        _keep(cache, repo, status, rel, etag, now)
+    return seen["asked"] > int(seen["quota"]), seen   # changed: at least one answer kept (a quota refusal keeps nothing)
+
+
 def latest_releases(repos: set[str], state_dir: Path, fetch: bool | str = True, now: float | None = None, opener=urllib.request.urlopen) -> dict:
     """{repo: {version, tag, url, at}} of the repositories, from the cache; the oldest ones past LATEST_TTL are asked again (at most
     LATEST_PER_PASS a pass, none when fetch is False; only the ones never asked when fetch is "new"). GitHub out of reach keeps what was known."""
@@ -284,18 +326,11 @@ def latest_releases(repos: set[str], state_dir: Path, fetch: bool | str = True, 
     cache = _read_json(path)
     due = (lambda r: r not in cache) if fetch == "new" else (lambda r: r not in cache or now - cache[r].get("at", 0) > LATEST_TTL)
     stale = sorted((r for r in repos if re.fullmatch(r"[\w.-]+/[\w.-]+", r) and due(r)), key=lambda r: ((cache.get(r) or {}).get("at", 0), r))
-    changed = False
-    for repo in stale[:LATEST_PER_PASS] if fetch else []:
-        try:
-            status, rel, etag = _ask(repo, (cache.get(repo) or {}).get("etag"), opener)
-        except (OSError, ValueError):
-            break   # GitHub out of reach: the next pass tries again
-        if status in (403, 429):
-            break   # quota reached: the rest waits
-        _keep(cache, repo, status, rel, etag, now)
-        changed = True
+    changed, seen = _refresh(cache, stale[:LATEST_PER_PASS] if fetch else [], opener, now)
     if changed:
         _write_json(path, cache)
+    if seen["asked"] or seen["unreachable"]:
+        _write_json(_status_file(state_dir), seen)
     return {r: cache[r] for r in repos if r in cache and not cache[r].get("missing")}
 
 

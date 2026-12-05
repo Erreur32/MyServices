@@ -21,7 +21,7 @@ from msv.core.plural import plural
 
 STATUS = {0: "down", 1: "up", 2: "pending", 3: "maintenance"}
 LINE = re.compile(r'^([a-z_]+)\{(.*)\}\s+(\S+)$')
-LABEL = re.compile(r'(\w+)="((?:[^"\\]|\\.)*)"')
+LABEL = re.compile(r'(\w++)="((?:[^"\\]++|\\.)*+)"')
 
 
 def parse_metrics(text: str) -> dict:

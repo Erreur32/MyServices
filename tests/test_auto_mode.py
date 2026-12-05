@@ -66,7 +66,7 @@ class AutoAdopt(Base):
             p = mock.patch.object(server, name)
             setattr(self, name, p.start())
             self.addCleanup(p.stop)
-        p = mock.patch.object(server, "enabled", lambda name: True)   # the collection task is on (it depends on the config otherwise)
+        p = mock.patch.object(server, "enabled", return_value=True)   # the collection task is on (it depends on the config otherwise)
         p.start()
         self.addCleanup(p.stop)
         p = mock.patch.object(server.netscan, "state", lambda f: json.loads(Path(f).read_text()))

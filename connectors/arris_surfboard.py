@@ -163,7 +163,7 @@ def hnap_channels(down: str, up: str) -> tuple[list[dict], list[dict]]:
 
 def uptime_s(text) -> int | None:
     """« 1 days 14h:12m:38s.00 », « 27 day(s) 10h:12m:37s » or « 7 days 14:23:56 » in seconds."""
-    found = re.search(r"(?:(\d+)\s*d\D*?)?(\d+)\s*h?:\s*(\d+)\s*m?:\s*(\d+)", str(text or ""))
+    found = re.search(r"(?:(\d++)\s*+d\D*+)?(\d++)\s*+h?:\s*+(\d++)\s*+m?:\s*+(\d++)", str(text or ""))
     return None if not found else int(found[1] or 0) * 86400 + int(found[2]) * 3600 + int(found[3]) * 60 + int(found[4])
 
 

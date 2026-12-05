@@ -185,8 +185,8 @@ class Http(unittest.TestCase):
         asked = []
         user = mock.Mock(state=mock.Mock(user={"username": "admin"}))
         with mock.patch.object(common.core, "ARCHIFY", __file__), mock.patch.object(common.core, "build_map", built.set), \
-                mock.patch.object(routes_alerts, "admin_write", lambda request: None), mock.patch.object(routes_alerts, "store", lambda: mock.Mock()), \
-                mock.patch.object(routes_alerts, "ip_of", lambda request: "127.0.0.1"), \
+                mock.patch.object(routes_alerts, "admin_write", return_value=None), mock.patch.object(routes_alerts, "store", return_value=mock.Mock()), \
+                mock.patch.object(routes_alerts, "ip_of", return_value="127.0.0.1"), \
                 mock.patch("msv.collect.system.set_diagram_extra", lambda core, key, on: asked.append((key, on))):
             r = routes_alerts.diagram_set("domaines", routes_alerts.DiagramAsk(enabled=True), user)
             self.assertEqual(r, {"ok": True})
@@ -385,7 +385,7 @@ class Chain(unittest.TestCase):
             server.TASKS[name]["proc"] = object()
             threading.Timer(0.05, lambda: server.TASKS[name].update(proc=None)).start()
             return True
-        with mock.patch.object(server, "run_task", fake_run), mock.patch.object(server.time, "sleep", lambda s: real_sleep(0.01)):
+        with mock.patch.object(server, "run_task", fake_run), mock.patch.object(server.time, "sleep", side_effect=lambda s: real_sleep(0.01)):
             server.run_chain(["health", "collect"], "test")
             for _ in range(200):
                 if calls == ["health", "collect"] and server.TASKS["collect"]["proc"] is None:
@@ -402,8 +402,8 @@ class RemoveMachine(unittest.TestCase):
         m = mock.Mock()
         m._meta.return_value = {"machines": {"10.0.0.9": {"name": "nas"}}}
         user = mock.Mock(state=mock.Mock(user={"username": "admin"}))
-        with mock.patch.object(common, "admin_write", lambda request: None), mock.patch.object(common, "store", lambda: mock.Mock()), \
-                mock.patch.object(common, "ip_of", lambda request: "127.0.0.1"), mock.patch("msv.machines.machines_admin", m, create=True), \
+        with mock.patch.object(common, "admin_write", return_value=None), mock.patch.object(common, "store", return_value=mock.Mock()), \
+                mock.patch.object(common, "ip_of", return_value="127.0.0.1"), mock.patch("msv.machines.machines_admin", m, create=True), \
                 mock.patch("msv.collect.system.set_netscan_ignored", lambda core, ip, name, on: seen.append((ip, name, on))):
             self.assertEqual(routes_machines.machines_delete("10.0.0.9", user), {"ok": True, "ignored": True})
         m.delete.assert_called_once_with("10.0.0.9")

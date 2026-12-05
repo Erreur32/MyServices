@@ -15,6 +15,8 @@ from datetime import datetime, timezone
 from connectors.base import ConnectorError, Field
 from connectors.status_kit import StatusConnector, duration, fact, host_port, num, post_form, rows
 
+PASSWORD_LABEL = "Mot de passe"
+
 VERIFY = Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=True, help="à décocher pour un certificat auto-signé")
 MAX_AGE = Field("max_age_h", "Sauvegarde trop ancienne après (heures)", "number", default=26)
 
@@ -61,7 +63,7 @@ class Backrest(_Backups):
     fields = (
         Field("url", "Adresse de Backrest", "url", required=True, help="http://<IP>:9898"),
         Field("user", "Utilisateur (si l'accès est protégé)"),
-        Field("password", "Mot de passe", "password", secret=True),
+        Field("password", PASSWORD_LABEL, "password", secret=True),
         MAX_AGE, VERIFY,
     )
     setup_fields = ("url", "user", "password")
@@ -175,7 +177,7 @@ class UrBackup(_Backups):
     fields = (
         Field("url", "Adresse d'UrBackup", "url", required=True, help="http://<IP>:55414"),
         Field("user", "Utilisateur", help="un compte en lecture ; vide si l'accès anonyme est permis"),
-        Field("password", "Mot de passe", "password", secret=True),
+        Field("password", PASSWORD_LABEL, "password", secret=True),
         MAX_AGE, VERIFY,
     )
     setup_fields = ("url", "user", "password")
@@ -230,7 +232,7 @@ class Veeam365(_Backups):
     fields = (
         Field("url", "Adresse du serveur", "url", required=True, help="https://<IP>:4443"),
         Field("user", "Compte", required=True, help="un compte du serveur Veeam (rôle en lecture si possible)"),
-        Field("password", "Mot de passe", "password", required=True, secret=True),
+        Field("password", PASSWORD_LABEL, "password", required=True, secret=True),
         Field("api_version", "Version de l'API", "choice", default="v8", choices=("v8", "v7", "v6")),
         MAX_AGE,
         Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=False, help="certificat auto-signé par défaut chez Veeam"),

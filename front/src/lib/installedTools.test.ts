@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Health, ServiceStatus, ToolItem } from "../types";
+import type { GithubStatus, Health, ServiceStatus, ToolItem } from "../types";
 import { searchHit } from "./filter";
-import { addLine, newer, serviceUpdate, shownState, toolRows, toolText, unreadMachines, updatesCount, withPref } from "./installedTools";
+import { addLine, githubNote, newer, serviceUpdate, shownState, toolRows, toolText, unreadMachines, updatesCount, withPref } from "./installedTools";
 
 const item = (o: Partial<ToolItem>): ToolItem => ({
   key: "croc", label: "croc", path: "/usr/local/bin/croc", src: "c", kind: "outil", repo: "schollz/croc", update: "", note: "",
@@ -66,4 +66,12 @@ describe("installed tools", () => {
     expect(hit("absent")).toEqual([]);
     expect(hit("")).toHaveLength(rows.length);
   });
+});
+
+describe("githubNote", () => {
+  const g = (o: Partial<GithubStatus>): GithubStatus => ({ at: 1, asked: 3, ok: 3, none: 0, refused: 0, quota: false, unreachable: false, remaining: 4987, limit: 5000, token: true, ...o });
+  it("says nothing before GitHub was ever asked", () => expect(githubNote(null)).toBeNull());
+  it("token read, quota left", () => expect(githubNote(g({}))).toEqual({ text: "GitHub : jeton lu, 4987 sur 5000 requêtes restantes cette heure." }));
+  it("warns on a refused token first", () => expect(githubNote(g({ refused: 2, quota: true }))?.tone).toBe("warn"));
+  it("anonymous quota reached: suggests a token", () => expect(githubNote(g({ token: false, quota: true, remaining: 0, limit: 60 }))?.text).toContain("MYSERVICES_GITHUB_TOKEN"));
 });

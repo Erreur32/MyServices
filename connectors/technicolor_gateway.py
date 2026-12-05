@@ -110,7 +110,7 @@ class Page(HTMLParser):
 
     def rates(self, label: str) -> tuple[int | None, int | None]:
         """(upstream, downstream) in bit/s of a « label  x Mbps  y Mbps » row."""
-        found = re.findall(r"(\d+(?:\.\d+)?)\s*([KkMmGg])bps", " ".join(self.after(label)))[:2]
+        found = re.findall(r"(\d++(?:\.\d++)?)\s*+([KkMmGg])bps", " ".join(self.after(label)))[:2]
         bps = [round(float(v) * {"k": 1e3, "m": 1e6, "g": 1e9}[u.lower()]) for v, u in found]
         return (bps[0] if bps else None, bps[1] if len(bps) > 1 else None)
 
@@ -119,7 +119,7 @@ def uptime_of(text: str | None) -> int | None:
     """« 2 days 3 hours 4 minutes 5 seconds » or « 2d 3h… » or « 3:04:05 » in seconds."""
     if not text:
         return None
-    units = re.findall(r"(\d+)\s*([dhms])", text.lower())
+    units = re.findall(r"(\d++)\s*+([dhms])", text.lower())
     if units:
         return sum(int(v) * {"d": 86400, "h": 3600, "m": 60, "s": 1}[u] for v, u in units)
     clock = re.fullmatch(r"(?:(\d+):)?(\d+):(\d+)", text.strip())

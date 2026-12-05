@@ -153,7 +153,7 @@ def convert_ssh(src: Path, dest: Path, host: str, host_user: str, host_key: str 
         else:
             say(f"⚠ clé {p} introuvable : alias qui l'utilisent injoignables")
         return f"{m.group(1)}~/.ssh/{p.name}"
-    text = re.sub(r"(?im)^(\s*IdentityFile\s+)(.+)$", key, text)
+    text = re.sub(r"(?im)^(\s*+IdentityFile\s++)(.+)$", key, text)
     if not re.search(rf"(?im)^\s*Host\s+(.*\s)?{HOST_ALIAS}(\s|$)", text):
         ident = f"    IdentityFile ~/.ssh/{host_key}\n    IdentitiesOnly yes\n" if host_key else ""
         text += (f"\n# Machine hôte du conteneur (ajouté par import_install.py) : le conteneur la lit par SSH\n"

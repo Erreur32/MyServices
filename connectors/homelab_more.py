@@ -21,6 +21,11 @@ from connectors.base import ConnectorError, Field, Result
 from connectors.status_kit import StatusConnector, container_env, duration, fact, host_port, num, rows, size
 from msv.core.plural import agree, plural
 
+VERIFY_TLS_LABEL = "Vérifier le certificat HTTPS"
+API_TOKEN_LABEL = "Jeton d'API"
+API_KEY_LABEL = "Clé d'API"
+PASSWORD_LABEL = "Mot de passe"
+
 CONTAINER, DEVICE = "conteneur", "appareil"   # words agreed with a count (msv.core.plural)
 AGENTS_DISCONNECTED = ("agent déconnecté", "agents déconnectés")
 AGENTS_NEVER = ("agent jamais connecté", "agents jamais connectés")
@@ -30,7 +35,7 @@ HTTP_401 = "HTTP 401"
 HTTP_403 = "HTTP 403"
 HTTP_404 = "HTTP 404"
 
-VERIFY = Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=True, help="à décocher pour un certificat auto-signé")
+VERIFY = Field("verify_tls", VERIFY_TLS_LABEL, "bool", default=True, help="à décocher pour un certificat auto-signé")
 DAY_MS = 86_400_000
 
 
@@ -51,7 +56,7 @@ class Pulse(StatusConnector):
     images = ("rcourtman/pulse", "ghcr.io/rcourtman/pulse")
     fields = (
         Field("url", "Adresse de Pulse", "url", required=True, help="http://<IP>:7655"),
-        Field("token", "Jeton d'API", "password", required=True, secret=True, help="Settings → Security → API tokens, portée monitoring:read"),
+        Field("token", API_TOKEN_LABEL, "password", required=True, secret=True, help="Settings → Security → API tokens, portée monitoring:read"),
         VERIFY,
     )
     setup_fields = ("url", "token")
@@ -163,7 +168,7 @@ class Arcane(StatusConnector):
     images = ("ghcr.io/getarcaneapp/manager", "ghcr.io/getarcaneapp/arcane", "ghcr.io/ofkm/arcane")
     fields = (
         Field("url", "Adresse d'Arcane", "url", required=True, help="http://<IP>:3552"),
-        Field("api_key", "Clé d'API", "password", required=True, secret=True, help="Settings → API Keys"),
+        Field("api_key", API_KEY_LABEL, "password", required=True, secret=True, help="Settings → API Keys"),
         VERIFY,
     )
     setup_fields = ("url", "api_key")
@@ -257,14 +262,14 @@ _glances_plugins: dict[str, tuple[float, set | None]] = {}   # url -> (when to a
 
 class Glances(StatusConnector):
     """Glances: processor, memory, load, fullest disk and active alerts of one machine. No account by default (optional web password).
-    Routes (GET): /api/4/status, quicklook, load, fs, system, uptime, alert (/api/3 for Glances 3)."""
+    Routes (GET): /api/4/status, quicklook, load, fs, system, uptime, alert (/api/5 and /version for Glances 5, /api/3 for Glances 3)."""
     type = "glances"
     label = "Glances"
     images = ("nicolargo/glances",)
     fields = (
         Field("url", "Adresse de Glances", "url", required=True, help="http://<IP>:61208"),
         Field("username", "Utilisateur (si Glances a un mot de passe)", help="facultatif : option --password de Glances"),
-        Field("password", "Mot de passe", "password", secret=True),
+        Field("password", PASSWORD_LABEL, "password", secret=True),
         VERIFY,
     )
     setup_fields = ("url",)
@@ -284,17 +289,21 @@ class Glances(StatusConnector):
         _glances_plugins[self.conf["url"]] = (time.time() + GLANCES_OFF_RETRY, names)
         return names
 
+    def _api(self, h) -> tuple[str, dict | None]:
+        """(API prefix, version answer): Glances 4 (/api/4/status), Glances 5 (/api/5/version, no /status any more), else Glances 3."""
+        for api, route in (("/api/4", "status"), ("/api/5", "version")):
+            try:
+                return api, self.get(f"{api}/{route}", h)
+            except ConnectorError as e:
+                if not str(e).startswith(HTTP_404):
+                    raise
+        return "/api/3", None   # Glances 3: no /status route
+
     def collect(self) -> dict:
         h = None
         if self.conf.get("password"):
             h = {"Authorization": "Basic " + base64.b64encode(f"{self.conf.get('username') or 'glances'}:{self.conf['password']}".encode()).decode()}
-        api = "/api/4"
-        try:
-            st = self.get(f"{api}/status", h)
-        except ConnectorError as e:
-            if not str(e).startswith(HTTP_404):
-                raise
-            api, st = "/api/3", None   # Glances 3: no /status route
+        api, st = self._api(h)
         ql = self.get(f"{api}/quicklook", h)
         if not isinstance(ql, dict) or "cpu" not in ql:
             raise ConnectorError("réponse inattendue : l'adresse ne mène pas à Glances")
@@ -326,7 +335,8 @@ class Glances(StatusConnector):
         if isinstance(system, dict) and system.get("hr_name"):
             facts.insert(0, fact("Système", system["hr_name"]))
         problems = [f"disque {f.get('mnt_point', '?')} plein à {num(f.get('percent'), 0):.0f} %" for f in fs if num(f.get("percent"), 0) >= 90]
-        for a in opt("alert") or []:   # version 4 gives objects, version 3 a list (begin, end, state, type…)
+        alerts = opt("alert")
+        for a in (alerts.get("data") if isinstance(alerts, dict) else alerts) or []:   # version 4 and 5 give objects, version 3 a list (begin, end, state, type…)
             a = a if isinstance(a, dict) else dict(zip(("begin", "end", "state", "type"), a)) if isinstance(a, list) else {}
             if a.get("end") in (-1, None) and str(a.get("state", "")).upper() in ("WARNING", "CRITICAL"):
                 problems.append(f"alerte Glances {a.get('type', '?')} : {str(a['state']).lower()}")
@@ -461,7 +471,7 @@ class SpeedtestTracker(StatusConnector):
     images = ("linuxserver/speedtest-tracker", "ghcr.io/alexjustesen/speedtest-tracker")
     fields = (
         Field("url", "Adresse de Speedtest Tracker", "url", required=True, help="http://<IP>:<port>"),
-        Field("token", "Jeton d'API", "password", required=True, secret=True, help="/admin/api-tokens, capacité « Read results »"),
+        Field("token", API_TOKEN_LABEL, "password", required=True, secret=True, help="/admin/api-tokens, capacité « Read results »"),
         Field("max_age_h", "Dernier test trop ancien après (heures)", "number", default=48),
         VERIFY,
     )
@@ -522,7 +532,7 @@ class NetAlertX(StatusConnector):
     images = ("jokobsk/netalertx", "ghcr.io/jokob-sk/netalertx", "ghcr.io/netalertx/netalertx")
     fields = (
         Field("url", "Adresse de l'API NetAlertX", "url", required=True, help="http://<IP>:20212 (port de l'API, pas celui de la page)"),
-        Field("token", "Jeton d'API", "password", required=True, secret=True, help="Settings → Core → API_TOKEN"),
+        Field("token", API_TOKEN_LABEL, "password", required=True, secret=True, help="Settings → Core → API_TOKEN"),
         VERIFY,
     )
     setup_fields = ("url", "token")
@@ -592,8 +602,8 @@ class Wazuh(StatusConnector):
     fields = (
         Field("url", "Adresse de l'API Wazuh", "url", required=True, help="https://<IP>:55000"),
         Field("username", "Utilisateur d'API", required=True, help="un utilisateur avec le rôle « readonly »"),
-        Field("password", "Mot de passe", "password", required=True, secret=True),
-        Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=False, help="certificat auto-signé par défaut chez Wazuh"),
+        Field("password", PASSWORD_LABEL, "password", required=True, secret=True),
+        Field("verify_tls", VERIFY_TLS_LABEL, "bool", default=False, help="certificat auto-signé par défaut chez Wazuh"),
         Field("indexer_url", "Adresse de l'indexeur (alertes)", "url", help="https://<IP>:9200 ; vide : pas d'alertes"),
         Field("indexer_username", "Utilisateur de l'indexeur", help="un utilisateur avec le rôle « readall »"),
         Field("indexer_password", "Mot de passe de l'indexeur", "password", secret=True),
@@ -782,7 +792,7 @@ class Umami(_Analytics):
     fields = (
         Field("url", "Adresse d'Umami", "url", required=True, help="http://<IP>:3000"),
         Field("username", "Utilisateur", required=True, help="un compte « View only »"),
-        Field("password", "Mot de passe", "password", required=True, secret=True),
+        Field("password", PASSWORD_LABEL, "password", required=True, secret=True),
         VERIFY,
     )
     setup_fields = ("url", "username", "password")
@@ -821,7 +831,7 @@ class Rybbit(_Analytics):
     images = ("ghcr.io/rybbit-io/rybbit-client", "ghcr.io/rybbit-io/rybbit-backend")
     fields = (
         Field("url", "Adresse de Rybbit", "url", required=True, help="l'adresse de la page Rybbit (elle relaie /api vers le serveur)"),
-        Field("api_key", "Clé d'API", "password", required=True, secret=True, help="Settings → Account → API keys"),
+        Field("api_key", API_KEY_LABEL, "password", required=True, secret=True, help="Settings → Account → API keys"),
         Field("sites", "Sites à suivre (numéros, séparés par des virgules)", help="facultatif : tous les sites de vos organisations sinon"),
         VERIFY,
     )
@@ -857,7 +867,7 @@ class Tautulli(StatusConnector):
     images = ("tautulli/tautulli", "linuxserver/tautulli", "ghcr.io/tautulli/tautulli")
     fields = (
         Field("url", "Adresse de Tautulli", "url", required=True, help="http://<IP>:8181"),
-        Field("api_key", "Clé d'API", "password", required=True, secret=True, help="Settings → Web Interface → API key"),
+        Field("api_key", API_KEY_LABEL, "password", required=True, secret=True, help="Settings → Web Interface → API key"),
         VERIFY,
     )
     setup_fields = ("url", "api_key")
@@ -904,7 +914,7 @@ class Webmin(StatusConnector):
     images = ()
     fields = (
         Field("url", "Adresse de Webmin", "url", required=True, help="https://<IP>:10000"),
-        Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=False, help="certificat auto-signé par défaut chez Webmin"),
+        Field("verify_tls", VERIFY_TLS_LABEL, "bool", default=False, help="certificat auto-signé par défaut chez Webmin"),
     )
     setup_fields = ("url",)
     guide = ("Aucun compte à créer : MyServices lit seulement la version de Webmin dans l'en-tête de la page de connexion.",)

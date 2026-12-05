@@ -901,7 +901,7 @@ def prepare_ssh() -> None:
         conf.chmod(0o600)
         text = both
         log("config SSH : clé ECDSA ajoutée aux alias de l'app (VMware ESXi)")
-    if not re.search(r"(?im)^\s*Host\s+(.*\s)?hote(\s|$)", text):
+    if not any((t := ln.lower().split()) and t[0] == "host" and "hote" in t[1:] for ln in text.splitlines()):   # a « Host … hote » line
         ip = host_ip()
         user = os.environ.get("MYSERVICES_HOST_USER", "root")
         conf.write_text(text + f"\n# Machine hôte du conteneur (ajouté au démarrage)\nHost hote\n    HostName {ip}\n    User {user}\n"

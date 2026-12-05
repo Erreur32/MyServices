@@ -429,7 +429,8 @@ def installed_tools(machine: str | None = None, state: str | None = None, query:
             and (not q or q in f'{r["label"]} {r["key"]} {r["path"]} {r["repo"]} {r["machine"]}'.casefold())]
     counts = {s: sum(1 for r in rows if r["state"] == s) for s in updates.TOOL_STATES}
     return {"generated": health.get("timestamp"), "count": len(rows), "by_state": {k: v for k, v in counts.items() if v},
-            "tools": rows, "servers": updates.hubs_of(rows), "machines_not_read": updates.unread_tool_machines(hosts)}
+            "tools": rows, "servers": updates.hubs_of(rows), "machines_not_read": updates.unread_tool_machines(hosts),
+            "github": health.get("tools_github")}   # what GitHub answered at the last pass: token read or refused, quota left
 
 
 AGENT_STATES = ("silencieux", "en attente", "actif")   # the order of the answer: the silent ones first

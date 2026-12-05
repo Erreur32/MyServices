@@ -55,7 +55,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def seconds_of(text) -> int | None:
     """« 04 Days,22 Hours,23 Minutes,48 Seconds » as seconds; None when no part is found."""
-    found = re.findall(r"(\d+)\s*(day|hour|minute|second)", str(text or "").lower())
+    found = re.findall(r"(\d++)\s*+(day|hour|minute|second)", str(text or "").lower())
     return sum(int(n) * UPTIME_WORDS[w] for n, w in found) if found else None
 
 

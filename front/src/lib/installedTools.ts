@@ -3,8 +3,9 @@
 // Services page, the menu and the home page agree as soon as a button is clicked (the same pattern as servicesHidden.ts).
 import { useEffect, useState } from "react";
 import { read, send } from "../api";
-import type { Health, ServiceStatus, ToolItem } from "../types";
+import type { GithubStatus, Health, ServiceStatus, ToolItem } from "../types";
 import { splitHostName } from "./format";
+import { tx } from "./i18n";
 
 export interface ToolPrefs { ignored: Record<string, string>; muted: string[]; hidden: string[] }
 export type ToolState = "maj" | "ok" | "err" | "absent" | "owner" | "unknown";
@@ -46,6 +47,19 @@ export function toolRows(health: Health | null, prefs: ToolPrefs): ToolRow[] {
 
 /** Rows with a newer stable release, hidden rows left out: the menu, the page header and the home page count them */
 export const updatesCount = (rows: ToolRow[]): number => rows.filter((r) => !r.hidden && r.shown === "maj").length;
+/** One line on what GitHub answered at the last pass (token read or refused, quota left), warn when the latest releases cannot be read */
+export function githubNote(g: GithubStatus | null | undefined): { text: string; tone?: "warn" } | null {
+  if (!g) return null;
+  const left = g.remaining != null && g.limit != null ? tx("{0} sur {1} requêtes restantes cette heure", g.remaining, g.limit) : tx("quota inconnu");
+  if (g.refused > 0) return { tone: "warn", text: tx("GitHub refuse le jeton MYSERVICES_GITHUB_TOKEN (expiré ou révoqué) : recréez-le avec « Public repositories (read-only) ».") };
+  if (g.unreachable) return { tone: "warn", text: tx("GitHub injoignable au dernier passage : les dernières versions connues sont gardées.") };
+  if (g.quota) {
+    return { tone: "warn", text: g.token ? tx("Quota GitHub atteint malgré le jeton ({0}) : la suite attend le prochain passage.", left)
+      : tx("Quota GitHub anonyme atteint (60 par heure pour toute votre adresse IP) : un jeton MYSERVICES_GITHUB_TOKEN lève cette limite.") };
+  }
+  return { text: g.token ? tx("GitHub : jeton lu, {0}.", left) : tx("GitHub : sans jeton (requêtes anonymes), {0}.", left) };
+}
+
 /** Machines whose agent does not read the programs yet (an agent older than version 12) */
 export function unreadMachines(health: Health | null): string[] {
   return (health?.hosts ?? []).filter((h) => h.reachable && h.tools && !h.tools.available).map((h) => splitHostName(h.name)[0]);
