@@ -77,6 +77,7 @@ tells you what needs your attention.
 - **Diagrams** drawn for you (network, machine access, backups, alerts, and more in one click).
 - **Alerts and notifications** on Discord, Telegram and webhook.
 - A **REST API** and an **MCP server** for your tools and AI assistants.
+- **Home Assistant over MQTT**: after each pass, MyServices publishes its state to your broker and Home Assistant creates the devices and sensors by itself (MQTT Discovery), read only.
 
 ## What is tested and working
 
@@ -89,7 +90,7 @@ Checked on the author's real network (about 20 machines and 200 services):
 - **Access**: accounts, REST API and MCP server.
 - **Connectors**: those [in bold in the table](#connectors).
 
-Not validated on a real installation yet: the other connectors, including Proxmox, Veeam and Synology (waiting for a tester).
+Not validated on a real installation yet: the other connectors, including Proxmox, Veeam and Synology (waiting for a tester), and the export to Home Assistant over MQTT (checked against a Mosquitto broker only).
 
 ## Quick start (on a test machine)
 
