@@ -1,5 +1,6 @@
 """Programs installed by hand (msv/collect/installed.py): the reading command, its parsing, the latest releases and the admin's choices."""
 import io
+import os
 import json
 import subprocess
 import sys
@@ -7,6 +8,7 @@ import tempfile
 import unittest
 import urllib.error
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from msv.collect import installed  # noqa: E402
@@ -30,10 +32,11 @@ class Fake:
         repo = req.full_url.split("/repos/")[1].rsplit("/releases", 1)[0]
         self.asked.append((repo, req.headers.get("If-none-match")))
         status, body = self.answers[repo]
+        quota = {"X-RateLimit-Remaining": str(4990 - len(self.asked)), "X-RateLimit-Limit": "5000"}
         if status != 200:
-            raise urllib.error.HTTPError(req.full_url, status, "x", {}, io.BytesIO(b""))
+            raise urllib.error.HTTPError(req.full_url, status, "x", quota, io.BytesIO(b""))
         r = io.BytesIO(json.dumps(body).encode())
-        r.status, r.headers = 200, {"ETag": f'"{repo}"'}
+        r.status, r.headers = 200, {"ETag": f'"{repo}"', **quota}
         return _Ctx(r)
 
 
@@ -118,6 +121,23 @@ class Latest(unittest.TestCase):
         got = installed.latest_releases({"a/a", "b/b"}, self.dir, fetch="new", now=1.0 + installed.LATEST_TTL + 1, opener=fake)
         self.assertEqual(fake.asked, [("b/b", None)])   # a/a is stale but known: left to the full pass
         self.assertEqual((got["a/a"]["version"], got["b/b"]["version"]), ("1.0", "2.0"))
+
+    def test_github_status_for_the_page(self):
+        """What GitHub answered at the last pass that asked it: counts per outcome, quota left, token set or not."""
+        self.assertIsNone(installed.github_status(self.dir))
+        fake = Fake({"a/a": (200, {"tag_name": "1.0"}), "b/b": (404, None), "c/c": (401, None)})
+        with mock.patch.dict(os.environ, {"MYSERVICES_GITHUB_TOKEN": "x"}):
+            installed.latest_releases({"a/a", "b/b", "c/c"}, self.dir, now=5.0, opener=fake)
+            got = installed.github_status(self.dir)
+        self.assertEqual({k: got[k] for k in ("asked", "ok", "none", "refused", "quota", "remaining", "limit", "token")},
+                         {"asked": 3, "ok": 1, "none": 1, "refused": 1, "quota": False, "remaining": 4987, "limit": 5000, "token": True})
+        installed.latest_releases({"a/a"}, self.dir, now=6.0, opener=fake)   # nothing due: the last answer stays
+        self.assertEqual(installed.github_status(self.dir)["at"], 5.0)
+        quota = Fake({"d/d": (403, None)})
+        with mock.patch.dict(os.environ, {"MYSERVICES_GITHUB_TOKEN": ""}):
+            installed.latest_releases({"d/d"}, self.dir, now=7.0, opener=quota)
+            got = installed.github_status(self.dir)
+        self.assertEqual((got["quota"], got["token"], got["asked"]), (True, False, 1))
 
     def test_quota_atteint_et_github_injoignable(self):
         fake = Fake({"a/a": (403, None), "b/b": (200, {"tag_name": "1.0"})})
