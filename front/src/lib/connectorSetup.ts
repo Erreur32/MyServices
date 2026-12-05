@@ -1,6 +1,7 @@
 // The exact command to give a connector its access, built from how the app was found (container name and image, or the
 // folder of a web server's site): shown first in the connector's help. null when the install is not known.
 import type { Host, Service } from "../types";
+import { trimEndChar } from "./textScan";
 
 export interface SetupCommand { title: string; code: string }
 
@@ -15,7 +16,7 @@ function nextcloud(svc: Service): SetupCommand | null {
     return wrap(`conteneur « ${name} »`, `docker exec -u www-data ${name} php occ`);
   }
   if (svc.docroot) {   // a web server's site (Apache, nginx): occ is in its folder, run as the owner of config.php
-    const dir = svc.docroot.replace(/\/+$/, "");
+    const dir = trimEndChar(svc.docroot, "/");
     return wrap(`installé sans Docker dans ${dir}`, `sudo -u "$(stat -c %U ${dir}/config/config.php)" php ${dir}/occ`);
   }
   return null;

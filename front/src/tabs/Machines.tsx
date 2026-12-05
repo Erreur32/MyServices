@@ -50,6 +50,7 @@ import { InfoNote } from "../components/InfoNote";
 import { Badge, Cards, Count, Dim, Empty, Fill, FilterBar, GradientFill, Level, Pct, SearchBox, Table, Td, Th, type Tone } from "../components/ui";
 import { byCount, plural, tx } from "../lib/i18n";
 import { hardwareRows } from "../lib/hardware";
+import { dropMarks } from "../lib/textScan";
 
 
 /** What each tile shows in the list under it when clicked (the same selection as the chips of the filter bar) */
@@ -361,7 +362,7 @@ function gpusOf(m: Machine, h?: HealthHost): GpuCell[] {
   const names = m.agent?.hardware?.gpu?.map((g) => g.name) ?? m.info?.gpus ?? [];   // the Windows agent's list, else lspci over SSH (Linux, Proxmox): names only
   return names.map((name) => ({ name, models: [] }));
 }
-const shortGpu = (n: string): string => n.replace(/^(NVIDIA|AMD|Intel\(R\))\s+/i, "").replace(/^(GeForce|Radeon)\s+/i, "").replace(/\s*\(TM\)|\s*\(R\)/gi, "").trim();
+const shortGpu = (n: string): string => { const n2 = n.replace(/^(NVIDIA|AMD|Intel\(R\))\s+/i, "").replace(/^(GeForce|Radeon)\s+/i, ""); return dropMarks(n2, ["(TM)", "(R)"]).trim(); };
 const gb = (mb: number): string => `${(mb / 1024).toFixed(mb >= 10240 ? 0 : 1)} ${tx("Go")}`;
 
 /** The tooltip of a GPU, in the tooltip layer's layout (dark heading, then label / value rows by block): now, the last 24 h, the AI models running on it.

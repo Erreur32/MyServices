@@ -41,7 +41,7 @@ export function DiagramsTab({ admin }: Readonly<{ admin: boolean }>) {
   const pending = !!d?.diagrams.some((x) => x.optional && x.enabled && !x.exists && x.available);
   const building = !!d?.build?.running || pending;
   usePoll(reload, building ? 2000 : 60_000, false);          // quick re-reads while something is being created, slow otherwise
-  useEffect(() => { if (!building) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [building]);
+  useEffect(() => { if (!building) { return; } const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [building]);
   if (!d) return <p className="py-6 text-muted">{tx("Chargement…")}</p>;
   const rebuild = async () => {
     setBusy(true);

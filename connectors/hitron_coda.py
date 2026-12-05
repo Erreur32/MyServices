@@ -16,7 +16,6 @@ from __future__ import annotations
 import hashlib
 import http.cookiejar
 import json
-import re
 import ssl
 import urllib.error
 import urllib.parse
@@ -25,6 +24,7 @@ import urllib.request
 from connectors.base import ConnectorError, Field, RateLimited
 from connectors.box_kit import Box, box_card, public_address
 from connectors.status_kit import MAX_FACTS, StatusConnector, fact, num, rows
+from msv.core.textscan import numbers_then
 
 MAX_BYTES = 2_000_000
 LOGIN_PATH = "goform/login"
@@ -55,8 +55,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def seconds_of(text) -> int | None:
     """« 04 Days,22 Hours,23 Minutes,48 Seconds » as seconds; None when no part is found."""
-    found = re.findall(r"(\d++)\s*+(day|hour|minute|second)", str(text or "").lower())
-    return sum(int(n) * UPTIME_WORDS[w] for n, w in found) if found else None
+    found = [(n, next((u for u in UPTIME_WORDS if w.startswith(u)), None)) for n, w in numbers_then(str(text or "").lower())]
+    found = [(n, u) for n, u in found if u]
+    return sum(int(n) * UPTIME_WORDS[u] for n, u in found) if found else None
 
 
 def address_of(text) -> str | None:

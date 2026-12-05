@@ -4238,6 +4238,7 @@ export const EN: Record<string, string> = {
   "Logiciels installés à la main": "Programs installed by hand",
   "Programmes posés hors apt et Docker (curl | bash, binaire téléchargé). L'agent de chaque machine lit leur version toutes les 6 h, d'après son catalogue et sa liste locale ; MyServices compare avec la dernière version stable publiée sur GitHub. Rien n'est jamais mis à jour automatiquement : la commande est donnée, à lancer soi-même.": "Programs put outside apt and Docker (curl | bash, downloaded binary). Each machine's agent reads their version every 6 h, from its catalog and its local list; MyServices compares it with the latest stable release published on GitHub. Nothing is ever updated automatically: the command is given, to run yourself.",
   "stockage monté sur {0}": "storage mounted on {0}",
+  "{0} réponse(s) GitHub illisible(s) au dernier passage : ces programmes sont redemandés au passage suivant ({1}).": "{0} unreadable GitHub answer(s) at the last pass: those programs are asked again at the next one ({1}).",
   "Agent à mettre à jour (version 12 ou plus) pour lire ses logiciels : {0}.": "Agent to update (version 12 or later) to read its programs: {0}.",
   "{0} sur {1} requêtes restantes cette heure": "{0} of {1} requests left this hour",
   "quota inconnu": "quota unknown",

@@ -250,7 +250,7 @@ function HeaderSwitch({ task }: Readonly<{ task: string }>) {
 function TaskRow({ t, now, reload, edit }: Readonly<{ t: SystemTask; now: number; reload: () => void; edit: boolean }>) {
   const [at, setAt] = useState(t.at), [note, setNote] = useState<Note>(null);
   const parsed = parseAt(at), changed = at.trim() !== t.at, state = runState(t);
-  const save = (spec: string, done: string) => void act(() => send("PUT", `system/tasks/${t.name}/schedule`, { at: spec }), done, setNote).then((ok) => { if (ok) { if (!spec) setAt(t.default); reload(); } });
+  const save = (spec: string, done: string) => void act(() => send("PUT", `system/tasks/${t.name}/schedule`, { at: spec }), done, setNote).then((ok) => { if (ok) { if (!spec) { setAt(t.default); } reload(); } });
   return (
     <li className={rowClass(state)}>
       <div className={`flex flex-wrap items-start gap-x-4 gap-y-2 ${ROW_COLS}`}>

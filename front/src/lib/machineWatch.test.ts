@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HealthHost, Machine } from "../types";
-import { WATCH_SECTION, healthItems, watchItems, worst } from "./machineWatch";
+import { WATCH_SECTION, healthItems, kernelLine, watchItems, worst } from "./machineWatch";
 
 const machine = (o: Partial<Machine> = {}): Machine => ({ ip: "10.0.0.2", name: "srv", ping: true, off: false, services: 3, npm: 0, down: 0, info: { os: "Debian" }, ssh: { alias: "a", port: 22, identity: "k" }, ...o }) as Machine;
 const health = (o: Partial<HealthHost> = {}): HealthHost => ({ id: "srv", name: "srv · 10.0.0.2", reachable: true, level: "ok", ...o }) as HealthHost;
@@ -128,5 +128,14 @@ describe("à surveiller", () => {
     expect(disk.text).toBe("disque / rempli à 91 % (9,0 Go libres sur 100 Go)");   // first pass: no date yet
     const [upd] = healthItems(health({ apt: { upgradable: 3, security: 1, sample: ["curl"] } }));
     expect(upd).toMatchObject({ text: "3 mises à jour en attente, dont 1 de sécurité", detail: ["curl"] });
+  });
+});
+
+describe("kernelLine", () => {
+  it("splits the time and the message", () => {
+    expect(kernelLine("  oct. 17 21:02:11 host kernel:   nvme0: I/O error ")).toEqual({ when: "oct. 17 21:02:11", msg: "nvme0: I/O error" });
+    expect(kernelLine("oct. 17 21:02:11 host sshd[12]: x")).toEqual({ when: "oct. 17 21:02:11", msg: "sshd[12]: x" });
+    expect(kernelLine("not a journal line")).toEqual({ when: "", msg: "not a journal line" });
+    expect(kernelLine("oct. 17 21:02 host kernel: x")).toEqual({ when: "", msg: "oct. 17 21:02 host kernel: x" });
   });
 });

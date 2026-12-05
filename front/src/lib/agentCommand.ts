@@ -1,10 +1,11 @@
 // Commande d'installation de l'agent (Windows ou Linux) : recalculée à chaque changement de l'adresse de MyServices (le jeton, montré une seule
 // fois, reste en mémoire de la page). Même règle d'adresse que le serveur (agents.clean_url) : http(s)://hôte[:port], sans chemin.
 import { tx } from "./i18n";
+import { trimEndChar } from "./textScan";
 
 /** Adresse nettoyée (sans « / » final) si elle est utilisable par l'agent, sinon null */
 export function cleanAgentUrl(raw: string): string | null {
-  const url = raw.trim().replace(/\/+$/, "");
+  const url = trimEndChar(raw.trim(), "/");
   return /^https?:\/\/([A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\])(:\d{1,5})?$/.test(url) ? url : null;
 }
 

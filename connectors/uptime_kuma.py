@@ -18,10 +18,10 @@ import urllib.request
 
 from connectors.base import Connector, ConnectorError, Field, Result
 from msv.core.plural import plural
+from msv.core import textscan
 
 STATUS = {0: "down", 1: "up", 2: "pending", 3: "maintenance"}
 LINE = re.compile(r'^([a-z_]+)\{(.*)\}\s+(\S+)$')
-LABEL = re.compile(r'(\w++)="((?:[^"\\]++|\\.)*+)"')
 
 
 def parse_metrics(text: str) -> dict:
@@ -32,7 +32,7 @@ def parse_metrics(text: str) -> dict:
         if not m:
             continue
         name, value = m.group(1), m.group(3)
-        labels = {k: v.replace('\\"', '"').replace("\\\\", "\\") for k, v in LABEL.findall(m.group(2))}
+        labels = {k: v.replace('\\"', '"').replace("\\\\", "\\") for k, v in textscan.labels(m.group(2)).items()}
         if name == "app_version":
             version = labels.get("version") or version
             continue

@@ -1001,6 +1001,7 @@ export interface GithubStatus {
   refused: number;
   quota: boolean;
   unreachable: boolean;
+  unreadable?: number;   // answers that were not JSON (cut, a proxy page): those repositories are asked again later
   remaining: number | null;
   limit: number | null;
   token: boolean;   // MYSERVICES_GITHUB_TOKEN set now
