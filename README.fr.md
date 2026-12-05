@@ -89,9 +89,10 @@ Vérifié sur le vrai réseau de l'auteur (environ 20 machines et 200 services) 
 - **Suivi** : historique, disponibilité, contrôles de santé, règles d'alerte, et alertes sur Discord et Telegram.
 - **Sauvegardes** : dossiers suivis par SSH, et leurs copies sur un partage Freebox.
 - **Accès** : comptes, API REST et serveur MCP.
+- **Home Assistant par MQTT** : appareils et capteurs créés dans le Home Assistant de l'auteur (broker Mosquitto).
 - **Connecteurs** : ceux [en gras dans le tableau](#connecteurs).
 
-Pas encore validé sur une vraie installation : les autres connecteurs, dont Proxmox, Veeam et Synology (en attente d'un testeur), et l'export vers Home Assistant par MQTT (vérifié seulement contre un broker Mosquitto).
+Pas encore validé sur une vraie installation : les autres connecteurs, dont Proxmox, Veeam et Synology (en attente d'un testeur).
 
 ## Démarrage rapide (sur une machine de test)
 
@@ -338,6 +339,67 @@ Les horaires se modifient aussi à chaud dans Collecte › Tâches et horaires, 
 Une API REST (`/api/v1/…`, documentation OpenAPI à `/api/v1/docs`) et un **serveur MCP** (`/mcp`, jeton `msv_mcp_`) laissent vos outils et assistants IA lire les mêmes données. Créez des jetons dans Administration › Intégrations › API et MCP, avec la durée de validité de votre choix : **read** (par défaut), **runs** (lecture + demander une collecte) ou **admin** (réglages compris ; une durée est obligatoire et votre mot de passe est demandé). Chaque outil MCP a son interrupteur.
 
 Les mises à jour de tout le réseau en un appel : `GET /api/v1/updates` et l'outil MCP `get_updates` (MyServices lui-même, paquets système et redémarrages requis, agents MyServices, images de conteneurs plus récentes, services lus par connecteur, logiciels installés à la main ; un résumé chiffré d'abord, `only=` choisit les sections). Les logiciels installés à la main, machine par machine : `GET /api/v1/tools` et l'outil MCP `list_installed_tools` (chaque agent avec le serveur auquel il se rapporte). Les deux sont en lecture seule et ouverts à un jeton **read**.
+
+</details>
+
+<details>
+<summary><b>Home Assistant par MQTT : automatisations prêtes à l'emploi</b></summary>
+
+Allumez l'export dans **Administration › Intégrations › Home Assistant (MQTT)**. Home Assistant a alors un appareil **MyServices** et un appareil par machine. Les identifiants viennent du nom de la machine et de celui du capteur, par exemple `binary_sensor.jarvis_en_ligne`, `sensor.jarvis_conteneurs_qui_redemarrent` ou `sensor.myservices_services_tombes` (Paramètres › Appareils et services › MQTT les montre tous).
+
+Quatre automatisations à coller dans **Paramètres › Automatisations › Créer › Modifier en YAML** (une à la fois, sans le `-` du début), ou dans `automations.yaml`. Remplacez le nom de la machine par le vôtre, et `notify.notify` par votre téléphone (`notify.mobile_app_…`).
+
+```yaml
+# Une machine reste hors ligne 5 minutes
+- alias: "MyServices : Jarvis hors ligne"
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.jarvis_en_ligne
+      to: "off"
+      for: "00:05:00"
+  actions:
+    - action: notify.notify
+      data:
+        message: "Jarvis est hors ligne depuis 5 minutes"
+
+# Un conteneur redémarre en boucle depuis 10 minutes
+- alias: "MyServices : conteneur qui redémarre sur Jarvis"
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.jarvis_conteneurs_qui_redemarrent
+      above: 0
+      for: "00:10:00"
+  actions:
+    - action: notify.notify
+      data:
+        message: "{{ states('sensor.jarvis_conteneurs_qui_redemarrent') }} conteneur(s) qui redémarrent sur Jarvis"
+
+# Plus de 50 échecs de connexion SSH sur 24 h
+- alias: "MyServices : tentatives SSH sur Tower"
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.tower_echecs_de_connexion_ssh_24_h
+      above: 50
+  actions:
+    - action: notify.notify
+      data:
+        message: "{{ trigger.to_state.state }} échecs de connexion SSH sur Tower en 24 h"
+
+# Un service tombé de plus (pas à chaque passage tant que le nombre ne bouge pas)
+- alias: "MyServices : un service tombé de plus"
+  triggers:
+    - trigger: state
+      entity_id: sensor.myservices_services_tombes
+  conditions:
+    - condition: template
+      value_template: "{{ trigger.to_state.state | int(0) > trigger.from_state.state | int(0) }}"
+  actions:
+    - action: notify.notify
+      data:
+        message: "Services tombés : {{ trigger.from_state.state }} → {{ trigger.to_state.state }}"
+```
+
+Les noms des conteneurs arrêtés et des services système en échec sont dans les attributs des capteurs (`containers_stopped_names`, `systemd_units`), à mettre dans un message. Tout est en lecture seule : Home Assistant n'agit jamais sur MyServices.
 
 </details>
 
