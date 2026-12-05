@@ -70,6 +70,9 @@ describe("installed tools", () => {
 
 describe("githubNote", () => {
   const g = (o: Partial<GithubStatus>): GithubStatus => ({ at: 1, asked: 3, ok: 3, none: 0, refused: 0, quota: false, unreachable: false, remaining: 4987, limit: 5000, token: true, ...o });
+  it("names the unreadable answers, before the quota", () => {
+    expect(githubNote(g({ unreadable: 1 }))).toEqual({ tone: "warn", text: "1 réponse(s) GitHub illisible(s) au dernier passage : ces programmes sont redemandés au passage suivant (4987 sur 5000 requêtes restantes cette heure)." });
+  });
   it("says nothing before GitHub was ever asked", () => expect(githubNote(null)).toBeNull());
   it("token read, quota left", () => expect(githubNote(g({}))).toEqual({ text: "GitHub : jeton lu, 4987 sur 5000 requêtes restantes cette heure." }));
   it("warns on a refused token first", () => expect(githubNote(g({ refused: 2, quota: true }))?.tone).toBe("warn"));
