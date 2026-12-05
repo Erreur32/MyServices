@@ -27,6 +27,7 @@ from connectors.homelab_downloads import Bazarr, Overseerr, QBittorrent, Transmi
 from connectors.homelab_media import Arr, Frigate
 from connectors.homelab_ai import Hermes, LlamaCpp, Ollama, OpenAICompatible, OpenWebUI
 from connectors.homelab_stream import Go2rtc, MediaMTX, Owncast, Reolink, Shinobi
+from connectors.homelab_web import ApacheStatus, Caddy, Ntfy, Traefik
 from connectors.onvif import Onvif
 from connectors.homelab_more import Arcane, Glances, GpuViewR, NetAlertX, Pulse, Rybbit, SpeedtestTracker, Tautulli, Umami, Wazuh, Webmin
 from connectors.homelab_virt import ProxmoxDatacenter, Unraid
@@ -58,12 +59,13 @@ from connectors.npm import NPM
 from connectors.process import Process
 from connectors.proxmox import ProxmoxBackup, ProxmoxVE
 from connectors.vmware import VCenter
+from connectors.esxi import Esxi
 from connectors.nextcloud import Nextcloud
 from connectors.upnp_box import UPnPBox
 from connectors.uptime_kuma import UptimeKuma
 from connectors.webcheck import WebCheck
 
-TYPES: dict[str, type[Connector]] = {c.type: c for c in (DockerSSH, Process, NPM, AdGuard, LocalDns, Beszel, UptimeKuma, Dozzle, WebCheck, HomeAssistantAPI, Veeam, RemoteFolder, MynetworK, LogviewR, Dockhand, ProxmoxVE, ProxmoxBackup, VCenter, Nextcloud, Cloudflare, Frigate, Arr, OPNsense, CrowdSec, PiHole, Technitium, TrueNAS, Synology, UniFi, Tailscale, NUT, Portainer, Prometheus, Healthchecks, Netdata, Jellyfin, Pulse, Arcane, Glances, GpuViewR, SpeedtestTracker, NetAlertX, Wazuh, Umami, Rybbit, Tautulli, Webmin, Bazarr, Overseerr, QBittorrent, Transmission, Backrest, Borgmatic, UrBackup, Veeam365, Unraid, ProxmoxDatacenter, Hermes, Ollama, LlamaCpp, OpenAICompatible, OpenWebUI, Shinobi, Reolink, Onvif, Go2rtc, MediaMTX, Owncast, Netatmo, UPnPBox, FritzBox, SFRBox, Livebox, VodafoneStation, SagemcomFast, BouyguesBbox, SwisscomBox, ConnectBox, LibertyGateway, Speedport, TechnicolorGateway, TMobileHome, HitronCoda, VerizonFios, ArrisSurfboard, OpenWrt, MikroTik, AsusRouter, TplinkRouter, Tapo, Discord, Telegram)}
+TYPES: dict[str, type[Connector]] = {c.type: c for c in (DockerSSH, Process, NPM, AdGuard, LocalDns, Beszel, UptimeKuma, Dozzle, WebCheck, HomeAssistantAPI, Veeam, RemoteFolder, MynetworK, LogviewR, Dockhand, ProxmoxVE, ProxmoxBackup, VCenter, Esxi, Nextcloud, Cloudflare, Frigate, Arr, OPNsense, CrowdSec, PiHole, Technitium, TrueNAS, Synology, UniFi, Tailscale, NUT, Portainer, Prometheus, Healthchecks, Netdata, Jellyfin, Pulse, Arcane, Glances, GpuViewR, SpeedtestTracker, NetAlertX, Wazuh, Umami, Rybbit, Tautulli, Webmin, Bazarr, Overseerr, QBittorrent, Transmission, Backrest, Borgmatic, UrBackup, Veeam365, Unraid, ProxmoxDatacenter, Hermes, Ollama, LlamaCpp, OpenAICompatible, OpenWebUI, Shinobi, Reolink, Onvif, Go2rtc, MediaMTX, Owncast, Netatmo, UPnPBox, FritzBox, SFRBox, Livebox, VodafoneStation, SagemcomFast, BouyguesBbox, SwisscomBox, ConnectBox, LibertyGateway, Speedport, TechnicolorGateway, TMobileHome, HitronCoda, VerizonFios, ArrisSurfboard, OpenWrt, MikroTik, AsusRouter, TplinkRouter, Tapo, Traefik, Caddy, ApacheStatus, Ntfy, Discord, Telegram)}
 
 
 RETIRED = {"windows-admin-center"}   # removed types: what an older config.json still holds is skipped, an unknown type would stop every connector
