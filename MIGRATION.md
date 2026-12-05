@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.45.3 → 0.45.4
+
+**Nothing to do.** No volume, agent or database change. Programs whose latest release was never known (a GitHub answer over 500 KB stopped the whole pass) are filled in at the next passes after the update.
+
 ## 0.45.2 → 0.45.3
 
 **Nothing to do.** No volume, agent or database change. A storage declared with a mount point in `backups-meta.json` (a Freebox, a NAS) is now offered as the machine of a copy in Backups › a set › « Edit this copy »: a copy of that storage seen through another machine (`/mnt/freebox/…` on Monitor) can be moved onto it, so that one storage is counted once.
