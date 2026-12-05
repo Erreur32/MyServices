@@ -22,9 +22,10 @@
     var status = r.status;
     return r.json().catch(function () { return {}; }).then(function (d) { return [status, d]; });
   }
-  function show(t) {
+  function show(t, info) {   // info: a step to take, not an error (blue instead of red)
     msg.textContent = t;
     msg.hidden = !t;
+    msg.classList.toggle("info", !!info);
   }
 
   // Règles du mot de passe en direct (création du compte) : seule la longueur est exigée par le serveur
@@ -197,7 +198,7 @@
         if (x[0] === 409) return location.reload();  // compte créé entre-temps (autre onglet) : connexion
         if (x[1].otp) {   // right password, two-factor sign-in on: the code is asked, the password stays typed
           $("otp-row").hidden = false;
-          show("Saisis le code de ton appli pour finir la connexion.");
+          show("Saisis le code de ton appli pour finir la connexion.", true);
           form.otp.value = "";
           form.otp.focus();
           return;
