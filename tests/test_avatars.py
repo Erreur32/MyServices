@@ -58,6 +58,9 @@ class Check(unittest.TestCase):
                     b'<svg xmlns="http://www.w3.org/2000/svg"><style>@import url(https://evil.example/a.css);</style></svg>',
                     b'<svg xmlns="http://www.w3.org/2000/svg"><rect style="fill:url(https://evil.example/x)"/></svg>',
                     b'<!DOCTYPE svg [<!ENTITY a "aaaa">]><svg xmlns="http://www.w3.org/2000/svg">&a;</svg>',
+                    b'<?xml-stylesheet href="https://evil.example/a.css"?><svg xmlns="http://www.w3.org/2000/svg"/>',
+                    b'<?xml version="1.0"?><?xml-stylesheet type="text/css" href="a.css"?><svg xmlns="http://www.w3.org/2000/svg"/>',
+                    b'<svg xmlns="http://www.w3.org/2000/svg"><?php echo 1; ?></svg>',
                     b'<svg xmlns="http://www.w3.org/2000/svg"><rect'):
             with self.assertRaises(avatars.AvatarError, msg=bad[:60]):
                 avatars.check(bad)
