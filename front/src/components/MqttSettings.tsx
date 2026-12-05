@@ -104,7 +104,7 @@ export function MqttSettings() {
         <DetailSection icon={Radio} title={tx("Broker")} tone="link" right={<Switch on={st.enabled} disabled={busy} onChange={turn} label={tx("Publier vers Home Assistant")} />}>
           <DetailRow k={tx("Adresse")}>
             <input className={`${input} min-w-0 flex-1 font-mono`} value={st.host} placeholder="homeassistant.local" aria-label={tx("Adresse")} onChange={(e) => set({ host: e.target.value })} />
-            <input className={`${input} w-24 font-mono`} type="number" min={1} max={65535} value={st.port} aria-label={tx("Port")} onChange={(e) => set({ port: Number(e.target.value) })} />
+            <input className={`${input} !w-24 shrink-0 font-mono`} type="number" min={1} max={65535} value={st.port} aria-label={tx("Port")} onChange={(e) => set({ port: Number(e.target.value) })} />
           </DetailRow>
           <DetailRow k={tx("Chiffrement")}>
             <ChipButton on={!st.tls} label={tx("aucun")} onClick={() => set({ tls: false, port: st.port === 8883 ? 1883 : st.port })} />
@@ -114,8 +114,8 @@ export function MqttSettings() {
           <DetailRow k={tx("Mot de passe")}>
             <span className="min-w-0 flex-1"><SecretInput value={pw} onChange={setPw} kept={st.password_set} placeholder={st.password_set ? tx("déjà renseigné : laisser vide pour garder") : ""} /></span>
           </DetailRow>
-          <DetailRow k={tx("Préfixe Discovery")}><input className={`${input} w-48 font-mono`} value={st.prefix} aria-label={tx("Préfixe Discovery")} onChange={(e) => set({ prefix: e.target.value })} /><span className="text-xs text-muted">{tx("celui de Home Assistant, rarement changé")}</span></DetailRow>
-          <DetailRow k={tx("Sujet de base")}><input className={`${input} w-48 font-mono`} value={st.base} aria-label={tx("Sujet de base")} onChange={(e) => set({ base: e.target.value })} /></DetailRow>
+          <DetailRow k={tx("Préfixe Discovery")}><input className={`${input} !w-48 font-mono`} value={st.prefix} aria-label={tx("Préfixe Discovery")} onChange={(e) => set({ prefix: e.target.value })} /><span className="text-xs text-muted">{tx("celui de Home Assistant, rarement changé")}</span></DetailRow>
+          <DetailRow k={tx("Sujet de base")}><input className={`${input} !w-48 font-mono`} value={st.base} aria-label={tx("Sujet de base")} onChange={(e) => set({ base: e.target.value })} /></DetailRow>
           <div className="-mx-3 -mb-3 mt-2 flex flex-wrap gap-2 border-t border-line/60 px-3 py-3">
             <button type="submit" className={primary} disabled={busy}>{tx("Enregistrer")}</button>
             <button type="button" className={quiet} disabled={busy || !st.host} onClick={() => void test()} title={tx("Essaie ce qui est saisi, sans l'enregistrer : connexion, puis un message relu sur le sujet de base")}><Send size={14} aria-hidden />{tx("Tester la connexion")}</button>
