@@ -12,6 +12,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### Fixed
+- **Linux agent 14: no security mail every 5 minutes**: without the optional `smartctl` sudo rule (`MSV_SMART`), the agent still asked for the SMART health of the disks; sudo refused it and tried to mail a security alert at every run (« exim: could not open panic log » in the agent's journal). The agent now reads its sudo rules (`sudo -n -l`, which runs and mails nothing) and asks for SMART only when the rule is there. Agents update themselves.
 - **No more false « down » for a container that listens nowhere**: a container on the host network whose port is only read in its configuration (`PORT`, `BIND`) becomes a service only when the machine's agent sees that port open. An agent that only connects out, like BanviewR's, kept the `PORT` of its image and showed « down » (connection refused) while it was fine. Without a fresh agent report, nothing changes.
 
 ## v0.45.0 (2026-12-05)
