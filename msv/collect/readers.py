@@ -1,7 +1,7 @@
 """One reader per connector (tier 4 of the request plan): the server reads every configured connector at its own period and keeps the
 result in the shared state (<state_dir>/connectors.json). The collection, the health check and the live tier reuse that reading instead
 of calling the service again: one caller per service, at a frequency the user sets per connector (Settings → Connectors, « every »),
-with the default of Settings → System (« fast_every »; 0 = readers off, every task reads directly as before).
+with the default of Tasks and schedules (« fast_every »; 0 = readers off, every task reads directly as before).
 
 A connector is due when it was never tried, or when its last attempt is older than its period (a failure is tried again at the next
 period, not sooner: a slow or down controller is not hammered). NPM stays with the collection (its hosts are the backbone of the pass),
@@ -92,7 +92,7 @@ def read_one(cfg: dict, state_path: Path, type_: str, name: str, now: float | No
 
 
 def on(cfg: dict) -> bool:
-    """Readers on: a default period above zero (Settings → System, « fast_every »)."""
+    """Readers on: a default period above zero (Tasks and schedules, « fast_every »)."""
     every = cfg.get("fast_every")
     return isinstance(every, (int, float)) and every > 0
 

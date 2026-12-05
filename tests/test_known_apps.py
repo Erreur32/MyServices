@@ -30,6 +30,23 @@ class Identify(unittest.TestCase):
                 self.assertIsNotNone(found, img)
                 self.assertEqual(found[0].connector, t)
 
+    def test_what_a_container_says_of_itself(self):
+        def annotate(**service):
+            row = {"port": 8080, "service": {"kind": "docker", **service}}
+            ka.annotate(row)
+            return (row["app"]["key"], row["app"]["confidence"]) if row.get("app") else None
+        self.assertEqual(annotate(name="llamacpp", image="eb03bd6428ce", title="llama.cpp"), ("llamacpp", ka.PROBABLE))   # an image id: the declared title
+        self.assertEqual(annotate(name="umami", image="9f376b984d0b"), ("umami", ka.PROBABLE))   # the container's own name
+        self.assertEqual(annotate(name="ytdl_material", image="ghcr.io/me/ytdl:1", title="YoutubeDL-Material"), ("youtubedl-material", ka.PROBABLE))
+        self.assertIsNone(annotate(name="comfy", image="x/y:1", title="openSUSE Tumbleweed Base Container"))   # a base image's title says nothing
+        self.assertIsNone(annotate(name="pl_mail-php-1", image="ghcr.io/x/pl_mail:latest", title="pl_mail"))
+        self.assertEqual(annotate(name="adguard-test", image="adguard/adguardhome:latest", title="Something else"), ("adguard", ka.SURE))   # the image first
+
+    def test_programs_seen_without_docker(self):
+        for proc, key in (("AdGuardHome", "adguard"), ("tailscaled", "tailscale-node"), ("exim4", "exim"), ("anubis", "anubis"), ("go-hass-agent", "go-hass-agent")):
+            self.assertEqual(self.key(proc=proc), (key, ka.PROBABLE), proc)
+        self.assertIsNone(self.key(proc="node"))
+
     def test_titre_est_probable(self):
         self.assertEqual(self.key(title="Nginx Proxy Manager"), ("npm", ka.PROBABLE))
         self.assertEqual(self.key(title="Uptime Kuma"), ("uptime-kuma", ka.PROBABLE))

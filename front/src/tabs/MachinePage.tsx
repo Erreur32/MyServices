@@ -1,6 +1,6 @@
 // The page of one machine (#machines/<ip>): what the Machines tab showed in a window (identity, system, access, software, backups, health,
 // updates, UniFi or Freebox), its availability over 30 days, and, for an administrator, its settings (identity, options, access) in the page:
-// the window of Réglages → Machines is no longer needed for a machine that exists. Back to the list with « Machines ».
+// the window of Machines is no longer needed for a machine that exists. Back to the list with « Machines ».
 import { ArrowRight, Boxes, EthernetPort, Globe, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { read, type Snapshot } from "../api";

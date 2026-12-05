@@ -109,7 +109,7 @@ class Event(_Model):
 
 
 class Alert(_Model):
-    """Règle d'alerte (Réglages → Alertes) : quels genres d'événements partent vers quels canaux."""
+    """Règle d'alerte (Notifications) : quels genres d'événements partent vers quels canaux."""
     name: str
     kinds: list[str]
     resolved: bool = True

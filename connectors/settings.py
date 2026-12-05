@@ -1,4 +1,4 @@
-"""Réglages → Connecteurs : lecture et écriture des instances dans config.json, essai sans enregistrer.
+"""Collecte › Connecteurs : lecture et écriture des instances dans config.json, essai sans enregistrer.
 
 Seuls les connecteurs réglés par URL et compte sont modifiables ici (NPM, Beszel, Uptime Kuma, Dozzle,
 Web-Check…). Ceux lus par SSH (Docker, process, AdGuard) découlent des machines (services-meta.json :
@@ -239,7 +239,7 @@ def _known_alias(alias: str | None) -> str | None:
         return None
     from msv.machines import machines_admin
     if alias not in {a["alias"] for a in machines_admin.aliases()} | {"local"}:
-        raise SettingsError(f"alias SSH « {alias} » inconnu : l'ajouter dans Réglages → Machines")
+        raise SettingsError(f"alias SSH « {alias} » inconnu : l'ajouter dans Machines")
     return None if alias == "local" else alias
 
 

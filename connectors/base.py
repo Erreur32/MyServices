@@ -328,7 +328,7 @@ def tally(data: object) -> list[dict]:
 
 
 VERSION_EVERY = 6 * 3600   # s, between two version readings of a service: it changes rarely, one request less per pass
-EVERY_FIELD = Field("every", "Lecture toutes les (min)", "number", help="Période de lecture de ce connecteur par le serveur, en minutes (vide : la valeur par défaut des Réglages → Système).")
+EVERY_FIELD = Field("every", "Lecture toutes les (min)", "number", help="Période de lecture de ce connecteur par le serveur, en minutes (vide : la valeur par défaut « Lecture des connecteurs » de Tâches et horaires).")
 EVERY_MIN, EVERY_MAX = 60, 24 * 3600   # s, bounds of a period (one minute to one day)
 
 

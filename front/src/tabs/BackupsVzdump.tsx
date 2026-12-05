@@ -1,4 +1,4 @@
-// Réglages → Sauvegardes → Proxmox VE (vzdump) : les dumps écrits par Proxmox VE sans Proxmox Backup Server, lus par SSH sur l'hôte
+// Sauvegardes → Proxmox VE (vzdump) : les dumps écrits par Proxmox VE sans Proxmox Backup Server, lus par SSH sur l'hôte
 // (dossiers « dump » des stockages qui gardent des sauvegardes). Un jeu par machine invitée ; la copie (rsync vers un NAS…) se déclare
 // ensuite comme pour un dossier, ou se trouve avec « Trouver les copies ».
 import { Loader2, Search, Archive } from "lucide-react";

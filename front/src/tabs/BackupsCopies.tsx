@@ -1,4 +1,4 @@
-// Réglages → Sauvegardes : « copié ailleurs ». Un dossier suivi n'est sûr que s'il existe une copie à jour sur une autre machine :
+// Sauvegardes : « copié ailleurs ». Un dossier suivi n'est sûr que s'il existe une copie à jour sur une autre machine :
 // on la déclare ici (machine + dossier), et MyServices compare ensuite la copie à la source à chaque relevé (archive manquante ou en retard).
 // « Trouver les copies » cherche sur les machines, partages réseau compris, la dernière archive de chaque dossier suivi : rien n'est relié sans clic.
 import { Copy, FolderSearch, Loader2, Pencil, Plus, Sparkles, Trash2, X } from "lucide-react";

@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.43.0 → 0.44.0
+
+**Nothing to do.** No setting, volume, agent or database change, no new key. Behaviour that changes by itself, at the next collection: more services get an application (Actual Budget, ComfyUI, Tailscale, Exim, AdGuard Home outside Docker…), so a few cards change name, category or icon on the Services page; a container without a known application shows the title its image declares, or its name without Docker Compose's « -1 ». An application you set by hand on a service stays as it is.
+
 ## 0.42.0 → 0.43.0
 
 **Nothing to do.** No setting, volume or database change, no new key. The Linux agent moves to v13: with automatic update on, it updates itself at its next report; otherwise click « Update » on its row in Machines › Agents. Nothing to reinstall: agents installed before this version send no install number and are never shown « Command to run again ». Agents installed from now on carry the number, so that a later version can ask for the command again when its install sets more than auto update can.

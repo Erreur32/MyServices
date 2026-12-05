@@ -1,4 +1,4 @@
-// Réglages → Sauvegardes → Veeam : assistant en trois temps. On saisit l'adresse de l'API REST (9419) et un compte en lecture
+// Sauvegardes → Veeam : assistant en trois temps. On saisit l'adresse de l'API REST (9419) et un compte en lecture
 // seule, on essaie la connexion SANS rien enregistrer, on cherche les jobs, puis on coche ceux à suivre (même logique que les
 // dossiers). Le mot de passe n'est enregistré (chiffré) qu'au moment de « Suivre » ; il n'est jamais renvoyé par le serveur.
 import { Laptop, Loader2, PlugZap, Search, ServerCog } from "lucide-react";
@@ -147,7 +147,7 @@ export function BackupsVeeam({ state, reload }: Readonly<{ state: VeeamState; re
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <span className="text-dim">{tx("Compte du connecteur :")}</span><b>{state.user}</b><Dim>· {state.url}</Dim>
           <button type="button" className={quiet} onClick={() => setChange(true)}>{tx("Changer le compte")}</button>
-          <a className="text-link hover:underline" href="#settings/connectors">{tx("Réglages → Connecteurs")}</a>
+          <a className="text-link hover:underline" href="#settings/connectors">{tx("Collecte › Connecteurs")}</a>
         </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-3">

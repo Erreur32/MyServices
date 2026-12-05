@@ -106,7 +106,7 @@ export default function App() {
             {tx("Ton compte est prêt. MyServices n'a encore rien collecté : aucune machine n'est configurée.")}
           </p>
           <p className="mt-3 leading-relaxed text-muted">
-            {tx("La configuration depuis la page (Réglages → Machines) arrive avec les prochains onglets. Cette page se remplira toute seule après la première collecte.")}
+            {tx("La configuration depuis la page (Machines) arrive avec les prochains onglets. Cette page se remplira toute seule après la première collecte.")}
           </p>
           <button type="button" onClick={() => void logout()} className="mt-5 text-sm text-link hover:underline">{tx("Se déconnecter")}</button>
         </section>

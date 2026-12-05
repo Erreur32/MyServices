@@ -66,7 +66,7 @@ def parse_at(spec: str) -> tuple[set[int], set[int] | None]:
 
 
 # Tâche -> (module lancé par `python3 -m`, horaire par défaut, délai max en s). Priorité :
-# MYSERVICES_<TÂCHE>_AT (fixe, non modifiable dans la page) > « schedule » de config.json (Réglages → Système) > défaut.
+# MYSERVICES_<TÂCHE>_AT (fixe, non modifiable dans la page) > « schedule » de config.json (page Tâches et horaires) > défaut.
 DEFAULTS_AT = {"collect": ("msv.collect.myservices", "0,15,30,45 *", 900), "watch": ("msv.collect.watcher", "5,20,35,50 *", 300),
                "health": ("msv.collect.health", "0 0,2,4,6,8,10,12,14,16,18,20,22", 600), "backups": ("msv.backups.backups", "5 1,7,13,19", 900)}
 TASKS = {}
@@ -130,7 +130,7 @@ def run_task(name: str, why: str, args: tuple = ()) -> bool:
             return False
         env = dict(os.environ, MYSERVICES_PROGRESS=PROGRESS, PYTHONDONTWRITEBYTECODE="1")
         if name in ("watch", "health") and alerts_on():
-            env["MYSERVICES_ALERTS_ENGINE"] = "1"  # Réglages → Alertes envoie : le script se tait (pas de doublon)
+            env["MYSERVICES_ALERTS_ENGINE"] = "1"  # Notifications envoie : le script se tait (pas de doublon)
         env[reqstats.SPOOL_ENV] = req_spool()
         t["proc"] = subprocess.Popen([sys.executable, "-m", t["script"], *args], cwd=HERE, env=env,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -228,7 +228,7 @@ def auto_adguard() -> None:
         if found:
             for ip, name in found.items():
                 meta["machines"][ip]["adguard"] = name
-                log(f"AdGuard Home trouvé sur {meta['machines'][ip].get('name', ip)} ({name}) : connecteur branché automatiquement (Réglages → Machines pour le retirer)")
+                log(f"AdGuard Home trouvé sur {meta['machines'][ip].get('name', ip)} ({name}) : connecteur branché automatiquement (Machines pour le retirer)")
             import contextlib
             import io
             with contextlib.redirect_stdout(io.StringIO()):
@@ -253,7 +253,7 @@ def auto_backup_default() -> None:
         from msv.collect import system
         added = backups_admin.auto_default(Path(CFG["state_dir"]) / "backups-auto.json")
         for a in added:
-            log(f"sauvegardes : {a['path']} trouvé sur {a['name']}, suivi automatiquement (Réglages → Sauvegardes pour le retirer)")
+            log(f"sauvegardes : {a['path']} trouvé sur {a['name']}, suivi automatiquement (Sauvegardes pour le retirer)")
         if added:
             if not CFG.get("backups_url"):
                 system.set_backups_url(sys.modules[__name__], BACKUPS_FILE)
@@ -484,7 +484,7 @@ def bandwidth_loop() -> None:
 
 def fast_loop() -> None:
     """One reader per connector (readers.py): every few seconds the connectors that are due are read, their readings go to the shared
-    state, and live.json is derived from it for the page. `fast_every` (Settings → System) is the default period, 0 = off."""
+    state, and live.json is derived from it for the page. `fast_every` (Tasks and schedules, « Connector reads ») is the default period, 0 = off."""
     from msv.collect import readers
     last: dict = {}
     while True:
@@ -996,7 +996,7 @@ def status() -> dict:
 def start() -> None:
     """Prepare the scheduler and the background loops (the web server itself is started by msv.api.run)."""
     from msv.core import applog
-    applog.install()   # ce que montre docker logs, gardé aussi pour Réglages → Journaux
+    applog.install()   # ce que montre docker logs, gardé aussi pour Application › Journaux
     WEB.mkdir(parents=True, exist_ok=True)
     Path(PROGRESS).parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -1009,7 +1009,7 @@ def start() -> None:
     first_meta()
     if not Path(CFG["meta"]).exists():
         log(f"⚠ {CFG['meta']} absent : rien ne sera collecté avant la configuration. Importer une installation "
-            "(import_install.py), ajouter une machine dans la page (Réglages → Machines), ou lancer : "
+            "(import_install.py), ajouter une machine dans la page (Machines), ou lancer : "
             "docker compose exec myservices python3 -m msv.machines.setup")
     for name in ("watch", "health"):  # reprise de ce que events.json contient déjà (sans doublon)
         keep_history(name)

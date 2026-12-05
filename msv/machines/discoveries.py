@@ -31,7 +31,7 @@ def build(i: dict) -> list[dict]:
     add("services", "Services, conteneurs et ports", AUTO,
         "Relus à chaque collecte : conteneurs Docker, ports en écoute, pages web, applis reconnues. Rien à faire.",
         i.get("collect_last"), i.get("collect_next"), "ok" if i.get("collect_ok", True) else TODO,
-        "" if i.get("collect_ok", True) else "la collecte est en retard : voir Réglages → Tâches et horaires",
+        "" if i.get("collect_ok", True) else "la collecte est en retard : voir Collecte › Tâches et horaires",
         {"label": "Lancer maintenant", "run": "collect"})
     add("new", "Nouveaux services et services disparus", AUTO,
         "Repérés à chaque collecte et notés dans l'onglet Historique (« Nouveau », « Disparu »). Rien à faire.", i.get("collect_last"), i.get("collect_next"))
@@ -40,7 +40,7 @@ def build(i: dict) -> list[dict]:
     if not i.get("net_has_run"):
         add("network", "Machines du réseau (recherche réseau)", AUTO if net_every else MANUAL,
             f"Se lance toute seule : la première dans la minute, puis toutes les {net_every:g} h (lecture seule, un /24 au plus)." if net_every
-            else "Répétition automatique coupée (Réglages → Découverte) : à lancer à la main.",
+            else "Répétition automatique coupée (Collecte › Découverte) : à lancer à la main.",
             None, None, "ok" if net_every else "info", "première recherche dans la minute" if net_every else "jamais lancée",
             {"label": "Chercher maintenant", "run": "netscan", "href": DEVICES_PAGE})
     else:
@@ -50,8 +50,8 @@ def build(i: dict) -> list[dict]:
             i.get("net_last"), nxt, "ok" if net_every else "info", "", {"label": "Chercher maintenant", "run": "netscan", "href": DEVICES_PAGE})
 
     add("redetect", "Réglages des machines déjà enregistrées (rôle, système, applis)", MANUAL,
-        "Ne se met pas à jour tout seul : après un changement (nouvelle appli, passage à Windows, nouveau port), cliquer sur « Redétecter » dans Réglages → Machines.",
-        None, None, "info", "", {"label": "Ouvrir Réglages → Machines", "href": "#settings/machines"})
+        "Ne se met pas à jour tout seul : après un changement (nouvelle appli, passage à Windows, nouveau port), cliquer sur « Redétecter » dans Machines.",
+        None, None, "info", "", {"label": "Ouvrir Machines", "href": "#settings/machines"})
 
     n, done = i.get("ssh_machines", 0), i.get("auto_checked", 0)
     if not i.get("backups_auto", True):
@@ -60,9 +60,9 @@ def build(i: dict) -> list[dict]:
         add("backups-default", "Dossier /home/backup", FIRST,
             "Vérifié une seule fois, à la première lecture SSH de chaque machine : s'il existe, la sauvegarde est suivie tout de suite. "
             "Si vous la retirez ensuite, elle ne revient pas.", None, None, "ok" if done >= n else "info", f"{plural(done, 'machine vérifiée', 'machines vérifiées')} sur {n}",
-            {"label": "Voir Réglages → Sauvegardes", "href": "#settings/backups"})
+            {"label": "Voir Sauvegardes", "href": "#settings/backups"})
     add("backups-other", "Autres dossiers de sauvegarde", MANUAL,
-        "Jamais automatique : cliquer sur « Chercher » dans Réglages → Sauvegardes (ajoutez vos emplacements dans « Autres emplacements »), puis cocher et suivre.",
+        "Jamais automatique : cliquer sur « Chercher » dans Sauvegardes › Ajouter des sauvegardes (ajoutez vos emplacements dans « Autres emplacements »), puis cocher et suivre.",
         i.get("backups_search_last"), None, SUGGEST if n and not i.get("backups_search_last") else "info",
         "pas encore cherché" if n and not i.get("backups_search_last") else "", {"label": "Chercher des sauvegardes", "href": "#settings/backups"})
     add("cron", "Tâches planifiées de sauvegarde (cron, timers)", AUTO,
@@ -93,7 +93,7 @@ def build(i: dict) -> list[dict]:
     if not props:
         add("connectors", "Applis à activer", AUTO,
             "Après chaque collecte, les applis reconnues sans connecteur sont proposées : MyServices ne les relie pas sans votre accord (jeton ou compte à fournir). Rien à activer pour l'instant.",
-            i.get("collect_last"), i.get("collect_next"), "ok", "", {"label": "Voir Réglages → Connecteurs", "href": "#settings/connectors"})
+            i.get("collect_last"), i.get("collect_next"), "ok", "", {"label": "Voir Collecte › Connecteurs", "href": "#settings/connectors"})
     for p in props:   # une entrée par appli reconnue : la notification dit quoi, où, et ouvre le connecteur déjà rempli
         where = f" sur {p['machine']}" if p.get("machine") else f" ({p.get('ip')})" if p.get("ip") else ""
         how = f" (vu par {p['via']})" if p.get("via") else ""

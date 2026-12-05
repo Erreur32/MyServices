@@ -1,4 +1,4 @@
-"""Réglages → Sauvegardes : décrire les sauvegardes à suivre depuis la page, sans écrire backups-meta.json à la main.
+"""Sauvegardes : décrire les sauvegardes à suivre depuis la page, sans écrire backups-meta.json à la main.
 
   discover()       cherche, par SSH et en lecture seule, les dossiers de sauvegarde habituels de chaque machine
                    (motifs « discover » de backups.py : /home/backup*, /root/*ackup*, /mnt/*/backup*) : rien n'est écrit
@@ -57,7 +57,7 @@ DEPTH = 3  # un dossier de sauvegarde range souvent ses archives dans des sous-d
 DEFAULT_PATH = "/home/backup"  # dossier de sauvegarde par défaut : toujours cherché, et proposé coché quand il existe
 PATTERNS_MAX = 20
 
-VEEAM_NAME = "veeam"  # nom donné à l'instance si aucune n'existe encore ; sinon celle de Réglages → Connecteurs est reprise (_veeam_name)
+VEEAM_NAME = "veeam"  # nom donné à l'instance si aucune n'existe encore ; sinon celle de Collecte › Connecteurs est reprise (_veeam_name)
 VEEAM_HOST, VEEAM_SOURCES = "veeam", "veeam-sources"
 HA_HOST, HA_SOURCE, HA_SET = "home-assistant", "home-assistant-source", "home-assistant-sauvegardes"
 TEST_TIMEOUT = 20
@@ -880,7 +880,7 @@ def _pbs_state(meta: dict) -> dict:
 
 def _pbs_conn(name: str) -> PbsBackups:
     if name not in settings.names("proxmox-backup"):
-        raise BackupError(f"connecteur « {name[:64]} » absent ou coupé : le régler dans Réglages → Connecteurs")
+        raise BackupError(f"connecteur « {name[:64]} » absent ou coupé : le régler dans Collecte › Connecteurs")
     plain = settings.get("proxmox-backup", name, plain=True) or {}
     return PbsBackups({"name": name, **plain}, Context(timeout=TEST_TIMEOUT))
 
@@ -945,7 +945,7 @@ def _synology_state(meta: dict) -> dict:
 
 def _synology_conn(name: str) -> SynologyBackups:
     if name not in settings.names("synology"):
-        raise BackupError(f"connecteur « {name[:64]} » absent ou coupé : le régler dans Réglages → Connecteurs")
+        raise BackupError(f"connecteur « {name[:64]} » absent ou coupé : le régler dans Collecte › Connecteurs")
     plain = settings.get("synology", name, plain=True) or {}
     return SynologyBackups({"name": name, **plain}, Context(timeout=TEST_TIMEOUT))
 
@@ -1078,7 +1078,7 @@ def _ha_state(meta: dict) -> dict:
 
 def _ha_conn(name: str) -> HomeAssistant:
     if name not in _ha_names():
-        raise BackupError(f"connecteur Home Assistant « {name[:64]} » introuvable (Réglages → Connecteurs)")
+        raise BackupError(f"connecteur Home Assistant « {name[:64]} » introuvable (Collecte › Connecteurs)")
     plain = settings.get("home-assistant", name, plain=True)
     return HomeAssistant({"name": name, "url": plain.get("url"), "token": plain.get("token"), "mcp_url": plain.get("mcp_url")}, Context(timeout=TEST_TIMEOUT))
 

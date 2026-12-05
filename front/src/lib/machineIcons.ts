@@ -1,4 +1,4 @@
-// Icônes qu'on peut attribuer à une machine (Réglages → Machines → Identité). Clé enregistrée dans services-meta.json (« icon ») ;
+// Icônes qu'on peut attribuer à une machine (Machines → Identité). Clé enregistrée dans services-meta.json (« icon ») ;
 // sans clé, l'icône reste automatique (appli reconnue, sinon système). Trois familles : applis (images de public/icons), systèmes,
 // et quelques objets courants.
 import { Antenna, Apple, Bot, Boxes, Cable, Camera, Car, Cctv, Cloud, Container, Cpu, Database, Droplets, Fan, Film, Flame, Gamepad2, Globe, HardDriveDownload, Headphones, Home, Lamp, Laptop, Lightbulb, Lock, Mail, MemoryStick, Mic, Monitor, MonitorSmartphone, Music, Network, Plug, Printer, Projector, Radio, Router, Satellite, Server, ServerCog, Shield, Smartphone, Speaker, Tablet, Terminal, Thermometer, Tv, Usb, Watch, Webcam, Wifi, Workflow, Wrench, Zap, type LucideIcon } from "lucide-react";

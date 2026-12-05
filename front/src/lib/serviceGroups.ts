@@ -46,14 +46,27 @@ function appPlace(r: Host, apps: Map<string, string>, domain?: string): Place | 
   return label && !plumbing ? { key: `app:${label}`, name: label, tech: false, site: false } : null;
 }
 
+/** A base image's own title (« openSUSE Tumbleweed Base Container ») says nothing about the service built on it */
+const GENERIC_TITLE = /\b(base|container|image|debian|ubuntu|alpine|opensuse|fedora|centos|rocky|distroless)\b/i;
+
+/** The name shown for a container no application was found for: the title its image declares when it says something, else its own name without
+ *  the replica number Docker Compose adds (« pl_mail-php-1 » → « pl_mail-php ») */
+export function containerLabel(s: Readonly<{ name?: string | null; title?: string | null; compose?: string | null }>): string {
+  const title = s.title?.trim();
+  if (title && !GENERIC_TITLE.test(title)) return title;
+  const name = s.name ?? "";
+  return s.compose ? name.replace(/[-_]\d+$/, "") : name;
+}
+
 /** The place of a row without a known application: each site with a domain is a service of its own, even on a shared address */
 function namedPlace(r: Host, domain?: string): Place {
-  if (domain && r.service?.kind === "docker" && r.service.name) return { key: `name:${r.service.name}`, name: r.service.name, tech: false, site: false };   // several addresses of one container
+  if (domain && r.service?.kind === "docker" && r.service.name) return { key: `name:${r.service.name.toLowerCase()}`, name: containerLabel(r.service), tech: false, site: false };   // several addresses of one container
   if (domain) return { key: `site:${domain}`, name: hostName(r), tech: false, site: true };
   const process = r.service?.kind === "process" ? r.service.name : "";
   if (process && !genericProcess(process)) return { key: `process:${process.toLowerCase()}`, name: process, tech: WINDOWS_PIECE.test(process), site: false };   // one card, on every machine and port
   const name = process ? "" : r.service?.name || r.name;   // « python3 » or « node » say nothing: one service per address
-  return name ? { key: `name:${name}`, name, tech: false, site: false } : { key: `at:${r.ip}:${r.port}`, name: hostName(r), tech: false, site: false };
+  const shown = r.service?.kind === "docker" ? (containerLabel(r.service) || name) : name;
+  return name ? { key: `name:${name.toLowerCase()}`, name: shown ?? name, tech: false, site: false } : { key: `at:${r.ip}:${r.port}`, name: hostName(r), tech: false, site: false };
 }
 
 /** What a row belongs to */

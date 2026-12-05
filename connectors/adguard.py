@@ -112,7 +112,7 @@ class AdGuard(Connector):
          "help": "MyServices lit l'API d'AdGuard Home (compte de l'interface web), en lecture seule : réécritures DNS et règles perso. Sans SSH."},
         {"id": "ssh", "label": "Par SSH", "fields": ["ssh", "target", "ip"], "required": ["ssh", "target", "ip"],
          "help": "MyServices lit AdGuardHome.yaml sur la machine (docker exec, ou le fichier d'une installation native), sans compte AdGuard. "
-                 "Une machine suivie dans Réglages → Machines peut aussi le déclarer elle-même (champ « conteneur AdGuard »)."},
+                 "Une machine suivie dans Machines peut aussi le déclarer elle-même (champ « conteneur AdGuard »)."},
     )
     setup_fields = ("url", "user", "password")
 

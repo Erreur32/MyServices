@@ -737,7 +737,7 @@ def main() -> int:
     info = "baseline initialisée (aucune alerte au 1er run)" if baseline else plural(len(events), CHANGE)
     if events:
         if not baseline and os.environ.get("MYSERVICES_ALERTS_ENGINE") == "1":
-            info += " · envoi par Réglages → Alertes"
+            info += " · envoi par Notifications"
         elif not baseline:
             text = message(events, now)
             print(text)  # stdout = message livré par le planificateur (mail cron, journal systemd…)

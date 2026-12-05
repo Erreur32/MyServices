@@ -332,7 +332,7 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
           {searching ? <><Loader2 size={14} className="animate-spin" aria-hidden />{tx("Recherche…")}</> : <><FolderSearch size={14} aria-hidden />{tx("Chercher")}</>}
         </button>
         <span className="text-xs text-dim">
-          {cur.machines === 0 ? tx("Aucune machine n'est lue par SSH : activez l'accès SSH d'une machine (Réglages → Machines) pour y chercher des sauvegardes.")
+          {cur.machines === 0 ? tx("Aucune machine n'est lue par SSH : activez l'accès SSH d'une machine (Machines) pour y chercher des sauvegardes.")
             : tx("Cherche, sur {0}, les dossiers de sauvegarde habituels :", plural(cur.machines, "machine lue par SSH", "machines lues par SSH"))} {cur.machines > 0 && <code className="font-mono text-xs">{cur.patterns.join("  ")}</code>}
           {cur.machines > 0 && <> · <a href="#settings/backups/paths" className="text-link hover:underline">{tx("autres emplacements : Emplacements cherchés")}</a></>}
         </span>

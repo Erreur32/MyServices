@@ -45,7 +45,7 @@ class App:
 APPS: tuple[App, ...] = (
     # Lues par un connecteur
     App("npm", "Nginx Proxy Manager", "Réseau / DNS", ports=(81,), title=r"nginx proxy manager", connector="npm"),
-    App("adguard", "AdGuard Home", "Réseau / DNS", title=r"adguard home", connector="adguard"),
+    App("adguard", "AdGuard Home", "Réseau / DNS", title=r"adguard home", proc=r"^adguardhome$", connector="adguard"),
     App("beszel", "Beszel", "Monitoring", title=r"^beszel\b", connector="beszel"),
     App("uptime-kuma", "Uptime Kuma", "Monitoring", ports=(3001,), title=r"uptime kuma", connector="uptime-kuma"),
     App("dozzle", "Dozzle", "Monitoring", title=r"^dozzle\b", connector="dozzle"),
@@ -156,7 +156,7 @@ APPS: tuple[App, ...] = (
     App("convertx", "ConvertX", "Fichiers / sync", title=r"^convertx", images=("ghcr.io/c4illin/convertx",)),
     App("wazuh", "Wazuh", "Sécurité", ports=(55000,), title=r"wazuh", connector="wazuh", api="https://{ip}:55000"),
     App("wazuh-dashboard", "Wazuh (tableau de bord)", "Sécurité", images=("wazuh/wazuh-dashboard", "wazuh/wazuh-indexer")),
-    App("anubis", "Anubis", "Sécurité", title=r"making sure you're not a bot", images=("ghcr.io/techarohq/anubis",)),
+    App("anubis", "Anubis", "Sécurité", title=r"making sure you're not a bot", images=("ghcr.io/techarohq/anubis",), proc=r"^anubis$"),
     App("adguardhome-sync", "AdGuard Home Sync", "Réseau / DNS", ui="api", images=("ghcr.io/bakito/adguardhome-sync",)),
     App("mcpo", "mcpo (MCP to OpenAPI)", "IA", ui="api", images=("ghcr.io/open-webui/mcpo",)),
     App("pulse", "Pulse", "Monitoring", ports=(7655,), title=r"^pulse\b", connector="pulse"),
@@ -170,6 +170,19 @@ APPS: tuple[App, ...] = (
     App("speedtest-tracker", "Speedtest Tracker", "Réseau / DNS", title=r"speedtest tracker", connector="speedtest-tracker"),
     App("openspeedtest", "OpenSpeedTest", "Réseau / DNS", title=r"openspeedtest", images=("openspeedtest/latest",)),   # static page, nothing to read
     App("umami", "Umami", "Web / perso", title=r"^umami\b", connector="umami"),
+    # Seen on real installs without a match (2026-12-05): by image, page title, the title the image declares, or the container's own name
+    App("actual", "Actual Budget", "Outils", title=r"^actual\b", images=("actualbudget/actual-server",)),
+    App("comfyui", "ComfyUI", "IA", title=r"^comfyui", images=("yanwk/comfyui-boot", "comfyanonymous/comfyui")),
+    App("kokoro", "Kokoro TTS", "IA", ui="api", title=r"^kokoro", images=("ghcr.io/remsky/kokoro-fastapi-cpu", "ghcr.io/remsky/kokoro-fastapi-gpu")),
+    App("youtubedl-material", "YoutubeDL-Material", "Médias", title=r"youtubedl-material", images=("tzahi12345/youtubedl-material",)),
+    App("networking-toolbox", "Networking Toolbox", "Outils", title=r"networking toolbox", images=("lissy93/networking-toolbox",)),
+    App("nextexplorer", "NextExplorer", "Fichiers / sync", title=r"^nextexplorer", images=("nxzai/explorer",)),
+    App("myservices", "MyServices", "Monitoring", title=r"^myservices\b", images=("ghcr.io/erreur32/myservices",)),
+    App("banviewr", "BanviewR", "Sécurité", title=r"^banviewr", images=("ghcr.io/erreur32/banviewr",)),
+    App("topviewr", "TopviewR", "Monitoring", title=r"^topviewr", images=("ghcr.io/erreur32/topviewr",)),
+    App("tailscale-node", "Tailscale", "Réseau / DNS", ui="none", images=("tailscale/tailscale",), proc=r"^tailscaled$"),
+    App("exim", "Exim", "Système", ui="none", proc=r"^exim4?$"),
+    App("go-hass-agent", "Go Hass Agent", "Domotique", ui="none", proc=r"^go-hass-agent$"),
     App("rybbit", "Rybbit", "Monitoring", title=r"rybbit", connector="rybbit"),
     App("wazuh-agent", "Wazuh (agent)", "Sécurité", ui="none", images=("wazuh/wazuh-agent",), proc=r"^wazuh-(agentd|agent|modulesd|execd|logcollector)", agent_of="wazuh"),
     App("crowdsec-bouncer", "CrowdSec (bouncer)", "Sécurité", ui="none", images=("fbonalair/traefik-crowdsec-bouncer",), proc=r"^crowdsec-\w+-bouncer", agent_of="crowdsec"),
@@ -240,9 +253,25 @@ _PROCS = [(a, re.compile(a.proc, re.I)) for a in APPS if a.proc]
 _BY_IMAGE = sorted(APPS, key=lambda a: not a.inner)
 
 
+def _squash(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+_BY_NAME = {_squash(n): a for a in APPS if not a.agent_of for n in (a.key, a.label)}
+
+
+def _declared(text: str) -> App | None:
+    """The app a container names itself: the title its image declares (org.opencontainers.image.title, « llama.cpp ») matched like a page
+    title, or its own name when it is exactly an app's (« umami »). Useful when the image is only an id (built locally, pulled by digest)."""
+    for a, rx in _TITLES:
+        if rx.search(text):
+            return a
+    return _BY_NAME.get(_squash(text))
+
+
 def identify(image: str | None = None, title: str | None = None, port: int | None = None,
              name: str | None = None, fingerprint: str | None = None,
-             proc: str | None = None, inner: int | None = None) -> tuple[App, str] | None:
+             proc: str | None = None, inner: int | None = None, declared: str | None = None) -> tuple[App, str] | None:
     """(appli, confiance) ou None. Image d'abord (avec le port du conteneur), puis nom du process, puis titre de page, puis empreinte HTTP,
     puis nom DNS de la machine, puis port (seulement s'il est sans ambiguïté). Un simple serveur web reconnu par son en-tête n'est que
     « possible » et cède au port."""
@@ -253,6 +282,8 @@ def identify(image: str | None = None, title: str | None = None, port: int | Non
                 continue
             if any(base == i or base.endswith("/" + i) for i in images_of(a)):
                 return a, SURE
+    if declared and (hit := _declared(declared)):
+        return hit, PROBABLE
     if proc:
         for a, rx in _PROCS:
             if rx.search(proc):
@@ -282,21 +313,30 @@ def annotate(row: dict, keep_category: bool = False, app_key: str | None = None)
     nom « port N » -> nom de l'appli, catégorie « Autre » -> celle de l'appli, interface non sondée -> son type.
     Un simple port (« possible ») ne change rien d'autre que row["app"]. keep_category : catégorie réglée à la main.
     app_key : the app set by hand (services-meta.json « app »), taken as sure and marked « hand »."""
-    s = row.get("service") or {}
     fp = row.pop("fingerprint", None)
     forced = app_key in _BY_KEY
-    if forced:
-        hit = (_BY_KEY[app_key], SURE)
-    else:
-        proc = s.get("name") if s.get("kind") == "process" else None
-        hit = identify(image=s.get("image"), title=row.get("page_title"), port=row.get("port"), fingerprint=fp, proc=proc, inner=s.get("inner"))
+    hit = (_BY_KEY[app_key], SURE) if forced else _found(row, fp)
     if hit is None:
         return
     app, how = hit
     row["app"] = {"key": app.key, "label": app.label, "confidence": how, "connector": app.connector,
                   **({"agent_of": _BY_KEY[app.agent_of].label, "hub": app.agent_of} if app.agent_of else {}), **({"hand": True} if forced else {})}
-    if how == POSSIBLE:
-        return
+    if how != POSSIBLE:
+        _complete(row, app, keep_category)
+
+
+def _found(row: dict, fp: str | None) -> tuple[App, str] | None:
+    """The app a row's own clues name: image, page, port, fingerprint, program; for a container, then what it says of itself."""
+    s = row.get("service") or {}
+    proc = s.get("name") if s.get("kind") == "process" else None
+    hit = identify(image=s.get("image"), title=row.get("page_title"), port=row.get("port"), fingerprint=fp, proc=proc, inner=s.get("inner"))
+    if hit is None and s.get("kind") == "docker":   # nothing else said it: what the container says of itself
+        hit = identify(declared=s.get("title")) or identify(declared=s.get("name"))
+    return hit
+
+
+def _complete(row: dict, app: App, keep_category: bool) -> None:
+    """What a probable or sure app fills in: category « Autre », web interface not probed, name « port N »."""
     if not keep_category and row.get("category") == "Autre":
         row["category"] = app.category
     if row.get("web") is None:

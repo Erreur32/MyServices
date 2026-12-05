@@ -9,7 +9,7 @@ export function openConnector(p: Prefill): void {
   location.hash = "settings/connectors";
 }
 
-// Connecteur à mettre en évidence (cadre bleu, défilement jusqu'à sa carte) : « Réglages → Agents » y envoie depuis une machine lue par un connecteur
+// Connecteur à mettre en évidence (cadre bleu, défilement jusqu'à sa carte) : « Machines › Agents » y envoie depuis une machine lue par un connecteur
 const FOCUS_KEY = "myservices-connector-focus";
 
 export function focusConnector(type: string, name: string): void {

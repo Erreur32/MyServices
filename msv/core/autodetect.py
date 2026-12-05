@@ -2,7 +2,7 @@
 
   adguard()   AdGuard Home trouvé dans les conteneurs d'une machine lue par SSH : « adguard » est posé dans services-meta.json (connecteur
               AdGuard par SSH) sans passer par « Redétecter ». Chaque machine n'est regardée qu'une fois (liste dans un fichier d'état) :
-              vider ensuite le champ dans Réglages → Machines ne le fait pas revenir.
+              vider ensuite le champ dans Machines ne le fait pas revenir.
 """
 from __future__ import annotations
 

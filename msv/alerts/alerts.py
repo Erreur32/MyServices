@@ -1,6 +1,6 @@
 """Alertes (version Docker) : canaux, règles et journal des envois, dans SQLite (/data/myservices.db).
 
-Sur le modèle de GpuViewR (Réglages → Alertes) : une règle choisit des genres d'événements (panne, machine
+Sur le modèle de GpuViewR (Notifications) : une règle choisit des genres d'événements (panne, machine
 hors ligne, santé critique…), éventuellement une machine ou un texte, et les canaux qui reçoivent ; un délai
 évite de renvoyer la même alerte (même règle, même élément, même genre) trop souvent. Les retours à la normale
 partent aussi si la règle le demande.
@@ -179,7 +179,7 @@ class Alerts:
         """Message d'essai sur ce canal (noté dans le journal)."""
         ch = self._channel(cid)
         ev = {"kind": "essai", "label": "Essai", "machine": None, "target": None,
-              "detail": "message d'essai envoyé depuis Réglages → Alertes", "ts": time.time()}
+              "detail": "message d'essai envoyé depuis Notifications", "ts": time.time()}
         ok, info = send(ch, "Essai", [ev], test=True)
         self._log("Essai", ch["name"], ok, 1, info, "message d'essai")
         return ok, info
@@ -369,7 +369,7 @@ def send(ch: dict, rule: str, events: list[dict], test: bool = False) -> tuple[b
 
 
 def payload(rule: str, events: list[dict], text: str, test: bool = False) -> dict:
-    """Corps du webhook générique : stable, documenté dans la page (Réglages → Alertes)."""
+    """Corps du webhook générique : stable, documenté dans la page (Notifications)."""
     return {"source": "myservices", "test": test, "rule": rule, "message": text,
             "sent_at": datetime.now().astimezone().isoformat(timespec="seconds"),
             "events": [{"state": state(e), "kind": e.get("kind"), "title": label(e.get("kind", "")),

@@ -45,7 +45,7 @@ function HealthBadge({ a, down }: Readonly<{ a: AgentInfo; down: Down }>) {
   const h = agentHealth(a);
   if (!h) return <Dim>-</Dim>;
   if (down === "off") return <Badge tone="off" title={tx("Réglée « souvent éteinte » : rien à faire. L'agent reprend ses relevés au rallumage, et se met à jour si la mise à jour automatique est active.")}>⏻ {tx("Machine éteinte")}</Badge>;
-  if (down === "offline") return <Badge tone="off" title={tx("La machine ne répond plus : l'agent n'y est pour rien. Si elle est souvent coupée, réglez-la « souvent éteinte » dans Réglages › Machines.")}>◌ {tx("Hors ligne")}</Badge>;
+  if (down === "offline") return <Badge tone="off" title={tx("La machine ne répond plus : l'agent n'y est pour rien. Si elle est souvent coupée, réglez-la « souvent éteinte » dans Machines.")}>◌ {tx("Hors ligne")}</Badge>;
   const why = h.why.length ? h.why.join(" · ") : tx("relevés à l'heure, script à jour, machine reconnue");
   if (a.state === "en attente") return <Badge tone="off" title={why}>… {tx("En attente")}</Badge>;
   if (a.state !== "actif") return <Badge tone="bad" title={why}>✕ {tx("Relevés en retard")}</Badge>;
@@ -205,7 +205,7 @@ export function AgentBlock({ ip, name, kind, agent, create, onChanged }: Readonl
   );
 }
 
-/** « Accès aux machines » : agent, SSH ou connecteur, lequel choisir. Shown from the icon in the header of Réglages → Machines */
+/** « Accès aux machines » : agent, SSH ou connecteur, lequel choisir. Shown from the icon in the header of Machines */
 export function AccessGuide() {
   return (
     <div className="mt-3 border-t border-line/60 pt-3">
@@ -220,7 +220,7 @@ export function AccessGuide() {
   );
 }
 
-/** Vue d'ensemble, en bas de Réglages → Machines : comment choisir entre agent, SSH et connecteur, et les agents révoqués */
+/** Vue d'ensemble, en bas de Machines : comment choisir entre agent, SSH et connecteur, et les agents révoqués */
 /** One agent in the list of Machines → Agents: its machine, type, state, version, last report and its gestures in the row; a new command
  *  (new token) is shown under the row */
 function AgentRow({ a, conf, down, onChanged, lit, npm }: Readonly<{ a: AgentInfo; conf?: MachineConf; down: Down; onChanged: () => void; lit: boolean; npm: boolean }>) {

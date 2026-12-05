@@ -55,7 +55,7 @@ def backups_settings(request: Request):
 def backups_discover(request: Request):
     def go(b):
         out = b.discover()
-        try:  # date de la dernière recherche à la main, montrée dans « Découvertes » (Réglages → Découverte)
+        try:  # date de la dernière recherche à la main, montrée dans « Découvertes » (Collecte › Découverte)
             f = Path(core.CFG["state_dir"]) / "backups-discover.json"
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(json.dumps({"at": time.time()}), encoding="utf-8")
@@ -78,7 +78,7 @@ def backups_follow(body: BackupFollow, request: Request):
         out = b.follow([i.model_dump() for i in body.items])
         if not core.CFG.get("backups_url"):  # onglet Sauvegardes activé par le premier jeu
             system.set_backups_url(core, core.BACKUPS_FILE)
-        core.run_chain(["backups", "collect"], "Réglages → Sauvegardes")
+        core.run_chain(["backups", "collect"], "Sauvegardes")
         return {"ok": True, **out}
     return backups_call(request, "sauvegardes suivies", plural(len(body.items), "dossier"), go)
 
@@ -125,7 +125,7 @@ def backups_veeam_follow(body: VeeamFollow, request: Request):
         out = b.veeam_follow(body.model_dump(exclude={"jobs"}), [j.model_dump() for j in body.jobs])
         if not core.CFG.get("backups_url"):
             system.set_backups_url(core, core.BACKUPS_FILE)
-        core.run_chain(["backups", "collect"], "Réglages → Sauvegardes (Veeam)")
+        core.run_chain(["backups", "collect"], "Sauvegardes (Veeam)")
         return {"ok": True, **out}
     return backups_call(request, "jobs Veeam suivis", f"{body.url} : {plural(len(body.jobs), 'job')}", go)
 
@@ -169,7 +169,7 @@ def backups_remote_follow(body: RemoteFollow, request: Request):
         out = b.remote_follow(body.model_dump(exclude={"path", "label", "max_age_days", "copy_of"}), body.path, body.label, body.max_age_days, body.copy_of)
         if not core.CFG.get("backups_url"):
             system.set_backups_url(core, core.BACKUPS_FILE)
-        core.run_chain(["backups", "collect"], "Réglages → Sauvegardes (dossier distant)")
+        core.run_chain(["backups", "collect"], "Sauvegardes (dossier distant)")
         return {"ok": True, **out}
     return backups_call(request, "dossier distant suivi", f"{body.host} : {body.path}", go)
 
@@ -215,7 +215,7 @@ def backups_synology_follow(body: SynologyFollow, request: Request):
         out = b.synology_follow(body.connector, [t.model_dump() for t in body.tasks])
         if not core.CFG.get("backups_url"):
             system.set_backups_url(core, core.BACKUPS_FILE)
-        core.run_chain(["backups", "collect"], "Réglages → Sauvegardes (Synology)")
+        core.run_chain(["backups", "collect"], "Sauvegardes (Synology)")
         return {"ok": True, **out}
     return backups_call(request, "tâches Hyper Backup suivies", f"{body.connector} : {plural(len(body.tasks), 'tâche')}", go)
 
@@ -233,7 +233,7 @@ def backups_pbs_follow(body: PbsFollow, request: Request):
         out = b.pbs_follow(body.connector, [g.model_dump() for g in body.groups])
         if not core.CFG.get("backups_url"):
             system.set_backups_url(core, core.BACKUPS_FILE)
-        core.run_chain(["backups", "collect"], "Réglages → Sauvegardes (Proxmox Backup)")
+        core.run_chain(["backups", "collect"], "Sauvegardes (Proxmox Backup)")
         return {"ok": True, **out}
     return backups_call(request, "groupes Proxmox Backup suivis", f"{body.connector} : {plural(len(body.groups), 'groupe')}", go)
 
@@ -262,7 +262,7 @@ def backups_agents_follow(body: AgentBackupsFollow, request: Request):
         out = b.agent_backups_follow([r.model_dump() for r in body.runs])
         if not core.CFG.get("backups_url"):
             system.set_backups_url(core, core.BACKUPS_FILE)
-        core.run_chain(["backups", "collect"], "Réglages → Sauvegardes (agents Windows)")
+        core.run_chain(["backups", "collect"], "Sauvegardes (agents Windows)")
         return {"ok": True, **out}
     return backups_call(request, "sauvegardes des agents Windows suivies", plural(len(body.runs), "sauvegarde"), go)
 
@@ -294,7 +294,7 @@ def backups_vzdump_follow(body: VzdumpFollow, request: Request):
         out = b.vzdump_follow([g.model_dump() for g in body.groups])
         if not core.CFG.get("backups_url"):
             system.set_backups_url(core, core.BACKUPS_FILE)
-        core.run_chain(["backups", "collect"], "Réglages → Sauvegardes (vzdump)")
+        core.run_chain(["backups", "collect"], "Sauvegardes (vzdump)")
         return {"ok": True, **out}
     return backups_call(request, "sauvegardes vzdump suivies", plural(len(body.groups), "machine invitée", "machines invitées"), go)
 
@@ -312,7 +312,7 @@ def backups_ha_follow(body: HaFollow, request: Request):
         out = b.ha_follow(body.connector, body.label, body.max_age_days)
         if not core.CFG.get("backups_url"):
             system.set_backups_url(core, core.BACKUPS_FILE)
-        core.run_chain(["backups", "collect"], "Réglages → Sauvegardes (Home Assistant)")
+        core.run_chain(["backups", "collect"], "Sauvegardes (Home Assistant)")
         return {"ok": True, **out}
     return backups_call(request, "sauvegarde Home Assistant suivie", body.connector, go)
 
@@ -333,7 +333,7 @@ class BackupSetChange(BaseModel):
 def backups_set_update(set_id: str, body: BackupSetChange, request: Request):
     def go(b):
         b.update_set(set_id, body.label, body.max_age_days, body.expect_offsite, body.archived, body.schedule, body.path, body.retention, body.note, body.mode)
-        core.run_chain(["backups", "collect"], "Réglages → Sauvegardes")
+        core.run_chain(["backups", "collect"], "Sauvegardes")
         return {"ok": True}
     return backups_call(request, "sauvegarde modifiée", set_id, go)
 
@@ -352,7 +352,7 @@ class BackupLocationChange(BaseModel):
 def backups_location_update(set_id: str, index: int, body: BackupLocationChange, request: Request):
     def go(b):
         b.update_location(set_id, index, body.ip, body.path, body.pattern, body.depth, body.via, body.encrypted, body.every_days)
-        core.run_chain(["backups", "collect"], "Réglages → Sauvegardes")
+        core.run_chain(["backups", "collect"], "Sauvegardes")
         return {"ok": True}
     return backups_call(request, "emplacement de sauvegarde modifié", set_id, go)
 
@@ -372,7 +372,7 @@ def backups_copies_find(request: Request):
 def backups_copy_add(set_id: str, body: BackupCopy, request: Request):
     def go(b):
         out = b.add_copy(set_id, body.ip, body.path, body.network)
-        core.run_chain(["backups", "collect"], "Réglages → Sauvegardes")
+        core.run_chain(["backups", "collect"], "Sauvegardes")
         return {"ok": True, **out}
     return backups_call(request, "copie de sauvegarde déclarée", f"{set_id} -> {body.ip}:{body.path}", go)
 
@@ -381,7 +381,7 @@ def backups_copy_add(set_id: str, body: BackupCopy, request: Request):
 def backups_copy_remove(set_id: str, index: int, request: Request):
     def go(b):
         b.remove_copy(set_id, index)
-        core.run_chain(["backups", "collect"], "Réglages → Sauvegardes")
+        core.run_chain(["backups", "collect"], "Sauvegardes")
         return {"ok": True}
     return backups_call(request, "copie de sauvegarde retirée", f"{set_id} #{index}", go)
 
@@ -390,7 +390,7 @@ def backups_copy_remove(set_id: str, index: int, request: Request):
 def backups_unfollow(set_id: str, request: Request):
     def go(b):
         b.unfollow(set_id)
-        core.run_chain(["backups", "collect"], "Réglages → Sauvegardes")
+        core.run_chain(["backups", "collect"], "Sauvegardes")
         return {"ok": True}
     return backups_call(request, "sauvegarde retirée", set_id, go)
 
@@ -409,7 +409,7 @@ def system_run(name: str, request: Request):
         return deny(400, "tâche inconnue")
     if not core.enabled(name):
         return deny(409, "tâche non configurée (rien à faire pour l'instant)")
-    if not core.run_task(name, f"Réglages → Tâches et horaires, {request.state.user['username']}"):
+    if not core.run_task(name, f"Collecte › Tâches et horaires, {request.state.user['username']}"):
         return deny(409, "déjà en cours")
     store().audit("tâche lancée", request.state.user["username"], ip_of(request), name)
     return {"ok": True}

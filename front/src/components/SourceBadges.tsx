@@ -1,5 +1,5 @@
 // Qui lit une machine : un badge court par source (SSH, agent, connecteurs), vert si tout va bien, d'une autre couleur sinon ; le détail est dans
-// l'infobulle. Utilisé par la page Machines (colonne « Sources ») et la carte de Réglages → Machines. L'accès SSH détaillé (compte, port, clé)
+// l'infobulle. Utilisé par la page Machines (colonne « Sources ») et la carte de Machines. L'accès SSH détaillé (compte, port, clé)
 // reste dans le détail déplié.
 import { Bot } from "lucide-react";
 import { Badge, type Tone } from "./ui";

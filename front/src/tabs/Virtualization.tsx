@@ -119,7 +119,7 @@ function GuestRow({ g, m, set, backups, docker, dockhand, onMachine }: Readonly<
       <td className="px-3 py-2 align-top tabular-nums">{on && g.uptime ? dur(g.uptime) : <Dim>-</Dim>}</td>
       <td className="px-3 py-2 align-top">
         {!backups ? <Dim>-</Dim> : set ? <a href="#backups" title={set.label}><Badge tone={LEVEL_TONE[set.level] ?? "off"}>{age == null ? tx("aucune") : age < 1 ? tx("{0} h", Math.max(1, Math.round(age * 24))) : tx("{0} j", Math.round(age))}</Badge></a>
-          : <a href="#settings/backups" className="text-xs text-dim hover:text-link" title={tx("Suivre ses sauvegardes vzdump dans Réglages → Sauvegardes")}>{tx("non suivie")}</a>}
+          : <a href="#settings/backups" className="text-xs text-dim hover:text-link" title={tx("Suivre ses sauvegardes vzdump dans Sauvegardes › Ajouter des sauvegardes")}>{tx("non suivie")}</a>}
       </td>
       <td className="px-3 py-2 align-top text-xs">
         {docker ? <span className="inline-flex items-center gap-1"><Container size={12} aria-hidden />{docker}</span> : null}
