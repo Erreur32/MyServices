@@ -1,4 +1,4 @@
-"""Sending e-mails (forgotten password, test): SMTP settings of config.json (Settings → System → E-mail).
+"""Sending e-mails (forgotten password, test): SMTP settings of config.json (Application › E-mail).
 
   smtp_host, smtp_port (587), smtp_security (starttls | ssl | none), smtp_user, smtp_password (encrypted at rest),
   smtp_from (sender), page_url (address of the page, put in the links: never taken from the request, a forged Host header
