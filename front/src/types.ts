@@ -647,6 +647,7 @@ export interface User {
   created: number;
   last_login: number | null;
   disabled: number;
+  otp?: number;   // two-factor sign-in on (1)
 }
 
 /** Réglages → Alertes (api/v1/alerts) ; secrets jamais renvoyés (« set » dit s'ils sont renseignés). */
