@@ -1,24 +1,27 @@
-# Release notes: MyServices 0.43.0
+# Release notes: MyServices 0.44.0
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.43.0** (5 December 2026) gives small fields their intended size again, and brings the Linux agent v13: a quicker answer when Nginx Proxy Manager is down, and an install number so that a later version can tell you when the install command needs to be run again.
+**0.44.0** (5 December 2026) recognizes more of your services, gives the others a readable name, and points every help text to today's menu.
 
 ## For everyone
 
-**Fields at their intended size**
-- About thirty small fields took the whole width of their card: ports, days, hours, schedules (Tasks and schedules), backup ages, SSH settings, session length, import and export. They now have the width they were meant to have.
+**More services recognized**
+- Twelve more applications: Actual Budget, ComfyUI, Kokoro TTS, YoutubeDL-Material, Networking Toolbox, NextExplorer, MyServices, BanviewR, TopviewR, Tailscale, Exim and Go Hass Agent. AdGuard Home and Anubis are also recognized when they run outside Docker.
+- A container whose image is only an id (built on the machine, or pulled by digest) is now recognized by the title its image declares (« llama.cpp ») or by its own name when it is exactly an application's (« umami »).
 
-**Linux agent v13**
-- **Nginx Proxy Manager down or refused**: the agent stops at the first list that fails instead of waiting up to 30 seconds for each of the others, and the NPM page shows that error (no longer « install with MSV_NPM to do »).
-- **Install number**: a new install writes it, and the agent sends it back. When a later version's install sets more than auto update can (a script beside the agent, sudo rules, the docker group, a timer), **Machines › Agents** will show « Command to run again » on the agents installed before. Agents already in place send no number and are never flagged.
-- With automatic update on, each agent moves to v13 at its next report; nothing to reinstall.
+**Readable names for the others**
+- A container without a known application shows the title its image declares when it says something, else its name without Docker Compose's replica number: « pl_mail » instead of « pl_mail-php-1 ».
+- Containers whose names differ only by case (« TopviewR », « TopViewr ») are one card.
+
+**Help that points to the right place**
+- About thirty help texts and messages still said « Settings → Connectors », « Settings → Updates »… They now name today's menu: « Collection › Connectors », « Application › Updates », « Machines », « Notifications »…
+- The connector field « Read every (min) » and its help are translated.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.43.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
-- **Agents**: Linux v13, Windows v11 (unchanged).
-- **Install number**: `INSTALL_REV` (1 for now) in `install.sh`, written as `"install"` in `/opt/myservices-agent/config.json`, sent in the agent's `options`; `GET /api/v1/agents` gains `redo` (true when the install is older than the current one).
-- **Field widths**: the `input` style's `w-full` was generated after every other width and won over them; the widths asked are now forced (`!w-…`).
-- **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing else to do. See [MIGRATION.md](MIGRATION.md).
+- **Image**: `ghcr.io/erreur32/myservices:0.44.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Agents**: unchanged (Linux v13, Windows v11).
+- **Recognition** (`known_apps.py`): two new clues after the image, both « probable »: `org.opencontainers.image.title` (a base image's title such as « openSUSE Tumbleweed Base Container » is ignored) and the container name equal to an application's key or label.
+- **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing else to do; an application set by hand on a service stays. See [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).

@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.44.0 (2026-12-05)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **More applications recognized**: Actual Budget, ComfyUI, Kokoro TTS, YoutubeDL-Material, Networking Toolbox, NextExplorer, MyServices, BanviewR, TopviewR, Tailscale, Exim and Go Hass Agent; AdGuard Home and Anubis also when they run outside Docker.
 - **Two new clues** for a container whose image is only an id (built locally, pulled by digest): the title its image declares (`org.opencontainers.image.title`, « llama.cpp ») and its own name when it is exactly an application's (« umami »). A base image's title (« openSUSE Tumbleweed Base Container ») is ignored. Both give a « probable » match, after the image.
