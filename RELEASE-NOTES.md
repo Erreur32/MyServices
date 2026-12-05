@@ -1,26 +1,19 @@
-# Release notes: MyServices 0.45.2
+# Release notes: MyServices 0.45.3
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.45.2** (5 December 2026) reads Glances 5 again, tells you what GitHub answers, and lets the container stop cleanly.
+**0.45.3** (5 December 2026) lets a backup copy sit on a mounted storage such as a Freebox or a NAS.
 
 ## For everyone
 
-**Glances 5 read again**
-- Glances 5.0, released today, moved its API to `/api/5` and dropped the `/status` route: the connector showed « HTTP 404 ». It now reads Glances 5, and still reads Glances 4 and 3 as before. Nothing to set: the connector finds the version by itself.
-
-**What GitHub answers, on the page**
-- Services › Installed by hand now has a line above the list: whether the GitHub token (`MYSERVICES_GITHUB_TOKEN`) is read, and how many requests are left this hour. It turns orange when GitHub refuses the token, when the quota is reached, or when GitHub is out of reach. No command is needed any more to check a token; the MCP gives the same state.
-
-**A clean stop**
-- `docker stop` ended in `Exited (1)`, with « tini: Unexpected error when forwarding signal » in the log: the app was cut instead of closing, and another MyServices watching this machine took it for a crash. The container now stops with code 0. Nothing to change in the compose.
+**A copy on a mounted storage**
+- A storage with no SSH of its own, read through its mount point on the MyServices host (a Freebox, a NAS mounted in CIFS or NFS), is now offered as the machine of a copy: Backups › a set › « Edit this copy ». Until now only a machine reached over SSH could be chosen, so the same Freebox could show under the name of each machine it is mounted on, and be counted as several destinations.
+- The copy's folder must be under the storage's mount point; the source of a set always stays on a machine. The MCP (`backups_config`, `update_location`) can do the same.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.45.2` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Image**: `ghcr.io/erreur32/myservices:0.45.3` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
 - **Agents**: unchanged (Linux v14, Windows v11).
-- **Entrypoint**: switches to 10001 first, then `exec tini -s --` the app (tini kept as PID 1, subreaper too); it no longer needs `CAP_KILL`.
-- **GitHub state**: `github-status.json` in the state folder, written at each pass that asks GitHub; in `GET /api/v1/tools` and the MCP `list_installed_tools` as `github`.
-- **Code quality**: 56 old SonarCloud remarks fixed, among them 22 regular expressions rewritten without super-linear backtracking.
+- **Backups settings**: `GET /api/backups/settings` (and the MCP `list`) also gives `storages` (ip, name, mount); `update_location` accepts a storage's address for a copy whose folder is under its `mount`.
 - **Updating**: `docker compose pull`, then `docker compose up -d`. See [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).
