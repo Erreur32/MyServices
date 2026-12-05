@@ -1,5 +1,5 @@
 // Installation d'un agent sur une machine : choix du type (Windows / Linux), adresse de MyServices vue de la machine, création du jeton
-// (montré une seule fois), commande à coller, puis confirmation au premier relevé. Partagé par Réglages → Agents et par la fenêtre de
+// (montré une seule fois), commande à coller, puis confirmation au premier relevé. Partagé par Machines › Agents et par la fenêtre de
 // l'assistant, pour que les deux disent et fassent exactement la même chose.
 import { ChevronDown, ChevronRight, Download, Monitor, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
