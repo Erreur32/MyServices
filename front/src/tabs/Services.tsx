@@ -24,7 +24,7 @@ import { pointConnectors } from "../lib/connectorPrefill";
 import type { Note } from "../lib/forms";
 import { IconGlyph } from "../components/IconPicker";
 import { chosenIcon } from "../lib/machineIcons";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { PublicIgnore } from "../components/PublicIgnore";
 import { FoldPanel } from "../components/FoldPanel";
 import { NewServices } from "../components/NewServices";
@@ -33,7 +33,9 @@ import { StatTile } from "../components/StatTile";
 import { input, primary, quiet } from "../lib/forms";
 import { LeaveAsk, PageExit } from "../components/BackButton";
 import { ServicesInstalled } from "./ServicesInstalled";
-import { serviceUpdate, type ServiceUpdate } from "../lib/installedTools";
+import { serviceUpdate, toolRows, useToolPrefs, type ServiceUpdate, type ToolRow } from "../lib/installedTools";
+import { groupHubs, hubAgents, hubCounts, type HubAgent } from "../lib/hubAgents";
+import { HubAgents } from "../components/HubAgents";
 import { figures, mergePorts, toWatch } from "../lib/servicesState";
 import { groupPorts, groupServices, groupsTitle, hostDomains, sections, toCheck, type GroupTone, type ServiceGroup } from "../lib/serviceGroups";
 import { HeadTags } from "../components/HeadTags";
@@ -283,7 +285,7 @@ const reasonsOf = (g: ServiceGroup) => g.hosts.filter((r) => status(r)[0] !== "o
 const groupPage = (g: ServiceGroup) => `#services/all/${encodeURIComponent(g.hosts.length ? keyOfRow(leadOf(g) ?? g.hosts[0]) : g.key)}`;
 
 /** A service's own page (#services/all/<place>), alone in a frame: where it runs, the full sheet of the place picked, then its settings */
-function ServicePage({ g, hosts, focusKey, hiddenMap, watchKeys, admin }: Readonly<{ g: ServiceGroup; hosts: Host[]; focusKey: string; hiddenMap: HiddenMap; watchKeys: Set<string>; admin: boolean }>) {
+function ServicePage({ g, hosts, agents, focusKey, hiddenMap, watchKeys, admin }: Readonly<{ g: ServiceGroup; hosts: Host[]; agents: HubAgent[]; focusKey: string; hiddenMap: HiddenMap; watchKeys: Set<string>; admin: boolean }>) {
   const [note, setNote] = useState<Note>(null), [dirty, setDirty] = useState(false), [pending, setPending] = useState<(() => void) | null>(null), [saved, setSaved] = useState(0);
   const [editing, setEditing] = useState(false);
   const sheetKey = firstSheet(g, focusKey), sheet = g.hosts.find((r) => keyOfRow(r) === sheetKey);
@@ -319,6 +321,7 @@ function ServicePage({ g, hosts, focusKey, hiddenMap, watchKeys, admin }: Readon
           <PlacesTable g={g} hiddenMap={hiddenMap} watchKeys={watchKeys} admin={admin} sheetKey={sheetKey} onPick={pick} onNote={setNote} />
           <NoteLine note={note} />
         </PageSection>
+        {agents.length > 0 && <PageSection title={tx("Agents ({0})", agents.length)}><HubAgents agents={agents} /></PageSection>}
         {sheet && <PageSection title={tx("Fiche")}>
           {admin && sheet.manual && sheet.ip && sheet.port && <ManualActions r={sheet} onEdit={() => guard(() => { location.hash = servicePage("manual", sheet); })} />}
           <ServiceDetail r={sheet} admin={admin} ports={portsOf(sheet, hosts)} related={relatedOf(sheet, hosts)} onOpen={(h) => guard(() => openService(h))} />
@@ -349,7 +352,7 @@ function PageSection({ title, children }: Readonly<{ title: string; children: Re
 }
 
 /** One service: the top opens its own page, the link under its name opens the service itself */
-function ServiceCard({ g, upd }: Readonly<{ g: ServiceGroup; upd: ServiceUpdate | null }>) {
+function ServiceCard({ g, upd, agents }: Readonly<{ g: ServiceGroup; upd: ServiceUpdate | null; agents: { agents: number; updates: number } }>) {
   const lead = leadOf(g);
   const url = lead ? openUrl(lead) : g.cards[0]?.url;
   const text = g.domains[0] ?? addressOf(g, lead);
@@ -373,6 +376,7 @@ function ServiceCard({ g, upd }: Readonly<{ g: ServiceGroup; upd: ServiceUpdate 
       <div className={`flex min-w-0 flex-wrap items-center gap-x-2 px-3 pl-[3.875rem] pt-0.5 text-xs ${ports.length > 1 ? "" : "pb-2.5"}`}>
         {url ? <a href={url} target="_blank" rel="noopener" className="inline-flex min-w-0 items-center gap-1 font-semibold text-link hover:underline">{label}<ExternalLink size={12} className="shrink-0" aria-hidden /></a> : <span className="inline-flex min-w-0 items-center gap-1 text-muted">{label}</span>}
         {upd && <Badge tone="warn" outline title={tx("Version {0}, dernière stable {1}", upd.version, upd.latest)}>{tx("MAJ disponible")}</Badge>}
+        {agents.agents > 0 && <Badge tone={agents.updates ? "warn" : "off"} outline title={agents.updates ? plural(agents.updates, "agent à mettre à jour", "agents à mettre à jour") : undefined}>{plural(agents.agents, "agent")}</Badge>}
         {more && <span className="ml-auto shrink-0 text-muted">{more}</span>}
       </div>
       {ports.length > 1 && <p className="truncate px-3 pb-2.5 pl-[3.875rem] font-mono text-xs text-muted" title={tx("Ports : {0}", ports.join(", "))}>{ports.map((p) => `:${p}`).join(" ")}</p>}
@@ -428,6 +432,8 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   const hiddenMap = useServicesHidden();
   const machines = useMemo(() => new Map(snap.data.machine_list.map((m) => [m.ip, m.name])), [snap.data.machine_list]);
   const groups = useMemo(() => groupServices(snap.data.hosts, snap.data.services_status ?? [], (r) => isHidden(r, hiddenMap)), [snap.data.hosts, snap.data.services_status, hiddenMap]);
+  const prefs = useToolPrefs();
+  const tools: ToolRow[] = useMemo(() => toolRows(snap.health, prefs), [snap.health, prefs]);
   const facets = useMemo((): Facet<ServiceGroup>[] => [
     { key: "todo", label: tx("Alertes"), get: (g) => (toCheck(g) ? "on" : ""), name: () => tx("à vérifier"), mark: todoMark },
     { key: "expo", label: tx("Accès"), get: (g) => [...new Set(g.hosts.flatMap((r) => exposure(r) ?? []))], name: (v) => EXPO[v]?.[1].replace(/^\S+\s/, "") ?? v, order: ["public", "ouvert", "prive"] },
@@ -461,7 +467,8 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   const sort = useSort(f.shown, keyOf, "status");
   const shownReal = sort.sorted.filter((g) => !g.tech), shownTech = sort.sorted.filter((g) => g.tech);
   const [focusKey, focused] = pointedService(route, groups);
-  const card = (g: ServiceGroup) => <ServiceCard key={g.key} g={g} upd={serviceUpdate(g.cards, snap.health)} />;
+  const agentsOf = (g: ServiceGroup) => hubAgents(groupHubs(g, tools), tools, snap.data.hosts);
+  const card = (g: ServiceGroup) => <ServiceCard key={g.key} g={g} upd={serviceUpdate(g.cards, snap.health)} agents={hubCounts(agentsOf(g))} />;
   const viewButton = (on: boolean, label: string, Icon: typeof Layers, pick: boolean) => (
     <ChipButton on={on} mark={<Icon size={14} aria-hidden />} label={label} onClick={() => setByMachine(pick)} />
   );
@@ -475,7 +482,7 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   if (moved) return null;
   const page = view === "manual" ? snap.data.hosts.find((r) => keyOfRow(r) === decodeURIComponent(pageKey)) : undefined;
   if (view === "new" || page) return <ServicePageSettings r={page} snap={snap} />;
-  if (view === "all" && focused) return <ServicePage key={focused.key} g={focused} hosts={snap.data.hosts} focusKey={focusKey} hiddenMap={hiddenMap} watchKeys={watchKeys} admin={admin} />;
+  if (view === "all" && focused) return <ServicePage key={focused.key} g={focused} hosts={snap.data.hosts} agents={agentsOf(focused)} focusKey={focusKey} hiddenMap={hiddenMap} watchKeys={watchKeys} admin={admin} />;
   if (view !== "watch" && view !== "all" && view !== "fresh") return <Empty>{tx("Ce service n'existe plus.")} <a href="#services/all" className="text-link hover:underline">{tx("Tous les services")}</a></Empty>;
   return (
     <div className="flex flex-col gap-4 py-4">
