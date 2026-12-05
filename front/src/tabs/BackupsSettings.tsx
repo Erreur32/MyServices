@@ -375,10 +375,10 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
                       {f.default && !f.followed && f.readable && <Badge tone="info" title={tx("Dossier de sauvegarde par défaut")}>{tx("chemin par défaut")}</Badge>}
                       {f.followed ? <Badge tone="ok">{tx("déjà suivi")}</Badge> : !f.readable ? <Badge tone="warn">{tx("illisible par le compte SSH")}</Badge> : c?.on && (
                         <div className="flex flex-wrap items-center gap-2">
-                          <input className={`${input} w-56 py-1 text-xs`} value={c.label} maxLength={80} aria-label={tx("Nom")}
+                          <input className={`${input} !w-56 py-1 text-xs`} value={c.label} maxLength={80} aria-label={tx("Nom")}
                             onChange={(e) => setPick({ ...pick, [k]: { ...c, label: e.target.value } })} />
                           <label className="flex items-center gap-1 text-xs text-dim">{tx("alerte après")}
-                            <input className={`${input} w-16 py-1 text-xs`} type="number" min={0.1} max={365} step="any" value={c.age} aria-label={tx("Âge maximum en jours")}
+                            <input className={`${input} !w-16 py-1 text-xs`} type="number" min={0.1} max={365} step="any" value={c.age} aria-label={tx("Âge maximum en jours")}
                               onChange={(e) => setPick({ ...pick, [k]: { ...c, age: e.target.value } })} />{tx("j")}
                           </label>
                         </div>
@@ -404,7 +404,7 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
       <InfoNote>{tx("Un dossier que la recherche n'a pas vu : la machine (lue par SSH), son chemin absolu, un nom et l'âge maximum du dernier fichier. Lecture seule : rien n'est modifié sur la machine.")}</InfoNote>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-xs text-muted">{tx("Machine")}
-          <select className={`${input} w-44 py-1.5`} value={manual.ip} onChange={(e) => setManual({ ...manual, ip: e.target.value })}>
+          <select className={`${input} !w-44 py-1.5`} value={manual.ip} onChange={(e) => setManual({ ...manual, ip: e.target.value })}>
             <option value="">{tx("choisir…")}</option>
             {(cur.ssh_machines ?? []).map((m) => <option key={m.ip} value={m.ip}>{m.name}</option>)}
           </select>
@@ -416,7 +416,7 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
           <input className={`${input} py-1.5`} value={manual.label} maxLength={80} onChange={(e) => setManual({ ...manual, label: e.target.value })} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted">{tx("Âge max (j)")}
-          <input className={`${input} w-20 py-1.5`} type="number" min={0.1} max={365} step="any" value={manual.age} onChange={(e) => setManual({ ...manual, age: e.target.value })} />
+          <input className={`${input} !w-20 py-1.5`} type="number" min={0.1} max={365} step="any" value={manual.age} onChange={(e) => setManual({ ...manual, age: e.target.value })} />
         </label>
         <button type="button" className={primary} disabled={!manualOk || busy} onClick={() => void followManual()}>{busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <PenLine size={14} aria-hidden />}{tx("Déclarer le dossier")}</button>
       </div>
