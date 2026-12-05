@@ -101,6 +101,7 @@ class Client:
             raise MqttError(f"broker injoignable ({self.host}:{self.port}) : {e}") from e
         if self.tls:   # the system's trusted certificates, the host name checked: never turned off
             ctx = ssl.create_default_context()
+            ctx.minimum_version = ssl.TLSVersion.TLSv1_2   # TLS 1.0 and 1.1 refused
             try:
                 raw = ctx.wrap_socket(raw, server_hostname=self.host)
             except (ssl.SSLError, OSError) as e:
