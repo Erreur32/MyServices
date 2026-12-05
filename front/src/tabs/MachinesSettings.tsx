@@ -1,4 +1,4 @@
-// Réglages → Machines : équivalent graphique de « setup.py --add ». Détecter (IP, nom ou alias SSH : ping,
+// Machines : équivalent graphique de « setup.py --add ». Détecter (IP, nom ou alias SSH : ping,
 // ports, SSH Linux / Windows, Docker, AdGuard, VM, services web, connecteurs reconnus), relire la proposition,
 // enregistrer ; modifier, vérifier (mêmes contrôles que setup.py --check) ou retirer une machine déclarée.
 // Les réglages de chaque machine sont dans sa page (#machines/<ip>) ; ici, trois sous-pages du menu Machines : ajouter et détecter,
@@ -316,7 +316,7 @@ function AgentReading({ agent, hw }: Readonly<{ agent: AgentInfo; hw: ReturnType
     <>
     <p className="text-muted">{tx("Lu par l'agent MyServices, en lecture seule : système, disques, services, processeur, mémoire, mises à jour Windows, journal Système, ports en écoute. Pas de Docker.")}{" "}
       {agent.last_seen ? tx("Dernier relevé {0}.", dateTime(agent.last_seen * 1000)) : tx("Aucun relevé reçu pour l'instant.")}{" "}
-      <a className="text-link hover:underline" href="#settings/connectors">{tx("Réglages → Connecteurs")}</a></p>
+      <a className="text-link hover:underline" href="#settings/connectors">{tx("Collecte › Connecteurs")}</a></p>
       {hw.length > 0 && <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
         {hw.map(([k, v]) => <Fragment key={k}><dt className="text-dim">{k}</dt><dd className="break-words text-txt">{v}</dd></Fragment>)}
       </dl>}
@@ -375,7 +375,7 @@ function UnfinishedNotice({ unfinished }: Readonly<{ unfinished: Unfinished }>) 
   return (
     <InfoNote tone="warn">
       <b className="text-warn">{tx("Non terminé")}</b>{passed} {" : "}
-      {tx("le jeton de Home Assistant manque : ")}<a className="text-link hover:underline" href="#settings/connectors">{tx("Réglages → Connecteurs")}</a>
+      {tx("le jeton de Home Assistant manque : ")}<a className="text-link hover:underline" href="#settings/connectors">{tx("Collecte › Connecteurs")}</a>
     </InfoNote>
   );
 }
@@ -871,7 +871,7 @@ function AgentBody({ ip, v, windowsGuess, agent, agentMode, isNew, onAgent, conn
 }
 
 function ConnectorsBody({ linked }: Readonly<{ linked: Linked }>) {
-  if (linked.length === 0) return <p className="text-sm text-dim">{tx("Aucun connecteur ne voit cette machine pour l'instant.")} <a className="text-link hover:underline" href="#settings/connectors">{tx("Réglages → Connecteurs")}</a></p>;
+  if (linked.length === 0) return <p className="text-sm text-dim">{tx("Aucun connecteur ne voit cette machine pour l'instant.")} <a className="text-link hover:underline" href="#settings/connectors">{tx("Collecte › Connecteurs")}</a></p>;
   return (
     <div className="flex flex-col gap-1.5 rounded-lg border border-line/60 bg-bg2/70 p-3 text-sm">
         <b>{tx("Connecteurs")}</b>
