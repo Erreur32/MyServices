@@ -3823,6 +3823,8 @@ export const EN: Record<string, string> = {
   "Chercher un connecteur": "Search a connector",
   "Chercher un logiciel (nom, chemin, dépôt, machine…)": "Search a program (name, path, repository, machine…)",
   "Broker": "Broker",
+  "export allumé": "export on",
+  "export coupé": "export off",
   "Messages": "Messages",
   "Agents MyServices à mettre à jour, et une entité « mise à jour » par agent": "MyServices agents to update, and one « update » entity per agent",
   "Ce qui est publié": "What is published",
