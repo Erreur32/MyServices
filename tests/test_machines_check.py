@@ -206,7 +206,7 @@ class SshAlias(unittest.TestCase):
         self.aliases = {}
         for p in (mock.patch.object(machines_admin.setup, "SSH_CONF", str(self.conf)),
                   mock.patch.object(machines_admin.setup, "DOCKER", True),
-                  mock.patch.object(machines_admin.setup, "ssh_aliases", lambda: self.aliases)):
+                  mock.patch.object(machines_admin.setup, "ssh_aliases", return_value=self.aliases)):
             p.start()
             self.addCleanup(p.stop)
 
