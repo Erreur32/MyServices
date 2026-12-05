@@ -262,7 +262,7 @@ function TaskRow({ t, now, reload, edit }: Readonly<{ t: SystemTask; now: number
           {!edit && <p className="text-sm">{parsed ? period(parsed) : t.at}{t.at !== t.default && <Dim> · {tx("modifié")}</Dim>}</p>}
           {edit && <>
           <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (parsed) save(at.trim(), tx("horaire enregistré")); }}>
-            <input className={`${input} h-9 w-36 font-mono ${parsed ? "" : "border-bad"}`} value={at} disabled={t.fixed} onChange={(e) => setAt(e.target.value)} aria-label={tx("Horaire de {0}", t.label)}
+            <input className={`${input} h-9 !w-36 font-mono ${parsed ? "" : "border-bad"}`} value={at} disabled={t.fixed} onChange={(e) => setAt(e.target.value)} aria-label={tx("Horaire de {0}", t.label)}
               aria-invalid={!parsed} title={t.fixed ? tx("fixé par la variable d'environnement du conteneur") : tx("défaut : {0}", t.default)} />
             {!t.fixed && changed && <button type="submit" className={`${primary} h-9`} disabled={!parsed}>{tx("Enregistrer")}</button>}
             {!t.fixed && !changed && t.at !== t.default && (
@@ -315,7 +315,7 @@ function LiveChecksRow() {
         {LIVE_FIELDS.map((f) => (
           <label key={f.key} className="flex flex-col gap-1 text-xs font-semibold text-muted">{f.label}
             <span className="flex items-center gap-1.5">
-              <input className={`${input} h-9 w-24 font-mono ${okValue(f.key) ? "" : "border-bad"}`} type="number" step={1} value={valueOf(f.key)}
+              <input className={`${input} h-9 !w-24 font-mono ${okValue(f.key) ? "" : "border-bad"}`} type="number" step={1} value={valueOf(f.key)}
                 onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} title={tx("défaut : {0}", cfg.defaults[f.key])} />
               <span className="font-normal text-dim">{f.unit}</span>
               {cfg.values[f.key] !== cfg.defaults[f.key] && !draft[f.key] && (
@@ -362,7 +362,7 @@ function NetscanRow({ n, now, reload, edit }: Readonly<{ n: NonNullable<SystemSt
           {edit && <>
           <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (valid) save(h); }}>
             <span className="flex items-center gap-1.5">
-              <input className={`${input} h-9 w-20 font-mono ${valid || hours === "" ? "" : "border-bad"}`} type="number" min={0} max={cfg?.max_h} step={1} value={hours}
+              <input className={`${input} h-9 !w-20 font-mono ${valid || hours === "" ? "" : "border-bad"}`} type="number" min={0} max={cfg?.max_h} step={1} value={hours}
                 disabled={!cfg || cfg.fixed} onChange={(e) => setHours(e.target.value)} aria-label={tx("Fréquence (heures, 0 = coupée)")}
                 title={cfg?.fixed ? tx("fixée par la variable d'environnement du conteneur") : tx("défaut : {0}", cfg?.default_h ?? "?")} />
               <span className="text-xs text-dim">h</span>

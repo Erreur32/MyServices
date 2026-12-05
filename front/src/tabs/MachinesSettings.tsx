@@ -1114,7 +1114,7 @@ function TempSetting({ ctx }: Readonly<{ ctx: FlagCtx }>) {
       <h4 className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-dim"><Thermometer size={13} className="text-link" aria-hidden />{tx("Seuil de température")}</h4>
       <InfoNote className="mb-3">{tx("Au-dessus de ce seuil, le processeur met la machine « à surveiller » (critique 10 °C plus haut), mais seulement s'il y reste plus de dix minutes : un pic pendant une compilation ou une sauvegarde ne compte pas. Vide : {0} °C.", TEMP_DEFAULT)}</InfoNote>
       <label className="inline-flex items-center gap-2 text-sm text-muted">{tx("Avertir à partir de")}
-        <input className={`${input} w-24`} type="number" min={TEMP_MIN} max={TEMP_MAX} step={1} {...field} />
+        <input className={`${input} !w-24`} type="number" min={TEMP_MIN} max={TEMP_MAX} step={1} {...field} />
         <span>°C</span>
       </label>
       <SavedMark k="temp_warn_c" s={ctx.ss} />
@@ -1132,7 +1132,7 @@ function LimitInput({ ctx, k, label, base }: Readonly<{ ctx: FlagCtx; k: LimitKe
   const field = useLimit(ctx, k, base, 1, 100);
   return (
     <label className="inline-flex items-center gap-2 text-sm text-muted">{label}
-      <input className={`${input} w-20`} type="number" min={1} max={100} step={1} {...field} />
+      <input className={`${input} !w-20`} type="number" min={1} max={100} step={1} {...field} />
       %<SavedMark k={k} s={ctx.ss} />
     </label>
   );

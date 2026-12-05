@@ -82,7 +82,7 @@ export function SshGuide({ ip, user: knownUser, guess, port, onReady, onCancel }
             <li>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                 <span className="whitespace-nowrap">{tx("Compte utilisé pour se connecter")}</span>
-                <input className={`${input} w-40`} aria-label={tx("Compte")} value={user} onChange={(e) => { setUser(e.target.value.trim()); setApplied(""); }} placeholder="root" maxLength={32} autoComplete="off" />
+                <input className={`${input} !w-40`} aria-label={tx("Compte")} value={user} onChange={(e) => { setUser(e.target.value.trim()); setApplied(""); }} placeholder="root" maxLength={32} autoComplete="off" />
                 <span className="text-xs text-dim">{tx("root par défaut ; un compte dédié du groupe docker est plus sûr")}</span>
               </div>
             </li>

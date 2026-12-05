@@ -162,7 +162,7 @@ function Form({ st, item, onDone, onCancel }: Readonly<{ st: NotificationsState;
               <legend className="mb-1.5 text-sm text-muted">{tx("Heures d'envoi")}</legend>
               <div className="flex flex-wrap items-center gap-2">
                 {at.map((t, i) => (
-                  <span key={i} className="inline-flex items-center gap-1"><input type="time" className={`${input} w-28 py-1`} value={t} onChange={(e) => setAt(at.map((x, j) => (j === i ? e.target.value : x)))} aria-label={tx("Heure {0}", i + 1)} />
+                  <span key={i} className="inline-flex items-center gap-1"><input type="time" className={`${input} !w-28 py-1`} value={t} onChange={(e) => setAt(at.map((x, j) => (j === i ? e.target.value : x)))} aria-label={tx("Heure {0}", i + 1)} />
                     {at.length > 1 && <button type="button" className="text-dim hover:text-bad" onClick={() => setAt(at.filter((_, j) => j !== i))} aria-label={tx("Retirer cette heure")}>×</button>}</span>
                 ))}
                 {at.length < 6 && <button type="button" className={quiet} onClick={() => setAt([...at, "18:00"])}><Plus size={13} aria-hidden />{tx("heure")}</button>}

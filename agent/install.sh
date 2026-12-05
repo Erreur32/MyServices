@@ -25,6 +25,7 @@
 set -euo pipefail
 
 DIR=/opt/myservices-agent
+INSTALL_REV=__INSTALL_REV__   # this install's number, sent back by the agent: the page asks for the command again when a newer one sets more
 USER_NAME=myservices-agent
 UNIT=myservices-agent
 SUDOERS=/etc/sudoers.d/myservices-agent
@@ -207,7 +208,7 @@ NPM_JSON=""
 (( DNS )) && NPM_JSON+=$(printf ', "dns": {"python": "%s", "script": "%s"}' "$(command -v python3)" "$DNS_SCAN")
 (( PVE )) && NPM_JSON+=$(printf ', "pve": {"python": "%s", "script": "%s"}' "$(command -v bash)" "$PVE_SCAN")
 [[ -n "$BORG_RUN" ]] && NPM_JSON+=', "borgmatic": true'
-( umask 077; printf '{"url": "%s", "token": "%s", "interval": %d%s}\n' "$URL" "$TOKEN" $((MINUTES * 60)) "$NPM_JSON" > "$DIR/config.json" )
+( umask 077; printf '{"url": "%s", "token": "%s", "interval": %d, "install": %d%s}\n' "$URL" "$TOKEN" $((MINUTES * 60)) "$INSTALL_REV" "$NPM_JSON" > "$DIR/config.json" )
 chown "$USER_NAME:$USER_NAME" "$DIR/config.json"
 chmod 600 "$DIR/config.json"
 ok "Agent installed in $DIR"

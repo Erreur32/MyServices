@@ -56,7 +56,7 @@ export function BackupsHa({ state, reload }: Readonly<{ state: HaState; reload: 
               </div>
             )}
             <label className="flex items-center gap-1 text-sm text-muted">{tx("alerte après")}
-              <input className={`${input} w-16 py-1 text-sm`} type="number" min={0.1} max={365} step="any" value={age} aria-label={tx("Âge maximum en jours")}
+              <input className={`${input} !w-16 py-1 text-sm`} type="number" min={0.1} max={365} step="any" value={age} aria-label={tx("Âge maximum en jours")}
                 onChange={(e) => setAge(e.target.value)} />{tx("j")}
             </label>
             <button type="button" className={quiet} disabled={busy !== ""} onClick={() => void check()}>

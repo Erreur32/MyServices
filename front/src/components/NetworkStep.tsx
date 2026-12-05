@@ -188,7 +188,7 @@ function AddedMachine({ host, linked, onDone, onForget }: Readonly<{ host: NetHo
       {ssh && !ok && !cmd && (
         <div className="mt-2 flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1 text-xs text-dim">{tx("Compte SSH sur cette machine")}
-            <input className={`${input} w-40`} value={user} maxLength={32} onChange={(e) => setUser(e.target.value)} />
+            <input className={`${input} !w-40`} value={user} maxLength={32} onChange={(e) => setUser(e.target.value)} />
           </label>
           <button type="button" className={mwk ? quietBtn : primary} disabled={busy || !user} onClick={() => void prepare()}>
             <KeyRound size={14} aria-hidden />{mwk ? tx("Lire quand même par SSH") : tx("Lire cette machine par SSH")}

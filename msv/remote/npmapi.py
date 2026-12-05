@@ -150,13 +150,14 @@ def _from_agent(inst: dict) -> dict[str, list]:
     if not rep.get("fresh"):
         raise NPMError(f"NPM {inst['name']} : pas de relevé récent de l'agent de {inst['agent']}")
     cmds = (((rep.get("report") or {}).get("data") or {}).get("cmds")) or {}
+    got = {key: (cmds.get(f"npm {opt}") or [None, ""])[:2] for key, (_, opt) in LISTS.items()}
+    failed = next((text for rc, text in got.values() if rc not in (None, 0)), None)
+    if failed is not None:   # the agent stops at the first list that fails: the others are missing, the error is that one
+        raise NPMError(f"NPM {inst['name']} : {failed[-200:]}")
+    if any(rc is None for rc, _ in got.values()):
+        raise NPMError(f"NPM {inst['name']} : l'agent n'envoie pas NPM (installation avec MSV_NPM à faire)")
     out = {}
-    for key, (_, opt) in LISTS.items():
-        rc, text = (cmds.get(f"npm {opt}") or [None, ""])[:2]
-        if rc is None:
-            raise NPMError(f"NPM {inst['name']} : l'agent n'envoie pas NPM (installation avec MSV_NPM à faire)")
-        if rc != 0:
-            raise NPMError(f"NPM {inst['name']} : {text[-200:]}")
+    for key, (_, text) in got.items():
         try:
             out[key] = json.loads(text)
         except ValueError as e:
