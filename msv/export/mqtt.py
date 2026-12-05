@@ -104,7 +104,7 @@ class Client:
             ctx.minimum_version = ssl.TLSVersion.TLSv1_2   # TLS 1.0 and 1.1 refused
             try:
                 raw = ctx.wrap_socket(raw, server_hostname=self.host)
-            except (ssl.SSLError, OSError) as e:
+            except OSError as e:   # ssl.SSLError included
                 raw.close()
                 raise MqttError(f"TLS refusé : {e}") from e
         self.sock = raw
