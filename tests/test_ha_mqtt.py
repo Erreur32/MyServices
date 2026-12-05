@@ -183,6 +183,12 @@ class BuildTest(unittest.TestCase):
         self.assertNotIn("myservices/machine/pc/update/agent", out.states)
         self.assertEqual(json.loads(out.states["myservices/machine/jarvis/update/agent"])["installed_version"], "7")
 
+    def test_image_version_with_its_commit(self):
+        out = ha_mqtt.build({**SRC, "updates": {**SRC["updates"], "myservices": {"version": "v0.40.0-430881b2760a5a96", "latest": "v0.40.0"}}})
+        st = json.loads(out.states["myservices/global/update/myservices"])
+        self.assertEqual((st["installed_version"], st["latest_version"]), ("0.40.0", "0.40.0"))
+        self.assertEqual(ha_mqtt.release_version("0.41.0-rc1"), "0.41.0-rc1")
+
     def test_dev_build_has_no_update_entity(self):
         out = ha_mqtt.build({**SRC, "updates": {**SRC["updates"], "myservices": {"version": "dev", "latest": "v0.41.0"}}})
         self.assertNotIn("myservices/global/update/myservices", out.states)
