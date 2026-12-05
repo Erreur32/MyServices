@@ -20,6 +20,8 @@ from msv.alerts import alerts
 from msv.alerts import notify
 from msv.core.plural import plural
 
+UNKNOWN_NOTIFICATION = "notification inconnue"
+
 SENSORS: dict[str, tuple[str, str]] = {   # clé -> (libellé, repère)
     "level": ("État de la santé", "🩺"), "cpu": ("Processeur", "⚙️"), "mem": ("Mémoire", "🧠"), "disk": ("Disque le plus rempli", "💽"),
     "disks": ("Tous les disques", "💾"), "temp": ("Température", "🌡️"), "load": ("Charge", "📈"), "uptime": ("En marche depuis", "⏱️"),
@@ -224,7 +226,7 @@ class Notifications:
     def update(self, nid: int, v: dict) -> None:
         old = next((n for n in self.list() if n["id"] == nid), None)
         if old is None:
-            raise NotificationError("notification inconnue")
+            raise NotificationError(UNKNOWN_NOTIFICATION)
         r = self._check({**old, **{k: x for k, x in v.items() if x is not None}, "config": {**old["config"], **(v.get("config") or {})}})
         with self.a._db() as db:
             db.execute(f"UPDATE notifications SET {', '.join(f'{k} = ?' for k in r)} WHERE id = ?", (*r.values(), nid))
@@ -232,7 +234,7 @@ class Notifications:
     def delete(self, nid: int) -> None:
         with self.a._db() as db:
             if not db.execute("DELETE FROM notifications WHERE id = ?", (nid,)).rowcount:
-                raise NotificationError("notification inconnue")
+                raise NotificationError(UNKNOWN_NOTIFICATION)
             db.execute("DELETE FROM alert_last WHERE rule_id = ?", (-nid,))
 
     def add_examples(self, names: list[str]) -> int:
@@ -268,7 +270,7 @@ class Notifications:
         """« Envoyer maintenant » : un vrai message de cette notification (rapport avec les valeurs du moment, ou derniers événements correspondants)."""
         n = next((x for x in self.list() if x["id"] == nid), None)
         if n is None:
-            raise NotificationError("notification inconnue")
+            raise NotificationError(UNKNOWN_NOTIFICATION)
         if not self._targets(n):
             raise NotificationError("aucun canal actif sélectionné pour cette notification")
         if n["kind"] == "report":
