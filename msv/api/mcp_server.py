@@ -164,17 +164,15 @@ def t_backups(core, args, ctx):
 def local_dirs(hosts: list[dict], covered: bool, q: str = "") -> list[dict]:
     """Backup folders found on the machines' own disks (Backups › Local backup folders): by default the ones no set lists yet and that hold
     something (summary.local_unlisted counts them), biggest first; `covered` adds the ones a set lists, with those sets."""
-    out = []
-    for h in hosts:
-        for x in h.get("local") or []:
-            if not covered and (x.get("covered") or not x.get("size")):
-                continue
-            row = {"host": h.get("id"), "machine": h.get("label"), "path": x.get("path"), "size": x.get("size"), "age_days": x.get("age"),
-                   "newest_at": x.get("newest"), "newest_name": x.get("newest_name") or None, "readable": x.get("readable"),
-                   "covered_by": x.get("covered") or []}
-            if not q or q in f"{row['machine']} {row['host']} {row['path']}".casefold():
-                out.append(row)
-    return sorted(out, key=lambda r: (bool(r["covered_by"]), -(r["size"] or 0), str(r["machine"]), str(r["path"])))
+    rows = [_local_dir(h, x) for h in hosts for x in h.get("local") or [] if covered or (not x.get("covered") and x.get("size"))]
+    rows = [r for r in rows if not q or q in f"{r['machine']} {r['host']} {r['path']}".casefold()]
+    return sorted(rows, key=lambda r: (bool(r["covered_by"]), -(r["size"] or 0), str(r["machine"]), str(r["path"])))
+
+
+def _local_dir(h: dict, x: dict) -> dict:
+    """One local backup folder of a machine, as get_backups gives it."""
+    return {"host": h.get("id"), "machine": h.get("label"), "path": x.get("path"), "size": x.get("size"), "age_days": x.get("age"),
+            "newest_at": x.get("newest"), "newest_name": x.get("newest_name") or None, "readable": x.get("readable"), "covered_by": x.get("covered") or []}
 
 
 def t_events(core, args, ctx):
