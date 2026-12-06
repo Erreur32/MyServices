@@ -209,6 +209,33 @@ class Agents(unittest.TestCase):
         self.assertEqual((h["reachable"], h["os"], h["source"], h["reboot_required"]), (True, "linux", "agent", True))
         self.assertEqual(self.send(token, {**body, "data": {"kind": "linux", "cmds": {"a": "x"}}}).status_code, 400)
 
+    def test_relire_maintenant_les_logiciels(self):
+        import json as json_
+        from unittest import mock
+        d = Path(self.tmp.name)
+        (d / "health").mkdir()
+        host = {"id": "box", "name": "Box · 192.168.1.61", "reachable": True, "source": "agent", "tools": {"available": True, "items": [], "read_at": 1}}
+        (d / "health" / "stats.json").write_text(json_.dumps({"timestamp": "t", "hosts": [host]}), encoding="utf-8")
+        r = self.c.post(BASE + "/agents", json={"ip": "192.168.1.61", "name": "Box", "kind": "linux"}, headers=self.h)
+        token = r.json()["token"]
+        body = lambda v: {"version": v, "os": "Debian 13", "host": "box", "interval": 900, "data": {"kind": "linux", "cmds": {health.REBOOT_CMD: [0, ""]}}}   # noqa: E731
+        with mock.patch.dict(server.CFG, {"state_dir": str(d)}):
+            self.assertNotIn("tools_refresh", self.send(token, body(agents.LINUX_VERSION)).json())   # nothing asked
+            self.assertEqual(self.c.post(BASE + "/tools/refresh", json={"machine": "nowhere"}, headers=self.h).status_code, 404)
+            r = self.c.post(BASE + "/tools/refresh", json={"machine": "box"}, headers=self.h)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual([(x["machine"], x["via"], x["pending"]) for x in r.json()["readings"]], [("Box", "agent", True)])
+            again = self.c.post(BASE + "/tools/refresh", json={"machine": "192.168.1.61"}, headers=self.h)
+            self.assertEqual((again.status_code, again.json()["wait"] > 0), (429, True))   # 5 min between two
+            self.assertNotIn("tools_refresh", self.send(token, body("14")).json())   # too old to understand it
+            self.assertTrue(self.send(token, body(agents.LINUX_VERSION)).json().get("tools_refresh"))
+            self.assertNotIn("tools_refresh", self.send(token, body(agents.LINUX_VERSION)).json())   # told once
+            self.assertEqual(self.c.get(BASE + "/tools/refresh").json()["readings"][0]["pending"], True)
+            reader = TestClient(api.app, client=("192.168.1.50", 50000))
+            common.STORE.create_user("lecteur", PW, "viewer")
+            reader.post(BASE + "/login", json={"username": "lecteur", "password": PW})
+            self.assertEqual(reader.post(BASE + "/tools/refresh", json={}, headers={"X-CSRF-Token": reader.cookies["ms_csrf"]}).status_code, 403)
+
     def test_agent_linux_creation_scripts_et_type(self):
         r = self.c.post(BASE + "/agents", json={"ip": "192.168.1.62", "name": "Box", "kind": "linux"}, headers=self.h)
         self.assertEqual(r.status_code, 200, r.text)
