@@ -226,7 +226,8 @@ class Agents(unittest.TestCase):
             self.assertEqual(r.status_code, 200, r.text)
             self.assertEqual([(x["machine"], x["via"], x["pending"]) for x in r.json()["readings"]], [("Box", "agent", True)])
             again = self.c.post(BASE + "/tools/refresh", json={"machine": "192.168.1.61"}, headers=self.h)
-            self.assertEqual((again.status_code, again.json()["wait"] > 0), (429, True))   # 5 min between two
+            self.assertEqual(again.status_code, 429)   # 5 min between two
+            self.assertGreater(again.json()["wait"], 0)
             self.assertNotIn("tools_refresh", self.send(token, body("14")).json())   # too old to understand it
             self.assertTrue(self.send(token, body(agents.LINUX_VERSION)).json().get("tools_refresh"))
             self.assertNotIn("tools_refresh", self.send(token, body(agents.LINUX_VERSION)).json())   # told once
