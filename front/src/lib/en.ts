@@ -4199,7 +4199,6 @@ export const EN: Record<string, string> = {
   "sans release": "no release",
   "La commande de version n'a rien donné de lisible en 3 s : outil cassé, ou option de version à corriger": "The version command gave nothing readable within 3 s: broken tool, or version option to fix",
   "Listé dans /etc/myservices-agent/tools mais absent de la machine": "Listed in /etc/myservices-agent/tools but not on the machine",
-  "Non lancé : un autre compte que root peut modifier ce fichier. L'ajouter à /etc/myservices-agent/tools pour le lire quand même": "Not run: an account other than root can change this file. Add it to /etc/myservices-agent/tools to read it anyway",
   "Aucune release stable publiée sur GitHub pour ce dépôt (ou dépôt inconnu)": "No stable release published on GitHub for this repository (or unknown repository)",
   "pas de service": "no service",
   "Arrêtés": "Stopped",
@@ -4536,4 +4535,10 @@ export const EN: Record<string, string> = {
   "aucune, réseau local seulement (aucun DNS public)": "none, local network only (no public DNS)",
   "🏠 LAN": "🏠 LAN",
   "Pas joignable depuis Internet : le DNS public ne donne que des adresses privées (ou aucune), ou le site a été dit « pas exposé ».": "Not reachable from the Internet: the public DNS gives private addresses only (or none), or the site was said « not exposed ».",
+  "Non lancé : un autre compte que root peut modifier ce fichier": "Not run: an account other than root can change this file",
+  "Ce fichier est modifiable par d'autres comptes que son propriétaire : il n'est jamais lancé.": "Other accounts than its owner can write this file: it is never run.",
+  "Ce fichier appartient à l'uid {0} : l'agent (root) le lit sous ce compte, une lecture par SSH sans root ne peut pas le lancer.": "This file belongs to uid {0}: the agent (root) reads it under that account, a reading over SSH without root cannot run it.",
+  "Ce fichier appartient à l'uid {0}, pas à root (une archive extraite en root garde le propriétaire de celui qui l'a construite) : ce compte peut le remplacer.": "This file belongs to uid {0}, not root (an archive extracted as root keeps the owner of whoever built it): that account can replace it.",
+  "À lancer en root sur {0}, puis « Relire » :": "To run as root on {0}, then « Reread »:",
+  "sous le compte propriétaire du fichier, jamais en root": "under the account that owns the file, never as root",
 };
