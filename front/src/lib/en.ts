@@ -4590,4 +4590,5 @@ export const EN: Record<string, string> = {
   "Inventorié (taille, date) mais jamais en retard : pour une vieille archive à garder.": "Inventoried (size, date) but never late: for an old archive to keep.",
   "Ensuite, la fenêtre du jeu s'ouvre pour le reste : horaire attendu, rétention, copies ailleurs, note.": "Then the set's window opens for the rest: expected schedule, retention, copies elsewhere, note.",
   "Des modifications ne sont pas enregistrées. Fermer quand même ?": "Some changes are not saved. Close anyway?",
+  "Ce connecteur n'existe plus.": "This connector no longer exists.",
 };
