@@ -121,7 +121,7 @@ class Wizard(Base):
         self.assertEqual([g["followed"] for g in self.discover()["machines"][0]["groups"]], [True, True, True])
         self.assertEqual(ba.current()["vzdump"], {"followed": 3})
         # the dump folder stays free for a plain folder set
-        self.assertEqual(ba.follow([self.item(path=DUMP, label="Dumps")]), {"added": 1, "updated": 0})
+        self.assertEqual({k: v for k, v in ba.follow([self.item(path=DUMP, label="Dumps")]).items() if k != "ids"}, {"added": 1, "updated": 0})
 
     def test_refus(self):
         for bad in ({"kind": "docker"}, {"vmid": "1;rm"}, {"dir": "../etc"}, {"ip": "10.0.0.3"}):
