@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
 import type { NetatmoModule } from "../types";
-import { batteryTone, deviceRows, co2Pin, curveRows, hasDomotique, house, linePath, measures, moduleState, scaleOf, shutterState } from "./domotique";
+import { batteryTone, deviceRows, co2Pin, curveRows, hasDomotique, house, houseSource, linePath, measures, moduleState, scaleOf, shutterState } from "./domotique";
 
 const mod = (o: Partial<NetatmoModule>): NetatmoModule => ({ name: "x", reachable: true, battery: null, low: false, values: {}, ...o });
 const snap = (modules: NetatmoModule[], problems: string[] = []) => ({ data: { services_status: [{ connector: "netatmo", modules, problems }] } }) as unknown as Snapshot;
@@ -11,6 +11,15 @@ describe("house page", () => {
   it("appears only with devices read", () => {
     expect(hasDomotique(snap([]))).toBe(false);
     expect(hasDomotique(snap([mod({ type: "NAMain" })]))).toBe(true);
+  });
+
+  it("names its real source, and has no card nor room tile with Tapo alone", () => {
+    expect(houseSource(snap([mod({ type: "NAMain" })]))?.name).toBe("Netatmo");
+    const ha = { data: { services_status: [{ connector: "home-assistant", home: { modules: [mod({ type: "NBR" })] } }] } } as unknown as Snapshot;
+    expect(houseSource(ha)?.name).toBe("Home Assistant");
+    const tapoAlone = { data: { services_status: [{ connector: "tapo", devices: [{ name: "prise" }] }] } } as unknown as Snapshot;
+    expect(houseSource(tapoAlone)).toBeNull();
+    expect(house(tapoAlone).tiles.map((t) => t.label)).not.toContain("Intérieur");
   });
 
   it("sorts the devices and counts indoors apart from outdoors", () => {
