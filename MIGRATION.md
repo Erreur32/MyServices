@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.46.0 → 0.46.1
+
+**Nothing to do.** No volume, agent or database change. A Beszel agent shown « not read » in Services › Installed (its file belongs to the `beszel` account, so it is never run) gets the version its Beszel hub reports at the next health pass, when a Beszel connector reads that machine.
+
 ## 0.45.5 → 0.46.0
 
 **Nothing to do.** No volume or database change. Two things to know:
