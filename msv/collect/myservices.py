@@ -45,7 +45,7 @@ from pathlib import Path
 
 import connectors
 from msv.collect import dns_zones, readers
-from msv.core import docker_state, exposure
+from msv.core import docker_state, exposure, fail2ban
 from msv.core.docker_state import allowed_names, intended_stop
 import connectors.base as cbase
 from connectors.uptime_kuma import attach_monitors
@@ -1550,6 +1550,7 @@ def main():
     # lues dans le dictionnaire, après « connectors », leur état manquait et la page disait « pas encore lu »
     services_status, network, security, containers, virtualization = connector_rows(("status", "network", "security", "containers", "virtualization")).values()
     exposure.mark(rows, services_status)   # names Cloudflare points to private addresses only: not reachable from the Internet
+    fail2ban.mark_overlap(security)   # LogviewR and BanviewR read the same fail2ban: counted once
     wazuh_os = {ip: w["os"] for st in services_status if st.get("connector") == "wazuh" for ip, w in (st.get("machines") or {}).items() if w.get("os")}
     for m in machines_out:   # system name known only by Wazuh (no SSH, no agent): lets the page pick the right logo
         if m["ip"] in wazuh_os and not (m["info"] or {}).get("os") and not (m["agent"] or {}).get("os"):
