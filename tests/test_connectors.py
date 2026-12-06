@@ -126,6 +126,15 @@ class Isolation(unittest.TestCase):
     def run_mode(self, mode, state):
         return run_isolated(Slow({"name": "x", "mode": mode}, Context()), state, timeout=1)
 
+    def test_url_host_noted(self):
+        """The host of the connector's URL comes with its state: the page tells which machine a connector down reads."""
+        from connectors.base import url_host
+        self.assertEqual(url_host({"url": "http://192.0.2.5:8123/"}), {"host": "192.0.2.5"})
+        self.assertEqual(url_host({"url": "https://ha.example.test"}), {"host": "ha.example.test"})
+        self.assertEqual((url_host({}), url_host({"url": "http://[::1"})), ({}, {}))
+        _, st = run_isolated(Slow({"name": "x", "mode": "boom", "url": "http://192.0.2.9:80"}, Context()), {}, timeout=1)
+        self.assertEqual(st.extra, {"host": "192.0.2.9"})
+
     def test_version_asked_every_six_hours_only(self):
         """The version of a service is asked once, then reused from the state for VERSION_EVERY seconds (one request less per pass)."""
         import connectors.base as cbase
