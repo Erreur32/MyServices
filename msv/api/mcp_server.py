@@ -254,6 +254,7 @@ CONFIG = {
     "backups_config": {
         "list": ("GET", "/backups/settings"),
         "discover": ("POST", "/backups/discover"),
+        "ignore": ("PUT", "/backups/ignore"),   # a folder or cron line found but not to follow: {kind: folder|cron, value, host_id, ignored}
         "set_patterns": ("PUT", "/backups/patterns"),
         "follow_folders": ("PUT", "/backups/settings"),
         "update_set": ("PATCH", "/backups/settings/{set_id}"),
@@ -455,7 +456,7 @@ TOOLS = {
                           "coupée si le test échoue), allumer ou couper, supprimer." + CONFIG_HELP, config_schema("connectors_config"),
                           config_tool("connectors_config")),
     "backups_config": ("admin", "Réglages des sauvegardes : dossiers par SSH, Veeam, distant (SFTP…), Synology, PBS, agents, "
-                       "vzdump, Home Assistant ; copies, seuils d'âge, arrêt du suivi." + CONFIG_HELP, config_schema("backups_config"),
+                       "vzdump, Home Assistant ; copies, seuils d'âge, arrêt du suivi, dossiers et lignes cron trouvés à ignorer." + CONFIG_HELP, config_schema("backups_config"),
                        config_tool("backups_config")),
     "machines_config": ("admin", "Machines : lister, ajouter ou modifier (accès SSH, rôle), changer un seul champ sans toucher aux autres (patch), retirer, vérifier (SSH, Docker, AdGuard, santé), "
                         "relire une seule machine, et régler la recherche réseau automatique." + CONFIG_HELP, config_schema("machines_config"),
