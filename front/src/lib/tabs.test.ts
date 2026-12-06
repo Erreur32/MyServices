@@ -34,6 +34,16 @@ describe("lib/tabs", () => {
     expect(visible("security", snap({ security: [{ id: "f2b" }] }))).toBe(true);
     expect(visible("settings", snap())).toBe(true);
   });
+  it("Netatmo, Tapo et Ports du réseau : chacun seulement avec sa source", () => {
+    const subs = (sn: Snapshot) => navGroups(sn).flatMap((g) => g.items.flatMap(leaves)).map((i) => i.id);
+    const tapo = { connector: "tapo", devices: [{ name: "prise" }] }, netatmo = { connector: "netatmo", modules: [{ type: "NAMain", name: "salon", values: {} }] };
+    expect(subs(snap({ services_status: [tapo] }))).toContain("domotique-tapo");
+    expect(subs(snap({ services_status: [tapo] }))).not.toContain("domotique-netatmo");
+    expect(subs(snap({ services_status: [netatmo] }))).not.toContain("domotique-tapo");
+    const proxy = { hosts: [{ type: "proxy" }] };
+    expect(subs(snap(proxy))).not.toContain("security-ports");
+    expect(subs(snap({ ...proxy, network: [{ connector: "mynetwork", devices: [{ ip: "10.0.0.2", ports: [22] }] }] }))).toContain("security-ports");
+  });
   it("navGroups : un débutant ne voit que les pages qui ont du contenu, un groupe vide disparaît", () => {
     const ids = (sn: Snapshot) => navGroups(sn).flatMap((g) => g.items.map((i) => i.id));
     const bare = ids(snap({}, { role: "viewer" }));
