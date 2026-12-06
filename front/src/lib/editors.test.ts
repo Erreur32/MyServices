@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addressChanged, closeEditor, edited, editorOf, onEdited, openEditor, subscribeEditor } from "./editors";
+import { addressChanged, agentPointed, askClose, closeEditor, edited, editorOf, markDirty, onEdited, openEditor, subscribeEditor } from "./editors";
 
 describe("editing windows", () => {
-  beforeEach(() => { vi.stubGlobal("location", { hash: "#backups/all" }); });
+  beforeEach(() => { vi.stubGlobal("location", { hash: "#backups/all", replace: vi.fn() }); });
   afterEach(() => { closeEditor(); vi.unstubAllGlobals(); });
 
   it("opens over the page it was opened on, and tells who listens", () => {
@@ -34,5 +34,36 @@ describe("editing windows", () => {
     stop();
     edited();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("opened on the former address of its page, closing leads back to the page", () => {
+    location.hash = "#machines/10.0.0.2/settings";
+    openEditor({ kind: "machine", ip: "10.0.0.2" }, "#machines/10.0.0.2");
+    closeEditor();
+    expect(location.replace).toHaveBeenCalledWith("#machines/10.0.0.2");
+  });
+
+  it("« Back » closes it without moving the address again", () => {
+    location.hash = "#machines/10.0.0.2/settings";
+    openEditor({ kind: "machine", ip: "10.0.0.2" }, "#machines/10.0.0.2");
+    location.hash = "#machines";
+    addressChanged("#machines");
+    expect(editorOf()).toBeNull();
+    expect(location.replace).not.toHaveBeenCalled();
+  });
+
+  it("asks before closing on something typed and not saved", () => {
+    const ask = vi.fn(() => false);
+    vi.stubGlobal("confirm", ask);
+    openEditor({ kind: "machine", ip: "10.0.0.2", tab: "agent" });
+    expect(agentPointed()).toBe(true);
+    markDirty(true);
+    askClose();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(editorOf()).not.toBeNull();
+    markDirty(false);
+    askClose();
+    expect(editorOf()).toBeNull();
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 });
