@@ -337,8 +337,11 @@ def diff_virt(prev: dict, cur: dict, pending: dict) -> tuple[list[dict], dict]:
     return ev, new_pending
 
 
+THREAT_SOURCE = {"logviewr": "LogviewR", "banviewr": "BanviewR"}
+
+
 def threat_snaps(data: dict) -> dict | None:
-    """Active threats read by LogviewR (attack correlation: one IP across jails, or a campaign from one AS). None: no LogviewR read
+    """Active threats read by LogviewR or BanviewR (attack correlation: one IP across jails, or a campaign from one AS). None: neither read
     this time (cut or failing), the known ones are kept."""
     rows = [c for c in data.get("security") or [] if c.get("ok") and not c.get("stale")]
     if not rows:
@@ -349,7 +352,7 @@ def threat_snaps(data: dict) -> dict | None:
             what = "IP qui passe d'un jail à l'autre" if t.get("kind") == "ip_escalation" else f"campagne depuis {t.get('asn') or 'un même réseau'}"
             out[f'menace:{c.get("name")}:{t.get("key")}'] = {
                 "label": ", ".join(t.get("ips") or [])[:80] or "?", "target": ", ".join(t.get("jails") or []) or None,
-                "detail": f'{what} : {t.get("ip_count")} IP, {plural(t.get("bans") or "?", BAN)} (LogviewR)'}
+                "detail": f'{what} : {t.get("ip_count")} IP, {plural(t.get("bans") or "?", BAN)} ({THREAT_SOURCE.get(c.get("connector"), "Fail2ban")})'}
     return out
 
 
