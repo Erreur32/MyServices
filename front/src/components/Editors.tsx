@@ -5,6 +5,7 @@ import type { Snapshot } from "../api";
 import { addressChanged, askClose, editorOf, subscribeEditor } from "../lib/editors";
 import { tx } from "../lib/i18n";
 import { FollowEditor, SetEditor } from "../tabs/BackupsSettings";
+import { ConnectorEditor } from "../tabs/Connectors";
 import { MachineModal, NewSshEditor } from "../tabs/MachinesSettings";
 import { MachineIcon } from "./MachineIcon";
 import { Overlay } from "./Overlay";
@@ -23,7 +24,7 @@ function MachineEditor({ ip, tab, snap }: Readonly<{ ip: string; tab?: "access" 
 }
 
 export function Editors({ snap }: Readonly<{ snap: Snapshot }>) {
-  const e = useSyncExternalStore(subscribeEditor, editorOf);
+  const e = useSyncExternalStore(subscribeEditor, editorOf, editorOf);
   useEffect(() => {
     const changed = () => addressChanged(location.hash);
     addEventListener("hashchange", changed);
@@ -34,6 +35,7 @@ export function Editors({ snap }: Readonly<{ snap: Snapshot }>) {
     case "set": return <SetEditor key={e.id} id={e.id} machines={snap.data.machine_list} issues={snap.backups?.issues ?? []} />;
     case "follow": return <FollowEditor key={`${e.ip}|${e.path}`} ip={e.ip} path={e.path} label={e.label} age={e.age} />;
     case "machine": return <MachineEditor key={`${e.ip}|${e.tab ?? ""}`} ip={e.ip} tab={e.tab} snap={snap} />;
+    case "connector": return <ConnectorEditor key={`${e.type}/${e.name}`} type={e.type} name={e.name} snap={snap} />;
     default: return <NewSshEditor snap={snap} />;
   }
 }
