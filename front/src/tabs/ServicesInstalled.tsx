@@ -17,7 +17,7 @@ import { Badge, Cards, ChipButton, Empty, SearchBox, Table, Td, Th, type Tone } 
 import { searchHit, useSort } from "../lib/filter";
 import { input, quiet, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
-import { addLine, askedText, githubNote, setToolPref, toolRows, toolText, unreadMachines, updatesCount, useToolPrefs, useToolRefresh, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
+import { addLine, askedText, ownerFix, githubNote, setToolPref, toolRows, toolText, unreadMachines, updatesCount, useToolPrefs, useToolRefresh, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
 import { hubPage } from "../lib/hubAgents";
 import { sinceText } from "../lib/last24h";
 
@@ -28,7 +28,7 @@ export const STATE: Record<ToolState, [Tone, string, number]> = {   // tone, lab
 const STATE_TIP: Partial<Record<ToolState, string>> = {
   err: tx("La commande de version n'a rien donné de lisible en 3 s : outil cassé, ou option de version à corriger"),
   absent: tx("Listé dans /etc/myservices-agent/tools mais absent de la machine"),
-  owner: tx("Non lancé : un autre compte que root peut modifier ce fichier. L'ajouter à /etc/myservices-agent/tools pour le lire quand même"),
+  owner: tx("Non lancé : un autre compte que root peut modifier ce fichier"),
   unknown: tx("Aucune release stable publiée sur GitHub pour ce dépôt (ou dépôt inconnu)"),
 };
 export const RUN: Record<Exclude<RunState, null>, [Tone, string]> = {
@@ -126,6 +126,7 @@ function ToolSheet({ r, hosts, admin, ask, onClose }: Readonly<{ r: ToolRow; hos
   const line = (k: string, v: ReactNode) => <><dt className="whitespace-nowrap text-muted">{k}</dt><dd className="m-0 min-w-0">{v}</dd></>;
   const runLabel = r.unit_state ? RUN[r.unit_state][1] : "-";
   const runText = r.unit ? `${runLabel} (${r.unit})` : tx("outil lancé à la main, pas de service");
+  const fix = r.version ? null : ownerFix(r);
   return (
     <Overlay title={<><Package size={18} aria-hidden />{tx("{0} sur {1}", r.label, r.machine)}<StateBadge r={r} /></>} onClose={onClose}>
       <div className="mt-3 flex flex-col gap-3">
@@ -138,10 +139,12 @@ function ToolSheet({ r, hosts, admin, ask, onClose }: Readonly<{ r: ToolRow; hos
           {r.hub && line(tx("Agent de"), <KindCell r={r} hosts={hosts} />)}
           {line(tx("Marche"), runText)}
           {r.readAt && line(tx("Relu"), sinceText(Date.parse(r.readAt), Date.now()))}
+          {r.read === "as" && line(tx("Lu"), tx("sous le compte propriétaire du fichier, jamais en root"))}
           {r.raw && line(tx("Sortie lue"), <span className="block truncate font-mono text-xs text-muted" title={r.raw}>{r.raw}</span>)}
           {notes && line(tx("Notes de version"), <a href={notes} target="_blank" rel="noopener" className="text-link hover:underline">{tx("Ouvrir sur GitHub")}</a>)}
         </dl>
-        {STATE_TIP[r.shown] && <InfoNote>{STATE_TIP[r.shown]}</InfoNote>}
+        {fix ? <div className="flex flex-col gap-1.5"><InfoNote tone="warn">{fix.text}</InfoNote>{fix.cmd && <><span className="text-sm">{tx("À lancer en root sur {0}, puis « Relire » :", r.machine)}</span><Copyable text={fix.cmd} oneLine /></>}</div>
+          : STATE_TIP[r.shown] && <InfoNote>{STATE_TIP[r.shown]}</InfoNote>}
         {r.note && <InfoNote tone="warn">{r.note}</InfoNote>}
         {r.update && <div className="flex flex-col gap-1.5"><span className="text-sm">{tx("Commande de mise à jour, à lancer soi-même sur {0} :", r.machine)}</span><Copyable text={r.update} oneLine /></div>}
         {admin && <div className="flex flex-wrap gap-2">
