@@ -53,10 +53,11 @@ KINDS = {
     "nouveau": ("Nouveau service", "inventaire"), "disparu": ("Service disparu", "inventaire"),
     "appareil": ("Nouvel appareil sur le réseau", "inventaire"),
     "vm_arret": ("VM ou conteneur arrêté", "machines"), "stockage": ("Stockage Proxmox presque plein", "machines"),
+    "sauvegarde": ("Sauvegarde en retard ou en erreur", "sauvegardes"),
 }
 GROUPS = {"services": "Services", "machines": "Machines", "sante": "Santé", "securite": "Sécurité / DNS",
-          "connecteurs": "Connecteurs et collecte", "inventaire": "Inventaire"}
-RESOLVES = {"retabli": "panne", "en_ligne": "hors_ligne", "agent_revenu": "agent_silencieux", "ssh_ok": "ssh_down", "connecteur_ok": "connecteur", "vm_marche": "vm_arret", "stockage_ok": "stockage",
+          "connecteurs": "Connecteurs et collecte", "inventaire": "Inventaire", "sauvegardes": "Sauvegardes"}
+RESOLVES = {"retabli": "panne", "en_ligne": "hors_ligne", "agent_revenu": "agent_silencieux", "ssh_ok": "ssh_down", "connecteur_ok": "connecteur", "vm_marche": "vm_arret", "stockage_ok": "stockage", "sauvegarde_ok": "sauvegarde",
             "health_ok": ("health_crit", "health_warn", "health_down")}
 CHANNELS = {"discord": ("url",), "telegram": ("token", "chat_id"), "webhook": ("url", "token")}
 SECRET_FIELDS = {"url", "token"}  # chat_id n'est pas un secret
