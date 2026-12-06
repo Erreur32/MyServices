@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Changed
+- **Installed by hand: every column sorts, and a « Without the disabled ones » chip.** Type, installed and latest version (by their numbers: 1.10 after 1.9), run state (failed and stopped first) and last reading now sort like the name, machine and state. The chip hides the programs whose systemd service is disabled, and is remembered in the browser.
+
 ## v0.47.0 (2026-12-06)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
