@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GithubStatus, Health, ServiceStatus, ToolItem } from "../types";
 import { searchHit } from "./filter";
-import { addLine, askedText, githubNote, newer, readAt, serviceUpdate, shownState, toolRows, toolText, unreadMachines, updatesCount, withPref, type ToolReading } from "./installedTools";
+import { addLine, askedText, githubNote, ownerFix, newer, readAt, serviceUpdate, shownState, toolRows, toolText, unreadMachines, updatesCount, withPref, type ToolReading } from "./installedTools";
 
 const item = (o: Partial<ToolItem>): ToolItem => ({
   key: "croc", label: "croc", path: "/usr/local/bin/croc", src: "c", kind: "outil", repo: "schollz/croc", update: "", note: "",
@@ -96,5 +96,19 @@ describe("read again now", () => {
     const rows = toolRows(health({ id: "j", name: "Jarvis · 10.0.0.1", reachable: true, read_at: "2026-12-06T15:00:00Z",
       tools: { available: true, read_at: 1796567946, items: [item({})] } }), NONE);
     expect(rows[0].readAt).toBe("2026-12-06T14:39:06.000Z");
+  });
+});
+
+describe("ownerFix", () => {
+  const base = { read: "owner", owner_uid: 1001, others_write: false, path: "/usr/local/bin/zellij" };
+  it("un fichier d'un autre compte hors dossier personnel : chown root", () => {
+    expect(ownerFix(base)?.cmd).toBe("chown root:root /usr/local/bin/zellij");
+  });
+  it("modifiable par d'autres : chmod go-w, chemin protégé", () => {
+    expect(ownerFix({ ...base, others_write: true, path: "/opt/a b/x" })?.cmd).toBe("chmod go-w '/opt/a b/x'");
+  });
+  it("dans un dossier personnel : pas de chown, et rien quand le programme est lu", () => {
+    expect(ownerFix({ ...base, path: "/home/u/.local/bin/herdr" })?.cmd).toBeNull();
+    expect(ownerFix({ ...base, read: "as" })).toBeNull();
   });
 });
