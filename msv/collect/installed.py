@@ -363,10 +363,11 @@ def latest_releases(repos: set[str], state_dir: Path, fetch: bool | str = True, 
 
 
 def state_of(item: dict) -> str:
-    """ok, maj (a newer stable release), err (the version could not be read), absent (listed, not there), owner (not run), unknown (no release)."""
+    """ok, maj (a newer stable release), err (the version could not be read), absent (listed, not there), owner (not run, and no hub gave its
+    version), unknown (no release)."""
     if item.get("read") == "absent":
         return "absent"
-    if item.get("read") == "owner":
+    if item.get("read") == "owner" and not item.get("version"):
         return "owner"
     if not item.get("version"):
         return "err"
@@ -409,13 +410,26 @@ def _set_latest(item: dict, rel: dict, hubs: dict[str, str]) -> None:
         item["latest"], item["latest_url"], item["latest_from"] = hubs[hub.key], None, "hub"
 
 
+def hub_reported(hosts: list[dict], reported: dict[str, dict[str, str]]) -> None:
+    """The version of a hub's agent that is not run here (its file belongs to its own account: « owner ») or gave nothing readable, as its hub
+    reports it: `reported` is {machine IP: {hub key: version}} (health.hub_agent_versions). In place; version_from says « hub »."""
+    for h in hosts:
+        got = reported.get(str(h.get("name", "")).rpartition(" · ")[2]) or {}
+        for i in (h.get("tools") or {}).get("items") or []:
+            tool = BY_KEY.get(i.get("key") or "")
+            v = got.get(tool.hub) if tool and tool.hub and not i.get("version") else None
+            if v:
+                i["version"], i["version_from"] = version_of(v) or str(v)[:40], "hub"
+
+
 def enrich(hosts: list[dict], state_dir: Path, fetch: bool | str = True, opener=urllib.request.urlopen, connectors: set[str] | None = None,
-           hubs: dict[str, str] | None = None, since: float = 0) -> dict:
+           hubs: dict[str, str] | None = None, since: float = 0, reported: dict[str, dict[str, str]] | None = None) -> dict:
     """Adds the latest release, the server it reports to and the state to every program of every machine (in place). Returns {repo: {version, url}}
     of those programs and of the connectors of CONNECTOR_REPOS in use (`connectors`: their types), for the page. `hubs`: hub_versions()."""
     repos = {i["repo"] for h in hosts for i in (h.get("tools") or {}).get("items") or [] if i.get("repo")}
     repos |= {CONNECTOR_REPOS[c] for c in connectors or () if c in CONNECTOR_REPOS}
     latest = latest_releases(repos, state_dir, fetch=fetch, opener=opener, since=since) if repos else {}
+    hub_reported(hosts, reported or {})
     for h in hosts:
         for i in (h.get("tools") or {}).get("items") or []:
             _set_latest(i, latest.get(i.get("repo") or "") or {}, hubs or {})
