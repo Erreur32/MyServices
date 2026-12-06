@@ -314,26 +314,34 @@ def _machine_host(meta: dict, hosts: dict, ip: str, m: dict) -> str:
 IGNORE_MAX = 200
 
 
+def _ignore_folder(meta: dict, host_id: str, path: str, on: bool) -> None:
+    if host_id not in {h["id"] for h in meta.get("hosts", [])}:
+        raise BackupError("machine inconnue de l'inventaire des sauvegardes")
+    if not path.startswith("/") or len(path) > 300 or ".." in path.split("/"):
+        raise BackupError("dossier invalide")
+    lists = meta.setdefault("discover_ignore", {})
+    cur = [p for p in lists.get(host_id, []) if p != path] + ([path] if on else [])
+    if cur:
+        lists[host_id] = cur
+    else:
+        lists.pop(host_id, None)
+
+
+def _ignore_cron(meta: dict, line: str, on: bool) -> None:
+    if not line or len(line) > 500:
+        raise BackupError("ligne cron invalide")
+    meta["cron_ignore_lines"] = [x for x in meta.get("cron_ignore_lines", []) if x != line] + ([line] if on else [])
+
+
 def set_ignored(kind: str, value: str, on: bool, host_id: str = "") -> dict:
     """A backup folder of one machine (kind « folder ») or a cron line (kind « cron ») found but not to follow: left out of « not followed »
     (on), or listed again. Returns the ignored lists."""
     value = " ".join(str(value).split()) if kind == "cron" else str(value).strip().rstrip("/")
     meta = _read()
     if kind == "folder":
-        if host_id not in {h["id"] for h in meta.get("hosts", [])}:
-            raise BackupError("machine inconnue de l'inventaire des sauvegardes")
-        if not value.startswith("/") or len(value) > 300 or ".." in value.split("/"):
-            raise BackupError("dossier invalide")
-        lists = meta.setdefault("discover_ignore", {})
-        cur = [p for p in lists.get(host_id, []) if p != value] + ([value] if on else [])
-        if cur:
-            lists[host_id] = cur
-        else:
-            lists.pop(host_id, None)
+        _ignore_folder(meta, host_id, value, on)
     elif kind == "cron":
-        if not value or len(value) > 500:
-            raise BackupError("ligne cron invalide")
-        meta["cron_ignore_lines"] = [x for x in meta.get("cron_ignore_lines", []) if x != value] + ([value] if on else [])
+        _ignore_cron(meta, value, on)
     else:
         raise BackupError("rien à ignorer de ce type")
     if sum(len(v) for v in meta.get("discover_ignore", {}).values()) + len(meta.get("cron_ignore_lines", [])) > IGNORE_MAX:
