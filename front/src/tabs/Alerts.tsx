@@ -12,6 +12,8 @@ import { dateTime } from "../lib/format";
 import type { AlertChannel, AlertRule, AlertsState, ChannelType } from "../types";
 import { tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
+import { useOffKinds } from "../components/OffKinds";
+import { linkedFirst } from "../lib/alertKinds";
 import { Overlay } from "../components/Overlay";
 
 /** Logo de chaque type de canal (public/icons, simple-icons) ; le webhook générique n'a pas de marque : icône d'objet */
@@ -67,6 +69,9 @@ function Status({ active }: Readonly<{ active: boolean }>) {
 }
 
 /** One part of the alerts, a sub-page of « Alertes » in the side menu: the channels (with the state), the rules, or what was sent */
+/** Why a kind is greyed in a rule form */
+export const NO_SOURCE = () => tx("Rien de relié ne produit ce genre d'événement pour l'instant : la règle attendra sa source.");
+
 export function Alerts({ part }: Readonly<{ part: "channels" | "rules" | "sent" }>) {
   const [st, setSt] = useState<AlertsState | null>(null);
   const [error, setError] = useState("");
@@ -262,6 +267,7 @@ function RuleRow({ r, st, reload }: Readonly<{ r: AlertRule; st: AlertsState; re
 const COOLDOWNS: [number, string][] = [[0, tx("sans délai")], [15, tx("15 min")], [60, "1 h"], [180, "3 h"], [360, "6 h"], [720, "12 h"], [1440, "24 h"]];
 
 function RuleForm({ st, rule, onDone, onCancel }: Readonly<{ st: AlertsState; rule?: AlertRule; onDone: () => void; onCancel: () => void }>) {
+  const off = useOffKinds();   // kinds with no linked source: greyed, last
   const [r, setR] = useState<Omit<AlertRule, "id">>(rule || {
     name: "", kinds: [], machine: "", match: "", channels: st.channels.filter((c) => c.enabled).map((c) => c.id),
     cooldown_min: 60, resolved: true, enabled: true,
@@ -300,8 +306,8 @@ function RuleForm({ st, rule, onDone, onCancel }: Readonly<{ st: AlertsState; ru
           {Object.entries(st.groups).map(([g, gl]) => (
             <div key={g}>
               <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-dim">{gl}</div>
-              {st.kinds.filter((k) => k.group === g).map((k) => (
-                <label key={k.id} className="flex items-center gap-2 py-0.5 text-sm">
+              {linkedFirst(st.kinds.filter((k) => k.group === g), off).map((k) => (
+                <label key={k.id} className={`flex items-center gap-2 py-0.5 text-sm ${off.has(k.id) ? "text-dim" : ""}`} title={off.has(k.id) ? NO_SOURCE() : undefined}>
                   <input type="checkbox" className={check} checked={r.kinds.includes(k.id)} onChange={() => toggle("kinds", k.id)} />{k.label}
                 </label>
               ))}
