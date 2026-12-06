@@ -46,7 +46,7 @@ export function toolRows(health: Health | null, prefs: ToolPrefs): ToolRow[] {
 }
 
 const SHELL_SAFE = /^[\w./+@:-]+$/;
-const quoted = (path: string) => (SHELL_SAFE.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`);
+const quoted = (path: string) => (SHELL_SAFE.test(path) ? path : `'${path.replaceAll("'", String.raw`'\''`)}'`);
 
 /** Why a program was not run, and the command that lets it be read: a file others can write loses that right; a file of another account outside
  *  a home folder (an archive extracted as root keeps the uid of whoever built it) goes to root. A file in a home folder stays its owner's: the agent
