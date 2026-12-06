@@ -4633,4 +4633,10 @@ export const EN: Record<string, string> = {
   "Sur la machine : {0}": "On the machine: {0}",
   "Regarder le pare-feu de cette machine dans BanviewR.": "Look at this machine's firewall in BanviewR.",
   "Fail2ban : bannissements sur 24 h, menaces actives et problèmes du pare-feu (BanviewR), chaque fail2ban compté une fois": "Fail2ban: bans over 24 h, active threats and firewall problems (BanviewR), each fail2ban counted once",
+  "{0}:{1}, {2}": "{0}:{1}, {2}",
+  "**{0}** ne répond plus{1} : {2} ({3})": "**{0}** no longer answers{1}: {2} ({3})",
+  ", et {0} avec elle": ", and {0} with it",
+  "domaine": "domain",
+  "service coupé": "service down",
+  "services coupés": "services down",
 };
