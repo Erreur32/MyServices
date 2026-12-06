@@ -5,6 +5,15 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.48.0 → 0.49.0
+
+**Nothing to do.** No volume, agent or database change. Good to know:
+- **Home Assistant (MQTT)**: a new group « Security » (fail2ban bans over 24 h, active threats, firewall problems). It is on for a new installation and for one that never changed its groups. If you already chose your groups, tick « Security » in Integrations › Home Assistant (MQTT) to get it.
+- **BanviewR and LogviewR reading the same fail2ban**: from the first collection, BanviewR's figures count and LogviewR's stay on its card only. Totals of bans may drop: they are no longer counted twice.
+- **BanviewR firewall**: read at most every 15 minutes. A token limited to some instances reads only those.
+- **MCP `services_config`**: off until an admin switches it on in Settings › API and MCP, like the other `*_config` tools. An admin API token now also reaches its routes; a read token does not.
+- **Editing windows**: the former edit addresses (`#settings/backups/<id>`, `#settings/connectors/<type>/<name>`, `#machines/<ip>/settings`, the SSH pages) still work: they open the list with the window over it.
+
 ## 0.47.0 → 0.48.0
 
 **Nothing to do.** No volume, agent or database change. Good to know:
