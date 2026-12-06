@@ -7,10 +7,10 @@ const snap = (data: Record<string, unknown> = {}, health: unknown = null) =>
 
 describe("alert kinds without a source", () => {
   it("greys only the kinds whose tool is not linked", () => {
-    expect([...unlinkedKinds(snap())].sort()).toEqual(["appareil", "aspiration", "dns", "menace", "nextcloud", "stockage", "vm_arret", "web_pic"]);
+    expect([...unlinkedKinds(snap())].sort()).toEqual(["appareil", "aspiration", "dns", "menace", "nextcloud", "sauvegarde", "stockage", "vm_arret", "web_pic"]);
     const linked = snap({ security: [{ connector: "banviewr" }], services_status: [{ connector: "nextcloud" }], dns: { servers: {} },
       network: [{ connector: "mynetwork", devices: [{ ip: "10.0.0.2" }] }], virtualization: [{ connector: "proxmox" }] });
-    expect([...unlinkedKinds(linked)].sort()).toEqual(["aspiration", "web_pic"]);
+    expect([...unlinkedKinds(linked)].sort()).toEqual(["aspiration", "sauvegarde", "web_pic"]);
   });
   it("lists the kinds with a source first, in their order", () => {
     const kinds = [{ id: "menace" }, { id: "securite" }, { id: "dns" }, { id: "ui_hors" }];
