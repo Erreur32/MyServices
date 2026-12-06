@@ -1,6 +1,6 @@
 // The page of one machine (#machines/<ip>): what the Machines tab showed in a window (identity, system, access, software, backups, health,
-// updates, UniFi or Freebox), its availability over 30 days, and, for an administrator, its settings (identity, options, access) in the page:
-// the window of Machines is no longer needed for a machine that exists. Back to the list with « Machines ».
+// updates, UniFi or Freebox), its availability over 30 days, and, for an administrator, « Settings »: the machine's window (lib/editors),
+// which #machines/<ip>/settings, /access and /agent open over this page. Back to the list with « Machines ».
 import { ArrowRight, Boxes, EthernetPort, Globe, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { read, type Snapshot } from "../api";
@@ -20,9 +20,9 @@ import { Dot } from "../components/marks";
 import { ChipButton, Count } from "../components/ui";
 import type { Machine } from "../types";
 import { cellColor, pct, pctTone, type Item, type Report } from "./Availability";
-import { MachineModal } from "./MachinesSettings";
+import { openEditor } from "../lib/editors";
 import { COLOR, StatTile } from "../components/StatTile";
-import { BackButton, PageExit } from "../components/BackButton";
+import { PageExit } from "../components/BackButton";
 import { WazuhCard } from "../components/WazuhCard";
 import type { MachineFigure } from "../lib/machineFigures";
 import { METRIC_COLUMN, minMax, spanStart, sparkPath, SPAN_S, type MetricKey, type MetricPoint } from "../lib/sparkline";
@@ -194,6 +194,9 @@ export function MachinePage({ snap, m, scan, model, state, detail, figures, onMa
   onMachine: (ip: string) => void; focusTab?: "settings" | "access"; onBack: () => void;
 }>) {
   const admin = snap.me.role === "admin";
+  useEffect(() => {   // #machines/<ip>/settings, /access, /agent: its information, the settings window over it (closed: back on #machines/<ip>)
+    if (focusTab && admin) openEditor({ kind: "machine", ip: m.ip, ...(focusTab === "access" ? { tab: location.hash.endsWith("/agent") ? "agent" : "access" } : {}) }, `#machines/${m.ip}`);
+  }, [focusTab, admin, m.ip]);
   const head = (back: ReactNode, right: ReactNode) => (
     <div className="flex flex-wrap items-center gap-3">
       {back}
@@ -204,13 +207,11 @@ export function MachinePage({ snap, m, scan, model, state, detail, figures, onMa
       <span className="ml-auto flex flex-wrap gap-2">{right}</span>
     </div>
   );
-  if (focusTab && admin) return <MachineSettingsPage m={m} snap={snap} head={head} access={focusTab === "access"} />;
   return <MachineInfoPage m={m} snap={snap} detail={detail} figures={figures} admin={admin} onMachine={onMachine} onBack={onBack} head={head} />;
 }
 
 type Head = (back: ReactNode, right: ReactNode) => ReactNode;
 
-const backButton = (label: string, onClick: () => void) => <BackButton label={label} onClick={onClick} />;
 
 /** What MyServices knows of the machine: state, health, software, backups, availability, ports, guests; its settings are one click away */
 function MachineInfoPage({ m, snap, detail, figures, admin, onMachine, onBack, head }: Readonly<{
@@ -233,7 +234,7 @@ function MachineInfoPage({ m, snap, detail, figures, admin, onMachine, onBack, h
     {m.services > 0 && <button type="button" onClick={() => onMachine(m.ip)} className={quiet}>{tx("Voir ses services")}<ArrowRight size={14} aria-hidden /></button>}
     {admin && <FollowButton m={m} onAsk={() => setAsking(!asking)} />}
     {admin && !m.disabled && <RereadButton label={tx("Relire")} tip={tx("Relire la santé de cette machine maintenant, sans lancer de collecte")} run={recheckMachine(m.ip)} />}
-    {admin && <a href={`#machines/${m.ip}/settings`} className={`${quiet} no-underline`}><SlidersHorizontal size={14} aria-hidden />{tx("Réglages")} ›</a>}
+    {admin && <button type="button" className={quiet} onClick={() => openEditor({ kind: "machine", ip: m.ip })}><SlidersHorizontal size={14} aria-hidden />{tx("Réglages")}</button>}
   </>;
   return (
     <div className="flex flex-col gap-3 py-4">
@@ -261,16 +262,3 @@ function MachineInfoPage({ m, snap, detail, figures, admin, onMachine, onBack, h
   );
 }
 
-/** The settings of the machine alone: identity, options and access (SSH, agent, connectors), opened on the Access tab for /access */
-function MachineSettingsPage({ m, snap, head, access }: Readonly<{ m: Machine; snap: Snapshot; head: Head; access: boolean }>) {
-  return (
-    <div className="flex flex-col gap-4 py-4">
-      {head(backButton(m.name, () => { location.hash = `machines/${m.ip}`; }), null)}
-      <section className="rounded-2xl border border-line bg-card p-4 shadow-sm" aria-label={tx("Réglages de cette machine")}>
-        <h2 className="flex items-center gap-2 font-bold"><SlidersHorizontal size={16} aria-hidden />{tx("Réglages de cette machine")}</h2>
-        <p className="mt-1 text-sm text-muted">{tx("Identité, options et accès (SSH, agent, connecteurs) : chaque réglage s'enregistre à la saisie, « Enregistrer » ne sert qu'au nom et aux champs libres.")}</p>
-        <MachineModal ip={m.ip} snap={snap} focusTab={access ? "access" : undefined} />
-      </section>
-    </div>
-  );
-}
