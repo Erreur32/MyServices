@@ -123,6 +123,20 @@ def status(r: dict) -> str:
     return "ok"
 
 
+def no_acl(r: dict) -> bool:
+    """An enabled NPM proxy host without access list nor LAN guard, reachable from the Internet, that nobody said public or fine."""
+    if r["type"] != "proxy" or not r.get("enabled") or r.get("acl") or r.get("acl_adv"):
+        return False
+    said = r.get("public_ok") or r.get("public_ignored") or "open" in (r.get("accepted") or [])   # site public voulu, domaine ignoré, point validé
+    return not said and not r.get("dns_lan")   # DNS privé seulement : pas joignable depuis Internet
+
+
+def ssl_weak(r: dict) -> bool:
+    """An enabled NPM proxy host with a certificate but HTTPS not forced, not said fine."""
+    return (r["type"] == "proxy" and bool(r.get("enabled")) and bool(r.get("ssl")) and not r.get("ssl_forced")
+            and "ssl" not in (r.get("accepted") or []))
+
+
 def snapshot(r: dict, ports: dict | None = None, rechecks: dict | None = None) -> dict:
     """ports: the port pulse (ports.json), fresher than the collection. rechecks: the quick second probe of the public sites (recheck.py).
     pulse: it explains the status, so it is already confirmed."""
@@ -143,11 +157,8 @@ def snapshot(r: dict, ports: dict | None = None, rechecks: dict | None = None) -
         "status": st,
         "pulse": (live is not None and (st == "bad") != live["ping"]) or (again is not None and st == "bad"),   # a second probe still bad: confirmed
         "enabled": bool(r.get("enabled")),
-        "no_acl": r["type"] == "proxy" and r.get("enabled") and not r.get("acl") and not r.get("acl_adv")
-                  and not r.get("public_ok") and not r.get("public_ignored")  # site public voulu, ou domaine ignoré (réglage Services)
-                  and not r.get("dns_lan") and "open" not in (r.get("accepted") or []),  # DNS privé seulement, ou point validé
-        "ssl_weak": r["type"] == "proxy" and r.get("enabled") and bool(r.get("ssl")) and not r.get("ssl_forced")
-                    and "ssl" not in (r.get("accepted") or []),
+        "no_acl": no_acl(r),
+        "ssl_weak": ssl_weak(r),
         "ui_hors": r["type"] == "local" and r.get("web") == "ui" and not r.get("direct_ok"),
         "unhealthy": "(unhealthy)" in state,
         "dns": sorted(f"{c}:{d}" for c, d in (r.get("dns") or {}).get("issues", [])),
