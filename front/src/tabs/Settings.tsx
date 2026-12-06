@@ -54,7 +54,7 @@ function SectionPanel({ section, snap }: Readonly<{ section: string; snap: Snaps
     case "mqtt": return <MqttSettings />;   // Integrations › Home Assistant (MQTT)
     case "mail": return <SystemSettings part="mail" snap={snap} />;
     case "export": return <SystemSettings part="export" snap={snap} />;
-    case "backups": return <BackupsSettings machines={snap.data.machine_list} issues={snap.backups?.issues ?? []} backups={snap.backups} seen={seenApps(snap.data)} />;
+    case "backups": return <BackupsSettings machines={snap.data.machine_list} backups={snap.backups} seen={seenApps(snap.data)} />;
     default: return <SystemSettings part="tasks" snap={snap} />;
   }
 }
