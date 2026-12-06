@@ -12,6 +12,8 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### Changed
+- **Backups, « Add backups »: your sources first.** A source is shown when it is wired (connector, Veeam account, followed sets, a Proxmox host), then the ones seen on the network but not followed yet (« seen on srv-backup »: an app recognised in Services); every other source is folded under « Other sources (N) ». Veeam was never greyed, even with no Veeam anywhere.
+- **Backups, « To link »: two tabs and a help window.** « Folders to link » and « Cron tasks with no followed set » are separate tabs (`#settings/backups/unlinked/cron`), each with its count; their tables sort on every column; an info icon explains what the page is for, how to follow what it lists, and how it differs from « Copies elsewhere ».
 - **Installed by hand: every column sorts, and a « Without the disabled ones » chip.** Type, installed and latest version (by their numbers: 1.10 after 1.9), run state (failed and stopped first) and last reading now sort like the name, machine and state. The chip hides the programs whose systemd service is disabled, and is remembered in the browser.
 
 ## v0.47.0 (2026-12-06)
