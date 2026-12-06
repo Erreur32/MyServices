@@ -639,6 +639,27 @@ class LinuxAgentScripts(unittest.TestCase):
         self.assertEqual(first, second)   # stable: the agent compares it to what it downloads
 
 
+class HubAgentVersions(unittest.TestCase):
+    """health.hub_agent_versions: the version of each Beszel agent from the connector's last good reading, never a new call."""
+
+    def test_depuis_le_dernier_releve_du_connecteur(self):
+        from unittest import mock
+        import connectors
+        conn = SimpleNamespace(type="beszel", name="hub")
+        other = SimpleNamespace(type="homeassistant", name="ha")
+        with tempfile.TemporaryDirectory() as d:
+            state = Path(d) / "connectors.json"
+            state.write_text(json.dumps({"beszel/hub": {"ok": True, "last": {"systems": [
+                {"name": "Jarvis", "host": "10.0.0.1", "agent": "0.21.2"}, {"name": "tower", "host": "tower.lan", "agent": "0.20.0"},
+                {"name": "nobody", "host": "10.0.0.99", "agent": "0.1"}, {"name": "Old", "host": "10.0.0.3"}]}}}), encoding="utf-8")
+            meta = {"machines": {"10.0.0.1": {"name": "Jarvis"}, "10.0.0.2": {"name": "Tower"}, "10.0.0.3": {"name": "Old"}}}
+            with mock.patch.object(health, "CONNECTORS_STATE", state), mock.patch.object(connectors, "instances", return_value=[conn, other]):
+                got = health.hub_agent_versions(meta)
+            with mock.patch.object(connectors, "instances", side_effect=connectors.ConnectorError("x")):
+                self.assertEqual(health.hub_agent_versions(meta), {})
+        self.assertEqual(got, {"10.0.0.1": {"beszel": "0.21.2"}, "10.0.0.2": {"beszel": "0.20.0"}})   # by address, else by name; none without a version
+
+
 class AgentToolsRefresh(unittest.TestCase):
     """Agent 15: « read again now » forgets its kept reading of the programs installed by hand and sends one more report, once."""
 
