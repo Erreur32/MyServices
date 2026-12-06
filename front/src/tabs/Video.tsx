@@ -147,7 +147,7 @@ function Overview({ cards, cams, admin, at }: Readonly<{ cards: StreamCard[]; ca
   const f = streamFigures(cards, cams);
   const hourly = streamHourly(cards), recent = streamRecent(cards), detectors = streamDetectors(cards);
   const labels = Object.entries(f.labels).sort((a, b) => b[1] - a[1]);
-  const silent = f.cameras - f.filming;
+  const silent = f.cameras - f.filming, nvr = cards.some((c) => c.role === "nvr");   // a tile only for what is read: a relay alone (go2rtc, MediaMTX) records and detects nothing
   const slowest = Math.max(0, ...cards.map((c) => c.conn?.stream?.detector_ms ?? 0));
   const peak = hourly ? hourly.indexOf(Math.max(...hourly)) : -1;
   const stamp = Date.parse(at) || Date.now();
@@ -159,11 +159,11 @@ function Overview({ cards, cams, admin, at }: Readonly<{ cards: StreamCard[]; ca
   return (
     <>
       <div className="flex gap-2.5 overflow-x-auto pb-1">
-        <StatTile n={f.cameras ? `${f.filming}/${f.cameras}` : "-"} label={tx("Caméras qui filment")} tone={f.filming < f.cameras ? "warn" : undefined} sub={filmingSub(f.cameras, silent)} />
-        <StatTile n={f.detecting} label={tx("En détection")} sub={slowest ? tx("détecteur {0} ms", Math.round(slowest)) : tx("{0} enregistrent", f.recording)} tone={slowest > SLOW_DETECTOR_MS ? "warn" : undefined} />
-        <StatTile n={f.events ?? "-"} label={tx("Événements 24 h")} sub={hourly && peak >= 0 && hourly[peak] > 0 ? tx("pic à {0} h : {1}", hourOf(peak), hourly[peak]) : tx("aucun lu")} />
-        <StatTile n={last ? sinceText(last.t * 1000, now) : "-"} label={tx("Dernier événement")} sub={last ? `${last.label} · ${last.camera}` : tx("aucun lu")} />
-        <StatTile n={f.fullest ? `${f.fullest.pct} %` : "-"} label={tx("Stockage")} tone={f.fullest && f.fullest.pct >= STORAGE_FULL ? "warn" : undefined} sub={f.fullest ? f.fullest.card.title : tx("non lu")} />
+        {f.cameras > 0 && <StatTile n={`${f.filming}/${f.cameras}`} label={tx("Caméras qui filment")} tone={f.filming < f.cameras ? "warn" : undefined} sub={filmingSub(f.cameras, silent)} />}
+        {nvr && <StatTile n={f.detecting} label={tx("En détection")} sub={slowest ? tx("détecteur {0} ms", Math.round(slowest)) : tx("{0} enregistrent", f.recording)} tone={slowest > SLOW_DETECTOR_MS ? "warn" : undefined} />}
+        {f.events != null && <StatTile n={f.events} label={tx("Événements 24 h")} sub={hourly && peak >= 0 && hourly[peak] > 0 ? tx("pic à {0} h : {1}", hourOf(peak), hourly[peak]) : undefined} />}
+        {last && <StatTile n={sinceText(last.t * 1000, now)} label={tx("Dernier événement")} sub={`${last.label} · ${last.camera}`} />}
+        {f.fullest && <StatTile n={`${f.fullest.pct} %`} label={tx("Stockage")} tone={f.fullest.pct >= STORAGE_FULL ? "warn" : undefined} sub={f.fullest.card.title} />}
       </div>
       <WatchPanel id="stream-watch" lines={streamAlerts(cards)} admin={admin} />
       <div className="grid items-start gap-3 xl:grid-cols-3">
