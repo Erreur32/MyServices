@@ -26,6 +26,7 @@ import { IconGlyph } from "../components/IconPicker";
 import { chosenIcon } from "../lib/machineIcons";
 import { plural, tx } from "../lib/i18n";
 import { PublicIgnore } from "../components/PublicIgnore";
+import { CheckAccept } from "../components/CheckAccept";
 import { FoldPanel } from "../components/FoldPanel";
 import { NewServices } from "../components/NewServices";
 import { ManualActions, ManualService, type ManualInitial } from "../components/ManualService";
@@ -50,6 +51,7 @@ const ST_NAME: Record<string, string> = { ok: "OK", warn: "avertissement", bad: 
 const TYPE_NAME: Record<string, string> = { proxy: tx("Proxy NPM"), redirect: "Redirection", dead: "404", stream: "Stream", local: tx("Service") };
 const EXPO: Record<string, [Tone, string, string]> = {
   prive: ["ok", tx("🔒 protégé"), tx("Seul le réseau local ou le VPN peut l'ouvrir, grâce à une liste d'accès NPM (ACL) ou à une garde LAN dans la configuration.")],
+  lan: ["ok", tx("🏠 LAN"), tx("Pas joignable depuis Internet : le DNS public ne donne que des adresses privées (ou aucune), ou le site a été dit « pas exposé ».")],
   public: ["info", tx("🌍 public"), tx("Ouvert à Internet volontairement : le site est déclaré public, sans liste d'accès.")],
   ouvert: ["warn", tx("⚠ public ?"), tx("Public à confirmer : ni liste d'accès ni déclaration « public », le site est joignable depuis Internet. Si c'est voulu, « Site public voulu » dans sa fiche (Détail).")],
 };
@@ -279,7 +281,7 @@ function firstSheet(g: ServiceGroup, focusKey: string): string | null {
 }
 
 /** What turned a service « À vérifier », and where */
-const reasonsOf = (g: ServiceGroup) => g.hosts.filter((r) => status(r)[0] !== "off").flatMap((r) => checks(r).filter((k) => !CLEANUP.includes(k)).map((k) => ({ k, where: hostDomains(r)[0] ?? targetOf(r) })));
+const reasonsOf = (g: ServiceGroup) => g.hosts.filter((r) => status(r)[0] !== "off").flatMap((r) => checks(r).filter((k) => !CLEANUP.includes(k)).map((k) => ({ k, r, where: hostDomains(r)[0] ?? targetOf(r) })));
 
 /** The address of a service's own page: on its row that speaks for it, else (read by a connector only) on the group */
 const groupPage = (g: ServiceGroup) => `#services/all/${encodeURIComponent(g.hosts.length ? keyOfRow(leadOf(g) ?? g.hosts[0]) : g.key)}`;
@@ -311,7 +313,7 @@ function ServicePage({ g, hosts, agents, focusKey, hiddenMap, watchKeys, admin }
         </div>
         {reasons.length > 0 && <div className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2">
           <h4 className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-warn"><AlertTriangle size={14} aria-hidden />{tx("À vérifier")}</h4>
-          <ul className="divide-y divide-warn/20 text-sm">{reasons.map(({ k, where }) => <li key={`${k}:${where}`} className="py-1"><b>{CHECK[k][0]}</b> <span className="text-muted">({where})</span> : {CHECK[k][1]}</li>)}</ul>
+          <ul className="divide-y divide-warn/20 text-sm">{reasons.map(({ k, r, where }) => <li key={`${k}:${where}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1"><span><b>{CHECK[k][0]}</b> <span className="text-muted">({where})</span> : {CHECK[k][1]}</span>{admin && <CheckAccept r={r} k={k} />}</li>)}</ul>
         </div>}
         {g.problems.length > 0 && <div className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2">
           <h4 className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-warn"><AlertTriangle size={14} aria-hidden />{tx("À regarder")}</h4>
@@ -436,7 +438,8 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   const tools: ToolRow[] = useMemo(() => toolRows(snap.health, prefs), [snap.health, prefs]);
   const facets = useMemo((): Facet<ServiceGroup>[] => [
     { key: "todo", label: tx("Alertes"), get: (g) => (toCheck(g) ? "on" : ""), name: () => tx("à vérifier"), mark: todoMark },
-    { key: "expo", label: tx("Accès"), get: (g) => [...new Set(g.hosts.flatMap((r) => exposure(r) ?? []))], name: (v) => EXPO[v]?.[1].replace(/^\S+\s/, "") ?? v, order: ["public", "ouvert", "prive"] },
+    { key: "expo", label: tx("Accès"), get: (g) => [...new Set(g.hosts.flatMap((r) => exposure(r) ?? []))], name: (v) => EXPO[v]?.[1].replace(/^\S+\s/, "") ?? v, order: ["public", "ouvert", "prive", "lan"] },
+    { key: "accepted", label: tx("Validés"), get: (g) => (g.hosts.some((r) => r.accepted?.length) ? "on" : ""), name: () => tx("points validés") },
     { key: "domain", label: tx("Domaine"), get: domainFacet, name: (v) => (v === "with" ? tx("avec domaine") : tx("sans domaine")), order: ["with", "without"],
       mark: domainMark },
     { key: "cloud", label: "Cloud", get: (g) => (g.cloud ? "on" : ""), name: () => "Cloud", mark: cloudMark },
