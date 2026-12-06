@@ -2,6 +2,8 @@
 // detail unfolding in the row) and, under it, one sub-tab per area (Fail2ban, public sites, SSH access, access to MyServices, network
 // ports, certificates). Read only.
 import { Activity, Ban, Check, ChevronDown, ChevronUp, EyeOff, FileBadge, Globe, KeyRound, Radar, ShieldCheck, UserCog, Wrench, X, type LucideIcon } from "lucide-react";
+import { counted } from "../lib/fail2ban";
+import { Fail2banFirewall } from "../components/Fail2banFirewall";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { send, type Snapshot } from "../api";
 import { Certificates, CERT_SOON } from "../components/Certificates";
@@ -52,7 +54,7 @@ const routeSub = (route: string): Sub | null => { const v = route.split("/")[1];
 
 /** The six figures: one per area, the number in the colour of its findings, a fact read from the tools under it */
 function Figures({ snap, findings, admin }: Readonly<{ snap: Snapshot; findings: Finding[]; admin: boolean }>) {
-  const sources = snap.data.security ?? [], f2b = readF2b(machineFail2ban(snap.health));   // a tile only for what is read: no « - » nor « not linked »
+  const sources = counted(snap.data.security), f2b = readF2b(machineFail2ban(snap.health));   // a tile only for what is read; LogviewR's figures out when BanviewR reads the same fail2ban
   const bans24 = sources.reduce((n, c) => n + (c.stats?.hours ?? []).reduce((a, v) => a + v, 0), 0);
   const jails = new Set(sources.flatMap((c) => c.jails ?? [])).size, threats = sources.reduce((n, c) => n + (c.threats?.length ?? 0), 0);
   const sites = exposedSites(snap.data.hosts), gaps = sites.filter((r) => siteIssues(r).length).length, wanted = sites.filter((r) => r.public_ok).length;
@@ -353,7 +355,8 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
     return (
       <div className="flex flex-col gap-4 py-4">
         <PageHead icon={Ban} title={tx("Fail2ban")} tags={<HeadTags counts={read ? [plural(read, "machine lue", "machines lues")] : []} sources={[tools[0]]} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["logviewr", "banviewr"]} />} />
-        {sources.length > 0 && <Fail2banStats sources={sources} />}
+        {sources.length > 0 && <Fail2banStats sources={counted(sources)} all={sources} />}
+        <Fail2banFirewall sources={counted(sources)} />
         {machines.length > 0 && <MachineFail2ban rows={machines} />}
         {sources.map((c) => <Fail2banCard key={`${c.connector}/${c.name}`} c={c} />)}
         {!sources.length && !machines.length && <Empty>{tx("Aucun Fail2ban n'est relié : reliez LogviewR ou BanviewR dans Réglages, Connecteurs.")}</Empty>}
