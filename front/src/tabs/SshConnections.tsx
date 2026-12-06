@@ -1,9 +1,10 @@
 // Machines → SSH connections: every machine read over SSH, where it connects (account@address:port), whether its last read went through,
 // and whether SSH is still needed there: an agent reads the same health every minute, SSH stays useful only for what the agent does not read
-// (backups, NPM, AdGuard, a hypervisor). Each access is set on a page of its own (#settings/machines/ssh/<ip>, « + » for a new one: the
-// other machines are not listed meanwhile). The app's key is the band on top, and each row tells which key the machine signs in with.
+// (backups, NPM, AdGuard, a hypervisor). Each access is set in the machine's window, on its Access tab (lib/editors; « + » for a new one
+// picks the machine first), over this list. The app's key is the band on top, and each row tells which key the machine signs in with.
 import { Cpu, Plus, Terminal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { openEditor } from "../lib/editors";
 import { read, type Snapshot } from "../api";
 import type { Advice, AgentInfo, MachinesSettings, SystemState } from "../types";
 import { AgentGaps } from "../components/AgentGaps";
@@ -44,8 +45,9 @@ function KeepSsh({ why, children }: Readonly<{ why: ReactNode; children?: ReactN
 }
 
 function SshAdvice({ ip, need, uses, canInstall, gaps, npm }: Readonly<{ ip: string; need: SshNeed; uses: string[]; canInstall: boolean; gaps: string[]; npm: boolean }>) {
-  const install = <a href={`#machines/${ip}/agent`} className="inline-flex items-center gap-1 text-xs text-link hover:underline"><Cpu size={13} aria-hidden />{tx("Installer l'agent")} ›</a>;
-  const agentPage = <a href={`#machines/${ip}/agent`} className="text-link hover:underline">{tx("Page de l'agent")} ›</a>;
+  const toAgent = () => openEditor({ kind: "machine", ip, tab: "agent" });
+  const install = <button type="button" onClick={toAgent} className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-link hover:underline"><Cpu size={13} aria-hidden />{tx("Installer l'agent")}</button>;
+  const agentPage = <button type="button" onClick={toAgent} className="whitespace-nowrap text-link hover:underline">{tx("Agent")}</button>;
   switch (need) {
     case "cut": return <Dim>-</Dim>;
     case "offer_agent": return install;
@@ -57,7 +59,7 @@ function SshAdvice({ ip, need, uses, canInstall, gaps, npm }: Readonly<{ ip: str
       <span className="flex flex-col items-start gap-0.5 text-xs">
         <Badge tone="info">{tx("SSH facultatif : l'agent suffit")}</Badge>
         <span className="text-muted">{tx("Vous pouvez retirer le SSH de cette machine : « Couper le SSH » le désactive, rien n'est coupé tout seul.")}</span>
-        <span className="flex gap-3">{agentPage}<a href={`#settings/machines/ssh/${ip}`} className="text-link hover:underline">{tx("Couper le SSH")} ›</a></span>
+        <span className="flex gap-3">{agentPage}<button type="button" onClick={() => openEditor({ kind: "machine", ip, tab: "access" })} className="whitespace-nowrap text-link hover:underline">{tx("Couper le SSH")}</button></span>
       </span>
     );
   }
@@ -104,7 +106,7 @@ export function SshConnections({ st, snap }: Readonly<{ st: MachinesSettings; sn
   return (
     <div className="flex flex-col gap-4">
       <PageHead icon={Terminal} title={tx("Connexions SSH")} tags={<span className="flex flex-wrap items-center gap-1.5 text-sm"><Badge tone="info" outline>{plural(rows.length, "connexion")}</Badge></span>}
-        actions={<a href="#settings/machines/ssh/new" className={`${primary} py-1 no-underline`}><Plus size={14} aria-hidden />{tx("Connexion SSH")}</a>} />
+        actions={<button type="button" onClick={() => openEditor({ kind: "ssh-new" })} className={`${primary} py-1`}><Plus size={14} aria-hidden />{tx("Connexion SSH")}</button>} />
       <div className="flex gap-2.5 overflow-x-auto pb-1">
         <StatTile n={count("ok")} label={tx("Lues")} tone="ok" />
         <StatTile n={refused} label={tx("Refusées")} tone={refused ? "bad" : undefined} />
@@ -137,7 +139,7 @@ export function SshConnections({ st, snap }: Readonly<{ st: MachinesSettings; sn
                       <td className="px-3 py-2">{r.state === "off" || !seen?.ssh ? <Dim>-</Dim> : <Badge tone={keyTone} title={seen.ssh.key_fp ?? undefined}>{keyLabel}</Badge>}</td>
                       <td className="px-3 py-2"><Badge tone={tone} title={r.message || undefined}>{label}</Badge></td>
                       <td className="px-3 py-2"><SshAdvice ip={r.ip} need={needOf(r)} uses={usesOf(r.ip)} gaps={gapsOf(r.ip)} npm={npmOf(r.ip)} canInstall={!withAgent.has(r.ip) && advice[r.ip]?.agent_possible !== false} /></td>
-                      <td className="px-3 py-2 text-right"><SettingsLink href={`#settings/machines/ssh/${r.ip}`} of={r.name} /></td>
+                      <td className="px-3 py-2 text-right"><SettingsLink onClick={() => openEditor({ kind: "machine", ip: r.ip, tab: "access" })} of={r.name} /></td>
                     </tr>
                   );
                 })}
