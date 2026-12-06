@@ -45,6 +45,12 @@ export function toolRows(health: Health | null, prefs: ToolPrefs): ToolRow[] {
   });
 }
 
+/** A version as a key that sorts by its numbers (1.10 after 1.9, 0.46.1 after 0.9); none: "" (first in ascending order) */
+export function versionKey(v: string | null | undefined): string {
+  const nums = (v ?? "").match(/\d+/g);
+  return nums ? nums.slice(0, 5).map((n) => n.slice(-9).padStart(9, "0")).join(".") : "";
+}
+
 const SHELL_SAFE = /^[\w./+@:-]+$/;
 const QUOTE_IN_QUOTES = String.raw`'\''`;   // closes the quoted text, adds a quote, opens it again
 const quoted = (path: string) => (SHELL_SAFE.test(path) ? path : `'${path.replaceAll("'", QUOTE_IN_QUOTES)}'`);
