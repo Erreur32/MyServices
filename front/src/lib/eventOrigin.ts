@@ -5,7 +5,7 @@ export interface Origin { method: string; via: string[] }
 
 export const CONNECTOR: Record<string, string> = {
   npm: "NPM", adguard: "AdGuard Home", beszel: "Beszel", "uptime-kuma": "Uptime Kuma", dozzle: "Dozzle", "web-check": "Web-Check", docker: "Docker (SSH)",
-  process: "Ports (SSH)", "home-assistant": "Home Assistant", mynetwork: "MynetworK", logviewr: "LogviewR", dockhand: "Dockhand", proxmox: "Proxmox VE",
+  process: "Ports (SSH)", "home-assistant": "Home Assistant", mynetwork: "MynetworK", logviewr: "LogviewR", banviewr: "BanviewR", dockhand: "Dockhand", proxmox: "Proxmox VE",
   "proxmox-backup": "Proxmox Backup", veeam: "Veeam", discord: "Discord", telegram: "Telegram",
 };
 const SOURCE: Record<string, string> = { ssh: "SSH", agent: tx("agent MyServices"), beszel: "Beszel" };
@@ -36,7 +36,7 @@ export function originOf(e: { kind: string; key: string }, healthSources: string
   }
   if (k === "dns") return { method: "DNS", via: ["AdGuard Home"] };
   if (k === "appareil") return { method: tx("Inventaire"), via: ["MynetworK"] };
-  if (k === "menace") return { method: "Fail2ban", via: ["LogviewR"] };
+  if (k === "menace") return { method: "Fail2ban", via: ["LogviewR / BanviewR"] };
   if (k.startsWith("vm_") || k.startsWith("stockage")) return { method: "Proxmox", via: [tx("Virtualisation")] };
   if (k === "perime") return { method: tx("Données"), via: [tx("Collecte")] };
   const isLocal = e.key.startsWith("local:");
