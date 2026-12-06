@@ -13,6 +13,7 @@ export function unlinkedKinds(snap: Snapshot): Set<string> {
   add(!!d.dns, "dns");
   add(portsShown(snap), "appareil");   // a network tool that lists devices
   add((d.virtualization ?? []).length > 0, "vm_arret", "stockage");
+  add(!!snap.backups, "sauvegarde");   // a followed set
   return off;
 }
 
