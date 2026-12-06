@@ -42,7 +42,7 @@ KINDS = {
     "health_crit": ("Santé critique", "sante"), "health_warn": ("Santé à surveiller", "sante"),
     "health_down": ("Machine injoignable (santé)", "sante"),
     "securite": ("Sécurité (ACL, SSL)", "securite"), "ui_hors": ("Interface sans domaine", "securite"),
-    "menace": ("Nouvelle menace (LogviewR)", "securite"),
+    "menace": ("Nouvelle menace (Fail2ban)", "securite"),
     "nextcloud": ("Nextcloud : point à regarder", "connecteurs"),
     "maj_image": ("Image de conteneur à mettre à jour", "connecteurs"), "maj_machine": ("Mises à jour de machine en attente", "machines"),
     "maj_logiciel": ("Logiciel installé à la main à mettre à jour", "machines"), "logiciel_arret": ("Logiciel installé à la main arrêté", "machines"), "agent_silencieux": ("Agent MyServices silencieux", "machines"), "jail_hausse": ("Jail Fail2ban qui monte", "securite"),
