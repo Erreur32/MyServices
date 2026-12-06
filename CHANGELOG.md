@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Added
+- **MCP: `backups_config` action `ignore`.** A backup folder or cron line found but not to follow is ignored, or proposed again, as with « Ignore » on the page (`{kind: folder|cron, value, host_id, ignored}`).
+
 ## v0.48.0 (2026-12-06)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
