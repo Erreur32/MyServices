@@ -12,6 +12,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### Added
+- **Alerts: « Backup late or failing ».** A followed set that turns late, missing or failing raises « 💾 Backup late » (with why), and « 💾 Backup up to date » once it is fine again (the return to normal of the rule). A set just added, removed or archived says nothing. Like every kind, nothing is sent unless a rule ticks it: no preset turns it on, and each rule can leave it out. Greyed when no set is followed.
 - **BanviewR connector** (Fail2ban, read-only). An API token with the `read` scope; only GET routes of BanviewR's global view are called (`/api/health`, `/api/all/jails`, `/api/all/history`, `/api/all/threats`), so every fail2ban instance BanviewR follows comes in one connector. It gives the same fields as LogviewR: Security › Fail2ban shows its jails, the bans of the last 24 h, the 7-day statistics with the country and network of the most banned addresses (from BanviewR's own GeoIP, no extra call), plus how many addresses are banned right now. A « threat » is an address banned by two jails or more in a day (a repeat offender of one jail does not raise a « new threat » alert). An instance BanviewR cannot reach is reported on the card. The BanviewR app found in Services offers the connector; port 3025 is guessed. The « new threat » alert now names its source (LogviewR or BanviewR).
 
 ### Changed
