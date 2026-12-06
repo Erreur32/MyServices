@@ -1632,9 +1632,10 @@ _EMPTY_HOST_EXTRAS = {
 }
 
 
-def _with_tools(run, cmds: list[str], alias: str | None) -> dict:
-    """run_batch, with the programs installed by hand read again every few hours only, like the agent does (their output kept meanwhile)."""
-    tools = installed.ssh_cached(STATE_DIR, alias)
+def _with_tools(run, cmds: list[str], alias: str | None, ip: str | None = None) -> dict:
+    """run_batch, with the programs installed by hand read again every few hours only, like the agent does (their output kept meanwhile),
+    or at once after a « read again now » of this machine."""
+    tools = installed.ssh_cached(STATE_DIR, alias, since=installed.asked_since(STATE_DIR, ip) if ip else 0)
     if tools is not None:
         recorded = run_batch(run, [c for c in cmds if c != installed.TOOLS_CMD])
         recorded[installed.TOOLS_CMD] = tools
@@ -1651,7 +1652,7 @@ def read_linux(run, host: dict) -> dict:
     alias = None if host.get("mode") == "local" else host.get("target")
     skip = tuple(k for k in ("nr", "f2b") if nosudo.skipped(alias, k))
     cmds = [system_cmd(skip) if c == SYSTEM_CMD else c for c in LINUX_AGENT_COMMANDS] if skip else LINUX_AGENT_COMMANDS
-    recorded = _with_tools(run, cmds, alias)
+    recorded = _with_tools(run, cmds, alias, host.get("ip"))
     if skip:   # the collectors read the output under the usual command
         recorded[SYSTEM_CMD] = recorded.pop(system_cmd(skip), [127, ""])
     sec = _sections(recorded.get(SYSTEM_CMD, [1, ""])[1])
@@ -2348,9 +2349,10 @@ def main() -> None:
     check_since = track_checks(hosts, prev_state.get("since", {}), now)
     tools_latest: dict = {}
     try:   # latest release of the programs installed by hand: a full pass asks GitHub again, a pass of one machine (an agent report) only asks
-        # for the repositories never read, so a new program or a fresh install shows its latest release within minutes, not at the next full pass
+        # for the repositories never read, so a new program or a fresh install shows its latest release within minutes, not at the next full pass;
+        # both ask again the ones read before a « read again now »
         tools_latest = installed.enrich(hosts, STATE_DIR, fetch=installed.fetch_mode(dry, only), connectors=installed.connector_kinds(CFG),
-                                       hubs=installed.hub_versions(Path(CFG["web_dir"]) / "data.json"))
+                                       hubs=installed.hub_versions(Path(CFG["web_dir"]) / "data.json"), since=installed.asked_since(STATE_DIR))
     except (OSError, ValueError) as e:
         print(f"⚠ logiciels installés à la main : {e}", file=sys.stderr)
     overall = worst(*(h["level"] for h in hosts))
