@@ -234,7 +234,7 @@ def parse(rc: int, out: str) -> dict:
 
 def _cause(raw: str) -> dict:
     """Why a program was not run, from « uid=<n> mode=<octal> »: the account that owns its file, and whether others can write it."""
-    got = dict(w.partition("=")[::2] for w in (raw or "").split() if "=" in w)
+    got = {k: v for k, _, v in (w.partition("=") for w in (raw or "").split()) if v}
     uid, mode = got.get("uid", ""), got.get("mode", "")
     if not uid.isdigit() or not re.fullmatch(r"[0-7]{3,4}", mode):
         return {}
