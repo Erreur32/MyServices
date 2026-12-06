@@ -18,6 +18,13 @@ function rows(snap: Snapshot) {
 }
 export const hasDomotique = (snap: Snapshot): boolean => rows(snap).length > 0;
 
+/** Whose house the page shows: Netatmo (its connector, or its devices through Home Assistant), else Home Assistant alone, else nothing */
+export function houseSource(snap: Snapshot): { name: string; logo: string; color: string } | null {
+  const all = snap.data.services_status ?? [];
+  if (all.some((c) => (c.connector === "netatmo" && c.modules?.length) || c.netatmo?.modules.length)) return { name: "Netatmo", logo: "netatmo", color: "#ff8d15" };
+  return all.some((c) => c.home) ? { name: "Home Assistant", logo: "home assistant", color: "#18bcf2" } : null;
+}
+
 const num = (v: unknown, digits = 0) => (typeof v === "number" ? v.toLocaleString(LOCALE, { maximumFractionDigits: digits }) : "-");
 
 /** The measures of a sensor, in reading order */
@@ -74,9 +81,8 @@ export function house(snap: Snapshot) {
   const outdoor = sensors.filter((m) => m.type === "NAModule1"), indoor = sensors.filter((m) => m.type !== "NAModule1" && m.values.temperature != null);
   const co2 = indoor.filter((m) => typeof m.values.co2 === "number").sort((a, b) => Number(b.values.co2) - Number(a.values.co2))[0];
   const worst = co2 ? Number(co2.values.co2) : 0;
-  const tiles: { label: string; value: string; sub?: string; tone?: HouseTone }[] = [
-    { label: tx("Intérieur"), value: span(numbers(indoor, "temperature"), "°"), sub: plural(indoor.length, "pièce") },
-  ];
+  const tiles: { label: string; value: string; sub?: string; tone?: HouseTone }[] = [];   // only what was measured: Tapo alone gives no room
+  if (indoor.length) tiles.push({ label: tx("Intérieur"), value: span(numbers(indoor, "temperature"), "°"), sub: plural(indoor.length, "pièce") });
   if (outdoor.length) tiles.push({ label: tx("Extérieur"), value: span(numbers(outdoor, "temperature"), "°"), sub: outdoor[0].values.humidity != null ? tx("humidité {0} %", outdoor[0].values.humidity) : undefined });
   if (co2) tiles.push({ label: tx("CO2 le plus haut"), value: `${num(worst)} ppm`, sub: co2.name, tone: co2Tone(worst) });
   const noise = numbers(sensors, "noise"), pressure = numbers(sensors, "pressure"), rain = numbers(sensors, "rain_24h");
