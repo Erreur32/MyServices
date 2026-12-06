@@ -4541,4 +4541,5 @@ export const EN: Record<string, string> = {
   "Ce fichier appartient à l'uid {0}, pas à root (une archive extraite en root garde le propriétaire de celui qui l'a construite) : ce compte peut le remplacer.": "This file belongs to uid {0}, not root (an archive extracted as root keeps the owner of whoever built it): that account can replace it.",
   "À lancer en root sur {0}, puis « Relire » :": "To run as root on {0}, then « Reread »:",
   "sous le compte propriétaire du fichier, jamais en root": "under the account that owns the file, never as root",
+  "Sans les désactivés": "Without the disabled ones",
 };
