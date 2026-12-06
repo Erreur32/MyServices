@@ -55,3 +55,24 @@ class GetFail2ban(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RestFail2ban(unittest.TestCase):
+    def test_route_gives_the_mcp_answer(self):
+        from fastapi.routing import APIRoute
+        from msv.api.routes import v1
+        route = next(r for r in v1.router.routes if isinstance(r, APIRoute) and r.path.endswith("/fail2ban"))
+        self.assertEqual(route.methods, {"GET"})
+        self.assertIn("modèle", route.tags)
+
+
+class TokenAccess(unittest.TestCase):
+    def test_read_token_reads_fail2ban_admin_sets_services(self):
+        from msv.core import tokens
+        self.assertEqual(tokens.api_route_level("GET", "fail2ban"), "read")
+        self.assertEqual(tokens.api_route_level("GET", "tools/prefs"), "read")   # unchanged: the read list comes first
+        for m, sub in (("PUT", "services/accepted"), ("PUT", "security/ignore"), ("POST", "services/watch-hidden"), ("POST", "services/new/ignore"),
+                       ("POST", "tools/prefs"), ("POST", "tools/refresh")):
+            self.assertEqual(tokens.api_route_level(m, sub), "admin", sub)
+        for m, sub in (("GET", "tokens"), ("POST", "users"), ("POST", "system/import"), ("PUT", "services/manual/x/y")):
+            self.assertIsNone(tokens.api_route_level(m, sub), sub)   # accounts, tokens, the whole configuration: never through a token
