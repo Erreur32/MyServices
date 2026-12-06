@@ -513,6 +513,7 @@ export interface ToolItem {
   latest?: string | null; latest_url?: string | null; state?: "ok" | "maj" | "err" | "absent" | "owner" | "unknown";
   hub?: string | null; hub_label?: string | null; hub_connector?: string | null;   // the server this agent reports to (installed.py HUBS)
   follows_hub?: boolean; latest_from?: "github" | "hub";   // « hub »: latest is its server's version, which it must follow
+  version_from?: "hub";   // the version its hub reports (a Beszel agent whose file belongs to its own account is never run)
 }
 
 export interface Health {

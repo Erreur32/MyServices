@@ -80,18 +80,23 @@ def tool_rows(hosts: list[dict], prefs: dict, include_hidden: bool = False) -> l
             continue
         name, ip = _machine(h)
         for i in h["tools"].get("items") or []:
-            row = installed.row_key(h.get("id"), i)
-            hidden = row in prefs.get("hidden", [])
-            if hidden and not include_hidden:
-                continue
-            out.append({"machine": name, "ip": ip, "host_id": h.get("id"), "key": i.get("key"), "label": i.get("label"), "kind": i.get("kind"),
-                        "path": i.get("path"), "version": i.get("version"), "latest": i.get("latest"), "latest_url": i.get("latest_url"),
-                        "state": installed.effective(i, h.get("id"), prefs), "repo": i.get("repo"), "update_command": i.get("update"),
-                        "note": i.get("note") or None, "unit": i.get("unit"), "unit_state": i.get("unit_state"),
-                        "ignored_version": prefs.get("ignored", {}).get(row), "muted": i.get("key") in prefs.get("muted", []), "hidden": hidden,
-                        "agent_of": i.get("hub_label"), "hub": i.get("hub"), "compared_with": "server" if i.get("latest_from") == "hub" else "github"})
+            row = _tool_row(name, ip, h.get("id"), i, prefs)
+            if include_hidden or not row["hidden"]:
+                out.append(row)
     rank = {s: n for n, s in enumerate(TOOL_STATES)}
     return sorted(out, key=lambda x: (rank.get(x["state"], 9), x["machine"].casefold(), str(x["label"]).casefold()))
+
+
+def _tool_row(name: str, ip: str, host_id, i: dict, prefs: dict) -> dict:
+    """One program of one machine, as tool_rows gives it."""
+    row = installed.row_key(host_id, i)
+    return {"machine": name, "ip": ip, "host_id": host_id, "key": i.get("key"), "label": i.get("label"), "kind": i.get("kind"),
+            "path": i.get("path"), "version": i.get("version"), "version_from": i.get("version_from") or "run",
+            "latest": i.get("latest"), "latest_url": i.get("latest_url"),
+            "state": installed.effective(i, host_id, prefs), "repo": i.get("repo"), "update_command": i.get("update"),
+            "note": i.get("note") or None, "unit": i.get("unit"), "unit_state": i.get("unit_state"),
+            "ignored_version": prefs.get("ignored", {}).get(row), "muted": i.get("key") in prefs.get("muted", []), "hidden": row in prefs.get("hidden", []),
+            "agent_of": i.get("hub_label"), "hub": i.get("hub"), "compared_with": "server" if i.get("latest_from") == "hub" else "github"}
 
 
 def hubs_of(rows: list[dict]) -> dict[str, dict]:

@@ -4239,6 +4239,7 @@ export const EN: Record<string, string> = {
   "Programmes posés hors apt et Docker (curl | bash, binaire téléchargé). L'agent de chaque machine lit leur version toutes les 6 h, d'après son catalogue et sa liste locale, ou aussitôt avec « Relire maintenant » ; MyServices compare avec la dernière version stable publiée sur GitHub. Rien n'est jamais mis à jour automatiquement : la commande est donnée, à lancer soi-même.": "Programs put outside apt and Docker (curl | bash, downloaded binary). Each machine's agent reads their version every 6 h, from its catalog and its local list, or at once with « Read again now »; MyServices compares it with the latest stable release published on GitHub. Nothing is ever updated automatically: the command is given, to run yourself.",
   "Relire maintenant les logiciels installés, sans attendre leurs 6 h : en SSH en une minute environ, par l'agent à son prochain relevé (15 min au plus)": "Read the installed programs again now, without waiting for their 6 h: over SSH in about a minute, by the agent at its next report (15 min at most)",
   "Relire maintenant": "Read again now",
+  "annoncée par {0}": "reported by {0}",
   "Relecture demandée.": "Reading asked.",
   "Relecture demandée : {0}.": "Reading asked: {0}.",
   "{0} vers {1} (SSH)": "{0} around {1} (SSH)",
