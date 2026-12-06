@@ -1629,8 +1629,8 @@ def main():
         "docker_unreachable": [MACHINES[ip][0] for ip, c in dock.items() if c is None],
         "machines": {ip: {"name": m[0], "role": m[1], **MACHINE_FLAGS[ip]} for ip, m in MACHINES.items()},
         "npm_instances": NPM_IPS,
-        "connectors": [{**{k: v for k, v in vars(st).items() if k != "extra"}, **({"ip": st.extra["ip"]} if st.extra.get("ip") else {})}
-                       for st in CONNECTOR_STATUS],  # ip : la machine visée (deux machines peuvent porter le même nom)
+        "connectors": [{**{k: v for k, v in vars(st).items() if k != "extra"}, **{k: st.extra[k] for k in ("ip", "host") if st.extra.get(k)}}
+                       for st in CONNECTOR_STATUS],  # ip : la machine visée (deux machines peuvent porter le même nom) ; host : celui de son URL
         "categories": [n for n, _ in CATEGORIES] + ["Autre"],
         "hosts": rows,
         "proposals": [p for p in detected_apps if not p["linked"]],
