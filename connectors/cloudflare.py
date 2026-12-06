@@ -3,10 +3,13 @@ the firewall, the server behind and the DNS queries.
 
 Routes read: GET /zones, GET /zones/{id}/settings/{setting} (one by one, the global read is deprecated), GET /zones/{id}/dns_records and POST /graphql
 (Analytics: queries only). DNS: only the name, type and proxied state of the web records are kept, never their content: origin addresses are not stored.
+Only whether an A or AAAA record points to a private address (192.168.x, 10.x, fd00::…) is kept: such a name answers nothing from the Internet.
 Firewall events: the client's address is never asked for. Paths and user agents are written by whoever sends the request: cut to MAX_NAME, shown as text.
 A token without one of the optional rights (DNS, Zone Settings, Analytics) still lists its domains: what it cannot read is named in the problems.
 """
 from __future__ import annotations
+
+import ipaddress
 
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -174,6 +177,17 @@ def _spaced(n: int) -> str:
     return f"{n:,}".replace(",", " ")
 
 
+def _private(r: dict) -> bool:
+    """An A or AAAA record whose address is private, loopback or link-local: the name is reachable from the local network only."""
+    if r.get("type") not in ("A", "AAAA"):
+        return False
+    try:
+        ip = ipaddress.ip_address(str(r.get("content") or "").strip())
+    except ValueError:
+        return False
+    return ip.is_private or ip.is_loopback or ip.is_link_local
+
+
 class Cloudflare(StatusConnector):
     type = "cloudflare"
     label = "Cloudflare"
@@ -224,7 +238,7 @@ class Cloudflare(StatusConnector):
         total = (got.get("result_info") or {}).get("total_count")
         if total is None:
             return None
-        records = [{"name": r.get("name"), "type": r.get("type"), "proxied": r.get("proxied") is True}
+        records = [{"name": r.get("name"), "type": r.get("type"), "proxied": r.get("proxied") is True, **({"private": True} if _private(r) else {})}
                    for r in got.get("result") or [] if isinstance(r, dict) and r.get("type") in WEB_RECORDS]
         return {"total": total, "proxied": sum(1 for r in records if r["proxied"]), "records": records}
 
