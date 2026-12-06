@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Fixed
+- **Installed by hand, Beszel agent without a version**: the Beszel installer gives the agent's file to the `beszel` account (so it can update itself), and the reading never runs a program another account than root can replace: the row stayed « not read », with no version. Its version now comes from the Beszel hub, from the Beszel connector's last good reading (no new call), and the row is compared with the latest release like the others (« up to date » or « update available »); its sheet says « reported by Beszel ».
+
 ## v0.46.0 (2026-12-06)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
