@@ -338,21 +338,21 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
       </div>
     );
   }
-  if (sub === "fail2ban") {   // its own entry of the side menu, under Security: the machines' own Fail2ban, then the ones LogviewR reads
+  if (sub === "fail2ban") {   // its own entry of the side menu, under Security: the machines' own Fail2ban, then the ones LogviewR or BanviewR reads
     const machines = machineFail2ban(snap.health), read = readF2b(machines).length;
     return (
       <div className="flex flex-col gap-4 py-4">
-        <PageHead icon={Ban} title={tx("Fail2ban")} tags={<HeadTags counts={read ? [plural(read, "machine lue", "machines lues")] : []} sources={[tools[0]]} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["logviewr"]} />} />
+        <PageHead icon={Ban} title={tx("Fail2ban")} tags={<HeadTags counts={read ? [plural(read, "machine lue", "machines lues")] : []} sources={[tools[0]]} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["logviewr", "banviewr"]} />} />
         {sources.length > 0 && <Fail2banStats sources={sources} />}
         {machines.length > 0 && <MachineFail2ban rows={machines} />}
         {sources.map((c) => <Fail2banCard key={`${c.connector}/${c.name}`} c={c} />)}
-        {!sources.length && !machines.length && <Empty>{tx("Aucun Fail2ban n'est relié : reliez LogviewR dans Réglages, Connecteurs.")}</Empty>}
+        {!sources.length && !machines.length && <Empty>{tx("Aucun Fail2ban n'est relié : reliez LogviewR ou BanviewR dans Réglages, Connecteurs.")}</Empty>}
       </div>
     );
   }
   return (
     <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={ShieldCheck} title={tx("Sécurité")} tags={<HeadTags counts={[bySsh]} sources={tools} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["wazuh", "crowdsec", "logviewr"]} />} />
+      <PageHead icon={ShieldCheck} title={tx("Sécurité")} tags={<HeadTags counts={[bySsh]} sources={tools} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["wazuh", "crowdsec", "logviewr", "banviewr"]} />} />
       <Figures snap={snap} findings={findings} admin={admin} />
       {sub === "overview" && <Watch rows={rows} open={pick} ignore={admin ? ignore : undefined} />}
       {sub === "overview" && admin && ignored.length > 0 && <Ignored keys={ignored} restore={restore} />}
@@ -361,8 +361,8 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
       {sub === "access" && <AccessList snap={snap} />}
       {sub === "network" && <PortsList snap={snap} ctl={ctl} />}
       {sub === "certs" && <Certificates snap={snap} />}
-      <InfoNote>{tx("Cette page lit ce que vos outils savent (Fail2ban par LogviewR, Nginx Proxy Manager, SSH, MynetworK). Elle ne change rien et ne donne pas de note : des faits, du plus grave au moins grave.")}</InfoNote>
-      {sources.length === 0 && <InfoNote tone="warn">{tx("Aucun Fail2ban n'est relié : reliez LogviewR (Réglages, Connecteurs) pour voir les bannissements et les menaces.")}</InfoNote>}
+      <InfoNote>{tx("Cette page lit ce que vos outils savent (Fail2ban par LogviewR ou BanviewR, Nginx Proxy Manager, SSH, MynetworK). Elle ne change rien et ne donne pas de note : des faits, du plus grave au moins grave.")}</InfoNote>
+      {sources.length === 0 && <InfoNote tone="warn">{tx("Aucun Fail2ban n'est relié : reliez LogviewR ou BanviewR (Réglages, Connecteurs) pour voir les bannissements et les menaces.")}</InfoNote>}
     </div>
   );
 }
