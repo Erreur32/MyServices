@@ -270,6 +270,32 @@ class Events(unittest.TestCase):
         self.assertEqual(watcher.tool_snaps(None, none), (None, None))
 
 
+class HubReported(unittest.TestCase):
+    """A Beszel agent whose file belongs to the beszel account is never run: its version comes from its hub."""
+
+    def hosts(self):
+        items = installed.parse(0, OUT)["items"]
+        return [{"id": "h1", "name": "Jarvis · 10.0.0.1", "reachable": True, "tools": {"available": True, "items": items}}]
+
+    def test_version_du_hub_pour_un_agent_non_lance(self):
+        hosts = self.hosts()
+        installed.hub_reported(hosts, {"10.0.0.1": {"beszel": "0.21.2"}, "10.0.0.9": {"beszel": "0.1"}})
+        by = {i["key"]: i for i in hosts[0]["tools"]["items"]}
+        self.assertEqual((by["beszel-agent"]["version"], by["beszel-agent"]["version_from"]), ("0.21.2", "hub"))
+        self.assertNotIn("version_from", by["croc"])   # read by running it: untouched
+        by["beszel-agent"]["latest"] = "0.21.2"
+        self.assertEqual(installed.state_of(by["beszel-agent"]), "ok")   # no longer « owner »
+        by["beszel-agent"]["latest"] = "0.22.0"
+        self.assertEqual(installed.state_of(by["beszel-agent"]), "maj")
+
+    def test_sans_hub_rien_ne_change(self):
+        hosts = self.hosts()
+        installed.hub_reported(hosts, {})
+        agent = next(i for i in hosts[0]["tools"]["items"] if i["key"] == "beszel-agent")
+        self.assertIsNone(agent["version"])
+        self.assertEqual(installed.state_of(agent), "owner")
+
+
 class Refresh(unittest.TestCase):
     """« Read again now »: the time of a reading, the requests and their delay, the agents told once, the SSH cache and GitHub asked again."""
     def setUp(self):
