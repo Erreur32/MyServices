@@ -18,7 +18,7 @@ const WORDS = (): Record<string, string> => ({
   hosts: tx("hôtes"), redirects: tx("redirections"), dead: tx("morts"), streams: tx("flux"), acls: tx("listes d'accès"), monitors: tx("sondes"),
   rewrites: tx("réécritures DNS"), user_rules: tx("règles"), entities: tx("entités"), unavailable: tx("indisponibles"), batteries_low: tx("piles faibles"),
   automations: tx("automatisations"), updates: tx("mises à jour"), addons: tx("modules"), machines: tx("machines"), agents: tx("agents"), alerts: tx("alertes"),
-  devices: tx("appareils"), online: tx("en ligne"), unifi: "UniFi", freebox: "Freebox", jails: tx("prisons"), bans_24h: tx("bannis sur 24 h"), threats: tx("menaces"),
+  devices: tx("appareils"), online: tx("en ligne"), unifi: "UniFi", freebox: "Freebox", jails: tx("prisons"), bans_24h: tx("bannis sur 24 h"), banned_now: tx("bannis en ce moment"), threats: tx("menaces"),
   stream: tx("caméras"), modules: tx("appareils"), rooms: tx("pièces"), ai: tx("lignes IA"), host: tx("relevés"), frigate: "Frigate", checks: tx("contrôles"), environments: tx("environnements"),
 });
 const SHORT = 14;   // longer values wait for the open card
