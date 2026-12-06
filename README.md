@@ -236,7 +236,7 @@ A connector lets MyServices read a tool through its API, **read-only**: give it 
 | **DNS** | **AdGuard Home**, **Cloudflare**, Pi-hole, Technitium DNS |
 | **Monitoring** | **Beszel**, **Uptime Kuma**, **Dozzle**, **Glances**, **LogviewR**, Prometheus, Healthchecks, Netdata, Pulse, **Speedtest Tracker**, Webmin, Umami, **Rybbit** |
 | **Network** | **MynetworK** (UniFi and Freebox through it), **UniFi Network** (direct), Tailscale / Headscale, OPNsense, NetAlertX, Internet box (UPnP IGD), FRITZ!Box, SFR Box, Livebox, Vodafone Station, Sagemcom F@st, Bbox, Swisscom Internet-Box, Compal Connect Box, Telekom Speedport, Technicolor Homeware, T-Mobile Home Internet, Hitron CODA, Verizon Fios, Arris SURFboard, Liberty gateway, OpenWrt, MikroTik RouterOS, Asus (AsusWRT / Merlin), TP-Link Archer (these four routers: not tested on a real router yet) |
-| **Security** | **Wazuh**, CrowdSec, BanviewR (Fail2ban) |
+| **Security** | **Wazuh**, CrowdSec, BanviewR (Fail2ban: bans, 30-day statistics, firewall and ipset sets) |
 | **Virtualization and containers** | **Dockhand**, Proxmox VE, Proxmox Datacenter Manager, VMware vCenter, VMware ESXi (without vCenter), Portainer, Arcane, Unraid |
 | **Storage and backups** | Proxmox Backup Server, Veeam Backup & Replication, Veeam for Microsoft 365, Backrest, borgmatic, UrBackup, TrueNAS, Synology DSM, remote folder (FTP, FTPS, Samba) |
 | **Power** | UPS (NUT) |
@@ -338,6 +338,8 @@ Schedules can also be edited live in Collection › Tasks and schedules, except 
 <summary><b>API and MCP</b></summary>
 
 A REST API (`/api/v1/…`, OpenAPI documentation at `/api/v1/docs`) and an **MCP server** (`/mcp`, `msv_mcp_` token) let your tools and AI assistants read the same data. Create tokens in Administration › Integrations › API and MCP, with a validity you choose: **read** (the default), **runs** (read + ask for a collection or a new reading of the installed programs) or **admin** (settings included; a duration is required and your password is asked). Each MCP tool has its own switch.
+
+Fail2ban in one call: the MCP tool `get_fail2ban` (each machine's own fail2ban, then each LogviewR or BanviewR source with its statistics and BanviewR's firewall; `counted` says which figures count when both read the same fail2ban).
 
 Updates of the whole network in one call: `GET /api/v1/updates` and the MCP tool `get_updates` (MyServices itself, system packages and restarts required, MyServices agents, newer container images, services read by a connector, programs installed by hand; a summary with counts first, `only=` picks sections). Programs installed by hand, machine by machine: `GET /api/v1/tools` and the MCP tool `list_installed_tools` (each agent with the server it reports to, and when each machine was read); `refresh_installed_tools` (a **runs** token) reads them again now. MyServices agents: `GET /api/v1/agents/overview` and `list_agents` (state, silent ones first, version, update stuck; nothing of their token). Docker per machine: `GET /api/v1/containers` and `list_containers` (stopped with their image, unhealthy, restarting, busiest). Uptime: `GET /api/v1/availability` and `get_availability` (worst first, `below=` and `kind=` filters, the daily cells only on request). `list_events` also filters by `machine` and `source`. `get_backups` also lists the backup folders found on the machines that no set follows yet (`local_dirs`). All of them except `refresh_installed_tools` are read only and open to a **read** token.
 
