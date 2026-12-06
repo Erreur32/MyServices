@@ -16,7 +16,7 @@ const GROUP: Record<string, string> = {
   panne: "services", retabli: "retours", unhealthy: "services", connecteur: "services", connecteur_version: "services", connecteur_ok: "retours",
   hors_ligne: "machines", en_ligne: "retours", ssh_down: "machines", ssh_ok: "retours",
   nouveau: "inventaire", disparu: "inventaire", appareil: "inventaire", securite: "securite", menace: "securite", jail_hausse: "securite", web_pic: "securite", aspiration: "securite", maj_image: "inventaire", maj_machine: "inventaire", maj_logiciel: "inventaire", logiciel_arret: "machines", agent_silencieux: "machines", agent_revenu: "retours", ui_hors: "securite", dns: "securite", perime: "veille",
-  vm_arret: "machines", vm_marche: "retours", stockage: "machines", stockage_ok: "retours",
+  vm_arret: "machines", vm_marche: "retours", stockage: "machines", stockage_ok: "retours", sauvegarde: "machines", sauvegarde_ok: "retours",
   health_ok: "retours", health_warn: "sante", health_crit: "sante", health_down: "sante",
 };
 export const GROUPS: [string, string, string][] = [
