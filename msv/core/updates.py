@@ -85,7 +85,8 @@ def tool_rows(hosts: list[dict], prefs: dict, include_hidden: bool = False) -> l
             if hidden and not include_hidden:
                 continue
             out.append({"machine": name, "ip": ip, "host_id": h.get("id"), "key": i.get("key"), "label": i.get("label"), "kind": i.get("kind"),
-                        "path": i.get("path"), "version": i.get("version"), "latest": i.get("latest"), "latest_url": i.get("latest_url"),
+                        "path": i.get("path"), "version": i.get("version"), "version_from": i.get("version_from") or "run",
+                        "latest": i.get("latest"), "latest_url": i.get("latest_url"),
                         "state": installed.effective(i, h.get("id"), prefs), "repo": i.get("repo"), "update_command": i.get("update"),
                         "note": i.get("note") or None, "unit": i.get("unit"), "unit_state": i.get("unit_state"),
                         "ignored_version": prefs.get("ignored", {}).get(row), "muted": i.get("key") in prefs.get("muted", []), "hidden": hidden,
