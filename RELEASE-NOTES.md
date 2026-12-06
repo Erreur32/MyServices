@@ -1,42 +1,35 @@
-# Release notes: MyServices 0.48.0
+# Release notes: MyServices 0.49.0
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.48.0** (6 December 2026) tidies the Backups menu, reads Fail2ban through BanviewR, can warn you when a backup is late, and shows only what you have linked.
+**0.49.0** (6 December 2026) edits in windows you can open from any page, counts each fail2ban once with more from BanviewR, and keeps « Deal with now » to one line per service down.
 
 ## For everyone
 
-**Backups: three entries instead of six**
-- **By machine**, **Sets** and **Add backups**. Each page has an ⓘ icon that says what it is for.
-- **Add backups** has three tabs. Sources come first: the ones already wired, then the apps seen in Services, the rest folded. The two other tabs list what MyServices found on your machines that no set watches: folders and cron lines.
-- A folder found is followed in one click, with its maximum age, or ignored for good. A cron line can be ignored too, and « Ignored » proposes them again.
-- « Copies elsewhere » moved to **Sets**, with a « Find the copies » button. The « no copy elsewhere » badge of By machine leads there.
-- The former addresses still work: they open the new place.
+**Edit in a window, from anywhere**
+- A set of backups, a machine (its SSH access on the Access tab), a new SSH connection and a connector open in a window over the page you are on.
+- Closing it, or « Back », leaves the page as it was: no more edit page reached from several places and a return that lands somewhere else.
+- The former edit addresses still work: they open the list with the window over it.
+- Backups › Add › « Folders not followed »: « Archive » follows a folder as an archive, and « Set up… » opens its window before following it.
 
-**An alert when a backup is late**
-- A new alert kind, « Backup late or failing », with its return to normal (« Backup up to date »).
-- You choose: nothing is sent until one of your rules ticks it, and no preset turns it on.
+**« Deal with now »: one line per service down**
+- Every NPM entry, Apache or nginx domain leading to the same address and port is one service: one line, with its name and how many domains lead to it.
+- When a machine no longer answers the ping, only its line stays, with how many services went down with it.
+- Each domain still has its event in Events.
 
-**BanviewR connector (Fail2ban)**
-- Read-only, with a BanviewR API token that has the `read` scope. One connector covers every fail2ban instance BanviewR follows.
-- Security › Fail2ban shows it like LogviewR: jails, bans of the last 24 h, 7-day statistics with the country and network of the most banned addresses, and the addresses banned right now.
-- A « threat » is an address banned by two jails or more in a day, so a repeat offender of one jail does not raise an alert.
+**Fail2ban: counted once, and more from BanviewR**
+- When BanviewR and LogviewR read the same fail2ban, BanviewR's figures count: totals, statistics, « To check » and alerts. LogviewR's card keeps its figures with a note, and the domains aimed at, which only LogviewR knows, stay.
+- LogviewR with fail2ban turned off stays read: its card says fail2ban is not read, and its logs still are.
+- **Over 30 days**: bans, distinct addresses, countries, network owners, cities and each jail with its failures.
+- **Firewall and ipset**: what BanviewR can read on each machine, its ipset and nft sets with their entries and whether a rule uses them, and the problems it finds with the command it advises. These problems are in « To check » too.
 
-**Only what is linked**
-- Menu entries and tiles that only said « - » or « not linked » are gone: Netatmo or Tapo without their source, Security › Network ports without a network tool, and empty tiles in Network, Security, AI, Video and Domotique.
-- Texts name only the tools really read: no « no Fail2ban linked » when an agent reads it, no AdGuard logo for a DNS server read by the agent.
-- In alert rules and notifications, the kinds no linked tool can produce are greyed and listed last. They stay selectable.
-
-**The green « ✓ » after an action, in one place**
-- It shows as a pill at the top centre of the screen, on every page, even when you have scrolled. It goes after a few seconds, and a click closes it.
-- Errors are unchanged: their « Warning » window, then the red line.
-
-**Installed by hand**: every column sorts, and a « Without the disabled ones » chip hides the disabled services.
+**Home Assistant (MQTT)**: a new « Security » group with fail2ban bans over 24 h, active threats and firewall problems.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.48.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Image**: `ghcr.io/erreur32/myservices:0.49.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
 - **Agents**: Linux v16 and Windows v11, unchanged.
-- **API**: `PUT /api/v1/backups/ignore` (admin); each server of `dns.servers` gives its `tool`; new alert kinds `sauvegarde` and `sauvegarde_ok`.
-- **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing to do, see [MIGRATION.md](MIGRATION.md).
+- **API**: `GET /api/v1/fail2ban` (read token); an admin token now reaches the services and security settings routes (new services, accepted points, public-ignore, hidden services, security ignore, tools prefs).
+- **MCP**: `get_fail2ban` (read), `services_config` (admin, off until switched on), `backups_config` action `ignore`; `list_services` gives the domains and the choices made.
+- **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing to do, see [MIGRATION.md](MIGRATION.md) for the MQTT group.
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).
