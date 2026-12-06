@@ -1,9 +1,11 @@
 // Backups → Settings: « Add backups » (the sources as tiles: wired, then seen on the network, the rest folded; a click opens the wizard of that source under the
-// tiles), « To link » (local backup folders and cron lines no followed set claims), copies elsewhere, searched locations, and the page of
-// one followed set (#settings/backups/<set id>), opened by « Set » in Backups → Sets. The wizards themselves (Veeam, PBS, Synology,
-// vzdump, remote folder, Home Assistant, SSH search) do not change.
-import { Archive, ArchiveRestore, ChevronDown, ChevronRight, Copy, FolderPen, FolderSearch, FolderTree, HardDrive, Home, Loader2, Pencil, PenLine, ServerCog, DatabaseBackup, SlidersHorizontal, Trash2, Undo2, X, type LucideIcon } from "lucide-react";
+// tiles), « Folders / Crons not followed » (local backup folders and cron lines no followed set claims) and the searched locations. One
+// followed set is edited in a window any page opens (SetEditor, lib/editors): its former address #settings/backups/<set id> opens Sets with
+// the window over it. The wizards themselves (Veeam, PBS, Synology, vzdump, remote folder, Home Assistant, SSH search) do not change.
+import { Archive, ArchiveRestore, ChevronDown, ChevronRight, Copy, Eye, FolderPen, FolderSearch, FolderTree, HardDrive, Home, Loader2, Pencil, PenLine, ServerCog, DatabaseBackup, SlidersHorizontal, Trash2, Undo2, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Overlay } from "../components/Overlay";
+import { closeEditor, edited, onEdited, openEditor } from "../lib/editors";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { NoteLine, Switch, TagInput } from "../components/form";
 import { Badge, Card, Dim, Loading } from "../components/ui";
@@ -153,7 +155,7 @@ function SetField({ k, children }: Readonly<{ k: string; children: ReactNode }>)
   );
 }
 
-/** One followed set on a settings page of its own (#settings/backups/<set id>), opened by « Set » in Backups → Sets */
+/** The settings of one followed set, in the window SetEditor opens */
 function SetPage({ s, m, issues, sshMachines, storages, found, busy, onChange, onRemove, onDone, setNote }: Readonly<{
   s: SetRow; m?: Machine; issues: Issue[]; sshMachines: SshMachine[]; storages: SshMachine[]; found: Found[] | null; busy: boolean;
   onChange: (body: SetChange, done?: string) => Promise<boolean>; onRemove: () => void; onDone: () => void; setNote: (n: Note) => void;
@@ -164,14 +166,13 @@ function SetPage({ s, m, issues, sshMachines, storages, found, busy, onChange, o
   const source = s.locations?.[0], folder = !!source?.editable;   // a folder place: every setting of it can change
   const raise = advised !== null && advised > s.max_age_days;
   return (
-    <Card>
-      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div className="mt-3 flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <SetIcon s={s} m={m} />
-        <h2 className="font-bold">{s.label}</h2>
+        <b className="font-bold">{s.label}</b>
         <Badge tone="off">{SRC[sourceOf(s)].label}</Badge>
         {s.archived ? <Badge tone="off">{tx("archivé")}</Badge> : <IssueBadge list={issues} />}
-        <a href="#backups/all" className="ml-auto text-sm text-link hover:underline">‹ {tx("Jeux")}</a>
-        {m && <a href={`#machines/${m.ip}`} className="text-sm text-link hover:underline">{tx("Page de la machine")} ›</a>}
+        {m && <a href={`#machines/${m.ip}`} className="ml-auto text-sm text-link hover:underline">{tx("Page de la machine")} ›</a>}
       </div>
       <SetField k={tx("Nom")}>
         {edit === "rename" ? <EditLine initial={s.label} label={tx("Nom")} onSave={(v) => save({ label: v }, tx("jeu renommé"))} onClose={() => setEdit("")} />
@@ -226,7 +227,7 @@ function SetPage({ s, m, issues, sshMachines, storages, found, busy, onChange, o
         <span className="ml-auto">{edit === "remove" ? <RemoveConfirm onConfirm={onRemove} onCancel={() => setEdit("")} />
           : <button type="button" className={danger} onClick={() => setEdit("remove")}><Trash2 size={14} aria-hidden />{tx("Retirer")}</button>}</span>
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -236,15 +237,16 @@ function ArchiveButton({ archived, busy, onClick }: Readonly<{ archived: boolean
   return <button type="button" className={quiet} disabled={busy} onClick={onClick} title={tx("Gardé dans la liste des jeux, plus surveillé")}><Archive size={14} aria-hidden />{tx("Archiver")}</button>;
 }
 
-/** Backups → Settings: « Add backups » (#settings/backups/add, its tabs …/add/folders and …/add/cron), or the page of one set (#settings/backups/<set id>) */
-type Part = "add" | "set";
+/** Backups → Settings: « Add backups » (#settings/backups/add, its tabs …/add/folders and …/add/cron); #settings/backups/<set id> (its former
+ *  page) opens Sets with the set's window */
 const ADD = "#settings/backups/add";
 /** The former sub-pages, now tabs of « Add backups » or the « Sets » page: where their address leads */
 const LEGACY: Record<string, string> = { unlinked: `${ADD}/folders`, paths: `${ADD}/folders`, copies: "#backups/all" };
 type AddTab = "sources" | "folders" | "cron";
 
-function partOf(last: string): Part {
-  return !last || last === "add" || last in LEGACY ? "add" : "set";
+/** The id of a set in a former set address, else "" */
+function setIdOf(last: string): string {
+  return !last || last === "add" || last in LEGACY ? "" : decodeURIComponent(last);
 }
 
 /** Where a legacy address leads (« …/unlinked/cron » to the cron tab), else "" */
@@ -318,12 +320,12 @@ function SourceTile({ t, on, onClick }: Readonly<{ t: Tile; on: boolean; onClick
   );
 }
 
-export function BackupsSettings({ machines = [], issues = [], backups, seen = {} }: Readonly<{ machines?: Machine[]; issues?: Issue[]; backups?: Backups | null; seen?: Record<string, string> }>) {
+export function BackupsSettings({ machines = [], backups, seen = {} }: Readonly<{ machines?: Machine[]; backups?: Backups | null; seen?: Record<string, string> }>) {
   const machineOf = (ip?: string | null) => machines.find((m) => m.ip === ip);
   const [cur, setCur] = useState<Current | null>(null), [error, setError] = useState("");
   const [found, setFound] = useState<Found[] | null>(null), [searching, setSearching] = useState(false);
   const [pick, setPick] = useState<Record<string, Choice>>({});
-  const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false), [busyId, setBusyId] = useState("");
+  const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
   const [open, setOpen] = useState("");   // source tile opened (one wizard at a time)
   const [others, setOthers] = useState(false);   // the sources neither wired nor seen on the network, folded
   const [extra, setExtra] = useState<string | null>(null);  // locations searched besides the default folder (null = the server's)
@@ -334,14 +336,16 @@ export function BackupsSettings({ machines = [], issues = [], backups, seen = {}
       .catch((e) => (e instanceof LoginRequired ? location.replace(LOGIN) : setError(String(e.message || e))));
   }, []);
   useEffect(load, [load]);
-  const route = useRoute(), last = route.split("/")[2] || "";   // a sub-page, or the id of a set (#settings/backups/<set id>)
-  useEffect(() => {   // bare address: its first page; a former sub-page: where it went (never while leaving)
-    const to = route === "#settings/backups" ? ADD : legacyTarget(route);
+  useEffect(() => onEdited(load), [load]);   // a set changed in its window
+  const route = useRoute();
+  useEffect(() => {   // bare address: its first page; a former sub-page: where it went; a former set page: Sets, its window over it
+    const id = setIdOf(route.split("/")[2] || "");
+    const to = route === "#settings/backups" ? ADD : legacyTarget(route) || (id ? "#backups/all" : "");
     if (to) location.replace(to);
+    if (id) openEditor({ kind: "set", id });
   }, [route]);
   const sub = route.split("/")[3];
   const tab: AddTab = sub === "folders" || sub === "cron" ? sub : "sources";
-  const issuesOf = (id: string) => issues.filter((i) => i.set_id === id);
 
   const search = async () => {
     setSearching(true); setNote(null);
@@ -358,19 +362,9 @@ export function BackupsSettings({ machines = [], issues = [], backups, seen = {}
     }
     setSearching(false);
   };
-  const change = async (id: string, body: SetChange, done = tx("jeu modifié : relevé en cours")) => {
-    setBusyId(id);
-    const ok = await act(() => send("PATCH", `backups/settings/${id}`, body), done, setNote);
-    setBusyId("");
-    if (ok) load();
-    return ok;
-  };
-  const remove = async (id: string) => {
-    if (await act(() => send("DELETE", `backups/settings/${id}`), tx("sauvegarde retirée"), setNote)) location.hash = "backups/all";
-  };
   const chosen = Object.entries(pick).filter(([, c]) => c.on);
   const valid = chosen.length > 0 && chosen.every(([, c]) => c.label.trim() && Number(c.age) >= 0.1 && Number(c.age) <= 365);
-  const followItems = async (items: { ip: string; path: string; label: string; max_age_days: number }[]) => {
+  const followItems = async (items: { ip: string; path: string; label: string; max_age_days: number; archived?: boolean }[]) => {
     setBusy(true);
     const ok = await act(() => send("PUT", "backups/settings", { items }), tx("{0} : premier relevé en cours, l'onglet Sauvegardes apparaît ensuite", plural(items.length, "dossier suivi", "dossiers suivis")), setNote);
     setBusy(false);
@@ -566,8 +560,8 @@ export function BackupsSettings({ machines = [], issues = [], backups, seen = {}
   const unfollowed = foundOf(backups), ignored: Ignored = cur.ignored ?? { folders: [], crons: [] };
   const addTabs: [AddTab, string, number | null][] = [["sources", tx("Sources"), null], ["folders", tx("Dossiers non suivis"), unfollowed.unlisted], ["cron", tx("Crons non suivis"), unfollowed.crons.length]];
   const foundAct: FoundActions = {
-    follow: async (h, path, age) => {
-      const ok = await followItems([{ ip: h.ip, path, label: `${h.label} : ${path}`, max_age_days: age }]);
+    follow: async (h, path, age, archived) => {
+      const ok = await followItems([{ ip: h.ip, path, label: `${h.label} : ${path}`, max_age_days: age, ...(archived ? { archived } : {}) }]);
       if (ok) load();
       return ok;
     },
@@ -578,9 +572,8 @@ export function BackupsSettings({ machines = [], issues = [], backups, seen = {}
       return ok;
     },
   };
-  const one = cur.sets.find((x) => x.id === last);
-  const pages: Record<Part, ReactNode> = {
-      add: <Card>
+  const addCard = (
+      <Card>
         <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-line">
           <h2 className="mr-2 flex items-center gap-2 pb-2 font-bold"><SlidersHorizontal size={16} />{tx("Ajouter des sauvegardes")}</h2>
           <div role="tablist" className="flex gap-1">
@@ -599,16 +592,88 @@ export function BackupsSettings({ machines = [], issues = [], backups, seen = {}
           {WHERE}</>}
         {tab === "cron" && <><FoundCrons rows={unfollowed.crons} act={foundAct} />
           <IgnoredList items={ignored.crons.map((l) => ({ key: l, text: <code className="break-all font-mono text-xs">{l}</code>, back: () => void foundAct.ignore("cron", l, "", false) }))} /></>}
-      </Card>,
-      set: one ? <SetPage s={one} m={machineOf(one.origin_ip)} issues={issuesOf(one.id)} sshMachines={cur.ssh_machines ?? []} storages={cur.storages ?? []} found={found} busy={busyId === one.id}
-        onChange={(body, done) => change(one.id, body, done)} onRemove={() => void remove(one.id)} onDone={load} setNote={setNote} />
-        : <Card><p className="text-sm text-muted">{tx("Ce jeu n'existe plus.")} <a href="#backups/all" className="text-link hover:underline">{tx("Jeux")} ›</a></p></Card>,
-  };
+      </Card>
+  );
   return (
     <div className="flex flex-col gap-4">
       <span className="text-sm text-muted">{plural(live.length, "jeu suivi", "jeux suivis")} · {plural(wired, "source branchée", "sources branchées")}</span>
       <NoteLine note={note} />
-      {pages[partOf(last)]}
+      {addCard}
     </div>
+  );
+}
+
+/** The settings window of one followed set, opened from any page (Sets, By machine, a former address): everything its page had */
+export function SetEditor({ id, machines, issues }: Readonly<{ id: string; machines: Machine[]; issues: Issue[] }>) {
+  const [cur, setCur] = useState<Current | null>(null), [error, setError] = useState("");
+  const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
+  const load = useCallback(() => {
+    read<Current>("backups/settings").then((c) => { setCur(c); setError(""); })
+      .catch((e) => (e instanceof LoginRequired ? location.replace(LOGIN) : setError(String(e.message || e))));
+  }, []);
+  useEffect(load, [load]);
+  const s = cur?.sets.find((x) => x.id === id);
+  const change = async (body: SetChange, done = tx("jeu modifié : relevé en cours")) => {
+    setBusy(true);
+    const ok = await act(() => send("PATCH", `backups/settings/${encodeURIComponent(id)}`, body), done, setNote);
+    setBusy(false);
+    if (ok) { load(); edited(); }
+    return ok;
+  };
+  const remove = async () => {
+    if (await act(() => send("DELETE", `backups/settings/${encodeURIComponent(id)}`), tx("sauvegarde retirée"), setNote)) { edited(); closeEditor(); }
+  };
+  const done = () => { load(); edited(); };
+  let body: ReactNode = <Loading error={error} />;
+  if (cur && s) body = <SetPage s={s} m={machines.find((m) => m.ip === s.origin_ip)} issues={issues.filter((i) => i.set_id === id)} sshMachines={cur.ssh_machines ?? []}
+    storages={cur.storages ?? []} found={null} busy={busy} onChange={change} onRemove={() => void remove()} onDone={done} setNote={setNote} />;
+  else if (cur) body = <p className="mt-3 text-sm text-muted">{tx("Ce jeu n'existe plus.")}</p>;
+  return (
+    <Overlay title={<><SlidersHorizontal size={18} aria-hidden />{tx("Régler le jeu")}</>} onClose={closeEditor} wide>
+      {body}
+      <NoteLine note={note} />
+    </Overlay>
+  );
+}
+
+/** « Set up… » on a found folder: its name, the age after which it is late, or followed as an archive; then the set's own window for the rest */
+export function FollowEditor({ ip, path, label, age }: Readonly<{ ip: string; path: string; label: string; age: number }>) {
+  const [name, setName] = useState(label), [days, setDays] = useState(String(age)), [archived, setArchived] = useState(false);
+  const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
+  const ok = name.trim() !== "" && (archived || (Number(days) >= 0.1 && Number(days) <= 365));
+  const follow = async () => {
+    setBusy(true);
+    let ids: string[] = [];
+    const sent = await act(async () => {
+      ids = (await send<{ ids?: string[] }>("PUT", "backups/settings", { items: [{ ip, path, label: name.trim(), max_age_days: archived ? 2 : Number(days), archived }] })).ids ?? [];
+    }, archived ? tx("dossier suivi comme archive : inventorié, sans alerte") : tx("dossier suivi : premier relevé en cours"), setNote);
+    setBusy(false);
+    if (!sent) return;
+    edited();
+    if (ids[0]) openEditor({ kind: "set", id: ids[0] });
+    else closeEditor();
+  };
+  return (
+    <Overlay title={<><Eye size={18} aria-hidden />{tx("Suivre ce dossier")}</>} onClose={closeEditor} medium>
+      <p className="mt-3 text-sm"><code className="break-all font-mono text-xs">{path}</code></p>
+      <div className="mt-3 flex flex-col gap-3">
+        <label className="flex flex-col gap-1 text-xs text-muted">{tx("Nom")}
+          <input className={`${input} py-1.5`} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className={`flex items-center gap-2 text-sm ${archived ? "opacity-50" : ""}`}>
+          <span className="whitespace-nowrap text-muted">{tx("En retard après")}</span>
+          <input className={`${input} !w-20 py-1`} type="number" min={0.1} max={365} step="any" value={days} disabled={archived} aria-label={tx("Âge max (j)")} onChange={(e) => setDays(e.target.value)} />{tx("j")}
+        </label>
+        <span className="flex flex-wrap items-center gap-2">
+          <Switch on={archived} label={tx("Suivre comme archive")} onChange={setArchived} />
+          <span className="whitespace-nowrap text-sm">{tx("Suivre comme archive")}</span>
+          <Dim>{tx("Inventorié (taille, date) mais jamais en retard : pour une vieille archive à garder.")}</Dim>
+        </span>
+        <InfoNote>{tx("Ensuite, la fenêtre du jeu s'ouvre pour le reste : horaire attendu, rétention, copies ailleurs, note.")}</InfoNote>
+        <div><button type="button" className={primary} disabled={!ok || busy} onClick={() => void follow()}>
+          {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Eye size={14} aria-hidden />}{archived ? tx("Suivre comme archive") : tx("Suivre")}</button></div>
+      </div>
+      <NoteLine note={note} />
+    </Overlay>
   );
 }
