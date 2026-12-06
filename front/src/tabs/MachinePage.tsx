@@ -195,7 +195,9 @@ export function MachinePage({ snap, m, scan, model, state, detail, figures, onMa
 }>) {
   const admin = snap.me.role === "admin";
   useEffect(() => {   // #machines/<ip>/settings, /access, /agent: its information, the settings window over it (closed: back on #machines/<ip>)
-    if (focusTab && admin) openEditor({ kind: "machine", ip: m.ip, ...(focusTab === "access" ? { tab: location.hash.endsWith("/agent") ? "agent" : "access" } : {}) }, `#machines/${m.ip}`);
+    if (!focusTab || !admin) return;
+    const agent = location.hash.endsWith("/agent");
+    openEditor(focusTab === "access" ? { kind: "machine", ip: m.ip, tab: agent ? "agent" : "access" } : { kind: "machine", ip: m.ip }, `#machines/${m.ip}`);
   }, [focusTab, admin, m.ip]);
   const head = (back: ReactNode, right: ReactNode) => (
     <div className="flex flex-wrap items-center gap-3">
