@@ -430,7 +430,58 @@ def installed_tools(machine: str | None = None, state: str | None = None, query:
     counts = {s: sum(1 for r in rows if r["state"] == s) for s in updates.TOOL_STATES}
     return {"generated": health.get("timestamp"), "count": len(rows), "by_state": {k: v for k, v in counts.items() if v},
             "tools": rows, "servers": updates.hubs_of(rows), "machines_not_read": updates.unread_tool_machines(hosts),
-            "github": health.get("tools_github")}   # what GitHub answered at the last pass: token read or refused, quota left
+            "github": health.get("tools_github"),   # what GitHub answered at the last pass: token read or refused, quota left
+            "readings": tools_readings(hosts)}
+
+
+def _agent_rows() -> list[dict] | None:
+    import sqlite3
+    try:
+        return agents_store().listing()
+    except (OSError, sqlite3.Error):
+        return None
+
+
+def tools_readings(hosts: list[dict] | None = None) -> list[dict]:
+    """For each machine whose programs installed by hand are read: how, when, and a « read again now » still waiting (installed.refresh_view)."""
+    from msv.collect import installed
+    if hosts is None:
+        hosts = (read_produced(HEALTH_STATS) or {}).get("hosts") or []
+    return installed.refresh_view(hosts, _agent_rows(), Path(core.CFG["state_dir"]))
+
+
+def tools_refresh_state() -> dict:
+    """What the page shows next to « Read again now »: each machine's reading, and the seconds before all of them may be asked again."""
+    from msv.collect import installed
+    return {"readings": tools_readings(), "wait": installed.refresh_wait(Path(core.CFG["state_dir"]), None), "gap": installed.REFRESH_GAP}
+
+
+class RefreshRefused(ValueError):
+    """A « read again now » that cannot be taken: unknown machine, or asked a moment ago (wait: seconds)."""
+    def __init__(self, msg: str, wait: int = 0):
+        super().__init__(msg)
+        self.wait = wait
+
+
+def refresh_installed(machine: str | None, why: str) -> dict:
+    """« Read again now » the programs installed by hand of one machine (name, IP or id) or of all of them: kept for the agents (told at their next
+    report), then a health pass of that machine (or a full one) that reads again over SSH the machines it reads that way. A pass already
+    running is waited for, never doubled. RefreshRefused when the machine is unknown or was asked less than REFRESH_GAP ago."""
+    from msv.collect import installed
+    hosts = (read_produced(HEALTH_STATS) or {}).get("hosts") or []
+    ip = None
+    if machine:
+        m = machine.casefold()
+        found = next((r for r in installed.refresh_view(hosts, None, Path(core.CFG["state_dir"]))
+                      if m in (r["machine"].casefold(), r["ip"], str(r["id"]).casefold())), None)
+        if not found:
+            raise RefreshRefused(f"machine inconnue, ou dont les logiciels ne sont pas lus : {machine}")
+        ip = found["ip"]
+    if wait := installed.ask_refresh(Path(core.CFG["state_dir"]), ip):
+        raise RefreshRefused(f"relecture déjà demandée il y a peu : réessayer dans {wait} s", wait)
+    if core.enabled("health"):
+        core.run_chain(["health"], why, ("--only", ip) if ip else ())
+    return {"ok": True, "machine": ip, **tools_refresh_state()}
 
 
 AGENT_STATES = ("silencieux", "en attente", "actif")   # the order of the answer: the silent ones first
