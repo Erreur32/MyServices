@@ -339,7 +339,7 @@ class Refresh(unittest.TestCase):
         installed.agent_refresh_due(self.dir, 2, "10.0.0.2", "15", now=1100.0)
         self.assertEqual(installed.refresh_view(hosts, agents_, self.dir, now=1120.0)[1]["expected_at"], 1100 + installed.REFRESH_AGENT_WAIT + 30)
         hosts[0]["tools"]["read_at"] = 1065
-        self.assertEqual((installed.refresh_view(hosts, agents_, self.dir, now=1120.0)[0]["pending"]), False)   # read: done
+        self.assertFalse(installed.refresh_view(hosts, agents_, self.dir, now=1120.0)[0]["pending"])   # read: done
 
 
 if __name__ == "__main__":
