@@ -44,7 +44,7 @@ const sectionTarget = (id: string) => id === "network" ? { redirect: (discoveryM
 function SectionPanel({ section, snap }: Readonly<{ section: string; snap: Snapshot }>) {
   switch (section) {
     case "accounts": return <Accounts me={snap.me.username} />;
-    case "alerts": return <NotificationsHub />;
+    case "alerts": return <NotificationsHub snap={snap} />;
     case "connectors": return <Connectors snap={snap} part={connectorsPart(location.hash.split("/")[2])} />;
     case "machines": return <MachinesSection snap={snap} />;
     case "discovery": return <NetworkSettings snap={snap} parts={["mode", "suggestions", "forgotten"]} />;   // Collection › Discovery
