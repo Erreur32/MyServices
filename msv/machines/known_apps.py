@@ -187,7 +187,7 @@ APPS: tuple[App, ...] = (
     App("networking-toolbox", "Networking Toolbox", "Outils", title=r"networking toolbox", images=("lissy93/networking-toolbox",)),
     App("nextexplorer", "NextExplorer", CAT_FILES, title=r"^nextexplorer", images=("nxzai/explorer",)),
     App("myservices", "MyServices", "Monitoring", title=r"^myservices\b", images=("ghcr.io/erreur32/myservices",)),
-    App("banviewr", "BanviewR", CAT_SECURITY, title=r"^banviewr", images=("ghcr.io/erreur32/banviewr",)),
+    App("banviewr", "BanviewR", CAT_SECURITY, title=r"^banviewr", images=("ghcr.io/erreur32/banviewr",), connector="banviewr"),
     App("topviewr", "TopviewR", "Monitoring", title=r"^topviewr", images=("ghcr.io/erreur32/topviewr",)),
     App("tailscale-node", "Tailscale", CAT_NETWORK, ui="none", images=("tailscale/tailscale",), proc=r"^tailscaled$"),
     App("exim", "Exim", CAT_SYSTEM, ui="none", proc=r"^exim4?$"),

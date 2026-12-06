@@ -28,7 +28,7 @@ Every connector declares one or more **families** (`kinds`): what it brings to M
 | `health` | CPU, memory, disks, SMART, temperature, failed services of machines | Beszel |
 | `backups` | Jobs, last run, size, where the copies are | Veeam, remote folders (FTP, FTPS, Samba) |
 | `dns` | Rewrites, domains, servers in sync | AdGuard Home |
-| `security` | Bans, threats, scenarios | LogviewR (Fail2ban), CrowdSec |
+| `security` | Bans, threats, scenarios | LogviewR (Fail2ban), BanviewR (Fail2ban), CrowdSec |
 | `containers` | Container managers: environments, containers, image updates | Dockhand, Portainer, Arcane, Dozzle |
 | `virtualization` | Nodes, virtual machines, storage, backups of VMs | Proxmox VE and Backup Server, vCenter, Unraid, Pulse |
 | `services` | Services published or watched, certificates, uptime | Nginx Proxy Manager, Uptime Kuma, Web-Check |

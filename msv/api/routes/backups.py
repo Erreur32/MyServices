@@ -83,6 +83,23 @@ def backups_follow(body: BackupFollow, request: Request):
     return backups_call(request, "sauvegardes suivies", plural(len(body.items), "dossier"), go)
 
 
+class BackupIgnore(BaseModel):
+    kind: str = Field(pattern="^(folder|cron)$")
+    value: str = Field(max_length=500)
+    host_id: str = Field(default="", max_length=120)
+    ignored: bool = True
+
+
+@router.put(API + "/backups/ignore", tags=["sauvegardes"], summary="Ne plus proposer un dossier de sauvegarde ou une ligne cron trouvés mais pas suivis, ou les proposer de nouveau (admin)")
+def backups_ignore(body: BackupIgnore, request: Request):
+    def go(b):
+        out = b.set_ignored(body.kind, body.value, body.ignored, body.host_id)
+        core.run_chain(["backups"], "Sauvegardes")   # the lists of the page follow at the next reading
+        return out
+    what = "dossier" if body.kind == "folder" else "ligne cron"
+    return backups_call(request, f"{what} ignoré" if body.ignored else f"{what} de nouveau proposé", body.value[:120], go)
+
+
 class VeeamAccount(BaseModel):
     url: str
     user: str = ""

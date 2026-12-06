@@ -774,6 +774,7 @@ def dns_check(rows):
         "resolver": None if ADGUARD else {"servers": resolv, "search": search},   # no DNS tool wired: the container's own resolvers
         "servers": {ip: ({"name": MACHINES[ip][0] if ip in MACHINES else ADGUARD[ip].conf.get("label", ip),
                           "container": ADGUARD[ip].conf.get("target") or ADGUARD[ip].conf.get("url"),
+                          "tool": ADGUARD[ip].type,   # adguard, or dns-agent (Pi-hole, dnsmasq, Unbound, BIND read by the agent): the page names and draws each one
                           "readable": confs[ip] is not None,
                           "rewrites": len(confs[ip]["rewrites"]) if confs[ip] else None,
                           "user_rules": len(confs[ip]["user_rules"]) if confs[ip] else None}

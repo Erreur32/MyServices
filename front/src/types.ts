@@ -160,6 +160,7 @@ export interface DnsServer {
   rewrites: number | null;
   silent: number;
   resolver?: boolean;   // a resolver of the container itself (no DNS tool wired): it answers, but holds no configuration to read
+  tool?: "adguard" | "dns-agent";   // the connector that reads it; absent before 0.48 (then AdGuard)
 }
 
 export interface Rewrite {
@@ -932,9 +933,10 @@ export interface FreeboxInfo {
   missing_rights?: string[];
   hosts?: number | null; hosts_active?: number | null;   // devices the box has seen, and the ones active now
 }
-/** LogviewR : fail2ban */
+/** LogviewR, BanviewR : fail2ban */
 export interface SecurityConnector extends InfraConnector {
-  jails?: string[]; bans_24h?: number; bans?: { ip: string; jail: string; time: number; failures?: number }[]; threat_count?: number; log_sources?: number;
+  jails?: string[]; bans_24h?: number; banned_now?: number;   // banned_now: BanviewR only
+  bans?: { ip: string; jail: string; time: number; failures?: number }[]; threat_count?: number; log_sources?: number;
   big_logs?: { plugin: string; path: string; size: number; modified: string | null }[];   // biggest log files LogviewR reads (size only)
   stats?: Fail2banStats | null;   // 7 days of bans, worked out by the connector (connectors/logviewr.py ban_stats)
   threats?: { domains?: string[]; key: string; kind: "ip_escalation" | "asn_campaign" | "autre"; ips: string[]; ip_count: number; jails: string[]; bans: number | null; first: number | null; last: number | null; severity: number | null; asn: string | null }[];

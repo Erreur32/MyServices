@@ -1,5 +1,5 @@
 // Menu de gauche : groupes, entrées, icône, libellé, visibilité (hors composants, voir lib/forms.ts).
-import { Activity, Bot, Boxes, Camera, Cloud, Film, Gauge, ListOrdered, ListChecks, Radio, Sparkles, ArrowDownUp, Copy, FolderSearch, Cpu, Ban, Bell, Eye, FileBadge, FileText, Globe, HardDrive, History, House, Info, KeyRound, Layers, LayoutDashboard, Link2, List, Mail, Monitor, Network, Package, PenLine, Plug, Plus, Radar, RefreshCw, Router, ScanSearch, ScrollText, Send, Server, Shield, ShieldCheck, SlidersHorizontal, Stethoscope, Timer, Users, Video, Webhook, Workflow, type LucideIcon } from "lucide-react";
+import { Activity, Bot, Boxes, Camera, Cloud, Film, Gauge, ListOrdered, ListChecks, Radio, Sparkles, ArrowDownUp, Cpu, Ban, Bell, Eye, FileBadge, FileText, Globe, HardDrive, History, House, Info, KeyRound, Layers, LayoutDashboard, List, Mail, Monitor, Network, Package, PenLine, Plug, Plus, Radar, RefreshCw, Router, ScanSearch, ScrollText, Send, Server, Shield, ShieldCheck, SlidersHorizontal, Stethoscope, Timer, Users, Video, Webhook, Workflow, type LucideIcon } from "lucide-react";
 import type { Snapshot } from "../api";
 import type { TabId } from "./summary";
 import { tx } from "./i18n";
@@ -27,6 +27,8 @@ const group = (id: string, tab: TabId, icon: LucideIcon, label: string, subs: Na
 const views = (id: string, tab: TabId, subs: NavItem[]): NavItem => group(id, tab, Eye, tx("Vue"), subs);
 const unifiShown = (s: Snapshot) => (s.data.services_status ?? []).some((c) => c.connector === "unifi") || (s.data.network ?? []).some((c) => !!c.unifi);
 const boxShown = (s: Snapshot) => (s.data.services_status ?? []).some((c) => !!c.box);
+/** Sensitive ports come from the devices a network tool listed with their open ports: without one, nothing was looked at */
+export const portsShown = (s: Snapshot) => (s.data.network ?? []).some((c) => (c.devices ?? []).length > 0);
 const scanShown = (s: Snapshot) => (s.data.network ?? []).some((c) => c.connector === "mynetwork");
 
 /** The side menu, in five groups; an entry whose source is missing is left out, and so is a group left empty. The pages of
@@ -84,8 +86,8 @@ export const NAV: NavGroup[] = [
     ] },
     { id: "domotique", hash: "domotique/overview", tab: "domotique", icon: House, label: tx("Domotique"), subs: [
       sub("domotique-overview", "domotique/overview", "domotique", LayoutDashboard, tx("Vue d'ensemble")),
-      sub("domotique-netatmo", "domotique/netatmo", "domotique", House, "Netatmo"),
-      sub("domotique-tapo", "domotique/tapo", "domotique", Plug, "Tapo"),
+      sub("domotique-netatmo", "domotique/netatmo", "domotique", House, "Netatmo", hasDomotique),   // Netatmo, or the house read through Home Assistant
+      sub("domotique-tapo", "domotique/tapo", "domotique", Plug, "Tapo", hasTapo),
     ] },
     { id: "ai", hash: "ai", tab: "ai", icon: Bot, label: tx("IA et agents"), subs: [
       sub("ai-overview", "ai/overview", "ai", LayoutDashboard, tx("Vue d'ensemble")),
@@ -100,7 +102,7 @@ export const NAV: NavGroup[] = [
       sub("security-overview", "security/overview", "security", Eye, tx("Vue d'ensemble")),   // the findings of every page below, always shown
       sub("security-sites", "security/sites", "security", Globe, tx("Sites exposés")),
       sub("security-access", "security/access", "security", KeyRound, tx("Accès SSH")),
-      sub("security-ports", "security/network", "security", Radar, tx("Ports du réseau")),
+      sub("security-ports", "security/network", "security", Radar, tx("Ports du réseau"), portsShown),   // a scanner (MynetworK, NetAlertX…) listed devices
       sub("security-certs", "security/certs", "security", FileBadge, tx("Certificats")),
       sub("fail2ban", "security/fail2ban", "security", Ban, tx("Fail2ban"), (s) => (s.data.security ?? []).length > 0 || readF2b(machineFail2ban(s.health)).length > 0),   // a Fail2ban read (LogviewR, or a machine's own)
       sub("security-traffic", "security/traffic", "security", Activity, tx("Trafic web"), (s) => webMachines(s.health).length > 0),   // NPM logs read by an agent or SSH
@@ -112,9 +114,6 @@ export const NAV: NavGroup[] = [
         { ...sub("backups-all", "backups/all", "backups", Layers, tx("Jeux")), also: ["settings/backups"] }   // the page of one set: #settings/backups/<set id>,
       ]),
       sub("backups-add", "settings/backups/add", "settings", Plus, tx("Ajouter des sauvegardes")),
-      sub("backups-unlinked", "settings/backups/unlinked", "settings", Link2, tx("À relier")),
-      sub("backups-copies", "settings/backups/copies", "settings", Copy, tx("Copies ailleurs")),
-      sub("backups-paths", "settings/backups/paths", "settings", FolderSearch, tx("Emplacements cherchés")),
     ] },
   ] },
   { id: "collect", label: tx("Collecte"), items: [   // what feeds the app: the sources it reads, what it finds by itself, when it runs

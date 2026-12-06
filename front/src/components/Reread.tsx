@@ -1,4 +1,5 @@
 // « Relire » : a machine, a connector or a service read right now, on its own, without waiting for its period or for a whole pass.
+import { toast } from "../lib/toast";
 import { useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { LOGIN, LoginRequired, send } from "../api";
@@ -39,6 +40,7 @@ export function RereadButton({ label, tip, run, compact = false, onNote, classNa
   const say = onNote ?? setOwn;
   useEffect(() => {
     if (!own) return undefined;
+    if (own.ok) toast(own.text);
     const t = setTimeout(() => setOwn(null), NOTE_MS);
     return () => clearTimeout(t);
   }, [own]);

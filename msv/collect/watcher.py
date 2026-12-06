@@ -69,7 +69,7 @@ COLLECTOR = CFG["collector_name"] or socket.gethostname()
 SEVERITY = {"panne": 3, "unhealthy": 3, "perime": 3, "securite": 2, "ui_hors": 1,
             "nouveau": 1, "disparu": 1, "retabli": 0, "dns": 2,
             "hors_ligne": 3, "ssh_down": 3, "en_ligne": 0, "ssh_ok": 0, "connecteur": 2, "connecteur_ok": 0, "connecteur_version": 1, "appareil": 1,
-            "vm_arret": 2, "vm_marche": 0, "stockage": 2, "stockage_ok": 0, "menace": 2, "nextcloud": 1, "maj_image": 1, "maj_machine": 1, "maj_logiciel": 1, "logiciel_arret": 2, "agent_silencieux": 1, "agent_revenu": 0, "jail_hausse": 2, "web_pic": 2, "aspiration": 1}
+            "vm_arret": 2, "vm_marche": 0, "stockage": 2, "stockage_ok": 0, "menace": 2, "nextcloud": 1, "maj_image": 1, "maj_machine": 1, "maj_logiciel": 1, "logiciel_arret": 2, "agent_silencieux": 1, "agent_revenu": 0, "jail_hausse": 2, "web_pic": 2, "aspiration": 1, "sauvegarde": 2, "sauvegarde_ok": 0}
 LABEL = {"panne": "🔴 Panne", "retabli": "🟢 Rétabli", "nouveau": "🆕 Nouveau", "disparu": "➖ Disparu",
          "securite": "🛡️ Sécurité", "ui_hors": "🌐 UI sans domaine", "unhealthy": "💔 Unhealthy",
          "perime": "⏱️ Données périmées", "hors_ligne": "📴 Machine hors ligne",
@@ -78,7 +78,8 @@ LABEL = {"panne": "🔴 Panne", "retabli": "🟢 Rétabli", "nouveau": "🆕 Nou
          "appareil": "📡 Nouvel appareil", "vm_arret": "⏹️ VM arrêtée", "vm_marche": "▶️ VM en marche",
          "stockage": "💽 Stockage presque plein", "stockage_ok": "💽 Stockage dégagé", "menace": "🚨 Nouvelle menace", "nextcloud": "☁️ Nextcloud à regarder",
          "maj_image": "🐳 Image à mettre à jour", "maj_machine": "📦 Mises à jour machine", "maj_logiciel": "🧰 Logiciel à mettre à jour", "logiciel_arret": "🧰 Logiciel arrêté", "agent_silencieux": "📡 Agent silencieux", "agent_revenu": "📡 Agent revenu", "jail_hausse": "📈 Jail qui monte",
-         "web_pic": "🌊 Pic de trafic web", "aspiration": "🕸️ Aspiration diffuse"}
+         "web_pic": "🌊 Pic de trafic web", "aspiration": "🕸️ Aspiration diffuse",
+         "sauvegarde": "💾 Sauvegarde en retard", "sauvegarde_ok": "💾 Sauvegarde à jour"}
 STORAGE_FULL = 90   # % used of a Proxmox storage
 SURGE_MIN, SURGE_FACTOR = 20, 3   # a jail « goes up » from this many bans in 24 h AND this many times its usual daily number
 NPM_TYPES = {"proxy", "redirect", "dead", "stream"}  # entrées lues dans NPM (les autres : « local »)
@@ -337,8 +338,11 @@ def diff_virt(prev: dict, cur: dict, pending: dict) -> tuple[list[dict], dict]:
     return ev, new_pending
 
 
+THREAT_SOURCE = {"logviewr": "LogviewR", "banviewr": "BanviewR"}
+
+
 def threat_snaps(data: dict) -> dict | None:
-    """Active threats read by LogviewR (attack correlation: one IP across jails, or a campaign from one AS). None: no LogviewR read
+    """Active threats read by LogviewR or BanviewR (attack correlation: one IP across jails, or a campaign from one AS). None: neither read
     this time (cut or failing), the known ones are kept."""
     rows = [c for c in data.get("security") or [] if c.get("ok") and not c.get("stale")]
     if not rows:
@@ -349,7 +353,7 @@ def threat_snaps(data: dict) -> dict | None:
             what = "IP qui passe d'un jail à l'autre" if t.get("kind") == "ip_escalation" else f"campagne depuis {t.get('asn') or 'un même réseau'}"
             out[f'menace:{c.get("name")}:{t.get("key")}'] = {
                 "label": ", ".join(t.get("ips") or [])[:80] or "?", "target": ", ".join(t.get("jails") or []) or None,
-                "detail": f'{what} : {t.get("ip_count")} IP, {plural(t.get("bans") or "?", BAN)} (LogviewR)'}
+                "detail": f'{what} : {t.get("ip_count")} IP, {plural(t.get("bans") or "?", BAN)} ({THREAT_SOURCE.get(c.get("connector"), "Fail2ban")})'}
     return out
 
 
@@ -409,6 +413,37 @@ def diff_silent(prev: dict | None, cur: dict | None) -> tuple[list[dict], dict |
           for k, v in cur.items() if k not in prev]
     ev += [{"kind": "agent_revenu", "key": k, "label": v["label"], "machine": v["machine"], "target": v["target"], "detail": "son agent envoie de nouveau ses relevés"}
            for k, v in prev.items() if k not in cur]
+    return ev, cur
+
+
+BACKUP_BAD = ("warn", "crit", "down")
+
+
+def backup_snaps() -> dict | None:
+    """The followed backup sets (archived ones left out) and their level, from backups.json; None when it cannot be read (no backups, or
+    not published yet): then nothing changes."""
+    try:
+        b = json.loads((DATA.parent / "backups.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return {f'sauvegarde:{s["id"]}': {"label": str(s.get("label") or s["id"])[:120], "machine": s.get("origin_label"), "target": str(s.get("label") or s["id"])[:120],
+                                      "level": s.get("level"), "text": "; ".join(str(w) for w in s.get("why") or [])[:300] or "en retard"}
+            for s in b.get("sets") or [] if isinstance(s, dict) and s.get("id") and not s.get("archived")}
+
+
+def diff_backups(prev: dict | None, cur: dict | None) -> tuple[list[dict], dict | None]:
+    """« sauvegarde » when a set already followed turns late or failing, « sauvegarde_ok » when it is up to date again. A set just added, removed
+    or archived says nothing; the first reading is the reference. Sent only to the rules that ask for these kinds, like every kind."""
+    if cur is None or prev is None:
+        return [], prev if cur is None else cur
+    ev = []
+    for k, v in cur.items():
+        was = prev.get(k)
+        if was is None or (v["level"] in BACKUP_BAD) == (was.get("level") in BACKUP_BAD):
+            continue
+        bad = v["level"] in BACKUP_BAD
+        ev.append({"kind": "sauvegarde" if bad else "sauvegarde_ok", "key": k, "label": v["label"], "machine": v.get("machine"), "target": v["target"],
+                   "detail": v["text"] if bad else "de nouveau à jour"})
     return ev, cur
 
 
@@ -710,7 +745,8 @@ def main() -> int:
     peaks, scraped = web_snaps(hosts)
     wpev, wpcur = diff_points("web_pic", state.get("web_peaks"), peaks)
     asev, ascur = diff_points("aspiration", state.get("web_scraped"), scraped)
-    events = sorted(tev + xev + iev + uev + jev + mjev + wpev + asev + luev + ldev + agev + events, key=lambda e: -SEVERITY[e["kind"]])
+    bkev, bkcur = diff_backups(state.get("backups"), backup_snaps())
+    events = sorted(tev + xev + iev + uev + jev + mjev + wpev + asev + luev + ldev + agev + bkev + events, key=lambda e: -SEVERITY[e["kind"]])
     nev, ncur = diff_network(state.get("network"), network_snaps(data) if data.get("network") else None)
     events = sorted(nev + events, key=lambda e: -SEVERITY[e["kind"]])
     age = (datetime.now(timezone.utc) - datetime.fromisoformat(data["generated"])).total_seconds() / 60
@@ -736,7 +772,7 @@ def main() -> int:
         icur, jcur, ucur = state.get("images", icur), state.get("jails_up", jcur), state.get("machine_updates", ucur)
         mjcur, wpcur, ascur = state.get("machine_jails_up", mjcur), state.get("web_peaks", wpcur), state.get("web_scraped", ascur)
         lucur, ldcur = state.get("tool_updates", lucur), state.get("tools_down", ldcur)
-        agcur = state.get("agents_silent", agcur)
+        agcur, bkcur = state.get("agents_silent", agcur), state.get("backups", bkcur)
 
     if dry:
         print(f"=== DRY RUN (baseline={baseline}) · {plural(len(events), 'événement')} ===")
@@ -766,7 +802,7 @@ def main() -> int:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps({"snap": cur, "pending": pending, "history": history,  # NOSONAR S2083: path from the config or environment, never from a request; only the content comes from the user
                                       "machines": mcur, "mpending": mpending, "dns": dcur,
-                                      "connectors": ccur, "cpending": cpending, "network": ncur, "virt": vcur, "vpending": vpending, "threats": tcur, "nextcloud": xcur, "images": icur, "machine_updates": ucur, "jails_up": jcur, "machine_jails_up": mjcur, "web_peaks": wpcur, "web_scraped": ascur, "tool_updates": lucur, "tools_down": ldcur, "agents_silent": agcur,
+                                      "connectors": ccur, "cpending": cpending, "network": ncur, "virt": vcur, "vpending": vpending, "threats": tcur, "nextcloud": xcur, "images": icur, "machine_updates": ucur, "jails_up": jcur, "machine_jails_up": mjcur, "web_peaks": wpcur, "web_scraped": ascur, "tool_updates": lucur, "tools_down": ldcur, "agents_silent": agcur, "backups": bkcur,
                                       "stale_reported": state.get("stale_reported", False) if same_gen else age > STALE_MIN,
                                       "gen": data.get("generated"), "last_run": now},
                                      ensure_ascii=False), encoding="utf-8")

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GithubStatus, Health, ServiceStatus, ToolItem } from "../types";
 import { searchHit } from "./filter";
-import { addLine, askedText, githubNote, ownerFix, newer, readAt, serviceUpdate, shownState, toolRows, toolText, unreadMachines, updatesCount, withPref, type ToolReading } from "./installedTools";
+import { addLine, askedText, githubNote, ownerFix, versionKey, newer, readAt, serviceUpdate, shownState, toolRows, toolText, unreadMachines, updatesCount, withPref, type ToolReading } from "./installedTools";
 
 const item = (o: Partial<ToolItem>): ToolItem => ({
   key: "croc", label: "croc", path: "/usr/local/bin/croc", src: "c", kind: "outil", repo: "schollz/croc", update: "", note: "",
@@ -110,5 +110,12 @@ describe("ownerFix", () => {
   it("dans un dossier personnel : pas de chown, et rien quand le programme est lu", () => {
     expect(ownerFix({ ...base, path: "/home/u/.local/bin/herdr" })?.cmd).toBeNull();
     expect(ownerFix({ ...base, read: "as" })).toBeNull();
+  });
+});
+
+describe("versionKey", () => {
+  it("trie par les nombres, pas par le texte", () => {
+    const sorted = ["1.10.0", "v1.9.2", "0.46.1", "0.9", null].map((v) => [v, versionKey(v)] as const).sort((a, b) => a[1].localeCompare(b[1])).map(([v]) => v);
+    expect(sorted).toEqual([null, "0.9", "0.46.1", "v1.9.2", "1.10.0"]);
   });
 });

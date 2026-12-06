@@ -1,6 +1,6 @@
 // Home page figures: a line of key figures, then the counters of each subject in a compact grid (two to six columns with the width);
 // a click on a group title opens its page, a click on a counter opens it filtered.
-import { Bot, Boxes, Camera, Cloud, HardDrive, HeartPulse, Layers, Monitor, PackageCheck, Plug, ShieldCheck } from "lucide-react";
+import { Bot, Boxes, Camera, Cloud, HardDrive, HeartPulse, Layers, Monitor, Network, PackageCheck, Plug, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { read } from "../api";
 import { StatTile } from "./StatTile";
@@ -49,7 +49,7 @@ export function statGroups(snap: Snapshot, nav: Open): Partial<Record<TabId, Rea
       ["warn", local.filter((r) => r.web === "ui" && !r.direct_ok).length, tx("UI sans domaine"), { src: ["local"] }], ["off", n(local, "off"), tx("non testés"), { src: ["local"], status: ["off"] }]]} />,
     health && <Group key="hl" mark={<Mark Icon={HeartPulse} tone="text-ok" />} title={tx("🩺 Santé")} sub={tx("{0} machines", health.hosts.length)} accent="border-l-ok" tab="machines" nav={nav} cells={[
       ["ok", hl("ok"), tx("OK"), { health: ["ok"] }], ["warn", hl("warn"), tx("à surveiller"), { health: ["warn"] }], ["bad", hl("crit"), tx("critiques"), { health: ["crit"] }], ["bad", hl("down"), tx("injoignables"), { health: ["down"] }]]} />,
-    dns && <Group key="dns" mark={<Mark app="AdGuard Home" Icon={Boxes} />} title="DNS" sub={dnsSync(dns, Date.parse(data.generated)).label} accent="border-l-link" tab="dns" nav={nav} sides={[
+    dns && <Group key="dns" mark={<Mark app={Object.values(dns.servers).every((v) => !v.resolver && (v.tool ?? "adguard") === "adguard") ? "AdGuard Home" : undefined} Icon={Network} />} title="DNS" sub={dnsSync(dns, Date.parse(data.generated)).label} accent="border-l-link" tab="dns" nav={nav} sides={[
       [tx("Domaines"), [
         ["ok", data.hosts.filter((r) => r.dns && r.enabled && !r.dns.issues.length).length, tx("OK"), { anchor: ["domains"] }],
         ["warn", data.hosts.filter((r) => r.dns && r.enabled && r.dns.issues.length).length, tx("à vérifier"), { anchor: ["domains"] }],

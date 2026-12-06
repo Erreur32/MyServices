@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { read, ROOT, type Snapshot } from "../api";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { StatTile } from "../components/StatTile";
-import { batteryTone, co2Pin, house, linePath, measures, moduleState, scaleOf, shutterState, type HouseTone, type Point } from "../lib/domotique";
+import { batteryTone, co2Pin, house, houseSource, linePath, measures, moduleState, scaleOf, shutterState, type HouseTone, type Point } from "../lib/domotique";
 import { appIcon } from "../lib/appIcons";
 import { dateTime } from "../lib/format";
 import { plural, tx } from "../lib/i18n";
@@ -253,11 +253,11 @@ function CameraCard({ m, picture }: Readonly<{ m: NetatmoModule; picture: boolea
 const place = (m: NetatmoModule, note: string) => [m.room, note].filter(Boolean).join(" · ");
 
 export function Netatmo({ snap }: Readonly<{ snap: Snapshot }>) {
-  const h = house(snap), curves = useCurves(h.sensors);
+  const h = house(snap), curves = useCurves(h.sensors), src = houseSource(snap) ?? { name: "Netatmo", logo: "netatmo" };   // Home Assistant when it is the only source
   const colors = new Map(h.sensors.map((m, i) => [m.id ?? m.name, COLORS[i % COLORS.length]]));
   return (
     <div className="flex flex-col gap-5 py-4">
-      <PageHead icon={House} logo={appIcon(["netatmo"])} title="Netatmo" tags={null} actions={snap.me.role === "admin" ? <ConnectorsLink types={["netatmo"]} /> : undefined} />
+      <PageHead icon={House} logo={appIcon([src.logo])} title={src.name} tags={null} actions={snap.me.role === "admin" ? <ConnectorsLink types={["netatmo"]} /> : undefined} />
       <section>
         <h2 className="text-2xl font-extrabold leading-tight sm:text-3xl">{h.title}</h2>
         <p className="mt-1.5 text-[15px] text-muted">{h.text}</p>

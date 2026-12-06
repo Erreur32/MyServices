@@ -25,7 +25,7 @@ function dominantColor(kinds: string[]): string {
 
 /** What each return to normal answers */
 const CLEARS: Record<string, string[]> = {
-  retabli: ["panne"], en_ligne: ["hors_ligne"], agent_revenu: ["agent_silencieux"], ssh_ok: ["ssh_down"], connecteur_ok: ["connecteur"], vm_marche: ["vm_arret"], stockage_ok: ["stockage"],
+  retabli: ["panne"], en_ligne: ["hors_ligne"], agent_revenu: ["agent_silencieux"], ssh_ok: ["ssh_down"], connecteur_ok: ["connecteur"], vm_marche: ["vm_arret"], stockage_ok: ["stockage"], sauvegarde_ok: ["sauvegarde"],
   health_ok: ["health_warn", "health_crit", "health_down"],
 };
 

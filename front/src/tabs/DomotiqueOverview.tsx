@@ -6,7 +6,7 @@ import { FoldPanel } from "../components/FoldPanel";
 import { StatTile } from "../components/StatTile";
 import { TableCard } from "../components/ui";
 import { appIcon } from "../lib/appIcons";
-import { deviceRows, house, openCount, type DeviceRow, type HouseTone } from "../lib/domotique";
+import { deviceRows, house, houseSource, openCount, type DeviceRow, type HouseTone } from "../lib/domotique";
 import { useSort } from "../lib/filter";
 import { tapoSummary } from "../lib/tapo";
 import { tx } from "../lib/i18n";
@@ -33,7 +33,7 @@ function BrandCard({ href, name, color, figures, note }: Readonly<{ href: string
 const deviceKey = (r: DeviceRow, k: string): string | number => (k === "battery" ? r.battery ?? -1 : String(r[k as "name" | "brand" | "kind" | "room" | "state"]).toLowerCase());
 
 export function DomotiqueOverview({ snap }: Readonly<{ snap: Snapshot }>) {
-  const h = house(snap), tapo = tapoSummary(snap);
+  const h = house(snap), tapo = tapoSummary(snap), src = houseSource(snap);   // no Netatmo nor Home Assistant (Tapo alone): no house card at 0
   const { sorted: rows, ...sort } = useSort(deviceRows(snap), deviceKey, "");
   return (
     <div className="flex flex-col gap-5 py-4">
@@ -51,13 +51,13 @@ export function DomotiqueOverview({ snap }: Readonly<{ snap: Snapshot }>) {
         </FoldPanel>
       )}
       <div className="grid gap-3 xl:grid-cols-2">
-        <BrandCard href="#domotique/netatmo" name="Netatmo" color="#ff8d15" figures={[
+        {src && <BrandCard href="#domotique/netatmo" name={src.name} color={src.color} figures={[
           { label: tx("Capteurs"), value: String(h.sensors.length) },
           ...(h.shutters.length ? [{ label: tx("Volets ouverts"), value: `${openCount(h.shutters)}/${h.shutters.length}` }] : []),
           ...(h.blinds.length ? [{ label: tx("Stores ouverts"), value: `${openCount(h.blinds)}/${h.blinds.length}` }] : []),
           ...(h.cameras.length ? [{ label: tx("Caméras"), value: String(h.cameras.length) }] : []),
           ...(h.rooms.length ? [{ label: tx("Pièces chauffées"), value: String(h.rooms.length) }] : []),
-        ]} />
+        ]} />}
         {tapo && (
           <BrandCard href="#domotique/tapo" name="Tapo" color="#4acbd6" figures={[
             { label: tx("Appareils"), value: String(tapo.devices) },

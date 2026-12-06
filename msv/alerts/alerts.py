@@ -42,7 +42,7 @@ KINDS = {
     "health_crit": ("Santé critique", "sante"), "health_warn": ("Santé à surveiller", "sante"),
     "health_down": ("Machine injoignable (santé)", "sante"),
     "securite": ("Sécurité (ACL, SSL)", "securite"), "ui_hors": ("Interface sans domaine", "securite"),
-    "menace": ("Nouvelle menace (LogviewR)", "securite"),
+    "menace": ("Nouvelle menace (Fail2ban)", "securite"),
     "nextcloud": ("Nextcloud : point à regarder", "connecteurs"),
     "maj_image": ("Image de conteneur à mettre à jour", "connecteurs"), "maj_machine": ("Mises à jour de machine en attente", "machines"),
     "maj_logiciel": ("Logiciel installé à la main à mettre à jour", "machines"), "logiciel_arret": ("Logiciel installé à la main arrêté", "machines"), "agent_silencieux": ("Agent MyServices silencieux", "machines"), "jail_hausse": ("Jail Fail2ban qui monte", "securite"),
@@ -53,10 +53,11 @@ KINDS = {
     "nouveau": ("Nouveau service", "inventaire"), "disparu": ("Service disparu", "inventaire"),
     "appareil": ("Nouvel appareil sur le réseau", "inventaire"),
     "vm_arret": ("VM ou conteneur arrêté", "machines"), "stockage": ("Stockage Proxmox presque plein", "machines"),
+    "sauvegarde": ("Sauvegarde en retard ou en erreur", "sauvegardes"),
 }
 GROUPS = {"services": "Services", "machines": "Machines", "sante": "Santé", "securite": "Sécurité / DNS",
-          "connecteurs": "Connecteurs et collecte", "inventaire": "Inventaire"}
-RESOLVES = {"retabli": "panne", "en_ligne": "hors_ligne", "agent_revenu": "agent_silencieux", "ssh_ok": "ssh_down", "connecteur_ok": "connecteur", "vm_marche": "vm_arret", "stockage_ok": "stockage",
+          "connecteurs": "Connecteurs et collecte", "inventaire": "Inventaire", "sauvegardes": "Sauvegardes"}
+RESOLVES = {"retabli": "panne", "en_ligne": "hors_ligne", "agent_revenu": "agent_silencieux", "ssh_ok": "ssh_down", "connecteur_ok": "connecteur", "vm_marche": "vm_arret", "stockage_ok": "stockage", "sauvegarde_ok": "sauvegarde",
             "health_ok": ("health_crit", "health_warn", "health_down")}
 CHANNELS = {"discord": ("url",), "telegram": ("token", "chat_id"), "webhook": ("url", "token")}
 SECRET_FIELDS = {"url", "token"}  # chat_id n'est pas un secret

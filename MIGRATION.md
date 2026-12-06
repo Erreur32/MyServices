@@ -5,6 +5,14 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.47.0 → 0.48.0
+
+**Nothing to do.** No volume, agent or database change. Good to know:
+- **Backups menu**: three entries (By machine, Sets, Add backups). The former addresses `#settings/backups/unlinked`, `…/copies` and `…/paths` lead to their new place; update a bookmark if you like.
+- **New alert kind « Backup late or failing »**: nothing is sent until one of your rules ticks it (Notifications › Alert rules). The first pass after the update is the reference: no burst of alerts for sets already late.
+- **BanviewR**: a new optional connector (Fail2ban). It needs an API token with the `read` scope, created in BanviewR.
+- **DNS**: each server says which connector reads it from the next collection; until then the page shows it as before.
+
 ## 0.46.1 → 0.47.0
 
 **Nothing to do.** No volume or database change.

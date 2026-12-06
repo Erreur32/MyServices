@@ -2,7 +2,7 @@
 // produced), to watch, and the sets (filters: in use, flagged, archived), each unfolding its detail; « Set » opens the page of the set in
 // Backups → Settings. The local folders and cron lines no set claims are listed there too (« To link »).
 import { usePageView } from "../lib/route";
-import { ChevronDown, ChevronUp, HardDrive, Layers, Monitor, Plus, Terminal, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, ChevronUp, Copy, Eye, EyeOff, HardDrive, Layers, Monitor, Plus, Terminal, SlidersHorizontal } from "lucide-react";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import { type Snapshot } from "../api";
 import { useFilter, type Facet, type Selected, useSort } from "../lib/filter";
@@ -12,16 +12,21 @@ import { Badge, Cards, ChipButton, Dim, Empty, Fill, FilterBar, Level, Pct, Sort
 import { FoldPanel } from "../components/FoldPanel";
 import { LEVEL } from "../lib/level";
 import { Dot } from "../components/marks";
-import { primary, quiet } from "../lib/forms";
+import { input, primary, quiet, type Note } from "../lib/forms";
+import { Overlay } from "../components/Overlay";
+import { InfoNote } from "../components/InfoNote";
+import { NoteLine } from "../components/form";
+import { CopyGuesses } from "./BackupsCopies";
 import { plural, tx } from "../lib/i18n";
 import { SettingsLink } from "../components/SettingsLink";
 import { StatTile } from "../components/StatTile";
 import { HistoryTile, useBackupsHistory } from "../components/HistoryTile";
 import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
 import type { TilePoint } from "../lib/tileHistory";
-import { cronsOf, figures, newestOf, rank, sourceOf, unclaimedCrons } from "../lib/backupsState";
+import { cronsOf, figures, newestOf, rank, sourceOf, unclaimedCrons, type CronLine } from "../lib/backupsState";
 import { HeadTags } from "../components/HeadTags";
 import { PageHead } from "../components/PageHead";
+import { PageHelp } from "../components/PageHelp";
 import { MachineIcon } from "../components/MachineIcon";
 import { useStoredFlag } from "../lib/storedFlag";
 
@@ -171,7 +176,7 @@ function ByMachine({ b, initial, onSets, known }: Readonly<{ b: BackupsData; ini
   const f = useFilter(b.hosts || [], facets, text, initial);
 
   const copies = (h: BackupHost) => {
-    if (!h.copies.length) return h.sets.length ? <Badge tone="bad" outline plainText>{tx("aucune copie ailleurs")}</Badge> : <Dim>-</Dim>;
+    if (!h.copies.length) return h.sets.length ? <a href="#backups/all" className="no-underline" title={tx("Jeux › Chercher les copies")}><Badge tone="bad" outline plainText>{tx("aucune copie ailleurs")}</Badge></a> : <Dim>-</Dim>;
     return (
       <span className="flex flex-wrap gap-1">
         {h.copies.map((c) => (
@@ -236,29 +241,95 @@ function ByMachine({ b, initial, onSets, known }: Readonly<{ b: BackupsData; ini
   );
 }
 
-/** Backups → Settings → To link: local backup folders (inventoried by a set or not) and cron lines that no followed set claims */
-export function UnlinkedBackups({ b }: Readonly<{ b?: BackupsData | null }>) {
-  if (!b) return <Empty>{tx("Sauvegardes pas encore relevées.")}</Empty>;
-  const sm = b.summary;
-  const local = (b.hosts ?? []).flatMap((h) => h.local.filter((x) => x.size || x.covered.length).map((x) => ({ h, x })));
-  const orphans = unclaimedCrons(b.sets ?? [], b.hosts);
+type LocalRow = { h: BackupHost; x: BackupHost["local"][number] };
+const localKey = (r: LocalRow, k: string): string | number => {
+  switch (k) {
+    case "path": return r.x.path.toLowerCase();
+    case "size": return r.x.size ?? 0;
+    case "age": return r.x.age ?? Number.MAX_SAFE_INTEGER;
+    case "covered": return r.x.covered.length ? 1 : 0;   // the folders no set follows first
+    default: return r.h.label.toLowerCase();
+  }
+};
+type FoundCron = CronLine & { hostId: string };
+const CRON_FIELD: Record<string, (c: CronLine) => string> = { src: (c) => c.src ?? "cron", line: (c) => c.line };
+const cronKey = (c: CronLine, k: string): string => (CRON_FIELD[k]?.(c) ?? c.host).toLowerCase();
+
+/** What the backups reading found and no followed set watches: the backup folders of the machines (all, the followed ones marked) and the
+ *  backup-looking cron lines no set claims */
+export function foundOf(b: BackupsData | null | undefined) {
+  const local: LocalRow[] = (b?.hosts ?? []).flatMap((h) => h.local.filter((x) => x.size || x.covered.length).map((x) => ({ h, x })));
+  const ids = new Map((b?.hosts ?? []).map((h) => [h.label, h.id]));
+  const crons: FoundCron[] = b ? unclaimedCrons(b.sets ?? [], b.hosts).map((c) => ({ ...c, hostId: ids.get(c.host) ?? "" })) : [];
+  return { local, crons, unlisted: local.filter(({ x }) => !x.covered.length).length };
+}
+
+export interface FoundActions {
+  follow: (h: BackupHost, path: string, age: number) => Promise<boolean>;
+  ignore: (kind: "folder" | "cron", value: string, hostId: string, on: boolean) => Promise<boolean>;
+}
+
+/** Follow a folder in one click (its maximum age first), or ignore it for good */
+function FolderActions({ h, path, act }: Readonly<{ h: BackupHost; path: string; act: FoundActions }>) {
+  const [age, setAge] = useState("2"), [busy, setBusy] = useState(false);
+  const ok = Number(age) >= 0.1 && Number(age) <= 365;
+  const run = async (fn: () => Promise<boolean>) => { setBusy(true); await fn(); setBusy(false); };
   return (
-    <div className="flex flex-col gap-4">
-      <TableCard zebra title={tx("Dossiers de sauvegarde locaux")} tone={(sm.local_unlisted ?? 0) > 0 ? "warn" : "info"} empty={tx("Aucun dossier de sauvegarde local vu sur les machines lues par SSH.")}
-        note={<>{sm.local_dirs ?? local.length} {tx("trouvés,")} <b className={sm.local_unlisted ? "text-warn" : "text-txt"}>{sm.local_unlisted ?? 0}</b> {tx("non inventoriés")}</>}
-        cols={[{ label: tx("Machine"), className: "w-[14%]" }, { label: tx("Dossier"), className: "w-[28%]" }, { label: tx("Taille"), className: "w-24" }, { label: tx("Dernière modification"), className: "w-36" }, { label: tx("Inventorié") }]}   // the folder no longer takes the room left: the sets covering it do
-        rows={local.map(({ h, x }) => [
-          <b key="h" className="font-semibold">{h.label}</b>,
-          <code key="p" className="break-all font-mono text-xs">{x.path}</code>,
-          <span key="s" className="tabular-nums">{x.size ? bytes(x.size) : <Dim>-</Dim>}</span>,
-          x.age == null ? <Dim key="a">-</Dim> : <span key="a" className="whitespace-nowrap">{tx("il y a {0}", ageDays(x.age))}</span>,
-          x.covered.length ? <span key="c" className="flex flex-wrap gap-1">{x.covered.map((c) => <Badge key={c} tone="ok">{c}</Badge>)}</span> : <Badge key="c" tone="warn">{tx("non inventorié")}</Badge>,
-        ])} />
-      <TableCard zebra title={tx("Tâches cron de sauvegarde sans jeu suivi")} tone="info" empty={tx("Chaque ligne cron de sauvegarde trouvée est réclamée par un jeu suivi.")}
-        note={tx("Des lignes cron trouvées sur vos machines qu'aucun jeu suivi ne réclame : peut-être une sauvegarde à déclarer dans « Ajouter des sauvegardes ».")}
-        cols={[{ label: tx("Machine"), className: "w-[16%]" }, { label: tx("Source"), className: "w-36" }, { label: tx("Ligne") }]}
-        rows={orphans.map((c) => [<b key="h" className="font-semibold">{c.host}</b>, <Dim key="s">{c.src ?? "cron"}</Dim>, <code key="l" className="break-all font-mono text-xs">{c.line}</code>])} />
-    </div>
+    <span className="flex flex-wrap items-center justify-end gap-1.5">
+      <label className="flex items-center gap-1 text-xs text-muted" title={tx("Âge au-delà duquel le jeu est en retard")}>
+        <input className={`${input} !w-16 py-0.5 text-xs`} type="number" min={0.1} max={365} step="any" value={age} onChange={(e) => setAge(e.target.value)} aria-label={tx("Âge max (j)")} />{tx("j")}
+      </label>
+      <button type="button" className={`${primary} py-0.5 text-xs`} disabled={!ok || busy} onClick={() => void run(() => act.follow(h, path, Number(age)))}><Eye size={13} aria-hidden />{tx("Suivre")}</button>
+      <button type="button" className={`${quiet} py-0.5 text-xs`} disabled={busy} title={tx("Ne plus le proposer (archive, copie système…)")} onClick={() => void run(() => act.ignore("folder", path, h.id, true))}><EyeOff size={13} aria-hidden />{tx("Ignorer")}</button>
+    </span>
+  );
+}
+
+/** The backup folders found on the machines read over SSH: followed by a set, or not, with « Follow » and « Ignore » */
+export function FoundFolders({ rows, unlisted, act }: Readonly<{ rows: LocalRow[]; unlisted: number; act?: FoundActions }>) {
+  const sort = useSort(rows, localKey, "covered");
+  return (
+    <TableCard zebra title={tx("Dossiers de sauvegarde trouvés")} tone={unlisted > 0 ? "warn" : "info"} sort={sort} empty={tx("Aucun dossier de sauvegarde local vu sur les machines lues par SSH.")}
+      note={<>{rows.length} {tx("trouvés,")} <b className={unlisted ? "text-warn" : "text-txt"}>{unlisted}</b> {tx("non suivis")}</>}
+      cols={[{ label: tx("Machine"), className: "w-[13%]", k: "machine" }, { label: tx("Dossier"), className: "w-[26%]", k: "path" }, { label: tx("Taille"), className: "w-20", k: "size" },
+        { label: tx("Dernière modification"), className: "w-32", k: "age" }, { label: tx("Suivi"), k: "covered" }]}
+      rows={sort.sorted.map(({ h, x }) => [
+        <b key="h" className="font-semibold">{h.label}</b>,
+        <code key="p" className="break-all font-mono text-xs">{x.path}</code>,
+        <span key="s" className="tabular-nums">{x.size ? bytes(x.size) : <Dim>-</Dim>}</span>,
+        x.age == null ? <Dim key="a">-</Dim> : <span key="a" className="whitespace-nowrap">{tx("il y a {0}", ageDays(x.age))}</span>,
+        x.covered.length ? <span key="c" className="flex flex-wrap gap-1">{x.covered.map((c) => <Badge key={c} tone="ok">{c}</Badge>)}</span>
+          : <span key="c" className="flex flex-wrap items-center gap-2"><Badge tone="warn">{tx("non suivi")}</Badge>{act && <FolderActions h={h} path={x.path} act={act} />}</span>,
+      ])} />
+  );
+}
+
+/** The backup-looking cron lines that no followed set claims, each to ignore */
+export function FoundCrons({ rows, act }: Readonly<{ rows: FoundCron[]; act?: FoundActions }>) {
+  const sort = useSort(rows, cronKey, "machine");
+  return (
+    <TableCard zebra title={tx("Tâches cron de sauvegarde sans jeu suivi")} tone="info" sort={sort} empty={tx("Chaque ligne cron de sauvegarde trouvée est réclamée par un jeu suivi.")}
+      note={tx("Lisez la ligne pour voir où elle écrit, puis suivez ce dossier dans « Dossiers non suivis » : la ligne quitte alors cette liste.")}
+      cols={[{ label: tx("Machine"), className: "w-[14%]", k: "machine" }, { label: tx("Source"), className: "w-32", k: "src" }, { label: tx("Ligne"), k: "line" }, { label: "", className: "w-24" }]}
+      rows={sort.sorted.map((c) => [<b key="h" className="font-semibold">{c.host}</b>, <Dim key="s">{c.src ?? "cron"}</Dim>, <code key="l" className="break-all font-mono text-xs">{c.line}</code>,
+        act ? <button key="i" type="button" className={`${quiet} py-0.5 text-xs`} title={tx("Ne plus la proposer")} onClick={() => void act.ignore("cron", c.line, c.hostId, true)}><EyeOff size={13} aria-hidden />{tx("Ignorer")}</button> : null])} />
+  );
+}
+
+/** « Copies elsewhere » for every followed set: where each one is copied (another machine, a NAS), to link in one click (admin) */
+function FindCopies() {
+  const [open, setOpen] = useState(false), [note, setNote] = useState<Note>(null);
+  return (
+    <>
+      <button type="button" className={`${quiet} py-1`} onClick={() => setOpen(true)}><Copy size={14} aria-hidden />{tx("Chercher les copies")}</button>
+      {open && (
+        <Overlay title={<><Copy size={18} aria-hidden />{tx("Copies ailleurs")}</>} onClose={() => setOpen(false)} wide>
+          <InfoNote className="mb-2 mt-3">{tx("Une bonne sauvegarde existe aussi hors de sa machine. MyServices cherche, sur vos machines et partages réseau (NAS), la dernière archive de chaque jeu suivi : une copie reliée est comparée à la source à chaque relevé. Pour un seul jeu : sa fiche, « Copies ailleurs ».")}</InfoNote>
+          <CopyGuesses onDone={() => undefined} setNote={setNote} />
+          <NoteLine note={note} />
+        </Overlay>
+      )}
+    </>
   );
 }
 
@@ -287,6 +358,7 @@ function SetsView({ sets, b, snap, initial, alerts = false }: Readonly<{ sets: B
     <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm" aria-label={tx("Jeux")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-line/60 bg-bg px-4 py-3">
         <h2 className="flex items-center gap-2 font-bold"><Layers size={16} aria-hidden />{tx("Jeux")}</h2>
+        {snap.me.role === "admin" && <FindCopies />}
         <span className="ml-auto flex flex-wrap gap-1.5">
           {SET_FILTERS.map((x) => {
             const n = f.shown.filter(x.keep).length, on = x.id === pick;
@@ -312,6 +384,28 @@ function defaultView(alerts: boolean): View {
   return alerts ? "all" : "machines";
 }
 
+/** What the page is for and how to read it: By machine or Sets, the one open */
+function BackupsHelp({ machines }: Readonly<{ machines: boolean }>) {
+  const tiles = <p><b>{tx("Les chiffres du haut")}</b> {tx("« À jour », « En retard », « Absente ou en erreur » : l'état de chaque jeu, comparé à l'âge maximal fixé quand vous l'avez suivi. Un jeu en retard ou en erreur est compté par la pastille du menu, listé sur l'accueil et sous le filtre « Alertes » de Jeux. Pour en être prévenu, cochez « Sauvegarde en retard ou en erreur » dans une règle d'alerte (Notifications › Règles d'alerte).")}</p>;
+  if (machines) return (
+    <PageHelp title={tx("Par machine : à quoi ça sert ?")}>
+      <p>{tx("Une ligne par machine qui garde des sauvegardes : ses jeux, l'état du plus en retard, et où ses sauvegardes sont copiées.")}</p>
+      <p><b>{tx("Copies ailleurs")}</b> {tx("Une sauvegarde restée sur sa machine disparaît avec elle (disque mort, rançongiciel). La règle : une copie sur une autre machine ou un NAS. « aucune copie ailleurs » mène à Jeux › « Chercher les copies ».")}</p>
+      <p>{tx("« Voir ses jeux » ouvre la liste des jeux de cette machine.")}</p>
+      {tiles}
+    </PageHelp>
+  );
+  return (
+    <PageHelp title={tx("Jeux : à quoi ça sert ?")}>
+      <p>{tx("Un jeu, c'est une sauvegarde suivie : un dossier, une tâche Proxmox, une sauvegarde Home Assistant, un travail Veeam… avec l'âge au-delà duquel elle est en retard.")}</p>
+      <p>{tx("Un clic sur un jeu ouvre sa fiche : son dossier, son âge maximal, ses copies ailleurs, et « Retirer ».")}</p>
+      <p><b>{tx("Chercher les copies")}</b> {tx("Pour tous les jeux à la fois, MyServices cherche leur dernière archive sur vos autres machines et partages réseau (NAS), et vous propose de relier chaque copie en un clic. Une copie reliée est comparée à la source à chaque relevé.")}</p>
+      {tiles}
+      <p>{tx("Pour suivre une nouvelle sauvegarde : « Ajouter des sauvegardes ».")}</p>
+    </PageHelp>
+  );
+}
+
 export function Backups({ snap, initial, route }: Readonly<{ snap: Snapshot; initial?: Selected; route: string }>) {
   const b = snap.backups;
   const { alerts, ...hostSel } = initial ?? {};   // « alerts »: the sets on Alerts; the rest filters the machines
@@ -325,7 +419,7 @@ export function Backups({ snap, initial, route }: Readonly<{ snap: Snapshot; ini
   return (
     <div className="flex flex-col gap-4 py-4">
       <PageHead icon={HardDrive} title={tx("Sauvegardes")} tags={<HeadTags counts={[tx("{0} jeux", sm.sets), { text: tx("{0} machines", sm.hosts), title: sources.join(", ") || undefined }]} at={b.generated} />}
-        actions={<>{snap.me.role === "admin" && <a href="#settings/backups/add" className={`${primary} py-1 no-underline`}><Plus size={14} aria-hidden />{tx("Ajouter des sauvegardes")}</a>}<PeriodSwitch value={hours} onChange={setHours} /></>} />
+        actions={<><BackupsHelp machines={view === "machines"} />{snap.me.role === "admin" && <a href="#settings/backups/add" className={`${primary} py-1 no-underline`}><Plus size={14} aria-hidden />{tx("Ajouter des sauvegardes")}</a>}<PeriodSwitch value={hours} onChange={setHours} /></>} />
       <div className="flex gap-2.5 overflow-x-auto pb-1">
         <HistoryTile n={fig.ok} label={tx("À jour")} tone="ok" fact={fig.offsiteExpected ? tx("copie ailleurs : {0} sur {1}", fig.offsiteOk, fig.offsiteExpected) : undefined} kind="curve" points={hist?.ok ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={ratio} goodHigh />
         <HistoryTile n={fig.warn} label={tx("En retard")} tone={fig.warn ? "warn" : undefined} kind="strip" points={hist?.late ?? null} hours={hours} now={now} figure={missing} fmt={(p) => tx("{0} en retard", missing(p))} goodHigh={false} />

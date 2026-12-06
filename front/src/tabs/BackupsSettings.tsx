@@ -1,8 +1,8 @@
-// Backups → Settings: « Add backups » (the sources as tiles, the wired ones first; a click opens the wizard of that source under the
+// Backups → Settings: « Add backups » (the sources as tiles: wired, then seen on the network, the rest folded; a click opens the wizard of that source under the
 // tiles), « To link » (local backup folders and cron lines no followed set claims), copies elsewhere, searched locations, and the page of
 // one followed set (#settings/backups/<set id>), opened by « Set » in Backups → Sets. The wizards themselves (Veeam, PBS, Synology,
 // vzdump, remote folder, Home Assistant, SSH search) do not change.
-import { Archive, ArchiveRestore, ChevronRight, Copy, FolderPen, FolderSearch, FolderTree, HardDrive, Home, Loader2, Pencil, PenLine, ServerCog, DatabaseBackup, SlidersHorizontal, Trash2, X, type LucideIcon } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronDown, ChevronRight, Copy, FolderPen, FolderSearch, FolderTree, HardDrive, Home, Loader2, Pencil, PenLine, ServerCog, DatabaseBackup, SlidersHorizontal, Trash2, Undo2, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { NoteLine, Switch, TagInput } from "../components/form";
@@ -19,15 +19,16 @@ import { BackupsRemote, type RemoteAccountState } from "./BackupsRemote";
 import { BackupsVzdump, type VzdumpState } from "./BackupsVzdump";
 import { MachineIcon } from "../components/MachineIcon";
 import type { Backups, Machine } from "../types";
-import { CopyGuesses, LocationForm, SetCopies, type CopyRow, type LocRow, type SshMachine } from "./BackupsCopies";
-import { UnlinkedBackups } from "./Backups";
+import { LocationForm, SetCopies, type CopyRow, type LocRow, type SshMachine } from "./BackupsCopies";
+import { foundOf, FoundCrons, FoundFolders, type FoundActions } from "./Backups";
+import { PageHelp } from "../components/PageHelp";
 import { useRoute } from "../lib/route";
 import { InfoNote } from "../components/InfoNote";
 import { ChoiceFields } from "../components/ChoiceFields";
 
 export interface SetRow { id: string; label: string; origin: string; origin_ip?: string | null; path: string | null; veeam_job: string | null; agent_backup?: string | null; pbs_group: string | null; synology_task?: string | null; vzdump?: string | null; remote?: boolean; max_age_days: number; ha: boolean; editable: boolean; expect_offsite: boolean; copies?: CopyRow[]; cadence_days?: number | null; archived?: boolean; schedule?: string; retention?: string; note?: string; mode?: "latest" | "each"; locations?: LocRow[] }
 const AGES = [2, 8, 15, 31];   // thresholds advised from the observed rhythm: daily, weekly, every 15 days, monthly
-interface Current { sets: SetRow[]; exists: boolean; tab: boolean; patterns: string[]; host_patterns?: Record<string, string[]>; default_path: string; machines: number; ssh_machines?: SshMachine[]; storages?: SshMachine[]; veeam: VeeamState; ha: HaState; pbs: PbsState; synology?: SynologyState; vzdump: VzdumpState; remote?: RemoteAccountState[] }
+interface Current { ignored?: Ignored; sets: SetRow[]; exists: boolean; tab: boolean; patterns: string[]; host_patterns?: Record<string, string[]>; default_path: string; machines: number; ssh_machines?: SshMachine[]; storages?: SshMachine[]; veeam: VeeamState; ha: HaState; pbs: PbsState; synology?: SynologyState; vzdump: VzdumpState; remote?: RemoteAccountState[] }
 interface Folder { path: string; size: number | null; newest: number | null; newest_name: string; readable: boolean; followed: boolean; default?: boolean }
 interface Found { ip: string; name: string; ssh: string; ok: boolean; error: string; folders: Folder[] }
 interface Choice { on: boolean; label: string; age: string }
@@ -235,22 +236,96 @@ function ArchiveButton({ archived, busy, onClick }: Readonly<{ archived: boolean
   return <button type="button" className={quiet} disabled={busy} onClick={onClick} title={tx("Gardé dans la liste des jeux, plus surveillé")}><Archive size={14} aria-hidden />{tx("Archiver")}</button>;
 }
 
-/** Sub-pages of Backups → Settings in the side menu (#settings/backups/<part>); any other last part is a set (#settings/backups/<set id>) */
-const PARTS = ["add", "unlinked", "copies", "paths"] as const;
-type Part = "set" | (typeof PARTS)[number];
+/** Backups → Settings: « Add backups » (#settings/backups/add, its tabs …/add/folders and …/add/cron), or the page of one set (#settings/backups/<set id>) */
+type Part = "add" | "set";
+const ADD = "#settings/backups/add";
+/** The former sub-pages, now tabs of « Add backups » or the « Sets » page: where their address leads */
+const LEGACY: Record<string, string> = { unlinked: `${ADD}/folders`, paths: `${ADD}/folders`, copies: "#backups/all" };
+type AddTab = "sources" | "folders" | "cron";
 
-/** The sub-page shown: the one named in the address, else the page of the set named there, else « Add backups » */
 function partOf(last: string): Part {
-  return PARTS.find((x) => x === last) ?? (last ? "set" : "add");
+  return !last || last === "add" || last in LEGACY ? "add" : "set";
 }
 
-export function BackupsSettings({ machines = [], issues = [], backups }: Readonly<{ machines?: Machine[]; issues?: Issue[]; backups?: Backups | null }>) {
+/** Where a legacy address leads (« …/unlinked/cron » to the cron tab), else "" */
+function legacyTarget(route: string): string {
+  const [, , last, more] = route.split("/");
+  if (!(last in LEGACY)) return "";
+  return last === "unlinked" && more === "cron" ? `${ADD}/cron` : LEGACY[last];
+}
+
+/** What « Add backups » and its two lists are for (info icon) */
+function AddHelp({ tab }: Readonly<{ tab: AddTab }>) {
+  if (tab === "sources") return (
+    <PageHelp title={tx("Ajouter des sauvegardes : à quoi ça sert ?")}>
+      <p>{tx("Chaque tuile est une façon de lire des sauvegardes : des dossiers sur vos machines (SSH ou agent), Proxmox, Home Assistant, Veeam, un NAS Synology, un dossier distant… Vos sources sont en haut : celles déjà branchées, puis celles vues sur le réseau mais pas encore suivies. Les autres sont repliées.")}</p>
+      <p>{tx("Un clic ouvre l'assistant de la source : il cherche ce qu'il y a à suivre, vous cochez, vous fixez l'âge au-delà duquel il est en retard. Chaque choix devient un « jeu », visible dans Sauvegardes › Jeux.")}</p>
+      <p>{tx("Les copies d'un jeu (autre machine, NAS) se règlent dans Jeux : « Chercher les copies » pour tous, ou la fiche d'un jeu.")}</p>
+    </PageHelp>
+  );
+  return (
+    <PageHelp title={tx("Non suivis : à quoi ça sert ?")}>
+      <p>{tx("MyServices fouille les machines qu'il lit par SSH : les dossiers qui ressemblent à des sauvegardes (backup, save, dump… et vos emplacements), et les tâches cron qui lancent une sauvegarde (rsync, borg, restic, tar, pg_dump…). Ces onglets montrent ce qu'il a trouvé mais qu'aucun jeu ne surveille.")}</p>
+      <p><b>{tx("Pourquoi ?")}</b> {tx("Une sauvegarde que personne ne suit peut s'arrêter sans que vous le voyiez. Un jeu suivi passe en retard dès que son dernier fichier dépasse l'âge que vous avez fixé : la pastille du menu et l'accueil le signalent, et une règle d'alerte peut vous prévenir.")}</p>
+      <p><b>{tx("Dossiers")}</b> {tx("« Suivre » en crée le jeu avec l'âge maximal indiqué. « Ignorer » le retire de la liste pour de bon (archive, copies de Debian dans /var/backups) ; « Ignorés » permet de revenir en arrière. « Où chercher » règle les emplacements fouillés.")}</p>
+      <p><b>{tx("Tâches cron")}</b> {tx("Une ligne cron de sauvegarde qu'aucun jeu ne réclame. Lisez-la pour voir où elle écrit, puis suivez ce dossier : dès que le jeu nomme ce dossier ou ses archives, la ligne quitte la liste. Une ligne sans intérêt s'ignore.")}</p>
+      <p className="text-muted">{tx("Rien n'est obligatoire : ces listes ne déclenchent aucune alerte.")}</p>
+    </PageHelp>
+  );
+}
+
+type Ignored = { folders: { host_id: string; machine: string; path: string }[]; crons: string[] };
+
+/** What was ignored from the lists, each to propose again */
+function IgnoredList({ items }: Readonly<{ items: { key: string; text: ReactNode; back: () => void }[] }>) {
+  if (!items.length) return null;
+  return (
+    <details className="group mt-3">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-muted hover:text-txt [&::-webkit-details-marker]:hidden"><ChevronRight size={14} className="transition-transform group-open:rotate-90" aria-hidden />{tx("Ignorés ({0})", items.length)}</summary>
+      <ul className="mt-2 flex flex-col gap-1">
+        {items.map((i) => <li key={i.key} className="flex flex-wrap items-center gap-2 text-sm">{i.text}
+          <button type="button" className={`${quiet} py-0.5 text-xs`} onClick={i.back}><Undo2 size={13} aria-hidden />{tx("Proposer de nouveau")}</button></li>)}
+      </ul>
+    </details>
+  );
+}
+
+type Link = "ready" | "seen" | "absent";
+/** ready: wired (connector, account, sets) ; seen: the app is on the network (Services) but not wired ; absent: neither */
+const linkOf = (ready: boolean, seenAt: string | undefined): Link => {
+  if (ready) return "ready";
+  return seenAt === undefined ? "absent" : "seen";
+};
+const LINK_ORDER: Record<Link, number> = { ready: 0, seen: 1, absent: 2 };
+type Tile = { id: string; label: string; icon: string; Icon: LucideIcon; hint: string; state: string; link: Link; where?: string; connector?: boolean; action: string; panel: ReactNode };
+
+/** One source: what it reads and its state; a source seen in Services but not wired says where; one that needs a connector links to it */
+function SourceTile({ t, on, onClick }: Readonly<{ t: Tile; on: boolean; onClick: () => void }>) {
+  const icon = appIcon([t.icon]);
+  const toConnector = t.connector && t.link !== "ready";
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick}
+      className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors ${on ? "border-link bg-link/10" : "border-line bg-bg2/30 hover:border-link"} ${t.link === "absent" ? "opacity-60" : ""}`}>
+      <span className="flex items-center gap-2">
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-bg2">{icon ? <img src={icon} alt="" className="h-4 w-4" /> : <t.Icon size={15} className="text-muted" aria-hidden />}</span>
+        <b className="text-sm leading-tight">{t.label}</b>
+      </span>
+      <span className="text-xs text-dim">{t.hint} · {t.state}</span>
+      {t.link === "seen" && <span className="text-xs text-warn">{t.where ? tx("vu sur {0}, pas encore suivi", t.where) : tx("vu dans Services, pas encore suivi")}</span>}
+      {toConnector ? <a href="#settings/connectors" className="text-xs text-link hover:underline" onClick={(e) => e.stopPropagation()}>{tx("Ajouter le connecteur")} ›</a>
+        : <span className="text-xs font-semibold text-link">{on ? tx("Fermer") : t.action}</span>}
+    </button>
+  );
+}
+
+export function BackupsSettings({ machines = [], issues = [], backups, seen = {} }: Readonly<{ machines?: Machine[]; issues?: Issue[]; backups?: Backups | null; seen?: Record<string, string> }>) {
   const machineOf = (ip?: string | null) => machines.find((m) => m.ip === ip);
   const [cur, setCur] = useState<Current | null>(null), [error, setError] = useState("");
   const [found, setFound] = useState<Found[] | null>(null), [searching, setSearching] = useState(false);
   const [pick, setPick] = useState<Record<string, Choice>>({});
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false), [busyId, setBusyId] = useState("");
   const [open, setOpen] = useState("");   // source tile opened (one wizard at a time)
+  const [others, setOthers] = useState(false);   // the sources neither wired nor seen on the network, folded
   const [extra, setExtra] = useState<string | null>(null);  // locations searched besides the default folder (null = the server's)
   const [hostExtra, setHostExtra] = useState<Record<string, string>>({});  // per machine (ip), only the lists edited and not saved yet
   const [manual, setManual] = useState({ ip: "", path: "", label: "", age: "2" });
@@ -260,7 +335,12 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
   }, []);
   useEffect(load, [load]);
   const route = useRoute(), last = route.split("/")[2] || "";   // a sub-page, or the id of a set (#settings/backups/<set id>)
-  useEffect(() => { if (route === "#settings/backups") location.replace("#settings/backups/add"); }, [route]);   // bare address only (never while leaving): its first page
+  useEffect(() => {   // bare address: its first page; a former sub-page: where it went (never while leaving)
+    const to = route === "#settings/backups" ? ADD : legacyTarget(route);
+    if (to) location.replace(to);
+  }, [route]);
+  const sub = route.split("/")[3];
+  const tab: AddTab = sub === "folders" || sub === "cron" ? sub : "sources";
   const issuesOf = (id: string) => issues.filter((i) => i.set_id === id);
 
   const search = async () => {
@@ -417,43 +497,32 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
     </div>
   );
   const veeamSets = countOf("veeam"), remoteSets = countOf("remote"), folderSets = countOf("folders");
-  type Tile = { id: string; label: string; icon: string; Icon: LucideIcon; hint: string; state: string; missing?: boolean; action: string; panel: ReactNode };
-  const tiles: Tile[] = [
-    { id: "folders", label: tx("Dossiers sur mes machines"), icon: "", Icon: FolderSearch, hint: tx("lus par SSH, cron détectés"), state: plural(folderSets, "jeu", "jeux"), action: tx("Chercher"), panel: SEARCH },
-    { id: "vzdump", label: tx("Proxmox VE (vzdump)"), icon: "Proxmox VE", Icon: Archive, hint: tx("lus par SSH sur l'hôte"), state: plural(cur.vzdump.followed, "jeu", "jeux"), action: tx("Chercher"), panel: <BackupsVzdump state={cur.vzdump} reload={load} /> },
-    { id: "ha", label: "Home Assistant", icon: "Home Assistant", Icon: Home, hint: tx("par le connecteur"), state: cur.ha.followed ? plural(1, "jeu", "jeux") : tx("pas suivi"), missing: cur.ha.connectors.length === 0 && !cur.ha.followed, action: tx("Vérifier"), panel: <BackupsHa key={`${cur.ha.connector}|${cur.ha.connectors.join()}`} state={cur.ha} reload={load} /> },
-    { id: "remote", label: tx("Dossier distant"), icon: "", Icon: FolderTree, hint: tx("FTP, FTPS, Samba"), state: plural((cur.remote ?? []).length, "compte") + (remoteSets ? ` · ${plural(remoteSets, "jeu", "jeux")}` : ""), action: tx("Ajouter un compte"),
+  const haReady = cur.ha.connectors.length > 0 || !!cur.ha.followed, pbsReady = cur.pbs.connectors.length > 0 || cur.pbs.followed > 0;
+  const synoReady = (cur.synology?.connectors.length ?? 0) > 0 || (cur.synology?.followed ?? 0) > 0, veeamReady = cur.veeam.configured || veeamSets > 0;
+  const sources: Tile[] = [
+    { id: "folders", label: tx("Dossiers sur mes machines"), icon: "", Icon: FolderSearch, hint: tx("lus par SSH, cron détectés"), state: plural(folderSets, "jeu", "jeux"), link: "ready", action: tx("Chercher"), panel: SEARCH },
+    { id: "vzdump", label: tx("Proxmox VE (vzdump)"), icon: "Proxmox VE", Icon: Archive, hint: tx("lus par SSH sur l'hôte"), state: plural(cur.vzdump.followed, "jeu", "jeux"), link: linkOf(cur.vzdump.followed > 0 || "proxmox" in seen, undefined), action: tx("Chercher"), panel: <BackupsVzdump state={cur.vzdump} reload={load} /> },
+    { id: "ha", label: "Home Assistant", icon: "Home Assistant", Icon: Home, hint: tx("par le connecteur"), state: cur.ha.followed ? plural(1, "jeu", "jeux") : tx("pas suivi"), link: linkOf(haReady, seen.homeassistant), where: seen.homeassistant, connector: cur.ha.connectors.length === 0, action: tx("Vérifier"), panel: <BackupsHa key={`${cur.ha.connector}|${cur.ha.connectors.join()}`} state={cur.ha} reload={load} /> },
+    { id: "remote", label: tx("Dossier distant"), icon: "", Icon: FolderTree, hint: tx("FTP, FTPS, Samba"), state: plural((cur.remote ?? []).length, "compte") + (remoteSets ? ` · ${plural(remoteSets, "jeu", "jeux")}` : ""), link: "ready", action: tx("Ajouter un compte"),
       panel: <BackupsRemote accounts={cur.remote ?? []} sets={live.filter((x) => x.path && !x.vzdump && !x.remote).map((x) => ({ id: x.id, label: x.label }))} reload={load} /> },
-    { id: "veeam", label: "Veeam", icon: "Veeam", Icon: ServerCog, hint: tx("API REST"), state: sourceState(veeamSets, plural(veeamSets, "job suivi", "jobs suivis"), tx("aucun job suivi"), cur.veeam.configured, tx("compte à saisir")), action: tx("Chercher les jobs"), panel: <BackupsVeeam key={`${cur.veeam.url}|${cur.veeam.user}`} state={cur.veeam} reload={load} /> },
-    { id: "pbs", label: "Proxmox Backup Server", icon: "Proxmox Backup Server", Icon: DatabaseBackup, hint: tx("par le connecteur"), state: sourceState(cur.pbs.followed, plural(cur.pbs.followed, "groupe suivi", "groupes suivis"), tx("aucun groupe suivi"), cur.pbs.connectors.length > 0, tx("connecteur absent")), missing: cur.pbs.connectors.length === 0, action: tx("Chercher"), panel: <BackupsPbs state={cur.pbs} reload={load} /> },
-    { id: "synology", label: "Synology Hyper Backup", icon: "Synology DSM", Icon: HardDrive, hint: tx("par le connecteur"), state: sourceState(cur.synology?.followed ?? 0, plural(cur.synology?.followed ?? 0, "tâche suivie", "tâches suivies"), tx("aucune tâche suivie"), (cur.synology?.connectors.length ?? 0) > 0, tx("connecteur absent")), missing: !cur.synology?.connectors.length, action: tx("Chercher"), panel: <BackupsSynology state={cur.synology ?? { connectors: [], followed: 0 }} reload={load} /> },
-    { id: "manual", label: tx("À la main"), icon: "", Icon: PenLine, hint: tx("un dossier que la recherche n'a pas vu"), state: cur.machines ? plural(cur.machines, "machine lue par SSH", "machines lues par SSH") : tx("aucune machine lue par SSH"), missing: cur.machines === 0, action: tx("Déclarer un dossier"), panel: MANUAL },
-  ].sort((a, b) => Number(!!a.missing) - Number(!!b.missing));   // the wired sources first, the ones needing a connector last
+    { id: "veeam", label: "Veeam", icon: "Veeam", Icon: ServerCog, hint: tx("API REST"), state: sourceState(veeamSets, plural(veeamSets, "job suivi", "jobs suivis"), tx("aucun job suivi"), cur.veeam.configured, tx("compte à saisir")), link: linkOf(veeamReady, seen.veeam), where: seen.veeam, action: tx("Chercher les jobs"), panel: <BackupsVeeam key={`${cur.veeam.url}|${cur.veeam.user}`} state={cur.veeam} reload={load} /> },
+    { id: "pbs", label: "Proxmox Backup Server", icon: "Proxmox Backup Server", Icon: DatabaseBackup, hint: tx("par le connecteur"), state: sourceState(cur.pbs.followed, plural(cur.pbs.followed, "groupe suivi", "groupes suivis"), tx("aucun groupe suivi"), cur.pbs.connectors.length > 0, tx("connecteur absent")), link: linkOf(pbsReady, seen.pbs), where: seen.pbs, connector: cur.pbs.connectors.length === 0, action: tx("Chercher"), panel: <BackupsPbs state={cur.pbs} reload={load} /> },
+    { id: "synology", label: "Synology Hyper Backup", icon: "Synology DSM", Icon: HardDrive, hint: tx("par le connecteur"), state: sourceState(cur.synology?.followed ?? 0, plural(cur.synology?.followed ?? 0, "tâche suivie", "tâches suivies"), tx("aucune tâche suivie"), (cur.synology?.connectors.length ?? 0) > 0, tx("connecteur absent")), link: linkOf(synoReady, seen.synology), where: seen.synology, connector: !cur.synology?.connectors.length, action: tx("Chercher"), panel: <BackupsSynology state={cur.synology ?? { connectors: [], followed: 0 }} reload={load} /> },
+    { id: "manual", label: tx("À la main"), icon: "", Icon: PenLine, hint: tx("un dossier que la recherche n'a pas vu"), state: cur.machines ? plural(cur.machines, "machine lue par SSH", "machines lues par SSH") : tx("aucune machine lue par SSH"), link: "ready", action: tx("Déclarer un dossier"), panel: MANUAL },
+  ];
+  const tiles = sources.toSorted((a, b) => LINK_ORDER[a.link] - LINK_ORDER[b.link]);   // wired first, then seen on the network, the rest folded
   const opened = tiles.find((t) => t.id === open);
-  const wired = tiles.filter((t) => t.id !== "manual" && !t.missing).length;
+  const wired = tiles.filter((t) => t.link === "ready" && !["folders", "remote", "manual"].includes(t.id)).length;
+  const rest = tiles.filter((t) => t.link === "absent"), showRest = others || rest.some((t) => t.id === open);
+  const tileOf = (t: Tile) => <SourceTile key={t.id} t={t} on={open === t.id} onClick={() => setOpen(open === t.id ? "" : t.id)} />;
 
-  const one = cur.sets.find((x) => x.id === last);
-  const pages: Record<Part, ReactNode> = {
-      add: <Card>
-        <h2 className="mb-1 flex items-center gap-2 font-bold"><SlidersHorizontal size={16} />{tx("Ajouter des sauvegardes")}</h2>
-        <InfoNote className="mb-3">{tx("Les sources branchées d'abord ; une source grisée demande un connecteur. Un clic ouvre l'assistant de la source sous les tuiles.")}</InfoNote>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          {tiles.map((t) => {
-            const on = open === t.id;
-            return (
-              <button key={t.id} type="button" aria-pressed={on} onClick={() => setOpen(on ? "" : t.id)}
-                className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors ${on ? "border-link bg-link/10" : "border-line bg-bg2/30 hover:border-link"} ${t.missing ? "opacity-60" : ""}`}>
-                <span className="flex items-center gap-2">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-bg2">{appIcon([t.icon]) ? <img src={appIcon([t.icon])!} alt="" className="h-4 w-4" /> : <t.Icon size={15} className="text-muted" aria-hidden />}</span>
-                  <b className="text-sm leading-tight">{t.label}</b>
-                </span>
-                <span className="text-xs text-dim">{t.hint} · {t.state}</span>
-                {t.missing && t.id !== "manual" ? <a href="#settings/connectors" className="text-xs text-link hover:underline" onClick={(e) => e.stopPropagation()}>{tx("Ajouter le connecteur")} ›</a>
-                  : <span className="text-xs font-semibold text-link">{on ? tx("Fermer") : t.action}</span>}
-              </button>
-            );
-          })}
-        </div>
+  const SOURCES = (
+      <>
+        <InfoNote className="mb-3">{tx("Vos sources d'abord (branchées, puis vues sur le réseau mais pas encore suivies) ; les autres sont repliées plus bas. Un clic ouvre l'assistant de la source sous les tuiles.")}</InfoNote>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">{tiles.filter((t) => t.link !== "absent").map(tileOf)}</div>
+        {rest.length > 0 && <button type="button" className={`${quiet} mt-3 py-1`} aria-expanded={showRest} onClick={() => setOthers(!showRest)}>
+          {showRest ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}{tx("Autres sources ({0})", rest.length)}</button>}
+        {rest.length > 0 && showRest && <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4">{rest.map(tileOf)}</div>}
         {opened && (
           <div className="mt-3 rounded-xl border border-link/60 bg-bg2/30 p-3">
             <div className="mb-2 flex items-center gap-2">
@@ -463,15 +532,12 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
             <div className="[&_h2]:hidden [&>section]:border-0 [&>section]:bg-transparent [&>section]:p-0 [&>section]:shadow-none">{opened.panel}</div>
           </div>
         )}
-      </Card>,
-
-      copies: <Card>
-            <h2 className="mb-1 flex items-center gap-2 font-bold"><Copy size={16} aria-hidden />{tx("Copies ailleurs")}</h2>
-            <InfoNote className="mb-2">{tx("Où vos sauvegardes sont copiées (autre machine, NAS, box) : comparées à la source à chaque relevé. Pour un jeu précis : menu ⋯ › Copies ailleurs.")}</InfoNote>
-            {live.some((x) => x.path) && cur.machines > 0 ? <CopyGuesses onDone={load} setNote={setNote} /> : <Dim>{tx("Rien à chercher : aucun dossier suivi sur une machine lue par SSH.")}</Dim>}
-      </Card>,
-      paths: <Card>
-            <h2 className="mb-1 flex items-center gap-2 font-bold"><FolderSearch size={16} aria-hidden />{tx("Emplacements cherchés")}</h2>
+      </>
+  );
+  const WHERE = (
+    <details className="group mt-3 rounded-xl border border-line/60 px-3 py-2">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-muted hover:text-txt [&::-webkit-details-marker]:hidden"><ChevronRight size={14} className="transition-transform group-open:rotate-90" aria-hidden /><FolderSearch size={14} aria-hidden />{tx("Où chercher : emplacements fouillés")}</summary>
+      <div className="mt-2">
             <div className="mb-1 flex flex-wrap items-center gap-2 text-sm"><b>{tx("Dossier par défaut")}</b><code className="font-mono text-xs">{cur.default_path}</code>
               <Dim>{tx("toujours cherché ; s'il existe sur une machine, il est coché d'office.")}</Dim></div>
             <TagInput label={tx("Emplacements communs à toutes les machines")} value={extras} onChange={setExtra} max={800} placeholder={tx("ex. /srv/sauvegardes, /mnt/*/save*")} />
@@ -494,8 +560,46 @@ export function BackupsSettings({ machines = [], issues = [], backups }: Readonl
               </details>
             )}
             {dirty && <button type="button" className={`${primary} mt-2`} disabled={busy} onClick={() => void savePatterns()}>{tx("Enregistrer les emplacements")}</button>}
+      </div>
+    </details>
+  );
+  const unfollowed = foundOf(backups), ignored: Ignored = cur.ignored ?? { folders: [], crons: [] };
+  const addTabs: [AddTab, string, number | null][] = [["sources", tx("Sources"), null], ["folders", tx("Dossiers non suivis"), unfollowed.unlisted], ["cron", tx("Crons non suivis"), unfollowed.crons.length]];
+  const foundAct: FoundActions = {
+    follow: async (h, path, age) => {
+      const ok = await followItems([{ ip: h.ip, path, label: `${h.label} : ${path}`, max_age_days: age }]);
+      if (ok) load();
+      return ok;
+    },
+    ignore: async (kind, value, hostId, on) => {
+      const ok = await act(() => send("PUT", "backups/ignore", { kind, value, host_id: hostId, ignored: on }),
+        on ? tx("ignoré : il quitte la liste au prochain relevé (une minute environ)") : tx("de nouveau proposé au prochain relevé"), setNote);
+      if (ok) load();
+      return ok;
+    },
+  };
+  const one = cur.sets.find((x) => x.id === last);
+  const pages: Record<Part, ReactNode> = {
+      add: <Card>
+        <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-line">
+          <h2 className="mr-2 flex items-center gap-2 pb-2 font-bold"><SlidersHorizontal size={16} />{tx("Ajouter des sauvegardes")}</h2>
+          <div role="tablist" className="flex gap-1">
+            {addTabs.map(([id, label, n]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => location.replace(id === "sources" ? ADD : `${ADD}/${id}`)}
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded-t-lg px-3.5 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-card text-txt shadow-[inset_0_-1.5px_0_rgb(var(--link))]" : "text-muted hover:bg-bg2 hover:text-txt"}`}>
+                {label}{n != null && <Badge tone={n ? "warn" : "off"}>{n}</Badge>}
+              </button>
+            ))}
+          </div>
+          <span className="ml-auto pb-2"><AddHelp tab={tab} /></span>
+        </div>
+        {tab === "sources" && SOURCES}
+        {tab === "folders" && <><FoundFolders rows={unfollowed.local} unlisted={unfollowed.unlisted} act={foundAct} />
+          <IgnoredList items={ignored.folders.map((x) => ({ key: `${x.host_id}|${x.path}`, text: <span><b>{x.machine}</b> <code className="font-mono text-xs">{x.path}</code></span>, back: () => void foundAct.ignore("folder", x.path, x.host_id, false) }))} />
+          {WHERE}</>}
+        {tab === "cron" && <><FoundCrons rows={unfollowed.crons} act={foundAct} />
+          <IgnoredList items={ignored.crons.map((l) => ({ key: l, text: <code className="break-all font-mono text-xs">{l}</code>, back: () => void foundAct.ignore("cron", l, "", false) }))} /></>}
       </Card>,
-      unlinked: <UnlinkedBackups b={backups} />,
       set: one ? <SetPage s={one} m={machineOf(one.origin_ip)} issues={issuesOf(one.id)} sshMachines={cur.ssh_machines ?? []} storages={cur.storages ?? []} found={found} busy={busyId === one.id}
         onChange={(body, done) => change(one.id, body, done)} onRemove={() => void remove(one.id)} onDone={load} setNote={setNote} />
         : <Card><p className="text-sm text-muted">{tx("Ce jeu n'existe plus.")} <a href="#backups/all" className="text-link hover:underline">{tx("Jeux")} ›</a></p></Card>,

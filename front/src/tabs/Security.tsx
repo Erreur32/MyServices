@@ -32,6 +32,7 @@ import { MachineFail2ban } from "../components/MachineFail2ban";
 import { machineFail2ban, readF2b } from "../lib/machineFail2ban";
 import { SiteIcon, WebTraffic } from "../components/WebTraffic";
 import { webMachines } from "../lib/webTraffic";
+import { portsShown } from "../lib/tabs";
 
 type Sub = "overview" | "fail2ban" | "traffic" | "wazuh" | "sites" | "access" | "members" | "network" | "certs";
 const SUBS: { id: Sub; label: string; icon: LucideIcon; area: Area }[] = [
@@ -51,7 +52,7 @@ const routeSub = (route: string): Sub | null => { const v = route.split("/")[1];
 
 /** The six figures: one per area, the number in the colour of its findings, a fact read from the tools under it */
 function Figures({ snap, findings, admin }: Readonly<{ snap: Snapshot; findings: Finding[]; admin: boolean }>) {
-  const sources = snap.data.security ?? [];
+  const sources = snap.data.security ?? [], f2b = readF2b(machineFail2ban(snap.health));   // a tile only for what is read: no « - » nor « not linked »
   const bans24 = sources.reduce((n, c) => n + (c.stats?.hours ?? []).reduce((a, v) => a + v, 0), 0);
   const jails = new Set(sources.flatMap((c) => c.jails ?? [])).size, threats = sources.reduce((n, c) => n + (c.threats?.length ?? 0), 0);
   const sites = exposedSites(snap.data.hosts), gaps = sites.filter((r) => siteIssues(r).length).length, wanted = sites.filter((r) => r.public_ok).length;
@@ -64,11 +65,12 @@ function Figures({ snap, findings, admin }: Readonly<{ snap: Snapshot; findings:
   return (
     <div className="flex gap-2.5 overflow-x-auto pb-1">
       <StatTile n={sites.length} label={tx("Sites exposés")} tone={tone("sites")} sub={sites.length ? tx("{0} avec un manque · {1} « public voulu »", gaps, wanted) : tx("tous derrière une liste d'accès")} />
-      <BarsTile n={sources.length ? bans24 : "-"} label={tx("Fail2ban, 24 h")} tone={sources.length ? tone("fail2ban") : undefined} values={sumSeries(sources.map((c) => c.stats?.hours ?? []))}
-        sub={sources.length ? tx("bannissements · {0} · {1}", plural(jails, "prison"), plural(threats, "menace")) : tx("non relié")} />
-      <StatTile n={ssh.length ? weakSsh : "-"} label={tx("Accès SSH")} tone={ssh.length ? tone("ssh") : undefined} sub={ssh.length ? tx("sur {0}, un réglage faible", plural(ssh.length, "machine")) : tx("aucune machine lue par SSH")} />
+      {sources.length > 0 && <BarsTile n={bans24} label={tx("Fail2ban, 24 h")} tone={tone("fail2ban")} values={sumSeries(sources.map((c) => c.stats?.hours ?? []))}
+        sub={tx("bannissements · {0} · {1}", plural(jails, "prison"), plural(threats, "menace"))} />}
+      {!sources.length && f2b.length > 0 && <StatTile n={f2b.reduce((a, r) => a + r.total, 0)} label={tx("Fail2ban")} tone={tone("fail2ban")} sub={tx("bannis en ce moment · {0}", plural(f2b.length, "machine lue", "machines lues"))} />}
+      {ssh.length > 0 && <StatTile n={weakSsh} label={tx("Accès SSH")} tone={tone("ssh")} sub={tx("sur {0}, un réglage faible", plural(ssh.length, "machine"))} />}
       <StatTile n={soon} label={tx("Certificats")} tone={tone("certs")} sub={certs[0] ? tx("le plus proche : {0}, {1} j", certs[0].name, certs[0].days) : tx("aucun certificat lu")} />
-      <StatTile n={ports} label={tx("Ports sensibles")} tone={tone("ports")} sub={ports ? byCount(ports, tx("appareil avec un port à fermer"), tx("appareils avec un port à fermer")) : tx("rien vu par le scanner")} />
+      {portsShown(snap) && <StatTile n={ports} label={tx("Ports sensibles")} tone={tone("ports")} sub={ports ? byCount(ports, tx("appareil avec un port à fermer"), tx("appareils avec un port à fermer")) : tx("rien vu par le scanner")} />}
       {admin && <StatTile n={access.length} label={tx("Accès à MyServices")} tone={tone("access")} sub={access[0]?.detail ?? tx("comptes, jetons, agents : rien à signaler")} />}
     </div>
   );
@@ -302,6 +304,16 @@ function PortsList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>)
   );
 }
 
+/** The tools this page reads (for its tags and its note): Fail2ban by LogviewR or BanviewR, else on the machines, NPM, SSH, MynetworK */
+function toolsRead(snap: Snapshot) {
+  const sources = snap.data.security ?? [], npm = Object.keys(snap.data.npm_instances ?? {}).length;
+  const tools = [sources.length ? tx("Fail2ban par {0}", [...new Set(sources.map((c) => c.name))].join(", ")) : "", npm ? tx("Nginx Proxy Manager ({0})", npm) : "",
+    (snap.data.network ?? []).length ? "MynetworK" : ""];
+  const f2bMachines = readF2b(machineFail2ban(snap.health)).length, sshRead = snap.data.machine_list.some((m) => !m.disabled && m.info?.sshd);
+  const onMachines = f2bMachines && !sources.length ? tx("Fail2ban lu sur {0}", plural(f2bMachines, "machine")) : "";
+  return { tools, f2bMachines, read: [tools[0], onMachines, tools[1], sshRead ? "SSH" : "", tools[2]].filter(Boolean) };
+}
+
 export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: string }>) {
   const [sub, setSub] = useState<Sub>(() => routeSub(route) ?? "sites");
   useEffect(() => {   // the address follows the sub-tab (the side menu lights the right entry); a menu link sets the sub-tab
@@ -324,9 +336,7 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
   const ignore = (add: string[]) => saveIgnored([...ignored, ...add], tx("point ignoré"));
   const restore = (key: string) => saveIgnored(ignored.filter((k) => k !== key), tx("point remis"));
   const ctl: IgnoreCtl | undefined = admin ? { keys: ignored, add: ignore, remove: restore } : undefined;
-  const sources = snap.data.security ?? [];
-  const tools = [sources.length ? tx("Fail2ban par {0}", [...new Set(sources.map((c) => c.name))].join(", ")) : "", Object.keys(snap.data.npm_instances ?? {}).length ? tx("Nginx Proxy Manager ({0})", Object.keys(snap.data.npm_instances).length) : "",
-    (snap.data.network ?? []).length ? "MynetworK" : ""];
+  const sources = snap.data.security ?? [], { tools, read, f2bMachines } = toolsRead(snap);
   const bySsh = plural(snap.data.machine_list.filter((m) => !m.disabled && m.info?.sshd).length, "machine lue par SSH", "machines lues par SSH");
   if (sub === "wazuh") return <WazuhPage snap={snap} admin={admin} />;   // its own entry of the side menu, shown when a Wazuh is read
   if (sub === "traffic") {   // its own entry of the side menu, under Security: the web traffic of the NPM logs
@@ -338,21 +348,21 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
       </div>
     );
   }
-  if (sub === "fail2ban") {   // its own entry of the side menu, under Security: the machines' own Fail2ban, then the ones LogviewR reads
+  if (sub === "fail2ban") {   // its own entry of the side menu, under Security: the machines' own Fail2ban, then the ones LogviewR or BanviewR reads
     const machines = machineFail2ban(snap.health), read = readF2b(machines).length;
     return (
       <div className="flex flex-col gap-4 py-4">
-        <PageHead icon={Ban} title={tx("Fail2ban")} tags={<HeadTags counts={read ? [plural(read, "machine lue", "machines lues")] : []} sources={[tools[0]]} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["logviewr"]} />} />
+        <PageHead icon={Ban} title={tx("Fail2ban")} tags={<HeadTags counts={read ? [plural(read, "machine lue", "machines lues")] : []} sources={[tools[0]]} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["logviewr", "banviewr"]} />} />
         {sources.length > 0 && <Fail2banStats sources={sources} />}
         {machines.length > 0 && <MachineFail2ban rows={machines} />}
         {sources.map((c) => <Fail2banCard key={`${c.connector}/${c.name}`} c={c} />)}
-        {!sources.length && !machines.length && <Empty>{tx("Aucun Fail2ban n'est relié : reliez LogviewR dans Réglages, Connecteurs.")}</Empty>}
+        {!sources.length && !machines.length && <Empty>{tx("Aucun Fail2ban n'est relié : reliez LogviewR ou BanviewR dans Réglages, Connecteurs.")}</Empty>}
       </div>
     );
   }
   return (
     <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={ShieldCheck} title={tx("Sécurité")} tags={<HeadTags counts={[bySsh]} sources={tools} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["wazuh", "crowdsec", "logviewr"]} />} />
+      <PageHead icon={ShieldCheck} title={tx("Sécurité")} tags={<HeadTags counts={[bySsh]} sources={tools} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["wazuh", "crowdsec", "logviewr", "banviewr"]} />} />
       <Figures snap={snap} findings={findings} admin={admin} />
       {sub === "overview" && <Watch rows={rows} open={pick} ignore={admin ? ignore : undefined} />}
       {sub === "overview" && admin && ignored.length > 0 && <Ignored keys={ignored} restore={restore} />}
@@ -361,8 +371,8 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
       {sub === "access" && <AccessList snap={snap} />}
       {sub === "network" && <PortsList snap={snap} ctl={ctl} />}
       {sub === "certs" && <Certificates snap={snap} />}
-      <InfoNote>{tx("Cette page lit ce que vos outils savent (Fail2ban par LogviewR, Nginx Proxy Manager, SSH, MynetworK). Elle ne change rien et ne donne pas de note : des faits, du plus grave au moins grave.")}</InfoNote>
-      {sources.length === 0 && <InfoNote tone="warn">{tx("Aucun Fail2ban n'est relié : reliez LogviewR (Réglages, Connecteurs) pour voir les bannissements et les menaces.")}</InfoNote>}
+      <InfoNote>{read.length ? tx("Cette page lit ce que vos outils savent : {0}. Elle ne change rien et ne donne pas de note : des faits, du plus grave au moins grave.", read.join(", ")) : tx("Cette page ne change rien et ne donne pas de note : des faits, du plus grave au moins grave.")}</InfoNote>
+      {sources.length === 0 && f2bMachines === 0 && <InfoNote>{tx("Aucun Fail2ban n'est lu : reliez LogviewR ou BanviewR (Réglages, Connecteurs), ou laissez l'agent ou SSH le lire sur chaque machine, pour voir les bannissements et les menaces.")}</InfoNote>}
     </div>
   );
 }

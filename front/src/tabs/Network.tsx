@@ -198,9 +198,9 @@ function Figures({ box, boxFact, gearAll, gearDown, updates, wifi, wired, devAll
   const hist = useNetworkHistory(hours, stamp), now = Math.floor(Date.now() / 1000), ratio = (p: TilePoint) => `${p[1]}/${p[2]}`;
   return (
     <div className="flex flex-wrap gap-2.5 pb-1">   {/* up to seven tiles: a second line on a narrow page instead of a hidden one */}
-      <StatTile n={b.n} label={tx("Accès Internet")} tone={b.tone} sub={b.sub} />
-      <HistoryTile n={g.n} label={tx("Équipements en ligne")} tone={g.tone} fact={g.sub} kind="strip" points={hist?.gear ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={ratio} goodHigh />
-      <HistoryTile n={wifi + wired} label={tx("Clients")} fact={tx("{0} wifi · {1} filaires", wifi, wired)} kind="curve" points={hist?.clients ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => plural(p[1], "client")} goodHigh />
+      {box && <StatTile n={b.n} label={tx("Accès Internet")} tone={b.tone} sub={b.sub} />}   {/* a tile only for what is linked: no box or firewall, no « - » */}
+      {gearAll.length > 0 && <HistoryTile n={g.n} label={tx("Équipements en ligne")} tone={g.tone} fact={g.sub} kind="strip" points={hist?.gear ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={ratio} goodHigh />}
+      {(wifi + wired > 0 || !!hist?.clients?.length) && <HistoryTile n={wifi + wired} label={tx("Clients")} fact={tx("{0} wifi · {1} filaires", wifi, wired)} kind="curve" points={hist?.clients ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => plural(p[1], "client")} goodHigh />}
       <HistoryTile n={d.n} label={tx("Appareils en ligne")} tone={d.tone} fact={d.sub} kind="curve" dips={false} points={hist?.devices ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={ratio} goodHigh />
       {(["down", "up"] as const).map((dir) => {
         const sources = [{ id: "fbx", name: "Freebox", color: "rgb(var(--bad))", points: hist?.bw?.[`fbx.${dir}`] ?? null },
