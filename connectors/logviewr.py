@@ -195,6 +195,15 @@ def cluster(c: dict) -> dict:
             "asn": str(c["asn"])[:20] if isinstance(c.get("asn"), (str, int)) and re.fullmatch(r"(AS)?\d{1,10}", str(c["asn"])) else None}
 
 
+def _threat_rows(threats: object) -> list:
+    """The active threats of f2b_get_active_threats: a list, or the first list of an object ({threats: […]})."""
+    if isinstance(threats, list):
+        return threats
+    if not isinstance(threats, dict):
+        return []
+    return next((v for v in threats.values() if isinstance(v, list)), [])
+
+
 class LogviewR(Connector):
     type = "logviewr"
     label = "LogviewR"
@@ -263,12 +272,21 @@ class LogviewR(Connector):
         raise ConnectorError(f"{name} : réponse illisible")
 
     def collect(self) -> dict:
+        sources = (self._tool("log_list_sources") or {}).get("sources") or []
+        own = {"log_sources": len(sources), "big_logs": self.big_logs()}
+        try:   # fail2ban cut in LogviewR (or no fail2ban on its machine): the card stays read, with its logs
+            return {**self.fail2ban(), **own}
+        except ConnectorError as e:
+            return {"jails": [], "bans_24h": 0, "bans": [], "threat_count": 0, "threats": [], "metrics": None, "stats": None,
+                    "f2b_off": str(e)[:200], **own}
+
+    def fail2ban(self) -> dict:
+        """What LogviewR reads of the fail2ban of its machine: jails, bans, active threats, metrics and a week of statistics."""
         jails = self._tool("f2b_list_jails")
         names = [j if isinstance(j, str) else (j or {}).get("name") for j in (jails or {}).get("jails") or []]
         events = (self._tool("f2b_get_ban_history", {"days": 1, "limit": 1000}) or {}).get("events") or []
         threats = self._tool("f2b_get_active_threats")
         metrics = self._tool("f2b_get_metrics")
-        sources = (self._tool("log_list_sources") or {}).get("sources") or []
         def search(ip):
             return (self._tool("log_search", {"query": ip, "pluginIds": WEB_LOGS, "maxResults": 100}) or {}).get("matches") or []
         try:   # a week of history for the statistics; an older LogviewR that refuses it just has no statistics
@@ -279,12 +297,10 @@ class LogviewR(Connector):
             stats = None
         bans = [{"ip": e.get("ip"), "jail": e.get("jail"), "time": e.get("timeofban"), "failures": e.get("failures")}
                 for e in events if isinstance(e, dict)]
-        lists = threats if isinstance(threats, list) else [v for v in (threats or {}).values() if isinstance(v, list)] if isinstance(threats, dict) else []
-        raw = lists if lists and isinstance(threats, list) else lists[0] if lists else []
+        raw = _threat_rows(threats)
         return {"jails": [n for n in names if n], "bans_24h": len(bans), "bans": bans[:200],
                 "threat_count": len(raw), "threats": add_threat_domains([cluster(c) for c in raw if isinstance(c, dict)][:50], stats, search),
-                "metrics": metrics if isinstance(metrics, dict) else None, "stats": stats,
-                "log_sources": len(sources), "big_logs": self.big_logs()}
+                "metrics": metrics if isinstance(metrics, dict) else None, "stats": stats}
 
     def big_logs(self) -> list[dict]:
         """The biggest log files LogviewR reads (size and date only, never the content); empty with a LogviewR that lacks the tool."""
@@ -301,6 +317,8 @@ class LogviewR(Connector):
             data = self.collect()
         except ConnectorError as e:
             return Result(False, str(e))
+        if data.get("f2b_off"):
+            return Result(True, f"fail2ban non lu ({data['f2b_off'][:80]}), {plural(data['log_sources'], 'source de logs', 'sources de logs')}", v)
         return Result(True, f"{plural(len(data['jails']), 'jail')}, {plural(data['bans_24h'], 'bannissement')} en 24 h", v)
 
     @classmethod
