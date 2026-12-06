@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BackupsSettings, sourceOf, type SetRow } from "./BackupsSettings";
+import { BackupsSettings, FollowEditor, SetEditor, sourceOf, type SetRow } from "./BackupsSettings";
 
 const base: SetRow = { id: "a", label: "x", origin: "srv", path: null, veeam_job: null, pbs_group: null, max_age_days: 2, ha: false, editable: false, expect_offsite: false };
 
@@ -17,5 +17,14 @@ describe("Sauvegardes", () => {
   it("says it is loading before the settings arrive", () => {
     (globalThis as { location?: unknown }).location = { hash: "#settings/backups" };
     expect(renderToStaticMarkup(<BackupsSettings />)).toContain("Chargement");
+  });
+  it("edits a set in a window, loading first", () => {
+    const html = renderToStaticMarkup(<SetEditor id="a" machines={[]} issues={[]} />);
+    expect(html).toContain("Régler le jeu");
+    expect(html).toContain("Chargement");
+  });
+  it("follows a found folder from a window: its name, its age, or as an archive", () => {
+    const html = renderToStaticMarkup(<FollowEditor ip="10.0.0.2" path="/srv/b" label="Srv : /srv/b" age={2} />);
+    for (const t of ["Suivre ce dossier", "/srv/b", "Srv : /srv/b", "En retard après", "Suivre comme archive"]) expect(html).toContain(t);
   });
 });
