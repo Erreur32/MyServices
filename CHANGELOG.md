@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.47.0 (2026-12-06)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **Services, « to check »: a button on each point.** On a service's page, each point of the yellow « To check » box has its button (admin): « Public site on purpose » or « Not exposed » for a host without access list, « This is normal » for the other settings (SSL not forced, DNS, unknown target, not identified…). The choice is kept in `services-meta.json` with the host's signature (type, target, domains): when one of them changes, the point comes back. An outage, a certificate about to expire and the cleanup points have no button. The sheet lists the accepted points (« Accepted »), each with « Undo »; the list filter « Accepted » finds them. API: `PUT /api/v1/services/accepted` (admin); the watcher no longer sends the matching « security » alert.
 
