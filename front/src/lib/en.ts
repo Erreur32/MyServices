@@ -2447,7 +2447,6 @@ export const EN: Record<string, string> = {
   "SSH à garder": "Keep SSH",
   "SSH facultatif": "SSH optional",
   "Besoin du SSH": "SSH needed",
-  "Page de l'agent": "Agent page",
   "Aucun agent ne s'installe sur ce système.": "No agent can be installed on this system.",
   "L'agent n'envoie plus de relevé : le SSH prend le relais.": "The agent no longer reports: SSH takes over.",
   "L'agent ne lit pas : {0}": "The agent does not read: {0}",
@@ -4590,4 +4589,5 @@ export const EN: Record<string, string> = {
   "Suivre comme archive": "Follow as an archive",
   "Inventorié (taille, date) mais jamais en retard : pour une vieille archive à garder.": "Inventoried (size, date) but never late: for an old archive to keep.",
   "Ensuite, la fenêtre du jeu s'ouvre pour le reste : horaire attendu, rétention, copies ailleurs, note.": "Then the set's window opens for the rest: expected schedule, retention, copies elsewhere, note.",
+  "Des modifications ne sont pas enregistrées. Fermer quand même ?": "Some changes are not saved. Close anyway?",
 };
