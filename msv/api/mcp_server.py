@@ -102,7 +102,9 @@ def t_services(core, args, ctx):
                     "port": r.get("port"), "category": r.get("category"), "container": svc.get("name"),
                     "image": svc.get("image"), "container_state": svc.get("state"), "stopped_on_purpose": bool(r.get("stopped")),
                     "http": (r.get("public") or {}).get("code"),
-                    "error": (r.get("public") or {}).get("err") or (r.get("backend") or {}).get("err")})
+                    "error": (r.get("public") or {}).get("err") or (r.get("backend") or {}).get("err"),
+                    "domains": r.get("domains") or [], "lan_only": r.get("dns_lan"),   # « private » or « none »: not reachable from the Internet
+                    "public_wanted": bool(r.get("public_ok")), "accepted": r.get("accepted") or []})
     out.sort(key=lambda x: ({"bad": 0, "warn": 1, "ok": 2, "off": 3}.get(x["status"], 4), x["name"]))
     return {"count": len(out), "services": out[:limit]}
 
@@ -321,6 +323,20 @@ CONFIG = {
         "network_get": ("GET", "/network/settings"),
         "network_set": ("PUT", "/network/settings"),
     },
+    "services_config": {
+        "new_list": ("GET", "/services/new"),
+        "new_follow": ("POST", "/services/new/follow"),
+        "new_ignore": ("POST", "/services/new/ignore"),
+        "accept": ("PUT", "/services/accepted"),
+        "public_ignore_get": ("GET", "/services/public-ignore"),
+        "public_ignore_set": ("PUT", "/services/public-ignore"),
+        "watch_hidden_get": ("GET", "/services/watch-hidden"),
+        "watch_hidden_set": ("POST", "/services/watch-hidden"),
+        "security_ignore_get": ("GET", "/security/ignore"),
+        "security_ignore_set": ("PUT", "/security/ignore"),
+        "tools_prefs_get": ("GET", "/tools/prefs"),
+        "tools_prefs_set": ("POST", "/tools/prefs"),
+    },
     "settings_config": {
         "mail_get": ("GET", "/system/mail"),
         "mail_set": ("PUT", "/system/mail"),
@@ -504,12 +520,16 @@ TOOLS = {
     "agents_config": ("admin", "Agents de santé : lister, créer (commande d'installation affichée une seule fois), mise à jour "
                       "automatique, mise à jour immédiate, nom de poste confirmé, révoquer, effacer." + CONFIG_HELP, config_schema("agents_config"),
                       config_tool("agents_config")),
+    "services_config": ("admin", "Services et sécurité : nouveaux services à suivre ou ignorer, point « À vérifier » d'un hôte dit normal (« public voulu », "
+                        "« pas exposé », « c'est normal » ; il revient si l'hôte change), domaines jamais soumis à « public ? », services masqués de "
+                        "« À surveiller », points de sécurité ignorés, logiciels installés à la main (version ignorée, notifications, ligne masquée)."
+                        + CONFIG_HELP, config_schema("services_config"), config_tool("services_config")),
     "validate_config": ("admin", "Essayer tous les connecteurs enregistrés (ou un type) sans rien changer : ce qui échoue et pourquoi.",
                         {**OBJ, "properties": {"action": {"type": "string", "enum": ["run", "help"], "description": "run (par défaut) ou help"},
                                                "type": VALIDATE_TYPE}}, t_validate),
 }
 # Tools that change the configuration: off until an admin switches them on in Settings -> API and MCP
-OFF_BY_DEFAULT = {"connectors_config", "backups_config", "machines_config", "settings_config", "agents_config", "validate_config"}
+OFF_BY_DEFAULT = {"connectors_config", "backups_config", "machines_config", "services_config", "settings_config", "agents_config", "validate_config"}
 
 
 def enabled(states: dict[str, bool], name: str) -> bool:
