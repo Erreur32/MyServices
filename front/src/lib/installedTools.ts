@@ -1,10 +1,10 @@
 // Programs installed by hand on the machines (health stats.json, msv/collect/installed.py): one row per program and machine, with the admin's
 // choices kept on the server (a version ignored, notifications muted, a row hidden). One copy of the choices for the whole page, so the
 // Services page, the menu and the home page agree as soon as a button is clicked (the same pattern as servicesHidden.ts).
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { read, send } from "../api";
 import type { GithubStatus, Health, ServiceStatus, ToolItem } from "../types";
-import { splitHostName } from "./format";
+import { hm, splitHostName } from "./format";
 import { tx } from "./i18n";
 
 export interface ToolPrefs { ignored: Record<string, string>; muted: string[]; hidden: string[] }
@@ -12,7 +12,7 @@ export type ToolState = "maj" | "ok" | "err" | "absent" | "owner" | "unknown";
 export type RunState = "active" | "failed" | "stopped" | "disabled" | "absent" | null;
 export interface ToolRow extends ToolItem {
   id: string;          // « machine id|path »: the key of the admin's choices
-  machine: string; ip: string; hostId: string; readAt: string;   // readAt: when its machine was last read (ISO 8601)
+  machine: string; ip: string; hostId: string; readAt: string;   // readAt: when its programs were read (ISO 8601), else when its machine was
   shown: ToolState;    // the state once a version ignored applies
   ignored: boolean; muted: boolean; hidden: boolean;
   down: boolean;       // a program that should run and does not (enabled but stopped, or failed)
@@ -38,11 +38,16 @@ export function toolRows(health: Health | null, prefs: ToolPrefs): ToolRow[] {
     return h.tools.items.map((i): ToolRow => {
       const id = rowId(h.id, i.path), ign = prefs.ignored[id];
       return {
-        ...i, id, machine, ip, hostId: h.id, readAt: h.read_at ?? "", shown: shownState(i, ign), ignored: Boolean(ign && ign === i.latest),
+        ...i, id, machine, ip, hostId: h.id, readAt: readAt(h.tools?.read_at, h.read_at), shown: shownState(i, ign), ignored: Boolean(ign && ign === i.latest),
         muted: prefs.muted.includes(i.key), hidden: prefs.hidden.includes(id), down: i.unit_state === "stopped" || i.unit_state === "failed",
       };
     });
   });
+}
+
+/** When the programs were read (the « D » line of their reading, Linux agent 15 and SSH); an older agent gives only when its machine was read */
+export function readAt(toolsAt: number | null | undefined, machineAt: string | undefined): string {
+  return toolsAt ? new Date(toolsAt * 1000).toISOString() : machineAt ?? "";
 }
 
 /** Rows with a newer stable release, hidden rows left out: the menu, the page header and the home page count them */
@@ -139,4 +144,43 @@ export function addLine(f: { name: string; path: string; repo: string; arg: stri
   if (clean(f.arg) && clean(f.arg) !== "--version") words.push(`arg=${clean(f.arg)}`);
   if (clean(f.unit)) words.push(`unit=${clean(f.unit)}`);
   return `echo '${words.join(" ").replaceAll("'", "")}' | sudo tee -a /etc/myservices-agent/tools`;
+}
+
+/** « Read again now » (installed.refresh_view): how each machine's programs are read, when, and a request still waiting (epoch s) */
+export interface ToolReading {
+  id: string; machine: string; ip: string; via: "ssh" | "agent"; read_at: number | null;
+  asked_at: number | null; pending: boolean; old_agent: boolean; expected_at: number | null;
+}
+export interface ToolRefreshState { readings: ToolReading[]; wait: number; gap: number }
+
+const POLL_MS = 30000;   // while a reading is awaited, the page asks again that often (the health pass that brings it reloads the page data too)
+
+/** The readings, read at once and again every POLL_MS while one is awaited; `ask` sends a request and returns the line to show */
+export function useToolRefresh(): { state: ToolRefreshState | null; ask: (machine: string | null) => Promise<{ ok: boolean; text: string }> } {
+  const [state, setState] = useState<ToolRefreshState | null>(null);
+  const load = useCallback(() => read<ToolRefreshState>("tools/refresh").then(setState).catch(() => undefined), []);
+  useEffect(() => { void load(); }, [load]);
+  const waiting = state?.readings.some((r) => r.pending) ?? false;
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const t = setInterval(() => void load(), POLL_MS);
+    return () => clearInterval(t);
+  }, [waiting, load]);
+  const ask = useCallback(async (machine: string | null) => {
+    const got = await send<ToolRefreshState>("POST", "tools/refresh", { machine });
+    setState(got);
+    return { ok: true, text: askedText(got.readings.filter((r) => r.pending)) };
+  }, []);
+  return { state, ask };
+}
+
+/** One line on the readings still awaited: the machines over SSH in a minute, each agent at its time, the older agents at the end of their 6 h */
+export function askedText(pending: ToolReading[]): string {
+  if (!pending.length) return tx("Relecture demandée.");
+  const parts = pending.map((r) => {
+    const at = r.expected_at ? hm(r.expected_at * 1000) : "?";
+    if (r.via !== "agent") return tx("{0} vers {1} (SSH)", r.machine, at);
+    return r.old_agent ? tx("{0} vers {1} (agent ancien : le mettre à jour pour relire à la demande)", r.machine, at) : tx("{0} vers {1} (agent)", r.machine, at);
+  });
+  return tx("Relecture demandée : {0}.", parts.join(", "));
 }

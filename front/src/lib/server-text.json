@@ -1684,6 +1684,8 @@
   ["^service « (.+?) » : (.+)$", "service « $1 »: $2"],
   ["^(.+) VM, (.+) en marche, (1) datastore$", "$1 VM, $2 running, $3 datastore"],
   ["^(.+) VM, (.+) en marche, (\\d+) (?:datastores|datastore)$", "$1 VM, $2 running, $3 datastores"],
-  ["^(.+) : seulement pour une copie, dans un dossier sous (.+)$", "$1: only for a copy, in a folder under $2"]
+  ["^(.+) : seulement pour une copie, dans un dossier sous (.+)$", "$1: only for a copy, in a folder under $2"],
+  ["^relecture déjà demandée il y a peu : réessayer dans (\\d+) s$", "reading already asked a moment ago: try again in $1 s"],
+  ["^machine inconnue, ou dont les logiciels ne sont pas lus : (.+)$", "unknown machine, or one whose programs are not read: $1"]
  ]
 }

@@ -66,7 +66,7 @@ class Parsing(unittest.TestCase):
         self.assertEqual((by["/opt/mytool/run"]["read"], by["/opt/mytool/run"]["repo"], by["/opt/mytool/run"]["unit_state"]), ("absent", "me/mytool", "absent"))
 
     def test_commande_non_relevee(self):
-        self.assertEqual(installed.parse(127, "commande non relevée par l'agent"), {"available": False, "items": []})
+        self.assertEqual(installed.parse(127, "commande non relevée par l'agent"), {"available": False, "items": [], "read_at": None})
 
     def test_etat_du_service(self):
         self.assertEqual(installed._unit_state("LoadState=loaded ActiveState=inactive UnitFileState=enabled"), "stopped")
@@ -268,6 +268,78 @@ class Events(unittest.TestCase):
         self.assertEqual(up, {})
         self.assertEqual(watcher.tool_snaps([{"id": "h2", "reachable": True, "tools": {"available": False, "items": []}}], none), (None, None))
         self.assertEqual(watcher.tool_snaps(None, none), (None, None))
+
+
+class Refresh(unittest.TestCase):
+    """« Read again now »: the time of a reading, the requests and their delay, the agents told once, the SSH cache and GitHub asked again."""
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+
+    def test_heure_du_releve(self):
+        self.assertEqual(installed.parse(0, "D\t1796567946\n" + OUT)["read_at"], 1796567946)
+        self.assertIsNone(installed.parse(0, OUT)["read_at"])   # an agent older than 15: no time
+        self.assertEqual(len(installed.parse(0, "D\t1796567946\n" + OUT)["items"]), len(installed.parse(0, OUT)["items"]))
+        self.assertTrue(installed.parse(1, "D\t5\n")["available"])
+        self.assertIn("printf 'D\\t%s\\n' \"$(date +%s)\"", installed.TOOLS_CMD)
+
+    def test_delai_entre_deux_demandes(self):
+        self.assertEqual(installed.ask_refresh(self.dir, "10.0.0.1", now=1000.0), 0)
+        self.assertEqual(installed.ask_refresh(self.dir, "10.0.0.1", now=1100.0), 200)   # 5 min between two
+        self.assertEqual(installed.ask_refresh(self.dir, "10.0.0.2", now=1100.0), 0)     # another machine may
+        self.assertEqual(installed.ask_refresh(self.dir, None, now=1100.0), 0)           # all of them too, once
+        self.assertEqual(installed.ask_refresh(self.dir, "10.0.0.3", now=1200.0), 200)   # covered by « all » a moment ago
+        self.assertEqual(installed.ask_refresh(self.dir, None, now=1100.0 + installed.REFRESH_GAP), 0)
+        self.assertEqual(installed.asked_since(self.dir, "10.0.0.2", now=2000.0), 1400.0)   # « all » is newer
+        self.assertEqual(installed.asked_since(self.dir, now=2000.0), 1400.0)
+        self.assertEqual(installed.asked_since(self.dir, "10.0.0.9", now=1000.0 + installed.REFRESH_KEEP + 500), 0)   # forgotten after a day
+
+    def test_agent_prevenu_une_seule_fois(self):
+        self.assertFalse(installed.agent_refresh_due(self.dir, 7, "10.0.0.1", "15", now=900.0))   # nothing asked
+        installed.ask_refresh(self.dir, "10.0.0.1", now=1000.0)
+        self.assertFalse(installed.agent_refresh_due(self.dir, 7, "10.0.0.1", "14", now=1010.0))   # too old to understand it
+        self.assertTrue(installed.agent_refresh_due(self.dir, 7, "10.0.0.1", "15", now=1020.0))
+        self.assertFalse(installed.agent_refresh_due(self.dir, 7, "10.0.0.1", "15", now=1030.0))   # told already
+        self.assertFalse(installed.agent_refresh_due(self.dir, 8, "10.0.0.2", "15", now=1030.0))   # another machine
+        installed.ask_refresh(self.dir, None, now=2000.0)
+        self.assertTrue(installed.agent_refresh_due(self.dir, 8, "10.0.0.2", "16", now=2010.0))
+        self.assertTrue(installed.agent_refresh_due(self.dir, 7, "10.0.0.1", "15", now=2010.0))
+
+    def test_cache_ssh_ignore_avant_la_demande(self):
+        installed.ssh_store(self.dir, "jarvis", 0, "D\t1\n", now=1000.0)
+        self.assertEqual(installed.ssh_cached(self.dir, "jarvis", now=1100.0), [0, "D\t1\n"])
+        self.assertEqual(installed.ssh_cached(self.dir, "jarvis", now=1100.0, since=999.0), [0, "D\t1\n"])
+        self.assertIsNone(installed.ssh_cached(self.dir, "jarvis", now=1100.0, since=1050.0))   # asked after it: read again
+
+    def test_github_redemande_apres_la_demande(self):
+        fake = Fake({"a/a": (200, {"tag_name": "v1.0"}), "b/b": (200, {"tag_name": "v2.0"})})
+        installed.latest_releases({"a/a", "b/b"}, self.dir, now=1000.0, opener=fake)
+        fake.asked.clear()
+        installed.latest_releases({"a/a", "b/b"}, self.dir, now=1100.0, opener=fake)
+        self.assertEqual(fake.asked, [])   # fresh: nothing asked
+        installed.latest_releases({"a/a", "b/b"}, self.dir, fetch="new", now=1200.0, opener=fake, since=1150.0)
+        self.assertEqual(sorted(r for r, _ in fake.asked), ["a/a", "b/b"])   # read before the request: asked again, even by a pass of one machine
+        fake.asked.clear()
+        installed.latest_releases({"a/a", "b/b"}, self.dir, now=1300.0, opener=fake, since=1150.0)
+        self.assertEqual(fake.asked, [])   # once
+
+    def test_vue_par_machine(self):
+        hosts = [{"id": "j", "name": "Jarvis · 10.0.0.1", "reachable": True, "source": "ssh", "tools": {"available": True, "items": [], "read_at": 900}},
+                 {"id": "t", "name": "Tower · 10.0.0.2", "reachable": True, "source": "agent", "tools": {"available": True, "items": [], "read_at": 900}},
+                 {"id": "m", "name": "Monitor · 10.0.0.3", "reachable": True, "source": "agent", "tools": {"available": True, "items": []}},
+                 {"id": "w", "name": "Win · 10.0.0.4", "reachable": True, "source": "agent", "tools": {"available": False, "items": []}}]
+        agents_ = [{"id": 2, "ip": "10.0.0.2", "kind": "linux", "version": "15", "last_seen": 950.0, "interval": 900},
+                   {"id": 3, "ip": "10.0.0.3", "kind": "linux", "version": "14", "last_seen": 950.0, "interval": 900}]
+        self.assertEqual([r["pending"] for r in installed.refresh_view(hosts, agents_, self.dir, now=1000.0)], [False, False, False])
+        installed.ask_refresh(self.dir, None, now=1000.0)
+        by = {r["id"]: r for r in installed.refresh_view(hosts, agents_, self.dir, now=1010.0)}
+        self.assertEqual(sorted(by), ["j", "m", "t"])   # Windows: its programs are not read
+        self.assertEqual((by["j"]["via"], by["j"]["pending"], by["j"]["expected_at"]), ("ssh", True, 1070))
+        self.assertEqual((by["t"]["old_agent"], by["t"]["expected_at"]), (False, 950 + 900 + installed.REFRESH_AGENT_WAIT + 30))
+        self.assertEqual((by["m"]["old_agent"], by["m"]["expected_at"]), (True, 1010 + installed.SSH_TTL))   # no time read: from now
+        installed.agent_refresh_due(self.dir, 2, "10.0.0.2", "15", now=1100.0)
+        self.assertEqual(installed.refresh_view(hosts, agents_, self.dir, now=1120.0)[1]["expected_at"], 1100 + installed.REFRESH_AGENT_WAIT + 30)
+        hosts[0]["tools"]["read_at"] = 1065
+        self.assertFalse(installed.refresh_view(hosts, agents_, self.dir, now=1120.0)[0]["pending"])   # read: done
 
 
 if __name__ == "__main__":

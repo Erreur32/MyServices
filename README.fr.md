@@ -52,7 +52,7 @@
 > - **Les retours sont les bienvenus** : [questions et idées](https://github.com/Erreur32/MyServices/discussions), bugs et demandes de
 >   connecteur (voir plus bas). Les pull requests ne sont pas encore traitées.
 >
-> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.45.5`, `0.45.6`…).
+> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.46.0`, `0.46.1`…).
 > Détail : [CHANGELOG.md](CHANGELOG.md) (en anglais) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (en anglais).
 
 ## Local uniquement, respect de la vie privée
@@ -74,7 +74,7 @@ signale ce qui demande votre attention.
 - **Plus de 80 connecteurs** : Nginx Proxy Manager, AdGuard Home, Home Assistant, Proxmox, UniFi, MynetworK, Beszel, Ollama, Frigate… (lesquels sont éprouvés : voir [Connecteurs](#connecteurs)).
 - **Cadres en direct avec historique** : joignabilité, santé, processeur et mémoire, services, sauvegardes, et le débit de votre accès Internet (Freebox et UniFi), sur 24 heures, 3 jours ou 7 jours.
 - **Un historique** de chaque événement, avec ce qui l'a détecté et d'où vient l'information.
-- **Logiciels installés à la main** (`curl | bash`, binaire téléchargé) : leur version face à la dernière version stable publiée sur GitHub, et si leur service tourne. Jamais mis à jour à votre place : la commande officielle est affichée, à lancer vous-même.
+- **Logiciels installés à la main** (`curl | bash`, binaire téléchargé) : leur version face à la dernière version stable publiée sur GitHub, et si leur service tourne. Relus toutes les 6 h, ou aussitôt avec « Relire maintenant » (tout le réseau ou une machine ; en SSH en une minute environ, par un agent à son prochain relevé). Jamais mis à jour à votre place : la commande officielle est affichée, à lancer vous-même.
 - **Des icônes de services** : chaque service affiche son logo ou le favicon de son propre site, lu directement sur le service, jamais par un tiers.
 - **Schémas** générés pour vous (réseau, accès aux machines, sauvegardes, alertes, et d'autres en un clic).
 - **Alertes et notifications** sur Discord, Telegram et webhook.
@@ -110,7 +110,7 @@ Puis ouvrez **`http://<IP>:8090/`** (l'appli est à la racine du site ; les anci
 
 > **L'application écoute sur le port `8090`.** C'est un réglage, pas une valeur figée : si le 8090 est déjà pris sur votre machine, mettez **`MYSERVICES_PORT=8095`** (ou un autre port libre) dans un fichier `.env` à côté de `docker-compose.yaml` (exemple : [`deploy/env.example`](deploy/env.example), téléchargé par le second `curl` ci-dessus), puis lancez `docker compose up -d` et ouvrez `http://<IP>:8095/`. Le conteneur utilise le réseau de l'hôte : modifier un `ports:` ne servirait à rien.
 
-Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.45.5` une version précise, `:main` le dernier commit de la branche `main`.
+Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.46.0` une version précise, `:main` le dernier commit de la branche `main`.
 Mise à jour : `docker compose pull && docker compose up -d` (réglages et données restent dans les volumes `./config` et `./data`).
 
 ---
@@ -338,9 +338,9 @@ Les horaires se modifient aussi à chaud dans Collecte › Tâches et horaires, 
 <details>
 <summary><b>API et MCP</b></summary>
 
-Une API REST (`/api/v1/…`, documentation OpenAPI à `/api/v1/docs`) et un **serveur MCP** (`/mcp`, jeton `msv_mcp_`) laissent vos outils et assistants IA lire les mêmes données. Créez des jetons dans Administration › Intégrations › API et MCP, avec la durée de validité de votre choix : **read** (par défaut), **runs** (lecture + demander une collecte) ou **admin** (réglages compris ; une durée est obligatoire et votre mot de passe est demandé). Chaque outil MCP a son interrupteur.
+Une API REST (`/api/v1/…`, documentation OpenAPI à `/api/v1/docs`) et un **serveur MCP** (`/mcp`, jeton `msv_mcp_`) laissent vos outils et assistants IA lire les mêmes données. Créez des jetons dans Administration › Intégrations › API et MCP, avec la durée de validité de votre choix : **read** (par défaut), **runs** (lecture + demander une collecte ou une relecture des logiciels installés) ou **admin** (réglages compris ; une durée est obligatoire et votre mot de passe est demandé). Chaque outil MCP a son interrupteur.
 
-Les mises à jour de tout le réseau en un appel : `GET /api/v1/updates` et l'outil MCP `get_updates` (MyServices lui-même, paquets système et redémarrages requis, agents MyServices, images de conteneurs plus récentes, services lus par connecteur, logiciels installés à la main ; un résumé chiffré d'abord, `only=` choisit les sections). Les logiciels installés à la main, machine par machine : `GET /api/v1/tools` et l'outil MCP `list_installed_tools` (chaque agent avec le serveur auquel il se rapporte). Les agents MyServices : `GET /api/v1/agents/overview` et `list_agents` (état, silencieux d'abord, version, mise à jour bloquée ; rien de leur jeton). Docker par machine : `GET /api/v1/containers` et `list_containers` (arrêtés avec leur image, malades, qui redémarrent, les plus gourmands). La disponibilité : `GET /api/v1/availability` et `get_availability` (les pires d'abord, filtres `below=` et `kind=`, les cases par jour seulement sur demande). `list_events` filtre aussi par `machine` et `source`. Tous sont en lecture seule et ouverts à un jeton **read**.
+Les mises à jour de tout le réseau en un appel : `GET /api/v1/updates` et l'outil MCP `get_updates` (MyServices lui-même, paquets système et redémarrages requis, agents MyServices, images de conteneurs plus récentes, services lus par connecteur, logiciels installés à la main ; un résumé chiffré d'abord, `only=` choisit les sections). Les logiciels installés à la main, machine par machine : `GET /api/v1/tools` et l'outil MCP `list_installed_tools` (chaque agent avec le serveur auquel il se rapporte, et quand chaque machine a été relue) ; `refresh_installed_tools` (jeton **runs**) les relit aussitôt. Les agents MyServices : `GET /api/v1/agents/overview` et `list_agents` (état, silencieux d'abord, version, mise à jour bloquée ; rien de leur jeton). Docker par machine : `GET /api/v1/containers` et `list_containers` (arrêtés avec leur image, malades, qui redémarrent, les plus gourmands). La disponibilité : `GET /api/v1/availability` et `get_availability` (les pires d'abord, filtres `below=` et `kind=`, les cases par jour seulement sur demande). `list_events` filtre aussi par `machine` et `source`. `get_backups` liste aussi les dossiers de sauvegarde trouvés sur les machines et suivis par aucun jeu (`local_dirs`). Tous, sauf `refresh_installed_tools`, sont en lecture seule et ouverts à un jeton **read**.
 
 </details>
 

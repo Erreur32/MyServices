@@ -2,8 +2,9 @@
 """MyServices agent for Linux: runs a fixed list of read-only commands on this machine and sends their outputs to MyServices.
 
 - Read-only: it runs only the commands listed below (the same ones MyServices runs over SSH), changes nothing and listens on no port.
-- It never runs anything it is told by the server. The server only answers "ok", and may offer a newer version of this very script
-  (self-update, below).
+- It never runs anything it is told by the server. The server only answers "ok", may offer a newer version of this very script
+  (self-update, below), and may ask it to read the programs installed by hand again now rather than at the end of their 6 h ("read again
+  now" in MyServices): it then forgets its own last output of that fixed command and sends one more report a little later.
 - MyServices reads the outputs with the same code as an SSH session, so the machine looks the same whichever way it is followed.
 - Slow commands (apt list, the big files of /var/log, SMART) run at most once per hour or every 6 h: their last output is kept in cache.json
   and sent again in between. The report is sent compressed (gzip).
@@ -52,6 +53,9 @@ MAX_OUT = 50000                          # characters kept per command (the serv
 MAX_BODY = 240 * 1024                    # bytes: compressed report size kept under the server limit (256 KiB)
 CUT_TO = 12000                           # characters an output is cut to, longest first, when the report is still too big
 SLOW = ("docker stats", "apt list", "snap refresh", "nginx-proxy-manager", "# msv-tools")   # commands allowed more time (health.SLOW_CMDS)
+TOOLS_MARK = "# msv-tools"               # the start of the command that reads the programs installed by hand (installed.MARK)
+TOOLS_AGAIN_WAIT = 70                    # seconds before the extra report: the server takes one report a minute (agents.MIN_GAP)
+TOOLS_AGAIN_MAX = 120                    # seconds of a first run past which no extra report is sent (the timer allows 300)
 
 
 def log(msg):
@@ -255,6 +259,14 @@ def collect():
     return cmds
 
 
+def forget_tools():
+    """Drops the kept output of the programs installed by hand: the next collect() runs that fixed command again."""
+    cache = load_cache()
+    kept = {k: v for k, v in cache.items() if not k.startswith(TOOLS_MARK)}
+    if len(kept) != len(cache):
+        save_cache(kept)
+
+
 def pack(meta, cmds):
     """The report as gzip-compressed JSON; when it is still bigger than MAX_BODY, the longest outputs are cut (marked) one by one
     rather than losing the whole report."""
@@ -343,7 +355,8 @@ def send(cfg, body, tries=3):
     return None
 
 
-def main():
+def main(again=False):
+    started = time.time()
     cfg = load_config()
     if cfg is None:
         return 1
@@ -371,7 +384,21 @@ def main():
         keep_backup_request(answer["backups"])
     if isinstance(answer.get("update"), dict):
         self_update(cfg, answer["update"])
+        return 0   # the new script reads them at its next run
+    if tools_again(answer, started, again):
+        return main(again=True)
     return 0
+
+
+def tools_again(answer, started, again):
+    """True when MyServices asked to read the programs installed by hand again now (once, and this run was short enough): their kept output
+    is forgotten and one more report follows, TOOLS_AGAIN_WAIT later."""
+    if again or answer.get("tools_refresh") is not True or time.time() - started >= TOOLS_AGAIN_MAX:
+        return False
+    forget_tools()
+    log("programs installed by hand: read again now, as asked in MyServices")
+    time.sleep(TOOLS_AGAIN_WAIT)
+    return True
 
 
 if __name__ == "__main__":

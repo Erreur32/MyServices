@@ -377,7 +377,7 @@ class Chain(unittest.TestCase):
         real_sleep = time.sleep
         calls, busy = [], {"health": 2}  # la santé est déjà en cours pour 2 essais : on l'attend
 
-        def fake_run(name, why):
+        def fake_run(name, why, args=()):
             if busy.get(name):
                 busy[name] -= 1
                 return False

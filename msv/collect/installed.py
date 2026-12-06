@@ -4,12 +4,16 @@ One read-only command, run by the Linux agent like its other fixed commands and 
 output). It looks for the tools of CATALOG in the usual places, and for the ones a local admin lists in LOCAL_LIST on the machine itself:
 the agent never runs anything the server sends, so a tool outside the catalog is added there, on the machine, never from the page.
 
-For each program found it prints its path, the first lines of « <program> --version » (a few seconds at most) and, for a program that runs all
+It first prints the time of the reading (« D <epoch> », the machine's clock), then for each program found its path, the first lines of « <program> --version » (a few seconds at most) and, for a program that runs all
 the time, the state of its systemd unit. A program is only run when it belongs to root or to the reading account and nobody else may write it:
 a binary another account owns (a user's home, a daemon's own account) is reported, never run, unless an admin lists it in LOCAL_LIST.
 
 The health pass then adds the latest stable release of each repository (GitHub, cached, conditional requests) and the state of each row.
 The page, the alerts and the watcher apply the admin's choices (a version ignored, notifications muted, a row hidden: PREFS_FILE).
+
+« Read again now » (page, MCP): the request is kept in REFRESH_FILE. A health pass then reads again over SSH a machine whose last reading is older
+than the request, and asks GitHub again for the releases known since before it; an agent is told so in the answer to its next report, and runs its own
+fixed command again (nothing comes from the server).
 """
 from __future__ import annotations
 
@@ -28,6 +32,11 @@ VERSION_TIMEOUT = 3    # seconds for one « --version »
 LATEST_TTL = 12 * 3600   # seconds a latest release is kept before being asked again
 LATEST_PER_PASS = 15     # repositories asked at most in one pass: the anonymous GitHub quota (60 an hour) is shared by the whole network
 SSH_TTL = 6 * 3600       # seconds between two readings of the same machine over SSH (the agent keeps its output as long: LINUX_AGENT_CACHE)
+REFRESH_GAP = 300        # seconds between two « read again now » of the same machine (or of all of them)
+REFRESH_KEEP = 24 * 3600   # a request older than this is forgotten
+REFRESH_AGENT = 15       # first Linux agent that reads its programs again when asked (older ones keep their 6 h)
+REFRESH_AGENT_WAIT = 70  # seconds the agent waits before its extra report (the server takes one report a minute: agents.MIN_GAP)
+CLOCK_SLACK = 60         # seconds a machine's clock may be behind the server's: a reading that recent counts as made after the request
 
 
 @dataclass(frozen=True)
@@ -103,11 +112,14 @@ _SAFE = re.compile(r"[A-Za-z0-9._-]+")
 
 
 def tools_cmd(catalog: tuple[Tool, ...] = CATALOG) -> str:
-    """The read-only command: « T <src> <name> <path> <ran> <output> <unit> <unit state> <extra> » per program found (tab-separated).
-    src c: found from the catalog, l: listed in LOCAL_LIST. ran: 1 (run), owner (not run: someone else may change it), absent (listed, not there)."""
+    """The read-only command: « D <epoch> » (when it ran), then « T <src> <name> <path> <ran> <output> <unit> <unit state> <extra> » per program
+    found (tab-separated). src c: found from the catalog, l: listed in LOCAL_LIST. ran: 1 (run), owner (not run: someone else may change it),
+    absent (listed, not there)."""
     entries = "\n".join(f"{t.bin} {t.arg} {t.unit or '-'}" for t in catalog if _SAFE.fullmatch(t.bin) and _SAFE.fullmatch(t.arg) and _SAFE.fullmatch(t.unit or "-"))
     return (
         f"{MARK} 1\n"
+        "printf 'D\\t%s\\n' \"$(date +%s)\""
+        "\n"
         "me=$(id -u)\n"
         "p() {\n"
         "  f=$3; s=\n"
@@ -194,12 +206,16 @@ def _unit_state(raw: str) -> str | None:
 
 
 def parse(rc: int, out: str) -> dict:
-    """{available, items} from the command's output; available False when the command did not run (an agent older than this reading)."""
-    if rc == 127 and MARK not in out and not out.startswith("T\t"):
-        return {"available": False, "items": []}
-    items, seen = [], {}
+    """{available, items, read_at} from the command's output; available False when the command did not run (an agent older than this reading).
+    read_at: when the programs were read (epoch, the machine's clock), None for an agent older than the Linux agent 15."""
+    if rc == 127 and MARK not in out and not out.startswith(("T\t", "D\t")):
+        return {"available": False, "items": [], "read_at": None}
+    items, seen, read_at = [], {}, None
     for ln in (out or "").splitlines():
         cols = ln.split("\t")
+        if len(cols) == 2 and cols[0] == "D" and cols[1].strip().isdigit():
+            read_at = int(cols[1])
+            continue
         if len(cols) < 8 or cols[0] != "T":
             continue
         item = _item(cols)
@@ -209,7 +225,7 @@ def parse(rc: int, out: str) -> dict:
             items.append(item)
         elif item["src"] == "l":   # a listed tool also found from the catalog: the admin's line wins
             items[seen[path]] = item
-    return {"available": True, "items": items}
+    return {"available": True, "items": items, "read_at": read_at}
 
 
 def _item(cols: list[str]) -> dict:
@@ -325,13 +341,18 @@ def _refresh(cache: dict, repos: list[str], opener, now: float) -> tuple[bool, d
     return seen["asked"] > int(seen["quota"]), seen   # changed: at least one answer kept (a quota refusal keeps nothing)
 
 
-def latest_releases(repos: set[str], state_dir: Path, fetch: bool | str = True, now: float | None = None, opener=urllib.request.urlopen) -> dict:
+def latest_releases(repos: set[str], state_dir: Path, fetch: bool | str = True, now: float | None = None, opener=urllib.request.urlopen,
+                    since: float = 0) -> dict:
     """{repo: {version, tag, url, at}} of the repositories, from the cache; the oldest ones past LATEST_TTL are asked again (at most
-    LATEST_PER_PASS a pass, none when fetch is False; only the ones never asked when fetch is "new"). GitHub out of reach keeps what was known."""
+    LATEST_PER_PASS a pass, none when fetch is False; only the ones never asked when fetch is "new"), and in both modes the ones asked before
+    `since` (a « read again now »: asked_since()). GitHub out of reach keeps what was known."""
     now = now or time.time()
     path = _latest_file(state_dir)
     cache = _read_json(path)
-    due = (lambda r: r not in cache) if fetch == "new" else (lambda r: r not in cache or now - cache[r].get("at", 0) > LATEST_TTL)
+    def due(r: str) -> bool:
+        if r not in cache or cache[r].get("at", 0) < since:
+            return True
+        return fetch != "new" and now - cache[r].get("at", 0) > LATEST_TTL
     stale = sorted((r for r in repos if re.fullmatch(r"[\w.-]+/[\w.-]+", r) and due(r)), key=lambda r: ((cache.get(r) or {}).get("at", 0), r))
     changed, seen = _refresh(cache, stale[:LATEST_PER_PASS] if fetch else [], opener, now)
     if changed:
@@ -389,12 +410,12 @@ def _set_latest(item: dict, rel: dict, hubs: dict[str, str]) -> None:
 
 
 def enrich(hosts: list[dict], state_dir: Path, fetch: bool | str = True, opener=urllib.request.urlopen, connectors: set[str] | None = None,
-           hubs: dict[str, str] | None = None) -> dict:
+           hubs: dict[str, str] | None = None, since: float = 0) -> dict:
     """Adds the latest release, the server it reports to and the state to every program of every machine (in place). Returns {repo: {version, url}}
     of those programs and of the connectors of CONNECTOR_REPOS in use (`connectors`: their types), for the page. `hubs`: hub_versions()."""
     repos = {i["repo"] for h in hosts for i in (h.get("tools") or {}).get("items") or [] if i.get("repo")}
     repos |= {CONNECTOR_REPOS[c] for c in connectors or () if c in CONNECTOR_REPOS}
-    latest = latest_releases(repos, state_dir, fetch=fetch, opener=opener) if repos else {}
+    latest = latest_releases(repos, state_dir, fetch=fetch, opener=opener, since=since) if repos else {}
     for h in hosts:
         for i in (h.get("tools") or {}).get("items") or []:
             _set_latest(i, latest.get(i.get("repo") or "") or {}, hubs or {})
@@ -408,10 +429,11 @@ def _ssh_file(state_dir: Path) -> Path:
     return Path(state_dir) / "tools-ssh.json"
 
 
-def ssh_cached(state_dir: Path, alias: str | None, now: float | None = None) -> list | None:
-    """[rc, output] of the last reading of this machine over SSH while it is younger than SSH_TTL; None: to read again."""
+def ssh_cached(state_dir: Path, alias: str | None, now: float | None = None, since: float = 0) -> list | None:
+    """[rc, output] of the last reading of this machine over SSH while it is younger than SSH_TTL and than `since` (a « read again now »
+    asked after it: asked_since()); None: to read again."""
     hit = _read_json(_ssh_file(state_dir)).get(str(alias))
-    if isinstance(hit, list) and len(hit) == 3 and (now or time.time()) - hit[0] < SSH_TTL:
+    if isinstance(hit, list) and len(hit) == 3 and (now or time.time()) - hit[0] < SSH_TTL and hit[0] >= since:
         return [hit[1], hit[2]]
     return None
 
@@ -426,6 +448,114 @@ def ssh_store(state_dir: Path, alias: str | None, rc: int, out: str, now: float 
         _write_json(path, cache)
     except OSError:
         pass
+
+
+# ───────────── « Read again now » ─────────────
+# REFRESH_FILE: {"asked": {"*" or machine IP: epoch}, "told": {agent id: epoch the agent was told}}
+
+ALL = "*"
+
+
+def _refresh_file(state_dir: Path) -> Path:
+    return Path(state_dir) / "tools-refresh.json"
+
+
+def _recent(d, now: float) -> dict[str, float]:
+    """The entries of a {key: epoch} younger than REFRESH_KEEP."""
+    items = d.items() if isinstance(d, dict) else ()
+    return {str(k): float(v) for k, v in items if isinstance(v, (int, float)) and now - float(v) < REFRESH_KEEP}
+
+
+def _refresh_state(state_dir: Path, now: float) -> dict:
+    got = _read_json(_refresh_file(state_dir))
+    return {"asked": _recent(got.get("asked"), now), "told": _recent(got.get("told"), now)}
+
+
+def refresh_wait(state_dir: Path, ip: str | None, now: float | None = None) -> int:
+    """Seconds before this machine (None: all of them) may be asked again: REFRESH_GAP after the last request covering it; 0 when it may."""
+    now = now or time.time()
+    asked = _refresh_state(state_dir, now)["asked"]
+    last = max(asked.get(ALL, 0), asked.get(str(ip), 0) if ip else 0)
+    return max(0, int(last + REFRESH_GAP - now + 0.999))
+
+
+def ask_refresh(state_dir: Path, ip: str | None, now: float | None = None) -> int:
+    """Keeps a « read again now » of one machine (its IP) or of all of them (None). Returns 0, or the seconds to wait (REFRESH_GAP) when one
+    was asked a moment ago: nothing is kept then."""
+    now = now or time.time()
+    wait = refresh_wait(state_dir, ip, now)
+    if wait:
+        return wait
+    st = _refresh_state(state_dir, now)
+    st["asked"][str(ip) if ip else ALL] = now
+    _write_json(_refresh_file(state_dir), st)
+    return 0
+
+
+def asked_since(state_dir: Path, ip: str | None = None, now: float | None = None) -> float:
+    """When a reading of this machine was last asked (epoch, 0: never); with no IP, the last request of any machine."""
+    asked = _refresh_state(state_dir, now or time.time())["asked"]
+    if ip is None:
+        return max(asked.values(), default=0)
+    return max(asked.get(ALL, 0), asked.get(str(ip), 0))
+
+
+def agent_refresh_due(state_dir: Path, agent_id: int, ip: str, version: str, now: float | None = None) -> bool:
+    """True once per request: the answer to this agent's report asks it to read its programs again (a Linux agent REFRESH_AGENT or newer)."""
+    now = now or time.time()
+    st = _refresh_state(state_dir, now)
+    asked = max(st["asked"].get(ALL, 0), st["asked"].get(str(ip), 0))
+    if not _able(version) or not asked or st["told"].get(str(agent_id), 0) >= asked:
+        return False
+    st["told"][str(agent_id)] = now
+    try:
+        _write_json(_refresh_file(state_dir), st)
+    except OSError:
+        return False   # not kept: telling it now would tell it at every report
+    return True
+
+
+def refresh_view(hosts: list[dict], agent_rows: list[dict] | None, state_dir: Path, now: float | None = None) -> list[dict]:
+    """For each machine whose programs are read: how (ssh, agent), when (epoch, the machine's clock), and for a request not yet served when the
+    reading is expected (epoch): about a minute over SSH, the agent's next report and its extra one, or the end of its 6 h for an older agent."""
+    now = now or time.time()
+    st = _refresh_state(state_dir, now)
+    by_ip = {str(a.get("ip")): a for a in agent_rows or [] if a.get("kind") == "linux"}
+    return [_reading(h, st, by_ip, now) for h in hosts if h.get("reachable") and (h.get("tools") or {}).get("available")]
+
+
+def _reading(h: dict, st: dict, by_ip: dict, now: float) -> dict:
+    """One machine of refresh_view()."""
+    name = str(h.get("name", ""))
+    ip = name.rpartition(" · ")[2] or str(h.get("ip") or "")
+    asked = max(st["asked"].get(ALL, 0), st["asked"].get(ip, 0))
+    read_at = h["tools"].get("read_at")
+    via = h.get("source") or "ssh"
+    a = by_ip.get(ip) if via == "agent" else None
+    old = a is not None and not _able(a.get("version"))
+    pending = bool(asked) and (read_at or 0) < asked - CLOCK_SLACK
+    told = st["told"].get(str((a or {}).get("id")), 0)
+    return {"id": h.get("id"), "machine": name.partition(" · ")[0], "ip": ip, "via": via, "read_at": read_at, "asked_at": asked or None,
+            "pending": pending, "old_agent": old, "expected_at": _expected(a, old, read_at, asked, told, now) if pending else None}
+
+
+def _able(version) -> bool:
+    """A Linux agent that reads its programs again when asked."""
+    try:
+        return int(str(version).strip()) >= REFRESH_AGENT
+    except ValueError:
+        return False
+
+
+def _expected(agent: dict | None, old: bool, read_at, asked: float, told: float, now: float) -> int:
+    """When a reading asked at `asked` should be there (epoch): over SSH about a minute after; an agent sends it a little after the report
+    that is told (its next one, or the one already told); an older agent at the end of its 6 h."""
+    if not agent:
+        return int(max(asked, now) + 60)
+    if old:
+        return int((read_at or now) + SSH_TTL)
+    told_at = told if told >= asked else max(float(agent.get("last_seen") or now) + float(agent.get("interval") or 900), now)
+    return int(told_at + REFRESH_AGENT_WAIT + 30)
 
 
 # ───────────── The admin's choices ─────────────

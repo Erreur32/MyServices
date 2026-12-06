@@ -51,7 +51,7 @@
 > - **Feedback is welcome**: [questions and ideas](https://github.com/Erreur32/MyServices/discussions), bug reports and connector requests
 >   (see below). Pull requests are not handled yet.
 >
-> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.45.5`, `0.45.6`…).
+> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.46.0`, `0.46.1`…).
 > Details: [CHANGELOG.md](CHANGELOG.md) (always in English) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (in English).
 
 ## Local only, private by design
@@ -73,7 +73,7 @@ tells you what needs your attention.
 - **More than 80 connectors**: Nginx Proxy Manager, AdGuard Home, Home Assistant, Proxmox, UniFi, MynetworK, Beszel, Ollama, Frigate… (which ones are proven: see [Connectors](#connectors)).
 - **Live tiles with a history**: reachability, health, processor and memory, services, backups, and the speed of your Internet link (Freebox and UniFi), over 24 hours, 3 days or 7 days.
 - **A history** of every event, with what detected it and where the data came from.
-- **Programs installed by hand** (`curl | bash`, a downloaded binary): their version against the latest stable GitHub release, and whether their service runs. Never updated for you: the official command is shown, to run yourself.
+- **Programs installed by hand** (`curl | bash`, a downloaded binary): their version against the latest stable GitHub release, and whether their service runs. Read every 6 h, or at once with « Read again now » (a whole network or one machine; over SSH in about a minute, by an agent at its next report). Never updated for you: the official command is shown, to run yourself.
 - **Service icons**: each service shows its logo or the favicon of its own site, read directly on the service, never through a third party.
 - **Diagrams** drawn for you (network, machine access, backups, alerts, and more in one click).
 - **Alerts and notifications** on Discord, Telegram and webhook.
@@ -109,7 +109,7 @@ Then open **`http://<IP>:8090/`** (the app is at the root of the site; the old `
 
 > **The app listens on port `8090`.** It is a setting, not a fixed value: if 8090 is already taken on your machine, put **`MYSERVICES_PORT=8095`** (or any free port) in a `.env` file next to `docker-compose.yaml` (example: [`deploy/env.example`](deploy/env.example), downloaded by the second `curl` above), then run `docker compose up -d` and open `http://<IP>:8095/`. The container uses the host network, so editing a `ports:` mapping would do nothing.
 
-Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.45.5` pins a version, `:main` tracks the latest commit of the `main` branch.
+Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.46.0` pins a version, `:main` tracks the latest commit of the `main` branch.
 Update: `docker compose pull && docker compose up -d` (settings and data live in the `./config` and `./data` volumes).
 
 ---
@@ -337,9 +337,9 @@ Schedules can also be edited live in Collection › Tasks and schedules, except 
 <details>
 <summary><b>API and MCP</b></summary>
 
-A REST API (`/api/v1/…`, OpenAPI documentation at `/api/v1/docs`) and an **MCP server** (`/mcp`, `msv_mcp_` token) let your tools and AI assistants read the same data. Create tokens in Administration › Integrations › API and MCP, with a validity you choose: **read** (the default), **runs** (read + ask for a collection) or **admin** (settings included; a duration is required and your password is asked). Each MCP tool has its own switch.
+A REST API (`/api/v1/…`, OpenAPI documentation at `/api/v1/docs`) and an **MCP server** (`/mcp`, `msv_mcp_` token) let your tools and AI assistants read the same data. Create tokens in Administration › Integrations › API and MCP, with a validity you choose: **read** (the default), **runs** (read + ask for a collection or a new reading of the installed programs) or **admin** (settings included; a duration is required and your password is asked). Each MCP tool has its own switch.
 
-Updates of the whole network in one call: `GET /api/v1/updates` and the MCP tool `get_updates` (MyServices itself, system packages and restarts required, MyServices agents, newer container images, services read by a connector, programs installed by hand; a summary with counts first, `only=` picks sections). Programs installed by hand, machine by machine: `GET /api/v1/tools` and the MCP tool `list_installed_tools` (each agent with the server it reports to). MyServices agents: `GET /api/v1/agents/overview` and `list_agents` (state, silent ones first, version, update stuck; nothing of their token). Docker per machine: `GET /api/v1/containers` and `list_containers` (stopped with their image, unhealthy, restarting, busiest). Uptime: `GET /api/v1/availability` and `get_availability` (worst first, `below=` and `kind=` filters, the daily cells only on request). `list_events` also filters by `machine` and `source`. All of them are read only and open to a **read** token.
+Updates of the whole network in one call: `GET /api/v1/updates` and the MCP tool `get_updates` (MyServices itself, system packages and restarts required, MyServices agents, newer container images, services read by a connector, programs installed by hand; a summary with counts first, `only=` picks sections). Programs installed by hand, machine by machine: `GET /api/v1/tools` and the MCP tool `list_installed_tools` (each agent with the server it reports to, and when each machine was read); `refresh_installed_tools` (a **runs** token) reads them again now. MyServices agents: `GET /api/v1/agents/overview` and `list_agents` (state, silent ones first, version, update stuck; nothing of their token). Docker per machine: `GET /api/v1/containers` and `list_containers` (stopped with their image, unhealthy, restarting, busiest). Uptime: `GET /api/v1/availability` and `get_availability` (worst first, `below=` and `kind=` filters, the daily cells only on request). `list_events` also filters by `machine` and `source`. `get_backups` also lists the backup folders found on the machines that no set follows yet (`local_dirs`). All of them except `refresh_installed_tools` are read only and open to a **read** token.
 
 </details>
 

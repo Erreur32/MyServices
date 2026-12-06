@@ -157,7 +157,22 @@ def t_backups(core, args, ctx):
                                    for loc in s.get("locations", [])]})
     sets.sort(key=lambda x: (rank.get(x["level"], 5), x["id"]))
     return {"tracked": True, "generated": d.get("generated"), "summary": d.get("summary"), "issues": d.get("issues"), "count": len(sets),
-            "sets": sets[:max(1, min(int(args.get("limit") or 100), 300))]}
+            "sets": sets[:max(1, min(int(args.get("limit") or 100), 300))],
+            "local_dirs": local_dirs(d.get("hosts") or [], bool(args.get("include_covered")), q)}
+
+
+def local_dirs(hosts: list[dict], covered: bool, q: str = "") -> list[dict]:
+    """Backup folders found on the machines' own disks (Backups › Local backup folders): by default the ones no set lists yet and that hold
+    something (summary.local_unlisted counts them), biggest first; `covered` adds the ones a set lists, with those sets."""
+    rows = [_local_dir(h, x) for h in hosts for x in h.get("local") or [] if covered or (not x.get("covered") and x.get("size"))]
+    rows = [r for r in rows if not q or q in f"{r['machine']} {r['host']} {r['path']}".casefold()]
+    return sorted(rows, key=lambda r: (bool(r["covered_by"]), -(r["size"] or 0), str(r["machine"]), str(r["path"])))
+
+
+def _local_dir(h: dict, x: dict) -> dict:
+    """One local backup folder of a machine, as get_backups gives it."""
+    return {"host": h.get("id"), "machine": h.get("label"), "path": x.get("path"), "size": x.get("size"), "age_days": x.get("age"),
+            "newest_at": x.get("newest"), "newest_name": x.get("newest_name") or None, "readable": x.get("readable"), "covered_by": x.get("covered") or []}
 
 
 def t_events(core, args, ctx):
@@ -180,6 +195,16 @@ def t_tools(core, args, ctx):
     from msv.api.common import installed_tools
     out = installed_tools(args.get("machine") or None, args.get("state") or None, args.get("query") or None, bool(args.get("include_hidden")))
     return {**out, "tools": out["tools"][:max(1, min(int(args.get("limit") or 200), 1000))]}
+
+
+def t_tools_refresh(core, args, ctx):
+    from msv.api.common import RefreshRefused, refresh_installed
+    try:
+        out = refresh_installed(str(args.get("machine") or "").strip() or None, f"relecture des logiciels installés (MCP, jeton {ctx['token']['name']})")
+    except RefreshRefused as e:
+        raise ToolError(str(e)) from e
+    ctx["audit"]("logiciels : relecture demandée (MCP)")
+    return out
 
 
 def t_agents(core, args, ctx):
@@ -372,9 +397,12 @@ TOOLS = {
     "get_health": ("read", "Santé des machines (disques, niveau global, contrôles en alerte avec leur niveau, lignes d'erreur noyau, SMART par disque, "
                    "Docker, source de lecture) relevée par la tâche santé.",
                    {**OBJ, "properties": {"query": {"type": "string", "description": "texte cherché dans le nom de la machine"}}}, t_health),
-    "get_backups": ("read", "Page Sauvegardes : chaque jeu avec son niveau, pourquoi il n'est pas « ok », et chaque emplacement (source, copies) avec son âge ; problèmes d'abord.",
-                    {**OBJ, "properties": {"query": {"type": "string", "description": "texte cherché (identifiant, nom, origine)"},
+    "get_backups": ("read", "Page Sauvegardes : chaque jeu avec son niveau, pourquoi il n'est pas « ok », et chaque emplacement (source, copies) avec son âge ; problèmes d'abord. "
+                            "local_dirs : dossiers de sauvegarde trouvés sur les disques des machines et suivis par aucun jeu (chemin, taille, âge, "
+                            "fichier le plus récent), les plus gros d'abord.",
+                    {**OBJ, "properties": {"query": {"type": "string", "description": "texte cherché (identifiant, nom, origine ; machine ou chemin pour local_dirs)"},
                                            "problems_only": {"type": "boolean", "description": "seulement warn et crit"},
+                                           "include_covered": {"type": "boolean", "description": "local_dirs : ajouter les dossiers déjà suivis par un jeu (covered_by)"},
                                            "limit": {"type": "integer", "minimum": 1, "maximum": 300}}}, t_backups),
     "list_events": ("read", "Historique : pannes, rétablissements, machines hors ligne, santé… sur les N dernières heures.",
                     {**OBJ, "properties": {"hours": {"type": "integer", "minimum": 1, "maximum": 8760},
@@ -398,6 +426,12 @@ TOOLS = {
                                                     "query": {"type": "string", "description": "texte cherché (nom, chemin, dépôt)"},
                                                     "include_hidden": {"type": "boolean"},
                                                     "limit": {"type": "integer", "minimum": 1, "maximum": 1000}}}, t_tools),
+    "refresh_installed_tools": ("runs", "Relire maintenant les logiciels installés à la main d'une machine ou de toutes, sans attendre leurs 6 h : machines lues "
+                                "en SSH aussitôt (environ 1 min), agents Linux 15 ou plus à leur prochain relevé (15 min au plus), agents plus anciens à la "
+                                "fin de leurs 6 h ; dernières versions GitHub redemandées. 5 min entre deux demandes. Rend, par machine, la dernière "
+                                "lecture (read_at) et l'heure attendue (expected_at) ; list_installed_tools les redonne ensuite (readings).",
+                                {**OBJ, "properties": {"machine": {"type": "string", "description": "nom, IP ou identifiant ; absent : toutes les machines"}}},
+                                t_tools_refresh),
     "list_agents": ("read", "Agents MyServices posés sur les machines : état (actif, silencieux, en attente du premier relevé), dernier relevé, "
                     "version et dernière version, à mettre à jour, mise à jour bloquée ; silencieux d'abord. Rien du jeton de l'agent.",
                     {**OBJ, "properties": {"state": {"type": "string", "enum": ["actif", "silencieux", "en attente"]},
@@ -470,7 +504,7 @@ def handle(msg: dict, ctx: dict, core, states: dict[str, bool]) -> dict | None:
                    "capabilities": {"tools": {"listChanged": False}},
                    "serverInfo": {"name": "myservices", "title": "MyServices", "version": "2"},
                    "instructions": "Inventaire et état d'un réseau domestique / homelab : machines, services, santé, "
-                                   "historique, sauvegardes. Lecture, run_collect (niveau runs) ; réglages des connecteurs, sauvegardes et agents "
+                                   "historique, sauvegardes. Lecture, run_collect et refresh_installed_tools (niveau runs) ; réglages des connecteurs, sauvegardes et agents "
                                    "par les outils *_config (niveau admin, action « help » d'abord)."})
     if method == "ping":
         return ok({})

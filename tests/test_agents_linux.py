@@ -639,5 +639,47 @@ class LinuxAgentScripts(unittest.TestCase):
         self.assertEqual(first, second)   # stable: the agent compares it to what it downloads
 
 
+class AgentToolsRefresh(unittest.TestCase):
+    """Agent 15: « read again now » forgets its kept reading of the programs installed by hand and sends one more report, once."""
+
+    def agent(self, answers):
+        ns: dict = {"__name__": "agent_under_test", "__file__": "/nonexistent/agent.py"}
+        exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        ns["CACHE_PATH"] = str(Path(self.tmp.name) / "cache.json")
+        ns["save_cache"]({installed.TOOLS_CMD: [1.0, 0, "D\t1\n"], health.APT_CMD: [1.0, 0, "apt"]})
+        sent, slept, clock = [], [], {"t": 1000.0}
+        ns["load_config"] = lambda: {"url": "http://x", "token": "t"}
+        ns["collect"] = lambda: {"c": [0, "x"]}
+        ns["log"] = lambda msg: None
+        ns["send"] = lambda cfg, body: sent.append(body) or answers.pop(0)
+        ns["time"] = SimpleNamespace(time=lambda: clock["t"], sleep=lambda s: slept.append(s))
+        return ns, sent, slept
+
+    def test_une_relecture_puis_un_releve_de_plus(self):
+        ns, sent, slept = self.agent([{"ok": True, "tools_refresh": True}, {"ok": True, "tools_refresh": True}])
+        self.assertEqual(ns["main"](), 0)
+        self.assertEqual((len(sent), slept), (2, [ns["TOOLS_AGAIN_WAIT"]]))   # never a third: the second run does not loop
+        self.assertEqual(list(ns["load_cache"]()), [health.APT_CMD])   # its own reading forgotten, the others kept
+        self.assertEqual(ns["TOOLS_MARK"], installed.MARK)
+
+    def test_rien_sans_demande_ni_avec_une_mise_a_jour(self):
+        ns, sent, slept = self.agent([{"ok": True}])
+        ns["main"]()
+        self.assertEqual((len(sent), slept, len(ns["load_cache"]())), (1, [], 2))
+        ns, sent, slept = self.agent([{"ok": True, "tools_refresh": True, "update": {"path": "/nope"}}])
+        ns["main"]()
+        self.assertEqual((len(sent), slept), (1, []))   # the update first: the request waits for the next report
+
+    def test_pas_de_releve_de_plus_apres_une_longue_collecte(self):
+        ns, sent, slept = self.agent([{"ok": True, "tools_refresh": True}])
+        calls = []   # the start of the run, then every later reading of the clock past TOOLS_AGAIN_MAX
+        ns["time"] = SimpleNamespace(time=lambda: calls.append(1) or (1000.0 if len(calls) == 1 else 1000.0 + ns["TOOLS_AGAIN_MAX"] + 1),
+                                     sleep=lambda s: slept.append(s))
+        ns["main"]()
+        self.assertEqual((len(sent), slept), (1, []))
+
+
 if __name__ == "__main__":
     unittest.main()

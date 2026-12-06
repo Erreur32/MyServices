@@ -140,13 +140,13 @@ def run_task(name: str, why: str, args: tuple = ()) -> bool:
     return True
 
 
-def run_chain(names: list[str], why: str) -> None:
+def run_chain(names: list[str], why: str, args: tuple = ()) -> None:
     """Lance des tâches l'une après l'autre en arrière-plan (ex. santé puis collecte : la collecte ne publie la santé
-    qu'une fois son relevé écrit). Une tâche déjà en cours est attendue, jamais doublée."""
+    qu'une fois son relevé écrit). Une tâche déjà en cours est attendue, jamais doublée. args : ceux de run_task, pour chacune."""
     def go() -> None:
         for name in names:
             for _ in range(600):
-                if run_task(name, why):
+                if run_task(name, why, args):
                     break
                 time.sleep(1)
             else:

@@ -12,11 +12,12 @@ import { InfoNote } from "../components/InfoNote";
 import { LetterAvatar } from "../components/LetterAvatar";
 import { Overlay } from "../components/Overlay";
 import { PageHead } from "../components/PageHead";
+import { RereadButton } from "../components/Reread";
 import { Badge, Cards, ChipButton, Empty, SearchBox, Table, Td, Th, type Tone } from "../components/ui";
 import { searchHit, useSort } from "../lib/filter";
-import { input, quiet } from "../lib/forms";
+import { input, quiet, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
-import { addLine, githubNote, setToolPref, toolRows, toolText, unreadMachines, updatesCount, useToolPrefs, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
+import { addLine, askedText, githubNote, setToolPref, toolRows, toolText, unreadMachines, updatesCount, useToolPrefs, useToolRefresh, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
 import { hubPage } from "../lib/hubAgents";
 import { sinceText } from "../lib/last24h";
 
@@ -43,6 +44,8 @@ const AGENT = "agent";
 const KINDS: [string, string][] = [[ALL, tx("Tous les types")], ["outil", tx("Outils")], ["continu", tx("En continu")], [AGENT, tx("Agents de service")]];
 const kindOk = (r: ToolRow, kind: string): boolean => kind === ALL || (kind === AGENT ? Boolean(r.hub) : r.kind === kind);
 const NOTES_PATH = "/releases";
+const REFRESH_TIP = tx("Relire maintenant les logiciels installés, sans attendre leurs 6 h : en SSH en une minute environ, par l'agent à son prochain relevé (15 min au plus)");
+type Ask = (machine: string | null) => Promise<{ ok: boolean; text: string }>;
 
 function StateBadge({ r }: Readonly<{ r: ToolRow }>) {
   const [tone, label] = STATE[r.shown];
@@ -118,7 +121,7 @@ function ToolTable({ rows, hosts, pick, picked }: Readonly<{ rows: ToolRow[]; ho
 }
 
 /** One row's sheet: versions, why, the update command to copy, and the admin's choices */
-function ToolSheet({ r, hosts, admin, onClose }: Readonly<{ r: ToolRow; hosts: Host[]; admin: boolean; onClose: () => void }>) {
+function ToolSheet({ r, hosts, admin, ask, onClose }: Readonly<{ r: ToolRow; hosts: Host[]; admin: boolean; ask: Ask; onClose: () => void }>) {
   const notes = r.latest_url || (r.repo ? `https://github.com/${r.repo}${NOTES_PATH}` : "");
   const line = (k: string, v: ReactNode) => <><dt className="whitespace-nowrap text-muted">{k}</dt><dd className="m-0 min-w-0">{v}</dd></>;
   const runLabel = r.unit_state ? RUN[r.unit_state][1] : "-";
@@ -134,6 +137,7 @@ function ToolSheet({ r, hosts, admin, onClose }: Readonly<{ r: ToolRow; hosts: H
             : line(tx("Dernière stable"), <span><span className="font-mono">{r.latest ?? "-"}</span>{r.repo && <span className="text-muted"> · {r.repo}</span>}</span>)}
           {r.hub && line(tx("Agent de"), <KindCell r={r} hosts={hosts} />)}
           {line(tx("Marche"), runText)}
+          {r.readAt && line(tx("Relu"), sinceText(Date.parse(r.readAt), Date.now()))}
           {r.raw && line(tx("Sortie lue"), <span className="block truncate font-mono text-xs text-muted" title={r.raw}>{r.raw}</span>)}
           {notes && line(tx("Notes de version"), <a href={notes} target="_blank" rel="noopener" className="text-link hover:underline">{tx("Ouvrir sur GitHub")}</a>)}
         </dl>
@@ -141,6 +145,7 @@ function ToolSheet({ r, hosts, admin, onClose }: Readonly<{ r: ToolRow; hosts: H
         {r.note && <InfoNote tone="warn">{r.note}</InfoNote>}
         {r.update && <div className="flex flex-col gap-1.5"><span className="text-sm">{tx("Commande de mise à jour, à lancer soi-même sur {0} :", r.machine)}</span><Copyable text={r.update} oneLine /></div>}
         {admin && <div className="flex flex-wrap gap-2">
+          <RereadButton label={tx("Relire {0}", r.machine)} tip={REFRESH_TIP} run={() => ask(r.machine)} />
           {r.shown === "maj" && <button type="button" className={quiet} onClick={() => void setToolPref("ignored", r.id, true, r.latest ?? "", r.label)}>{tx("Ignorer la version {0}", r.latest ?? "")}</button>}
           {r.ignored && <button type="button" className={quiet} onClick={() => void setToolPref("ignored", r.id, false, "", r.label)}><RotateCcw size={14} aria-hidden />{tx("Ne plus ignorer")}</button>}
           <button type="button" className={quiet} onClick={() => void setToolPref("muted", r.key, !r.muted, "", r.label)}>{r.muted ? tx("Rétablir ses notifications") : tx("Couper ses notifications")}</button>
@@ -162,7 +167,7 @@ function AddTool({ onClose }: Readonly<{ onClose: () => void }>) {
   return (
     <Overlay title={<><Plus size={18} aria-hidden />{tx("Ajouter un outil hors catalogue")}</>} onClose={onClose}>
       <div className="mt-3 flex flex-col gap-3">
-        <InfoNote>{tx("L'agent n'obéit jamais au serveur : l'ajout se fait sur la machine, avec la commande ci-dessous. L'agent le lit à son prochain relevé des logiciels (6 h au plus).")}</InfoNote>
+        <InfoNote>{tx("L'agent n'obéit jamais au serveur : l'ajout se fait sur la machine, avec la commande ci-dessous. L'agent le lit à son prochain relevé des logiciels (6 h au plus, ou aussitôt avec « Relire maintenant »).")}</InfoNote>
         <div className="grid gap-2.5 sm:grid-cols-2">
           {field("name", tx("Nom"), "websocat")}{field("path", tx("Chemin"), "/usr/local/bin/websocat")}
           {field("repo", tx("Dépôt GitHub"), "vi/websocat")}{field("arg", tx("Option de version"), "--version")}
@@ -191,7 +196,10 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
   const prefs = useToolPrefs(), admin = snap.me.role === "admin";
   const all = useMemo(() => toolRows(snap.health, prefs), [snap.health, prefs]);
   const { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, q, setQ, visible, rows, machines, hiddenCount } = useToolFilters(all);
-  const [picked, setPicked] = useState(""), [adding, setAdding] = useState(false);
+  const [picked, setPicked] = useState(""), [adding, setAdding] = useState(false), [note, setNote] = useState<Note>(null);
+  const refresh = useToolRefresh();
+  const pending = refresh.state?.readings.filter((x) => x.pending) ?? [];
+  const scope = machine === ALL ? null : machine;
   const unread = unreadMachines(snap.health);
   const github = githubNote(snap.health?.tools_github);
   const pick = useCallback((id: string) => setPicked(id), []);
@@ -202,8 +210,13 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
   return (
     <div className="flex flex-col gap-4 py-4">
       <PageHead icon={Package} title={tx("Logiciels installés à la main")} tags={<HeadTags counts={counts} at={snap.health?.timestamp ?? ""} />}
-        actions={admin && <button type="button" className={quiet} onClick={() => setAdding(true)}><Plus size={14} aria-hidden />{tx("Ajouter un outil")}</button>} />
-      <InfoNote>{tx("Programmes posés hors apt et Docker (curl | bash, binaire téléchargé). L'agent de chaque machine lit leur version toutes les 6 h, d'après son catalogue et sa liste locale ; MyServices compare avec la dernière version stable publiée sur GitHub. Rien n'est jamais mis à jour automatiquement : la commande est donnée, à lancer soi-même.")}</InfoNote>
+        actions={admin && <>
+          <RereadButton label={scope ? tx("Relire {0}", scope) : tx("Relire maintenant")} tip={REFRESH_TIP} run={() => refresh.ask(scope)} onNote={setNote} />
+          <button type="button" className={quiet} onClick={() => setAdding(true)}><Plus size={14} aria-hidden />{tx("Ajouter un outil")}</button>
+        </>} />
+      <InfoNote>{tx("Programmes posés hors apt et Docker (curl | bash, binaire téléchargé). L'agent de chaque machine lit leur version toutes les 6 h, d'après son catalogue et sa liste locale, ou aussitôt avec « Relire maintenant » ; MyServices compare avec la dernière version stable publiée sur GitHub. Rien n'est jamais mis à jour automatiquement : la commande est donnée, à lancer soi-même.")}</InfoNote>
+      {note && !note.ok && <InfoNote tone="warn">{note.text}</InfoNote>}
+      {pending.length > 0 && <InfoNote>{askedText(pending)}</InfoNote>}
       {github && <InfoNote tone={github.tone}>{github.text}</InfoNote>}
       {unread.length > 0 && <InfoNote tone="warn">{tx("Agent à mettre à jour (version 12 ou plus) pour lire ses logiciels : {0}.", unread.join(", "))}</InfoNote>}
       <FoldPanel id="tools-list" icon={Package} title={tx("Logiciels")} count={rows.length} pinned
@@ -218,7 +231,7 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
         </div>
         {rows.length === 0 ? <Empty>{empty}</Empty> : <ToolTable rows={rows} hosts={snap.data.hosts} pick={pick} picked={picked} />}
       </FoldPanel>
-      {sel && <ToolSheet r={sel} hosts={snap.data.hosts} admin={admin} onClose={() => setPicked("")} />}
+      {sel && <ToolSheet r={sel} hosts={snap.data.hosts} admin={admin} ask={refresh.ask} onClose={() => setPicked("")} />}
       {adding && <AddTool onClose={() => setAdding(false)} />}
     </div>
   );

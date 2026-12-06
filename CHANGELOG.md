@@ -11,6 +11,19 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.46.0 (2026-12-06)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **Installed by hand, « Read again now »**: the programs installed by hand were read every 6 h only, so a program just updated kept its old version on the page for hours. A button in Services › Installed reads them again now, for the whole network or for the machine picked in the filters (also in each program's sheet): a machine read over SSH gets a health pass at once (about a minute), a Linux agent 15 is told in the answer to its next report (15 min at most), forgets its own kept reading and sends one more report 70 s later; it still runs only its own fixed command. The latest GitHub releases are asked again too. One request per machine (or for all) every 5 min. While a reading is awaited, a line gives each machine's expected time; an older agent keeps its 6 h and the line says so.
+- **MCP `refresh_installed_tools`** (a **runs** token) asks the same; `list_installed_tools` and `GET /api/v1/tools` now give each machine's reading (`readings`: how, when, awaited until when). `GET /api/v1/tools/refresh` gives the readings to a read token.
+- **MCP `get_backups`, `local_dirs`**: the backup folders found on the machines' own disks that no set follows yet (path, size, age, newest file), biggest first, so they can be sorted without the page; `include_covered` adds the ones a set follows.
+
+### Changed
+- **Installed by hand, « Read » column**: the time the programs were actually read (printed by the reading command itself), no longer the time of the machine's last health pass, which could be hours later than the versions shown.
+- **Linux agent 15**: reads its programs installed by hand again when MyServices asks (see above). Agents with auto update on take it at their next report.
+
 ## v0.45.5 (2026-12-05)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

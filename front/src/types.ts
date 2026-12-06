@@ -463,7 +463,7 @@ export interface HealthHost {
   checks?: Record<string, string>;   // the controls not « ok » (disk, systemd, docker, kernel, load, ssh_auth, smart, temp, res, pm2, raid, zfs, mounts, ntp, timers, auto_upd -> warn | crit), from health.py host_checks
   web?: WebTraffic;   // web traffic of its Nginx Proxy Manager logs (agent or SSH)
   system?: HostSystem;   // services and storage of a Linux machine (SSH or Linux agent); a part not on the machine has available false
-  tools?: { available: boolean; items: ToolItem[] };   // programs installed by hand (health.py, msv/collect/installed.py); available false: its agent does not read them yet
+  tools?: { available: boolean; items: ToolItem[]; read_at?: number | null };   // programs installed by hand (health.py, msv/collect/installed.py); available false: its agent does not read them yet; read_at: when they were read (epoch s, the machine's clock; absent from an agent older than 15)
   res?: { available: boolean; cpu_pct?: number; iowait_pct?: number; mem_pct?: number; mem_total_mb?: number; mem_used_mb?: number; swap_total_mb?: number; swap_used_mb?: number };  // CPU et mémoire
   gpu?: { available: boolean; gpus: { name: string; util: number | null; temp: number | null; mem_used: number | null; mem_total: number | null; power: number | null }[] };   // nvidia-smi / rocm-smi (SSH or Linux agent)
   temp?: { available: boolean; celsius?: number; source?: string; virt?: string; sensors?: { name: string; celsius: number }[];
