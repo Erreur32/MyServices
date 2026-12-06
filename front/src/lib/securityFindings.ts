@@ -1,5 +1,6 @@
 // The security page's findings, worked out from the snapshot: one list of what needs a look, worst first, each with where it comes from and what to do.
 import type { Snapshot } from "../api";
+import { counted, ISSUE_TEXT } from "./fail2ban";
 import type { Host, SecurityConnector } from "../types";
 import { tx } from "./i18n";
 import { risky } from "./ssh";
@@ -47,11 +48,20 @@ function threatDomains(c: SecurityConnector, t: NonNullable<SecurityConnector["t
 }
 
 function threatFindings(snap: Snapshot): Finding[] {
-  return (snap.data.security ?? []).flatMap((c) => (c.threats ?? []).map((t): Finding => ({
+  return counted(snap.data.security).flatMap((c) => (c.threats ?? []).map((t): Finding => ({
     sev: "bad", area: "fail2ban", title: t.kind === "ip_escalation" ? tx("Une IP attaque plusieurs services") : tx("Campagne d'attaque {0}", t.asn ?? ""),
     detail: [`${t.ips.slice(0, 3).join(", ")}${moreIps(t.ip_count)}`, t.jails.join(", "), threatDomains(c, t).join(", ")].filter(Boolean).join(" · "),
     fix: tx("Vérifier ces adresses dans Fail2ban et les bloquer au pare-feu si elles reviennent."),
   })));
+}
+
+/** The problems BanviewR finds in the firewall of an instance (a set no rule uses, a banned address missing from it…), with its fix */
+function firewallFindings(snap: Snapshot): Finding[] {
+  return counted(snap.data.security).flatMap((c) => (c.firewall ?? []).flatMap((h) => (h.issues ?? []).map((i): Finding => ({
+    sev: i.severity === "critical" ? "bad" : "warn", area: "fail2ban", title: ISSUE_TEXT[i.kind] ?? i.kind, sub: h.host,
+    detail: [i.jail, i.target, i.ip].filter(Boolean).join(" · "),
+    fix: i.fix ? tx("Sur la machine : {0}", i.fix) : tx("Regarder le pare-feu de cette machine dans BanviewR."),
+  }))));
 }
 
 /** One public site's finding (its gaps in the detail) */
@@ -132,7 +142,7 @@ export const AREAS: Area[] = ["fail2ban", "traffic", "certs", "sites", "ssh", "a
 
 /** Everything that needs a look, red first, then by area */
 export function securityFindings(snap: Snapshot, access: Finding[] = []): Finding[] {
-  return [...threatFindings(snap), ...machineJailFindings(snap), ...trafficFindings(snap), ...certFindings(snap), ...siteFindings(snap), ...sshFindings(snap), ...access, ...portFindings(snap)]
+  return [...threatFindings(snap), ...firewallFindings(snap), ...machineJailFindings(snap), ...trafficFindings(snap), ...certFindings(snap), ...siteFindings(snap), ...sshFindings(snap), ...access, ...portFindings(snap)]
     .filter((f) => !isIgnored(snap.data.security_ignore, f))
     .sort((a, b) => Number(b.sev === "bad") - Number(a.sev === "bad") || AREAS.indexOf(a.area) - AREAS.indexOf(b.area));
 }

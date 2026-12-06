@@ -342,6 +342,24 @@ class Reseau(unittest.TestCase):
             c._tool("f2b_ban_ip", {"ip": "1.2.3.4"})
         self.assertFalse(inst(LogviewR, self.url, token="autre-" + "y" * 6).test().ok)
 
+    def test_logviewr_sans_fail2ban_reste_lu(self):
+        c = inst(LogviewR, self.url)
+        real = c._tool
+        def tool(name, args=None):
+            if name.startswith("f2b_"):
+                raise ConnectorError(f"{name} : Fail2ban metrics unavailable.")
+            return real(name, args) if args is not None else real(name)
+        c._tool = tool
+        data = c.collect()
+        self.assertEqual((data["jails"], data["bans_24h"], data["threats"], data["stats"]), ([], 0, [], None))
+        self.assertIn("unavailable", data["f2b_off"])
+        self.assertEqual(data["log_sources"], 2)   # its logs are still read
+        self.assertEqual(len(data["big_logs"]), 1)
+        c.version = lambda: "1.2.3"
+        r = c.test()
+        self.assertTrue(r.ok)
+        self.assertIn("fail2ban non lu", r.message)
+
     def test_proxmox_ve(self):
         res = [{"type": "node", "node": "pve", "status": "online", "cpu": 0.1, "mem": 4, "maxmem": 8, "uptime": 99},
                {"type": "qemu", "vmid": 100, "name": "web", "node": "pve", "status": "running", "cpu": 0.2, "mem": 1, "maxmem": 2},

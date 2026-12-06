@@ -5,7 +5,7 @@ import { AlertTriangle, Check, ChevronDown, ExternalLink, EyeOff, HelpCircle, Lo
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { Overlay } from "../components/Overlay";
-import { LeaveAsk, PageExit } from "../components/BackButton";
+import { askClose, closeEditor, edited, markDirty, onEdited, openEditor } from "../lib/editors";
 import { Copyable, Field, NoteLine, Switch } from "../components/form";
 import { IconChoice } from "../components/IconChoice";
 import { SecretInput } from "../components/SecretInput";
@@ -49,7 +49,6 @@ const MINE = "settings/connectors";
 const OFF = "*off";   // filters of « My connectors », beside the categories
 const listState = { view: "", find: "" };   // the filter and search of « My connectors », found again when back from a connector's page (Settings is mounted again on each address)
 /** The address of a connector's own page */
-const pageOf = (i: { type: string; name: string }) => `#${MINE}/${i.type}/${encodeURIComponent(i.name)}`;
 // The page that shows what a connector reads
 const PAGE: Record<string, string> = {
   cloudflare: "cloudflare/overview", netatmo: "domotique/netatmo", tapo: "domotique/tapo", mynetwork: "network", unifi: "network", freebox: "network", "upnp-box": "network", fritzbox: "network", sfrbox: "network", livebox: "network", "vodafone-station": "network", "sagemcom-fast": "network", bbox: "network", "swisscom-box": "network", "connect-box": "network", "liberty-gateway": "network", "speedport": "network", "technicolor-gateway": "network", "tmobile-home-internet": "network", "hitron-coda": "network", "verizon-fios": "network", "arris-surfboard": "network", "openwrt": "network", "mikrotik": "network", "asus-router": "network", "tplink-router": "network", logviewr: "security", wazuh: "security", npm: "services",
@@ -91,9 +90,8 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
   const [st, setSt] = useState<ConnectorsState | null>(null);
   const [error, setError] = useState("");
   const [adding, setAdding] = useState<string>(() => prefill?.type ?? "");
-  const [, , openType, openName] = location.hash.slice(1).split("/");   // #settings/connectors/<type>/<name>: that connector's own page, alone
+  const [, , openType, openName] = location.hash.slice(1).split("/");   // #settings/connectors/<type>/<name>: its former own page, now its window
   const openKey = part === "mine" && openType && openName ? `${openType}/${decodeURIComponent(openName)}` : "";
-  const [dirty, setDirty] = useState(false), [leaving, setLeaving] = useState(false);   // settings changed and not saved: leaving the page asks first
   const [pointed] = useState(takePointed), [only, setOnly] = useState<string[]>([]), pointing = useRef(true);   // the connector button of a page: its connector opened, or its connectors alone
   const [linking, setLinking] = useState<Proposal | null>(null);   // service détecté à activer : son formulaire prend la place de la liste
   const [saved, setSaved] = useState<string[]>([]);   // detected services just activated: hidden at once, before any reload
@@ -109,13 +107,20 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
         if (!pointing.current) return;
         pointing.current = false;
         const hits = pointedHits(s.instances, s.types, pointed), focused = s.instances.find((i) => `${i.type}/${i.name}` === focusKey);
-        if (focused || hits.length === 1) location.replace(pageOf(focused ?? hits[0]));
+        const one = focused ?? (hits.length === 1 ? hits[0] : undefined);
+        if (one) openEditor({ kind: "connector", type: one.type, name: one.name });   // its window over the list
         else if (pointed.category) setView(pointed.category);
         else if (hits.length > 1) setOnly(pointed.types);
       })
       .catch((e) => (e instanceof LoginRequired ? location.replace(LOGIN) : setError(String(e.message || e))));
   }, [pointed, focusKey]);
   useEffect(reload, [reload, snap.data.generated]);   // read again when a collection ends: states and versions up to date without F5
+  useEffect(() => onEdited(reload), [reload]);   // a connector changed in its window
+  useEffect(() => {   // its former page #settings/connectors/<type>/<name>: the list, its window over it
+    if (!openKey) return;
+    location.replace(`#${MINE}`);
+    openEditor({ kind: "connector", type: openKey.slice(0, openKey.indexOf("/")), name: openKey.slice(openKey.indexOf("/") + 1) });
+  }, [openKey]);
 
   if (!st) return <p className="text-sm text-muted">{error ? `⚠ ${error}` : tx("Chargement…")}</p>;
   const type = st.types.find((t) => t.type === adding);
@@ -137,20 +142,18 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
   };
   const listed = st.instances.filter((i) => kept(i) && searchHit(`${i.label} ${i.name} ${i.type}`, find))
     .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }) || a.name.localeCompare(b.name));   // alphabetical, like the picker
-  const back = () => { setLeaving(false); location.hash = `#${MINE}`; };
-  const leave = () => (dirty ? setLeaving(true) : back());
-  const card = (i: ConnectorInstance, open: boolean) => (
+  const card = (i: ConnectorInstance) => (
           <InstanceCard key={`${i.type}/${i.name}`} inst={i} view={views.get(key(i))!} hosts={snap.data.hosts} devices={cardOf(i)?.devices} collect={collect} type={typeOf(i)} reload={reload}
             toggling={toggling === `${i.type}/${i.name}`} toggleNote={srcKey === `${i.type}/${i.name}` ? srcNote : null} onForce={() => void act(() => send("PATCH", `connectors/settings/${i.type}/${encodeURIComponent(i.name)}`, { enabled: true, force: true }),
               tx("allumé sans test : relecture lancée"), setSrcNote).then((ok) => { if (ok) { setChanged(true); reload(); } })}
             onCollect={(on) => { setSrcKey(`${i.type}/${i.name}`); setSrcNote(null); setToggling(`${i.type}/${i.name}`); void act(() => send("PATCH", `connectors/settings/${i.type}/${encodeURIComponent(i.name)}`, { enabled: on }),
               on ? tx("allumé : relecture lancée") : tx("coupé : réglages gardés, plus rien de lu"), setSrcNote).then((ok) => { setToggling(""); if (ok) { setChanged(true); reload(); } }); }}
-            open={open} locked={picking || !!adding} onOpen={() => { location.hash = pageOf(i); }} onClose={back} onLeave={leave} onDirty={setDirty} />
+            open={false} locked={picking || !!adding} onOpen={() => openEditor({ kind: "connector", type: i.type, name: i.name })} onClose={closeEditor} onLeave={askClose} onDirty={markDirty} />
   );
   const mine = (<div className="mt-5 grid grid-flow-dense gap-x-2.5 gap-y-4 [grid-template-columns:repeat(auto-fill,minmax(max(min(100%,18rem),calc((100%_-_3.125rem)/6)),1fr))]">
         {only.length > 0 && <button type="button" className="col-span-full justify-self-start text-sm font-semibold text-link hover:underline" onClick={() => setOnly([])}>{tx("Voir tous mes connecteurs")}</button>}
         {listed.length === 0 && <p className="col-span-full py-4 text-center text-sm text-muted">{tx("Aucun connecteur ne correspond.")}</p>}
-        {listed.map((i) => card(i, false))}
+        {listed.map((i) => card(i))}
         {changed && (
           <div className="col-span-full flex flex-wrap items-center gap-2 rounded-xl border border-line bg-bg2/40 px-4 py-3 text-sm text-muted">
             {tx("Pris en compte à la prochaine collecte.")}
@@ -162,14 +165,6 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
         )}
         </div>);
   const done = () => { setAdding(""); reload(); if (picking) location.hash = MINE; };   // a connector added from the catalogue: back to « My connectors »
-  const opened = openKey ? st.instances.find((i) => key(i) === openKey) : undefined;
-  if (opened) return (   // the connector's own page: its state, where a warning comes from, what it reads and its settings, without the other cards
-    <div className="flex flex-col gap-3">
-      <PageExit label={tx("Mes connecteurs")} onLeave={leave} />
-      {leaving && <LeaveAsk onQuit={back} onStay={() => setLeaving(false)} />}
-      {card(opened, true)}
-    </div>
-  );
   const form = type && <ConnectorForm key={type.type} type={type} hosts={snap.data.hosts} prefill={prefill?.type === type.type ? prefill : null} onSaved={reload} onDone={done} onCancel={() => setAdding("")} />;
   return (
     <div className="flex flex-col gap-4">
@@ -866,4 +861,33 @@ function NpmScript({ conf, setConf }: Readonly<{ conf: Conf; setConf: (c: Conf) 
       {error && <p className="text-sm text-bad">⚠ {error}</p>}
     </div>
   );
+}
+
+/** The window of one connector, opened from any page (its card, a page's connector button, its former address): its state, where a warning
+ *  comes from, what it reads, its settings and its test; « Save » or « Delete » closes it, the list behind reloads */
+export function ConnectorEditor({ type: kind, name, snap }: Readonly<{ type: string; name: string; snap: Snapshot }>) {
+  const [st, setSt] = useState<ConnectorsState | null>(null), [error, setError] = useState("");
+  const [note, setNote] = useState<Note>(null), [toggling, setToggling] = useState(false);
+  const collect = useCollectTask();
+  const reload = useCallback(() => {
+    read<ConnectorsState>("connectors/settings").then((s) => { setSt(s); setError(""); })
+      .catch((e) => (e instanceof LoginRequired ? location.replace(LOGIN) : setError(String(e.message || e))));
+  }, []);
+  useEffect(reload, [reload, snap.data.generated]);
+  const changed = () => { reload(); edited(); };
+  const path = `connectors/settings/${kind}/${encodeURIComponent(name)}`;
+  const turn = (body: { enabled: boolean; force?: boolean }, done: string) => {
+    setNote(null); setToggling(!body.force);
+    void act(() => send("PATCH", path, body), done, setNote).then((ok) => { setToggling(false); if (ok) changed(); });
+  };
+  const inst = st?.instances.find((i) => i.type === kind && i.name === name), type = st?.types.find((t) => t.type === kind);
+  let body: ReactNode = <p className="mt-3 text-sm text-muted">{error ? `⚠ ${error}` : tx("Chargement…")}</p>;
+  if (inst && type) {
+    const card = snap.data.services_status?.find((c) => c.connector === inst.type && c.name === inst.name);
+    body = <div className="mt-3"><InstanceCard inst={inst} view={cardView(inst, card)} hosts={snap.data.hosts} devices={card?.devices} collect={collect} type={type} reload={changed}
+      toggling={toggling} toggleNote={note} onForce={() => turn({ enabled: true, force: true }, tx("allumé sans test : relecture lancée"))}
+      onCollect={(on) => turn({ enabled: on }, on ? tx("allumé : relecture lancée") : tx("coupé : réglages gardés, plus rien de lu"))}
+      open locked={false} onOpen={() => undefined} onClose={() => { edited(); closeEditor(); }} onLeave={askClose} onDirty={markDirty} /></div>;
+  } else if (st) body = <p className="mt-3 text-sm text-muted">{tx("Ce connecteur n'existe plus.")}</p>;
+  return <Overlay title={<><Plug size={18} aria-hidden />{inst?.label ?? kind}<span className="text-sm font-normal text-dim">{name}</span></>} onClose={askClose} wide>{body}</Overlay>;
 }

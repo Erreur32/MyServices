@@ -11,6 +11,28 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.49.0 (2026-12-06)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **MCP: `backups_config` action `ignore`.** A backup folder or cron line found but not to follow is ignored, or proposed again, as with « Ignore » on the page (`{kind: folder|cron, value, host_id, ignored}`).
+- **Backups, « Folders not followed »: « Archive » and « Set up… ».** « Archive » follows the folder as an archive (inventoried, size and date, never late): for an old backup to keep. « Set up… » opens a window (name, age, archive), then the set's own window for the rest. The age reads « late after 2 d »; the « not followed » badge is gone (the tab says it). API: `archived` in the items of `PUT /api/v1/backups/settings`, which now returns the sets' `ids`.
+- **BanviewR: statistics over 30 days.** Read from its own `/all/stats` (no history row limit): bans and distinct addresses over 30 days, countries, network owners, cities (with BanviewR's city database, never coordinates) and each jail with its failures, in a folded « Over 30 days (BanviewR) » panel of Security › Fail2ban.
+- **BanviewR: firewall and ipset.** Every 15 minutes at most (BanviewR allows 10 audits a minute), the firewall of each instance: what iptables, ipset and nftables it can read, how each jail bans, the problems it finds (a set no rule uses, a banned address missing from the firewall…) with the command it advises, and the ipset and nft sets with their entries and whether a rule uses them. The problems are in « To check » too. A token limited to some instances keeps the rest read.
+- **MCP: `get_fail2ban`.** Each machine's own fail2ban (agent or SSH), then each LogviewR or BanviewR source: jails, bans, threats, statistics (7 and 30 days), BanviewR's firewall, and `counted`.
+- **API: `GET /api/v1/fail2ban`.** The same answer as `get_fail2ban`, for a read token.
+- **MCP: `services_config`.** Admin, off until switched on: new services to follow or ignore, a « To check » point said normal, domains never « public? », services hidden from « To watch », security points ignored, choices on programs installed by hand. An admin API token now reaches the same routes.
+- **Home Assistant (MQTT): group « Security ».** Fail2ban bans over 24 h, active threats and firewall problems, on the MyServices device, each fail2ban counted once. On by default; an installation that already chose its groups ticks it in Integrations › Home Assistant (MQTT).
+
+### Changed
+- **Home, « Deal with now »: one line per service down, not per domain.** Every NPM entry, Apache or nginx domain leading to the same address and port is one service: one line with its name and how many domains lead to it. A service whose machine no longer answers the ping has no line at all: the machine's line says how many services went down with it. Each domain still has its event in Events.
+- **Fail2ban read by LogviewR and BanviewR is counted once.** When BanviewR is read, LogviewR's fail2ban figures stay on its card (with a note) but leave the totals, the statistics, the findings and the alerts (« New threat », « jail surge »); the domains aimed at, which only LogviewR knows from its web logs, are kept.
+- **LogviewR without fail2ban stays read.** Fail2ban turned off in LogviewR (or no fail2ban on its machine) no longer fails the whole connector: its card says fail2ban is not read, and its logs still are.
+- **A set of backups is edited in a window, from any page.** « Set up this set » (By machine) and the sliders of Sets open it over the page: the address does not change, so « Back » leads to the page before and closes it. Its former address `#settings/backups/<set id>` opens Sets with the window over it. First of the editing windows.
+- **A machine is edited in a window too, its SSH access on its Access tab.** « Settings » of a machine's page, the sliders and « Cut SSH » of SSH connections, « Install the agent » and the agent installer open it over the page. « + SSH connection » opens a window that picks the machine, then its Access tab. The former pages `#machines/<ip>/settings`, `/access`, `/agent` and `#settings/machines/ssh/<ip>` (or `/new`) open their page with the window over it. Closing asks first when a name or a free field is typed and not saved.
+- **A connector is edited in a window.** Its card, « Open this connector » of a machine and a page's connector button (when it points to one connector) open it over the page: state, where a warning comes from, what it reads, its settings and its test. « Save » or « Delete » closes it and the list behind reloads; its former page `#settings/connectors/<type>/<name>` opens the list with the window over it.
+
 ## v0.48.0 (2026-12-06)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

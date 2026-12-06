@@ -4,8 +4,10 @@
 // Les réglages de chaque machine sont dans sa page (#machines/<ip>) ; ici, trois sous-pages du menu Machines : ajouter et détecter,
 // les appareils vus par les outils et pas suivis, les agents. La clé refusée par une machine est signalée sur la page de la clé SSH.
 import { NetworkSettings } from "./NetworkSettings";
-import { Box, Check, ChevronDown, Monitor, ChevronRight, IdCard, Info, KeyRound, Loader2, MonitorUp, Plug, Plus, Power, Radar, RefreshCw, Server, Gauge, ShieldCheck, Thermometer, Trash2 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type Dispatch, type FormEvent, type KeyboardEvent, type SetStateAction } from "react";
+import { Box, Check, ChevronDown, ChevronRight, IdCard, Info, KeyRound, Loader2, MonitorUp, Plug, Plus, Power, Radar, RefreshCw, Server, Gauge, ShieldCheck, Thermometer, Trash2 } from "lucide-react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type Dispatch, type FormEvent, type KeyboardEvent, type ReactNode, type SetStateAction } from "react";
+import { Overlay } from "../components/Overlay";
+import { agentPointed, askClose, markDirty, openEditor } from "../lib/editors";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { Copyable, Field, NoteLine, Switch, TagInput } from "../components/form";
 import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
@@ -14,7 +16,6 @@ import { dateTime } from "../lib/format";
 import type { Advice, AgentInfo, Connector, Detection, MachineConf, MachinesSettings as State, NetHost, NetScan, Redetection, RedetectItem } from "../types";
 import { DISMISSED_KEY } from "../lib/firstSteps";
 import { needsLink } from "../lib/netScan";
-import { BackButton } from "../components/BackButton";
 import { MachineIcon } from "../components/MachineIcon";
 import { AccessGuide, AgentBlock, AgentsOverview } from "./Agents";
 import { IconPicker } from "../components/IconPicker";
@@ -23,7 +24,6 @@ import { mState, osOfMachine } from "../lib/machines";
 import { AuthorizeKey } from "../components/AuthorizeKey";
 import { KeyToAuthorize, SshParams, type CheckResult } from "../components/SshParams";
 import { SshDetails } from "../components/ssh";
-import { focusConnector } from "../lib/connectorPrefill";
 import { rolesOf } from "../lib/ssh";
 import { pokeScan } from "../lib/scan";
 import { hardwareRows } from "../lib/hardware";
@@ -74,13 +74,12 @@ export function MachinesSettings({ snap, part }: Readonly<{ snap: Snapshot; part
   const [showAccess, setShowAccess] = useState(false);
   if (!st) return <p className="text-sm text-muted">{error ? `⚠ ${error}` : tx("Chargement…")}</p>;
   if (part === "devices") return <NetworkSettings snap={snap} parts={["hosts"]} />;
-  const one = location.hash.split("/")[3];   // #settings/machines/ssh/<ip> | new: that SSH access alone; #settings/machines/agents/<ip>: the list, that row lit
+  const one = location.hash.split("/")[3];   // #settings/machines/ssh/<ip> | new: the list, that window over it; #settings/machines/agents/<ip>: the list, that row lit
   // The address only picks a known machine: its IP is then taken from the list, never from the address (nothing typed in the URL reaches the page)
   const wanted = one ? decodeURIComponent(one) : undefined;
   const open = wanted === "new" ? "new" : Object.keys(st.machines).find((ip) => ip === wanted);
   if (part === "agents") return <AgentsOverview machines={st.machines} list={snap.data.machine_list} open={open} npm={new Set(Object.values(snap.data.dns?.npm_ips ?? {}))} />;
-  if (part === "ssh" && open === "new") return <NewSshPage snap={snap} st={st} />;
-  if (part === "ssh" && open) return <SshPage ip={open} snap={snap} st={st} />;
+  if (part === "ssh" && open) return <SshAddress open={open} />;
   if (part === "ssh") return <div className="flex flex-col gap-4"><KeyRefusedAlert snap={snap} /><SshConnections st={st} snap={snap} /></div>;
   const all = Object.keys(st.machines);
   const nOff = all.filter((ip) => st.machines[ip].disabled).length;
@@ -108,55 +107,35 @@ export function MachinesSettings({ snap, part }: Readonly<{ snap: Snapshot; part
   );
 }
 
-/** The SSH access of one machine on a page of its own (the other machines are not listed while it is set), from Machines → SSH connections */
-const toSshList = () => { location.hash = "settings/machines/ssh"; };
-
-/** Head of an SSH page: the way back on the left, the machine (icon, name, address) as the title */
-function SshHead({ title, m, ip }: Readonly<{ title: string; m?: MachineConf; ip?: string }>) {
-  return (
-    <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <BackButton label={tx("Connexions SSH")} onClick={toSshList} />
-      <h2 className="flex items-center gap-2 text-lg font-bold">
-        {m ? <MachineIcon m={{ name: m.name, os: m.os }} reserve /> : <KeyRound size={16} aria-hidden />}
-        {m ? <>{m.name}<Dim>{ip}</Dim><span className="text-sm font-normal text-muted">· {title}</span></> : title}
-      </h2>
-      {m && ip && <button type="button" onClick={() => { location.hash = `machines/${ip}`; }} className={`${quiet} ml-auto`}><Monitor size={14} aria-hidden />{tx("Page de la machine")}</button>}
-    </div>
-  );
+/** A former SSH page (#settings/machines/ssh/<ip> or /new): the list of SSH connections, that window over it */
+function SshAddress({ open }: Readonly<{ open: string }>) {
+  useEffect(() => {
+    location.replace("#settings/machines/ssh");
+    openEditor(open === "new" ? { kind: "ssh-new" } : { kind: "machine", ip: open, tab: "access" });
+  }, [open]);
+  return null;
 }
 
-/** Settings are saved as they are typed: « Done » only goes back to the list */
-const DoneButton = () => <div className="mt-3 flex justify-end"><button type="button" className={quiet} onClick={toSshList}><Check size={14} aria-hidden />{tx("Terminé")}</button></div>;
-
-function SshPage({ ip, snap, st }: Readonly<{ ip: string; snap: Snapshot; st: State }>) {
-  return (
-    <Card>
-      <SshHead title={tx("Connexion SSH")} m={st.machines[ip] ?? { name: ip }} ip={ip} />
-      <MachineModal ip={ip} snap={snap} only="ssh" />
-      <DoneButton />
-    </Card>
-  );
-}
-
-/** A new SSH connection: pick a followed machine that has none, then set its access on the same page */
-function NewSshPage({ snap, st }: Readonly<{ snap: Snapshot; st: State }>) {
-  const free = Object.entries(st.machines).filter(([, m]) => !m.disabled && typeof m.ssh !== "string").sort(([, a], [, b]) => a.name.localeCompare(b.name));
+/** « + SSH connection »: pick a followed machine that has none, then set its access in the same window (its Access tab) */
+export function NewSshEditor({ snap }: Readonly<{ snap: Snapshot }>) {
+  const [st] = useMachinesState();
   const [ip, setIp] = useState("");
-  return (
-    <Card>
-      <SshHead title={tx("Nouvelle connexion SSH")} m={ip ? st.machines[ip] : undefined} ip={ip || undefined} />
-      {free.length === 0 ? <p className="text-sm text-dim">{tx("Toutes les machines suivies ont déjà une connexion SSH. Une machine nouvelle s'ajoute dans Machines, « Ajouter une machine ».")}</p> : (
-        <label className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted">{tx("Machine")}</span>
-          <select className={input} value={ip} onChange={(e) => setIp(e.target.value)}>
-            <option value="">{tx("Choisir la machine…")}</option>
-            {free.map(([at, m]) => <option key={at} value={at}>{m.name} · {at}</option>)}
-          </select>
-        </label>
-      )}
-      {ip && <><div className="mt-3"><MachineModal key={ip} ip={ip} snap={snap} only="ssh" /></div><DoneButton /></>}
-    </Card>
+  const free = Object.entries(st?.machines ?? {}).filter(([, m]) => !m.disabled && typeof m.ssh !== "string").sort(([, a], [, b]) => a.name.localeCompare(b.name));
+  let body: ReactNode = <p className="mt-3 text-sm text-muted">{tx("Chargement…")}</p>;
+  if (st && free.length === 0) body = <p className="mt-3 text-sm text-dim">{tx("Toutes les machines suivies ont déjà une connexion SSH. Une machine nouvelle s'ajoute dans Machines, « Ajouter une machine ».")}</p>;
+  else if (st) body = (
+    <>
+      <label className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted">{tx("Machine")}</span>
+        <select className={input} value={ip} onChange={(e) => setIp(e.target.value)}>
+          <option value="">{tx("Choisir la machine…")}</option>
+          {free.map(([at, m]) => <option key={at} value={at}>{m.name} · {at}</option>)}
+        </select>
+      </label>
+      {ip && <div className="mt-3"><MachineModal key={ip} ip={ip} snap={snap} focusTab="access" /></div>}
+    </>
   );
+  return <Overlay title={<><KeyRound size={18} aria-hidden />{tx("Nouvelle connexion SSH")}</>} onClose={askClose} wide>{body}</Overlay>;
 }
 
 /** Machines whose Docker read is refused because the app's key is not authorised there: on top of SSH connections, with the command and a new test */
@@ -878,7 +857,7 @@ function ConnectorsBody({ linked }: Readonly<{ linked: Linked }>) {
         <ul className="flex flex-col divide-y divide-line/40">
           {linked.map((c) => (
             <li key={`${c.type}/${c.name}`} className="flex items-center gap-3 py-1.5">
-              <a href="#settings/connectors" onClick={() => focusConnector(c.type, c.name)} title={tx("Ouvrir ce connecteur")} className="font-semibold text-link hover:underline">{c.label}</a>
+              <button type="button" onClick={() => openEditor({ kind: "connector", type: c.type, name: c.name })} title={tx("Ouvrir ce connecteur")} className="font-semibold text-link hover:underline">{c.label}</button>
               <Dim>{c.name}</Dim>
               <span className="ml-auto">{CONNECTOR_STATE[c.state]}</span>
             </li>
@@ -916,7 +895,7 @@ function AccessTab({ tabbed, agentMode, sshBody, agentBody, connectorsBody, sshS
       <AccessCategory fold icon={KeyRound} title="SSH" badge={sshSummary}>
         {agentMode ? <p className="text-sm text-muted">{tx("Cette machine est lue par son agent, sans SSH.")}</p> : sshBody}
       </AccessCategory>
-      <AccessCategory fold open={agentActive || location.hash.endsWith("/agent")} icon={MonitorUp} title={tx("Agent")} badge={agentSummary}>{agentBody}</AccessCategory>
+      <AccessCategory fold open={agentActive || location.hash.endsWith("/agent") || agentPointed()} icon={MonitorUp} title={tx("Agent")} badge={agentSummary}>{agentBody}</AccessCategory>
       <AccessCategory fold open={connectorsActive} icon={Plug} title={tx("Connecteurs")} badge={connectorSummary}>{connectorsBody}</AccessCategory>
     </>
   );
@@ -1226,6 +1205,7 @@ function MachineForm({ ip, m, st, isNew, process, extra, detected = [], live, sc
     setTimeout(onDone, 900);
   };
   const dirty = isDirty(isNew, v, saved);
+  useEffect(() => { markDirty(dirty); return () => markDirty(false); }, [dirty]);   // its window asks before closing on a name not saved
   const flagCtx: FlagCtx = { v, found, unlock: menu.unlock, ss, autoSave };
   const sshBody = <SshBody ctl={ctl} ip={ip} v={v} setV={setV} live={live} scan={scan} windowsGuess={windowsGuess} hasAdguard={hasAdguard} connection={connection} ss={ss} autoSave={autoSave} proc={proc} />;
   const agentBody = <AgentBody ip={ip} v={v} windowsGuess={windowsGuess} agent={agent} agentMode={status.agentMode} isNew={isNew} onAgent={onAgent} connection={connection} />;

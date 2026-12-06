@@ -52,7 +52,7 @@
 > - **Les retours sont les bienvenus** : [questions et idées](https://github.com/Erreur32/MyServices/discussions), bugs et demandes de
 >   connecteur (voir plus bas). Les pull requests ne sont pas encore traitées.
 >
-> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.48.0`, `0.48.1`…).
+> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.49.0`, `0.49.1`…).
 > Détail : [CHANGELOG.md](CHANGELOG.md) (en anglais) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (en anglais).
 
 ## Local uniquement, respect de la vie privée
@@ -110,7 +110,7 @@ Puis ouvrez **`http://<IP>:8090/`** (l'appli est à la racine du site ; les anci
 
 > **L'application écoute sur le port `8090`.** C'est un réglage, pas une valeur figée : si le 8090 est déjà pris sur votre machine, mettez **`MYSERVICES_PORT=8095`** (ou un autre port libre) dans un fichier `.env` à côté de `docker-compose.yaml` (exemple : [`deploy/env.example`](deploy/env.example), téléchargé par le second `curl` ci-dessus), puis lancez `docker compose up -d` et ouvrez `http://<IP>:8095/`. Le conteneur utilise le réseau de l'hôte : modifier un `ports:` ne servirait à rien.
 
-Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.48.0` une version précise, `:main` le dernier commit de la branche `main`.
+Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.49.0` une version précise, `:main` le dernier commit de la branche `main`.
 Mise à jour : `docker compose pull && docker compose up -d` (réglages et données restent dans les volumes `./config` et `./data`).
 
 ---
@@ -237,7 +237,7 @@ Un connecteur laisse MyServices lire un outil par son API, **en lecture seule** 
 | **DNS** | **AdGuard Home**, **Cloudflare**, Pi-hole, Technitium DNS |
 | **Supervision** | **Beszel**, **Uptime Kuma**, **Dozzle**, **Glances**, **LogviewR**, Prometheus, Healthchecks, Netdata, Pulse, **Speedtest Tracker**, Webmin, Umami, **Rybbit** |
 | **Réseau** | **MynetworK** (UniFi et Freebox par lui), **UniFi Network** (direct), Tailscale / Headscale, OPNsense, NetAlertX, Box internet (UPnP IGD), FRITZ!Box, SFR Box, Livebox, Vodafone Station, Sagemcom F@st, Bbox, Swisscom Internet-Box, Compal Connect Box, Telekom Speedport, Technicolor Homeware, T-Mobile Home Internet, Hitron CODA, Verizon Fios, Arris SURFboard, Liberty gateway, OpenWrt, MikroTik RouterOS, Asus (AsusWRT / Merlin), TP-Link Archer (ces quatre routeurs : pas encore testés sur un vrai routeur) |
-| **Sécurité** | **Wazuh**, CrowdSec, BanviewR (Fail2ban) |
+| **Sécurité** | **Wazuh**, CrowdSec, BanviewR (Fail2ban : bannissements, statistiques sur 30 jours, pare-feu et ensembles ipset) |
 | **Virtualisation et conteneurs** | **Dockhand**, Proxmox VE, Proxmox Datacenter Manager, VMware vCenter, VMware ESXi (sans vCenter), Portainer, Arcane, Unraid |
 | **Stockage et sauvegardes** | Proxmox Backup Server, Veeam Backup & Replication, Veeam pour Microsoft 365, Backrest, borgmatic, UrBackup, TrueNAS, Synology DSM, dossier distant (FTP, FTPS, Samba) |
 | **Énergie** | Onduleur (NUT) |
@@ -340,6 +340,10 @@ Les horaires se modifient aussi à chaud dans Collecte › Tâches et horaires, 
 
 Une API REST (`/api/v1/…`, documentation OpenAPI à `/api/v1/docs`) et un **serveur MCP** (`/mcp`, jeton `msv_mcp_`) laissent vos outils et assistants IA lire les mêmes données. Créez des jetons dans Administration › Intégrations › API et MCP, avec la durée de validité de votre choix : **read** (par défaut), **runs** (lecture + demander une collecte ou une relecture des logiciels installés) ou **admin** (réglages compris ; une durée est obligatoire et votre mot de passe est demandé). Chaque outil MCP a son interrupteur.
 
+Fail2ban en un appel : `GET /api/v1/fail2ban` et l'outil MCP `get_fail2ban` (le fail2ban de chaque machine, puis chaque source LogviewR ou BanviewR avec ses statistiques et le pare-feu lu par BanviewR ; `counted` dit quels chiffres comptent quand les deux lisent le même fail2ban).
+
+Réglages des services et de la sécurité pour un assistant : l'outil MCP `services_config` (admin, coupé tant qu'on ne l'allume pas, comme les autres outils `*_config`) : nouveaux services à suivre ou ignorer, point « À vérifier » dit normal, domaines jamais soumis à « public ? », services masqués de « À surveiller », points de sécurité ignorés, choix sur les logiciels installés à la main. Un jeton d'API admin atteint les mêmes routes.
+
 Les mises à jour de tout le réseau en un appel : `GET /api/v1/updates` et l'outil MCP `get_updates` (MyServices lui-même, paquets système et redémarrages requis, agents MyServices, images de conteneurs plus récentes, services lus par connecteur, logiciels installés à la main ; un résumé chiffré d'abord, `only=` choisit les sections). Les logiciels installés à la main, machine par machine : `GET /api/v1/tools` et l'outil MCP `list_installed_tools` (chaque agent avec le serveur auquel il se rapporte, et quand chaque machine a été relue) ; `refresh_installed_tools` (jeton **runs**) les relit aussitôt. Les agents MyServices : `GET /api/v1/agents/overview` et `list_agents` (état, silencieux d'abord, version, mise à jour bloquée ; rien de leur jeton). Docker par machine : `GET /api/v1/containers` et `list_containers` (arrêtés avec leur image, malades, qui redémarrent, les plus gourmands). La disponibilité : `GET /api/v1/availability` et `get_availability` (les pires d'abord, filtres `below=` et `kind=`, les cases par jour seulement sur demande). `list_events` filtre aussi par `machine` et `source`. `get_backups` liste aussi les dossiers de sauvegarde trouvés sur les machines et suivis par aucun jeu (`local_dirs`). Tous, sauf `refresh_installed_tools`, sont en lecture seule et ouverts à un jeton **read**.
 
 </details>
@@ -350,7 +354,7 @@ Les mises à jour de tout le réseau en un appel : `GET /api/v1/updates` et l'ou
 **L'allumer** : **Administration › Intégrations › Home Assistant (MQTT)**. Saisissez le broker (Mosquitto…), un compte et son mot de passe, cliquez sur « Tester la connexion », puis allumez l'interrupteur. Home Assistant crée tout seul les appareils (MQTT Discovery), sans YAML. Lecture seule : Home Assistant n'agit jamais sur MyServices.
 
 **Ce que Home Assistant reçoit** (Paramètres › Appareils et services › MQTT) :
-- Un appareil **MyServices** : dernier passage, collecte programmée, santé du réseau, services en ligne et tombés, machines suivies et en ligne, sauvegardes en retard, mises à jour disponibles, agents à mettre à jour, et une entité de mise à jour pour MyServices lui-même.
+- Un appareil **MyServices** : dernier passage, collecte programmée, santé du réseau, services en ligne et tombés, machines suivies et en ligne, sauvegardes en retard, mises à jour disponibles, agents à mettre à jour, bannissements fail2ban sur 24 h, menaces actives et problèmes du pare-feu (groupe « Sécurité »), et une entité de mise à jour pour MyServices lui-même.
 - Un appareil **par machine** (modèle « Machine suivie ») : en ligne, redémarrage requis, processeur, mémoire, disque le plus plein, température, conteneurs en marche, malades, arrêtés et qui redémarrent, paquets à mettre à jour, services en marche et tombés, services système en échec, échecs de connexion SSH sur 24 h, adresse IP, dernière lecture.
 - Une entité **mise à jour** par logiciel installé à la main et par agent MyServices, sur l'appareil de sa machine. Sans bouton « Installer ».
 - Les identifiants viennent du nom de la machine et de celui du capteur : `binary_sensor.jarvis_en_ligne`, `sensor.jarvis_processeur`, `sensor.myservices_services_tombes`, `update.dev_uv`…

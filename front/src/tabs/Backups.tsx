@@ -2,7 +2,8 @@
 // produced), to watch, and the sets (filters: in use, flagged, archived), each unfolding its detail; « Set » opens the page of the set in
 // Backups → Settings. The local folders and cron lines no set claims are listed there too (« To link »).
 import { usePageView } from "../lib/route";
-import { ChevronDown, ChevronUp, Copy, Eye, EyeOff, HardDrive, Layers, Monitor, Plus, Terminal, SlidersHorizontal } from "lucide-react";
+import { Archive, ChevronDown, ChevronUp, Copy, Eye, EyeOff, HardDrive, Layers, Monitor, Plus, Terminal, SlidersHorizontal } from "lucide-react";
+import { openEditor } from "../lib/editors";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import { type Snapshot } from "../api";
 import { useFilter, type Facet, type Selected, useSort } from "../lib/filter";
@@ -68,7 +69,7 @@ function SetDetail({ s, b, snap }: Readonly<{ s: BackupSet; b: BackupsData; snap
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {snap.me.role === "admin" && <a href={`#settings/backups/${s.id}`} className={`${quiet} no-underline`}><SlidersHorizontal size={14} aria-hidden />{tx("Régler ce jeu")}</a>}
+        {snap.me.role === "admin" && <button type="button" className={quiet} onClick={() => openEditor({ kind: "set", id: s.id })}><SlidersHorizontal size={14} aria-hidden />{tx("Régler ce jeu")}</button>}
         {machine && <a href={`#machines/${machine.ip}`} className={`${quiet} no-underline`}><Monitor size={14} aria-hidden />{tx("Ouvrir {0}", machine.name)}</a>}
       </div>
     </div>
@@ -131,7 +132,7 @@ function SetsTable({ sets, b, snap, sizes = false, grouped = false }: Readonly<{
                   <td className="px-3 py-2"><Level level={s.level} />{s.why?.[0] && !on && <span className="ml-1.5 hidden text-xs text-muted xl:inline" title={s.why.join("\n")}>{s.why[0]}</span>}</td>
                   <td className="px-3 py-2 text-right"><span className="inline-flex items-center gap-2">
                     <button type="button" onClick={() => setOpen(on ? null : s.id)} aria-expanded={on} className={`${quiet} py-1`}>{on ? tx("Replier") : tx("Détail")}{on ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}</button>
-                    {snap.me.role === "admin" && <SettingsLink href={`#settings/backups/${s.id}`} of={s.label} />}
+                    {snap.me.role === "admin" && <SettingsLink onClick={() => openEditor({ kind: "set", id: s.id })} of={s.label} />}
                   </span></td>
                 </tr>
                 {on && <tr><td colSpan={cols} className="p-0"><SetDetail s={s} b={b} snap={snap} /></td></tr>}
@@ -265,22 +266,24 @@ export function foundOf(b: BackupsData | null | undefined) {
 }
 
 export interface FoundActions {
-  follow: (h: BackupHost, path: string, age: number) => Promise<boolean>;
+  follow: (h: BackupHost, path: string, age: number, archived?: boolean) => Promise<boolean>;
   ignore: (kind: "folder" | "cron", value: string, hostId: string, on: boolean) => Promise<boolean>;
 }
 
-/** Follow a folder in one click (its maximum age first), or ignore it for good */
+/** Follow a folder in one click (the age after which it is late first), follow it as an archive (never late), set it up in a window, or ignore it for good */
 function FolderActions({ h, path, act }: Readonly<{ h: BackupHost; path: string; act: FoundActions }>) {
   const [age, setAge] = useState("2"), [busy, setBusy] = useState(false);
   const ok = Number(age) >= 0.1 && Number(age) <= 365;
   const run = async (fn: () => Promise<boolean>) => { setBusy(true); await fn(); setBusy(false); };
   return (
     <span className="flex flex-wrap items-center justify-end gap-1.5">
-      <label className="flex items-center gap-1 text-xs text-muted" title={tx("Âge au-delà duquel le jeu est en retard")}>
+      <label className="flex items-center gap-1 whitespace-nowrap text-xs text-muted" title={tx("Âge au-delà duquel le jeu est en retard")}>{tx("en retard après")}
         <input className={`${input} !w-16 py-0.5 text-xs`} type="number" min={0.1} max={365} step="any" value={age} onChange={(e) => setAge(e.target.value)} aria-label={tx("Âge max (j)")} />{tx("j")}
       </label>
       <button type="button" className={`${primary} py-0.5 text-xs`} disabled={!ok || busy} onClick={() => void run(() => act.follow(h, path, Number(age)))}><Eye size={13} aria-hidden />{tx("Suivre")}</button>
       <button type="button" className={`${quiet} py-0.5 text-xs`} disabled={busy} title={tx("Ne plus le proposer (archive, copie système…)")} onClick={() => void run(() => act.ignore("folder", path, h.id, true))}><EyeOff size={13} aria-hidden />{tx("Ignorer")}</button>
+      <button type="button" className={`${quiet} py-0.5 text-xs`} disabled={busy} title={tx("Suivre en archive : inventorié (taille, date), jamais en retard")} onClick={() => void run(() => act.follow(h, path, 2, true))}><Archive size={13} aria-hidden />{tx("Archiver")}</button>
+      <button type="button" className={`${quiet} py-0.5 text-xs`} disabled={busy} title={tx("Nom, âge, archive, puis la fenêtre du jeu")} onClick={() => openEditor({ kind: "follow", ip: h.ip, path, label: `${h.label} : ${path}`, age: ok ? Number(age) : 2 })}><SlidersHorizontal size={13} aria-hidden />{tx("Régler…")}</button>
     </span>
   );
 }
@@ -299,7 +302,7 @@ export function FoundFolders({ rows, unlisted, act }: Readonly<{ rows: LocalRow[
         <span key="s" className="tabular-nums">{x.size ? bytes(x.size) : <Dim>-</Dim>}</span>,
         x.age == null ? <Dim key="a">-</Dim> : <span key="a" className="whitespace-nowrap">{tx("il y a {0}", ageDays(x.age))}</span>,
         x.covered.length ? <span key="c" className="flex flex-wrap gap-1">{x.covered.map((c) => <Badge key={c} tone="ok">{c}</Badge>)}</span>
-          : <span key="c" className="flex flex-wrap items-center gap-2"><Badge tone="warn">{tx("non suivi")}</Badge>{act && <FolderActions h={h} path={x.path} act={act} />}</span>,
+          : <span key="c" className="flex flex-wrap items-center gap-2">{act ? <FolderActions h={h} path={x.path} act={act} /> : <Badge tone="warn">{tx("non suivi")}</Badge>}</span>,
       ])} />
   );
 }

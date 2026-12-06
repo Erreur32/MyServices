@@ -61,7 +61,7 @@ DEFAULTS = {
     "page_url": "",                      # adresse de la page mise dans les liens des e-mails (jamais prise de la requête)
     # Export to Home Assistant over MQTT Discovery (Settings → Connectors → MQTT output); mqtt_password encrypted at rest
     "mqtt_enabled": False, "mqtt_host": "", "mqtt_port": 1883, "mqtt_tls": False, "mqtt_user": "", "mqtt_password": "",
-    "mqtt_prefix": "homeassistant", "mqtt_base": "myservices", "mqtt_groups": ["collector", "machines", "services", "tools", "backups", "agents"],
+    "mqtt_prefix": "homeassistant", "mqtt_base": "myservices", "mqtt_groups": ["collector", "machines", "services", "tools", "backups", "agents", "security"],
     # Page web : intégrations facultatives (vide = onglet ou lien masqué)
     "health_url": "health/",             # santé intégrée (health.py) ; une autre URL = health-watcher externe (stats.json, events.json, index)
     "backups_url": "",                   # backups.json vu de la page : "backups.json" (backups.py) ou script externe

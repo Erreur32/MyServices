@@ -358,7 +358,8 @@ def ignored_of(meta: dict) -> dict:
 
 
 def follow(items: list[dict]) -> dict:
-    """Ajoute un jeu par dossier choisi. Un dossier déjà suivi est repris sans doublon (nom et âge mis à jour)."""
+    """Ajoute un jeu par dossier choisi. Un dossier déjà suivi est repris sans doublon (nom et âge mis à jour).
+    `archived` : suivi comme archive (inventorié, jamais en retard). Renvoie aussi les ids des jeux, dans l'ordre des dossiers."""
     if not items:
         raise BackupError("aucun dossier choisi")
     if len(items) > 50:
@@ -368,6 +369,7 @@ def follow(items: list[dict]) -> dict:
     hosts = {h["id"]: h for h in meta.setdefault("hosts", [])}
     meta.setdefault("sets", [])
     added = updated = 0
+    ids: list[str] = []
     for it in items:
         ip, path, age, label = _check_item(it, machines)
         m = machines[ip]
@@ -376,6 +378,9 @@ def follow(items: list[dict]) -> dict:
                          if loc.get("host") == hid and loc.get("path") == path and not loc.get("vzdump")), None)
         if existing:
             existing["label"], existing["max_age_days"] = label, age
+            if it.get("archived"):
+                existing["archived"] = True
+            ids.append(existing["id"])
             updated += 1
             continue
         sid = _slug(f"{m['name']}-{path.rstrip('/').rsplit('/', 1)[-1]}")
@@ -384,10 +389,12 @@ def follow(items: list[dict]) -> dict:
         while sid in taken:
             sid, n = f"{base}-{n}", n + 1
         meta["sets"].append({"id": sid, "label": label, "origin": hid, "schedule": "", "max_age_days": age, "expect_offsite": False,   # copie ailleurs : à déclarer (Réglages) pour qu'elle soit exigée
-                             "locations": [{"host": hid, "path": path, "pattern": "*", "depth": DEPTH, "via": "dossier"}]})
+                             "locations": [{"host": hid, "path": path, "pattern": "*", "depth": DEPTH, "via": "dossier"}],
+                             **({"archived": True} if it.get("archived") else {})})
+        ids.append(sid)
         added += 1
     _write(meta)
-    return {"added": added, "updated": updated}
+    return {"added": added, "updated": updated, "ids": ids}
 
 
 def _text(value: str, most: int, what: str) -> str:

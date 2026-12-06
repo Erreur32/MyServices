@@ -51,7 +51,7 @@
 > - **Feedback is welcome**: [questions and ideas](https://github.com/Erreur32/MyServices/discussions), bug reports and connector requests
 >   (see below). Pull requests are not handled yet.
 >
-> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.48.0`, `0.48.1`…).
+> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.49.0`, `0.49.1`…).
 > Details: [CHANGELOG.md](CHANGELOG.md) (always in English) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (in English).
 
 ## Local only, private by design
@@ -109,7 +109,7 @@ Then open **`http://<IP>:8090/`** (the app is at the root of the site; the old `
 
 > **The app listens on port `8090`.** It is a setting, not a fixed value: if 8090 is already taken on your machine, put **`MYSERVICES_PORT=8095`** (or any free port) in a `.env` file next to `docker-compose.yaml` (example: [`deploy/env.example`](deploy/env.example), downloaded by the second `curl` above), then run `docker compose up -d` and open `http://<IP>:8095/`. The container uses the host network, so editing a `ports:` mapping would do nothing.
 
-Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.48.0` pins a version, `:main` tracks the latest commit of the `main` branch.
+Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.49.0` pins a version, `:main` tracks the latest commit of the `main` branch.
 Update: `docker compose pull && docker compose up -d` (settings and data live in the `./config` and `./data` volumes).
 
 ---
@@ -236,7 +236,7 @@ A connector lets MyServices read a tool through its API, **read-only**: give it 
 | **DNS** | **AdGuard Home**, **Cloudflare**, Pi-hole, Technitium DNS |
 | **Monitoring** | **Beszel**, **Uptime Kuma**, **Dozzle**, **Glances**, **LogviewR**, Prometheus, Healthchecks, Netdata, Pulse, **Speedtest Tracker**, Webmin, Umami, **Rybbit** |
 | **Network** | **MynetworK** (UniFi and Freebox through it), **UniFi Network** (direct), Tailscale / Headscale, OPNsense, NetAlertX, Internet box (UPnP IGD), FRITZ!Box, SFR Box, Livebox, Vodafone Station, Sagemcom F@st, Bbox, Swisscom Internet-Box, Compal Connect Box, Telekom Speedport, Technicolor Homeware, T-Mobile Home Internet, Hitron CODA, Verizon Fios, Arris SURFboard, Liberty gateway, OpenWrt, MikroTik RouterOS, Asus (AsusWRT / Merlin), TP-Link Archer (these four routers: not tested on a real router yet) |
-| **Security** | **Wazuh**, CrowdSec, BanviewR (Fail2ban) |
+| **Security** | **Wazuh**, CrowdSec, BanviewR (Fail2ban: bans, 30-day statistics, firewall and ipset sets) |
 | **Virtualization and containers** | **Dockhand**, Proxmox VE, Proxmox Datacenter Manager, VMware vCenter, VMware ESXi (without vCenter), Portainer, Arcane, Unraid |
 | **Storage and backups** | Proxmox Backup Server, Veeam Backup & Replication, Veeam for Microsoft 365, Backrest, borgmatic, UrBackup, TrueNAS, Synology DSM, remote folder (FTP, FTPS, Samba) |
 | **Power** | UPS (NUT) |
@@ -339,6 +339,10 @@ Schedules can also be edited live in Collection › Tasks and schedules, except 
 
 A REST API (`/api/v1/…`, OpenAPI documentation at `/api/v1/docs`) and an **MCP server** (`/mcp`, `msv_mcp_` token) let your tools and AI assistants read the same data. Create tokens in Administration › Integrations › API and MCP, with a validity you choose: **read** (the default), **runs** (read + ask for a collection or a new reading of the installed programs) or **admin** (settings included; a duration is required and your password is asked). Each MCP tool has its own switch.
 
+Fail2ban in one call: `GET /api/v1/fail2ban` and the MCP tool `get_fail2ban` (each machine's own fail2ban, then each LogviewR or BanviewR source with its statistics and BanviewR's firewall; `counted` says which figures count when both read the same fail2ban).
+
+Services and security settings for an assistant: the MCP tool `services_config` (admin, off until switched on, like the other `*_config` tools): new services to follow or ignore, a « To check » point said normal, domains never « public? », services hidden from « To watch », security points ignored, choices on programs installed by hand. An admin API token reaches the same routes.
+
 Updates of the whole network in one call: `GET /api/v1/updates` and the MCP tool `get_updates` (MyServices itself, system packages and restarts required, MyServices agents, newer container images, services read by a connector, programs installed by hand; a summary with counts first, `only=` picks sections). Programs installed by hand, machine by machine: `GET /api/v1/tools` and the MCP tool `list_installed_tools` (each agent with the server it reports to, and when each machine was read); `refresh_installed_tools` (a **runs** token) reads them again now. MyServices agents: `GET /api/v1/agents/overview` and `list_agents` (state, silent ones first, version, update stuck; nothing of their token). Docker per machine: `GET /api/v1/containers` and `list_containers` (stopped with their image, unhealthy, restarting, busiest). Uptime: `GET /api/v1/availability` and `get_availability` (worst first, `below=` and `kind=` filters, the daily cells only on request). `list_events` also filters by `machine` and `source`. `get_backups` also lists the backup folders found on the machines that no set follows yet (`local_dirs`). All of them except `refresh_installed_tools` are read only and open to a **read** token.
 
 </details>
@@ -349,7 +353,7 @@ Updates of the whole network in one call: `GET /api/v1/updates` and the MCP tool
 **Turn it on**: **Administration › Integrations › Home Assistant (MQTT)**. Enter the broker (Mosquitto…), an account and its password, click « Test connection », then turn the switch on. Home Assistant creates the devices by itself (MQTT Discovery), no YAML. Read only: Home Assistant never acts on MyServices.
 
 **What Home Assistant receives** (Settings › Devices and services › MQTT):
-- One **MyServices** device: last pass, scheduled collection, network health, services up and down, machines followed and online, backups late, updates waiting, agents to update, and an update entity for MyServices itself.
+- One **MyServices** device: last pass, scheduled collection, network health, services up and down, machines followed and online, backups late, updates waiting, agents to update, fail2ban bans over 24 h, active threats and firewall problems (group « Security »), and an update entity for MyServices itself.
 - One device **per machine** (model « Machine suivie »): online, restart required, processor, memory, fullest disk, temperature, containers running, unhealthy, stopped and restarting, packages waiting, services running and down, failed system services, failed SSH logins over 24 h, IP address, last reading.
 - One **update** entity per program installed by hand and per MyServices agent, on its machine's device. No « Install » button.
 - Entity IDs come from the machine's name and the sensor's name: `binary_sensor.jarvis_en_ligne`, `sensor.jarvis_processeur`, `sensor.myservices_services_tombes`, `update.dev_uv`…

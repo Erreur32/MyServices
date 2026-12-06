@@ -102,7 +102,9 @@ def t_services(core, args, ctx):
                     "port": r.get("port"), "category": r.get("category"), "container": svc.get("name"),
                     "image": svc.get("image"), "container_state": svc.get("state"), "stopped_on_purpose": bool(r.get("stopped")),
                     "http": (r.get("public") or {}).get("code"),
-                    "error": (r.get("public") or {}).get("err") or (r.get("backend") or {}).get("err")})
+                    "error": (r.get("public") or {}).get("err") or (r.get("backend") or {}).get("err"),
+                    "domains": r.get("domains") or [], "lan_only": r.get("dns_lan"),   # « private » or « none »: not reachable from the Internet
+                    "public_wanted": bool(r.get("public_ok")), "accepted": r.get("accepted") or []})
     out.sort(key=lambda x: ({"bad": 0, "warn": 1, "ok": 2, "off": 3}.get(x["status"], 4), x["name"]))
     return {"count": len(out), "services": out[:limit]}
 
@@ -173,6 +175,37 @@ def _local_dir(h: dict, x: dict) -> dict:
     """One local backup folder of a machine, as get_backups gives it."""
     return {"host": h.get("id"), "machine": h.get("label"), "path": x.get("path"), "size": x.get("size"), "age_days": x.get("age"),
             "newest_at": x.get("newest"), "newest_name": x.get("newest_name") or None, "readable": x.get("readable"), "covered_by": x.get("covered") or []}
+
+
+def _f2b_stats(st: dict | None) -> dict | None:
+    """The statistics of one fail2ban source, without the hour by hour series."""
+    if not st:
+        return None
+    return {"bans_24h": sum(st.get("hours") or []), "bans_7d": sum(st.get("days") or []), **{k: st.get(k) for k in ("unique_1d", "unique_7d", "repeat", "failures_1d")},
+            "by_jail": (st.get("by_jail") or [])[:15], "top_ips": (st.get("top_ips") or [])[:10], "by_domain": (st.get("by_domain") or [])[:10], "wide": st.get("wide")}
+
+
+def _f2b_source(c: dict, limit: int) -> dict:
+    """One fail2ban source of Security › Fail2ban: what it read, and whether its figures count (LogviewR's leave the totals when BanviewR is read)."""
+    return {**{k: c.get(k) for k in ("connector", "name", "ok", "stale", "message", "f2b_off", "jails", "banned_now", "bans_24h", "threat_count", "problems", "firewall_error")},
+            "counted": not c.get("f2b_shadow"), "counted_by": c.get("f2b_shadow"),
+            "threats": [{k: t.get(k) for k in ("kind", "ips", "jails", "bans", "asn", "domains")} for t in (c.get("threats") or [])[:limit]],
+            "stats": _f2b_stats(c.get("stats")), "firewall": c.get("firewall")}
+
+
+def t_fail2ban(core, args, ctx):
+    """Security › Fail2ban as data: the machines' own fail2ban (agent or SSH), then each source (LogviewR, BanviewR) with its statistics and,
+    for BanviewR, the firewall of each instance (what it can read, the ipset and nft sets, the problems it finds)."""
+    q, limit = str(args.get("query") or "").casefold(), max(1, min(int(args.get("limit") or 20), 50))
+    machines = []
+    for x in _health(core).get("hosts", []):
+        f = (x.get("system") or {}).get("fail2ban")
+        if f and (not q or q in str(x.get("name")).casefold()):
+            machines.append({"machine": x.get("name"), "via": x.get("source"), "available": bool(f.get("available")), "readable": bool(f.get("access")) and not f.get("down"),
+                             "banned_now": f.get("total") or 0, "rising": bool(f.get("rising")), "peak_24h": f.get("peak"), "usual": f.get("usual"), "jails": f.get("jails") or []})
+    d = _data(core)
+    sources = [_f2b_source(c, limit) for c in d.get("security") or [] if not q or q in f"{c.get('connector')} {c.get('name')}".casefold()]
+    return {"generated": d.get("generated"), "machines": machines, "sources": sources}
 
 
 def t_events(core, args, ctx):
@@ -254,6 +287,7 @@ CONFIG = {
     "backups_config": {
         "list": ("GET", "/backups/settings"),
         "discover": ("POST", "/backups/discover"),
+        "ignore": ("PUT", "/backups/ignore"),   # a folder or cron line found but not to follow: {kind: folder|cron, value, host_id, ignored}
         "set_patterns": ("PUT", "/backups/patterns"),
         "follow_folders": ("PUT", "/backups/settings"),
         "update_set": ("PATCH", "/backups/settings/{set_id}"),
@@ -288,6 +322,20 @@ CONFIG = {
         "refresh": ("POST", "/machines/settings/{ip}/refresh"),
         "network_get": ("GET", "/network/settings"),
         "network_set": ("PUT", "/network/settings"),
+    },
+    "services_config": {
+        "new_list": ("GET", "/services/new"),
+        "new_follow": ("POST", "/services/new/follow"),
+        "new_ignore": ("POST", "/services/new/ignore"),
+        "accept": ("PUT", "/services/accepted"),
+        "public_ignore_get": ("GET", "/services/public-ignore"),
+        "public_ignore_set": ("PUT", "/services/public-ignore"),
+        "watch_hidden_get": ("GET", "/services/watch-hidden"),
+        "watch_hidden_set": ("POST", "/services/watch-hidden"),
+        "security_ignore_get": ("GET", "/security/ignore"),
+        "security_ignore_set": ("PUT", "/security/ignore"),
+        "tools_prefs_get": ("GET", "/tools/prefs"),
+        "tools_prefs_set": ("POST", "/tools/prefs"),
     },
     "settings_config": {
         "mail_get": ("GET", "/system/mail"),
@@ -404,6 +452,12 @@ TOOLS = {
                                            "problems_only": {"type": "boolean", "description": "seulement warn et crit"},
                                            "include_covered": {"type": "boolean", "description": "local_dirs : ajouter les dossiers déjà suivis par un jeu (covered_by)"},
                                            "limit": {"type": "integer", "minimum": 1, "maximum": 300}}}, t_backups),
+    "get_fail2ban": ("read", "Sécurité › Fail2ban : le Fail2ban de chaque machine (agent ou SSH : bannis, jails, hausse), puis chaque source LogviewR ou BanviewR "
+                             "(jails, bannis, bannissements sur 24 h, menaces, statistiques sur 7 jours et, pour BanviewR, sur 30 jours : pays, opérateurs, lieux, "
+                             "échecs par jail ; le pare-feu de chaque instance : iptables, ipset, nftables lisibles, ensembles et leurs entrées, problèmes). "
+                             "counted=false : chiffres déjà comptés par une autre source (LogviewR quand BanviewR est lu).",
+                     {**OBJ, "properties": {"query": {"type": "string", "description": "machine, ou type ou nom de la source (logviewr, banviewr)"},
+                                            "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "menaces par source (20 par défaut)"}}}, t_fail2ban),
     "list_events": ("read", "Historique : pannes, rétablissements, machines hors ligne, santé… sur les N dernières heures.",
                     {**OBJ, "properties": {"hours": {"type": "integer", "minimum": 1, "maximum": 8760},
                                            "kind": {"type": "string", "description": "genre (panne, retabli, hors_ligne…)"},
@@ -455,7 +509,7 @@ TOOLS = {
                           "coupée si le test échoue), allumer ou couper, supprimer." + CONFIG_HELP, config_schema("connectors_config"),
                           config_tool("connectors_config")),
     "backups_config": ("admin", "Réglages des sauvegardes : dossiers par SSH, Veeam, distant (SFTP…), Synology, PBS, agents, "
-                       "vzdump, Home Assistant ; copies, seuils d'âge, arrêt du suivi." + CONFIG_HELP, config_schema("backups_config"),
+                       "vzdump, Home Assistant ; copies, seuils d'âge, arrêt du suivi, dossiers et lignes cron trouvés à ignorer." + CONFIG_HELP, config_schema("backups_config"),
                        config_tool("backups_config")),
     "machines_config": ("admin", "Machines : lister, ajouter ou modifier (accès SSH, rôle), changer un seul champ sans toucher aux autres (patch), retirer, vérifier (SSH, Docker, AdGuard, santé), "
                         "relire une seule machine, et régler la recherche réseau automatique." + CONFIG_HELP, config_schema("machines_config"),
@@ -466,12 +520,16 @@ TOOLS = {
     "agents_config": ("admin", "Agents de santé : lister, créer (commande d'installation affichée une seule fois), mise à jour "
                       "automatique, mise à jour immédiate, nom de poste confirmé, révoquer, effacer." + CONFIG_HELP, config_schema("agents_config"),
                       config_tool("agents_config")),
+    "services_config": ("admin", "Services et sécurité : nouveaux services à suivre ou ignorer, point « À vérifier » d'un hôte dit normal (« public voulu », "
+                        "« pas exposé », « c'est normal » ; il revient si l'hôte change), domaines jamais soumis à « public ? », services masqués de "
+                        "« À surveiller », points de sécurité ignorés, logiciels installés à la main (version ignorée, notifications, ligne masquée)."
+                        + CONFIG_HELP, config_schema("services_config"), config_tool("services_config")),
     "validate_config": ("admin", "Essayer tous les connecteurs enregistrés (ou un type) sans rien changer : ce qui échoue et pourquoi.",
                         {**OBJ, "properties": {"action": {"type": "string", "enum": ["run", "help"], "description": "run (par défaut) ou help"},
                                                "type": VALIDATE_TYPE}}, t_validate),
 }
 # Tools that change the configuration: off until an admin switches them on in Settings -> API and MCP
-OFF_BY_DEFAULT = {"connectors_config", "backups_config", "machines_config", "settings_config", "agents_config", "validate_config"}
+OFF_BY_DEFAULT = {"connectors_config", "backups_config", "machines_config", "services_config", "settings_config", "agents_config", "validate_config"}
 
 
 def enabled(states: dict[str, bool], name: str) -> bool:

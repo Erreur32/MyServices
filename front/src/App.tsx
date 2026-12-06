@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LOGIN, LoginRequired, NotConfigured, RELOAD_EVENT, loadSnapshot, logout, type Snapshot } from "./api";
 import { Header } from "./components/Header";
 import { Toasts } from "./components/Toasts";
+import { Editors } from "./components/Editors";
 import { Assistant } from "./tabs/Assistant";
 import { Home } from "./components/Home";
 import { ScanBar } from "./components/ScanBar";
@@ -145,6 +146,7 @@ export default function App() {
       <div className="min-w-0 flex-1 px-4 pb-10 sm:px-6">
       <ScanBar onFinished={load} />
       <Toasts />
+      <Editors snap={snap} />
       <Header snap={snap} now={now} onMenu={() => setMenuOpen(true)} />
       {error && <p className="mb-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">{tx("⚠ Mise à jour impossible :")} {error}</p>}
       <div className={GREY_CARDS}>

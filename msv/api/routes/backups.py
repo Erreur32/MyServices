@@ -35,6 +35,7 @@ class BackupItem(BaseModel):
     path: str
     label: str
     max_age_days: float = 2.0
+    archived: bool = Field(default=False, description="Followed as an archive: kept in the inventory (size, date), never late")
 
 
 class BackupFollow(BaseModel):

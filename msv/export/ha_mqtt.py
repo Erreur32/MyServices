@@ -19,9 +19,10 @@ import time
 from pathlib import Path
 
 from msv.export.mqtt import Client, MqttError
+from msv.core import fail2ban
 from msv.core.plural import plural
 
-GROUPS = ("collector", "machines", "services", "tools", "backups", "agents")
+GROUPS = ("collector", "machines", "services", "tools", "backups", "agents", "security")
 EXPIRE = 1800            # s: a sensor not refreshed for that long becomes unavailable in Home Assistant (a pass runs every 15 min)
 KEEP_RUNS = 10           # publications kept for the settings page
 DEFAULT_PREFIX, DEFAULT_BASE = "homeassistant", "myservices"
@@ -183,7 +184,24 @@ def _g_agents(out: Out, src: dict, dev: dict, topic: str) -> dict:
     return {"agents_outdated": len((src.get("updates") or {}).get("agents") or [])}
 
 
-GLOBAL_PARTS = {"collector": _g_collector, "machines": _g_machines, "services": _g_services, "backups": _g_backups, "agents": _g_agents}
+def _g_security(out: Out, src: dict, dev: dict, topic: str) -> dict:
+    """Fail2ban as Security counts it (a fail2ban read by LogviewR and BanviewR once): bans over 24 h, active threats, firewall problems
+    BanviewR finds. Nothing when no fail2ban source is linked."""
+    rows = fail2ban.counted(src.get("security"))
+    if not rows:
+        return {}
+    _sensor(out, NODE, dev, topic, "bans_24h", "Bannissements fail2ban (24 h)", icon="mdi:shield-lock", state_class="measurement")
+    _sensor(out, NODE, dev, topic, "threats", "Menaces actives", icon="mdi:shield-alert", state_class="measurement")
+    st = {"bans_24h": sum(int(r.get("bans_24h") or 0) for r in rows), "threats": sum(len(r.get("threats") or []) for r in rows)}
+    hosts = [h for r in rows for h in r.get("firewall") or []]
+    if hosts:
+        _sensor(out, NODE, dev, topic, "firewall_issues", "Problèmes du pare-feu", icon="mdi:wall-fire", state_class="measurement")
+        st["firewall_issues"] = sum(len(h.get("issues") or []) for h in hosts)
+    return st
+
+
+GLOBAL_PARTS = {"collector": _g_collector, "machines": _g_machines, "services": _g_services, "backups": _g_backups, "agents": _g_agents,
+                "security": _g_security}
 
 
 def _global(out: Out, src: dict, groups: set[str]) -> None:
@@ -324,7 +342,7 @@ def _machine(out: Out, h: dict, groups: set[str], tools: list[dict], agent: dict
 def build(src: dict, prefix: str = DEFAULT_PREFIX, base: str = DEFAULT_BASE, groups: list[str] | None = None) -> Out:
     """Every message of one publication. `src`: version, page_url, last_pass, collector_running, health_level, health (stats.json),
     services {up, total}, backups (summary), updates (msv.core.updates.build), tools (tool rows), agents (agent rows),
-    machines (data.json machine_list: services and down per address)."""
+    machines (data.json machine_list: services and down per address), security (data.json security: the fail2ban sources)."""
     out, want = Out(prefix, base), set(groups if groups is not None else GROUPS)
     _global(out, src, want)
     by_host: dict[str, list[dict]] = {}

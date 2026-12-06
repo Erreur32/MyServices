@@ -111,7 +111,7 @@ export const NAV: NavGroup[] = [
     { id: "backups", hash: "backups", tab: "backups", icon: HardDrive, label: tx("Sauvegardes"), subs: [
       views("backups-view", "backups", [
         sub("backups-machines", "backups/machines", "backups", Monitor, tx("Par machine")),
-        { ...sub("backups-all", "backups/all", "backups", Layers, tx("Jeux")), also: ["settings/backups"] }   // the page of one set: #settings/backups/<set id>,
+        { ...sub("backups-all", "backups/all", "backups", Layers, tx("Jeux")), also: ["settings/backups"] }   // the former page of one set (#settings/backups/<set id>) opens here, its window over it,
       ]),
       sub("backups-add", "settings/backups/add", "settings", Plus, tx("Ajouter des sauvegardes")),
     ] },

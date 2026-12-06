@@ -4,6 +4,7 @@ import { dateTime } from "../lib/format";
 import { plural, tx } from "../lib/i18n";
 import type { SecurityConnector } from "../types";
 import { FoldPanel } from "./FoldPanel";
+import { InfoNote } from "./InfoNote";
 import { Badge, Count, Dim } from "./ui";
 
 const BAN_COLS = "grid items-center gap-x-6 md:grid-cols-[minmax(0,12rem)_10rem_7rem_minmax(0,1fr)]";
@@ -78,6 +79,8 @@ export function Fail2banCard({ c }: Readonly<{ c: SecurityConnector }>) {
       <Badge tone={c.ok ? "ok" : "bad"}>{c.ok ? tx("en ligne") : tx("illisible")}</Badge>{c.stale && <Badge tone="warn">{tx("relevé périmé")}</Badge>}
     </>}>
       {!c.ok && !c.stale ? <p className="rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">{c.message}</p> : <>
+        {c.f2b_shadow && <InfoNote className="mb-2">{tx("Ce fail2ban est aussi lu par {0} : ses chiffres restent ici, mais seuls ceux de {0} comptent dans les totaux, les statistiques et les alertes.", c.f2b_shadow)}</InfoNote>}
+        {c.f2b_off && <InfoNote className="mb-2">{tx("Fail2ban n'est pas lu ici (coupé dans {0} ?) : ses journaux, eux, sont lus.", c.label ?? c.name)}</InfoNote>}
         {(c.jails ?? []).length > 0 && <p className="flex flex-wrap items-center gap-1.5 text-sm">{c.jails!.map((j) => <Badge key={j} tone={byJail.has(j) ? "warn" : "off"}>{j}{byJail.has(j) && ` · ${byJail.get(j)}`}</Badge>)}</p>}
         {(c.threats ?? []).length > 0 && (
           <div className="mt-3">

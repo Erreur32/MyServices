@@ -95,6 +95,34 @@ describe("accueil", () => {
   });
 });
 
+describe("services tombés : une ligne par service, pas par domaine", () => {
+  const ha = (id: number, domain: string) => host({ id, domains: [domain], ip: "10.0.0.20", port: 8123, machine: "homeassistant",
+    app: { key: "ha", label: "Home Assistant", confidence: "sure", connector: null }, backend: { up: false, err: "ConnectionRefusedError" } });
+  const haMachine = { ip: "10.0.0.20", name: "homeassistant", ping: true, off: false, services: 3, npm: 3, down: 3 };
+  const run = (hosts: Host[], ping: boolean) => {
+    const d = data(hosts);
+    d.machine_list = [...d.machine_list, { ...haMachine, ping } as unknown as Data["machine_list"][number]];
+    return attention({ data: d, now: NOW });
+  };
+
+  it("trois domaines vers le même port : une seule ligne, le nom du service et le nombre de domaines", () => {
+    const items = run([ha(1, "ha.lan"), ha(2, "ha.example.test"), ha(3, "hook.example.test")], true).filter((i) => i.tab === "services");
+    expect(items).toHaveLength(1);
+    expect(items[0].text).toBe("**Home Assistant** ne répond plus, sur [[m:homeassistant]] : 10.0.0.20:8123, connexion refusée (rien n'écoute sur ce port) (3 domaines)");
+  });
+
+  it("machine qui ne répond plus au ping : seulement sa ligne, avec ses services coupés", () => {
+    const items = run([ha(1, "ha.lan"), ha(2, "ha.example.test"), host({ id: 4, domains: ["mqtt.lan"], ip: "10.0.0.20", port: 1883, backend: { up: false } })], false);
+    expect(items.filter((i) => i.tab === "services")).toEqual([]);
+    expect(items[0].text).toBe("[[m:homeassistant]] ne répond plus au ping (10.0.0.20), et 2 services coupés avec elle");
+  });
+
+  it("un seul domaine : la ligne d'avant, avec où NPM l'envoie", () => {
+    expect(run([ha(1, "ha.lan")], true).find((i) => i.tab === "services")!.text).toBe(
+      "**ha.lan** ne répond plus, sur [[m:homeassistant]] : NPM l'envoie vers 10.0.0.20:8123, connexion refusée (rien n'écoute sur ce port)");
+  });
+});
+
 describe("santé sur l'accueil", () => {
   const line = (h: Partial<HealthHost>, machines: { ip: string; name: string; ping: boolean }[] = []) => attention({ data: { ...data([]), machine_list: machines as unknown as Data["machine_list"] }, now: NOW,
     health: { timestamp: "", hosts: [{ id: "a", name: "10.0.0.2 · 10.0.0.2", reachable: true, level: "warn", ...h }] } })[0];

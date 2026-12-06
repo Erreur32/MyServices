@@ -115,6 +115,9 @@ SRC = {
               {"host_id": "jarvis", "key": "gone", "label": "gone", "version": None}],
     "agents": [{"ip": "10.0.0.50", "version": "5", "latest_version": "7"}, {"ip": "10.0.0.10", "version": "1", "revoked": 1}],
     "machines": [{"ip": "10.0.0.10", "services": 20, "down": 2}, {"ip": "10.0.0.50", "services": None}],
+    "security": [{"connector": "logviewr", "ok": True, "bans_24h": 9, "threats": [{"key": "a"}], "f2b_shadow": "BanviewR"},
+                 {"connector": "banviewr", "ok": True, "bans_24h": 9, "threats": [{"key": "a"}],
+                  "firewall": [{"host": "web1", "issues": [{"kind": "orphan-set"}, {"kind": "ip-missing"}]}, {"host": "nas", "error": "x"}]}],
 }
 
 
@@ -192,6 +195,14 @@ class BuildTest(unittest.TestCase):
     def test_dev_build_has_no_update_entity(self):
         out = ha_mqtt.build({**SRC, "updates": {**SRC["updates"], "myservices": {"version": "dev", "latest": "v0.41.0"}}})
         self.assertNotIn("myservices/global/update/myservices", out.states)
+
+    def test_security_counts_each_fail2ban_once(self):
+        st = json.loads(self.out.states["myservices/global/state"])
+        self.assertEqual((st["bans_24h"], st["threats"], st["firewall_issues"]), (9, 1, 2))   # LogviewR, counted by BanviewR, left out
+        self.assertEqual(self.conf("sensor", "myservices", "firewall_issues")["state_class"], "measurement")
+        out = ha_mqtt.build({**SRC, "security": []})
+        self.assertNotIn("homeassistant/sensor/myservices/bans_24h/config", out.configs)
+        self.assertNotIn("bans_24h", ha_mqtt.build(SRC, groups=["collector"]).states["myservices/global/state"])
 
     def test_groups_left_out(self):
         out = ha_mqtt.build(SRC, groups=["machines"])

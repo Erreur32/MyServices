@@ -134,11 +134,14 @@ def allows(level: str, needed: str) -> bool:
 # Droits d'un jeton d'API sur les routes REST : (méthode, motif de chemin sous api/v1/) -> niveau requis.
 # Absent de la liste = refusé (TOKEN_ROUTE_NOT_ALLOWED) : jetons, comptes, mots de passe, déconnexion.
 API_ROUTES: list[tuple[str, re.Pattern, str]] = [
-    ("GET", re.compile(r"^(status|tasks|connectors|events|events/per-day|me|machines|services|health|backups|updates|tools|tools/prefs|tools/refresh|agents/overview|containers|availability)$"), "read"),
+    ("GET", re.compile(r"^(status|tasks|connectors|events|events/per-day|me|machines|services|health|backups|updates|tools|tools/prefs|tools/refresh|agents/overview|containers|availability|fail2ban)$"), "read"),
     ("POST", re.compile(r"^refresh$"), "runs"),
     ("GET", re.compile(r"^(audit|alerts|connectors/settings|machines/settings|system)$"), "admin"),
     ("*", re.compile(r"^system/tasks/.+$"), "admin"),
     ("*", re.compile(r"^(alerts/.+|connectors/settings/.+|machines/.+|backups/.+|agents(/.+)?)$"), "admin"),
+    # the routes of the MCP tool services_config: new services, « À vérifier » said normal, domains never « public ? », hidden services,
+    # security points ignored, hand-installed software choices
+    ("*", re.compile(r"^(services/(new|new/follow|new/ignore|accepted|public-ignore|watch-hidden)|security/ignore|tools/prefs|tools/refresh)$"), "admin"),
 ]
 
 
