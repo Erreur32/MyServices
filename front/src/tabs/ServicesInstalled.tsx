@@ -131,7 +131,7 @@ function ToolSheet({ r, hosts, admin, ask, onClose }: Readonly<{ r: ToolRow; hos
       <div className="mt-3 flex flex-col gap-3">
         <dl className="m-0 grid grid-cols-[10.5rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
           {line(tx("Chemin"), <span className="block truncate font-mono" title={r.path}>{r.path}</span>)}
-          {line(tx("Version installée"), <span className="font-mono">{r.version ?? "-"}</span>)}
+          {line(tx("Version installée"), <span><span className="font-mono">{r.version ?? "-"}</span>{r.version_from === "hub" && <span className="text-muted"> · {tx("annoncée par {0}", r.hub_label ?? r.hub ?? "")}</span>}</span>)}
           {r.latest_from === "hub"
             ? line(tx("Version du serveur"), <span><span className="font-mono">{r.latest ?? "-"}</span><span className="text-muted"> · {r.hub_label}</span></span>)
             : line(tx("Dernière stable"), <span><span className="font-mono">{r.latest ?? "-"}</span>{r.repo && <span className="text-muted"> · {r.repo}</span>}</span>)}
