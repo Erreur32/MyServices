@@ -266,7 +266,7 @@ function AddHelp({ tab }: Readonly<{ tab: AddTab }>) {
   return (
     <PageHelp title={tx("Non suivis : à quoi ça sert ?")}>
       <p>{tx("MyServices fouille les machines qu'il lit par SSH : les dossiers qui ressemblent à des sauvegardes (backup, save, dump… et vos emplacements), et les tâches cron qui lancent une sauvegarde (rsync, borg, restic, tar, pg_dump…). Ces onglets montrent ce qu'il a trouvé mais qu'aucun jeu ne surveille.")}</p>
-      <p><b>{tx("Pourquoi ?")}</b> {tx("Une sauvegarde que personne ne suit peut s'arrêter sans que vous le voyiez. Un jeu suivi passe en retard dès que son dernier fichier dépasse l'âge que vous avez fixé : la pastille du menu et l'accueil le signalent.")}</p>
+      <p><b>{tx("Pourquoi ?")}</b> {tx("Une sauvegarde que personne ne suit peut s'arrêter sans que vous le voyiez. Un jeu suivi passe en retard dès que son dernier fichier dépasse l'âge que vous avez fixé : la pastille du menu et l'accueil le signalent, et une règle d'alerte peut vous prévenir.")}</p>
       <p><b>{tx("Dossiers")}</b> {tx("« Suivre » en crée le jeu avec l'âge maximal indiqué. « Ignorer » le retire de la liste pour de bon (archive, copies de Debian dans /var/backups) ; « Ignorés » permet de revenir en arrière. « Où chercher » règle les emplacements fouillés.")}</p>
       <p><b>{tx("Tâches cron")}</b> {tx("Une ligne cron de sauvegarde qu'aucun jeu ne réclame. Lisez-la pour voir où elle écrit, puis suivez ce dossier : dès que le jeu nomme ce dossier ou ses archives, la ligne quitte la liste. Une ligne sans intérêt s'ignore.")}</p>
       <p className="text-muted">{tx("Rien n'est obligatoire : ces listes ne déclenchent aucune alerte.")}</p>
