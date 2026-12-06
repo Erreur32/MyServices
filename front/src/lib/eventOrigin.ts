@@ -22,24 +22,27 @@ export function localVia(kind?: string, agent = false): string[] {
   return [tx("Collecte")];
 }
 
+/** The kinds whose origin never depends on the event (a function: tx reads the language when called) */
+const FIXED: Record<string, () => Origin> = {
+  hors_ligne: () => ({ method: tx("Ping"), via: [tx("Collecte")] }), en_ligne: () => ({ method: tx("Ping"), via: [tx("Collecte")] }),
+  ssh_down: () => ({ method: "SSH", via: [tx("Collecte")] }), ssh_ok: () => ({ method: "SSH", via: [tx("Collecte")] }),
+  agent_silencieux: () => ({ method: tx("Agent"), via: [tx("Veille")] }), agent_revenu: () => ({ method: tx("Agent"), via: [tx("Veille")] }),
+  sauvegarde: () => ({ method: tx("Sauvegardes"), via: [tx("Veille")] }), sauvegarde_ok: () => ({ method: tx("Sauvegardes"), via: [tx("Veille")] }),
+  dns: () => ({ method: "DNS", via: ["AdGuard Home"] }), appareil: () => ({ method: tx("Inventaire"), via: ["MynetworK"] }),
+  menace: () => ({ method: "Fail2ban", via: ["LogviewR / BanviewR"] }), perime: () => ({ method: tx("Données"), via: [tx("Collecte")] }),
+};
+
 /** `healthSources` : sources qui lisent la santé de la machine concernée (SSH, agent, Beszel), si on les connaît.
  *  `local` : ce qui lit la ligne pour un événement de service local (voir localVia). */
 export function originOf(e: { kind: string; key: string }, healthSources: string[] = [], local?: string[]): Origin {
-  const k = e.kind;
-  if (k === "hors_ligne" || k === "en_ligne") return { method: tx("Ping"), via: [tx("Collecte")] };
-  if (k === "ssh_down" || k === "ssh_ok") return { method: "SSH", via: [tx("Collecte")] };
-  if (k === "agent_silencieux" || k === "agent_revenu") return { method: tx("Agent"), via: [tx("Veille")] };
-  if (k === "sauvegarde" || k === "sauvegarde_ok") return { method: tx("Sauvegardes"), via: [tx("Veille")] };
+  const k = e.kind, fixed = FIXED[k];
+  if (fixed) return fixed();
   if (k.startsWith("health_")) return { method: tx("Santé"), via: healthSources.map((s) => SOURCE[s] ?? s) };
   if (k.startsWith("connecteur")) {
     const type = e.key.replace(/^connecteur:/, "").split("/")[0];
     return { method: tx("Connecteur"), via: [CONNECTOR[type] ?? type] };
   }
-  if (k === "dns") return { method: "DNS", via: ["AdGuard Home"] };
-  if (k === "appareil") return { method: tx("Inventaire"), via: ["MynetworK"] };
-  if (k === "menace") return { method: "Fail2ban", via: ["LogviewR / BanviewR"] };
   if (k.startsWith("vm_") || k.startsWith("stockage")) return { method: "Proxmox", via: [tx("Virtualisation")] };
-  if (k === "perime") return { method: tx("Données"), via: [tx("Collecte")] };
   const isLocal = e.key.startsWith("local:");
   const via = isLocal ? (local ?? [tx("Collecte")]) : ["NPM"];
   if (k === "unhealthy") return { method: tx("Healthcheck"), via: ["Docker"] };
