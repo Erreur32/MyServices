@@ -343,6 +343,15 @@ def period(conn: Connector, default: float) -> float:
     return float(default)
 
 
+def url_host(conf: dict) -> dict:
+    """The host of a connector's URL ({"host": "192.0.2.5"} or a name), so a page can tell which machine it reads; {} without a URL."""
+    try:
+        host = urllib.parse.urlsplit(str(conf.get("url") or "")).hostname
+    except ValueError:
+        host = None
+    return {"host": host} if host else {}
+
+
 def run_isolated(conn: Connector, state: dict, timeout: float) -> tuple[dict | None, Status]:
     """collect() avec délai maximal et erreur capturée. state : {clé: {"ok", "since", "failures", "last"}}
     (persisté par l'appelant). En échec, le dernier résultat bon est rendu, marqué périmé."""
@@ -379,7 +388,7 @@ def run_isolated(conn: Connector, state: dict, timeout: float) -> tuple[dict | N
     # Status connectors (status_kit) find the app version while collecting, not in version()
     v = box.get("version") or (box["data"].get("version") if isinstance(box.get("data"), dict) else None)
     st = Status(conn.type, conn.name, "error" not in box, box.get("error") or "OK", v,
-                version_tested(v, conn.tested), duration_s=round(time.time() - t0, 2))
+                version_tested(v, conn.tested), duration_s=round(time.time() - t0, 2), extra=url_host(conn.conf))
     if st.ok:
         st.found = tally(box["data"])
         state[key] = {"ok": True, "failures": 0, "since": None, "last": box["data"], "version": v, "at": t0, "tried": t0,

@@ -1,35 +1,22 @@
-# Release notes: MyServices 0.49.0
+# Release notes: MyServices 0.49.1
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.49.0** (6 December 2026) edits in windows you can open from any page, counts each fail2ban once with more from BanviewR, and keeps « Deal with now » to one line per service down.
+**0.49.1** (6 December 2026) keeps « Deal with now » to the real troubles: one trouble, one line.
 
 ## For everyone
 
-**Edit in a window, from anywhere**
-- A set of backups, a machine (its SSH access on the Access tab), a new SSH connection and a connector open in a window over the page you are on.
-- Closing it, or « Back », leaves the page as it was: no more edit page reached from several places and a return that lands somewhere else.
-- The former edit addresses still work: they open the list with the window over it.
-- Backups › Add › « Folders not followed »: « Archive » follows a folder as an archive, and « Set up… » opens its window before following it.
-
-**« Deal with now »: one line per service down**
-- Every NPM entry, Apache or nginx domain leading to the same address and port is one service: one line, with its name and how many domains lead to it.
-- When a machine no longer answers the ping, only its line stays, with how many services went down with it.
-- Each domain still has its event in Events.
-
-**Fail2ban: counted once, and more from BanviewR**
-- When BanviewR and LogviewR read the same fail2ban, BanviewR's figures count: totals, statistics, « To check » and alerts. LogviewR's card keeps its figures with a note, and the domains aimed at, which only LogviewR knows, stay.
-- LogviewR with fail2ban turned off stays read: its card says fail2ban is not read, and its logs still are.
-- **Over 30 days**: bans, distinct addresses, countries, network owners, cities and each jail with its failures.
-- **Firewall and ipset**: what BanviewR can read on each machine, its ipset and nft sets with their entries and whether a rule uses them, and the problems it finds with the command it advises. These problems are in « To check » too.
-
-**Home Assistant (MQTT)**: a new « Security » group with fail2ban bans over 24 h, active threats and firewall problems.
+**« Deal with now »: one trouble, one line**
+- **A machine that no longer answers the ping** has a single line, which names what went down with it: its services and the connectors that read it. For example: « homeassistant no longer answers the ping: down with it, the service Home Assistant and the connector home-assistant ».
+- The same line replaces the echoes of that trouble: health « unreachable », backups « machine unreachable » and « Docker unreadable » for that machine.
+- **A service down on a machine that answers** has one line (as in 0.49.0, one per service, not per domain), which also says when its connector no longer reads it.
+- **A connector alone in trouble** (a token refused, the service up) keeps its own line: that is a trouble of its own.
+- Each domain and connector still has its event in Events.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.49.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Image**: `ghcr.io/erreur32/myservices:0.49.1` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
 - **Agents**: Linux v16 and Windows v11, unchanged.
-- **API**: `GET /api/v1/fail2ban` (read token); an admin token now reaches the services and security settings routes (new services, accepted points, public-ignore, hidden services, security ignore, tools prefs).
-- **MCP**: `get_fail2ban` (read), `services_config` (admin, off until switched on), `backups_config` action `ignore`; `list_services` gives the domains and the choices made.
-- **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing to do, see [MIGRATION.md](MIGRATION.md) for the MQTT group.
+- **Data**: each connector in `data.json` gives `host`, the host of its URL (an address or a name).
+- **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing to do, see [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).

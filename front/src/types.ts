@@ -196,6 +196,7 @@ export interface Connector {
   stale?: boolean;   // the last good reading kept: the tool no longer answers
   warning?: string;   // read fine but incomplete
   ip?: string;  // machine visée (connecteurs SSH : Docker, process, AdGuard)
+  host?: string;   // the host of its URL (an address or a name): which machine or service it reads
   found?: { name: string; count: number }[];
 }
 
