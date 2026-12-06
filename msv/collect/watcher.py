@@ -46,6 +46,7 @@ from pathlib import Path
 from msv.alerts import notify
 from msv.collect import installed, pulse
 from msv.collect import recheck
+from msv.core import fail2ban
 from msv.core.config import CFG, next_timer_run
 from msv.core.plural import plural
 
@@ -344,7 +345,7 @@ THREAT_SOURCE = {"logviewr": "LogviewR", "banviewr": "BanviewR"}
 def threat_snaps(data: dict) -> dict | None:
     """Active threats read by LogviewR or BanviewR (attack correlation: one IP across jails, or a campaign from one AS). None: neither read
     this time (cut or failing), the known ones are kept."""
-    rows = [c for c in data.get("security") or [] if c.get("ok") and not c.get("stale")]
+    rows = [c for c in fail2ban.counted(data.get("security")) if c.get("ok") and not c.get("stale")]   # one alert per threat, not one per reader
     if not rows:
         return None
     out = {}
@@ -532,7 +533,7 @@ def health_hosts() -> list[dict] | None:
 def jail_surge_snaps(data: dict) -> dict | None:
     """Fail2ban jails whose last 24 hours are far above their usual (statistics read by LogviewR): at least SURGE_MIN bans and SURGE_FACTOR times the
     average of the six days before. None: no statistics read this time."""
-    rows = [c for c in data.get("security") or [] if c.get("ok") and not c.get("stale") and c.get("stats")]
+    rows = [c for c in fail2ban.counted(data.get("security")) if c.get("ok") and not c.get("stale") and c.get("stats")]
     if not rows:
         return None
     out = {}
