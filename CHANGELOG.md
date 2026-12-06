@@ -16,7 +16,8 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 - **Backups, « Folders not followed »: « Archive » and « Set up… ».** « Archive » follows the folder as an archive (inventoried, size and date, never late): for an old backup to keep. « Set up… » opens a window (name, age, archive), then the set's own window for the rest. The age reads « late after 2 d »; the « not followed » badge is gone (the tab says it). API: `archived` in the items of `PUT /api/v1/backups/settings`, which now returns the sets' `ids`.
 
 ### Changed
-- **A set of backups is edited in a window, from any page.** « Set up this set » (By machine) and the sliders of Sets open it over the page: the address does not change, so « Back » leads to the page before and closes it. Its former address `#settings/backups/<set id>` opens Sets with the window over it. First of the editing windows (a machine and a connector come next).
+- **A set of backups is edited in a window, from any page.** « Set up this set » (By machine) and the sliders of Sets open it over the page: the address does not change, so « Back » leads to the page before and closes it. Its former address `#settings/backups/<set id>` opens Sets with the window over it. First of the editing windows.
+- **A machine is edited in a window too, its SSH access on its Access tab.** « Settings » of a machine's page, the sliders and « Cut SSH » of SSH connections, « Install the agent » and the agent installer open it over the page. « + SSH connection » opens a window that picks the machine, then its Access tab. The former pages `#machines/<ip>/settings`, `/access`, `/agent` and `#settings/machines/ssh/<ip>` (or `/new`) open their page with the window over it. Closing asks first when a name or a free field is typed and not saved.
 
 ## v0.48.0 (2026-12-06)
 
