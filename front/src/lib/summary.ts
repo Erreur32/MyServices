@@ -160,8 +160,7 @@ export function attention({ data, health, backups }: Inputs): Attention[] {
   const { lines: serviceLines, behind } = downServices(data.hosts, downIps);
   for (const m of data.machine_list)
     if (!m.ping && !m.off && !m.disabled) out.push({ category: "machines", level: "crit", text: tx("{0} ne répond plus au ping ({1})", machineTag(m.name), m.ip) + (behind.get(m.ip) ? tx(", et {0} avec elle", plural(behind.get(m.ip)!, "service coupé", "services coupés")) : ""), tab: "machines", action: tx("Voir la machine"), sel: { state: ["down"] }, href: `machines/${m.ip}`, fix: machineFix(m.ip) });
-  out.push(...npmWarnings(data.hosts));
-  out.push(...serviceLines);
+  out.push(...npmWarnings(data.hosts), ...serviceLines);
   for (const r of data.hosts) {
     const cert = r.enabled && !r.paused ? certIssue(r) : "";
     if (cert) out.push({ category: "services", level: "warn", text: tx("**{0}** : {1}", hostName(r), cert), tab: "services", action: tx("Voir le site"), sel: { status: ["warn"] }, href: serviceHref(r), via: rowVia(r) });
