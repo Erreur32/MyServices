@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Data, HealthHost, Host } from "../types";
-import { checks, status } from "./status";
+import { checks, exposure, status } from "./status";
 import { attention, names } from "./summary";
 
 const NOW = new Date("2026-10-10T12:00:00+02:00").getTime();
@@ -40,6 +40,16 @@ describe("status / checks (même logique que la page actuelle)", () => {
   });
   it("sans ACL ni déclaration publique = ouvert", () => {
     expect(checks(host({ acl: undefined }))).toContain("open");
+  });
+  it("sans ACL mais DNS privé seulement = réseau local, pas ouvert", () => {
+    const r = host({ acl: undefined, dns_lan: "private" });
+    expect(checks(r)).not.toContain("open");
+    expect(exposure(r)).toBe("lan");
+  });
+  it("un point validé quitte la liste, les autres restent", () => {
+    const r = host({ acl: undefined, ssl_forced: false, accepted: ["ssl"] });
+    expect(checks(r)).toEqual(["open"]);
+    expect(exposure(host({ acl: undefined, accepted: ["open"] }))).toBe("lan");
   });
 });
 

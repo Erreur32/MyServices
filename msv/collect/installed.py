@@ -113,8 +113,9 @@ _SAFE = re.compile(r"[A-Za-z0-9._-]+")
 
 def tools_cmd(catalog: tuple[Tool, ...] = CATALOG) -> str:
     """The read-only command: « D <epoch> » (when it ran), then « T <src> <name> <path> <ran> <output> <unit> <unit state> <extra> » per program
-    found (tab-separated). src c: found from the catalog, l: listed in LOCAL_LIST. ran: 1 (run), owner (not run: someone else may change it),
-    absent (listed, not there)."""
+    found (tab-separated). src c: found from the catalog, l: listed in LOCAL_LIST. ran: 1 (run), as (run under the file's owner: setpriv, read
+    by root; that account can change the file anyway, so running it as itself gives it nothing), owner (not run: another account may change it,
+    or it is writable by others; the output is then « uid=<n> mode=<octal> », the cause), absent (listed, not there)."""
     entries = "\n".join(f"{t.bin} {t.arg} {t.unit or '-'}" for t in catalog if _SAFE.fullmatch(t.bin) and _SAFE.fullmatch(t.arg) and _SAFE.fullmatch(t.unit or "-"))
     return (
         f"{MARK} 1\n"
@@ -125,9 +126,12 @@ def tools_cmd(catalog: tuple[Tool, ...] = CATALOG) -> str:
         "  f=$3; s=\n"
         "  [ \"$5\" != - ] && s=$(systemctl show -p LoadState -p ActiveState -p UnitFileState \"$5\" 2>/dev/null | tr '\\n' ' ')\n"
         "  if [ ! -e \"$f\" ]; then printf 'T\\t%s\\t%s\\t%s\\tabsent\\t\\t%s\\t%s\\t%s\\n' \"$1\" \"$2\" \"$f\" \"$5\" \"$s\" \"$6\"; return; fi\n"
-        "  o=$(stat -Lc '%u %a' \"$f\" 2>/dev/null); u=${o%% *}; m=${o##* }; r=owner; v=\n"
-        "  if [ -x \"$f\" ] && { [ \"$1\" = l ] || { { [ \"$u\" = 0 ] || [ \"$u\" = \"$me\" ]; } && [ $(( 8#${m:-777} & 18 )) = 0 ]; }; }; then\n"
+        "  o=$(stat -Lc '%u %g %a' \"$f\" 2>/dev/null); set -- \"$@\" $o; u=$7; g=$8; m=${9:-777}; r=owner; v=\"uid=$u mode=$m\"\n"
+        "  w=$(( 8#$m & 18 ))\n"
+        "  if [ -x \"$f\" ] && { [ \"$1\" = l ] || { { [ \"$u\" = 0 ] || [ \"$u\" = \"$me\" ]; } && [ $w = 0 ]; }; }; then\n"
         f"    r=1; v=$(timeout -k 1 {VERSION_TIMEOUT} \"$f\" $4 </dev/null 2>&1 | head -n 3 | tr '\\t\\n' '  ' | cut -c1-200)\n"
+        "  elif [ -x \"$f\" ] && [ $w = 0 ] && [ \"$me\" = 0 ] && [ -n \"$u\" ] && command -v setpriv >/dev/null 2>&1; then\n"
+        f"    r=as; v=$(cd / && HOME=/nonexistent timeout -k 1 {VERSION_TIMEOUT} setpriv --reuid=\"$u\" --regid=\"$g\" --clear-groups \"$f\" $4 </dev/null 2>&1 | head -n 3 | tr '\\t\\n' '  ' | cut -c1-200)\n"
         "  fi\n"
         "  printf 'T\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \"$1\" \"$2\" \"$f\" \"$r\" \"$v\" \"$5\" \"$s\" \"$6\"\n"
         "}\n"
@@ -228,6 +232,15 @@ def parse(rc: int, out: str) -> dict:
     return {"available": True, "items": items, "read_at": read_at}
 
 
+def _cause(raw: str) -> dict:
+    """Why a program was not run, from « uid=<n> mode=<octal> »: the account that owns its file, and whether others can write it."""
+    got = {k: v for k, _, v in (w.partition("=") for w in (raw or "").split()) if v}
+    uid, mode = got.get("uid", ""), got.get("mode", "")
+    if not uid.isdigit() or not re.fullmatch(r"[0-7]{3,4}", mode):
+        return {}
+    return {"owner_uid": int(uid), "others_write": bool(int(mode, 8) & 0o22)}
+
+
 def _item(cols: list[str]) -> dict:
     """One program from one line of the command's output."""
     src, name, path, ran, raw, unit, ustate = cols[1:8]
@@ -238,8 +251,8 @@ def _item(cols: list[str]) -> dict:
         ref = {"key": tool.key, "label": tool.label, "repo": tool.repo, "update": tool.update, "note": tool.note}
     else:
         ref = {"key": name[:80], "label": name[:80], "repo": "", "update": "", "note": ""}
-    read = ran == "1"
-    return {**ref, "label": extra.get("label") or ref["label"], "repo": extra.get("repo") or ref["repo"], "path": path[:300], "src": src,
+    read = ran in ("1", "as")
+    return {**ref, **(_cause(raw) if ran == "owner" else {}), "label": extra.get("label") or ref["label"], "repo": extra.get("repo") or ref["repo"], "path": path[:300], "src": src,
             "kind": "continu" if unit else "outil", "unit": unit or None, "unit_state": _unit_state(ustate) if unit else None,
             "version": version_of(raw) if read else None, "raw": raw.strip()[:200] if read else "", "read": ran}
 

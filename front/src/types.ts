@@ -97,6 +97,8 @@ export interface Host {
   acl_adv?: boolean;
   public_ok?: boolean;
   public_ignored?: boolean;   // every domain matches the « ignored » list: not asked « public? »
+  dns_lan?: "private" | "none";   // Cloudflare: every name points to a private address, or has no record: not reachable from the Internet
+  accepted?: string[];        // « to check » points said normal by an admin, while the host stays the same
   ssl?: boolean;
   ssl_forced?: boolean;
   nginx_online?: boolean;
@@ -514,6 +516,7 @@ export interface ToolItem {
   hub?: string | null; hub_label?: string | null; hub_connector?: string | null;   // the server this agent reports to (installed.py HUBS)
   follows_hub?: boolean; latest_from?: "github" | "hub";   // « hub »: latest is its server's version, which it must follow
   version_from?: "hub";   // the version its hub reports (a Beszel agent whose file belongs to its own account is never run)
+  owner_uid?: number; others_write?: boolean;   // read « owner » (not run): the account that owns the file, and whether others can write it
 }
 
 export interface Health {

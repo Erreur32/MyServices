@@ -1,5 +1,6 @@
 """Programs installed by hand (msv/collect/installed.py): the reading command, its parsing, the latest releases and the admin's choices."""
 import io
+import shutil
 import os
 import json
 import subprocess
@@ -94,6 +95,29 @@ class Parsing(unittest.TestCase):
         r = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 0)   # always 0: the agent keeps its output in cache
         self.assertTrue(installed.parse(r.returncode, r.stdout)["available"])
+
+
+@unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() == 0 and shutil.which("setpriv"), "root and setpriv needed")
+class RunAsOwner(unittest.TestCase):
+    """Read by root: a file of another account is run under that account, a file others can write is never run, and the cause is said.
+    Root only: the CI image runs as another user, and the full suite gives up root while loading; run it alone with
+    docker run --rm --user 0 ... -m unittest tests.test_installed."""
+    def test_owner_and_others_write(self):
+        d = Path(tempfile.mkdtemp())
+        os.chmod(d, 0o755)
+        for name, mode in (("msvmine", 0o755), ("msvopen", 0o777)):
+            f = d / name
+            f.write_text('#!/bin/sh\necho "$(id -u) version 1.2.3"\n', encoding="utf-8")
+            os.chown(f, 1001, 1001)
+            os.chmod(f, mode)
+        cat = tuple(installed.Tool(key=n, label=n, repo="") for n in ("msvmine", "msvopen"))
+        cmd = installed.tools_cmd(cat).replace("/usr/local/bin/$n", f"{d}/$n")
+        r = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=60)
+        got = {i["key"]: i for i in installed.parse(r.returncode, r.stdout)["items"]}
+        self.assertEqual((got["msvmine"]["read"], got["msvmine"]["version"]), ("as", "1.2.3"))
+        self.assertTrue(got["msvmine"]["raw"].startswith("1001 "))   # run under its owner, never root
+        self.assertEqual((got["msvopen"]["read"], got["msvopen"]["version"]), ("owner", None))
+        self.assertEqual((got["msvopen"]["owner_uid"], got["msvopen"]["others_write"]), (1001, True))
 
 
 class Latest(unittest.TestCase):

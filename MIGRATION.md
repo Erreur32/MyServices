@@ -5,6 +5,13 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.46.1 → 0.47.0
+
+**Nothing to do.** No volume or database change.
+- **Linux agent 16**: the agents update themselves at their next report. Until then, a program whose file belongs to another account stays « not read ».
+- **Cloudflare**: at its next reading, the connector notes which DNS records point to a private address (never the address). Until then, hosts reachable from the LAN only keep their « no ACL » point.
+- **Accepted points** are kept in `config/services-meta.json` (« accepted » under each service): keep it with your copy of `config/`.
+
 ## 0.46.0 → 0.46.1
 
 **Nothing to do.** No volume, agent or database change. A Beszel agent shown « not read » in Services › Installed (its file belongs to the `beszel` account, so it is never run) gets the version its Beszel hub reports at the next health pass, when a Beszel connector reads that machine.

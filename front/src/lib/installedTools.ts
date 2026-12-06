@@ -45,6 +45,22 @@ export function toolRows(health: Health | null, prefs: ToolPrefs): ToolRow[] {
   });
 }
 
+const SHELL_SAFE = /^[\w./+@:-]+$/;
+const QUOTE_IN_QUOTES = String.raw`'\''`;   // closes the quoted text, adds a quote, opens it again
+const quoted = (path: string) => (SHELL_SAFE.test(path) ? path : `'${path.replaceAll("'", QUOTE_IN_QUOTES)}'`);
+
+/** Why a program was not run, and the command that lets it be read: a file others can write loses that right; a file of another account outside
+ *  a home folder (an archive extracted as root keeps the uid of whoever built it) goes to root. A file in a home folder stays its owner's: the agent
+ *  (root) reads it under that account. */
+export function ownerFix(r: Pick<ToolItem, "read" | "owner_uid" | "others_write" | "path">): { text: string; cmd: string | null } | null {
+  if (r.read !== "owner" || r.owner_uid == null) return null;
+  if (r.others_write) return { text: tx("Ce fichier est modifiable par d'autres comptes que son propriétaire : il n'est jamais lancé."), cmd: `chmod go-w ${quoted(r.path)}` };
+  const home = /^\/(home|root)\//.test(r.path);
+  return home
+    ? { text: tx("Ce fichier appartient à l'uid {0} : l'agent (root) le lit sous ce compte, une lecture par SSH sans root ne peut pas le lancer.", r.owner_uid), cmd: null }
+    : { text: tx("Ce fichier appartient à l'uid {0}, pas à root (une archive extraite en root garde le propriétaire de celui qui l'a construite) : ce compte peut le remplacer.", r.owner_uid), cmd: `chown root:root ${quoted(r.path)}` };
+}
+
 /** When the programs were read (the « D » line of their reading, Linux agent 15 and SSH); an older agent gives only when its machine was read */
 export function readAt(toolsAt: number | null | undefined, machineAt: string | undefined): string {
   return toolsAt ? new Date(toolsAt * 1000).toISOString() : machineAt ?? "";

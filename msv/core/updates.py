@@ -91,7 +91,8 @@ def _tool_row(name: str, ip: str, host_id, i: dict, prefs: dict) -> dict:
     """One program of one machine, as tool_rows gives it."""
     row = installed.row_key(host_id, i)
     return {"machine": name, "ip": ip, "host_id": host_id, "key": i.get("key"), "label": i.get("label"), "kind": i.get("kind"),
-            "path": i.get("path"), "version": i.get("version"), "version_from": i.get("version_from") or "run",
+            "path": i.get("path"), "version": i.get("version"), "version_from": i.get("version_from") or "run", "read": i.get("read"),
+            "owner_uid": i.get("owner_uid"), "others_write": i.get("others_write"),
             "latest": i.get("latest"), "latest_url": i.get("latest_url"),
             "state": installed.effective(i, host_id, prefs), "repo": i.get("repo"), "update_command": i.get("update"),
             "note": i.get("note") or None, "unit": i.get("unit"), "unit_state": i.get("unit_state"),
