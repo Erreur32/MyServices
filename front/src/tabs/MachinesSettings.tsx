@@ -24,7 +24,6 @@ import { mState, osOfMachine } from "../lib/machines";
 import { AuthorizeKey } from "../components/AuthorizeKey";
 import { KeyToAuthorize, SshParams, type CheckResult } from "../components/SshParams";
 import { SshDetails } from "../components/ssh";
-import { focusConnector } from "../lib/connectorPrefill";
 import { rolesOf } from "../lib/ssh";
 import { pokeScan } from "../lib/scan";
 import { hardwareRows } from "../lib/hardware";
@@ -858,7 +857,7 @@ function ConnectorsBody({ linked }: Readonly<{ linked: Linked }>) {
         <ul className="flex flex-col divide-y divide-line/40">
           {linked.map((c) => (
             <li key={`${c.type}/${c.name}`} className="flex items-center gap-3 py-1.5">
-              <a href="#settings/connectors" onClick={() => focusConnector(c.type, c.name)} title={tx("Ouvrir ce connecteur")} className="font-semibold text-link hover:underline">{c.label}</a>
+              <button type="button" onClick={() => openEditor({ kind: "connector", type: c.type, name: c.name })} title={tx("Ouvrir ce connecteur")} className="font-semibold text-link hover:underline">{c.label}</button>
               <Dim>{c.name}</Dim>
               <span className="ml-auto">{CONNECTOR_STATE[c.state]}</span>
             </li>
