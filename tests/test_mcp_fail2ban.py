@@ -1,4 +1,5 @@
 """MCP get_fail2ban: the machines' own fail2ban, then each source with whether its figures count."""
+import importlib.util
 import json
 import sys
 import tempfile
@@ -57,6 +58,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
+@unittest.skipUnless(importlib.util.find_spec("fastapi"), "FastAPI absent: tests to run in the image")
 class RestFail2ban(unittest.TestCase):
     def test_route_gives_the_mcp_answer(self):
         from fastapi.routing import APIRoute
