@@ -17,9 +17,10 @@ import { Badge, Cards, ChipButton, Empty, SearchBox, Table, Td, Th, type Tone } 
 import { searchHit, useSort } from "../lib/filter";
 import { input, quiet, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
-import { addLine, askedText, ownerFix, githubNote, setToolPref, toolRows, toolText, unreadMachines, updatesCount, useToolPrefs, useToolRefresh, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
+import { addLine, askedText, ownerFix, versionKey, githubNote, setToolPref, toolRows, toolText, unreadMachines, updatesCount, useToolPrefs, useToolRefresh, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
 import { hubPage } from "../lib/hubAgents";
 import { sinceText } from "../lib/last24h";
+import { useStoredFlag } from "../lib/storedFlag";
 
 export const STATE: Record<ToolState, [Tone, string, number]> = {   // tone, label, order (the ones to look at first)
   err: ["bad", tx("en erreur"), 0], maj: ["warn", tx("MAJ disponible"), 1], absent: ["off", tx("absent"), 2],
@@ -77,10 +78,17 @@ function Name({ r }: Readonly<{ r: ToolRow }>) {
   );
 }
 
+const RUN_ORDER: Record<Exclude<RunState, null>, number> = { failed: 0, stopped: 1, active: 2, disabled: 3, absent: 4 };   // the ones to look at first
+const kindText = (r: ToolRow) => (r.hub ? tx("agent de {0}", r.hub_label ?? r.hub) : r.kind);
 const sortKey = (r: ToolRow, k: string): string | number => {
   switch (k) {
     case "machine": return r.machine.toLowerCase();
+    case "kind": return kindText(r).toLowerCase();
+    case "version": return versionKey(r.version);
+    case "latest": return versionKey(r.latest);
     case "state": return STATE[r.shown][2];
+    case "run": return r.unit_state ? RUN_ORDER[r.unit_state] : 9;   // a tool with no service last
+    case "read": return r.readAt ? Date.parse(r.readAt) : 0;
     default: return r.label.toLowerCase();
   }
 };
@@ -92,8 +100,8 @@ function ToolTable({ rows, hosts, pick, picked }: Readonly<{ rows: ToolRow[]; ho
   const read = (r: ToolRow) => (r.readAt ? sinceText(Date.parse(r.readAt), now) : "");
   return (
     <>
-      <Table head={<><Th k="label" sort={sort}>{tx("Logiciel")}</Th><Th k="machine" sort={sort}>{tx("Machine")}</Th><Th>{tx("Type")}</Th><Th>{tx("Installé")}</Th>
-        <Th>{tx("Dernière")}</Th><Th k="state" sort={sort}>{tx("État")}</Th><Th>{tx("Marche")}</Th><Th>{tx("Relu")}</Th></>}>
+      <Table head={<><Th k="label" sort={sort}>{tx("Logiciel")}</Th><Th k="machine" sort={sort}>{tx("Machine")}</Th><Th k="kind" sort={sort}>{tx("Type")}</Th><Th k="version" sort={sort}>{tx("Installé")}</Th>
+        <Th k="latest" sort={sort}>{tx("Dernière")}</Th><Th k="state" sort={sort}>{tx("État")}</Th><Th k="run" sort={sort}>{tx("Marche")}</Th><Th k="read" sort={sort}>{tx("Relu")}</Th></>}>
         {sort.sorted.map((r) => (
           <tr key={r.id} onClick={() => pick(r.id)} aria-current={r.id === picked || undefined} className={`cursor-pointer hover:!bg-link/10 ${r.id === picked ? "bg-link/15" : "even:bg-bg/50"} ${r.hidden ? "opacity-60" : ""}`}>
             <Td className="max-w-[18rem]"><Name r={r} /></Td>
@@ -186,19 +194,22 @@ function AddTool({ onClose }: Readonly<{ onClose: () => void }>) {
 /** The chips of the list: state, machine, type, and the hidden rows on demand */
 function useToolFilters(all: ToolRow[]) {
   const [filter, setFilter] = useState<Filter>(ALL), [machine, setMachine] = useState(ALL), [kind, setKind] = useState(ALL), [showHidden, setShowHidden] = useState(false);
-  const [q, setQ] = useState("");
-  const visible = useMemo(() => all.filter((r) => (showHidden || !r.hidden) && searchHit(toolText(r), q)), [all, showHidden, q]);
+  const [q, setQ] = useState(""), [noDisabled, setNoDisabled] = useStoredFlag("myservices.tools.noDisabled", false);
+  const visible = useMemo(() => all.filter((r) => (showHidden || !r.hidden) && !(noDisabled && r.unit_state === "disabled") && searchHit(toolText(r), q)),
+    [all, showHidden, noDisabled, q]);
   const test = FILTERS.find(([k]) => k === filter)?.[2] ?? (() => true);
   const anyMachine = machine === ALL;
   const rows = visible.filter((r) => test(r) && (anyMachine || r.machine === machine) && kindOk(r, kind));
   const machines = [...new Set(all.map((r) => r.machine))].sort((a, b) => a.localeCompare(b));
-  return { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, q, setQ, visible, rows, machines, hiddenCount: all.filter((r) => r.hidden).length };
+  const disabledCount = all.filter((r) => (showHidden || !r.hidden) && r.unit_state === "disabled").length;
+  return { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, noDisabled, setNoDisabled, disabledCount, q, setQ, visible, rows, machines,
+    hiddenCount: all.filter((r) => r.hidden).length };
 }
 
 export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
   const prefs = useToolPrefs(), admin = snap.me.role === "admin";
   const all = useMemo(() => toolRows(snap.health, prefs), [snap.health, prefs]);
-  const { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, q, setQ, visible, rows, machines, hiddenCount } = useToolFilters(all);
+  const { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, noDisabled, setNoDisabled, disabledCount, q, setQ, visible, rows, machines, hiddenCount } = useToolFilters(all);
   const [picked, setPicked] = useState(""), [adding, setAdding] = useState(false), [note, setNote] = useState<Note>(null);
   const refresh = useToolRefresh();
   const pending = refresh.state?.readings.filter((x) => x.pending) ?? [];
@@ -230,6 +241,7 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
           {[ALL, ...machines].map((m) => <ChipButton key={m} on={machine === m} label={m === ALL ? tx("Toutes les machines") : m} onClick={() => setMachine(m)} />)}
           <span className="mx-1 h-6 w-px bg-line" aria-hidden />
           {KINDS.map(([k, label]) => <ChipButton key={k} on={kind === k} count={k === ALL ? undefined : visible.filter((r) => kindOk(r, k)).length} label={label} onClick={() => setKind(k)} />)}
+          {(disabledCount > 0 || noDisabled) && <ChipButton on={noDisabled} count={disabledCount} label={tx("Sans les désactivés")} onClick={() => setNoDisabled(!noDisabled)} />}
           {hiddenCount > 0 && <ChipButton on={showHidden} mark={<EyeOff size={14} aria-hidden />} label={tx("{0} masqués", hiddenCount)} onClick={() => setShowHidden(!showHidden)} />}
         </div>
         {rows.length === 0 ? <Empty>{empty}</Empty> : <ToolTable rows={rows} hosts={snap.data.hosts} pick={pick} picked={picked} />}
