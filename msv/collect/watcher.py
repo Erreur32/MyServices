@@ -144,8 +144,10 @@ def snapshot(r: dict, ports: dict | None = None, rechecks: dict | None = None) -
         "pulse": (live is not None and (st == "bad") != live["ping"]) or (again is not None and st == "bad"),   # a second probe still bad: confirmed
         "enabled": bool(r.get("enabled")),
         "no_acl": r["type"] == "proxy" and r.get("enabled") and not r.get("acl") and not r.get("acl_adv")
-                  and not r.get("public_ok") and not r.get("public_ignored"),  # site public voulu, ou domaine ignoré (réglage Services)
-        "ssl_weak": r["type"] == "proxy" and r.get("enabled") and bool(r.get("ssl")) and not r.get("ssl_forced"),
+                  and not r.get("public_ok") and not r.get("public_ignored")  # site public voulu, ou domaine ignoré (réglage Services)
+                  and not r.get("dns_lan") and "open" not in (r.get("accepted") or []),  # DNS privé seulement, ou point validé
+        "ssl_weak": r["type"] == "proxy" and r.get("enabled") and bool(r.get("ssl")) and not r.get("ssl_forced")
+                    and "ssl" not in (r.get("accepted") or []),
         "ui_hors": r["type"] == "local" and r.get("web") == "ui" and not r.get("direct_ok"),
         "unhealthy": "(unhealthy)" in state,
         "dns": sorted(f"{c}:{d}" for c, d in (r.get("dns") or {}).get("issues", [])),
