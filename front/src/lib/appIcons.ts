@@ -4,7 +4,7 @@ const FILES: Record<string, string> = {
   "nginx proxy manager": "nginx-proxy-manager", "adguard home": "adguard-home", beszel: "beszel", "uptime kuma": "uptime-kuma",
   dozzle: "dozzle", docker: "docker", nginx: "nginx", apache: "apache", anubis: "anubis", caddy: "caddy", traefik: "traefik", syncthing: "syncthing", grafana: "grafana", plex: "plex",
   "home assistant": "home-assistant", "proxmox ve": "proxmox", proxmox: "proxmox", unifi: "unifi",
-  "proxmox backup server": "proxmox", "proxmox backup": "proxmox", dockhand: "dockhand", logviewr: "logviewr", mynetwork: "mynetwork",
+  "proxmox backup server": "proxmox", "proxmox backup": "proxmox", dockhand: "dockhand", logviewr: "logviewr", banviewr: "banviewr", mynetwork: "mynetwork",
   frigate: "frigate", opnsense: "opnsense", "pi-hole": "pihole", pihole: "pihole", portainer: "portainer", truenas: "truenas", "synology dsm": "synology", synology: "synology",
   "unifi network": "unifi", sonarr: "sonarr", radarr: "radarr", "sonarr / radarr / prowlarr…": "sonarr", tailscale: "tailscale", "tailscale / headscale": "tailscale",
   jellyfin: "jellyfin", netatmo: "netatmo", tapo: "tapo", netdata: "netdata", prometheus: "prometheus",
