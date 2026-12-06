@@ -5,30 +5,32 @@ import { copyText } from "../lib/clipboard";
 import { fieldFrame, fieldText, primary, type Note } from "../lib/forms";
 import { Overlay } from "./Overlay";
 import { tx } from "../lib/i18n";
+import { toast } from "../lib/toast";
 
 /** Retour d'une action : message vert ou rouge sous le formulaire. */
 
 /** Message d'un enregistrement : un succès disparaît au bout de 15 s ; une erreur s'ouvre en fenêtre par-dessus la page (on la voit où que l'on soit),
  *  puis reste affichée en rouge sous le formulaire une fois fermée. */
-export function NoteLine({ note, inline = false }: Readonly<{ note: Note; inline?: boolean }>) {   // inline : une petite ligne dans un titre, sans rien pousser en dessous
-  const [gone, setGone] = useState<Note>(null), [closed, setClosed] = useState<Note>(null);
+const TOASTED = new WeakSet<object>();
+
+/** What an action answered. Done: the green pill at the top of the screen (lib/toast), the same on every page, nothing here.
+ *  Failed: the « Warning » window, then the red line where it is (inline: a small line in a title, pushing nothing below). */
+export function NoteLine({ note, inline = false }: Readonly<{ note: Note; inline?: boolean }>) {
+  const [closed, setClosed] = useState<Note>(null);
   useEffect(() => {
-    if (!note?.ok) return;
-    const t = setTimeout(() => setGone(note), 15_000);
-    return () => clearTimeout(t);
+    if (note?.ok && !TOASTED.has(note)) { TOASTED.add(note); toast(note.text); }   // once per note, even if its frame folds and opens again
   }, [note]);
-  if (!note || (note.ok && !note.text) || gone === note) return null;
-  const tone = note.ok ? "text-ok" : "text-bad";
-  if (inline) return <output className={`text-xs font-normal ${tone}`}>{note.ok ? "✓" : "⚠"} {note.text}</output>;
+  if (!note || note.ok) return null;
+  if (inline) return <output className="text-xs font-normal text-bad">⚠ {note.text}</output>;
   return (
     <>
-      {!note.ok && closed !== note && (
+      {closed !== note && (
         <Overlay title={<>⚠ {tx("Attention")}</>} onClose={() => setClosed(note)}>
           <p className="mt-3 text-sm text-bad">{note.text}</p>
           <div className="mt-4 flex justify-end"><button type="button" className={primary} onClick={() => setClosed(note)}>{tx("OK")}</button></div>
         </Overlay>
       )}
-      <output className={`mt-2 block text-sm ${tone}`}>{note.ok ? "✓" : "⚠"} {note.text}</output>
+      <output className="mt-2 block text-sm text-bad">⚠ {note.text}</output>
     </>
   );
 }
