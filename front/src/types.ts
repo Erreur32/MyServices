@@ -97,6 +97,8 @@ export interface Host {
   acl_adv?: boolean;
   public_ok?: boolean;
   public_ignored?: boolean;   // every domain matches the « ignored » list: not asked « public? »
+  dns_lan?: "private" | "none";   // Cloudflare: every name points to a private address, or has no record: not reachable from the Internet
+  accepted?: string[];        // « to check » points said normal by an admin, while the host stays the same
   ssl?: boolean;
   ssl_forced?: boolean;
   nginx_online?: boolean;
