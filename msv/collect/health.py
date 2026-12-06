@@ -1520,6 +1520,26 @@ def api_systems(meta: dict, cached_only: bool = False) -> dict:
     return found
 
 
+def hub_agent_versions(meta: dict) -> dict[str, dict[str, str]]:
+    """{IP: {"beszel": version of its Beszel agent}} from the last good reading of each Beszel connector (connectors.json, never a new call):
+    the version of an agent whose file belongs to its own account, which the reading of programs installed by hand does not run."""
+    import connectors
+    import connectors.base as cbase
+    from connectors.beszel import match
+    try:
+        conns = [c for c in connectors.instances(CFG, kind="health") if c.type == "beszel"]
+    except connectors.ConnectorError:
+        return {}
+    state, out = cbase.load_state(CONNECTORS_STATE), {}
+    for c in conns:
+        last = (state.get(f"{c.type}/{c.name}") or {}).get("last")
+        systems = last.get("systems") if isinstance(last, dict) else None
+        for ip, s in match(systems if isinstance(systems, list) else [], meta.get("machines", {})).items():
+            if s.get("agent"):
+                out.setdefault(ip, {}).setdefault("beszel", str(s["agent"]))
+    return out
+
+
 def beszel_systems(meta: dict) -> tuple[dict, list]:
     """{IP: système Beszel} des machines de services-meta, et l'état des connecteurs Beszel lus."""
     import connectors
@@ -2352,7 +2372,8 @@ def main() -> None:
         # for the repositories never read, so a new program or a fresh install shows its latest release within minutes, not at the next full pass;
         # both ask again the ones read before a « read again now »
         tools_latest = installed.enrich(hosts, STATE_DIR, fetch=installed.fetch_mode(dry, only), connectors=installed.connector_kinds(CFG),
-                                       hubs=installed.hub_versions(Path(CFG["web_dir"]) / "data.json"), since=installed.asked_since(STATE_DIR))
+                                       hubs=installed.hub_versions(Path(CFG["web_dir"]) / "data.json"), since=installed.asked_since(STATE_DIR),
+                                       reported=hub_agent_versions(meta))
     except (OSError, ValueError) as e:
         print(f"⚠ logiciels installés à la main : {e}", file=sys.stderr)
     overall = worst(*(h["level"] for h in hosts))
