@@ -146,3 +146,11 @@ def containers_v1(machine: str | None = None, problems_only: bool = False, state
 def tools_v1(machine: str | None = None, state: Literal["maj", "ok", "unknown", "err", "absent", "owner"] | None = None,
              q: str | None = None, include_hidden: bool = False):
     return installed_tools(machine, state, q, include_hidden)
+
+
+@router.get(API + "/fail2ban", tags=["modèle"], summary="Fail2ban : celui de chaque machine (agent ou SSH), puis chaque source LogviewR ou BanviewR "
+            "(jails, bannissements, menaces, statistiques sur 7 et 30 jours, pare-feu et ensembles ipset lus par BanviewR) ; « counted » dit "
+            "quels chiffres comptent quand les deux lisent le même fail2ban")
+def fail2ban_v1(q: str | None = None, limit: Annotated[int, Query(ge=1, le=50)] = 20):
+    from msv.api.mcp_server import t_fail2ban   # the MCP tool get_fail2ban: one answer for both
+    return t_fail2ban(core, {"query": q, "limit": limit}, {})
