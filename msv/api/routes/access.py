@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import time
 import zlib
+from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -230,6 +231,15 @@ def backup_request(ip: str) -> dict | None:
         return None
 
 
+def tools_refresh_due(a: dict, report: dict) -> bool:
+    """A « read again now » of the programs installed by hand covers this agent's machine and it was not told yet (installed.agent_refresh_due)."""
+    from msv.collect import installed
+    try:
+        return installed.agent_refresh_due(Path(core.CFG["state_dir"]), a["id"], a["ip"], str(report.get("version") or ""))
+    except (OSError, KeyError):
+        return False
+
+
 def _agent_report(a: dict, raw: bytes, ip: str, url: str | None = None):
     from msv.machines import agents
     try:
@@ -251,6 +261,8 @@ def _agent_report(a: dict, raw: bytes, ip: str, url: str | None = None):
         out["backups"] = scan
     if upd := agents_store().update_for(a["id"], str(report.get("version") or "")):   # mise à jour automatique ou demandée : l'agent s'en charge
         out["update"] = upd
+    elif a.get("kind") == "linux" and tools_refresh_due(a, report):   # not with an update: the agent then stops there, the request waits
+        out["tools_refresh"] = True   # « read again now » asked: the agent runs its own command for the programs installed by hand again
     return out
 
 
