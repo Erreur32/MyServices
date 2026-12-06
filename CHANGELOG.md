@@ -18,6 +18,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 ### Changed
 - **A set of backups is edited in a window, from any page.** « Set up this set » (By machine) and the sliders of Sets open it over the page: the address does not change, so « Back » leads to the page before and closes it. Its former address `#settings/backups/<set id>` opens Sets with the window over it. First of the editing windows.
 - **A machine is edited in a window too, its SSH access on its Access tab.** « Settings » of a machine's page, the sliders and « Cut SSH » of SSH connections, « Install the agent » and the agent installer open it over the page. « + SSH connection » opens a window that picks the machine, then its Access tab. The former pages `#machines/<ip>/settings`, `/access`, `/agent` and `#settings/machines/ssh/<ip>` (or `/new`) open their page with the window over it. Closing asks first when a name or a free field is typed and not saved.
+- **A connector is edited in a window.** Its card, « Open this connector » of a machine and a page's connector button (when it points to one connector) open it over the page: state, where a warning comes from, what it reads, its settings and its test. « Save » or « Delete » closes it and the list behind reloads; its former page `#settings/connectors/<type>/<name>` opens the list with the window over it.
 
 ## v0.48.0 (2026-12-06)
 
