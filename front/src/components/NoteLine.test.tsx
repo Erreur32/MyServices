@@ -8,10 +8,9 @@ describe("NoteLine", () => {
     expect(html).toContain("<dialog");
     expect(html.match(/boom/g)).toHaveLength(2);   // in the window and in the line under the form
   });
-  it("shows a success as a quiet line, without a window", () => {
-    const html = renderToStaticMarkup(<NoteLine note={{ ok: true, text: "done" }} />);
-    expect(html).not.toContain("<dialog");
-    expect(html).toContain("done");
+  it("leaves a success to the pill at the top of the screen: nothing where the form is", () => {
+    expect(renderToStaticMarkup(<NoteLine note={{ ok: true, text: "done" }} />)).toBe("");
+    expect(renderToStaticMarkup(<NoteLine note={{ ok: true, text: "done" }} inline />)).toBe("");
   });
   it("keeps the small inline form without a window, and shows nothing without a note", () => {
     expect(renderToStaticMarkup(<NoteLine note={{ ok: false, text: "x" }} inline />)).not.toContain("<dialog");
