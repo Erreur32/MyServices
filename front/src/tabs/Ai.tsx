@@ -52,7 +52,7 @@ export function Ai({ snap, route }: Readonly<{ snap: Snapshot; route: string }>)
 }
 
 function Overview({ snap, cards, models, gpus, admin, hours }: Readonly<{ snap: Snapshot; cards: AiCard[]; models: ModelRow[]; gpus: GpuCard[]; admin: boolean; hours: Period }>) {
-  const alerts = aiAlerts(cards, gpus), fig = aiFigures(snap, cards);
+  const alerts = aiAlerts(cards, gpus), fig = aiFigures(snap, cards), agentCards = cards.filter((c) => c.role === "agent").length;
   const engines = cards.filter((c) => c.role === "engine");
   const hist = useAiHistory(hours, snap.data.generated), now = Math.floor(Date.now() / 1000);
   const ratio = (p: TilePoint) => `${p[1]}/${p[2]}`, missing = (p: TilePoint) => p[2] - p[1], level = (p: TilePoint) => `${p[1]} %`;
@@ -71,11 +71,11 @@ function Overview({ snap, cards, models, gpus, admin, hours }: Readonly<{ snap: 
         </div>
       )}
       <div className="flex flex-wrap gap-2.5 pb-1">
-        <HistoryTile n={fig.engines ? `${fig.enginesUp}/${fig.engines}` : engines.length} label={tx("Moteurs en ligne")} tone={shareTone(fig.enginesUp, fig.engines)}
-          fact={[...new Set(engines.map((e) => e.title))].join(", ") || tx("aucun")} kind="strip" points={hist?.engines ?? null} {...common} figure={missing} fmt={(p) => plural(missing(p), "moteur hors ligne", "moteurs hors ligne")} goodHigh />
-        <HistoryTile n={fig.models ? `${fig.modelsLoaded}/${fig.models}` : models.length} label={tx("Modèles chargés")} fact={tx("en mémoire, sur {0} modèles", models.length)} dips={false} kind="curve" points={hist?.models ?? null} {...common} figure={(p) => p[1]} fmt={ratio} goodHigh />
-        <HistoryTile n={fig.platforms ? `${fig.platformsUp}/${fig.platforms}` : cards.filter((c) => c.role === "agent").length} label={tx("Agents")} tone={fig.platforms && fig.platformsUp < fig.platforms ? "warn" : undefined}
-          fact={fig.platforms ? tx("plateformes connectées") : tx("aucune plateforme lue")} kind="strip" points={hist?.agents ?? null} {...common} figure={missing} fmt={(p) => plural(missing(p), "plateforme déconnectée", "plateformes déconnectées")} goodHigh />
+        {(fig.engines > 0 || engines.length > 0) && <HistoryTile n={fig.engines ? `${fig.enginesUp}/${fig.engines}` : engines.length} label={tx("Moteurs en ligne")} tone={shareTone(fig.enginesUp, fig.engines)}
+          fact={[...new Set(engines.map((e) => e.title))].join(", ") || tx("aucun")} kind="strip" points={hist?.engines ?? null} {...common} figure={missing} fmt={(p) => plural(missing(p), "moteur hors ligne", "moteurs hors ligne")} goodHigh />}
+        {(fig.models > 0 || models.length > 0) && <HistoryTile n={fig.models ? `${fig.modelsLoaded}/${fig.models}` : models.length} label={tx("Modèles chargés")} fact={tx("en mémoire, sur {0} modèles", models.length)} dips={false} kind="curve" points={hist?.models ?? null} {...common} figure={(p) => p[1]} fmt={ratio} goodHigh />}
+        {(fig.platforms > 0 || agentCards > 0) && <HistoryTile n={fig.platforms ? `${fig.platformsUp}/${fig.platforms}` : agentCards} label={tx("Agents")} tone={fig.platforms && fig.platformsUp < fig.platforms ? "warn" : undefined}
+          fact={fig.platforms ? tx("plateformes connectées") : undefined} kind="strip" points={hist?.agents ?? null} {...common} figure={missing} fmt={(p) => plural(missing(p), "plateforme déconnectée", "plateformes déconnectées")} goodHigh />}
         {fig.ram != null && <HistoryTile n={`${fig.ram} %`} label={tx("Mémoire de la machine IA")} tone={hot(fig.ram, GPU_FULL)} scale={100} kind="curve" points={hist?.ram ?? null} {...common} figure={(p) => p[1]} fmt={level} goodHigh={false} />}
       </div>
       <WatchPanel id="ai-watch" lines={alerts} admin={admin} />
