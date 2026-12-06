@@ -224,7 +224,7 @@ def time_ago(days):
 
 class Follow(Base):
     def test_ecrit_les_machines_et_les_jeux(self):
-        self.assertEqual(ba.follow([self.item()]), {"added": 1, "updated": 0})
+        self.assertEqual(ba.follow([self.item()]), {"added": 1, "updated": 0, "ids": ["serveur-backup"]})
         meta = json.loads(self.meta.read_text(encoding="utf-8"))
         self.assertEqual(meta["hosts"][0]["ssh"], "srv")
         s = meta["sets"][0]
@@ -238,12 +238,21 @@ class Follow(Base):
                                          "sets": [], "syncthing": [{"x": 1}], "cron_ignore": ["foo"]}), encoding="utf-8")
         ba.follow([self.item()])
         out = ba.follow([self.item(label="Nouveau nom", max_age_days=5)])
-        self.assertEqual(out, {"added": 0, "updated": 1})
+        self.assertEqual(out, {"added": 0, "updated": 1, "ids": ["serveur-backup"]})
         meta = json.loads(self.meta.read_text(encoding="utf-8"))
         self.assertEqual(len(meta["sets"]), 1)
         self.assertEqual((meta["sets"][0]["label"], meta["sets"][0]["max_age_days"]), ("Nouveau nom", 5.0))
         self.assertEqual([h["id"] for h in meta["hosts"]], ["veeam", "serveur"])
         self.assertEqual((meta["syncthing"], meta["cron_ignore"]), ([{"x": 1}], ["foo"]))
+
+    def test_suivi_comme_archive(self):
+        ba.follow([self.item(archived=True)])
+        s = json.loads(self.meta.read_text(encoding="utf-8"))["sets"][0]
+        self.assertTrue(s["archived"])
+        ba.follow([self.item(label="Autre")])   # repris sans « archived » : reste archivé
+        self.assertTrue(json.loads(self.meta.read_text(encoding="utf-8"))["sets"][0]["archived"])
+        ba.follow([self.item(path="/root/backups", label="Racine")])
+        self.assertNotIn("archived", json.loads(self.meta.read_text(encoding="utf-8"))["sets"][1])
 
     def test_deux_dossiers_de_la_meme_machine_ont_deux_jeux(self):
         ba.follow([self.item(), self.item(path="/root/backups", label="Racine")])
