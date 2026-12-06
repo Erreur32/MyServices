@@ -4566,4 +4566,5 @@ export const EN: Record<string, string> = {
   "ignoré : il quitte la liste au prochain relevé (une minute environ)": "ignored: it leaves the list at the next reading (about a minute)",
   "de nouveau proposé au prochain relevé": "proposed again at the next reading",
   "bannis en ce moment": "banned right now",
+  "clic : fermer": "click: close",
 };
