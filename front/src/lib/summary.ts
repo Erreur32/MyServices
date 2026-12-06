@@ -161,29 +161,37 @@ function serviceOf(t: { ip?: string; key?: string }, services: Host[][]): string
   return onIp.length === 1 ? targetOf(onIp[0][0]) : undefined;
 }
 
+/** The services down, by address and port: one group for all the domains that lead to it */
+function downGroups(hosts: Host[]): Host[][] {
+  const groups = new Map<string, Host[]>();
+  for (const r of hosts.filter((x) => status(x)[0] === "bad")) groups.set(targetOf(r), [...(groups.get(targetOf(r)) ?? []), r]);
+  return [...groups.values()];
+}
+
+/** A connector in trouble put under its cause: the machine down it reads, or the service down it reads; false: it keeps its own line */
+function placeConnector(c: Connector, data: Data, k: Causes): boolean {
+  const t = connectorTarget(c, data.hosts);
+  if (!t.ip) return false;
+  if (k.downIps.has(t.ip)) {
+    fallout(k.byMachine, t.ip).connectors.push(connectorLabel(c));
+    return true;
+  }
+  const svc = serviceOf(t, k.services);
+  if (svc) k.byService.set(svc, [...(k.byService.get(svc) ?? []), connectorLabel(c)]);
+  return !!svc;
+}
+
 function causes(data: Data): Causes {
   const downIps = new Set(data.machine_list.filter((m) => !m.ping && !m.off && !m.disabled).map((m) => m.ip));
-  const groups = new Map<string, Host[]>();
-  for (const r of data.hosts) {
-    if (status(r)[0] !== "bad") continue;
-    const key = targetOf(r);
-    groups.set(key, [...(groups.get(key) ?? []), r]);
-  }
-  const byMachine = new Map<string, Fallout>(), byService = new Map<string, string[]>(), absorbed = new Set<Connector>(), services: Host[][] = [];
-  for (const rows of groups.values()) {
+  const k: Causes = { downIps, services: [], byMachine: new Map(), byService: new Map(), absorbed: new Set() };
+  for (const rows of downGroups(data.hosts)) {
     const ip = rows[0].ip;
-    if (ip && downIps.has(ip)) fallout(byMachine, ip).services.push(serviceName(rows));
-    else services.push(rows);
+    if (ip && downIps.has(ip)) fallout(k.byMachine, ip).services.push(serviceName(rows));
+    else k.services.push(rows);
   }
-  for (const c of data.connectors || []) {
-    if (c.ok && !c.stale) continue;   // a warning (read, but partly) is its own trouble
-    const t = connectorTarget(c, data.hosts), svc = t.ip && !downIps.has(t.ip) ? serviceOf(t, services) : undefined;
-    if (t.ip && downIps.has(t.ip)) fallout(byMachine, t.ip).connectors.push(connectorLabel(c));
-    else if (svc) byService.set(svc, [...(byService.get(svc) ?? []), connectorLabel(c)]);
-    else continue;
-    absorbed.add(c);
-  }
-  return { downIps, services, byMachine, byService, absorbed };
+  for (const c of data.connectors || [])   // a warning (read, but partly) is its own trouble
+    if ((!c.ok || c.stale) && placeConnector(c, data, k)) k.absorbed.add(c);
+  return k;
 }
 
 /** « le service **A** et le connecteur **b** » */
