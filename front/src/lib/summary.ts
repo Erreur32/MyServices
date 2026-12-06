@@ -4,7 +4,7 @@ import { serviceKey } from "./servicesHidden";
 import type { Backups, Data, Event, Events, Health, HealthHost, Host, Level } from "../types";
 import type { Selected } from "./filter";
 import { splitHostName } from "./format";
-import { CHECK, CLEANUP, certIssue, checks, dnsDown, dnsSync, hostName, status } from "./status";
+import { CHECK, CLEANUP, certIssue, checks, dnsDown, dnsSync, errText, hostName, status } from "./status";
 import { plural, tx } from "./i18n";
 import { healthCauses, hungOnly } from "./machineWatch";
 import { machineTag } from "./richText";
@@ -113,15 +113,56 @@ function healthLine(h: HealthHost, l: "down" | "crit" | "warn", data: Data): Att
   return { ...base, text: cause.text ? `${tag} ${cause.text}` : general, action: tx("Voir la santé"), href: ip ? page : undefined, help: healthHelp(h, cause.kind) };
 }
 
+/** The service a host leads to: its address and port (the NPM entries, Apache or nginx domains and the port itself are one service) */
+const targetOf = (r: Host): string => (r.ip && r.port ? `${r.ip}:${r.port}` : `#${r.id}`);
+
+/** The name of a service down: the one set by hand or found (Home Assistant), else its first domain */
+function serviceName(rows: Host[]): string {
+  const own = rows.find((r) => r.type === "local") ?? rows[0];
+  return own.display_name || own.app?.label || own.service?.name || hostName(own);
+}
+
+/** The services down, one line each however many domains lead to it (NPM, Apache, nginx): the domains stay in Events and on Services.
+ *  A service of a machine that no longer answers the ping has no line: the machine's says it, with how many went down with it (`behind`). */
+function downServices(hosts: Host[], downIps: Set<string>): { lines: Attention[]; behind: Map<string, number> } {
+  const groups = new Map<string, Host[]>();
+  for (const r of hosts) {
+    if (status(r)[0] !== "bad") continue;
+    const key = targetOf(r);
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  const lines: Attention[] = [], behind = new Map<string, number>();
+  for (const rows of groups.values()) {
+    const r = rows[0];
+    if (r.ip && downIps.has(r.ip)) {
+      behind.set(r.ip, (behind.get(r.ip) ?? 0) + 1);
+      continue;
+    }
+    lines.push(serviceDownLine(rows));
+  }
+  return { lines, behind };
+}
+
+function serviceDownLine(rows: Host[]): Attention {
+  const r = rows[0], where = r.machine ? tx(", sur {0}", machineTag(r.machine)) : "";
+  const base = { category: "services" as const, level: "crit" as const, tab: "services" as const, action: tx("Voir le service"), sel: { status: ["bad"] },
+    href: serviceHref(r), fix: { label: tx("Régler le service"), href: `services/edit/${encodeURIComponent(serviceKey(r))}` }, via: rowVia(r) };
+  if (rows.length === 1) return { ...base, text: tx("**{0}** ne répond plus{1} : {2}", hostName(r), where, status(r)[2]) };   // the target and the cause in words: a wrong port reads at once
+  const domains = new Set(rows.flatMap((x) => x.domains)).size;
+  const why = r.backend?.up === false ? tx("{0}:{1}, {2}", r.ip, r.port, errText(r.backend.err)) : status(r)[2];
+  return { ...base, text: tx("**{0}** ne répond plus{1} : {2} ({3})", serviceName(rows), where, why, plural(domains, "domaine")) };
+}
+
 /** Liste « à regarder » : rouge d'abord, puis orange, dans l'ordre des onglets. */
 export function attention({ data, health, backups }: Inputs): Attention[] {
   const out: Attention[] = [];
+  const downIps = new Set(data.machine_list.filter((m) => !m.ping && !m.off && !m.disabled).map((m) => m.ip));
+  const { lines: serviceLines, behind } = downServices(data.hosts, downIps);
   for (const m of data.machine_list)
-    if (!m.ping && !m.off && !m.disabled) out.push({ category: "machines", level: "crit", text: tx("{0} ne répond plus au ping ({1})", machineTag(m.name), m.ip), tab: "machines", action: tx("Voir la machine"), sel: { state: ["down"] }, href: `machines/${m.ip}`, fix: machineFix(m.ip) });
+    if (!m.ping && !m.off && !m.disabled) out.push({ category: "machines", level: "crit", text: tx("{0} ne répond plus au ping ({1})", machineTag(m.name), m.ip) + (behind.get(m.ip) ? tx(", et {0} avec elle", plural(behind.get(m.ip)!, "service coupé", "services coupés")) : ""), tab: "machines", action: tx("Voir la machine"), sel: { state: ["down"] }, href: `machines/${m.ip}`, fix: machineFix(m.ip) });
   out.push(...npmWarnings(data.hosts));
+  out.push(...serviceLines);
   for (const r of data.hosts) {
-    const [cls, , why] = status(r);   // the explanation, not the short label: where it points and why it fails (a wrong port reads at once)
-    if (cls === "bad") out.push({ category: "services", level: "crit", text: tx("**{0}** ne répond plus{1} : {2}", hostName(r), r.machine ? tx(", sur {0}", machineTag(r.machine)) : "", why), tab: "services", action: tx("Voir le service"), sel: { status: ["bad"] }, href: serviceHref(r), fix: { label: tx("Régler le service"), href: `services/edit/${encodeURIComponent(serviceKey(r))}` }, via: rowVia(r) });
     const cert = r.enabled && !r.paused ? certIssue(r) : "";
     if (cert) out.push({ category: "services", level: "warn", text: tx("**{0}** : {1}", hostName(r), cert), tab: "services", action: tx("Voir le site"), sel: { status: ["warn"] }, href: serviceHref(r), via: rowVia(r) });
   }
