@@ -2,6 +2,7 @@
 // (montré une seule fois), commande à coller, puis confirmation au premier relevé. Partagé par Machines › Agents et par la fenêtre de
 // l'assistant, pour que les deux disent et fassent exactement la même chose.
 import { ChevronDown, ChevronRight, Download, Monitor, Plus, X } from "lucide-react";
+import { openEditor } from "../lib/editors";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { Copyable, Field, NoteLine } from "./form";
@@ -142,7 +143,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
           ))}
           {kind === "linux" && (onSsh
             ? <button type="button" className="text-xs text-link underline" onClick={onSsh}>{tx("ou régler l'accès SSH de cette machine")}</button>
-            : <a href={`#settings/machines/${target.ip}`} className="text-xs text-link underline">{tx("ou régler l'accès SSH de cette machine")}</a>)}
+            : <button type="button" className="text-xs text-link underline" onClick={() => openEditor({ kind: "machine", ip: target.ip, tab: "access" })}>{tx("ou régler l'accès SSH de cette machine")}</button>)}
         </fieldset>
       )}
       {addressField}
