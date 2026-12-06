@@ -4632,4 +4632,5 @@ export const EN: Record<string, string> = {
   "Règle qui vise un ensemble absent": "Rule aiming at a missing set",
   "Sur la machine : {0}": "On the machine: {0}",
   "Regarder le pare-feu de cette machine dans BanviewR.": "Look at this machine's firewall in BanviewR.",
+  "Fail2ban : bannissements sur 24 h, menaces actives et problèmes du pare-feu (BanviewR), chaque fail2ban compté une fois": "Fail2ban: bans over 24 h, active threats and firewall problems (BanviewR), each fail2ban counted once",
 };
