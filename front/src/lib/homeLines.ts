@@ -1,6 +1,7 @@
 // The words of the home page's title and sentence: they follow how serious the alerts are, and vary from one hour to the next. The sentence never
 // repeats the figures shown under it: with alerts it says where they are, when all is calm it gives a fact of the network, or a quote now and then.
 import type { Snapshot } from "../api";
+import { counted } from "./fail2ban";
 import { hm } from "./format";
 import { tx } from "./i18n";
 import { plural, type Attention, type Category } from "./summary";
@@ -104,7 +105,7 @@ function facts(snap: Snapshot, now: number): string[] {
   const up = snap.data.machine_list.map((m) => ({ name: m.name, s: m.agent?.uptime_s ?? m.info?.uptime_s ?? 0 })).reduce((a, b) => (b.s > a.s ? b : a), { name: "", s: 0 });
   const days = Math.floor(up.s / 86400);
   if (days > 0) out.push(tx("**{0}** tourne sans redémarrer depuis **{1} jours**.", up.name, days));
-  const bans = (snap.data.security ?? []).reduce((n, c) => n + (c.bans_24h ?? 0), 0);
+  const bans = counted(snap.data.security).reduce((n, c) => n + (c.bans_24h ?? 0), 0);   // a fail2ban read by LogviewR and BanviewR counts once
   if (bans) out.push(tx("Fail2ban a banni **{0} adresses** en 24 h.", bans));
   const disks = (snap.health?.hosts ?? []).flatMap((h) => (h.disks ?? []).map((d) => ({ name: h.name.split(" · ")[0], pct: d.used_pct, mount: d.mount })));
   const full = disks.reduce<(typeof disks)[number] | null>((a, b) => (a == null || b.pct > a.pct ? b : a), null);
