@@ -64,6 +64,17 @@ class McpConfig(unittest.TestCase):
         self.assertEqual(r["actions"]["unfollow"]["summary"], "DELETE /backups/settings/{set_id}")
         self.assertEqual(r["actions"]["ignore"]["summary"], "PUT /backups/ignore")
 
+    def test_services_config(self):
+        info = {t["name"]: t for t in mcp_server.tools_info({})}
+        self.assertFalse(info["services_config"]["enabled"])   # changes the configuration: off until an admin switches it on
+        self.assertEqual(info["services_config"]["level"], "admin")
+        r = call(Ctx(), "services_config", {"action": "help"})["result"]["structuredContent"]
+        self.assertEqual(r["actions"]["accept"]["summary"], "PUT /services/accepted")
+        self.assertEqual(r["actions"]["security_ignore_set"]["summary"], "PUT /security/ignore")
+        ctx = Ctx(out={"ok": True})
+        call(ctx, "services_config", {"action": "watch_hidden_set", "params": {"key": "a"}})
+        self.assertEqual(ctx.calls, [("POST", "/services/watch-hidden", {"key": "a"})])
+
     def test_action_runs_its_route(self):
         ctx = Ctx(out={"ok": True, "enabled": True})
         r = call(ctx, "connectors_config", {"action": "switch", "params": {"type": "npm", "name": "a", "enabled": True}})
