@@ -193,7 +193,7 @@ def current() -> dict:
             "storages": [{"ip": ip, "name": st["name"], "mount": st["mount"]} for ip, st in sorted(_storages(meta).items(), key=lambda x: x[1]["name"].lower())],
             "veeam": _veeam_state(), "ha": _ha_state(meta), "pbs": _pbs_state(meta), "synology": _synology_state(meta),
             "vzdump": {"followed": sum(1 for s in meta.get("sets", []) if (s.get("locations") or [{}])[0].get("vzdump"))},
-            "remote": _remote_state()}
+            "remote": _remote_state(), "ignored": ignored_of(meta)}
 
 
 def _location_out(i: int, loc: dict, s: dict, hosts: dict) -> dict:
@@ -309,6 +309,44 @@ def _machine_host(meta: dict, hosts: dict, ip: str, m: dict) -> str:
     elif hosts[hid].get("ssh") != m["ssh"]:
         hosts[hid]["ssh"] = m["ssh"]
     return hid
+
+
+IGNORE_MAX = 200
+
+
+def set_ignored(kind: str, value: str, on: bool, host_id: str = "") -> dict:
+    """A backup folder of one machine (kind « folder ») or a cron line (kind « cron ») found but not to follow: left out of « not followed »
+    (on), or listed again. Returns the ignored lists."""
+    value = " ".join(str(value).split()) if kind == "cron" else str(value).strip().rstrip("/")
+    meta = _read()
+    if kind == "folder":
+        if host_id not in {h["id"] for h in meta.get("hosts", [])}:
+            raise BackupError("machine inconnue de l'inventaire des sauvegardes")
+        if not value.startswith("/") or len(value) > 300 or ".." in value.split("/"):
+            raise BackupError("dossier invalide")
+        lists = meta.setdefault("discover_ignore", {})
+        cur = [p for p in lists.get(host_id, []) if p != value] + ([value] if on else [])
+        if cur:
+            lists[host_id] = cur
+        else:
+            lists.pop(host_id, None)
+    elif kind == "cron":
+        if not value or len(value) > 500:
+            raise BackupError("ligne cron invalide")
+        meta["cron_ignore_lines"] = [x for x in meta.get("cron_ignore_lines", []) if x != value] + ([value] if on else [])
+    else:
+        raise BackupError("rien à ignorer de ce type")
+    if sum(len(v) for v in meta.get("discover_ignore", {}).values()) + len(meta.get("cron_ignore_lines", [])) > IGNORE_MAX:
+        raise BackupError(f"{IGNORE_MAX} éléments ignorés au plus")
+    _write(meta)
+    return ignored_of(meta)
+
+
+def ignored_of(meta: dict) -> dict:
+    """What the page ignores: folders by machine (with its name) and cron lines, for « Show again »."""
+    names = {h["id"]: h.get("label", h["id"]) for h in meta.get("hosts", [])}
+    return {"folders": [{"host_id": hid, "machine": names.get(hid, hid), "path": p} for hid, paths in (meta.get("discover_ignore") or {}).items() for p in paths],
+            "crons": list(meta.get("cron_ignore_lines", []))}
 
 
 def follow(items: list[dict]) -> dict:
