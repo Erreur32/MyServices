@@ -8,10 +8,10 @@ from pathlib import Path
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from msv.api import server as core
-from msv.api.common import API, _netscan_file, admin_only, admin_write, agents_store, deny, ip_of, machine_call, read_produced, store
+from msv.api.common import API, SECURITY_HEADERS, _netscan_file, admin_only, admin_write, agents_store, deny, ip_of, machine_call, read_produced, store
 
 router = APIRouter()
 
@@ -314,6 +314,30 @@ def tools_pref_set(body: ToolPref, request: Request):
     what = {"ignored": "version ignorée", "muted": "notifications coupées", "hidden": "ligne masquée"}.get(body.kind, body.kind)
     store().audit(f"logiciels : {what}" if body.on else f"logiciels : {what} (annulé)", request.state.user["username"], ip_of(request), (body.label or body.key)[:200])
     return prefs
+
+
+class ToolRefresh(BaseModel):
+    machine: str | None = Field(default=None, max_length=200)   # name, IP or id; none: every machine
+
+
+@router.get(API + "/tools/refresh", tags=["machines"], summary="Logiciels installés à la main : quand chaque machine a été relue, relecture en attente")
+def tools_refresh_get():
+    from msv.api.common import tools_refresh_state
+    return tools_refresh_state()
+
+
+@router.post(API + "/tools/refresh", tags=["machines"], summary="Logiciels installés à la main : relire maintenant une machine ou toutes (admin ; "
+             "SSH aussitôt, agent à son prochain relevé ; 5 min entre deux)")
+def tools_refresh_post(body: ToolRefresh, request: Request):
+    from msv.api.common import RefreshRefused, refresh_installed
+    if denied := admin_only(request):
+        return denied
+    try:
+        out = refresh_installed(body.machine, f"relecture des logiciels installés ({request.state.user['username']})")
+    except RefreshRefused as e:
+        return JSONResponse({"error": str(e), "wait": e.wait}, status_code=429 if e.wait else 404, headers=SECURITY_HEADERS)
+    store().audit("logiciels : relecture demandée", request.state.user["username"], ip_of(request), body.machine or "toutes les machines")
+    return out
 
 
 def _services_hidden_file() -> Path:
