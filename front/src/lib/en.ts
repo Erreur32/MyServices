@@ -4568,4 +4568,5 @@ export const EN: Record<string, string> = {
   "Cette page lit ce que vos outils savent : {0}. Elle ne change rien et ne donne pas de note : des faits, du plus grave au moins grave.": "This page reads what your tools know: {0}. It changes nothing and gives no score: facts, from the most serious to the least.",
   "Cette page ne change rien et ne donne pas de note : des faits, du plus grave au moins grave.": "This page changes nothing and gives no score: facts, from the most serious to the least.",
   "Aucun Fail2ban n'est lu : reliez LogviewR ou BanviewR (Réglages, Connecteurs), ou laissez l'agent ou SSH le lire sur chaque machine, pour voir les bannissements et les menaces.": "No Fail2ban is read: link LogviewR or BanviewR (Settings, Connectors), or let the agent or SSH read it on each machine, to see bans and threats.",
+  "Rien de relié ne produit ce genre d'événement pour l'instant : la règle attendra sa source.": "Nothing linked produces this kind of event yet: the rule will wait for its source.",
 };
