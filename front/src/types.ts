@@ -939,7 +939,24 @@ export interface SecurityConnector extends InfraConnector {
   bans?: { ip: string; jail: string; time: number; failures?: number }[]; threat_count?: number; log_sources?: number;
   big_logs?: { plugin: string; path: string; size: number; modified: string | null }[];   // biggest log files LogviewR reads (size only)
   stats?: Fail2banStats | null;   // 7 days of bans, worked out by the connector (connectors/logviewr.py ban_stats)
+  f2b_shadow?: string;   // LogviewR when BanviewR (named here) reads the same fail2ban: its figures stay on its card, out of the totals and alerts
+  f2b_off?: string;      // LogviewR answered nothing for fail2ban (cut there): why; its logs are still read
+  firewall?: FirewallHost[]; firewall_error?: string;   // BanviewR: the firewall of each instance (every 15 min), or why it could not be read
   threats?: { domains?: string[]; key: string; kind: "ip_escalation" | "asn_campaign" | "autre"; ips: string[]; ip_count: number; jails: string[]; bans: number | null; first: number | null; last: number | null; severity: number | null; asn: string | null }[];
+}
+/** The firewall of one BanviewR instance: what it can read, how each jail bans, the problems it finds, its ipset and nft sets */
+export interface FirewallHost {
+  host: string; error?: string;
+  readable?: { iptables: boolean; ipset: boolean; nftables: boolean };
+  jails?: { jail: string; banned: number; kinds: string[] }[];
+  issues?: { severity: "critical" | "warning"; kind: string; jail: string | null; target: string | null; ip: string | null; fix: string | null }[];
+  sets?: { name: string; source: "ipset" | "nft"; table: string | null; family: "ipv4" | "ipv6" | null; entries: number; hooked: boolean; allows: boolean; owner: "banviewr" | "fail2ban" | "docker" | "other"; owner_label: string | null }[];
+}
+/** BanviewR's own statistics over a longer window (/all/stats): totals, countries, network owners, places, jails with their failures */
+export interface Fail2banWide {
+  days: number; bans: number; ips: number; first_ban: number | null;
+  countries: { country: string; bans: number; ips: number }[]; orgs: { org: string; bans: number; ips: number }[];
+  places: { city: string | null; country: string | null; bans: number; ips: number }[]; jails: { jail: string; bans: number; failures: number }[];
 }
 export interface Fail2banStats {
   hours: number[]; days: number[];   // bans per hour over the last 24 h, per day over the last 7 (the last value is the most recent)
@@ -947,6 +964,7 @@ export interface Fail2banStats {
   top_ips: { ip: string; bans: number; jails: string[]; failures: number; last: number; domains?: { domain: string; hits: number }[]; country?: string | null; asn?: string | null; org?: string | null }[];
   by_domain?: { domain: string; hits: number; ips: number }[];   // the domains the banned addresses went after (from the web logs LogviewR reads)
   unique_1d: number; unique_7d: number; repeat: number; failures_1d: number;
+  wide?: Fail2banWide | null;   // BanviewR only: its own figures over 30 days
 }
 /** Dockhand, Dozzle : environnements Docker (hôtes, agents) */
 export interface ContainersConnector extends InfraConnector {
