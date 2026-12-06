@@ -26,6 +26,7 @@ import type { TilePoint } from "../lib/tileHistory";
 import { cronsOf, figures, newestOf, rank, sourceOf, unclaimedCrons, type CronLine } from "../lib/backupsState";
 import { HeadTags } from "../components/HeadTags";
 import { PageHead } from "../components/PageHead";
+import { PageHelp } from "../components/PageHelp";
 import { MachineIcon } from "../components/MachineIcon";
 import { useStoredFlag } from "../lib/storedFlag";
 
@@ -275,7 +276,7 @@ function FolderActions({ h, path, act }: Readonly<{ h: BackupHost; path: string;
   const run = async (fn: () => Promise<boolean>) => { setBusy(true); await fn(); setBusy(false); };
   return (
     <span className="flex flex-wrap items-center justify-end gap-1.5">
-      <label className="flex items-center gap-1 text-xs text-muted" title={tx("Âge au-delà duquel une alerte part")}>
+      <label className="flex items-center gap-1 text-xs text-muted" title={tx("Âge au-delà duquel le jeu est en retard")}>
         <input className={`${input} !w-16 py-0.5 text-xs`} type="number" min={0.1} max={365} step="any" value={age} onChange={(e) => setAge(e.target.value)} aria-label={tx("Âge max (j)")} />{tx("j")}
       </label>
       <button type="button" className={`${primary} py-0.5 text-xs`} disabled={!ok || busy} onClick={() => void run(() => act.follow(h, path, Number(age)))}><Eye size={13} aria-hidden />{tx("Suivre")}</button>
@@ -383,6 +384,28 @@ function defaultView(alerts: boolean): View {
   return alerts ? "all" : "machines";
 }
 
+/** What the page is for and how to read it: By machine or Sets, the one open */
+function BackupsHelp({ machines }: Readonly<{ machines: boolean }>) {
+  const tiles = <p><b>{tx("Les chiffres du haut")}</b> {tx("« À jour », « En retard », « Absente ou en erreur » : l'état de chaque jeu, comparé à l'âge maximal fixé quand vous l'avez suivi. Un jeu en retard ou en erreur est compté par la pastille du menu, listé sur l'accueil et sous le filtre « Alertes » de Jeux ; il n'envoie pas de notification.")}</p>;
+  if (machines) return (
+    <PageHelp title={tx("Par machine : à quoi ça sert ?")}>
+      <p>{tx("Une ligne par machine qui garde des sauvegardes : ses jeux, l'état du plus en retard, et où ses sauvegardes sont copiées.")}</p>
+      <p><b>{tx("Copies ailleurs")}</b> {tx("Une sauvegarde restée sur sa machine disparaît avec elle (disque mort, rançongiciel). La règle : une copie sur une autre machine ou un NAS. « aucune copie ailleurs » mène à Jeux › « Chercher les copies ».")}</p>
+      <p>{tx("« Voir ses jeux » ouvre la liste des jeux de cette machine.")}</p>
+      {tiles}
+    </PageHelp>
+  );
+  return (
+    <PageHelp title={tx("Jeux : à quoi ça sert ?")}>
+      <p>{tx("Un jeu, c'est une sauvegarde suivie : un dossier, une tâche Proxmox, une sauvegarde Home Assistant, un travail Veeam… avec l'âge au-delà duquel elle est en retard.")}</p>
+      <p>{tx("Un clic sur un jeu ouvre sa fiche : son dossier, son âge maximal, ses copies ailleurs, et « Retirer ».")}</p>
+      <p><b>{tx("Chercher les copies")}</b> {tx("Pour tous les jeux à la fois, MyServices cherche leur dernière archive sur vos autres machines et partages réseau (NAS), et vous propose de relier chaque copie en un clic. Une copie reliée est comparée à la source à chaque relevé.")}</p>
+      {tiles}
+      <p>{tx("Pour suivre une nouvelle sauvegarde : « Ajouter des sauvegardes ».")}</p>
+    </PageHelp>
+  );
+}
+
 export function Backups({ snap, initial, route }: Readonly<{ snap: Snapshot; initial?: Selected; route: string }>) {
   const b = snap.backups;
   const { alerts, ...hostSel } = initial ?? {};   // « alerts »: the sets on Alerts; the rest filters the machines
@@ -396,7 +419,7 @@ export function Backups({ snap, initial, route }: Readonly<{ snap: Snapshot; ini
   return (
     <div className="flex flex-col gap-4 py-4">
       <PageHead icon={HardDrive} title={tx("Sauvegardes")} tags={<HeadTags counts={[tx("{0} jeux", sm.sets), { text: tx("{0} machines", sm.hosts), title: sources.join(", ") || undefined }]} at={b.generated} />}
-        actions={<>{snap.me.role === "admin" && <a href="#settings/backups/add" className={`${primary} py-1 no-underline`}><Plus size={14} aria-hidden />{tx("Ajouter des sauvegardes")}</a>}<PeriodSwitch value={hours} onChange={setHours} /></>} />
+        actions={<><BackupsHelp machines={view === "machines"} />{snap.me.role === "admin" && <a href="#settings/backups/add" className={`${primary} py-1 no-underline`}><Plus size={14} aria-hidden />{tx("Ajouter des sauvegardes")}</a>}<PeriodSwitch value={hours} onChange={setHours} /></>} />
       <div className="flex gap-2.5 overflow-x-auto pb-1">
         <HistoryTile n={fig.ok} label={tx("À jour")} tone="ok" fact={fig.offsiteExpected ? tx("copie ailleurs : {0} sur {1}", fig.offsiteOk, fig.offsiteExpected) : undefined} kind="curve" points={hist?.ok ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={ratio} goodHigh />
         <HistoryTile n={fig.warn} label={tx("En retard")} tone={fig.warn ? "warn" : undefined} kind="strip" points={hist?.late ?? null} hours={hours} now={now} figure={missing} fmt={(p) => tx("{0} en retard", missing(p))} goodHigh={false} />
