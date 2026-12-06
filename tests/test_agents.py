@@ -231,7 +231,7 @@ class Agents(unittest.TestCase):
             self.assertNotIn("tools_refresh", self.send(token, body("14")).json())   # too old to understand it
             self.assertTrue(self.send(token, body(agents.LINUX_VERSION)).json().get("tools_refresh"))
             self.assertNotIn("tools_refresh", self.send(token, body(agents.LINUX_VERSION)).json())   # told once
-            self.assertEqual(self.c.get(BASE + "/tools/refresh").json()["readings"][0]["pending"], True)
+            self.assertTrue(self.c.get(BASE + "/tools/refresh").json()["readings"][0]["pending"])
             reader = TestClient(api.app, client=("192.168.1.50", 50000))
             common.STORE.create_user("lecteur", PW, "viewer")
             reader.post(BASE + "/login", json={"username": "lecteur", "password": PW})
