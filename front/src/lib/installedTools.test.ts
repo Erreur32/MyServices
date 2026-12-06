@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GithubStatus, Health, ServiceStatus, ToolItem } from "../types";
 import { searchHit } from "./filter";
-import { addLine, githubNote, newer, serviceUpdate, shownState, toolRows, toolText, unreadMachines, updatesCount, withPref } from "./installedTools";
+import { addLine, askedText, githubNote, newer, readAt, serviceUpdate, shownState, toolRows, toolText, unreadMachines, updatesCount, withPref, type ToolReading } from "./installedTools";
 
 const item = (o: Partial<ToolItem>): ToolItem => ({
   key: "croc", label: "croc", path: "/usr/local/bin/croc", src: "c", kind: "outil", repo: "schollz/croc", update: "", note: "",
@@ -77,4 +77,24 @@ describe("githubNote", () => {
   it("token read, quota left", () => expect(githubNote(g({}))).toEqual({ text: "GitHub : jeton lu, 4987 sur 5000 requêtes restantes cette heure." }));
   it("warns on a refused token first", () => expect(githubNote(g({ refused: 2, quota: true }))?.tone).toBe("warn"));
   it("anonymous quota reached: suggests a token", () => expect(githubNote(g({ token: false, quota: true, remaining: 0, limit: 60 }))?.text).toContain("MYSERVICES_GITHUB_TOKEN"));
+});
+
+describe("read again now", () => {
+  const reading = (o: Partial<ToolReading>): ToolReading => ({ id: "j", machine: "Jarvis", ip: "10.0.0.1", via: "ssh", read_at: 1, asked_at: 2, pending: true,
+    old_agent: false, expected_at: Date.UTC(2026, 11, 6, 14, 40) / 1000, ...o });
+  it("when the programs were read, else when the machine was", () => {
+    expect(readAt(1796567946, "2026-12-06T10:00:00Z")).toBe("2026-12-06T14:39:06.000Z");
+    expect(readAt(null, "2026-12-06T10:00:00Z")).toBe("2026-12-06T10:00:00Z");
+    expect(readAt(undefined, undefined)).toBe("");
+  });
+  it("names each machine awaited and how", () => {
+    const text = askedText([reading({}), reading({ machine: "Tower", via: "agent" }), reading({ machine: "Monitor", via: "agent", old_agent: true })]);
+    expect(text).toMatch(/^Relecture demandée : Jarvis vers .+ \(SSH\), Tower vers .+ \(agent\), Monitor vers .+ \(agent ancien/);
+  });
+  it("nothing awaited: a plain line", () => expect(askedText([])).toBe("Relecture demandée."));
+  it("the row's « read » time comes from the programs' reading", () => {
+    const rows = toolRows(health({ id: "j", name: "Jarvis · 10.0.0.1", reachable: true, read_at: "2026-12-06T15:00:00Z",
+      tools: { available: true, read_at: 1796567946, items: [item({})] } }), NONE);
+    expect(rows[0].readAt).toBe("2026-12-06T14:39:06.000Z");
+  });
 });
