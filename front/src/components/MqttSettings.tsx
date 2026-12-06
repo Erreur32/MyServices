@@ -20,7 +20,7 @@ export interface MqttState {
 }
 
 const GROUP_LABEL: Record<string, string> = {
-  collector: tx("MyServices"), machines: tx("Machines"), services: tx("Services"), tools: tx("Installés à la main"), backups: tx("Sauvegardes"), agents: tx("Agents"),
+  collector: tx("MyServices"), machines: tx("Machines"), services: tx("Services"), tools: tx("Installés à la main"), backups: tx("Sauvegardes"), agents: tx("Agents"), security: tx("Sécurité"),
 };
 const GROUP_TIP: Record<string, string> = {
   collector: tx("Dernier passage, collecte programmée, santé du réseau, total des mises à jour, version de MyServices"),
@@ -29,6 +29,7 @@ const GROUP_TIP: Record<string, string> = {
   tools: tx("Une entité « mise à jour » par logiciel installé à la main, sur l'appareil de sa machine"),
   backups: tx("Sauvegardes en retard"),
   agents: tx("Agents MyServices à mettre à jour, et une entité « mise à jour » par agent"),
+  security: tx("Fail2ban : bannissements sur 24 h, menaces actives et problèmes du pare-feu (BanviewR), chaque fail2ban compté une fois"),
 };
 
 const runKey = (r: MqttRun, k: string): string | number => (k === "trigger" ? r.trigger : r.at);
