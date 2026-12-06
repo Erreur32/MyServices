@@ -257,5 +257,47 @@ class McpRead(unittest.TestCase):
         self.assertIn("get_backups", [t["name"] for t in mcp_server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, Ctx(level="read"), None, {})["result"]["tools"]])
 
 
+    def test_backups_list_the_local_folders_no_set_follows(self):
+        hosts = [{"id": "web1", "label": "Web1", "local": [
+                     {"path": "/home/backup/old", "size": 5000, "newest": 1700000000, "newest_name": "a.tar", "readable": True, "covered": [], "age": 3.5},
+                     {"path": "/home/backup/big", "size": 90000, "newest": 1700000500, "newest_name": "b.tar", "readable": True, "covered": [], "age": 1.0},
+                     {"path": "/home/backup/empty", "size": 0, "newest": None, "newest_name": "", "readable": True, "covered": [], "age": None},
+                     {"path": "/home/backup/nc", "size": 70000, "newest": 1700000600, "newest_name": "c.tar", "readable": True, "covered": ["nextcloud"], "age": 0.5}]},
+                 {"id": "tower", "label": "Tower", "local": [{"path": "/backups", "size": 100, "newest": 1, "newest_name": "", "readable": False, "covered": [], "age": 9.0}]}]
+        with tempfile.TemporaryDirectory() as web:
+            write(web, "backups.json", {"generated": "g", "summary": {"local_unlisted": 3}, "issues": [], "sets": [], "hosts": hosts})
+            core = fake_core(web)
+            unlisted = mcp_server.t_backups(core, {}, Ctx())["local_dirs"]
+            every = mcp_server.t_backups(core, {"include_covered": True}, Ctx())["local_dirs"]
+            tower = mcp_server.t_backups(core, {"query": "tower"}, Ctx())["local_dirs"]
+        self.assertEqual([(x["machine"], x["path"]) for x in unlisted], [("Web1", "/home/backup/big"), ("Web1", "/home/backup/old"), ("Tower", "/backups")])
+        self.assertEqual((unlisted[0]["size"], unlisted[0]["age_days"], unlisted[0]["newest_name"], unlisted[2]["readable"]), (90000, 1.0, "b.tar", False))
+        self.assertEqual([x["path"] for x in every], ["/home/backup/big", "/home/backup/old", "/backups", "/home/backup/empty", "/home/backup/nc"])
+        self.assertEqual(every[-1]["covered_by"], ["nextcloud"])   # the ones a set follows come last
+        self.assertEqual([x["path"] for x in tower], ["/backups"])
+
+
+class McpToolsRefresh(unittest.TestCase):
+    """refresh_installed_tools: level runs, the shared refresh_installed() with its refusals as tool errors."""
+
+    def test_level_runs_and_refusal_as_a_tool_error(self):
+        self.assertEqual(mcp_server.TOOLS["refresh_installed_tools"][0], "runs")
+        names = [t["name"] for t in mcp_server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, Ctx(level="read"), None,
+                                                       {"refresh_installed_tools": True})["result"]["tools"]]
+        self.assertNotIn("refresh_installed_tools", names)
+        try:
+            from msv.api import common
+        except ImportError:
+            self.skipTest("common.py needs FastAPI (run in the image)")
+        with mock.patch.object(common, "refresh_installed", side_effect=common.RefreshRefused("relecture déjà demandée il y a peu : réessayer dans 120 s", 120)):
+            out = call(Ctx(level="runs"), "refresh_installed_tools", {"machine": "web1"}, {"refresh_installed_tools": True})
+        self.assertTrue(out["result"]["isError"])
+        self.assertIn("120 s", out["result"]["content"][0]["text"])
+        with mock.patch.object(common, "refresh_installed", return_value={"ok": True, "machine": "10.0.0.3", "readings": [], "wait": 300, "gap": 300}) as asked:
+            out = call(Ctx(level="runs"), "refresh_installed_tools", {"machine": " web1 "}, {"refresh_installed_tools": True})
+        self.assertFalse(out["result"].get("isError"))
+        self.assertEqual(asked.call_args[0][0], "web1")
+
+
 if __name__ == "__main__":
     unittest.main()
