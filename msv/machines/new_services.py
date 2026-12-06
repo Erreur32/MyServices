@@ -157,23 +157,30 @@ def set_accepted(meta_path: Path, web_dir: str | Path, data: dict, key: str, che
     r = next((h for h in data.get("hosts") or [] if _key(h) == key), None)
     if r is None:
         raise LookupError("hôte introuvable (déjà disparu ?)")
-    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
-    target = _meta_target(meta.get("services") or {}, r)
-    got = dict(((meta.get("services") or {}).get(target) or {}).get("accepted") or {})
-    if on:
-        got[check] = exposure.signature(r)
-    else:
-        got.pop(check, None)
-    _set_meta(meta_path, target, "accepted", got or None)
-    entry = (json.loads(meta_path.read_text(encoding="utf-8")).get("services") or {}).get(target) or {}
-
-    def apply(h: dict) -> None:
-        if target in meta_keys(h):
-            h["accepted"] = exposure.accepted_of(h, entry)
-            if not h["accepted"]:
-                h.pop("accepted")
-    _rewrite_hosts(web_dir, apply)
+    services = _services_of(meta_path)
+    target = _meta_target(services, r)
+    got = dict((services.get(target) or {}).get("accepted") or {})
+    got[check] = exposure.signature(r) if on else None
+    _set_meta(meta_path, target, "accepted", {k: v for k, v in got.items() if v} or None)
+    entry = _services_of(meta_path).get(target) or {}
+    _rewrite_hosts(web_dir, lambda h: _apply_accepted(h, target, entry))
     return target
+
+
+def _services_of(meta_path: Path) -> dict:
+    """The « services » entries of services-meta.json ({} when there is none)."""
+    return (json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}).get("services") or {}
+
+
+def _apply_accepted(h: dict, target: str, entry: dict) -> None:
+    """One published row under `target` takes the accepted points of its entry."""
+    from msv.core import exposure
+    if target not in meta_keys(h):
+        return
+    if acc := exposure.accepted_of(h, entry):
+        h["accepted"] = acc
+    else:
+        h.pop("accepted", None)
 
 
 PUBLIC_IGNORE_MAX = 100
