@@ -259,14 +259,14 @@ function AddHelp({ tab }: Readonly<{ tab: AddTab }>) {
   if (tab === "sources") return (
     <PageHelp title={tx("Ajouter des sauvegardes : à quoi ça sert ?")}>
       <p>{tx("Chaque tuile est une façon de lire des sauvegardes : des dossiers sur vos machines (SSH ou agent), Proxmox, Home Assistant, Veeam, un NAS Synology, un dossier distant… Vos sources sont en haut : celles déjà branchées, puis celles vues sur le réseau mais pas encore suivies. Les autres sont repliées.")}</p>
-      <p>{tx("Un clic ouvre l'assistant de la source : il cherche ce qu'il y a à suivre, vous cochez, vous fixez l'âge au-delà duquel une alerte part. Chaque choix devient un « jeu », visible dans Sauvegardes › Jeux.")}</p>
+      <p>{tx("Un clic ouvre l'assistant de la source : il cherche ce qu'il y a à suivre, vous cochez, vous fixez l'âge au-delà duquel il est en retard. Chaque choix devient un « jeu », visible dans Sauvegardes › Jeux.")}</p>
       <p>{tx("Les copies d'un jeu (autre machine, NAS) se règlent dans Jeux : « Chercher les copies » pour tous, ou la fiche d'un jeu.")}</p>
     </PageHelp>
   );
   return (
     <PageHelp title={tx("Non suivis : à quoi ça sert ?")}>
       <p>{tx("MyServices fouille les machines qu'il lit par SSH : les dossiers qui ressemblent à des sauvegardes (backup, save, dump… et vos emplacements), et les tâches cron qui lancent une sauvegarde (rsync, borg, restic, tar, pg_dump…). Ces onglets montrent ce qu'il a trouvé mais qu'aucun jeu ne surveille.")}</p>
-      <p><b>{tx("Pourquoi ?")}</b> {tx("Une sauvegarde que personne ne suit peut s'arrêter sans que vous le voyiez. Un jeu suivi vous alerte dès que son dernier fichier dépasse l'âge que vous avez fixé.")}</p>
+      <p><b>{tx("Pourquoi ?")}</b> {tx("Une sauvegarde que personne ne suit peut s'arrêter sans que vous le voyiez. Un jeu suivi passe en retard dès que son dernier fichier dépasse l'âge que vous avez fixé : la pastille du menu et l'accueil le signalent.")}</p>
       <p><b>{tx("Dossiers")}</b> {tx("« Suivre » en crée le jeu avec l'âge maximal indiqué. « Ignorer » le retire de la liste pour de bon (archive, copies de Debian dans /var/backups) ; « Ignorés » permet de revenir en arrière. « Où chercher » règle les emplacements fouillés.")}</p>
       <p><b>{tx("Tâches cron")}</b> {tx("Une ligne cron de sauvegarde qu'aucun jeu ne réclame. Lisez-la pour voir où elle écrit, puis suivez ce dossier : dès que le jeu nomme ce dossier ou ses archives, la ligne quitte la liste. Une ligne sans intérêt s'ignore.")}</p>
       <p className="text-muted">{tx("Rien n'est obligatoire : ces listes ne déclenchent aucune alerte.")}</p>
