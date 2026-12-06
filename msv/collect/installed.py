@@ -521,23 +521,22 @@ def refresh_view(hosts: list[dict], agent_rows: list[dict] | None, state_dir: Pa
     now = now or time.time()
     st = _refresh_state(state_dir, now)
     by_ip = {str(a.get("ip")): a for a in agent_rows or [] if a.get("kind") == "linux"}
-    out = []
-    for h in hosts:
-        tools = h.get("tools") or {}
-        if not (h.get("reachable") and tools.get("available")):
-            continue
-        ip = str(h.get("name", "")).rpartition(" · ")[2] or str(h.get("ip") or "")
-        asked = max(st["asked"].get(ALL, 0), st["asked"].get(ip, 0))
-        read_at = tools.get("read_at")
-        via = h.get("source") or "ssh"
-        a = by_ip.get(ip) if via == "agent" else None
-        old = bool(a) and not _able(a.get("version"))
-        pending = bool(asked) and (read_at or 0) < asked - CLOCK_SLACK
-        told = st["told"].get(str((a or {}).get("id")), 0)
-        out.append({"id": h.get("id"), "machine": str(h.get("name", "")).partition(" · ")[0], "ip": ip, "via": via, "read_at": read_at,
-                    "asked_at": asked or None, "pending": pending, "old_agent": old,
-                    "expected_at": _expected(a, old, read_at, asked, told, now) if pending else None})
-    return out
+    return [_reading(h, st, by_ip, now) for h in hosts if h.get("reachable") and (h.get("tools") or {}).get("available")]
+
+
+def _reading(h: dict, st: dict, by_ip: dict, now: float) -> dict:
+    """One machine of refresh_view()."""
+    name = str(h.get("name", ""))
+    ip = name.rpartition(" · ")[2] or str(h.get("ip") or "")
+    asked = max(st["asked"].get(ALL, 0), st["asked"].get(ip, 0))
+    read_at = h["tools"].get("read_at")
+    via = h.get("source") or "ssh"
+    a = by_ip.get(ip) if via == "agent" else None
+    old = bool(a) and not _able(a.get("version"))
+    pending = bool(asked) and (read_at or 0) < asked - CLOCK_SLACK
+    told = st["told"].get(str((a or {}).get("id")), 0)
+    return {"id": h.get("id"), "machine": name.partition(" · ")[0], "ip": ip, "via": via, "read_at": read_at, "asked_at": asked or None,
+            "pending": pending, "old_agent": old, "expected_at": _expected(a, old, read_at, asked, told, now) if pending else None}
 
 
 def _able(version) -> bool:
