@@ -304,6 +304,16 @@ function PortsList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>)
   );
 }
 
+/** The tools this page reads (for its tags and its note): Fail2ban by LogviewR or BanviewR, else on the machines, NPM, SSH, MynetworK */
+function toolsRead(snap: Snapshot) {
+  const sources = snap.data.security ?? [], npm = Object.keys(snap.data.npm_instances ?? {}).length;
+  const tools = [sources.length ? tx("Fail2ban par {0}", [...new Set(sources.map((c) => c.name))].join(", ")) : "", npm ? tx("Nginx Proxy Manager ({0})", npm) : "",
+    (snap.data.network ?? []).length ? "MynetworK" : ""];
+  const f2bMachines = readF2b(machineFail2ban(snap.health)).length, sshRead = snap.data.machine_list.some((m) => !m.disabled && m.info?.sshd);
+  const onMachines = f2bMachines && !sources.length ? tx("Fail2ban lu sur {0}", plural(f2bMachines, "machine")) : "";
+  return { tools, f2bMachines, read: [tools[0], onMachines, tools[1], sshRead ? "SSH" : "", tools[2]].filter(Boolean) };
+}
+
 export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: string }>) {
   const [sub, setSub] = useState<Sub>(() => routeSub(route) ?? "sites");
   useEffect(() => {   // the address follows the sub-tab (the side menu lights the right entry); a menu link sets the sub-tab
@@ -326,11 +336,7 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
   const ignore = (add: string[]) => saveIgnored([...ignored, ...add], tx("point ignoré"));
   const restore = (key: string) => saveIgnored(ignored.filter((k) => k !== key), tx("point remis"));
   const ctl: IgnoreCtl | undefined = admin ? { keys: ignored, add: ignore, remove: restore } : undefined;
-  const sources = snap.data.security ?? [];
-  const tools = [sources.length ? tx("Fail2ban par {0}", [...new Set(sources.map((c) => c.name))].join(", ")) : "", Object.keys(snap.data.npm_instances ?? {}).length ? tx("Nginx Proxy Manager ({0})", Object.keys(snap.data.npm_instances).length) : "",
-    (snap.data.network ?? []).length ? "MynetworK" : ""];
-  const f2bMachines = readF2b(machineFail2ban(snap.health)).length, sshRead = snap.data.machine_list.some((m) => !m.disabled && m.info?.sshd);
-  const read = [tools[0], f2bMachines && !sources.length ? tx("Fail2ban lu sur {0}", plural(f2bMachines, "machine")) : "", tools[1], sshRead ? "SSH" : "", tools[2]].filter(Boolean);   // only the tools read here
+  const sources = snap.data.security ?? [], { tools, read, f2bMachines } = toolsRead(snap);
   const bySsh = plural(snap.data.machine_list.filter((m) => !m.disabled && m.info?.sshd).length, "machine lue par SSH", "machines lues par SSH");
   if (sub === "wazuh") return <WazuhPage snap={snap} admin={admin} />;   // its own entry of the side menu, shown when a Wazuh is read
   if (sub === "traffic") {   // its own entry of the side menu, under Security: the web traffic of the NPM logs
