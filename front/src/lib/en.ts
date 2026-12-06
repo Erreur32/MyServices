@@ -3010,7 +3010,6 @@ export const EN: Record<string, string> = {
   "horaire attendu noté": "expected schedule noted",
   "jeu de nouveau surveillé : relevé en cours": "set watched again: reading in progress",
   "jeu renommé": "set renamed",
-  "Les sources branchées d'abord ; une source grisée demande un connecteur. Un clic ouvre l'assistant de la source sous les tuiles.": "The wired sources first; a greyed source needs a connector. A click opens the wizard of the source under the tiles.",
   "lus par SSH, cron détectés": "read by SSH, cron detected",
   "lus par SSH sur l'hôte": "read by SSH on the host",
   "Où vos sauvegardes sont copiées (autre machine, NAS, box) : comparées à la source à chaque relevé. Pour un jeu précis : menu ⋯ › Copies ailleurs.": "Where your backups are copied (another machine, NAS, box): compared with the source at each reading. For one set: ⋯ menu › Copies elsewhere.",
@@ -4542,4 +4541,8 @@ export const EN: Record<string, string> = {
   "À lancer en root sur {0}, puis « Relire » :": "To run as root on {0}, then « Reread »:",
   "sous le compte propriétaire du fichier, jamais en root": "under the account that owns the file, never as root",
   "Sans les désactivés": "Without the disabled ones",
+  "Vos sources d'abord (branchées, puis vues sur le réseau mais pas encore suivies) ; les autres sont repliées plus bas. Un clic ouvre l'assistant de la source sous les tuiles.": "Your sources first (wired, then seen on the network but not followed yet); the others are folded below. A click opens the source's wizard under the tiles.",
+  "vu sur {0}, pas encore suivi": "seen on {0}, not followed yet",
+  "vu dans Services, pas encore suivi": "seen in Services, not followed yet",
+  "Autres sources ({0})": "Other sources ({0})",
 };
