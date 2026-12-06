@@ -10,6 +10,7 @@ import { MiniBars } from "./MiniBars";
 import { Badge } from "./ui";
 import { StatTile } from "./StatTile";
 import { BarsTile } from "./HistoryTile";
+import { Fail2banWideStats } from "./Fail2banWide";
 
 /** The same domain seen by several sources counts once, with the numbers added */
 function mergeDomains(rows: NonNullable<Stats["by_domain"]>): NonNullable<Stats["by_domain"]> {
@@ -96,12 +97,16 @@ function TopIps({ ips }: Readonly<{ ips: Stats["top_ips"] }>) {
   );
 }
 
-export function Fail2banStats({ sources }: Readonly<{ sources: SecurityConnector[] }>) {
+/** The statistics of the sources that count (lib/fail2ban counted); `all`: every source, for what only one knows (LogviewR the domains aimed at,
+ *  from its web logs, even when BanviewR counts the bans) */
+export function Fail2banStats({ sources, all = sources }: Readonly<{ sources: SecurityConnector[]; all?: SecurityConnector[] }>) {
   const stats = sources.map((c) => c.stats).filter((s): s is Stats => !!s);
   if (!stats.length) {
     return <InfoNote>{tx("Pas de statistiques : elles demandent LogviewR ou BanviewR avec l'historique des bannissements (7 jours).")}</InfoNote>;
   }
-  const s = stats.length > 1 ? mergeStats(stats) : stats[0];
+  const merged = stats.length > 1 ? mergeStats(stats) : stats[0];
+  const s = { ...merged, by_domain: mergeDomains(all.flatMap((c) => c.stats?.by_domain ?? [])) };
+  const wide = stats.find((x) => x.wide)?.wide;
   const bans24 = s.hours.reduce((n, v) => n + v, 0), bans7 = s.days.reduce((n, v) => n + v, 0);
   return (
     <div className="flex flex-col gap-4">
@@ -134,6 +139,7 @@ export function Fail2banStats({ sources }: Readonly<{ sources: SecurityConnector
         </div>
       )}
       {(s.by_domain ?? []).length === 0 && s.top_ips.length > 0 && <InfoNote>{tx("Domaine visé inconnu : seul LogviewR le sait, s'il lit les journaux de Nginx Proxy Manager ou d'Apache (BanviewR ne lit pas ces journaux).")}</InfoNote>}
+      {wide && <Fail2banWideStats w={wide} />}
       {s.top_ips.length > 0 && <FoldPanel id="security.f2b.ips" icon={Radar} startFolded title={tx("Adresses les plus bannies")} count={s.top_ips.length}><TopIps ips={s.top_ips} /></FoldPanel>}
     </div>
   );
