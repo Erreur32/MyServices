@@ -1,7 +1,7 @@
 // Sauvegardes (backups.py) in « state » mode: four figures, then one view at a time: by machine (disks, latest local backup, copies, sets
 // produced), to watch, and the sets (filters: in use, flagged, archived), each unfolding its detail; « Set » opens the page of the set in
 // Backups → Settings. The local folders and cron lines no set claims are listed there too (« To link »).
-import { usePageView } from "../lib/route";
+import { usePageView, useRoute } from "../lib/route";
 import { ChevronDown, ChevronUp, HardDrive, Layers, Monitor, Plus, Terminal, SlidersHorizontal } from "lucide-react";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import { type Snapshot } from "../api";
@@ -19,7 +19,8 @@ import { StatTile } from "../components/StatTile";
 import { HistoryTile, useBackupsHistory } from "../components/HistoryTile";
 import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
 import type { TilePoint } from "../lib/tileHistory";
-import { cronsOf, figures, newestOf, rank, sourceOf, unclaimedCrons } from "../lib/backupsState";
+import { cronsOf, figures, newestOf, rank, sourceOf, unclaimedCrons, type CronLine } from "../lib/backupsState";
+import { PageHelp } from "../components/PageHelp";
 import { HeadTags } from "../components/HeadTags";
 import { PageHead } from "../components/PageHead";
 import { MachineIcon } from "../components/MachineIcon";
@@ -236,28 +237,86 @@ function ByMachine({ b, initial, onSets, known }: Readonly<{ b: BackupsData; ini
   );
 }
 
-/** Backups → Settings → To link: local backup folders (inventoried by a set or not) and cron lines that no followed set claims */
+type LocalRow = { h: BackupHost; x: BackupHost["local"][number] };
+const localKey = (r: LocalRow, k: string): string | number => {
+  switch (k) {
+    case "path": return r.x.path.toLowerCase();
+    case "size": return r.x.size ?? 0;
+    case "age": return r.x.age ?? Number.MAX_SAFE_INTEGER;
+    case "covered": return r.x.covered.length ? 1 : 0;   // the folders no set follows first
+    default: return r.h.label.toLowerCase();
+  }
+};
+const CRON_FIELD: Record<string, (c: CronLine) => string> = { src: (c) => c.src ?? "cron", line: (c) => c.line };
+const cronKey = (c: CronLine, k: string): string => (CRON_FIELD[k]?.(c) ?? c.host).toLowerCase();
+const UNLINKED = "#settings/backups/unlinked";
+
+/** The backup folders found on the machines read over SSH: followed by a set, or not (« not inventoried ») */
+function LocalFolders({ rows, found, unlisted }: Readonly<{ rows: LocalRow[]; found: number; unlisted: number }>) {
+  const sort = useSort(rows, localKey, "covered");
+  return (
+    <TableCard zebra title={tx("Dossiers de sauvegarde locaux")} tone={unlisted > 0 ? "warn" : "info"} sort={sort} empty={tx("Aucun dossier de sauvegarde local vu sur les machines lues par SSH.")}
+      note={<>{found} {tx("trouvés,")} <b className={unlisted ? "text-warn" : "text-txt"}>{unlisted}</b> {tx("non inventoriés")}</>}
+      cols={[{ label: tx("Machine"), className: "w-[14%]", k: "machine" }, { label: tx("Dossier"), className: "w-[28%]", k: "path" }, { label: tx("Taille"), className: "w-24", k: "size" },
+        { label: tx("Dernière modification"), className: "w-36", k: "age" }, { label: tx("Inventorié"), k: "covered" }]}
+      rows={sort.sorted.map(({ h, x }) => [
+        <b key="h" className="font-semibold">{h.label}</b>,
+        <code key="p" className="break-all font-mono text-xs">{x.path}</code>,
+        <span key="s" className="tabular-nums">{x.size ? bytes(x.size) : <Dim>-</Dim>}</span>,
+        x.age == null ? <Dim key="a">-</Dim> : <span key="a" className="whitespace-nowrap">{tx("il y a {0}", ageDays(x.age))}</span>,
+        x.covered.length ? <span key="c" className="flex flex-wrap gap-1">{x.covered.map((c) => <Badge key={c} tone="ok">{c}</Badge>)}</span> : <Badge key="c" tone="warn">{tx("non inventorié")}</Badge>,
+      ])} />
+  );
+}
+
+/** The backup-looking cron lines that no followed set claims */
+function OrphanCrons({ rows }: Readonly<{ rows: CronLine[] }>) {
+  const sort = useSort(rows, cronKey, "machine");
+  return (
+    <TableCard zebra title={tx("Tâches cron de sauvegarde sans jeu suivi")} tone="info" sort={sort} empty={tx("Chaque ligne cron de sauvegarde trouvée est réclamée par un jeu suivi.")}
+      note={tx("Des lignes cron trouvées sur vos machines qu'aucun jeu suivi ne réclame : peut-être une sauvegarde à déclarer dans « Ajouter des sauvegardes ».")}
+      cols={[{ label: tx("Machine"), className: "w-[16%]", k: "machine" }, { label: tx("Source"), className: "w-36", k: "src" }, { label: tx("Ligne"), k: "line" }]}
+      rows={sort.sorted.map((c) => [<b key="h" className="font-semibold">{c.host}</b>, <Dim key="s">{c.src ?? "cron"}</Dim>, <code key="l" className="break-all font-mono text-xs">{c.line}</code>])} />
+  );
+}
+
+/** What « To link » is for and how to use it (info icon) */
+function UnlinkedHelp() {
+  return (
+    <PageHelp title={tx("À relier : à quoi ça sert ?")}>
+      <p>{tx("MyServices fouille les machines qu'il lit par SSH : les dossiers qui ressemblent à des sauvegardes (backup, save, dump… et vos emplacements), et les tâches cron qui lancent une sauvegarde (rsync, borg, restic, tar, pg_dump…). Cette page montre ce qu'il a trouvé mais qu'aucun jeu suivi ne surveille.")}</p>
+      <p><b>{tx("Pourquoi ?")}</b> {tx("Une sauvegarde que personne ne suit peut s'arrêter sans que vous le voyiez. Un jeu suivi vous alerte dès que son dernier fichier dépasse l'âge que vous avez fixé.")}</p>
+      <p><b>{tx("Dossiers à relier")}</b> {tx("« non inventorié » : trouvé, mais pas suivi. Pour le suivre : Ajouter des sauvegardes › Dossiers sur mes machines › Chercher, cochez le dossier, fixez l'âge maximal, puis « Suivre la sélection ». Un dossier vieux ou vide (archive, copies de Debian dans /var/backups) peut rester tel quel.")}</p>
+      <p><b>{tx("Tâches cron")}</b> {tx("Une ligne cron de sauvegarde qu'aucun jeu ne réclame. Lisez-la pour voir où elle écrit, puis suivez ce dossier comme ci-dessus : dès que le jeu nomme ce dossier ou ses archives, la ligne quitte cette liste.")}</p>
+      <p><b>{tx("Et « Copies ailleurs » ?")}</b> {tx("Ici, ce sont les sauvegardes elles-mêmes qui ne sont pas suivies. « Copies ailleurs » vient après : pour un jeu déjà suivi, il cherche sa deuxième copie sur une autre machine ou un NAS, et la compare à la source.")}</p>
+      <p className="text-muted">{tx("Rien n'est obligatoire : cette page ne déclenche aucune alerte.")}</p>
+    </PageHelp>
+  );
+}
+
+/** Backups → Settings → To link: two tabs (#settings/backups/unlinked and …/unlinked/cron), local backup folders and the cron lines no followed set claims */
 export function UnlinkedBackups({ b }: Readonly<{ b?: BackupsData | null }>) {
+  const route = useRoute(), cron = route.split("/")[3] === "cron";
   if (!b) return <Empty>{tx("Sauvegardes pas encore relevées.")}</Empty>;
   const sm = b.summary;
   const local = (b.hosts ?? []).flatMap((h) => h.local.filter((x) => x.size || x.covered.length).map((x) => ({ h, x })));
   const orphans = unclaimedCrons(b.sets ?? [], b.hosts);
+  const unlisted = sm.local_unlisted ?? local.filter(({ x }) => !x.covered.length).length;
+  const tabs = [[false, tx("Dossiers à relier"), unlisted], [true, tx("Tâches cron sans jeu suivi"), orphans.length]] as const;
   return (
-    <div className="flex flex-col gap-4">
-      <TableCard zebra title={tx("Dossiers de sauvegarde locaux")} tone={(sm.local_unlisted ?? 0) > 0 ? "warn" : "info"} empty={tx("Aucun dossier de sauvegarde local vu sur les machines lues par SSH.")}
-        note={<>{sm.local_dirs ?? local.length} {tx("trouvés,")} <b className={sm.local_unlisted ? "text-warn" : "text-txt"}>{sm.local_unlisted ?? 0}</b> {tx("non inventoriés")}</>}
-        cols={[{ label: tx("Machine"), className: "w-[14%]" }, { label: tx("Dossier"), className: "w-[28%]" }, { label: tx("Taille"), className: "w-24" }, { label: tx("Dernière modification"), className: "w-36" }, { label: tx("Inventorié") }]}   // the folder no longer takes the room left: the sets covering it do
-        rows={local.map(({ h, x }) => [
-          <b key="h" className="font-semibold">{h.label}</b>,
-          <code key="p" className="break-all font-mono text-xs">{x.path}</code>,
-          <span key="s" className="tabular-nums">{x.size ? bytes(x.size) : <Dim>-</Dim>}</span>,
-          x.age == null ? <Dim key="a">-</Dim> : <span key="a" className="whitespace-nowrap">{tx("il y a {0}", ageDays(x.age))}</span>,
-          x.covered.length ? <span key="c" className="flex flex-wrap gap-1">{x.covered.map((c) => <Badge key={c} tone="ok">{c}</Badge>)}</span> : <Badge key="c" tone="warn">{tx("non inventorié")}</Badge>,
-        ])} />
-      <TableCard zebra title={tx("Tâches cron de sauvegarde sans jeu suivi")} tone="info" empty={tx("Chaque ligne cron de sauvegarde trouvée est réclamée par un jeu suivi.")}
-        note={tx("Des lignes cron trouvées sur vos machines qu'aucun jeu suivi ne réclame : peut-être une sauvegarde à déclarer dans « Ajouter des sauvegardes ».")}
-        cols={[{ label: tx("Machine"), className: "w-[16%]" }, { label: tx("Source"), className: "w-36" }, { label: tx("Ligne") }]}
-        rows={orphans.map((c) => [<b key="h" className="font-semibold">{c.host}</b>, <Dim key="s">{c.src ?? "cron"}</Dim>, <code key="l" className="break-all font-mono text-xs">{c.line}</code>])} />
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2 border-b border-line">
+        <div role="tablist" className="flex gap-1">
+          {tabs.map(([on, label, n]) => (
+            <button key={label} type="button" role="tab" aria-selected={cron === on} onClick={() => location.replace(on ? `${UNLINKED}/cron` : UNLINKED)}
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded-t-lg px-3.5 py-2 text-sm font-semibold transition-colors ${cron === on ? "bg-card text-txt shadow-[inset_0_-1.5px_0_rgb(var(--link))]" : "text-muted hover:bg-bg2 hover:text-txt"}`}>
+              {label}<Badge tone={n ? "warn" : "off"}>{n}</Badge>
+            </button>
+          ))}
+        </div>
+        <span className="ml-auto pr-1"><UnlinkedHelp /></span>
+      </div>
+      {cron ? <OrphanCrons rows={orphans} /> : <LocalFolders rows={local} found={sm.local_dirs ?? local.length} unlisted={unlisted} />}
     </div>
   );
 }
