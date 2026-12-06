@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.49.0 (2026-12-06)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **MCP: `backups_config` action `ignore`.** A backup folder or cron line found but not to follow is ignored, or proposed again, as with « Ignore » on the page (`{kind: folder|cron, value, host_id, ignored}`).
 - **Backups, « Folders not followed »: « Archive » and « Set up… ».** « Archive » follows the folder as an archive (inventoried, size and date, never late): for an old backup to keep. « Set up… » opens a window (name, age, archive), then the set's own window for the rest. The age reads « late after 2 d »; the « not followed » badge is gone (the tab says it). API: `archived` in the items of `PUT /api/v1/backups/settings`, which now returns the sets' `ids`.
