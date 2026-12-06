@@ -790,7 +790,7 @@ function SystemRows({ s }: Readonly<{ s: HostSystem }>) {
         <DetailRow k="Fail2ban" title={tx("Prisons Fail2ban et adresses bannies en ce moment")}>
           {s.fail2ban.down && <span className="text-warn" title={tx("La règle sudo est en place, mais fail2ban-client ne répond pas : le service est arrêté ou son socket absent.")}>{tx("ne répond pas (service arrêté ?)")}</span>}
           {!s.fail2ban.down && (s.fail2ban.access ? <JailsLine jails={s.fail2ban.jails ?? []} />
-            : <SudoHint rule={s.fail2ban.rule} file="myservices-fail2ban" note={tx("Inutile si LogviewR lit déjà le Fail2ban de cette machine.")} />)}
+            : <SudoHint rule={s.fail2ban.rule} file="myservices-fail2ban" note={tx("Inutile si LogviewR ou BanviewR lit déjà le Fail2ban de cette machine.")} />)}
         </DetailRow>
       )}
     </>
