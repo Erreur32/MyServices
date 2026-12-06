@@ -251,3 +251,4 @@ c06a8893c25a37ffc52afb96b76e57cd  front/public/icons/vultr.svg
 3f3f362ccdf0254cac1a27e1cb5e3d9f  front/public/pwa-192.png
 951b82c71cf586ece081a9cf87d37ed6  front/public/pwa-512.png
 391bcc6c3fbedbefdd79f3da2c96610c  front/public/pwa-maskable-512.png
+760bd5aebd893c7eb4c008f461476d8e  front/public/icons/banviewr.svg
