@@ -565,12 +565,17 @@ def agent_reports() -> dict:
 
 # ───────────── Collecte ─────────────
 
+def cron_pattern(line: str) -> str:
+    """A cron line ignored from the page, as the pattern that finds it again whatever its spacing (the page shows it with single spaces)."""
+    return r"\s+".join(re.escape(w) for w in line.split())
+
+
 def scan_requests(meta: dict, hosts: dict[str, dict]) -> dict[str, dict]:
     """{id: what to read on that machine}."""
     # Machine « mount » (NAS monté sur la collectrice) : disque du point de montage seulement, ni cron ni discover
     reqs: dict[str, dict] = {hid: {"locs": {}, "disks": True, "crons": not h.get("mount"), "root_cron": not h.get("cron_via"), "mount": h.get("mount"),
                                    "discover": [] if h.get("mount") else meta.get("discover", []),
-                                   "cron_ignore": meta.get("cron_ignore", [])}
+                                   "cron_ignore": meta.get("cron_ignore", []) + [cron_pattern(x) for x in meta.get("cron_ignore_lines", [])]}
                              for hid, h in hosts.items() if not h.get("api")}
     for s in meta["sets"]:
         for i, loc in enumerate(s["locations"]):
