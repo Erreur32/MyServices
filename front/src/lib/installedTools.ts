@@ -148,7 +148,7 @@ export function addLine(f: { name: string; path: string; repo: string; arg: stri
 
 /** « Read again now » (installed.refresh_view): how each machine's programs are read, when, and a request still waiting (epoch s) */
 export interface ToolReading {
-  id: string; machine: string; ip: string; via: "ssh" | "agent" | string; read_at: number | null;
+  id: string; machine: string; ip: string; via: "ssh" | "agent"; read_at: number | null;
   asked_at: number | null; pending: boolean; old_agent: boolean; expected_at: number | null;
 }
 export interface ToolRefreshState { readings: ToolReading[]; wait: number; gap: number }
