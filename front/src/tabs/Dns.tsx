@@ -4,7 +4,7 @@
 import { Cloud, ListChecks, Network as NetworkIcon, RefreshCw, Server } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Snapshot } from "../api";
-import type { Dns, Rewrite } from "../types";
+import type { Dns, DnsServer, Rewrite } from "../types";
 import { dnsSync } from "../lib/status";
 import type { Selected } from "../lib/filter";
 import { Badge, ChipButton, Dim, Empty, TableCard, type Tone } from "../components/ui";
@@ -104,7 +104,7 @@ function Figures({ g, fig, st, last, stamp, hours }: Readonly<{ g: Dns; fig: Dns
     <>
     <div className="flex flex-wrap gap-2.5 pb-1">
       <StatTile n={fig.domains ? `${fig.domainsOk}/${fig.domains}` : "-"} label={tx("Résolution")} tone={resTone} sub={tx("domaines NPM qui résolvent comme attendu")} />
-      <HistoryTile n={`${fig.serversUp}/${fig.servers}`} label={tx("Serveurs DNS")} tone={fig.serversUp === fig.servers ? "ok" : "bad"} fact={g.resolver ? tx("résolveur du conteneur, aucun outil branché") : tx("instances AdGuard qui répondent")} kind="strip" points={hist?.local ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0}/{1} répondent", p[1], p[2])} goodHigh />
+      <HistoryTile n={`${fig.serversUp}/${fig.servers}`} label={tx("Serveurs DNS")} tone={fig.serversUp === fig.servers ? "ok" : "bad"} fact={g.resolver ? tx("résolveur du conteneur, aucun outil branché") : tx("serveurs qui répondent")} kind="strip" points={hist?.local ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0}/{1} répondent", p[1], p[2])} goodHigh />
       <StatTile n={st.label} label={tx("Synchro")} tone={g.resolver ? undefined : st.cls} sub={syncSub} />
       <StatTile n={fig.rewrites ?? "-"} label={tx("Réécritures")} tone={rwTone} sub={rwSub} />
       {sources.some((x) => x.points) && <BandwidthTile label={tx("Latence DNS externe")} sources={sources} hours={hours} now={now} format={(v) => `${v} ms`} best="min" storeKey="ms.dnslatency.hidden" />}
@@ -116,7 +116,7 @@ function Figures({ g, fig, st, last, stamp, hours }: Readonly<{ g: Dns; fig: Dns
 
 /** One card per DNS server: an AdGuard instance (its configuration) or the container's resolver */
 function ServerCard({ ip, v, origin }: Readonly<{ ip: string; v: Dns["servers"][string]; origin?: string }>) {
-  const ok = serverUp(v), logo = v.resolver ? null : appIcon(["AdGuard Home"]);
+  const ok = serverUp(v), logo = isAdGuard(v) ? appIcon(["AdGuard Home"]) : null;
   let state = tx("config illisible");
   if (ok) state = tx("répond");
   else if (v.readable || v.resolver) state = tx("requêtes perdues");
@@ -129,7 +129,16 @@ function ServerCard({ ip, v, origin }: Readonly<{ ip: string; v: Dns["servers"][
   );
 }
 
-/** The synchronisation card (AdGuard instances) */
+/** Read by the AdGuard Home connector (an older collection that does not say is AdGuard too) */
+const isAdGuard = (v: DnsServer): boolean => !v.resolver && (v.tool ?? "adguard") === "adguard";
+
+/** The DNS tools of the page, by kind: « AdGuard Home ×2, DNS local (agent) ×1 » */
+function toolsText(g: Dns): string {
+  const all = Object.values(g.servers), ad = all.filter(isAdGuard).length, local = all.length - ad;
+  return [ad ? tx("AdGuard Home ×{0}", ad) : "", local ? tx("DNS local (agent) ×{0}", local) : ""].filter(Boolean).join(", ");
+}
+
+/** The synchronisation card (AdGuard instances): only with adguardhome-sync, or several servers to compare */
 function SyncCard({ g, st, last, content, diffCount }: Readonly<{ g: Dns; st: { cls: RowTone; label: string }; last: number | null; content: string; diffCount: number }>) {
   const sync = Object.values(g.sync || {})[0];
   const name = (ip?: string) => (ip && g.servers[ip]?.name) || ip || "?";
@@ -213,7 +222,7 @@ function CompareTable({ g, rows, cloud, lit }: Readonly<{ g: Dns; rows: CompareR
 function ChecksCard({ g, diff }: Readonly<{ g: Dns; diff: number }>) {
   const invalid = g.invalid?.length ?? 0, total = diff + g.orphans.length + invalid;
   const row = (label: string, n: number): Row => [label, String(n), n ? "warn" : "ok"];
-  return <InfoCard icon={<ListChecks size={18} className="text-muted" aria-hidden />} title={tx("Contrôles des réécritures")} sub={tx("entre les instances AdGuard")} tone={total ? "warn" : "ok"} state={plural(total, "écart")}
+  return <InfoCard icon={<ListChecks size={18} className="text-muted" aria-hidden />} title={tx("Contrôles des réécritures")} sub={tx("entre les serveurs DNS")} tone={total ? "warn" : "ok"} state={plural(total, "écart")}
     rows={[row(tx("Sur une seule instance"), diff), row(tx("Vers NPM sans host actif"), g.orphans.length), row(tx("Nom invalide"), invalid)]} />;
 }
 
@@ -282,7 +291,7 @@ export function Dns({ snap, initial }: Readonly<{ snap: Snapshot; initial?: Sele
   if (diff.length) content = plural(diff.length, "différence");
   else if (waiting) content = tx("{0} en attente de la synchro", waiting);
   const fig = dnsFigures(g, snap.data.hosts, at);
-  const tools = g.resolver ? tx("résolveur du conteneur : {0}", g.resolver.servers.join(", ")) : tx("AdGuard Home ×{0}", Object.keys(g.servers).length);
+  const tools = g.resolver ? tx("résolveur du conteneur : {0}", g.resolver.servers.join(", ")) : toolsText(g);
   const machines = g.machines ?? [], zones = cloudflareZones(snap);
   const rows = dnsCompare(g, snap.data.hosts, snap.data.machine_list, zones, dnsWatch(g, snap.data.hosts, at));
   return (
@@ -291,7 +300,7 @@ export function Dns({ snap, initial }: Readonly<{ snap: Snapshot; initial?: Sele
       <Figures g={g} fig={fig} st={st} last={last} stamp={String(at ?? "")} hours={hours} />
       {view === "all" ? <AllTables g={g} machineList={snap.data.machine_list} lit={lit} st={st} diff={diff} /> : <>
         <Anchor id="servers" lit={lit}><div className="grid items-start gap-3 md:grid-cols-2">
-          {!g.resolver && <SyncCard g={g} st={st} last={last} content={content} diffCount={diff.length} />}
+          {!g.resolver && (Object.keys(g.sync ?? {}).length > 0 || Object.keys(g.servers).length > 1) && <SyncCard g={g} st={st} last={last} content={content} diffCount={diff.length} />}
           {zones.length > 0 && <CloudflareCard rows={rows} zones={zones.length} />}
           {Object.entries(g.servers).map(([ip, v]) => <ServerCard key={ip} ip={ip} v={v} origin={sync?.origin} />)}
         </div></Anchor>
