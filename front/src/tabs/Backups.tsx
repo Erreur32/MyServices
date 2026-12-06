@@ -386,7 +386,7 @@ function defaultView(alerts: boolean): View {
 
 /** What the page is for and how to read it: By machine or Sets, the one open */
 function BackupsHelp({ machines }: Readonly<{ machines: boolean }>) {
-  const tiles = <p><b>{tx("Les chiffres du haut")}</b> {tx("« À jour », « En retard », « Absente ou en erreur » : l'état de chaque jeu, comparé à l'âge maximal fixé quand vous l'avez suivi. Un jeu en retard ou en erreur est compté par la pastille du menu, listé sur l'accueil et sous le filtre « Alertes » de Jeux ; il n'envoie pas de notification.")}</p>;
+  const tiles = <p><b>{tx("Les chiffres du haut")}</b> {tx("« À jour », « En retard », « Absente ou en erreur » : l'état de chaque jeu, comparé à l'âge maximal fixé quand vous l'avez suivi. Un jeu en retard ou en erreur est compté par la pastille du menu, listé sur l'accueil et sous le filtre « Alertes » de Jeux. Pour en être prévenu, cochez « Sauvegarde en retard ou en erreur » dans une règle d'alerte (Notifications › Règles d'alerte).")}</p>;
   if (machines) return (
     <PageHelp title={tx("Par machine : à quoi ça sert ?")}>
       <p>{tx("Une ligne par machine qui garde des sauvegardes : ses jeux, l'état du plus en retard, et où ses sauvegardes sont copiées.")}</p>
