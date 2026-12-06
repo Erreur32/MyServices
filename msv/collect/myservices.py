@@ -45,7 +45,7 @@ from pathlib import Path
 
 import connectors
 from msv.collect import dns_zones, readers
-from msv.core import docker_state
+from msv.core import docker_state, exposure
 from msv.core.docker_state import allowed_names, intended_stop
 import connectors.base as cbase
 from connectors.uptime_kuma import attach_monitors
@@ -1492,6 +1492,8 @@ def main():
         if new_services.public_ignored(r["domains"], public_ignore):  # domaines jamais soumis à « public ? » (réglage Services)
             r["public_ignored"] = True
         new_services.apply_hand(r, m)
+        if acc := exposure.accepted_of(r, m):   # « to check » points said normal, while the host stays the same
+            r["accepted"] = acc
     rows = [r for r in rows if not r.pop("_drop", False)]
 
     try:
@@ -1546,6 +1548,7 @@ def main():
     # Avant « out » : ces lectures ajoutent leur état à CONNECTOR_STATUS, que « connectors » (ci-dessous) recopie ;
     # lues dans le dictionnaire, après « connectors », leur état manquait et la page disait « pas encore lu »
     services_status, network, security, containers, virtualization = connector_rows(("status", "network", "security", "containers", "virtualization")).values()
+    exposure.mark(rows, services_status)   # names Cloudflare points to private addresses only: not reachable from the Internet
     wazuh_os = {ip: w["os"] for st in services_status if st.get("connector") == "wazuh" for ip, w in (st.get("machines") or {}).items() if w.get("os")}
     for m in machines_out:   # system name known only by Wazuh (no SSH, no agent): lets the page pick the right logo
         if m["ip"] in wazuh_os and not (m["info"] or {}).get("os") and not (m["agent"] or {}).get("os"):

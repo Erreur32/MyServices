@@ -23,7 +23,7 @@ from msv.machines.agent_reports import DEFAULT_INTERVAL, FRESH_MULT, fresh_repor
 from msv.machines.winname import windows_name
 
 VERSION = "11"               # Windows agent (agent.ps1)
-LINUX_VERSION = "15"          # Linux agent (agent.py)
+LINUX_VERSION = "16"          # Linux agent (agent.py)
 INSTALL_REV = 1               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
 KINDS = ("windows", "linux")
 PS_AGENT = "agent.ps1"       # script de l'agent Windows

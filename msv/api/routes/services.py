@@ -335,6 +335,29 @@ def services_public(body: ServicePublic, request: Request):
     return {"ok": True}
 
 
+class CheckAccept(BaseModel):
+    key: str = Field(max_length=300)
+    check: str = Field(max_length=20)
+    accepted: bool = True
+
+
+@router.put(API + "/services/accepted", tags=["services"],
+            summary="Dire normal un point « À vérifier » d'un hôte (il revient si l'hôte change), ou l'afficher de nouveau (admin)")
+def services_accepted(body: CheckAccept, request: Request):
+    from msv.machines import new_services
+    from msv.machines import setup
+    if denied := admin_write(request):
+        return denied
+    try:
+        target = new_services.set_accepted(setup.META, core.WEB, read_produced(core.DATA_FILE) or {}, body.key, body.check, body.accepted)
+    except LookupError as e:
+        return deny(404, str(e))
+    except ValueError as e:
+        return deny(400, str(e))
+    store().audit("point validé" if body.accepted else "validation retirée", request.state.user["username"], ip_of(request), f"{target} · {body.check}")
+    return {"ok": True}
+
+
 class PublicIgnore(BaseModel):
     domains: list[str] = Field(max_length=100)
 

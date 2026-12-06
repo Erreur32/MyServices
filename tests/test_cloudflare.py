@@ -92,7 +92,7 @@ class CloudflareRead(unittest.TestCase):
 
     def test_the_content_of_a_dns_record_is_never_kept(self):
         d = conn(Fake()).collect()
-        self.assertEqual(set(d["cloudflare"]["zones"][0]["dns"]["records"][0]), {"name", "type", "proxied"})
+        self.assertLessEqual(set(d["cloudflare"]["zones"][0]["dns"]["records"][0]), {"name", "type", "proxied", "private"})   # « private »: a yes, never the address
         self.assertNotIn("192.0.2.1", str(d))
 
     def test_every_day_of_the_week_is_there_even_a_quiet_one(self):

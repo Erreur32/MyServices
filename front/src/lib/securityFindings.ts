@@ -29,7 +29,7 @@ export function siteIssues(r: Host): string[] {
   return out;
 }
 
-export const exposedSites = (hosts: Host[]): Host[] => hosts.filter((r) => r.type === "proxy" && r.enabled && !r.acl && !r.acl_adv);
+export const exposedSites = (hosts: Host[]): Host[] => hosts.filter((r) => r.type === "proxy" && r.enabled && !r.acl && !r.acl_adv && !r.dns_lan && !r.accepted?.includes("open"));
 
 const moreIps = (count: number): string => (count > 3 ? " +" + (count - 3) : "");
 

@@ -97,9 +97,10 @@ export function certIssue(r: Host): string {
   return "";
 }
 
-function exposure(r: Host): "prive" | "public" | "ouvert" | null {
+function exposure(r: Host): "prive" | "lan" | "public" | "ouvert" | null {
   if (r.type !== "proxy" || !r.enabled || r.paused) return null;
   if (r.acl || r.acl_adv) return "prive";
+  if (r.dns_lan || r.accepted?.includes("open")) return "lan";   // private DNS only (Cloudflare), or said « not exposed »
   if (r.public_ok) return "public";
   return r.public_ignored ? null : "ouvert";   // an ignored domain (Services, « Domaines ignorés ») is never asked « public ? »
 }
@@ -130,8 +131,11 @@ export function checks(r: Host): Check[] {
   if ((r.uptime || []).some((u) => u.status === "down")) c.push("kuma");
   if (r.ip && (r.type === "proxy" || r.type === "stream") && !r.machine && !r.host_ip) c.push("ip");
   if (r.type === "proxy" && !r.service && !r.app && b.up && !b.internal) c.push("unident");  // une appli devinée (en-têtes, port) n'est plus « non identifiée »
-  return c;
+  return r.accepted?.length ? c.filter((k) => !r.accepted?.includes(k)) : c;   // said normal by an admin (msv/core/exposure.py)
 }
+
+/** The points an admin may say normal (msv/core/exposure.ACCEPTABLE): settings and names, never an outage, a certificate or a cleanup point */
+export const ACCEPTABLE: readonly Check[] = ["open", "ssl", "tls", "closed", "dns", "dnsname", "dnsdiff", "dnslan", "dnsblock", "http", "nginx", "ip", "unident"];
 
 /** Pourquoi une ligne sans service n'a rien à identifier (désactivée, en pause, machine éteinte, backend muet) ; null = elle devrait l'être */
 export function noIdentity(r: Host): string | null {

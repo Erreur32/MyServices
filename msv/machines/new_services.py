@@ -147,6 +147,42 @@ def set_public(meta_path: Path, web_dir: str | Path, domain: str, public: bool) 
     _rewrite_hosts(web_dir, apply)
 
 
+def set_accepted(meta_path: Path, web_dir: str | Path, data: dict, key: str, check: str, on: bool) -> str:
+    """A « to check » point of one host said normal (on) or shown again, kept in services-meta.json with the host's signature (it shows again when
+    the host changes), and applied to the published data.json at once. Returns the meta key; LookupError when the host is gone, ValueError when
+    the point cannot be accepted."""
+    from msv.core import exposure
+    if check not in exposure.ACCEPTABLE:
+        raise ValueError("ce point ne se valide pas (panne, certificat, ménage)")
+    r = next((h for h in data.get("hosts") or [] if _key(h) == key), None)
+    if r is None:
+        raise LookupError("hôte introuvable (déjà disparu ?)")
+    services = _services_of(meta_path)
+    target = _meta_target(services, r)
+    got = dict((services.get(target) or {}).get("accepted") or {})
+    got[check] = exposure.signature(r) if on else None
+    _set_meta(meta_path, target, "accepted", {k: v for k, v in got.items() if v} or None)
+    entry = _services_of(meta_path).get(target) or {}
+    _rewrite_hosts(web_dir, lambda h: _apply_accepted(h, target, entry))
+    return target
+
+
+def _services_of(meta_path: Path) -> dict:
+    """The « services » entries of services-meta.json ({} when there is none)."""
+    return (json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}).get("services") or {}
+
+
+def _apply_accepted(h: dict, target: str, entry: dict) -> None:
+    """One published row under `target` takes the accepted points of its entry."""
+    from msv.core import exposure
+    if target not in meta_keys(h):
+        return
+    if acc := exposure.accepted_of(h, entry):
+        h["accepted"] = acc
+    else:
+        h.pop("accepted", None)
+
+
 PUBLIC_IGNORE_MAX = 100
 _PATTERN = re.compile(r"^(\*\.)?[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
 

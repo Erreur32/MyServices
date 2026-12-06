@@ -5,6 +5,7 @@ import { send } from "../api";
 import { NoteLine } from "../components/form";
 import { act, quiet, type Note } from "../lib/forms";
 import { CHECK, KIND_NAME, checks, detectedName, errText, noIdentity, openUrl, status } from "../lib/status";
+import { AcceptedList } from "../components/CheckAccept";
 import { mergePorts } from "../lib/servicesState";
 import type { Host } from "../types";
 import { tx } from "../lib/i18n";
@@ -126,10 +127,11 @@ function RelatedRow({ related, onOpen }: Readonly<{ related: Host[]; onOpen?: (h
   );
 }
 
-function identRows(r: Host, ports: Host[], related: Host[], onOpen?: (h: Host) => void): Row[] {
+function identRows(r: Host, ports: Host[], related: Host[], admin: boolean, onOpen?: (h: Host) => void): Row[] {
   const s = r.service, ck = checks(r), desc = r.description || s?.description;
   return [
     ...optRows(ck.length, [[tx("À vérifier"), <ul key="checks" className="flex flex-col gap-0.5">{ck.map((k) => <li key={k}><b className="text-warn">⚑ {CHECK[k][0]}</b> <span className="text-dim">{CHECK[k][1]}</span></li>)}</ul>]]),
+    ...optRows(r.accepted?.length, [[tx("Validés"), <AcceptedList key="accepted" r={r} admin={admin} />]]),
     ...optRows(r.display_name, [[tx("Nom affiché"), <span key="name">{r.display_name}<Src>{tx("réglé à la main (détecté : {0})", detectedName(r))}</Src></span>]]),
     ["Domaines", r.domains.join(", ") || "-", r.domains.length ? undefined : "mut"],
     ...optRows(ports.length > 1, [[tx("Ports"), <PortsRow key="ports" r={r} ports={ports} onOpen={onOpen} />]]),
@@ -234,11 +236,12 @@ function aclRow(r: Host, npmOnly: boolean, admin: boolean): Row {
   let value: ReactNode;
   if (r.acl) value = r.acl;
   else if (r.acl_adv) value = tx("garde LAN (advanced_config)");
+  else if (r.dns_lan) value = r.dns_lan === "private" ? tx("aucune, réseau local seulement (DNS privé)") : tx("aucune, réseau local seulement (aucun DNS public)");
   else if (r.type === "proxy") value = <PublicOnPurpose r={r} admin={admin} />;
   else value = r.public_ok ? tx("site public (voulu)") : "aucune";
   let tone: Tone = "bad";
   if (r.acl || r.acl_adv) tone = "ok";
-  else if (r.public_ok || npmOnly) tone = "mut";
+  else if (r.public_ok || r.dns_lan || npmOnly) tone = "mut";
   return [tx("Access list"), value, tone];
 }
 
@@ -266,7 +269,7 @@ export function ServiceDetail({ r, admin = false, ports = [], related = [], onOp
     <>
     {r.paused && <Paused r={r} admin={admin} />}
     <div className="grid gap-3 lg:grid-cols-3">
-      <Block title={tx("Identité")} tone="link" rows={identRows(r, ports, related, onOpen)} />
+      <Block title={tx("Identité")} tone="link" rows={identRows(r, ports, related, admin, onOpen)} />
       <Block title={tx("Service")} tone="violet" rows={serviceRows(r)} />
       <Block title={r.type === "local" ? tx("Réseau") : tx("Réseau & NPM")} tone="ok" rows={networkRows(r, admin)} />
     </div>
