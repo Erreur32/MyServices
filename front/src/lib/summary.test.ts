@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Data, HealthHost, Host } from "../types";
+import type { Backups, Connector, Data, HealthHost, Host } from "../types";
 import { checks, exposure, status } from "./status";
 import { attention, names } from "./summary";
 
@@ -111,10 +111,34 @@ describe("services tombés : une ligne par service, pas par domaine", () => {
     expect(items[0].text).toBe("**Home Assistant** ne répond plus, sur [[m:homeassistant]] : 10.0.0.20:8123, connexion refusée (rien n'écoute sur ce port) (3 domaines)");
   });
 
-  it("machine qui ne répond plus au ping : seulement sa ligne, avec ses services coupés", () => {
-    const items = run([ha(1, "ha.lan"), ha(2, "ha.example.test"), host({ id: 4, domains: ["mqtt.lan"], ip: "10.0.0.20", port: 1883, backend: { up: false } })], false);
-    expect(items.filter((i) => i.tab === "services")).toEqual([]);
-    expect(items[0].text).toBe("[[m:homeassistant]] ne répond plus au ping (10.0.0.20), et 2 services coupés avec elle");
+  const haConn = (more: Partial<Connector> = {}): Connector => ({ type: "home-assistant", name: "home-assistant", ok: false, message: "machine injoignable", host: "10.0.0.20", ...more });
+
+  it("machine qui ne répond plus au ping : une seule ligne, qui nomme ses services et connecteurs coupés", () => {
+    const d = data([ha(1, "ha.lan"), ha(2, "ha.example.test"), host({ id: 4, domains: ["mqtt.lan"], ip: "10.0.0.20", port: 1883, backend: { up: false } })]);
+    d.machine_list = [...d.machine_list, haMachine as unknown as Data["machine_list"][number]].map((m) => (m.ip === "10.0.0.20" ? { ...m, ping: false } : m));
+    d.connectors = [haConn(), { type: "docker", name: "homeassistant", ok: false, message: "ssh", ip: "10.0.0.20" }, { type: "npm", name: "NPM", ok: false, message: "401" }];
+    const items = attention({ data: d, now: NOW,
+      health: { timestamp: "", hosts: [{ id: "ha", name: "homeassistant · 10.0.0.20", reachable: false, level: "down" }] },
+      backups: { generated: "", summary: { ok: 0, warn: 0, crit: 0, sets: 0, hosts: 1, volume: 0, no_offsite: 0 }, hosts: [{ id: "h", label: "homeassistant", ip: "10.0.0.20", kind: "ssh" }] as unknown as Backups["hosts"],
+        issues: [{ level: "down", set: "homeassistant", host_id: "h", text: "machine injoignable (timeout)" }] } });
+    expect(items.map((i) => i.text)).toEqual([
+      "[[m:homeassistant]] ne répond plus au ping (10.0.0.20) : coupés avec elle, les services **Home Assistant**, **mqtt.lan** et les connecteurs **home-assistant**, **Docker**",
+      "Connecteur **NPM** (npm) : 401"]);   // a connector reading elsewhere keeps its line
+  });
+
+  it("service arrêté sur une machine qui répond : sa ligne dit que son connecteur ne le lit plus", () => {
+    const d = data([ha(1, "ha.lan"), ha(2, "ha.example.test")]);
+    d.machine_list = [...d.machine_list, haMachine as unknown as Data["machine_list"][number]];
+    d.connectors = [haConn({ host: "ha.lan", message: "connexion refusée" })];   // its URL by a domain: NPM tells where it leads
+    const items = attention({ data: d, now: NOW });
+    expect(items.map((i) => i.text)).toEqual([
+      "**Home Assistant** ne répond plus, sur [[m:homeassistant]] : 10.0.0.20:8123, connexion refusée (rien n'écoute sur ce port) (2 domaines) ; le connecteur **home-assistant** ne le lit plus non plus"]);
+  });
+
+  it("connecteur seul en panne (service en ligne) : sa ligne reste", () => {
+    const d = data([]);
+    d.connectors = [haConn({ message: "jeton refusé" })];
+    expect(attention({ data: d, now: NOW }).map((i) => i.text)).toEqual(["Connecteur **home-assistant** (home-assistant) : jeton refusé"]);
   });
 
   it("un seul domaine : la ligne d'avant, avec où NPM l'envoie", () => {
