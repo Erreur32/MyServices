@@ -11,7 +11,9 @@ import { dateTime } from "../lib/format";
 import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
 import type { AlertChannel, NotificationItem, NotificationsState } from "../types";
-import { CHANNEL_ICON } from "./Alerts";
+import { CHANNEL_ICON, NO_SOURCE } from "./Alerts";
+import { useOffKinds } from "../components/OffKinds";
+import { linkedFirst } from "../lib/alertKinds";
 import { InfoNote } from "../components/InfoNote";
 
 export const DAYS = [tx("Lun"), tx("Mar"), tx("Mer"), tx("Jeu"), tx("Ven"), tx("Sam"), tx("Dim")];
@@ -117,6 +119,7 @@ function ChannelPick({ channels, value, onChange }: Readonly<{ channels: AlertCh
 }
 
 function Form({ st, item, onDone, onCancel }: Readonly<{ st: NotificationsState; item?: NotificationItem; onDone: () => void; onCancel: () => void }>) {
+  const off = useOffKinds();   // kinds with no linked source: greyed, last
   const [kind, setKind] = useState<"report" | "events">(item?.kind ?? "report");
   const [name, setName] = useState(item?.name ?? "");
   const [channels, setChannels] = useState<number[]>(item?.channels ?? st.channels.filter((c) => c.enabled).map((c) => c.id));
@@ -182,7 +185,7 @@ function Form({ st, item, onDone, onCancel }: Readonly<{ st: NotificationsState;
               <button type="button" aria-pressed={kinds.length === 0} onClick={() => setKinds([])} className={chip(kinds.length === 0)}>{tx("Tous (flux en direct)")}</button>
               {Object.entries(st.groups).map(([g, gl]) => (
                 <div key={g} className="flex flex-col gap-1"><span className="text-[11px] font-semibold uppercase tracking-wide text-dim">{gl}</span>
-                  <div className="flex flex-wrap gap-1.5">{st.kinds.filter((k) => k.group === g).map((k) => <button key={k.id} type="button" aria-pressed={kinds.includes(k.id)} onClick={() => setKinds(toggled(kinds, k.id))} className={chip(kinds.includes(k.id))}>{k.label}</button>)}</div></div>
+                  <div className="flex flex-wrap gap-1.5">{linkedFirst(st.kinds.filter((k) => k.group === g), off).map((k) => <button key={k.id} type="button" aria-pressed={kinds.includes(k.id)} onClick={() => setKinds(toggled(kinds, k.id))} title={off.has(k.id) ? NO_SOURCE() : undefined} className={`${chip(kinds.includes(k.id))} ${off.has(k.id) ? "opacity-50" : ""}`}>{k.label}</button>)}</div></div>
               ))}
             </div>
           </fieldset>
