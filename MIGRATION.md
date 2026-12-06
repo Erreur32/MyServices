@@ -5,6 +5,12 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.45.5 → 0.46.0
+
+**Nothing to do.** No volume or database change. Two things to know:
+- The Linux agents update themselves to version 15 at their next report (auto update on); an agent with auto update off shows its update in Collection › Agents. Until then, « Read again now » in Services › Installed reaches that machine only at the end of its usual 6 h (the page says so); machines read over SSH are read again at once.
+- The « Read » column of Services › Installed shows the time the programs were read: for a machine whose agent is not on version 15 yet, it still shows the time of its last health pass until the agent is updated.
+
 ## 0.45.4 → 0.45.5
 
 **Nothing to do.** No volume, agent or database change. A Glances run in a container now shows one row per disk: its disks may be renamed as on the host (« /rootfs » is shown « / », « /rootfs/mnt/media » « /mnt/media »).
