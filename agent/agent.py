@@ -385,12 +385,20 @@ def main(again=False):
     if isinstance(answer.get("update"), dict):
         self_update(cfg, answer["update"])
         return 0   # the new script reads them at its next run
-    if answer.get("tools_refresh") is True and not again and time.time() - started < TOOLS_AGAIN_MAX:
-        forget_tools()
-        log("programs installed by hand: read again now, as asked in MyServices")
-        time.sleep(TOOLS_AGAIN_WAIT)
+    if not again and tools_again(answer, started):
         return main(again=True)
     return 0
+
+
+def tools_again(answer, started):
+    """True when MyServices asked to read the programs installed by hand again now (and this run was short enough): their kept output is
+    forgotten and one more report follows, TOOLS_AGAIN_WAIT later."""
+    if answer.get("tools_refresh") is not True or time.time() - started >= TOOLS_AGAIN_MAX:
+        return False
+    forget_tools()
+    log("programs installed by hand: read again now, as asked in MyServices")
+    time.sleep(TOOLS_AGAIN_WAIT)
+    return True
 
 
 if __name__ == "__main__":
