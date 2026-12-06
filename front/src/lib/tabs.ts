@@ -1,5 +1,5 @@
 // Menu de gauche : groupes, entrées, icône, libellé, visibilité (hors composants, voir lib/forms.ts).
-import { Activity, Bot, Boxes, Camera, Cloud, Film, Gauge, ListOrdered, ListChecks, Radio, Sparkles, ArrowDownUp, Copy, FolderSearch, Cpu, Ban, Bell, Eye, FileBadge, FileText, Globe, HardDrive, History, House, Info, KeyRound, Layers, LayoutDashboard, Link2, List, Mail, Monitor, Network, Package, PenLine, Plug, Plus, Radar, RefreshCw, Router, ScanSearch, ScrollText, Send, Server, Shield, ShieldCheck, SlidersHorizontal, Stethoscope, Timer, Users, Video, Webhook, Workflow, type LucideIcon } from "lucide-react";
+import { Activity, Bot, Boxes, Camera, Cloud, Film, Gauge, ListOrdered, ListChecks, Radio, Sparkles, ArrowDownUp, Cpu, Ban, Bell, Eye, FileBadge, FileText, Globe, HardDrive, History, House, Info, KeyRound, Layers, LayoutDashboard, List, Mail, Monitor, Network, Package, PenLine, Plug, Plus, Radar, RefreshCw, Router, ScanSearch, ScrollText, Send, Server, Shield, ShieldCheck, SlidersHorizontal, Stethoscope, Timer, Users, Video, Webhook, Workflow, type LucideIcon } from "lucide-react";
 import type { Snapshot } from "../api";
 import type { TabId } from "./summary";
 import { tx } from "./i18n";
@@ -112,9 +112,6 @@ export const NAV: NavGroup[] = [
         { ...sub("backups-all", "backups/all", "backups", Layers, tx("Jeux")), also: ["settings/backups"] }   // the page of one set: #settings/backups/<set id>,
       ]),
       sub("backups-add", "settings/backups/add", "settings", Plus, tx("Ajouter des sauvegardes")),
-      sub("backups-unlinked", "settings/backups/unlinked", "settings", Link2, tx("À relier")),
-      sub("backups-copies", "settings/backups/copies", "settings", Copy, tx("Copies ailleurs")),
-      sub("backups-paths", "settings/backups/paths", "settings", FolderSearch, tx("Emplacements cherchés")),
     ] },
   ] },
   { id: "collect", label: tx("Collecte"), items: [   // what feeds the app: the sources it reads, what it finds by itself, when it runs
