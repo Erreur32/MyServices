@@ -16,7 +16,7 @@ import { InfoNote } from "../components/InfoNote";
 
 const LEVEL: Record<ApiToken["level"], [string, string]> = {
   read: ["lecture", tx("voir l'état, les machines, les services, l'historique")],
-  runs: [tx("lecture + passages"), tx("en plus : demander un passage de la collecte")],
+  runs: [tx("lecture + passages"), tx("en plus : demander un passage de la collecte ou une relecture des logiciels installés")],
   admin: ["admin", tx("en plus : réglages (alertes, connecteurs, machines) ; jamais les comptes ni les jetons")],
 };
 const DAYS: [number | null, string][] = [[30, tx("30 jours")], [90, tx("90 jours")], [365, tx("1 an")], [null, tx("sans fin")]];
