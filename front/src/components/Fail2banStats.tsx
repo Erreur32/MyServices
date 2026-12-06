@@ -21,7 +21,7 @@ function mergeDomains(rows: NonNullable<Stats["by_domain"]>): NonNullable<Stats[
   return [...by.values()].sort((a, b) => b.ips - a.ips || b.hits - a.hits);
 }
 
-/** Several LogviewR / Fail2ban sources: their numbers add up (the IP and jail lists are merged) */
+/** Several LogviewR / BanviewR / Fail2ban sources: their numbers add up (the IP and jail lists are merged) */
 export function mergeStats(list: Stats[]): Stats {
   const sumOf = (lists: number[][]): number[] => lists.reduce<number[]>((acc, l) => acc.map((n, i) => n + (l[i] ?? 0)), lists[0].map(() => 0));
   const jails = new Map<string, { jail: string; d1: number; d7: number }>();
@@ -99,7 +99,7 @@ function TopIps({ ips }: Readonly<{ ips: Stats["top_ips"] }>) {
 export function Fail2banStats({ sources }: Readonly<{ sources: SecurityConnector[] }>) {
   const stats = sources.map((c) => c.stats).filter((s): s is Stats => !!s);
   if (!stats.length) {
-    return <InfoNote>{tx("Pas de statistiques : elles demandent LogviewR avec l'historique des bannissements (7 jours).")}</InfoNote>;
+    return <InfoNote>{tx("Pas de statistiques : elles demandent LogviewR ou BanviewR avec l'historique des bannissements (7 jours).")}</InfoNote>;
   }
   const s = stats.length > 1 ? mergeStats(stats) : stats[0];
   const bans24 = s.hours.reduce((n, v) => n + v, 0), bans7 = s.days.reduce((n, v) => n + v, 0);
@@ -133,7 +133,7 @@ export function Fail2banStats({ sources }: Readonly<{ sources: SecurityConnector
           )}
         </div>
       )}
-      {(s.by_domain ?? []).length === 0 && s.top_ips.length > 0 && <InfoNote>{tx("Domaine visé inconnu : LogviewR doit lire les journaux de Nginx Proxy Manager ou d'Apache pour relier une adresse à un domaine.")}</InfoNote>}
+      {(s.by_domain ?? []).length === 0 && s.top_ips.length > 0 && <InfoNote>{tx("Domaine visé inconnu : seul LogviewR le sait, s'il lit les journaux de Nginx Proxy Manager ou d'Apache (BanviewR ne lit pas ces journaux).")}</InfoNote>}
       {s.top_ips.length > 0 && <FoldPanel id="security.f2b.ips" icon={Radar} startFolded title={tx("Adresses les plus bannies")} count={s.top_ips.length}><TopIps ips={s.top_ips} /></FoldPanel>}
     </div>
   );
