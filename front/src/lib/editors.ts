@@ -1,13 +1,14 @@
 // The editing windows any page can open: one at a time, over the page, the address untouched. « Back » leaves the page as before
 // (the window closes with it), and a former address of an edit page only opens its list with the window over it.
-// Today: a followed set of backups, a found folder to follow, a machine (its SSH access on the Access tab) and a new SSH connection.
+// A followed set of backups, a found folder to follow, a machine (its SSH access on the Access tab), a new SSH connection and a connector.
 import { tx } from "./i18n";
 
 export type Editor =
   | { kind: "set"; id: string }
   | { kind: "follow"; ip: string; path: string; label: string; age: number }
   | { kind: "machine"; ip: string; tab?: "access" | "agent" }   // agent: the Access tab, the agent's frame open
-  | { kind: "ssh-new" };
+  | { kind: "ssh-new" }
+  | { kind: "connector"; type: string; name: string };
 
 // at: the address it was opened on (the window closes when the address changes); back: where closing it leads, when its address was the
 // former page of the edit itself (#machines/<ip>/settings closes on #machines/<ip>)
