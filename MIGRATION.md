@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.49.0 → 0.49.1
+
+**Nothing to do.** No volume, agent or database change. Each connector now gives the host of its URL in `data.json` (`connectors[].host`): until the first collection after the update, « Deal with now » shows a connector down beside its machine as before.
+
 ## 0.48.0 → 0.49.0
 
 **Nothing to do.** No volume, agent or database change. Good to know:
