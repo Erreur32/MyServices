@@ -244,6 +244,13 @@ const ADD = "#settings/backups/add";
 const LEGACY: Record<string, string> = { unlinked: `${ADD}/folders`, paths: `${ADD}/folders`, copies: "#backups/all" };
 type AddTab = "sources" | "folders" | "cron";
 
+/** Where an address of Backups settings goes: the bare one to Add, a former sub-page to its new place, a former set page to Sets ("" stays) */
+function redirectOf(route: string, id: string): string {
+  if (route === "#settings/backups") return ADD;
+  if (id) return legacyTarget(route) || "#backups/all";
+  return legacyTarget(route) || "";
+}
+
 /** The id of a set in a former set address, else "" */
 function setIdOf(last: string): string {
   return !last || last === "add" || last in LEGACY ? "" : decodeURIComponent(last);
@@ -340,7 +347,7 @@ export function BackupsSettings({ machines = [], backups, seen = {} }: Readonly<
   const route = useRoute();
   useEffect(() => {   // bare address: its first page; a former sub-page: where it went; a former set page: Sets, its window over it
     const id = setIdOf(route.split("/")[2] || "");
-    const to = route === "#settings/backups" ? ADD : legacyTarget(route) || (id ? "#backups/all" : "");
+    const to = redirectOf(route, id);
     if (to) location.replace(to);
     if (id) openEditor({ kind: "set", id });
   }, [route]);
