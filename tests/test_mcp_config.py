@@ -62,6 +62,7 @@ class McpConfig(unittest.TestCase):
         r = call(Ctx(), "backups_config", {"action": "help"})["result"]["structuredContent"]
         self.assertEqual(set(r["actions"]), set(mcp_server.CONFIG["backups_config"]))
         self.assertEqual(r["actions"]["unfollow"]["summary"], "DELETE /backups/settings/{set_id}")
+        self.assertEqual(r["actions"]["ignore"]["summary"], "PUT /backups/ignore")
 
     def test_action_runs_its_route(self):
         ctx = Ctx(out={"ok": True, "enabled": True})
