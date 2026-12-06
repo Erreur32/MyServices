@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.49.1 (2026-12-06)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Changed
 - **Home, « Deal with now »: one trouble, one line.** A machine that no longer answers the ping carries everything down with it, named: its services and the connectors that read it (by their SSH machine or the address of their URL, a domain followed through NPM); its health « unreachable », its backups « machine unreachable » and « Docker unreadable » are no longer repeated. A service down on a machine that answers says the connector that no longer reads it. A connector alone in trouble keeps its line. Each connector now gives the host of its URL (`host` in `data.json` connectors).
 
