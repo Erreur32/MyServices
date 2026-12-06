@@ -73,7 +73,7 @@ tells you what needs your attention.
 - **More than 80 connectors**: Nginx Proxy Manager, AdGuard Home, Home Assistant, Proxmox, UniFi, MynetworK, Beszel, Ollama, Frigate… (which ones are proven: see [Connectors](#connectors)).
 - **Live tiles with a history**: reachability, health, processor and memory, services, backups, and the speed of your Internet link (Freebox and UniFi), over 24 hours, 3 days or 7 days.
 - **A history** of every event, with what detected it and where the data came from.
-- **Programs installed by hand** (`curl | bash`, a downloaded binary): their version against the latest stable GitHub release, and whether their service runs. Read every 6 h, or at once with « Read again now » (a whole network or one machine; over SSH in about a minute, by an agent at its next report). Never updated for you: the official command is shown, to run yourself.
+- **Programs installed by hand** (`curl | bash`, a downloaded binary): their version against the latest stable GitHub release, and whether their service runs. Read every 6 h, or at once with « Read again now » (a whole network or one machine; over SSH in about a minute, by an agent at its next report). Never updated for you: the official command is shown, to run yourself. A program is never run as root when another account can change it: read by root, it runs under the account that owns its file; a file others can write is never run, and its sheet gives the command that fixes it.
 - **Service icons**: each service shows its logo or the favicon of its own site, read directly on the service, never through a third party.
 - **Diagrams** drawn for you (network, machine access, backups, alerts, and more in one click).
 - **Alerts and notifications** on Discord, Telegram and webhook.
