@@ -532,7 +532,7 @@ def _reading(h: dict, st: dict, by_ip: dict, now: float) -> dict:
     read_at = h["tools"].get("read_at")
     via = h.get("source") or "ssh"
     a = by_ip.get(ip) if via == "agent" else None
-    old = bool(a) and not _able(a.get("version"))
+    old = a is not None and not _able(a.get("version"))
     pending = bool(asked) and (read_at or 0) < asked - CLOCK_SLACK
     told = st["told"].get(str((a or {}).get("id")), 0)
     return {"id": h.get("id"), "machine": name.partition(" · ")[0], "ip": ip, "via": via, "read_at": read_at, "asked_at": asked or None,
