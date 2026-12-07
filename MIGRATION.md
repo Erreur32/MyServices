@@ -5,6 +5,12 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.50.0 → 0.51.0
+
+**Nothing to do.** No volume, agent or database change. Good to know:
+- **Kernel warnings may go away** after the first health pass: ACPI `AE_NOT_FOUND` messages at boot are now left out.
+- **Known kernel messages** are kept in `services-meta.json`: per machine under `kernel_ignore`, for every machine under a top-level `kernel_ignore`. A copy of `config/` keeps them.
+
 ## 0.49.1 → 0.50.0
 
 **Nothing to do.** No volume, agent or database change. Good to know:
