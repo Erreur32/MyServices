@@ -1,6 +1,6 @@
 // The page of one machine (#machines/<ip>): what the Machines tab showed in a window (identity, system, access, software, backups, health,
 // updates, UniFi or Freebox), its availability over 30 days, and, for an administrator, « Settings »: the machine's window (lib/editors),
-// which #machines/<ip>/settings, /access and /agent open over this page. Back to the list with « Machines ».
+// which #machines/<ip>/settings, /access and /agent open over this page. Back to the page it was opened from (lib/returnTo), else the list.
 import { ArrowRight, Boxes, EthernetPort, Globe, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { read, type Snapshot } from "../api";
@@ -188,10 +188,10 @@ function GuestsCard({ snap, m }: Readonly<{ snap: Snapshot; m: Machine }>) {
 }
 
 /** The page of one machine: its information (#machines/<ip>), or its settings alone (#machines/<ip>/settings; /access opens them on the Access tab) */
-export function MachinePage({ snap, m, scan, model, state, detail, figures, onMachine, focusTab, onBack }: Readonly<{
+export function MachinePage({ snap, m, scan, model, state, detail, figures, onMachine, focusTab, back }: Readonly<{
   snap: Snapshot; m: Machine; scan?: { os?: string; apps: string[]; ssh?: boolean }; model?: string; state: ReactNode;
   detail: (extra: PageCards) => ReactNode; figures: MachineFigure[];   // detail: the three columns of cards, `extra` the cards of this page
-  onMachine: (ip: string) => void; focusTab?: "settings" | "access"; onBack: () => void;
+  onMachine: (ip: string) => void; focusTab?: "settings" | "access"; back: { label: string; go: () => void };
 }>) {
   const admin = snap.me.role === "admin";
   useEffect(() => {   // #machines/<ip>/settings, /access, /agent: its information, the settings window over it (closed: back on #machines/<ip>)
@@ -209,15 +209,15 @@ export function MachinePage({ snap, m, scan, model, state, detail, figures, onMa
       <span className="ml-auto flex flex-wrap gap-2">{right}</span>
     </div>
   );
-  return <MachineInfoPage m={m} snap={snap} detail={detail} figures={figures} admin={admin} onMachine={onMachine} onBack={onBack} head={head} />;
+  return <MachineInfoPage m={m} snap={snap} detail={detail} figures={figures} admin={admin} onMachine={onMachine} back={back} head={head} />;
 }
 
 type Head = (back: ReactNode, right: ReactNode) => ReactNode;
 
 
 /** What MyServices knows of the machine: state, health, software, backups, availability, ports, guests; its settings are one click away */
-function MachineInfoPage({ m, snap, detail, figures, admin, onMachine, onBack, head }: Readonly<{
-  m: Machine; snap: Snapshot; detail: (extra: PageCards) => ReactNode; figures: MachineFigure[]; admin: boolean; onMachine: (ip: string) => void; onBack: () => void; head: Head;
+function MachineInfoPage({ m, snap, detail, figures, admin, onMachine, back, head }: Readonly<{
+  m: Machine; snap: Snapshot; detail: (extra: PageCards) => ReactNode; figures: MachineFigure[]; admin: boolean; onMachine: (ip: string) => void; back: { label: string; go: () => void }; head: Head;
 }>) {
   const [asking, setAsking] = useState(false);
   const [avail, setAvail] = useState<Item | null | undefined>(undefined);
@@ -240,7 +240,7 @@ function MachineInfoPage({ m, snap, detail, figures, admin, onMachine, onBack, h
   </>;
   return (
     <div className="flex flex-col gap-3 py-4">
-      <PageExit label={tx("Machines")} onLeave={onBack} />
+      <PageExit label={back.label} onLeave={back.go} />
       <section className="flex flex-col gap-4 rounded-xl border border-link bg-bg2 p-3 ring-2 ring-link sm:p-4" aria-label={m.name}>
       {head(null, right)}
       {asking && <FollowAsk m={m} onClose={() => setAsking(false)} />}
