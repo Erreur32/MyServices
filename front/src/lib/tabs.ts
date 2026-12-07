@@ -1,4 +1,5 @@
 // Menu de gauche : groupes, entrées, icône, libellé, visibilité (hors composants, voir lib/forms.ts).
+import { f2bSources } from "./fail2ban";
 import { Activity, Bot, Boxes, Camera, Cloud, Film, Gauge, ListOrdered, ListChecks, Radio, Sparkles, ArrowDownUp, Cpu, Ban, Bell, Eye, FileBadge, FileText, Globe, HardDrive, History, House, Info, KeyRound, Layers, LayoutDashboard, List, Mail, Monitor, Network, Package, PenLine, Plug, Plus, Radar, RefreshCw, Router, ScanSearch, ScrollText, Send, Server, Shield, ShieldCheck, SlidersHorizontal, Stethoscope, Timer, Users, Video, Webhook, Workflow, type LucideIcon } from "lucide-react";
 import type { Snapshot } from "../api";
 import type { TabId } from "./summary";
@@ -104,7 +105,7 @@ export const NAV: NavGroup[] = [
       sub("security-access", "security/access", "security", KeyRound, tx("Accès SSH")),
       sub("security-ports", "security/network", "security", Radar, tx("Ports du réseau"), portsShown),   // a scanner (MynetworK, NetAlertX…) listed devices
       sub("security-certs", "security/certs", "security", FileBadge, tx("Certificats")),
-      sub("fail2ban", "security/fail2ban", "security", Ban, tx("Fail2ban"), (s) => (s.data.security ?? []).length > 0 || readF2b(machineFail2ban(s.health)).length > 0),   // a Fail2ban read (LogviewR, or a machine's own)
+      sub("fail2ban", "security/fail2ban", "security", Ban, tx("Fail2ban"), (s) => f2bSources(s.data.security).length > 0 || readF2b(machineFail2ban(s.health)).length > 0),   // a Fail2ban read (BanviewR, or a machine's own)
       sub("security-traffic", "security/traffic", "security", Activity, tx("Trafic web"), (s) => webMachines(s.health).length > 0),   // NPM logs read by an agent or SSH
       sub("security-wazuh", "security/wazuh", "security", ShieldCheck, "Wazuh", (s) => (s.data.services_status ?? []).some((c) => c.connector === "wazuh")),   // a Wazuh connector
     ] },
@@ -174,7 +175,7 @@ export function visible(id: TabId, s: Snapshot): boolean {
     case "dns": return !!s.data.dns;
     case "virtualization": return (s.data.virtualization ?? []).length > 0; // a hypervisor (Proxmox, ESXi, vCenter) or a Proxmox Backup Server ; Dockhand is in Infra
     case "network": return hasNetwork(s);   // MynetworK, UniFi, Freebox, OPNsense, NetAlertX… answer, or devices were found
-    case "security": return (s.data.security ?? []).length > 0 || s.data.hosts.some((r) => r.type === "proxy") || s.data.machine_list.some((m) => !!m.info?.sshd);
+    case "security": return f2bSources(s.data.security).length > 0 || s.data.hosts.some((r) => r.type === "proxy") || s.data.machine_list.some((m) => !!m.info?.sshd);
     case "settings": return s.me.role === "admin";
     default: return true;
   }
