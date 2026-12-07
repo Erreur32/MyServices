@@ -27,7 +27,8 @@ class GetFail2ban(unittest.TestCase):
             {"connector": "logviewr", "name": "logviewr", "ok": True, "jails": ["sshd"], "bans_24h": 24, "threats": [], "stats": STATS, "f2b_shadow": "BanviewR"},
             {"connector": "banviewr", "name": "banviewr", "ok": True, "jails": ["web1/sshd"], "banned_now": 4, "bans_24h": 24, "stats": STATS,
              "threats": [{"key": "ip:203.0.113.7", "kind": "ip_escalation", "ips": ["203.0.113.7"], "jails": ["a", "b"], "bans": 2}] * 30,
-             "firewall": [{"host": "web1", "readable": {"iptables": True, "ipset": True, "nftables": False}, "issues": [], "sets": []}]}]}), encoding="utf-8")
+             "firewall": [{"host": "web1", "readable": {"iptables": True, "ipset": True, "nftables": False}, "issues": [], "sets": []}]},
+            {"connector": "logviewr", "name": "logs", "ok": True, "log_sources": 3, "big_logs": []}]}), encoding="utf-8")   # a LogviewR reading only logs: no source
         self.core = SimpleNamespace(WEB=str(web))
 
     def tearDown(self):
