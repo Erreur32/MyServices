@@ -75,7 +75,7 @@ export const NAV: NavGroup[] = [
     { id: "services", hash: "services", tab: "services", icon: Globe, label: tx("Services"), subs: [
       { ...sub("services-all", "services/all", "services", Layers, tx("Tous les services")), also: ["services/manual", "services/new"] },   // services/new: its « + Service » button, no menu entry of its own
       sub("services-fresh", "services/fresh", "services", Sparkles, tx("Nouveaux services"), (s) => s.me.role === "admin"),   // found these 7 days, to keep or pause
-      sub("services-installed", "services/installed", "services", Package, tx("Installés à la main")),   // programs put by hand on the machines (curl | bash): version, updates, service
+      sub("services-installed", "services/installed", "services", Package, tx("Binaires système")),   // programs put by hand on the machines (curl | bash): version, updates, service
     ] },
     { id: "stream", hash: "stream", tab: "stream", icon: Video, label: tx("Vidéo et caméras"), subs: [
       sub("stream-overview", "stream/overview", "stream", LayoutDashboard, tx("Vue d'ensemble")),
