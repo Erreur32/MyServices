@@ -203,6 +203,13 @@ export function navGroups(s: Snapshot, hide: ReadonlySet<string> = new Set()): N
   return NAV.map((g) => ({ ...g, items: g.items.map((i) => seen(i, s, hide)).filter((i): i is NavItem => i !== null) })).filter((g) => g.items.length > 0);
 }
 
+/** A short address above its pages (#dns, #backups, #settings/alerts, as a home line or an old link writes it): its first page lights the menu;
+ *  « settings » alone is above too many pages to choose */
+function firstUnder(h: string, groups: NavGroup[]): string {
+  if (h === "settings") return "";
+  return groups.flatMap((g) => g.items.flatMap(leaves)).find((i) => i.hash.startsWith(`${h}/`))?.id ?? "";
+}
+
 /** Page of an address: the entry (or sub-page) with the longest address it starts with (#settings/alerts/rules -> Alertes,
  *  #machines/10.0.0.5 -> Machines); the home page for #, #home and #stats; none ("") for a page apart (#profile, #help…) */
 export function activeNav(hash: string, groups: NavGroup[]): string {
@@ -211,7 +218,7 @@ export function activeNav(hash: string, groups: NavGroup[]): string {
   for (const i of groups.flatMap((g) => g.items.flatMap(leaves)))
     for (const x of [i.hash, ...(i.also ?? [])])
       if (x && (h === x || h.startsWith(`${x}/`)) && (!best || x.length > best.len)) best = { id: i.id, len: x.length };
-  return best?.id ?? "";
+  return best?.id ?? firstUnder(h, groups);
 }
 
 /** The entry an address belongs to, and its page when it has sub-pages: the title of a page (« Collecte › Tâches et horaires ») */
