@@ -9,10 +9,10 @@ const snap = (over: Record<string, unknown> = {}, meOver: Record<string, unknown
   ({ me: { role: "admin", ...meOver }, backups: null, data: { machine_list: [], hosts: [], services_status: [], containers: [], network: [], virtualization: [], security: [], dns: null, ...over } } as unknown as Snapshot);
 
 describe("lib/tabs", () => {
-  it("NAV : cinq groupes, dans l'ordre ; Fail2ban est une sous-page de Sécurité, Réglages réparti", () => {
-    expect(NAV.map((g) => g.id)).toEqual(["overview", "inventory", "protection", "collect", "admin"]);
+  it("NAV : six groupes, dans l'ordre ; Fail2ban est une sous-page de Sécurité, Réglages réparti", () => {
+    expect(NAV.map((g) => g.id)).toEqual(["overview", "infrastructure", "apps", "protection", "collect", "admin"]);
     const collect = NAV.find((g) => g.id === "collect")!.items;   // what feeds the app, apart from the Administration
-    expect(collect.map((i) => i.id)).toEqual(["connectors", "discovery", "tasks"]);
+    expect(collect.map((i) => i.id)).toEqual(["connectors", "machine-access", "discovery", "tasks"]);   // agents and SSH: how the machines are read
     expect(collect.filter((i) => !i.subs).map((i) => i.hash)).toEqual(["settings/discovery", "settings/tasks"]);   // one page each: the name opens it
     expect(NAV.find((g) => g.id === "admin")!.items.map((i) => i.id)).toEqual(["alerts", "access", "integrations", "app"]);
     const security = NAV.flatMap((g) => g.items).find((i) => i.id === "security")!;
@@ -48,7 +48,7 @@ describe("lib/tabs", () => {
     const ids = (sn: Snapshot) => navGroups(sn).flatMap((g) => g.items.map((i) => i.id));
     const bare = ids(snap({}, { role: "viewer" }));
     expect(bare).toEqual(["home", "machines", "services"]);   // Schémas et Infra : dev seulement
-    expect(navGroups(snap({}, { role: "viewer" })).map((g) => g.id)).toEqual(["overview", "inventory"]);
+    expect(navGroups(snap({}, { role: "viewer" })).map((g) => g.id)).toEqual(["overview", "infrastructure", "apps"]);
     expect(ids(snap())).toEqual(expect.arrayContaining(["alerts", "connectors", "access", "app"]));   // admin: Alertes and the Administration
     const subs = (sn: Snapshot, id: string) => navGroups(sn).flatMap((g) => g.items).find((i) => i.id === id)?.subs?.map((x) => x.id);
     expect(subs(snap({ security: [{ id: "f2b" }] }), "security")).toContain("fail2ban");
