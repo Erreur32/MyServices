@@ -16,6 +16,14 @@ import { plainText } from "../lib/richText";
 
 const KEY = "ms.nav.collapsed";
 type Level = "crit" | "warn";
+/** The dots of a menu entry: the alerts behind each level, a red dot and a yellow one side by side when both have some */
+export type Dots = Partial<Record<Level, string[]>>;
+
+/** The worse level an entry has, if any: what its name says to a screen reader and the folded menu's corner dot shows */
+function worst(d?: Dots): Level | undefined {
+  if (d?.crit?.length) return "crit";
+  return d?.warn?.length ? "warn" : undefined;
+}
 
 /** Folded or not: the choice kept by this browser, else folded on a screen narrower than 1280 px */
 function savedCollapsed(): boolean {
@@ -61,13 +69,21 @@ function dotTip(level: Level, why: string[] = []): string {
   return [levelText(level), ...lines, tx("Cliquer pour voir les éléments concernés")].join("\n");
 }
 
-function Badge({ level, item, why, onBadge }: Readonly<{ level: Level; item: NavItem; why?: string[]; onBadge: (item: NavItem) => void }>) {
+function Dot({ level, item, why, onBadge }: Readonly<{ level: Level; item: NavItem; why: string[]; onBadge: (item: NavItem) => void }>) {
   return (
     <button type="button" onClick={() => onBadge(item)} aria-label={level === "crit" ? tx("Voir les problèmes") : tx("Voir ce qui est à surveiller")}
-      title={dotTip(level, why)}
-      className="absolute right-8 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full hover:bg-bg">{/* one column for every dot, left of the chevrons */}
+      title={dotTip(level, why)} className="grid h-6 w-6 place-items-center rounded-full hover:bg-bg">
       <span className={`h-2.5 w-2.5 rounded-full ${level === "crit" ? "bg-bad" : "bg-warn"}`} />
     </button>
+  );
+}
+
+/** The dots of an entry, red then yellow, right-aligned left of the chevrons: the yellow one stays visible beside a red one */
+function Badge({ dots, item, onBadge }: Readonly<{ dots: Dots; item: NavItem; onBadge: (item: NavItem) => void }>) {
+  return (
+    <span className="absolute right-8 top-1/2 flex -translate-y-1/2">
+      {(["crit", "warn"] as const).map((l) => (dots[l]?.length ? <Dot key={l} level={l} item={item} why={dots[l]} onBadge={onBadge} /> : null))}
+    </span>
   );
 }
 
@@ -136,11 +152,13 @@ function useFlyoutPanel(flies: boolean) {
 }
 
 /** The link of an entry: its icon, and its name when the menu is unfolded (folded: the name and the dot's meaning for screen readers) */
-function EntryLink({ item, open, soft, narrow, flies, flown, badge, counts, onClick }: Readonly<{
-  item: NavItem; open: boolean; soft: boolean; narrow: boolean; flies: boolean; flown: boolean; badge?: Level; counts: Counts; onClick: (e: MouseEvent) => void;
+function EntryLink({ item, open, soft, narrow, flies, flown, badge, two, counts, onClick }: Readonly<{
+  item: NavItem; open: boolean; soft: boolean; narrow: boolean; flies: boolean; flown: boolean; badge?: Level; two: boolean; counts: Counts; onClick: (e: MouseEvent) => void;
 }>) {
   const named = badge ? [item.label, levelText(badge)].join(", ") : item.label;
-  const room = !narrow && (badge || item.subs) ? "pr-16" : "";   // room for the dot and the chevron
+  let room = "";   // room for the dots and the chevron
+  if (!narrow && two) room = "pr-[5.5rem]";
+  else if (!narrow && (badge || item.subs)) room = "pr-16";
   const Icon = item.icon;
   return (
     <a href={`#${item.hash}`} onClick={onClick} aria-current={open && !item.subs ? "page" : undefined} title={narrow ? item.label : undefined}
@@ -164,8 +182,8 @@ function FoldButton({ expanded, onToggle }: Readonly<{ expanded: boolean; onTogg
   );
 }
 
-function NavEntry({ item, active, narrow, badge, why, counts, picked, onPick, onNavigate, onBadge }: Readonly<{
-  item: NavItem; active: string; narrow: boolean; badge?: Level; why?: string[]; counts: Counts; onNavigate: () => void; onBadge: (item: NavItem) => void;
+function NavEntry({ item, active, narrow, dots, counts, picked, onPick, onNavigate, onBadge }: Readonly<{
+  item: NavItem; active: string; narrow: boolean; dots?: Dots; counts: Counts; onNavigate: () => void; onBadge: (item: NavItem) => void;
   picked: string | null; onPick: (id: string) => void;   // the category opened by hand (one at a time), null: the one of the open page
 }>) {
   const flies = narrow && !!item.subs;   // folded, with sub-pages: they open in a panel
@@ -173,6 +191,7 @@ function NavEntry({ item, active, narrow, badge, why, counts, picked, onPick, on
   const open = leaves(item).some((x) => x.id === active);
   const expanded = picked === null ? open : picked === item.id;
   const category = !narrow && !!item.subs;
+  const badge = worst(dots), two = !!(dots?.crit?.length && dots?.warn?.length);
   const click = (e: MouseEvent) => {
     if (panel.byClick) { e.preventDefault(); panel.toggle(); return; }
     if (category) onPick(item.id);   // a category: its name opens its main page and unfolds it (only the chevron folds), the link does the rest
@@ -183,9 +202,9 @@ function NavEntry({ item, active, narrow, badge, why, counts, picked, onPick, on
     <div ref={panel.box} {...panel.bind} className="relative">
       {category && expanded && <span aria-hidden className="pointer-events-none absolute bottom-1 left-0 top-1 w-[3px] rounded-full bg-link/60" />}{/* the bar that shows the whole open block, group and sub-pages */}
       <span className="relative flex">
-        <EntryLink item={item} open={open} soft={category && expanded} narrow={narrow} flies={flies} flown={!!panel.fly} badge={badge} counts={counts} onClick={click} />
+        <EntryLink item={item} open={open} soft={category && expanded} narrow={narrow} flies={flies} flown={!!panel.fly} badge={badge} two={two} counts={counts} onClick={click} />
         {badge && narrow && <span aria-hidden className={`pointer-events-none absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-bg2 ${badge === "crit" ? "bg-bad" : "bg-warn"}`} />}
-        {badge && !narrow && <Badge level={badge} item={item} why={why} onBadge={onBadge} />}
+        {dots && badge && !narrow && <Badge dots={dots} item={item} onBadge={onBadge} />}
         {category && <FoldButton expanded={expanded} onToggle={() => onPick(expanded ? "" : item.id)} />}
       </span>
       {category && expanded && (
@@ -196,8 +215,8 @@ function NavEntry({ item, active, narrow, badge, why, counts, picked, onPick, on
   );
 }
 
-export function Sidebar({ snap, badges, why = {}, onNavigate, onBadge, mobileOpen, onClose }: Readonly<{
-  snap: Snapshot; badges: Partial<Record<string, Level>>; why?: Partial<Record<string, string[]>>; onNavigate: () => void; onBadge: (item: NavItem) => void; mobileOpen: boolean; onClose: () => void;   // badges and why: by menu entry id
+export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose }: Readonly<{
+  snap: Snapshot; badges: Partial<Record<string, Dots>>; onNavigate: () => void; onBadge: (item: NavItem) => void; mobileOpen: boolean; onClose: () => void;   // badges: by menu entry id, the alerts behind its red and yellow dots
 }>) {
   const [collapsed, setCollapsed] = useState(savedCollapsed);
   const route = useRoute();
@@ -232,7 +251,7 @@ export function Sidebar({ snap, badges, why = {}, onNavigate, onBadge, mobileOpe
                 ? <span aria-hidden className="mx-auto my-2 h-px w-8 bg-line" />
                 : <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-widest text-dim">{g.label}</p>}
               {g.items.map((i) => (
-                <NavEntry key={i.id} item={i} active={active} narrow={narrow} badge={badges[i.id]} why={why[i.id]} counts={counts}
+                <NavEntry key={i.id} item={i} active={active} narrow={narrow} dots={badges[i.id]} counts={counts}
                   picked={picked} onPick={setPicked} onNavigate={onNavigate} onBadge={onBadge} />
               ))}
             </div>
