@@ -20,7 +20,7 @@ export interface MqttState {
 }
 
 const GROUP_LABEL: Record<string, string> = {
-  collector: tx("MyServices"), machines: tx("Machines"), services: tx("Services"), tools: tx("Installés à la main"), backups: tx("Sauvegardes"), agents: tx("Agents"), security: tx("Sécurité"),
+  collector: tx("MyServices"), machines: tx("Machines"), services: tx("Services"), tools: tx("Binaires système"), backups: tx("Sauvegardes"), agents: tx("Agents"), security: tx("Sécurité"),
 };
 const GROUP_TIP: Record<string, string> = {
   collector: tx("Dernier passage, collecte programmée, santé du réseau, total des mises à jour, version de MyServices"),
