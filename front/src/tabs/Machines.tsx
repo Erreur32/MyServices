@@ -463,7 +463,7 @@ function WatchSummary({ items, h, ip, focus, onShow }: Readonly<{ items: WatchIt
   const { ignored, set } = useContext(KernelIgnore);
   useEffect(() => { if (focus) { setSmall(false); setOpen((o) => new Set([...o, focus.kind])); } }, [focus]);   // opened at a notice (#…/watch/kernel): that line unfolded
   const pick = (v: boolean) => { setSmall(v); try { localStorage.setItem(WATCH_SMALL_KEY, v ? "1" : "0"); } catch { /* storage refused: the choice lasts this visit */ } };
-  const toggle = (k: WatchKind) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const toggle = (k: WatchKind) => setOpen((o) => { const n = new Set(o); if (n.has(k)) { n.delete(k); } else { n.add(k); } return n; });
   const kernelAside = !!h?.kernel?.has_errors && ignored[h.id] === kernelSig(h.kernel.samples);
   if (!items.length && !kernelAside) return null;   // nothing to watch: no block
   const count = (t: WatchTone) => items.filter((i) => i.tone === t).length;
@@ -710,13 +710,18 @@ function ConsoleBox({ children, cols }: Readonly<{ children: React.ReactNode; co
 }
 
 /** The kernel messages of a machine, as a framed log of its own across the whole section: the time in a dim column, the message wrapped, scrolling past a dozen lines */
+/** Each line with a stable key: the line itself, and its rank among identical lines (the journal may repeat a message in the same second) */
+function keyedLines(lines: string[]): { l: string; key: string }[] {
+  const seen = new Map<string, number>();
+  return lines.map((l) => { const n = (seen.get(l) ?? 0) + 1; seen.set(l, n); return { l, key: `${l}\u0000${n}` }; });
+}
 function KernelLines({ lines, tall = false, onPick }: Readonly<{ lines: string[]; tall?: boolean; onPick?: (line: string) => void }>) {   // onPick: a button per line, « always ignore »
   return (
     <span className={`grid ${onPick ? "grid-cols-[auto_minmax(0,1fr)_auto]" : "grid-cols-[auto_minmax(0,1fr)]"} items-start gap-x-3 gap-y-1 overflow-y-auto rounded-md border border-warn/40 bg-bg px-2.5 py-2 font-mono text-[11px] leading-snug ${tall ? "max-h-60" : "max-h-32"}`}>
-      {lines.map((l, i) => {
+      {keyedLines(lines).map(({ l, key }) => {
         const { when, msg } = kernelLine(l);
         return (
-          <Fragment key={i}>
+          <Fragment key={key}>
             <span className="whitespace-nowrap text-dim">{when}</span><span className="break-words text-muted">{msg}</span>
             {onPick && <button type="button" onClick={() => onPick(l)} title={tx("Toujours ignorer ce message (connu et sans danger)")} aria-label={tx("Toujours ignorer ce message (connu et sans danger)")}
               className="rounded p-0.5 text-dim hover:bg-bg2 hover:text-txt"><EyeOff size={12} aria-hidden /></button>}
