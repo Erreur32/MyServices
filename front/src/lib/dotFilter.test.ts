@@ -17,10 +17,10 @@ describe("pastille du menu : le clic montre ce que la bulle liste", () => {
     expect(DOT_FILTER.services).toEqual({ alert: ["on"] });
   });
 
-  it("connecteurs : la pastille va sur l'entrée Connecteurs, un Docker illisible sur Machines", () => {
+  it("connecteurs : la pastille va sur l'entrée Connecteurs, un Docker illisible sur Agents et SSH", () => {
     const d = { ...data, connectors: [{ type: "npm", name: "npm", ok: false, message: "boom" }, { type: "docker", name: "Jarvis", ok: false, message: "x" }] } as unknown as Data;
     const items = attention({ data: d }).filter((i) => i.tab === "settings");
-    expect(items.map((i) => [i.dot, i.href])).toEqual([["machines", "settings/machines"], ["connectors", "settings/connectors"]]);
+    expect(items.map((i) => [i.dot, i.href])).toEqual([["machine-access", "settings/machines/ssh"], ["connectors", "settings/connectors"]]);
     expect(DOT_FILTER.connectors).toBeUndefined();   // the dot opens the entry's address
   });
 

@@ -221,7 +221,7 @@ describe("every attention line leads somewhere", () => {
     expect(got.length).toBeGreaterThanOrEqual(5);
     expect(got.every((i) => !!i.category && i.action.length > 0 && (!!i.sel || !!i.href || i.tab))).toBe(true);
     expect(got.find((i) => i.category === "machines")?.sel).toEqual({ state: ["down"] });
-    expect(got.find((i) => i.text.startsWith("Docker illisible"))?.href).toBe("settings/machines");
+    expect(got.find((i) => i.text.startsWith("Docker illisible"))?.href).toBe("settings/machines/ssh");
     expect(got.find((i) => i.category === "sauvegardes")?.action).toBe("Voir le jeu");
   });
 

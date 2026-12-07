@@ -98,3 +98,14 @@ describe("lib/tabs", () => {
     expect(tabFromHash()).toBe("home");
   });
 });
+
+describe("short addresses light their first page", () => {
+  it("a tab or a section without its page lights the first one; « settings » alone none", () => {
+    const g = NAV;
+    expect(activeNav("#dns", g)).toBe("dns-servers");
+    expect(activeNav("#backups", g)).toBe("backups-machines");
+    expect(activeNav("#settings/alerts", g)).toBe("alerts-channels");
+    expect(activeNav("#settings/machines/agents", g)).toBe("machines-agents");   // moved under Collection, same address
+    expect(activeNav("#settings", g)).toBe("");
+  });
+});
