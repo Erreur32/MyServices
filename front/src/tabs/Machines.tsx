@@ -51,6 +51,7 @@ import { Badge, Cards, Count, Dim, Empty, Fill, FilterBar, GradientFill, Level, 
 import { byCount, plural, tx } from "../lib/i18n";
 import { hardwareRows } from "../lib/hardware";
 import { dropMarks } from "../lib/textScan";
+import { returnTo, under } from "../lib/returnTo";
 
 
 /** What each tile shows in the list under it when clicked (the same selection as the chips of the filter bar) */
@@ -1914,7 +1915,7 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
     {pageM ? (
       <MachinePage snap={snap} m={pageM} scan={scanOs[pageM.ip]} model={modelOf(pageM, snap.data.network, unifiOf(pageM))} state={st(pageM, true, true)} detail={(extra) => detailOf(pageM, extra)}
         figures={machineFigures(hb.get(pageM.ip), uptimeOf(pageM, unifiOf(pageM), freeboxOf(pageM, snap.data.network), haOf(pageM)) ?? null, watchOf(pageM).find((w) => w.tone !== "info")?.text)}
-        onMachine={onMachine} focusTab={target?.tab} onBack={() => { location.hash = "machines"; }} />
+        onMachine={onMachine} focusTab={target?.tab} back={returnTo(under(`#machines/${pageM.ip}`), "machines")} />
     ) : <div className="flex flex-col gap-4 py-1">
       <MachinesHead snap={snap} health={hb} watching={(m) => watchOf(m).some((w) => w.tone !== "info")} sel={f.sel} onSel={(sel) => {
         if (sel.state?.includes("off")) setHideOff(false);
