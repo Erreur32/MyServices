@@ -194,7 +194,7 @@ def _f2b_source(c: dict, limit: int) -> dict:
 
 
 def t_fail2ban(core, args, ctx):
-    """Security › Fail2ban as data: the machines' own fail2ban (agent or SSH), then each source (LogviewR, BanviewR) with its statistics and,
+    """Security › Fail2ban as data: the machines' own fail2ban (agent or SSH), then each source (BanviewR; LogviewR only while it still reads Fail2ban) with its statistics and,
     for BanviewR, the firewall of each instance (what it can read, the ipset and nft sets, the problems it finds)."""
     q, limit = str(args.get("query") or "").casefold(), max(1, min(int(args.get("limit") or 20), 50))
     machines = []
@@ -204,7 +204,8 @@ def t_fail2ban(core, args, ctx):
             machines.append({"machine": x.get("name"), "via": x.get("source"), "available": bool(f.get("available")), "readable": bool(f.get("access")) and not f.get("down"),
                              "banned_now": f.get("total") or 0, "rising": bool(f.get("rising")), "peak_24h": f.get("peak"), "usual": f.get("usual"), "jails": f.get("jails") or []})
     d = _data(core)
-    sources = [_f2b_source(c, limit) for c in d.get("security") or [] if not q or q in f"{c.get('connector')} {c.get('name')}".casefold()]
+    reads = [c for c in d.get("security") or [] if c.get("connector") != "logviewr" or "jails" in c]   # LogviewR reads only logs since 0.50.0
+    sources = [_f2b_source(c, limit) for c in reads if not q or q in f"{c.get('connector')} {c.get('name')}".casefold()]
     return {"generated": d.get("generated"), "machines": machines, "sources": sources}
 
 

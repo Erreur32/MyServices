@@ -1,22 +1,42 @@
-# Release notes: MyServices 0.49.1
+# Release notes: MyServices 0.50.0
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.49.1** (6 December 2026) keeps « Deal with now » to the real troubles: one trouble, one line.
+**0.50.0** (7 December 2026) gives each machine a page in tabs, reads Fail2ban through BanviewR, and makes the menu and the home page easier to follow.
 
 ## For everyone
 
-**« Deal with now »: one trouble, one line**
-- **A machine that no longer answers the ping** has a single line, which names what went down with it: its services and the connectors that read it. For example: « homeassistant no longer answers the ping: down with it, the service Home Assistant and the connector home-assistant ».
-- The same line replaces the echoes of that trouble: health « unreachable », backups « machine unreachable » and « Docker unreadable » for that machine.
-- **A service down on a machine that answers** has one line (as in 0.49.0, one per service, not per domain), which also says when its connector no longer reads it.
-- **A connector alone in trouble** (a token refused, the service up) keeps its own line: that is a trouble of its own.
-- Each domain and connector still has its event in Events.
+**A machine's page in tabs**
+- Its cards are sorted into **Overview, System, Services, Logs, Backups, Access and security**. One tab is shown at a time, and an empty tab is hidden.
+- A tab with a trouble carries a **red or yellow dot**, like the menu. A notice about the machine opens the tab that explains it.
+- Nothing is folded any more: sensors, disks, backup folders and copies are always in view.
+- **Logs**: the logs the machine's health check reads, and the biggest log files of the LogviewR running on it.
+- **Wazuh**: every critical, high and medium vulnerability, worst first, in a table you can sort. Each CVE links to its sheet.
+
+**Fail2ban comes from BanviewR**
+- Security › Fail2ban, its figures, statistics and alerts now read Fail2ban from **BanviewR** (and from each machine's own, by agent or SSH).
+- **LogviewR** reads only logs: its sources and its biggest files.
+- « Domains targeted » stays: LogviewR searches its web logs for the addresses BanviewR banned.
+- If LogviewR was your only Fail2ban source, link BanviewR in Collection › Connectors.
+
+**Finding your way**
+- **The menu** has Infrastructure and Applications groups. « Agents and SSH » is under Collection, and Accounts and access is a single page.
+- « Installed by hand » is now **« System binaries »**. « Declare a service » left the menu: it opens from **« + Service »** on All services.
+- **Numbers in the menu**: the new services waiting for your choice (yellow), the totals of All services and System binaries (grey).
+- **Menu dots**: a red and a yellow dot side by side. Their tooltip gives the count and the names in bold, in a wider bubble on the right of the mouse.
+- **The way back**: a machine or service page opened from the home page or a menu dot goes back there, at the same height.
+
+**The home page**
+- One line per backup set. A set on a machine that is down goes on that machine's line.
+- Each line keeps only its **« Voir »** button. On a connector line it opens that connector's window over the dashboard.
+- The « Your fleet live » frame is gone: the key figures above already say it.
+- **Fixed**: a machine that answers neither the ping nor SSH is now unreachable, even with SSH set. It used to count as reachable (« Reachable machines » 13/13 with a machine down).
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.49.1` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Image**: `ghcr.io/erreur32/myservices:0.50.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
 - **Agents**: Linux v16 and Windows v11, unchanged.
-- **Data**: each connector in `data.json` gives `host`, the host of its URL (an address or a name).
+- **Connectors**: LogviewR calls only `log_list_sources`, `log_list_files` and `log_search`, never a `f2b_*` tool. MCP `get_fail2ban` leaves out a LogviewR reading only logs.
+- **Addresses**: a machine tab is in the address, `#machines/<ip>/<tab>`. The old addresses still work.
 - **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing to do, see [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).

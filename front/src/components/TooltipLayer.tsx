@@ -1,12 +1,12 @@
 // Info-bulles aux couleurs du thème, pour toute la page : les attributs `title` natifs (gris, lents, sans mise en forme) sont repris au survol
 // et au clavier. Le texte passe en `data-tip` pour que le navigateur n'affiche pas aussi la sienne ; un bouton sans texte garde son nom accessible.
 import { MousePointerClick } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { splitAction } from "../lib/tip";
 
-interface Tip { text: string; x: number; y: number; below: boolean; large: boolean }
+interface Tip { text: string; x: number; y: number; large: boolean }   // x, y: the mouse (or, from the keyboard, the right edge of the element)
 
-const DELAY_MS = 150, GAP = 8, MARGIN = 8;
+const DELAY_MS = 150, OFFSET = 14, MARGIN = 8;   // OFFSET: from the mouse pointer, right and below
 
 /** Convention: on a multi-line tip the first line is a short heading (bold), the rest is the explanation (muted); a one-line tip stays plain */
 function splitTip(text: string): [string, string] {
@@ -49,10 +49,12 @@ function body(text: string): React.ReactNode {
   return out;
 }
 
-/** The arrow takes the colour of the part it touches: the heading strip below, the action strip above, else the body */
-function arrowBg(below: boolean, heading: boolean, action: boolean): string {
-  if (below) return heading ? "bg-bg" : "bg-card";
-  return action ? "bg-[color-mix(in_srgb,rgb(var(--link))_10%,rgb(var(--card)))]" : "bg-card";
+/** Where the bubble goes: right of and below the mouse; on the left of it, or above, when the window has no room there */
+function placeTip(x: number, y: number, w: number, h: number): { left: number; top: number } {
+  let left = x + OFFSET, top = y + OFFSET;
+  if (left + w > innerWidth - MARGIN) left = x - OFFSET - w;
+  if (top + h > innerHeight - MARGIN) top = y - OFFSET - h;
+  return { left: Math.max(MARGIN, left), top: Math.max(MARGIN, top) };
 }
 
 export function TooltipLayer() {
@@ -60,6 +62,7 @@ export function TooltipLayer() {
   const box = useRef<HTMLDivElement>(null);
   const target = useRef<Element | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const mouse = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const hide = () => { clearTimeout(timer.current); target.current = null; setTip(null); };
@@ -72,6 +75,7 @@ export function TooltipLayer() {
       }
     };
     const show = (e: Event) => {
+      mouse.current = e instanceof MouseEvent ? { x: e.clientX, y: e.clientY } : null;
       const t = e.target instanceof Element ? e.target.closest("[title], [data-tip]") : null;
       if (!t || t === target.current) return;
       take(t);
@@ -80,14 +84,15 @@ export function TooltipLayer() {
       hide();
       target.current = t;
       timer.current = setTimeout(() => {
-        const r = t.getBoundingClientRect();
-        const below = r.top < 80;  // pas de place au-dessus : sous l'élément
-        setTip({ text, x: r.left + r.width / 2, y: below ? r.bottom : r.top, below, large: (t as HTMLElement).dataset.tipLarge !== undefined });
+        const r = t.getBoundingClientRect(), m = mouse.current ?? { x: r.right, y: r.top + r.height / 2 };   // the keyboard: right of the element
+        setTip({ text, x: m.x, y: m.y, large: (t as HTMLElement).dataset.tipLarge !== undefined });
       }, DELAY_MS);
     };
+    const moved = (e: MouseEvent) => { mouse.current = { x: e.clientX, y: e.clientY }; };   // where the mouse rests when the delay ends
     const out = (e: Event) => { if (target.current && (!(e instanceof MouseEvent) || !target.current.contains(e.relatedTarget as Node | null))) hide(); };
     const opts = { capture: true } as const;
     addEventListener("mouseover", show, opts);
+    addEventListener("mousemove", moved, { passive: true, capture: true });
     addEventListener("focusin", show, opts);
     addEventListener("mouseout", out, opts);
     addEventListener("focusout", hide, opts);
@@ -96,28 +101,26 @@ export function TooltipLayer() {
     addEventListener("keydown", hide, opts);
     return () => {
       clearTimeout(timer.current);
-      removeEventListener("mouseover", show, opts); removeEventListener("focusin", show, opts); removeEventListener("mouseout", out, opts);
+      removeEventListener("mouseover", show, opts); removeEventListener("mousemove", moved, opts); removeEventListener("focusin", show, opts); removeEventListener("mouseout", out, opts);
       removeEventListener("focusout", hide, opts); removeEventListener("mousedown", hide, opts); removeEventListener("scroll", hide, opts); removeEventListener("keydown", hide, opts);
     };
   }, []);
 
-  // Une fois affichée, la bulle est recentrée dans la fenêtre sans jamais déborder
-  const [shift, setShift] = useState(0);
-  useEffect(() => {
-    if (!tip || !box.current) { setShift(0); return; }
-    const w = box.current.offsetWidth, left = tip.x - w / 2;
-    setShift(Math.min(0, innerWidth - MARGIN - (left + w)) + Math.max(0, MARGIN - left));
+  // Once drawn, its size is known: right of the mouse, kept inside the window
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!tip || !box.current) { setPos(null); return; }
+    setPos(placeTip(tip.x, tip.y, box.current.offsetWidth, box.current.offsetHeight));
   }, [tip]);
 
   if (!tip) return null;
   const [text, action] = splitAction(tip.text), [head, rest] = splitTip(text);
   return (
-    <div ref={box} role="tooltip" className={`pointer-events-none fixed z-[100] w-max animate-[tip-in_.12s_ease-out] whitespace-pre-line overflow-hidden rounded-lg border border-line bg-card px-2.5 py-1.5 leading-snug text-txt shadow-lg shadow-black/30 ${tip.large ? "min-w-72 max-w-[calc(100vw-1rem)] text-sm" : "max-w-[min(28rem,calc(100vw-1rem))] text-xs"}`}
-      style={{ left: tip.x + shift, top: tip.below ? tip.y + GAP : tip.y - GAP, transform: `translate(-50%, ${tip.below ? "0" : "-100%"})` }}>
+    <div ref={box} role="tooltip" className={`pointer-events-none fixed z-[100] w-max animate-[tip-in_.12s_ease-out] whitespace-pre-line overflow-hidden rounded-lg border-2 border-link/60 bg-card px-2.5 py-1.5 leading-snug text-txt shadow-xl shadow-black/50 ${tip.large ? "min-w-72 max-w-[calc(100vw-1rem)] text-sm" : "max-w-[min(40rem,calc(100vw-1rem))] text-xs"}`}
+      style={pos ?? { left: 0, top: 0, visibility: "hidden" }}>{/* hidden the time it is measured */}
       {head && <b className={`block text-txt ${rest ? "-mx-2.5 -mt-1.5 mb-1.5 border-b border-line/60 bg-bg px-2.5 py-1.5" : ""}`}>{head}</b>}{/* heading = the darkest tone of the theme, like the card header strips */}
       {rest && <span className={head ? "block text-muted" : ""}>{body(rest)}</span>}
       {action && <span className={`-mx-2.5 -mb-1.5 flex items-center gap-1.5 border-t border-line bg-link/10 px-2.5 py-1 text-[11.5px] font-semibold text-link ${text ? "mt-1.5" : "-mt-1.5"}`}><MousePointerClick size={13} aria-hidden className="shrink-0" />{action}</span>}{/* what a click on the element does: a strip, so nobody tries to click the bubble */}
-      <span aria-hidden className={`absolute h-2 w-2 rotate-45 border border-line ${arrowBg(tip.below, !!(head && rest), !!action)} ${tip.below ? "-top-1 border-b-0 border-r-0" : "-bottom-1 border-l-0 border-t-0"}`} style={{ left: `calc(50% - ${shift}px - 4px)` }} />
     </div>
   );
 }

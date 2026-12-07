@@ -1,6 +1,6 @@
 // Machines : accès (ping, SSH), système, serveurs (NPM, Apache, Docker), services et santé de chaque machine.
-import { Archive, Cable, Monitor, Plus, Puzzle, FolderOpen, Bot, Box, Copy, Cpu, Crosshair, ArrowUpCircle, Boxes, Bug, Check, ChevronDown, ChevronRight, ChevronUp, Container, Clock, Database, Eye, EyeOff, FolderSync, Gauge, Globe, HardDrive, HeartPulse, IdCard, Info, KeyRound, Layers, MemoryStick, Plug, RefreshCw, RotateCw, ScanSearch, Server, SlidersHorizontal, ServerCrash, ShieldAlert, Thermometer, Timer, Unplug, WifiOff, Workflow, type LucideIcon } from "lucide-react";
-import { Fragment, createContext, useContext, useRef, useCallback, useEffect, useMemo, useState } from "react";
+import { Archive, Cable, Monitor, Plus, Puzzle, FolderOpen, Bot, Box, Copy, Cpu, Crosshair, ArrowUpCircle, Boxes, Bug, Check, ChevronDown, ChevronRight, ChevronUp, Container, Clock, Database, Eye, EyeOff, FolderSync, Gauge, Globe, HardDrive, HeartPulse, IdCard, Info, KeyRound, Layers, MemoryStick, Plug, RefreshCw, RotateCw, ScanSearch, Server, SlidersHorizontal, ServerCrash, ScrollText, ShieldAlert, Thermometer, Timer, Unplug, WifiOff, Workflow, type LucideIcon } from "lucide-react";
+import { Fragment, createContext, useContext, useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { read, type Snapshot } from "../api";
 import { Copyable } from "../components/form";
 import { groupByHost } from "../lib/machineGroups";
@@ -10,13 +10,12 @@ import { LOAD_HIGH, loadOf, machineFigures, shortProbe } from "../lib/machineFig
 import { hostName, status } from "../lib/status";
 import { modelService } from "../lib/modelService";
 import { SwitchPanel } from "./UnifiCards";
-import type { AddressSheet, Backups, LinkSource, HealthHost, Host, HostSystem, Machine, MachineLinks, NetDevice, NetScan, NetworkConnector, FreeboxInfo, ServiceStatus, UnifiDevice, UnifiSystem } from "../types";
+import type { AddressSheet, Backups, LinkSource, HealthHost, Host, HostSystem, Machine, MachineLinks, NetDevice, NetScan, NetworkConnector, FreeboxInfo, SecurityConnector, ServiceStatus, UnifiDevice, UnifiSystem } from "../types";
 import { AddonStrip, HaAddons } from "../components/ServiceStatusCards";
 import { unifiDeviceOf, unifiDevices, unifiHealth, unifiSystem, withSystem } from "../lib/unifi";
 import { fibreLight, freeboxHealth, freeboxOf, type FibreLight } from "../lib/freebox";
 import { appIcon, modelIcon } from "../lib/appIcons";
 import { MachinePage, type PageCards } from "./MachinePage";
-import { machineFromHash } from "../lib/machineHash";
 import { MSTATE, ORDER, OS_LABEL, OS_ORDER, mState, networkTool, osOfMachine, stateBadge, type MState, type OsKind } from "../lib/machines";
 import { OsGlyph } from "../components/OsGlyph";
 import { FoldPanel } from "../components/FoldPanel";
@@ -37,7 +36,7 @@ import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
 import { BandwidthTile } from "../components/BandwidthTile";
 import { PageHead } from "../components/PageHead";
 import type { TilePoint } from "../lib/tileHistory";
-import { DetailMore, DetailRow, DetailSection } from "../components/DetailSection";
+import { DetailRow, DetailSection } from "../components/DetailSection";
 import { SoftwareTable, modeLabel } from "../components/WebServers";
 import { veeamOf, type VeeamRow } from "../lib/veeamMachines";
 import { primary, quiet } from "../lib/forms";
@@ -51,6 +50,10 @@ import { Badge, Cards, Count, Dim, Empty, Fill, FilterBar, GradientFill, Level, 
 import { byCount, plural, tx } from "../lib/i18n";
 import { hardwareRows } from "../lib/hardware";
 import { dropMarks } from "../lib/textScan";
+import { returnTo, under } from "../lib/returnTo";
+import { MACHINE_VIEWS, machineFromHash, viewOfWatch, type MachineView } from "../lib/machineHash";
+import { MachineTabBar, viewDots } from "./MachineTabs";
+import { LogviewrLogs, logviewrOn } from "../components/LogviewrLogs";
 
 
 /** What each tile shows in the list under it when clicked (the same selection as the chips of the filter bar) */
@@ -737,17 +740,26 @@ function JailsLine({ jails }: Readonly<{ jails: Jail[] }>) {
   return <span className={banned ? "text-warn" : ""}>{tx("{0} · {1}", plural(banned, "bannie"), plural(jails.length, "prison"))}</span>;
 }
 
-/** The long lists of the health card, folded at its foot: big log files, Fail2ban jails */
-function HealthMore({ h }: Readonly<{ h: HealthHost }>) {
-  const logs = logRows(h.logs), f2b = h.system?.fail2ban;
-  const jails = f2b?.available && f2b.access && !f2b.down ? f2b.jails ?? [] : [];
-  if (!logs.length && !jails.length) return null;
-  const what = [logs.length ? tx("Gros journaux") : "", jails.length ? tx("Prisons Fail2ban") : ""].filter(Boolean).join(" · ");
+/** The big log files of the machine (and the systemd journal), the biggest first: the Logs tab */
+export function LogsSection({ h, from }: Readonly<{ h?: HealthHost; from: Origin[] }>) {
+  const logs = h ? logRows(h.logs) : [];
+  if (!logs.length) return null;
   return (
-    <DetailMore label={`${what} (${logs.length + jails.length})`}>
-      {logs.length > 0 && <DetailRow k={tx("Gros journaux")} wide><MiniTable rows={logs} /></DetailRow>}
-      {jails.length > 0 && <DetailRow k="Fail2ban" wide><MiniTable rows={jails.map((j) => ({ name: j.name, value: plural(j.banned, "bannie"), tone: j.banned ? "text-warn" : "", dim: !j.banned }))} /></DetailRow>}
-    </DetailMore>
+    <Section sec="logs" icon={ScrollText} title={tx("Gros journaux ({0})", logs.length)} tone={logs.some((l) => l.tone) ? "warn" : "link"} from={from}>
+      <div className="px-3 py-2"><MiniTable rows={logs} /></div>
+    </Section>
+  );
+}
+
+/** The Fail2ban jails of the machine, the banned addresses of each: the Access and security tab */
+export function JailsSection({ h, from }: Readonly<{ h?: HealthHost; from: Origin[] }>) {
+  const f2b = h?.system?.fail2ban;
+  const jails = f2b?.available && f2b.access && !f2b.down ? f2b.jails ?? [] : [];
+  if (!jails.length) return null;
+  return (
+    <Section sec="fail2ban" icon={ShieldAlert} title="Fail2ban" tone={jails.some((j) => j.banned) ? "warn" : "ok"} from={from}>
+      <div className="px-3 py-2"><MiniTable rows={jails.map((j) => ({ name: j.name, value: plural(j.banned, "bannie"), tone: j.banned ? "text-warn" : "", dim: !j.banned }))} /></div>
+    </Section>
   );
 }
 
@@ -855,7 +867,6 @@ function ResourceRows({ h }: Readonly<{ h: HealthHost }>) {
   const disks = (h.disks || []).filter((d) => (d.size_gb ?? 1) >= 1).sort((a, b) => b.used_pct - a.used_pct);   // the fullest first: an alert is never on a folded disk
   const diskBar = (d: (typeof disks)[number]) => bar(d.mount, d.used_pct, d.avail_gb != null ? `${d.avail_gb.toFixed(0)} ${tx("Go libres")}` : undefined);
   const moreDisks = disks.slice(DISKS_SHOWN), sensors = h.temp?.sensors ?? [], fans = h.fans ?? [];
-  const what = [moreDisks.length ? tx("Autres disques") : "", sensors.length ? tx("Sondes") : "", fans.length ? tx("Ventilateur") : ""].filter(Boolean).join(" · ");
   return (
     <>
       {h.res?.available && bar(tx("CPU"), h.res.cpu_pct)}
@@ -872,11 +883,9 @@ function ResourceRows({ h }: Readonly<{ h: HealthHost }>) {
           <span className={h.vms.running ? "" : "text-dim"}>{tx("{0} en marche sur {1}", h.vms.running, h.vms.total)}</span>
         </DetailRow>
       )}
-      {what && <DetailMore label={`${what} (${moreDisks.length + sensors.length + fans.length})`}>
-        {moreDisks.map(diskBar)}
+      {moreDisks.map(diskBar)}
         {sensors.length > 0 && <DetailRow k={tx("Sondes")} title={tx("Sondes")}><ProbeChips items={sensors.map((x) => ({ name: shortProbe(x.name), full: x.name, value: `${Math.round(x.celsius)} °C`, tone: heatClass(x.celsius) }))} /></DetailRow>}
         {fans.length > 0 && <DetailRow k={tx("Ventilateur")} title={tx("Ventilateur")}><ProbeChips items={fans.map((f) => ({ name: f.name, value: `${Math.round(f.rpm)} ${tx("tr/min")}`, tone: "" }))} /></DetailRow>}
-      </DetailMore>}
     </>
   );
 }
@@ -989,7 +998,6 @@ export function MachineBackupsSection({ m, backups }: Readonly<{ m: Machine; bac
           })}
         </ConsoleBox>
       </Row>}
-      {dirs.length + copies.length > 0 && <DetailMore label={`${tx("Dossiers et réplication")} (${dirs.length + copies.length})`}>
       {dirs.length > 0 && <Row wide k={tx("Dossiers")}>
         <ConsoleBox cols="minmax(0,1fr) auto auto">
           {dirs.map((d) => (
@@ -1013,7 +1021,6 @@ export function MachineBackupsSection({ m, backups }: Readonly<{ m: Machine; bac
           ))}
         </ConsoleBox>
       </Row>}
-      </DetailMore>}
     </Section>
   );
 }
@@ -1034,7 +1041,7 @@ export function SharedBackupsSection({ m, backups, from }: Readonly<{ m: Machine
       {late > 0 && <Row k={tx("En retard")}><span className="text-warn">{plural(late, "jeu", "jeux")}</span></Row>}
       {host.sets.length > 0 && <Row k={tx("Jeux produits ici")}>{host.sets.length}</Row>}
       {hosted.length > 0 && (
-        <DetailMore label={tx("Les {0} copies", hosted.length)}>
+        <Row wide k={tx("Copies")}>
           <ConsoleBox cols="minmax(0,1fr) auto">
             {hosted.map(({ s, l }) => (
               <Fragment key={`${s.id}-${l.label}`}>
@@ -1043,76 +1050,76 @@ export function SharedBackupsSection({ m, backups, from }: Readonly<{ m: Machine
               </Fragment>
             ))}
           </ConsoleBox>
-        </DetailMore>
+        </Row>
       )}
     </Section>
   );
 }
 
-/** Ligne dépliée à la demande : cinq rubriques (identité, système, accès, logiciels, santé), chacune avec l'origine de ses données */
-/** One of the three columns of the machine page, always the same subjects at the same place; wide: across the two columns of a smaller screen */
-function PageColumn({ title, wide = false, full = false, className = "", children }: Readonly<{ title: string; wide?: boolean; full?: boolean; className?: string; children: React.ReactNode }>) {
-  return (
-    <div className={`min-w-0 ${wide ? "lg:col-span-2" : ""} ${wide && !full ? "xl:col-span-1" : ""} ${full ? "xl:col-span-2" : ""} ${className}`}>
-      <h2 className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wide text-dim">{title || "\u00a0"}</h2>
-      <div className={`${wide ? "gap-3 lg:columns-2" : ""} ${wide && !full ? "xl:columns-1" : ""}`}>{children}</div>
-    </div>
-  );
-}
-
-function Detail({ m, h, mac, net, from, watch, npmIps, ha, unifi, unifiSys, unifiNet, freebox, onFilter, focus, backups, pve, sheet, hosts, extra, stamp }: Readonly<{ stamp?: string; hosts?: Host[]; pve?: string; sheet?: AddressSheet; backups?: Backups | null; extra?: PageCards; focus?: { kind: WatchKind; n: number } | null; onFilter?: (sel: Selected) => void; m: Machine; h?: HealthHost; mac?: string; net?: NetDevice; from: ReturnType<typeof originsOf>; watch: WatchItem[]; npmIps?: Record<string, string>; ha?: ServiceStatus; unifi?: UnifiDevice; unifiSys?: UnifiSystem; unifiNet?: UnifiNet; freebox?: FreeboxInfo }>) {
+/** The page of one machine below its figures: its tabs, then the cards of the tab picked. Every panel stays in the page (hidden but the one
+ *  shown), so a notice's link finds its card and a tab with nothing in it is seen and hidden */
+function Detail({ m, h, mac, net, from, watch, npmIps, ha, unifi, unifiSys, unifiNet, freebox, onFilter, focus, backups, pve, sheet, hosts, extra, stamp, view = "apercu", onView, logviewr }: Readonly<{ stamp?: string; hosts?: Host[]; pve?: string; sheet?: AddressSheet; backups?: Backups | null; extra?: PageCards; focus?: { kind: WatchKind; n: number } | null; onFilter?: (sel: Selected) => void; m: Machine; h?: HealthHost; mac?: string; net?: NetDevice; from: ReturnType<typeof originsOf>; watch: WatchItem[]; npmIps?: Record<string, string>; ha?: ServiceStatus; unifi?: UnifiDevice; unifiSys?: UnifiSystem; unifiNet?: UnifiNet; freebox?: FreeboxInfo; view?: MachineView; onView?: (v: MachineView) => void; logviewr?: SecurityConnector[] }>) {
   const unifiOnly = !!unifi && !m.info && !m.agent;   // read only through UniFi: no SSH, no agent
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { if (focus) setTimeout(() => showWatch(root.current, focus.kind), 120); }, [focus]);   // opened from a badge: show where its notice is explained
+  const [empty, setEmpty] = useState<ReadonlySet<MachineView>>(new Set());
+  useLayoutEffect(() => {   // a tab whose panel drew no card: hidden from the bar
+    const none = new Set(MACHINE_VIEWS.filter((v) => !root.current?.querySelector(`[data-view="${v}"] section`)));
+    setEmpty((was) => (was.size === none.size && [...none].every((v) => was.has(v)) ? was : none));
+  });
+  const show = (kind: WatchKind) => { onView?.(viewOfWatch(kind)); setTimeout(() => showWatch(root.current, kind), 60); };   // its tab first, then its card
   const i = m.info, hw = hardwareRows(m.agent?.hardware);
-  const middle = !!extra?.running || !!ha || !!freebox || unifiOnly;   // nothing here: the access cards take its place
   const software = !(freebox && (freebox.vms || freebox.vm_system)) && !(!freebox && unifiOnly);   // a Freebox or a device read through UniFi has its own card
+  const panel = (v: MachineView, children: React.ReactNode) => (
+    <div data-view={v} hidden={v !== view} className="gap-3 lg:columns-2">{children}</div>
+  );
   return (
     <div ref={root} className="flex flex-col gap-3">
-      <WatchSummary items={watch} onShow={(kind) => showWatch(root.current, kind)} />
-      <div className="grid items-start gap-3 lg:grid-cols-2 xl:grid-cols-[1fr_1.35fr_1fr] xl:grid-rows-[auto_1fr]">
-      <PageColumn title={tx("État de la machine")} className="xl:row-span-2">
-      <HealthSection h={h} from={from.health} />
-      <SystemSection h={h} from={uniqueOrigins([...from.os, ...from.health])}>
-        <Row k={tx("Système")}>{i?.os || m.agent?.os || haSystemName(ha) || undefined}</Row>
-        {ha?.system && <HaSystemRows sys={ha.system} />}
-        {unifi && <UnifiRows d={unifi} sys={unifiSys} />}
-        {freebox?.system && <FreeboxRows fb={freebox} />}
-        <Row k={tx("Noyau")}>{i?.kernel || m.agent?.kernel || undefined}</Row>
-        <Row k={tx("En marche")}>{uptimeOf(m, unifi, freebox, ha) ? dur(uptimeOf(m, unifi, freebox, ha)!) : undefined}</Row>
-        {hw.map(([k, v]) => <Row key={k} k={k}>{v}</Row>)}
-        <GpuRows m={m} hosts={hosts} onFilter={onFilter} />
-      </SystemSection>
-      <UpdatesSection h={h} windows={!!m.agent || h?.os === "windows"} from={from.health} freebox={freebox} unifi={unifi} unifiSys={unifiSys} ha={ha} />
-      {freebox?.connection && <FreeboxLineSection fb={freebox} from={from.ssh} stamp={stamp ?? ""} />}
-      {freebox?.ftth && <FreeboxFibreSection fb={freebox} from={from.ssh} />}
-      <IdentitySection m={m} mac={mac} net={net} from={uniqueOrigins([...from.role, ...from.mac])} tool={freebox || unifi ? "MynetworK" : undefined} pve={pve} sheet={sheet} />
-      {extra?.state}
-      </PageColumn>
-
-      {software && (
-        <PageColumn title={tx("Ce qui tourne dessus")} className="lg:order-first lg:col-span-2 xl:order-none">
-          <SoftwareSection m={m} down={watch.find((w) => w.kind === "services")?.detail} hosts={hosts ?? []} npmIps={npmIps} ha={ha} from={from.services} onFilter={onFilter} />
-        </PageColumn>
-      )}
-
-      {middle && <PageColumn title={software ? "" : tx("Ce qui tourne dessus")}>
-      {freebox && (freebox.vms || freebox.vm_system) && <FreeboxVmSection fb={freebox} from={from.services} />}
-      {!freebox && unifiOnly && <UnifiNetworkSection d={unifi} sys={unifiSys} net={unifiNet} from={from.services} />}
-      {extra?.running}
-      {ha && <HaInsideSection ha={ha} from={from.services} />}
-      </PageColumn>}
-
-      <PageColumn title={tx("Accès et protection")} wide full={!middle}>
-      <MachineBackupsSection m={m} backups={backups} />
-      <SharedBackupsSection m={m} backups={backups} from={from.services} />
-      {ha && <HaBackupsSection ha={ha} from={from.services} />}
-      {extra?.protection}
-      {freebox && <FreeboxAccessSection fb={freebox} from={from.ssh} />}
-      {!freebox && unifiOnly && <UnifiAccessSection d={unifi} sys={unifiSys} mac={mac} from={from.ssh} />}
-      {!freebox && !unifiOnly && <AccessSection m={m} from={from.ssh} />}
-      </PageColumn>
-      </div>
+      <MachineTabBar view={view} dots={viewDots(m.ip, watch, backups)} hidden={empty} onPick={(v) => onView?.(v)} />
+      {panel("apercu", <>
+        <div className="mb-3 break-inside-avoid"><WatchSummary items={watch} onShow={show} /></div>
+        <HealthSection h={h} from={from.health} />
+        <IdentitySection m={m} mac={mac} net={net} from={uniqueOrigins([...from.role, ...from.mac])} tool={freebox || unifi ? "MynetworK" : undefined} pve={pve} sheet={sheet} />
+      </>)}
+      {panel("systeme", <>
+        <SystemSection h={h} from={uniqueOrigins([...from.os, ...from.health])}>
+          <Row k={tx("Système")}>{i?.os || m.agent?.os || haSystemName(ha) || undefined}</Row>
+          {ha?.system && <HaSystemRows sys={ha.system} />}
+          {unifi && <UnifiRows d={unifi} sys={unifiSys} />}
+          {freebox?.system && <FreeboxRows fb={freebox} />}
+          <Row k={tx("Noyau")}>{i?.kernel || m.agent?.kernel || undefined}</Row>
+          <Row k={tx("En marche")}>{uptimeOf(m, unifi, freebox, ha) ? dur(uptimeOf(m, unifi, freebox, ha)!) : undefined}</Row>
+          {hw.map(([k, v]) => <Row key={k} k={k}>{v}</Row>)}
+          <GpuRows m={m} hosts={hosts} onFilter={onFilter} />
+        </SystemSection>
+        <UpdatesSection h={h} windows={!!m.agent || h?.os === "windows"} from={from.health} freebox={freebox} unifi={unifi} unifiSys={unifiSys} ha={ha} />
+        {freebox?.connection && <FreeboxLineSection fb={freebox} from={from.ssh} stamp={stamp ?? ""} />}
+        {freebox?.ftth && <FreeboxFibreSection fb={freebox} from={from.ssh} />}
+      </>)}
+      {panel("services", <>
+        {software && <SoftwareSection m={m} down={watch.find((w) => w.kind === "services")?.detail} hosts={hosts ?? []} npmIps={npmIps} ha={ha} from={from.services} onFilter={onFilter} />}
+        {freebox && (freebox.vms || freebox.vm_system) && <FreeboxVmSection fb={freebox} from={from.services} />}
+        {!freebox && unifiOnly && <UnifiNetworkSection d={unifi} sys={unifiSys} net={unifiNet} from={from.services} />}
+        {extra?.running}
+        {ha && <HaInsideSection ha={ha} from={from.services} />}
+        {extra?.state}
+      </>)}
+      {panel("journaux", <>
+        <LogsSection h={h} from={from.health} />
+        {logviewr?.map((c) => <LogviewrLogs key={c.name} c={c} />)}
+      </>)}
+      {panel("sauvegardes", <>
+        <MachineBackupsSection m={m} backups={backups} />
+        <SharedBackupsSection m={m} backups={backups} from={from.services} />
+        {ha && <HaBackupsSection ha={ha} from={from.services} />}
+      </>)}
+      {panel("acces", <>
+        {freebox && <FreeboxAccessSection fb={freebox} from={from.ssh} />}
+        {!freebox && unifiOnly && <UnifiAccessSection d={unifi} sys={unifiSys} mac={mac} from={from.ssh} />}
+        {!freebox && !unifiOnly && <AccessSection m={m} from={from.ssh} />}
+        <JailsSection h={h} from={from.health} />
+        {extra?.protection}
+      </>)}
     </div>
   );
 }
@@ -1667,7 +1674,6 @@ export function HealthSection({ h, from }: Readonly<{ h?: HealthHost; from: Orig
           </Row>
           <HealthRows h={h} />
           <Row k="Systemd">{failed ? <span className="text-bad">{plural(failed, "service en échec", "services en échec")}</span> : undefined}</Row>
-          <HealthMore h={h} />
         </> : <Dim>{tx("non suivie")}</Dim>}
       </Section>
   );
@@ -1884,7 +1890,8 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
   const admin = snap.me.role === "admin";
   const detailOf = (m: Machine, extra?: PageCards) => {
     const h = hb.get(m.ip);
-    return <Detail extra={extra} m={m} h={h} watch={watchOf(m)} mac={macOf(m)} net={seen.get(m.ip)} from={originsOf(m, snap, h, !!scanOs[m.ip]?.os, seen.has(m.ip))} npmIps={snap.data.npm_instances} hosts={snap.data.hosts} onFilter={onFilter} focus={focus} backups={snap.backups} ha={haOf(m)} unifi={unifiOf(m)} unifiSys={unifiOf(m) ? sysUnifi : undefined} unifiNet={unifiNetwork} freebox={freeboxOf(m, snap.data.network)} sheet={snap.data.sheets?.[m.ip]} stamp={snap.data.generated} pve={snap.data.virtualization?.find((c) => c.connector === "proxmox" && c.version && (c.ip === m.ip || c.name === m.links?.hypervisor?.instance))?.version ?? undefined} />;
+    const onView = (v: MachineView) => location.replace(`#machines/${m.ip}` + (v === "apercu" ? "" : "/" + v));   // replace: « back » leaves the page, not its tabs one by one
+    return <Detail view={target?.view} onView={onView} logviewr={logviewrOn(m.ip, snap.data.security, snap.data.hosts)} extra={extra} m={m} h={h} watch={watchOf(m)} mac={macOf(m)} net={seen.get(m.ip)} from={originsOf(m, snap, h, !!scanOs[m.ip]?.os, seen.has(m.ip))} npmIps={snap.data.npm_instances} hosts={snap.data.hosts} onFilter={onFilter} focus={focus} backups={snap.backups} ha={haOf(m)} unifi={unifiOf(m)} unifiSys={unifiOf(m) ? sysUnifi : undefined} unifiNet={unifiNetwork} freebox={freeboxOf(m, snap.data.network)} sheet={snap.data.sheets?.[m.ip]} stamp={snap.data.generated} pve={snap.data.virtualization?.find((c) => c.connector === "proxmox" && c.version && (c.ip === m.ip || c.name === m.links?.hypervisor?.instance))?.version ?? undefined} />;
   };
   const [view, pickView] = useStoredView("ms.machines.view", "table");  // Tableau ou Cartes, retenu
   const cardGroups = useMemo(() => groupByHost(sort.sorted), [sort.sorted]);   // the cards: a hypervisor node and its VMs together
@@ -1914,7 +1921,7 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
     {pageM ? (
       <MachinePage snap={snap} m={pageM} scan={scanOs[pageM.ip]} model={modelOf(pageM, snap.data.network, unifiOf(pageM))} state={st(pageM, true, true)} detail={(extra) => detailOf(pageM, extra)}
         figures={machineFigures(hb.get(pageM.ip), uptimeOf(pageM, unifiOf(pageM), freeboxOf(pageM, snap.data.network), haOf(pageM)) ?? null, watchOf(pageM).find((w) => w.tone !== "info")?.text)}
-        onMachine={onMachine} focusTab={target?.tab} onBack={() => { location.hash = "machines"; }} />
+        onMachine={onMachine} focusTab={target?.tab} back={returnTo(under(`#machines/${pageM.ip}`), "machines")} />
     ) : <div className="flex flex-col gap-4 py-1">
       <MachinesHead snap={snap} health={hb} watching={(m) => watchOf(m).some((w) => w.tone !== "info")} sel={f.sel} onSel={(sel) => {
         if (sel.state?.includes("off")) setHideOff(false);

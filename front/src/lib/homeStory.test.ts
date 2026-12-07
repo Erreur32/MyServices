@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
 import { alertPlaces, lastBackup, specialDay, storyText, storyTitle } from "./homeLines";
-import { fleet, homeStory, installTools, keyCounts } from "./homeStory";
+import { homeStory, installTools, keyCounts } from "./homeStory";
 import type { Attention } from "./summary";
 
 const m = (name: string, ping: boolean, off = false) => ({ ip: `10.0.0.${name.length}`, name, ping, off, services: 0, npm: 0, down: 0 });
@@ -24,15 +24,6 @@ describe("home page figures", () => {
     expect(homeStory(s, []).tone).toBe("ok");
     expect(homeStory(s, [alert], 1)).toMatchObject({ tone: "warn", title: "Presque parfait, il reste **un point** à voir.", text: "Tout se passe du côté de **la santé des machines**." });
     expect(homeStory(s, [{ ...alert, level: "crit" }]).tone).toBe("bad");
-  });
-
-  it("the live list puts the machines to watch first and keeps to its limit", () => {
-    const machines = [m("a", true), m("bb", true), m("ccc", false), m("dddd", false, true), m("eeeee", true), m("ffffff", true), m("ggggggg", true)];
-    const { rows, total } = fleet(snap(machines, { "10.0.0.2": "warn" }));
-    expect(total).toBe(7);
-    expect(rows).toHaveLength(6);
-    expect(rows.slice(0, 2).map((r) => r.machine.name)).toEqual(["ccc", "bb"]);
-    expect(rows.map((r) => r.machine.name)).not.toContain("dddd");
   });
 });
 

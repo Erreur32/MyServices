@@ -12,7 +12,7 @@ THREAT = {"key": "ip:203.0.113.5", "kind": "ip_escalation", "ips": ["203.0.113.5
 
 def row(connector: str, ok: bool = True) -> dict:
     return {"connector": connector, "name": connector, "label": {"banviewr": "BanviewR", "logviewr": "LogviewR"}[connector], "ok": ok,
-            "threats": [THREAT], "stats": {"by_jail": [{"jail": "sshd", "d1": 40, "d7": 46}]}}
+            "jails": ["sshd"], "threats": [THREAT], "stats": {"by_jail": [{"jail": "sshd", "d1": 40, "d7": 46}]}}   # an older LogviewR that still reads Fail2ban
 
 
 class Overlap(unittest.TestCase):
@@ -29,6 +29,10 @@ class Overlap(unittest.TestCase):
             fail2ban.mark_overlap(rows)
             self.assertNotIn("f2b_shadow", rows[0])
             self.assertEqual(len(fail2ban.counted(rows)), len(rows))
+
+    def test_logviewr_reading_only_logs_is_no_source(self):
+        logs = {"connector": "logviewr", "name": "lv", "ok": True, "log_sources": 2, "big_logs": []}
+        self.assertEqual(fail2ban.counted([logs, row("banviewr")]), [row("banviewr")])
 
     def test_one_alert_per_threat_and_per_surge(self):
         rows = [row("logviewr"), row("banviewr")]

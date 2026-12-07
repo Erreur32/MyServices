@@ -11,6 +11,30 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.50.0 (2026-12-07)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **Machine page in tabs.** Overview, System, Services, Logs, Backups, Access and security: one tab shown at a time, its address `#machines/<ip>/<tab>`, an empty tab hidden. A tab with a trouble carries a red or yellow dot, like the menu; a notice of the machine opens the tab that explains it. Nothing is folded any more: sensors, disks, backup folders and copies are always shown.
+- **Machine page, Logs tab.** The logs the machine's health pass reads, and the biggest log files of the LogviewR running on that machine (found by the IP or the NPM domain of its connector URL).
+- **Wazuh: every vulnerability.** Every critical, high and medium CVE of a machine (up to 200), worst first, in a sortable table where each CVE links to its NVD sheet.
+- **The way back.** A machine or service page opened from anywhere (the home page, a menu dot, another page) goes back to that page, at the same height, and its button names it.
+- **Home: « Voir » on a connector line** opens that connector's window over the dashboard, so the next line can be checked at once.
+- **Menu: a red and a yellow dot side by side**, each with its own alerts. Their tooltip gives the count, names machines and services in bold, sits right of the mouse in a wider, framed bubble.
+- **Menu: numbers.** The new services waiting for a choice on « New services » (yellow); the totals of « All services » and « System binaries » (grey).
+
+### Changed
+- **Fail2ban is read by BanviewR.** Security › Fail2ban, its tiles, statistics, alerts, MQTT and MCP take Fail2ban from BanviewR (and from each machine's own, by agent or SSH). The LogviewR connector reads only logs: its sources and its biggest files, never a `f2b_*` tool. « Domains targeted » stays: LogviewR searches its web logs for the addresses BanviewR banned. An older LogviewR that still reads Fail2ban is not counted twice.
+- **Menu reorganized.** Infrastructure and Applications groups; « Agents and SSH » under Collection; Accounts and access as one page; « Declare a service » left the menu, its page opens from « + Service » on All services; « Installed by hand » is renamed « System binaries ». A short address (`#dns`, `#backups`) lights its first page.
+- **Home, « Deal with now ».** One line per backup set, and a set of a machine down goes on that machine's line. Only the « Voir » button is left on each line: the settings are on the page or window it opens.
+- **Home: no « Your fleet live » frame**: the key figures above already say it.
+
+### Fixed
+- **A machine that answers neither the ping nor SSH is unreachable**, even when SSH is set for it. It was « SSH refused » and counted reachable (« Reachable machines » 13/13 with a machine down).
+- **Unreadable Docker** on the home page leads to the SSH connections, and its dot sits on Agents and SSH.
+- **Links** to the e-mail settings and the alert rules follow their current address.
+
 ## v0.49.1 (2026-12-06)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

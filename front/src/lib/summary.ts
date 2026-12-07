@@ -7,6 +7,7 @@ import { splitHostName } from "./format";
 import { CHECK, CLEANUP, certIssue, checks, dnsDown, dnsSync, errText, hostName, status } from "./status";
 import { plural, tx } from "./i18n";
 import { healthCauses, hungOnly } from "./machineWatch";
+import type { Editor } from "./editors";
 import { machineTag } from "./richText";
 import { localVia } from "./eventOrigin";
 
@@ -23,7 +24,7 @@ export interface Attention {
   action: string;   // the button's label: where the line leads (« Voir la machine », « Voir le jeu »…)
   sel?: Selected;   // filter applied on arrival in the tab (the line lands on what it talks about)
   href?: string;  // adresse exacte (ex. « settings/machines ») quand l'onglet ne suffit pas
-  fix?: { label: string; href: string };   // administrator: the setting that settles the alert, beside the button that shows it
+  edit?: Editor;  // the window the button opens over Home (a connector): no page left, closing it is back on the dashboard
   dot?: string;   // the menu entry that carries the dot when it is not the tab's own entry (« connectors » for a connector in trouble)
   help?: string;  // the hint under the line when it depends on the cause (health); absent: the hint of its category, "" none
   via?: string[]; // what read the line (same labels as the Historique's « Lu par »): absent where the source is already obvious (ping, AdGuard…)
@@ -49,7 +50,6 @@ export { plural };   // moved to lib/i18n (usable from any module without an imp
 
 const machineOf = (h: HealthHost) => splitHostName(h.name)[0];
 
-const machineFix = (ip: string) => (ip ? { label: tx("Régler la machine"), href: `machines/${ip}/settings` } : undefined);
 
 /** Message technique raccourci (erreur SSH brute…) : le détail reste dans l'onglet */
 function short(msg: string, max = 70): string {
@@ -98,13 +98,13 @@ function npmWarnings(hosts: Host[]): Attention[] {
 /** The hint under a health line: only where there is something to know or a setting to change */
 function healthHelp(h: HealthHost, kind?: string): string {
   if (kind === "kernel" && hungOnly(h)) return tx("Rien à faire si une copie tournait à cette heure : l'avertissement s'efface seul 12 h après.");
-  return kind === "disk" || kind === "mem" || kind === "temp" ? tx("Si c'est son niveau normal, monte le seuil dans Régler la machine.") : "";
+  return kind === "disk" || kind === "mem" || kind === "temp" ? tx("Si c'est son niveau normal, monte le seuil dans les réglages de la machine.") : "";
 }
 
 /** A machine whose health needs a look: its name, the exact trouble, and a link to the frame of its page that explains it */
 function healthLine(h: HealthHost, l: "down" | "crit" | "warn", data: Data): Attention {
   const ip = splitHostName(h.name)[1], name = data.machine_list.find((m) => m.ip === ip)?.name || machineOf(h);
-  const base = { category: "sante" as const, level: l === "warn" ? "warn" as const : "crit" as const, tab: "machines" as const, sel: HEALTH_SEL, fix: machineFix(ip) };
+  const base = { category: "sante" as const, level: l === "warn" ? "warn" as const : "crit" as const, tab: "machines" as const, sel: HEALTH_SEL };
   const tag = machineTag(name);
   if (l === "down") return { ...base, text: tx("{0} est injoignable", tag), action: tx("Voir la machine"), href: ip ? `machines/${ip}` : undefined, help: "" };
   const cause = healthCauses(h);
@@ -123,7 +123,7 @@ function serviceName(rows: Host[]): string {
 }
 
 /** What went down with a cause, named: the services and the connectors that read them */
-type Fallout = { services: string[]; connectors: string[] };
+type Fallout = { services: string[]; connectors: string[]; backups: string[] };
 
 /** One trouble, one line: the services down (one per address and port, however many NPM, Apache or nginx domains lead to it) and the
  *  connectors in trouble, put under their cause. A machine that no longer answers the ping carries everything on it; a service down
@@ -149,7 +149,7 @@ function connectorTarget(c: Connector, hosts: Host[]): { ip?: string; key?: stri
 }
 
 function fallout(map: Map<string, Fallout>, ip: string): Fallout {
-  const f = map.get(ip) ?? { services: [], connectors: [] };
+  const f = map.get(ip) ?? { services: [], connectors: [], backups: [] };
   map.set(ip, f);
   return f;
 }
@@ -199,19 +199,20 @@ function falloutText(f: Fallout): string {
   const parts: string[] = [];
   if (f.services.length) parts.push(f.services.length === 1 ? tx("le service {0}", names(f.services)) : tx("les services {0}", names(f.services)));
   if (f.connectors.length) parts.push(f.connectors.length === 1 ? tx("le connecteur {0}", names(f.connectors)) : tx("les connecteurs {0}", names(f.connectors)));
+  if (f.backups.length) parts.push(f.backups.length === 1 ? tx("la sauvegarde {0}", names(f.backups)) : tx("les sauvegardes {0}", names(f.backups)));
   return parts.join(tx(" et "));
 }
 
 function machineDownLine(m: Data["machine_list"][number], f: Fallout | undefined): Attention {
   const with_ = f ? tx(" : coupés avec elle, {0}", falloutText(f)) : "";
   return { category: "machines", level: "crit", text: tx("{0} ne répond plus au ping ({1})", machineTag(m.name), m.ip) + with_, tab: "machines", action: tx("Voir la machine"),
-    sel: { state: ["down"] }, href: `machines/${m.ip}`, fix: machineFix(m.ip) };
+    sel: { state: ["down"] }, href: `machines/${m.ip}` };
 }
 
 function serviceDownLine(rows: Host[], readers: string[] = []): Attention {
   const r = rows[0], where = r.machine ? tx(", sur {0}", machineTag(r.machine)) : "";
   const base = { category: "services" as const, level: "crit" as const, tab: "services" as const, action: tx("Voir le service"), sel: { status: ["bad"] },
-    href: serviceHref(r), fix: { label: tx("Régler le service"), href: `services/edit/${encodeURIComponent(serviceKey(r))}` }, via: rowVia(r) };
+    href: serviceHref(r), via: rowVia(r) };
   let also = "";
   if (readers.length) also = readers.length === 1 ? tx(" ; le connecteur {0} ne le lit plus non plus", names(readers)) : tx(" ; les connecteurs {0} ne le lisent plus non plus", names(readers));
   if (rows.length === 1) return { ...base, text: tx("**{0}** ne répond plus{1} : {2}", hostName(r), where, status(r)[2]) + also };   // the target and the cause in words: a wrong port reads at once
@@ -220,10 +221,61 @@ function serviceDownLine(rows: Host[], readers: string[] = []): Attention {
   return { ...base, text: tx("**{0}** ne répond plus{1} : {2} ({3})", serviceName(rows), where, why, plural(domains, "domaine")) + also };
 }
 
+type BackupIssue = Backups["issues"][number];
+const COPY = /^copie (.+?) : /;
+
+/** A set's reasons in one sentence: its own first, then its copies in trouble named together */
+function setReasons(items: BackupIssue[]): string {
+  const own = items.filter((i) => !COPY.test(i.text)).map((i) => i.text);
+  const copies = items.filter((i) => COPY.test(i.text));
+  if (copies.length === 1) own.push(copies[0].text);
+  else if (copies.length) own.push(tx("{0} copies en retard ou en erreur ({1})", copies.length, copies.map((i) => COPY.exec(i.text)![1]).join(", ")));
+  return own.join(" ; ");
+}
+
+/** The backup issues, one per set (all its reasons in one line); a machine's own (disk, unreachable) stay one each */
+function backupIssues(issues: BackupIssue[]): BackupIssue[] {
+  const groups = new Map<string, BackupIssue[]>();
+  issues.forEach((i, n) => {
+    const k = i.set_id ? `set:${i.set_id}` : `n:${n}`;
+    groups.set(k, [...(groups.get(k) ?? []), i]);
+  });
+  return [...groups.values()].map((items) => (items.length === 1 ? items[0] : { ...items[0], text: setReasons(items) }));   // a set's issues all carry its level
+}
+
+/** The address of the machine a set comes from */
+function setOriginIp(backups: Backups | null | undefined, setId: string | undefined): string | undefined {
+  const origin = setId ? backups?.sets?.find((x) => x.id === setId)?.origin : undefined;
+  return origin ? backups?.hosts?.find((h) => h.id === origin)?.ip : undefined;
+}
+
+/** Whether a backup issue gets its own line: not when another line says it already (health's disk, the machine down, which then names the set) */
+function ownBackupLine(i: ReturnType<typeof backupIssues>[number], backups: Backups | null | undefined, healthIps: Set<string>, c: Causes): boolean {
+  if (i.kind === "disk" && i.ip && healthIps.has(i.ip)) return false;   // Health reads that disk too, with the machine's own thresholds: one line, not two figures
+  if (i.level === "down" && c.downIps.has(backups?.hosts?.find((h) => h.id === i.host_id)?.ip ?? "")) return false;   // the machine's line says it is unreachable
+  const origin = setOriginIp(backups, i.set_id);
+  if (!origin || !c.downIps.has(origin)) return true;
+  fallout(c.byMachine, origin).backups.push(i.set);   // a set whose machine no longer answers goes on that machine's line
+  return false;
+}
+
+/** The backup lines; a set whose machine no longer answers goes on that machine's line, the cause */
+function backupLines(backups: Backups | null | undefined, healthIps: Set<string>, c: Causes): Attention[] {
+  const out: Attention[] = [];
+  for (const i of backupIssues(backups?.issues || [])) {
+    if (!ownBackupLine(i, backups, healthIps, c)) continue;
+    out.push({ category: "sauvegardes", level: i.level === "warn" ? "warn" : "crit", text: tx("Sauvegarde **{0}** : {1}", i.set, i.text), tab: "backups", action: tx("Voir le jeu"), sel: i.set_id ? { alerts: ["on"] } : { state: ["crit", "down", "warn"] },   // a set: the sets on Alerts; a machine (disk, unreachable): the machines in trouble
+      help: i.kind === "disk" ? tx("Le disque qui garde les copies se remplit : fais de la place, ou garde moins de copies.") : undefined });
+  }
+  return out;
+}
+
 /** Liste « à regarder » : rouge d'abord, puis orange, dans l'ordre des onglets. */
 export function attention({ data, health, backups }: Inputs): Attention[] {
   const out: Attention[] = [];
   const c = causes(data);
+  const healthIps = new Set((health?.hosts || []).map((h) => splitHostName(h.name)[1]));
+  const backupOut = backupLines(backups, healthIps, c);   // before the machine lines: a set may go on one
   for (const m of data.machine_list)
     if (c.downIps.has(m.ip)) out.push(machineDownLine(m, c.byMachine.get(m.ip)));
   out.push(...npmWarnings(data.hosts), ...c.services.map((rows) => serviceDownLine(rows, c.byService.get(targetOf(rows[0])))));
@@ -248,21 +300,15 @@ export function attention({ data, health, backups }: Inputs): Attention[] {
     if (s.cls !== "ok") out.push({ category: "dns", level: s.cls === "bad" ? "crit" : "warn", text: tx("DNS AdGuard : {0}", s.label), tab: "dns", action: tx("Voir le DNS"), sel: { alerts: ["on"] } });
     if (data.dns.orphans.length) out.push({ category: "dns", level: "warn", text: tx("{0}, sans host NPM actif ({1})", plural(data.dns.orphans.length, "réécriture AdGuard orpheline", "réécritures AdGuard orphelines"), names(data.dns.orphans.map((o) => o.domain))), tab: "dns", action: tx("Voir les réécritures"), sel: { alerts: ["on"] } });
   }
-  const healthIps = new Set((health?.hosts || []).map((h) => splitHostName(h.name)[1]));
-  for (const i of backups?.issues || []) {
-    if (i.kind === "disk" && i.ip && healthIps.has(i.ip)) continue;   // Health reads that disk too, with the machine's own thresholds: one line, not two figures
-    if (i.level === "down" && c.downIps.has(backups?.hosts?.find((h) => h.id === i.host_id)?.ip ?? "")) continue;   // the machine's line says it is unreachable
-    out.push({ category: "sauvegardes", level: i.level === "warn" ? "warn" : "crit", text: tx("Sauvegarde **{0}** : {1}", i.set, i.text), tab: "backups", action: tx("Voir le jeu"), sel: i.set_id ? { alerts: ["on"] } : { state: ["crit", "down", "warn"] }, fix: i.set_id ? { label: tx("Régler le jeu"), href: "settings/backups" } : undefined,   // a set: the sets on Alerts; a machine (disk, unreachable): the machines in trouble
-      help: i.kind === "disk" ? tx("Le disque qui garde les copies se remplit : fais de la place, ou garde moins de copies.") : undefined });
-  }
+  out.push(...backupOut);
   const dockerOff = (data.connectors || []).filter((x) => x.type === "docker" && !x.ok && !c.absorbed.has(x));
   if (dockerOff.length)
-    out.push({ category: "connecteurs", level: "warn", text: tx("Docker illisible sur {0} : leurs conteneurs ne sont pas à jour", names(dockerOff.map((c) => c.name))), tab: "settings", action: tx("Voir l'accès"), dot: "machines", href: "settings/machines" });
+    out.push({ category: "connecteurs", level: "warn", text: tx("Docker illisible sur {0} : leurs conteneurs ne sont pas à jour", names(dockerOff.map((c) => c.name))), tab: "settings", action: tx("Voir l'accès"), dot: "machine-access", href: "settings/machines/ssh" });   // read over SSH: its connection, under Collection › Agents and SSH
   for (const con of data.connectors || [])
     if (con.type !== "docker" && !c.absorbed.has(con) && (!con.ok || (!con.ip && (con.stale || con.warning)))) {   // the reading itself in trouble; what the tool reports (a Nextcloud share) stays on its card, a partial SSH reading of a machine (ip) on Machines
       let why = short(con.message);
       if (con.ok) why = con.stale ? tx("lecture périmée") : short(con.warning!);
-      out.push({ category: "connecteurs", level: "warn", text: tx("Connecteur **{0}** ({1}) : {2}", con.name, con.type, why), tab: "settings", action: tx("Voir le connecteur"), dot: "connectors", href: "settings/connectors" });
+      out.push({ category: "connecteurs", level: "warn", text: tx("Connecteur **{0}** ({1}) : {2}", con.name, con.type, why), tab: "settings", action: tx("Voir le connecteur"), dot: "connectors", href: "settings/connectors", edit: { kind: "connector", type: con.type, name: con.name } });
     }
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === "crit" ? -1 : 1));
 }

@@ -41,9 +41,15 @@ export function mState(m: Machine): MState {
   if (m.info) return "ssh";
   if (m.agent) return "agent";   // PC lu par son agent (relevé frais) : pas besoin de SSH, ce n'est pas « sans SSH »
   if (!m.ssh && m.api?.some((a) => a.ok || a.stale)) return "api";   // lue par l'API d'un connecteur (Home Assistant, Proxmox…)
+  return unreadState(m);
+}
+
+/** The state of a machine read by neither SSH, an agent nor a connector API */
+function unreadState(m: Machine): MState {
   if (m.off && !m.ping) return "off";
   if (!m.ssh && m.ping !== false && networkTool(m)) return "network";   // seen by one of the user's tools (a gateway in MynetworK…): that is how it is followed
   if (m.ping !== false && isAppliance(m)) return "box";   // a box has no SSH to offer: neither a missing nor a refused SSH is a problem for it
+  if (m.ping === false) return "down";   // no answer to the ping and no SSH session: down, whatever SSH is set (« refused » would count it reachable)
   if (m.ssh && !m.ssh.identity) return "manual";
   if (m.ssh) return "refused";
   return m.ping ? "nossh" : "down";

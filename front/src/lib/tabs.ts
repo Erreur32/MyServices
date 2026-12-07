@@ -1,5 +1,6 @@
 // Menu de gauche : groupes, entrées, icône, libellé, visibilité (hors composants, voir lib/forms.ts).
-import { Activity, Bot, Boxes, Camera, Cloud, Film, Gauge, ListOrdered, ListChecks, Radio, Sparkles, ArrowDownUp, Cpu, Ban, Bell, Eye, FileBadge, FileText, Globe, HardDrive, History, House, Info, KeyRound, Layers, LayoutDashboard, List, Mail, Monitor, Network, Package, PenLine, Plug, Plus, Radar, RefreshCw, Router, ScanSearch, ScrollText, Send, Server, Shield, ShieldCheck, SlidersHorizontal, Stethoscope, Timer, Users, Video, Webhook, Workflow, type LucideIcon } from "lucide-react";
+import { f2bSources } from "./fail2ban";
+import { Activity, Bot, Boxes, Camera, Cloud, Film, Gauge, ListOrdered, ListChecks, Radio, Sparkles, ArrowDownUp, Cpu, Ban, Bell, Eye, FileBadge, FileText, Globe, HardDrive, History, House, Info, KeyRound, Layers, LayoutDashboard, List, Mail, Monitor, Network, Package, Plug, Plus, Radar, RefreshCw, Router, ScanSearch, ScrollText, Send, Server, Shield, ShieldCheck, SlidersHorizontal, Stethoscope, Timer, Users, Video, Webhook, Workflow, type LucideIcon } from "lucide-react";
 import type { Snapshot } from "../api";
 import type { TabId } from "./summary";
 import { tx } from "./i18n";
@@ -41,18 +42,10 @@ export const NAV: NavGroup[] = [
       sub("history-availability", "history/availability", "home", Activity, tx("Disponibilité")),
     ] },
   ] },
-  { id: "inventory", label: tx("Inventaire"), items: [
+  { id: "infrastructure", label: tx("Infrastructure"), items: [   // the machines and what links them
     { id: "machines", hash: "machines", tab: "machines", icon: Monitor, label: tx("Machines"), subs: [
       { ...sub("machines-list", "machines", "machines", List, tx("Toutes les machines")), also: ["settings/machines"] },   // its « Add » and « Redetect » buttons open #settings/machines
       sub("machines-devices", "settings/machines/devices", "settings", Radar, tx("Appareils non suivis")),
-      sub("machines-agents", "settings/machines/agents", "settings", Cpu, tx("Agents")),
-      sub("machines-ssh", "settings/machines/ssh", "settings", KeyRound, tx("Connexions SSH")),
-    ] },
-    { id: "services", hash: "services", tab: "services", icon: Globe, label: tx("Services"), subs: [
-      { ...sub("services-all", "services/all", "services", Layers, tx("Tous les services")), also: ["services/manual"] },
-      sub("services-fresh", "services/fresh", "services", Sparkles, tx("Nouveaux services"), (s) => s.me.role === "admin"),   // found these 7 days, to keep or pause
-      sub("services-installed", "services/installed", "services", Package, tx("Installés à la main")),   // programs put by hand on the machines (curl | bash): version, updates, service
-      sub("services-new", "services/new", "settings", PenLine, tx("Déclarer un service")),
     ] },
     { id: "network", hash: "network", tab: "network", icon: Router, label: tx("Réseau"), subs: [
       views("network-view", "network", [
@@ -77,6 +70,13 @@ export const NAV: NavGroup[] = [
       sub("cloudflare-checks", "cloudflare/checks", "cloudflare", ListChecks, tx("Vérification")),
     ] },
     { id: "virtualization", hash: "virtualization", tab: "virtualization", icon: Server, label: tx("Virtualisation") },
+  ] },
+  { id: "apps", label: tx("Applications"), items: [   // what runs on them
+    { id: "services", hash: "services", tab: "services", icon: Globe, label: tx("Services"), subs: [
+      { ...sub("services-all", "services/all", "services", Layers, tx("Tous les services")), also: ["services/manual", "services/new"] },   // services/new: its « + Service » button, no menu entry of its own
+      sub("services-fresh", "services/fresh", "services", Sparkles, tx("Nouveaux services"), (s) => s.me.role === "admin"),   // found these 7 days, to keep or pause
+      sub("services-installed", "services/installed", "services", Package, tx("Binaires système")),   // programs put by hand on the machines (curl | bash): version, updates, service
+    ] },
     { id: "stream", hash: "stream", tab: "stream", icon: Video, label: tx("Vidéo et caméras"), subs: [
       sub("stream-overview", "stream/overview", "stream", LayoutDashboard, tx("Vue d'ensemble")),
       sub("stream-cameras", "stream/cameras", "stream", Camera, tx("Caméras"), (s) => streamCameras(streamCards(s)).length > 0),
@@ -104,7 +104,7 @@ export const NAV: NavGroup[] = [
       sub("security-access", "security/access", "security", KeyRound, tx("Accès SSH")),
       sub("security-ports", "security/network", "security", Radar, tx("Ports du réseau"), portsShown),   // a scanner (MynetworK, NetAlertX…) listed devices
       sub("security-certs", "security/certs", "security", FileBadge, tx("Certificats")),
-      sub("fail2ban", "security/fail2ban", "security", Ban, tx("Fail2ban"), (s) => (s.data.security ?? []).length > 0 || readF2b(machineFail2ban(s.health)).length > 0),   // a Fail2ban read (LogviewR, or a machine's own)
+      sub("fail2ban", "security/fail2ban", "security", Ban, tx("Fail2ban"), (s) => f2bSources(s.data.security).length > 0 || readF2b(machineFail2ban(s.health)).length > 0),   // a Fail2ban read (BanviewR, or a machine's own)
       sub("security-traffic", "security/traffic", "security", Activity, tx("Trafic web"), (s) => webMachines(s.health).length > 0),   // NPM logs read by an agent or SSH
       sub("security-wazuh", "security/wazuh", "security", ShieldCheck, "Wazuh", (s) => (s.data.services_status ?? []).some((c) => c.connector === "wazuh")),   // a Wazuh connector
     ] },
@@ -121,7 +121,11 @@ export const NAV: NavGroup[] = [
       sub("connectors-mine", "settings/connectors", "settings", Plug, tx("Mes connecteurs")),
       sub("connectors-available", "settings/connectors/available", "settings", Plus, tx("Disponibles")),
       sub("connectors-detected", "settings/connectors/detected", "settings", Radar, tx("Détectés à relier")),
-      sub("connectors-read", "settings/connectors/read", "settings", Server, tx("Déjà lus par SSH ou agent")),
+      sub("connectors-read", "settings/connectors/read", "settings", Server, tx("Lus par Agents et SSH")),
+    ] },
+    { id: "machine-access", hash: "settings/machines/agents", tab: "settings", icon: KeyRound, label: tx("Agents et SSH"), subs: [   // how MyServices reads the machines themselves
+      sub("machines-agents", "settings/machines/agents", "settings", Cpu, tx("Agents")),
+      sub("machines-ssh", "settings/machines/ssh", "settings", KeyRound, tx("Connexions SSH")),
     ] },
     { id: "discovery", hash: "settings/discovery", tab: "settings", icon: ScanSearch, label: tx("Découverte") },   // its mode, what to do, the other suggestions
     { id: "tasks", hash: "settings/tasks", tab: "settings", icon: Timer, label: tx("Tâches et horaires") },
@@ -134,9 +138,7 @@ export const NAV: NavGroup[] = [
       sub("alerts-examples", "settings/alerts/examples", "settings", Sparkles, tx("Exemples")),
       sub("alerts-sent", "settings/alerts/sent", "settings", History, tx("Derniers envois")),
     ] },
-    { id: "access", hash: "settings/accounts", tab: "settings", icon: Users, label: tx("Comptes et accès"), subs: [
-      sub("accounts", "settings/accounts", "settings", Users, tx("Comptes et sessions")),
-    ] },
+    { id: "access", hash: "settings/accounts", tab: "settings", icon: Users, label: tx("Comptes et accès") },
     { id: "integrations", hash: "settings/api", tab: "settings", icon: Workflow, label: tx("Intégrations"), subs: [   // what other tools read or receive from MyServices
       sub("api", "settings/api", "settings", Webhook, tx("API et MCP")),
       sub("mqtt", "settings/mqtt", "settings", Radio, tx("Home Assistant (MQTT)")),
@@ -172,7 +174,7 @@ export function visible(id: TabId, s: Snapshot): boolean {
     case "dns": return !!s.data.dns;
     case "virtualization": return (s.data.virtualization ?? []).length > 0; // a hypervisor (Proxmox, ESXi, vCenter) or a Proxmox Backup Server ; Dockhand is in Infra
     case "network": return hasNetwork(s);   // MynetworK, UniFi, Freebox, OPNsense, NetAlertX… answer, or devices were found
-    case "security": return (s.data.security ?? []).length > 0 || s.data.hosts.some((r) => r.type === "proxy") || s.data.machine_list.some((m) => !!m.info?.sshd);
+    case "security": return f2bSources(s.data.security).length > 0 || s.data.hosts.some((r) => r.type === "proxy") || s.data.machine_list.some((m) => !!m.info?.sshd);
     case "settings": return s.me.role === "admin";
     default: return true;
   }
@@ -201,6 +203,13 @@ export function navGroups(s: Snapshot, hide: ReadonlySet<string> = new Set()): N
   return NAV.map((g) => ({ ...g, items: g.items.map((i) => seen(i, s, hide)).filter((i): i is NavItem => i !== null) })).filter((g) => g.items.length > 0);
 }
 
+/** A short address above its pages (#dns, #backups, #settings/alerts, as a home line or an old link writes it): its first page lights the menu;
+ *  « settings » alone is above too many pages to choose */
+function firstUnder(h: string, groups: NavGroup[]): string {
+  if (h === "settings") return "";
+  return groups.flatMap((g) => g.items.flatMap(leaves)).find((i) => i.hash.startsWith(`${h}/`))?.id ?? "";
+}
+
 /** Page of an address: the entry (or sub-page) with the longest address it starts with (#settings/alerts/rules -> Alertes,
  *  #machines/10.0.0.5 -> Machines); the home page for #, #home and #stats; none ("") for a page apart (#profile, #help…) */
 export function activeNav(hash: string, groups: NavGroup[]): string {
@@ -209,7 +218,7 @@ export function activeNav(hash: string, groups: NavGroup[]): string {
   for (const i of groups.flatMap((g) => g.items.flatMap(leaves)))
     for (const x of [i.hash, ...(i.also ?? [])])
       if (x && (h === x || h.startsWith(`${x}/`)) && (!best || x.length > best.len)) best = { id: i.id, len: x.length };
-  return best?.id ?? "";
+  return best?.id ?? firstUnder(h, groups);
 }
 
 /** The entry an address belongs to, and its page when it has sub-pages: the title of a page (« Collecte › Tâches et horaires ») */

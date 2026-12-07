@@ -6,7 +6,7 @@ import { Editors } from "./components/Editors";
 import { Assistant } from "./tabs/Assistant";
 import { Home } from "./components/Home";
 import { ScanBar } from "./components/ScanBar";
-import { Sidebar } from "./components/Sidebar";
+import { Sidebar, type Dots } from "./components/Sidebar";
 import { tabFromHash, visible } from "./lib/tabs";
 import type { Selected } from "./lib/filter";
 import { attention, DOT_FILTER, type TabId } from "./lib/summary";
@@ -33,6 +33,7 @@ import { useTheme } from "./theme";
 import { tx } from "./lib/i18n";
 import { onStream, streamConnected } from "./lib/stream";
 import { GREY_CARDS } from "./lib/forms";
+import { noteAddress, noteScroll } from "./lib/returnTo";
 import { isHidden, useServicesHidden } from "./lib/servicesHidden";
 
 const REFRESH_MS = 15_000;      // without the event stream: one small manifest request, the files that moved are read again
@@ -86,12 +87,15 @@ export default function App() {
       else if (location.hash === "#audit" || location.hash === "#logs") location.replace(`#settings/requests/${location.hash.slice(1)}`);   // old pages apart, now sub-tabs of Settings → Requests and logs
       setTab(tabFromHash());
       setHash(location.hash);
+      noteAddress(location.hash);   // the way back of a page opened from anywhere (lib/returnTo)
     };
     onHash();
     addEventListener("hashchange", onHash);
+    const scrolled = () => noteScroll(scrollY);
+    addEventListener("scroll", scrolled, { passive: true });
     const changed = () => load();   // after a change: read now; the 15 s manifest ticks follow the pass it may have started
     addEventListener(RELOAD_EVENT, changed);
-    return () => { clearInterval(id); offManifest(); offOpen(); document.removeEventListener("visibilitychange", shown); removeEventListener("hashchange", onHash); removeEventListener(RELOAD_EVENT, changed); };
+    return () => { clearInterval(id); offManifest(); offOpen(); document.removeEventListener("visibilitychange", shown); removeEventListener("hashchange", onHash); removeEventListener("scroll", scrolled); removeEventListener(RELOAD_EVENT, changed); };
   }, [load]);
 
   const go = (t: TabId) => { location.hash = t === "home" ? "" : t; setTab(t); setPending((f) => ({ tab: "home", sel: {}, n: f.n })); scrollTo({ top: 0 }); };
@@ -118,14 +122,10 @@ export default function App() {
     return <p className="p-8 text-muted">{error ? `⚠ ${error}` : tx("Chargement…")}</p>;
 
   const items = attention({ ...snap, data: { ...snap.data, hosts: snap.data.hosts.filter((r) => !isHidden(r, hiddenServices)) }, now });   // a service hidden from « To watch » leaves the tab's dot and the home page too
-  const badges: Partial<Record<string, "crit" | "warn">> = {};   // by menu entry: the tab's own entry, or the one the alert names (dot)
-  const why: Partial<Record<string, string[]>> = {};   // the alerts behind each dot, listed in its tooltip
+  const badges: Partial<Record<string, Dots>> = {};   // by menu entry (the tab's own, or the one the alert names): the alerts behind its red and yellow dots
   for (const a of items) {
-    const entry = a.dot ?? a.tab;
-    if (badges[entry] !== "crit") { badges[entry] = a.level; }
-    const list = why[entry] ?? [];
-    list.push(a.text);
-    why[entry] = list;
+    const d = (badges[a.dot ?? a.tab] ??= {});
+    d[a.level] = [...(d[a.level] ?? []), a.text];
   }
   const current = visible(tab, snap) ? tab : "home";
   if (hash.startsWith("#assistant") && snap.me.role === "admin") return <><ScanBar onFinished={load} /><Assistant snap={snap} /></>;
@@ -140,7 +140,7 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen">
-      <Sidebar snap={snap} badges={badges} why={why} onNavigate={navigated} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)}
+      <Sidebar snap={snap} badges={badges} onNavigate={navigated} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)}
         onBadge={(item) => { setMenuOpen(false); const sel = DOT_FILTER[item.id]; if (item.id === "connectors") { pointConnectors([], READ); }   /* shortcut: read when the page opens, so a click while already on it does not filter; upgrade with a hash filter if it bothers */
           if (sel) { goFilter(item.tab, sel); } else { location.hash = `#${item.hash}`; } }} />
       <div className="min-w-0 flex-1 px-4 pb-10 sm:px-6">

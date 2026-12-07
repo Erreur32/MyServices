@@ -223,7 +223,7 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
   const empty = all.length ? tx("Aucun logiciel pour ce filtre.") : tx("Aucun logiciel installé à la main n'a encore été relevé.");
   return (
     <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={Package} title={tx("Logiciels installés à la main")} tags={<HeadTags counts={counts} at={snap.health?.timestamp ?? ""} />}
+      <PageHead icon={Package} title={tx("Binaires système")} tags={<HeadTags counts={counts} at={snap.health?.timestamp ?? ""} />}
         actions={admin && <>
           <RereadButton label={scope ? tx("Relire {0}", scope) : tx("Relire maintenant")} tip={REFRESH_TIP} run={() => refresh.ask(scope)} onNote={setNote} />
           <button type="button" className={quiet} onClick={() => setAdding(true)}><Plus size={14} aria-hidden />{tx("Ajouter un outil")}</button>

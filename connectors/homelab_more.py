@@ -31,6 +31,7 @@ AGENTS_DISCONNECTED = ("agent déconnecté", "agents déconnectés")
 AGENTS_NEVER = ("agent jamais connecté", "agents jamais connectés")
 
 VULN_SEVERITY = "vulnerability.severity"
+VULN_RANK = {"Critical": 0, "High": 1, "Medium": 2}   # the order of the CVE listed for a machine
 HTTP_401 = "HTTP 401"
 HTTP_403 = "HTTP 403"
 HTTP_404 = "HTTP 404"
@@ -638,6 +639,7 @@ class Wazuh(StatusConnector):
     SERIOUS = 13   # rule level from which an alert counts as serious (12 holds routine ones, « System user successfully logged »)
     MAX_AGENTS = 50   # per-agent reads (SCA, inventory) beyond: left out, a big fleet is not what MyServices is for
     INVENTORY_TTL, VULNS_TTL = 3600, 1800
+    VULNS_LISTED = 200   # CVE listed per machine (critical, high, medium): the machine page shows them all
 
     def collect(self) -> dict:
         basic = base64.b64encode(f"{self.conf.get('username', '')}:{self.conf.get('password', '')}".encode()).decode()
@@ -724,14 +726,14 @@ class Wazuh(StatusConnector):
         return got if isinstance(got, dict) else {}
 
     def vulnerabilities(self, agents: list[dict], machines: dict, facts: list) -> None:
-        """Vulnerabilities by severity and the worst CVE (critical, then high) of each machine, kept VULNS_TTL s; nothing on an error
+        """Vulnerabilities by severity and the CVE of each machine (critical, high and medium, up to VULNS_LISTED, the worst first), kept VULNS_TTL s; nothing on an error
         (the alerts above already tell an indexer that does not answer)."""
         body = {"size": 0, "aggs": {"agents": {"terms": {"field": "agent.id", "size": 500}, "aggs": {
             "sev": {"terms": {"field": VULN_SEVERITY, "size": 5}},
-            "worst": {"filter": {"terms": {VULN_SEVERITY: ["Critical", "High"]}}, "aggs": {"cve": {"terms": {"field": "vulnerability.id", "size": 5}, "aggs": {
+            "worst": {"filter": {"terms": {VULN_SEVERITY: ["Critical", "High", "Medium"]}}, "aggs": {"cve": {"terms": {"field": "vulnerability.id", "size": self.VULNS_LISTED}, "aggs": {
                 "sev": {"terms": {"field": VULN_SEVERITY, "size": 1}}, "pkg": {"terms": {"field": "package.name", "size": 1}}}}}}}}}}
         try:
-            got = self.ctx.cached(f"wazuh-vulns-{self.conf.get('indexer_url')}", self.VULNS_TTL,
+            got = self.ctx.cached(f"wazuh-vulns-all-{self.conf.get('indexer_url')}", self.VULNS_TTL,
                                   lambda: self.indexer("/wazuh-states-vulnerabilities-*/_search", body))
         except ConnectorError:
             return
@@ -743,7 +745,7 @@ class Wazuh(StatusConnector):
                 continue
             sev = {str(s.get("key")).lower(): int(num(s.get("doc_count"), 0)) for s in rows((b.get("sev") or {}).get("buckets"))}
             worst = [{"id": c.get("key"), "severity": _first_key(c.get("sev")), "package": _first_key(c.get("pkg"))} for c in rows(((b.get("worst") or {}).get("cve") or {}).get("buckets"))]
-            worst.sort(key=lambda c: c["severity"] != "Critical")
+            worst.sort(key=lambda c: (VULN_RANK.get(c["severity"] or "", 3), str(c["id"])))
             machines.setdefault(ip, {})["vulns"] = {**{k: sev.get(k, 0) for k in ("critical", "high", "medium", "low")}, "worst": worst}
             critical += sev.get("critical", 0)
         facts.append(fact("Vulnérabilités critiques", critical, "bad" if critical else "ok"))
