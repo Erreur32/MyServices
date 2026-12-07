@@ -64,7 +64,7 @@ const TEXT: Record<CardTone, string> = { ok: "text-ok", warn: "text-warn", bad: 
 function ReadElsewhere({ list, types, collect }: Readonly<{ list: ConnectorStatus[]; types: ConnectorType[]; collect: ReturnType<typeof useCollectTask> }>) {
   return (
     <Card>
-      <h2 className="flex items-center gap-2 font-bold"><Plug size={16} aria-hidden />{tx("Déjà lus par SSH ou agent")} <Count n={list.length} /></h2>
+      <h2 className="flex items-center gap-2 font-bold"><Plug size={16} aria-hidden />{tx("Lus par Agents et SSH")} <Count n={list.length} /></h2>
       <InfoNote className="mt-1">{tx("Trouvés sur une machine suivie et lus par SSH ou par l'agent (AdGuard, Proxmox, ESXi, KVM, Hyper-V…) : inutile de les ajouter comme connecteur. Un connecteur n'apporte quelque chose que s'il lit une API que la machine ne montre pas.")}</InfoNote>
       {list.length === 0 && <p className="mt-2 text-sm text-dim">{tx("Aucun outil lu de cette façon pour l'instant.")}</p>}
       <ul className="mt-2 flex flex-col divide-y divide-line/60">
