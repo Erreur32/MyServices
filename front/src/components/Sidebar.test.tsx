@@ -16,22 +16,31 @@ describe("Sidebar", () => {
     expect(order.every((i) => i >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(html).toContain('href="#security/overview"');   // Security opens its Overview, even with nothing to report
-    const watched = renderToStaticMarkup(<Sidebar snap={snap()} badges={{ security: "warn" }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
+    const watched = renderToStaticMarkup(<Sidebar snap={snap()} badges={{ security: { warn: ["x"] } }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
     expect(watched).toContain('href="#security/overview"');   // an entry with sub-pages opens its first one
     expect(html).toContain('href="#settings/connectors"');   // a category of the Collection group: its name opens its first page
     expect(html).toContain('href="#settings/discovery"');   // Discovery and Tasks are pages, no longer sub-pages of Application
     expect(html).toContain('href="#settings/tasks"');
   });
   it("une pastille cliquable sur l'entrée de l'onglet en alerte", () => {
-    const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{ backups: "crit" }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
+    const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{ backups: { crit: ["x"] } }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
     expect(html).toContain("Voir les problèmes");
   });
   it("une pastille sur l'entrée Connecteurs quand un connecteur est en alerte, et aucune sur l'onglet", () => {
-    const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{ connectors: "warn" }} why={{ connectors: ["Connecteur **npm** (npm) : boom"] }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
+    const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{ connectors: { warn: ["Connecteur **npm** (npm) : boom"] } }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
     const dot = html.indexOf("Voir ce qui est à surveiller");
     expect(dot).toBeGreaterThan(html.indexOf("Connecteurs"));
     expect(html.slice(dot)).toContain("Connecteur npm (npm) : boom");   // the tooltip lists the alert, without the bold marks
-    expect(renderToStaticMarkup(<Sidebar snap={snap()} badges={{ settings: "warn" }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />)).not.toContain("Voir ce qui est à surveiller");
+    expect(renderToStaticMarkup(<Sidebar snap={snap()} badges={{ settings: { warn: ["x"] } }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />)).not.toContain("Voir ce qui est à surveiller");
+  });
+  it("deux pastilles côte à côte, rouge puis jaune, chacune avec ses alertes", () => {
+    const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{ services: { crit: ["**a** ne répond plus"], warn: ["**b** : certificat"] } }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
+    const red = html.indexOf("Voir les problèmes"), yellow = html.indexOf("Voir ce qui est à surveiller");
+    expect(red).toBeGreaterThan(0);
+    expect(yellow).toBeGreaterThan(red);
+    expect(html.slice(red, yellow)).toContain("a ne répond plus");
+    expect(html.slice(red, yellow)).not.toContain("b : certificat");
+    expect(html.slice(yellow)).toContain("b : certificat");
   });
   it("en tiroir (téléphone) : un fond qui ferme le menu", () => {
     const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen onClose={noop} />);
