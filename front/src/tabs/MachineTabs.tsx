@@ -29,14 +29,22 @@ export function viewDots(ip: string, watch: WatchItem[], backups?: Backups | nul
     const v = viewOfWatch(w.kind);
     out[v] = worse(out[v], w.tone === "bad" ? "crit" : "warn");
   }
-  const host = backups?.hosts?.find((h) => h.ip === ip);
-  if (host)
-    for (const s of backups?.sets ?? []) {
-      if (s.archived) continue;
-      const levels = s.origin === host.id ? [s.level] : s.locations.filter((l) => l.host === host.id).map((l) => l.level);
-      for (const l of levels) out.sauvegardes = worse(out.sauvegardes, BACKUP_DOT[l]);
-    }
+  const backup = backupDot(ip, backups);
+  if (backup) out.sauvegardes = backup;
   return out;
+}
+
+/** The dot of the Backups tab: the worst of the machine's sets and of the copies it keeps for others */
+function backupDot(ip: string, backups?: Backups | null): Dot | undefined {
+  const host = backups?.hosts?.find((h) => h.ip === ip);
+  if (!host) return undefined;
+  let dot: Dot | undefined;
+  for (const s of backups?.sets ?? []) {
+    if (s.archived) continue;
+    const levels = s.origin === host.id ? [s.level] : s.locations.filter((l) => l.host === host.id).map((l) => l.level);
+    for (const l of levels) dot = worse(dot, BACKUP_DOT[l]);
+  }
+  return dot;
 }
 
 export function MachineTabBar({ view, dots, hidden, onPick }: Readonly<{ view: MachineView; dots: ViewDots; hidden: ReadonlySet<MachineView>; onPick: (v: MachineView) => void }>) {
