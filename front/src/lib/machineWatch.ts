@@ -179,6 +179,12 @@ function connectorItems(m: Machine, connectors: Connector[]): WatchItem[] {
 }
 
 /** Why the health of a machine is not « ok », short: what the server flagged when it says, the worst first; `kind` is the frame that explains it */
+/** The hint under a health line (home page, « To watch » frame): only where there is something to know or a setting to change */
+export function healthHelp(h: HealthHost, kind?: string): string {
+  if (kind === "kernel" && hungOnly(h)) return tx("Rien à faire si une copie tournait à cette heure : l'avertissement s'efface seul 12 h après.");
+  return kind === "disk" || kind === "mem" || kind === "temp" ? tx("Si c'est son niveau normal, monte le seuil dans les réglages de la machine.") : "";
+}
+
 /** Every kernel line is a hung task: processes waited on a saturated disk (a big copy, a backup), no other kernel error */
 export const hungOnly = (h: HealthHost): boolean => !!h.kernel?.samples?.length && h.kernel.samples.every((l) => l.includes("blocked for more than"));
 

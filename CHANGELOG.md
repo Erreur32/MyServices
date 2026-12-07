@@ -11,6 +11,19 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.51.0 (2026-12-07)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **Known kernel messages.** On a machine's page, each line of its kernel log has an « Always ignore » button: the message (its time and numbers left out) no longer counts, on this machine or on every machine, and the machine is read again at once. The list is in the machine's settings (Options tab), where a message can be taken out. The health pass filters them, so the home page, the Health column, MQTT and MCP agree. API: `GET` and `POST /api/v1/machines/kernel-known` (admin); machine setting `kernel_ignore`.
+
+### Changed
+- **Machine page, « To watch » frame.** One line per notice, worst first, with what to do under it when there is something to know. A notice with messages behind it (kernel errors) unfolds: the whole log, Copy, Ignore. Kernel errors set aside are listed at the bottom with « Reactivate ». The Health card keeps its level only: the kernel log and the reason beside the level are no longer repeated there.
+
+### Fixed
+- **ACPI firmware messages at boot** (`ACPI BIOS Error (bug)` / `ACPI Error` ending in `AE_NOT_FOUND`, a BIOS table naming an object it lacks, seen on Supermicro X9 boards) no longer raise a kernel warning. Other ACPI errors still count.
+
 ## v0.50.0 (2026-12-07)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

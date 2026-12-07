@@ -60,6 +60,17 @@ class KernelErrors(unittest.TestCase):
         line = "nov. 06 11:36:23 deb13tower kernel: "
         self.assertEqual(health.collect_kernel_errors(lambda cmd, timeout=0: (0, line)), {"has_errors": False, "samples": []})
 
+    ACPI = ["déc. 07 16:05:28 host kernel: ACPI BIOS Error (bug): Could not resolve symbol [\\_SB.PRAD], AE_NOT_FOUND (20240827/psargs-365)",
+            "déc. 07 16:05:28 host kernel: ACPI Error: Aborting method \\_GPE._L24 due to previous error (AE_NOT_FOUND) (20240827/psparse-543)",
+            "déc. 07 16:05:28 host kernel: ACPI Error: AE_NOT_FOUND, while evaluating GPE method [_L24] (20240827/evgpe-511)"]
+
+    def test_an_acpi_symbol_missing_from_the_bios_is_not_a_kernel_error(self):
+        self.assertEqual(health.collect_kernel_errors(lambda cmd, timeout=0: (0, "\n".join(self.ACPI))), {"has_errors": False, "samples": []})
+
+    def test_another_acpi_error_stays_a_kernel_error(self):
+        line = "déc. 07 16:05:28 host kernel: ACPI Error: Method parse/execution failed \\_SB.PCI0, AE_AML_BUFFER_LIMIT (20240827/psparse-529)"
+        self.assertTrue(health.collect_kernel_errors(lambda cmd, timeout=0: (0, line))["has_errors"])
+
 
 if __name__ == "__main__":
     unittest.main()
