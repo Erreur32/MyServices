@@ -42,7 +42,7 @@ import { veeamOf, type VeeamRow } from "../lib/veeamMachines";
 import { primary, quiet } from "../lib/forms";
 import { copyText } from "../lib/clipboard";
 import { flash } from "../lib/flash";
-import { SHARE_STATE, UU_STALE_DAYS, WATCH_SECTION, ZFS_BAD, healthItems, kernelLine, watchItems, worst, type WatchItem, type WatchKind, type WatchTone } from "../lib/machineWatch";
+import { SHARE_STATE, UU_STALE_DAYS, WATCH_SECTION, ZFS_BAD, healthHelp, healthItems, kernelLine, watchItems, worst, type WatchItem, type WatchKind, type WatchTone } from "../lib/machineWatch";
 import { MachineIcon } from "../components/MachineIcon";
 import { FollowAsk, FollowIcon } from "../components/MachineFollow";
 import { InfoNote } from "../components/InfoNote";
@@ -450,11 +450,23 @@ function showWatch(root: HTMLElement | null, kind: WatchKind) {
 }
 const WATCH_SMALL_KEY = "ms.machine.watch.small";
 
-function WatchSummary({ items, onShow }: Readonly<{ items: WatchItem[]; onShow?: (kind: WatchKind) => void }>) {
+const TONE_ORDER: Record<WatchTone, number> = { bad: 0, warn: 1, info: 2 };
+/** The notices explained in the frame itself (their log is here), so no « show where » target */
+const EXPLAINED_HERE: ReadonlySet<WatchKind> = new Set<WatchKind>(["kernel"]);
+
+/** « To watch » frame of the overview: one line per notice, worst first; a line with messages behind it unfolds (the log, copy, set aside); what to do under it.
+ *  Notices set aside by the viewer stay listed at the bottom, to bring them back. */
+function WatchSummary({ items, h, focus, onShow }: Readonly<{ items: WatchItem[]; h?: HealthHost; focus?: { kind: WatchKind; n: number } | null; onShow?: (kind: WatchKind) => void }>) {
   const [small, setSmall] = useState(() => { try { return localStorage.getItem(WATCH_SMALL_KEY) === "1"; } catch { return false; } });   // reduced to its title line, kept by this browser
+  const [open, setOpen] = useState<ReadonlySet<WatchKind>>(new Set());
+  const { ignored, set } = useContext(KernelIgnore);
+  useEffect(() => { if (focus) { setSmall(false); setOpen((o) => new Set([...o, focus.kind])); } }, [focus]);   // opened at a notice (#…/watch/kernel): that line unfolded
   const pick = (v: boolean) => { setSmall(v); try { localStorage.setItem(WATCH_SMALL_KEY, v ? "1" : "0"); } catch { /* storage refused: the choice lasts this visit */ } };
-  if (!items.length) return null;   // nothing to watch: no block
+  const toggle = (k: WatchKind) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const kernelAside = !!h?.kernel?.has_errors && ignored[h.id] === kernelSig(h.kernel.samples);
+  if (!items.length && !kernelAside) return null;   // nothing to watch: no block
   const count = (t: WatchTone) => items.filter((i) => i.tone === t).length;
+  const sorted = [...items].sort((x, y) => TONE_ORDER[x.tone] - TONE_ORDER[y.tone]);
   return (
     <section aria-label={tx("À surveiller")} className={`rounded-xl border p-3 text-sm ${worst(items) >= 2 ? "border-warn/40 bg-warn/5" : "border-line bg-card"}`}>
       <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-dim">
@@ -467,20 +479,65 @@ function WatchSummary({ items, onShow }: Readonly<{ items: WatchItem[]; onShow?:
         </span>
       </h3>
       {!small && <ul className="mt-2 flex flex-col gap-1.5">
-        {items.map((it, i) => {
-          const Icon = WATCH_ICON[it.kind];
-          return (
-            <li key={i} className={`flex gap-2 ${it.detail?.length ? "items-start" : "items-center"}`}>
-              <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border ${WATCH_STYLE[it.tone]}`}><Icon size={13} aria-hidden /></span>
-              <span className="min-w-0 flex-1 text-muted">{it.text}
-                {it.detail?.length ? <KernelLines lines={it.detail.slice(0, 4)} /> : null}
-              </span>
-              {onShow && <button type="button" onClick={() => onShow(it.kind)} title={tx("Voir où dans cette fenêtre")} aria-label={tx("Voir où dans cette fenêtre")} className="shrink-0 rounded p-1 text-dim hover:text-txt"><Crosshair size={13} aria-hidden /></button>}
-            </li>
-          );
-        })}
+        {sorted.map((it) => (
+          <WatchLine key={`${it.kind}:${it.text}`} it={it} h={h} open={open.has(it.kind)} onToggle={() => toggle(it.kind)}
+            onShow={onShow && !EXPLAINED_HERE.has(it.kind) ? () => onShow(it.kind) : undefined} onAside={h ? () => set(h.id, kernelSig(h.kernel?.samples)) : undefined} />
+        ))}
       </ul>}
+      {!small && kernelAside && h && (
+        <p className="mt-2 flex flex-wrap items-center gap-2 border-t border-line/60 pt-2 text-xs text-dim">
+          <EyeOff size={12} aria-hidden />{tx("Erreurs noyau ignorées (elles reviennent si un message plus récent apparaît)")}
+          <button type="button" onClick={() => set(h.id, null)} className="ml-auto rounded-md border border-line px-1.5 py-0.5 text-[11px] text-muted hover:border-link hover:text-txt">{tx("Réactiver")}</button>
+        </p>
+      )}
     </section>
+  );
+}
+
+/** One notice of the « To watch » frame: icon, sentence, time of the latest message; unfolded, the messages behind it and its tools; the hint on what to do */
+function WatchLine({ it, h, open, onToggle, onShow, onAside }: Readonly<{ it: WatchItem; h?: HealthHost; open: boolean; onToggle: () => void; onShow?: () => void; onAside?: () => void }>) {
+  const Icon = WATCH_ICON[it.kind], lines = it.detail ?? [], fold = lines.length > 0;
+  const help = h ? healthHelp(h, it.kind) : "";
+  const last = it.kind === "kernel" ? kernelLine(lines.at(-1) ?? "").when : "";
+  return (
+    <li data-watch={EXPLAINED_HERE.has(it.kind) ? it.kind : undefined} className="flex flex-col gap-1.5 rounded-md">
+      <div className="flex items-center gap-2">
+        <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border ${WATCH_STYLE[it.tone]}`}><Icon size={13} aria-hidden /></span>
+        {fold
+          ? <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-muted hover:text-txt">
+              {open ? <ChevronDown size={13} className="shrink-0" aria-hidden /> : <ChevronRight size={13} className="shrink-0" aria-hidden />}
+              <span className="truncate">{it.text}</span>
+              <Badge tone={it.tone === "info" ? "info" : it.tone}>{lines.length}</Badge>
+              {last && <span className="shrink-0 whitespace-nowrap text-xs text-dim">{tx("dernier : {0}", last)}</span>}
+            </button>
+          : <span className="min-w-0 flex-1 truncate text-muted">{it.text}</span>}
+        {onShow && <button type="button" onClick={onShow} title={tx("Voir où dans cette fenêtre")} aria-label={tx("Voir où dans cette fenêtre")} className="shrink-0 rounded p-1 text-dim hover:text-txt"><Crosshair size={13} aria-hidden /></button>}
+      </div>
+      {help && <span className="pl-8 text-xs text-dim">{help}</span>}
+      {fold && open && <div className="ml-8"><WatchDetail it={it} lines={lines} onAside={it.kind === "kernel" ? onAside : undefined} /></div>}
+    </li>
+  );
+}
+
+/** The messages behind a notice, unfolded: where they come from, the log, copy (to paste into a report or a search), set aside (kernel) */
+function WatchDetail({ it, lines, onAside }: Readonly<{ it: WatchItem; lines: string[]; onAside?: () => void }>) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => void copyText(lines.join("\n")).then((ok) => { setCopied(ok); setTimeout(() => setCopied(false), 1500); });
+  const btn = "inline-flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[11px] text-muted hover:border-link hover:text-txt";
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        {it.kind === "kernel" && <Dim>{tx("sur 12 h, relevées par journalctl -k")}</Dim>}
+        <button type="button" onClick={copy} className={`ml-auto ${btn}`} title={tx("Copier ces messages")}>
+          {copied ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}{copied ? tx("Copié") : tx("Copier")}
+        </button>
+        {onAside && <button type="button" onClick={onAside} className={btn} title={tx("Cacher ces erreurs, déjà réglées : elles reviennent si un message plus récent apparaît")}>
+          <EyeOff size={12} aria-hidden />{tx("Ignorer")}
+        </button>}
+      </div>
+      <KernelLines lines={lines} tall />
+      {it.kind === "kernel" && <Dim>{tx("Un message isolé n'est pas toujours grave ; plusieurs lignes de disque, mémoire ou réseau qui se répètent méritent un coup d'œil.")}</Dim>}
+    </div>
   );
 }
 
@@ -629,39 +686,6 @@ function KernelLines({ lines, tall = false }: Readonly<{ lines: string[]; tall?:
         return <Fragment key={i}><span className="whitespace-nowrap text-dim">{when}</span><span className="break-words text-muted">{msg}</span></Fragment>;
       })}
     </span>
-  );
-}
-
-/** « Kernel errors » block of the Health section: what it is, how many, the log, and a button to copy it (to paste into a report or a search) */
-function KernelBlock({ id, lines }: Readonly<{ id: string; lines: string[] }>) {
-  const [copied, setCopied] = useState(false);
-  const { ignored, set } = useContext(KernelIgnore);
-  const sig = kernelSig(lines);
-  if (ignored[id] === sig) {
-    return (
-      <div data-watch="kernel" className="my-1 flex flex-wrap items-center gap-2 rounded-md border border-line/60 px-2.5 py-1.5 text-muted">
-        <Bug size={14} aria-hidden /><span>{tx("Erreurs noyau ignorées (plus récentes que ce message : elles reviendront)")}</span>
-        <button type="button" onClick={() => set(id, null)} className="ml-auto rounded-md border border-line px-1.5 py-0.5 text-[11px] hover:border-link hover:text-txt">{tx("Réactiver")}</button>
-      </div>
-    );
-  }
-  const copy = () => void copyText(lines.join("\n")).then((ok) => { setCopied(ok); setTimeout(() => setCopied(false), 1500); });
-  return (
-    <div data-watch="kernel" className="my-1 flex flex-col gap-1.5 rounded-md border border-warn/40 bg-warn/5 p-2.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <Bug size={14} className="text-warn" aria-hidden />
-        <b className="text-warn">{tx("Erreurs noyau")}</b><Badge tone="warn">{lines.length}</Badge>
-        <Dim>{tx("sur 12 h, relevées par journalctl -k")}</Dim>
-        <button type="button" onClick={copy} className="ml-auto inline-flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[11px] text-muted hover:border-link hover:text-txt" title={tx("Copier ces messages")}>
-          {copied ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}{copied ? tx("Copié") : tx("Copier")}
-        </button>
-        <button type="button" onClick={() => set(id, sig)} className="inline-flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[11px] text-muted hover:border-link hover:text-txt" title={tx("Cacher ces erreurs, déjà réglées : elles reviennent si un message plus récent apparaît")}>
-          <EyeOff size={12} aria-hidden />{tx("Ignorer")}
-        </button>
-      </div>
-      <KernelLines lines={lines} tall />
-      <Dim>{tx("Un message isolé n'est pas toujours grave ; plusieurs lignes de disque, mémoire ou réseau qui se répètent méritent un coup d'œil.")}</Dim>
-    </div>
   );
 }
 
@@ -895,7 +919,6 @@ function HealthRows({ h }: Readonly<{ h: HealthHost }>) {
   return (
     <>
       {h.system && <SystemRows s={h.system} />}
-      {h.kernel?.has_errors && <KernelBlock id={h.id} lines={h.kernel.samples ?? []} />}
     </>
   );
 }
@@ -1077,7 +1100,7 @@ function Detail({ m, h, mac, net, from, watch, npmIps, ha, unifi, unifiSys, unif
     <div ref={root} className="flex flex-col gap-3">
       <MachineTabBar view={view} dots={viewDots(m.ip, watch, backups)} hidden={empty} onPick={(v) => onView?.(v)} />
       {panel("apercu", <>
-        <div className="mb-3 break-inside-avoid"><WatchSummary items={watch} onShow={show} /></div>
+        <div className="mb-3 break-inside-avoid"><WatchSummary items={watch} h={h} focus={focus} onShow={show} /></div>
         <HealthSection h={h} from={from.health} />
         <IdentitySection m={m} mac={mac} net={net} from={uniqueOrigins([...from.role, ...from.mac])} tool={freebox || unifi ? "MynetworK" : undefined} pve={pve} sheet={sheet} />
       </>)}
@@ -1669,7 +1692,6 @@ export function HealthSection({ h, from }: Readonly<{ h?: HealthHost; from: Orig
           <Row k={tx("Niveau")}>
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1" title={why.length ? [tx("Pourquoi") + " :", ...why.map((i) => "• " + i.text)].join("\n") : undefined}>
               <Level level={h.reachable === false ? "down" : h.level} />
-              {why.length > 0 && <span className="text-xs text-muted">{why.map((i) => i.text).join(" · ")}</span>}
             </span>
           </Row>
           <HealthRows h={h} />
