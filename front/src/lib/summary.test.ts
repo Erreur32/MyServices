@@ -82,7 +82,7 @@ describe("accueil", () => {
     expect(items[0].text).toBe("**plex.lan** ne répond plus, sur [[m:srv]] : NPM l'envoie vers 10.0.0.9:32400, connexion refusée (rien n'écoute sur ce port)");   // the target and the cause in words: a wrong port reads at once
     expect(items[3].text).toBe("[[m:srv · prod]] disque / rempli à 91 %");  // nom avec « · » gardé entier
     expect(items[3].href).toBe("machines/10.0.0.77/watch/disk");   // the link opens on the frame of the trouble
-    expect(items[3].fix).toEqual({ label: "Régler la machine", href: "machines/10.0.0.77/settings" });
+    expect(items[3]).not.toHaveProperty("fix");   // no « Régler » on Home: the settings are on the page « Voir » opens
   });
 
   it("la panne d'un service local porte sa source (agent) ; une entrée NPM, la sienne", () => {
@@ -247,5 +247,27 @@ describe("disk of a backup machine", () => {
     const items = attention({ data: data([]), health, backups, now: NOW }).filter((i) => i.category === "sauvegardes");
     expect(items.map((i) => i.text)).toEqual(["Sauvegarde **NAS** : disque /data rempli à 90 %"]);
     expect(items[0].help).toContain("garde moins de copies");
+  });
+});
+
+describe("backup set with several reasons", () => {
+  const haMachine = { ip: "10.0.0.20", name: "homeassistant", ping: true, off: false, services: 0, npm: 0, down: 0 };
+  const why = ["aucune copie hors machine à jour", "copie Offsite : en retard sur la source : a.tar", "copie Proxmox : en retard sur la source : a.tar", "copie NAS : absente"];
+  const backups: Backups = { generated: "", summary: { ok: 0, warn: 0, crit: 1, sets: 1, hosts: 1, volume: 0, no_offsite: 1 },
+    hosts: [{ id: "h", label: "homeassistant", ip: "10.0.0.20", kind: "ssh" }] as unknown as Backups["hosts"],
+    sets: [{ id: "ha", label: "HA : auto", origin: "h" }] as unknown as Backups["sets"],
+    issues: why.map((text) => ({ level: "crit" as const, set: "HA : auto", set_id: "ha", text })) };
+  const run = (ping: boolean) => {
+    const d = data([]);
+    d.machine_list = [...d.machine_list, { ...haMachine, ping } as unknown as Data["machine_list"][number]];
+    return attention({ data: d, now: NOW, backups });
+  };
+
+  it("is one line, its copies in trouble named together", () => {
+    expect(run(true).map((i) => i.text)).toEqual(["Sauvegarde **HA : auto** : aucune copie hors machine à jour ; 3 copies en retard ou en erreur (Offsite, Proxmox, NAS)"]);
+  });
+
+  it("goes on its machine's line when that machine no longer answers", () => {
+    expect(run(false).map((i) => i.text)).toEqual(["[[m:homeassistant]] ne répond plus au ping (10.0.0.20) : coupés avec elle, la sauvegarde **HA : auto**"]);
   });
 });
