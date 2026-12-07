@@ -2,7 +2,7 @@
 // detail unfolding in the row) and, under it, one sub-tab per area (Fail2ban, public sites, SSH access, access to MyServices, network
 // ports, certificates). Read only.
 import { Activity, Ban, Check, ChevronDown, ChevronUp, EyeOff, FileBadge, Globe, KeyRound, Radar, ShieldCheck, UserCog, Wrench, X, type LucideIcon } from "lucide-react";
-import { counted } from "../lib/fail2ban";
+import { counted, f2bSources } from "../lib/fail2ban";
 import { Fail2banFirewall } from "../components/Fail2banFirewall";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { send, type Snapshot } from "../api";
@@ -306,9 +306,9 @@ function PortsList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>)
   );
 }
 
-/** The tools this page reads (for its tags and its note): Fail2ban by LogviewR or BanviewR, else on the machines, NPM, SSH, MynetworK */
+/** The tools this page reads (for its tags and its note): Fail2ban by BanviewR, else on the machines, NPM, SSH, MynetworK */
 function toolsRead(snap: Snapshot) {
-  const sources = snap.data.security ?? [], npm = Object.keys(snap.data.npm_instances ?? {}).length;
+  const sources = f2bSources(snap.data.security), npm = Object.keys(snap.data.npm_instances ?? {}).length;
   const tools = [sources.length ? tx("Fail2ban par {0}", [...new Set(sources.map((c) => c.name))].join(", ")) : "", npm ? tx("Nginx Proxy Manager ({0})", npm) : "",
     (snap.data.network ?? []).length ? "MynetworK" : ""];
   const f2bMachines = readF2b(machineFail2ban(snap.health)).length, sshRead = snap.data.machine_list.some((m) => !m.disabled && m.info?.sshd);
@@ -338,7 +338,7 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
   const ignore = (add: string[]) => saveIgnored([...ignored, ...add], tx("point ignoré"));
   const restore = (key: string) => saveIgnored(ignored.filter((k) => k !== key), tx("point remis"));
   const ctl: IgnoreCtl | undefined = admin ? { keys: ignored, add: ignore, remove: restore } : undefined;
-  const sources = snap.data.security ?? [], { tools, read, f2bMachines } = toolsRead(snap);
+  const sources = f2bSources(snap.data.security), { tools, read, f2bMachines } = toolsRead(snap);
   const bySsh = plural(snap.data.machine_list.filter((m) => !m.disabled && m.info?.sshd).length, "machine lue par SSH", "machines lues par SSH");
   if (sub === "wazuh") return <WazuhPage snap={snap} admin={admin} />;   // its own entry of the side menu, shown when a Wazuh is read
   if (sub === "traffic") {   // its own entry of the side menu, under Security: the web traffic of the NPM logs
@@ -350,16 +350,16 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
       </div>
     );
   }
-  if (sub === "fail2ban") {   // its own entry of the side menu, under Security: the machines' own Fail2ban, then the ones LogviewR or BanviewR reads
+  if (sub === "fail2ban") {   // its own entry of the side menu, under Security: the machines' own Fail2ban, then the ones BanviewR reads
     const machines = machineFail2ban(snap.health), read = readF2b(machines).length;
     return (
       <div className="flex flex-col gap-4 py-4">
-        <PageHead icon={Ban} title={tx("Fail2ban")} tags={<HeadTags counts={read ? [plural(read, "machine lue", "machines lues")] : []} sources={[tools[0]]} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["logviewr", "banviewr"]} />} />
+        <PageHead icon={Ban} title={tx("Fail2ban")} tags={<HeadTags counts={read ? [plural(read, "machine lue", "machines lues")] : []} sources={[tools[0]]} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["banviewr"]} />} />
         {sources.length > 0 && <Fail2banStats sources={counted(sources)} all={sources} />}
         <Fail2banFirewall sources={counted(sources)} />
         {machines.length > 0 && <MachineFail2ban rows={machines} />}
         {sources.map((c) => <Fail2banCard key={`${c.connector}/${c.name}`} c={c} />)}
-        {!sources.length && !machines.length && <Empty>{tx("Aucun Fail2ban n'est relié : reliez LogviewR ou BanviewR dans Réglages, Connecteurs.")}</Empty>}
+        {!sources.length && !machines.length && <Empty>{tx("Aucun Fail2ban n'est relié : reliez BanviewR dans Collecte, Connecteurs.")}</Empty>}
       </div>
     );
   }
