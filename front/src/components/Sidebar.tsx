@@ -3,7 +3,7 @@
 // On a phone it is a drawer opened from the header.
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from "react";
 import { ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import type { Snapshot } from "../api";
+import { read, type Snapshot } from "../api";
 import { activeNav, leaves, navGroups, type NavItem } from "../lib/tabs";
 import { cloudflareCounts } from "../lib/cloudflare";
 import { useRoute } from "../lib/route";
@@ -49,6 +49,14 @@ function DiscoveryTodo({ onTodo }: Readonly<{ onTodo: (n: number) => void }>) {
   const [disc] = useDiscoveries();
   const todo = disc?.todo ?? 0;
   useEffect(() => onTodo(todo), [todo, onTodo]);
+  return null;
+}
+
+/** How many new services wait to be kept or paused (admins only), told to the menu: read again after each collection */
+function FreshTodo({ generated, onTodo }: Readonly<{ generated?: string; onTodo: (n: number) => void }>) {
+  useEffect(() => {
+    read<{ items: unknown[] }>("services/new").then((d) => onTodo(d.items.length)).catch(() => undefined);
+  }, [generated, onTodo]);
   return null;
 }
 
@@ -232,9 +240,9 @@ export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose
   const [picked, setPicked] = useState<string | null>(null);   // one category open at a time: the one opened by hand, else the one of the open page
   useEffect(() => setPicked(null), [active]);   // a page opened: only its category stays open
   const narrow = collapsed && !mobileOpen;   // the phone drawer always shows the names
-  const [todo, setTodo] = useState(0);
+  const [todo, setTodo] = useState(0), [fresh, setFresh] = useState(0);
   const security = useMemo(() => securityCounts(snap), [snap]);
-  const counts = useMemo(() => ({ ...security, ...cloudflareCounts(snap), discovery: todo }), [security, snap, todo]);   // what the discovery asks for, on Collection › Discovery
+  const counts = useMemo(() => ({ ...security, ...cloudflareCounts(snap), discovery: todo, "services-fresh": fresh }), [security, snap, todo, fresh]);   // what the discovery asks for, on Collection › Discovery; the new services to decide on
   const toggle = () => setCollapsed((c) => {
     try { localStorage.setItem(KEY, c ? "0" : "1"); } catch { /* storage refused: the choice lasts this visit */ }
     return !c;
@@ -244,7 +252,7 @@ export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose
   const place = mobileOpen ? "fixed inset-y-0 left-0 z-50 flex shadow-2xl" : "sticky top-0 hidden md:flex";
   return (
     <>
-      {snap.me.role === "admin" && <DiscoveryTodo onTodo={setTodo} />}
+      {snap.me.role === "admin" && <><DiscoveryTodo onTodo={setTodo} /><FreshTodo generated={snap.data.generated} onTodo={setFresh} /></>}
       {mobileOpen && <button type="button" aria-label={tx("Fermer le menu")} onClick={onClose} className="fixed inset-0 z-40 bg-black/50 md:hidden" />}
       <nav aria-label={tx("Menu principal")} className={`${place} h-screen shrink-0 flex-col border-r border-line bg-bg2 ${narrow ? "w-16 px-2" : "w-60 px-3"}`}>
         <a href="#home" onClick={onNavigate} title={tx("Accueil")} className={`flex shrink-0 items-center gap-2.5 border-b border-line py-4 text-xl font-bold tracking-tight text-txt no-underline ${narrow ? "justify-center" : "px-2"}`}>
