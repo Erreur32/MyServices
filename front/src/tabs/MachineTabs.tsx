@@ -1,6 +1,6 @@
-// The tabs of a machine's page (Overview, System, Services, Backups, Access and security): its cards sorted by subject, one tab shown at a
+// The tabs of a machine's page (Overview, System, Services, Logs, Backups, Access and security): its cards sorted by subject, one tab shown at a
 // time, its address #machines/<ip>/<tab>. A tab with a trouble carries a red or yellow dot, like the menu; an empty tab is hidden.
-import { Archive, Boxes, Cpu, LayoutDashboard, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Archive, Boxes, Cpu, LayoutDashboard, ScrollText, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { Backups } from "../types";
 import { tx } from "../lib/i18n";
 import { viewOfWatch, type MachineView } from "../lib/machineHash";
@@ -13,6 +13,7 @@ const VIEWS: [MachineView, string, LucideIcon][] = [
   ["apercu", tx("Aperçu"), LayoutDashboard],
   ["systeme", tx("Système"), Cpu],
   ["services", tx("Services"), Boxes],
+  ["journaux", tx("Journaux"), ScrollText],
   ["sauvegardes", tx("Sauvegardes"), Archive],
   ["acces", tx("Accès et sécurité"), ShieldCheck],
 ];

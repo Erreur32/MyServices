@@ -3,7 +3,7 @@ import type { Item } from "../tabs/Availability";
 import { WATCH_SECTION, type WatchKind } from "./machineWatch";
 
 /** The tabs of a machine's page, by their address (#machines/<ip>/systeme…); « apercu » is the bare address */
-export const MACHINE_VIEWS = ["apercu", "systeme", "services", "sauvegardes", "acces"] as const;
+export const MACHINE_VIEWS = ["apercu", "systeme", "services", "journaux", "sauvegardes", "acces"] as const;
 export type MachineView = (typeof MACHINE_VIEWS)[number];
 
 /** The tab that explains a notice: where its section stands */
