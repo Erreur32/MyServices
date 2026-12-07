@@ -5,6 +5,12 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.49.1 → 0.50.0
+
+**Nothing to do.** No volume, agent or database change. Good to know:
+- **Fail2ban comes from BanviewR.** A LogviewR connector now reads only logs; if you read Fail2ban through LogviewR alone, link BanviewR (Collection › Connectors) to keep Security › Fail2ban. The LogviewR token needs nothing new (read only).
+- **Old addresses keep working**: `#services/new` (Declare a service) opens from « + Service »; `#machines/<ip>` opens the Overview tab.
+
 ## 0.49.0 → 0.49.1
 
 **Nothing to do.** No volume, agent or database change. Each connector now gives the host of its URL in `data.json` (`connectors[].host`): until the first collection after the update, « Deal with now » shows a connector down beside its machine as before.
