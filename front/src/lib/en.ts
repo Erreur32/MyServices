@@ -3590,8 +3590,6 @@ export const EN: Record<string, string> = {
   "Vérifie que la copie a bien tourné. Si elle passe moins souvent, règle son rythme dans le jeu.": "Check that the copy ran. If it runs less often, set its pace in the set.",
   "MyServices n'arrive plus à lire cet outil : vérifie son adresse et son accès.": "MyServices can no longer read this tool: check its address and its access.",
   "Filtrer par catégorie": "Filter by category",
-  "Ton parc en direct": "Your fleet live",
-  "Voir les {0} machines": "See the {0} machines",
   "Ton installation": "Your installation",
   "Gérer": "Manage",
   "MyServices relie {0} que tu utilises déjà. Il ne les remplace pas, il les réunit sur une seule page.": "MyServices links {0} you already use. It does not replace them, it brings them together on one page.",
