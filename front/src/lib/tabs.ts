@@ -1,6 +1,6 @@
 // Menu de gauche : groupes, entrées, icône, libellé, visibilité (hors composants, voir lib/forms.ts).
 import { f2bSources } from "./fail2ban";
-import { Activity, Bot, Boxes, Camera, Cloud, Film, Gauge, ListOrdered, ListChecks, Radio, Sparkles, ArrowDownUp, Cpu, Ban, Bell, Eye, FileBadge, FileText, Globe, HardDrive, History, House, Info, KeyRound, Layers, LayoutDashboard, List, Mail, Monitor, Network, Package, PenLine, Plug, Plus, Radar, RefreshCw, Router, ScanSearch, ScrollText, Send, Server, Shield, ShieldCheck, SlidersHorizontal, Stethoscope, Timer, Users, Video, Webhook, Workflow, type LucideIcon } from "lucide-react";
+import { Activity, Bot, Boxes, Camera, Cloud, Film, Gauge, ListOrdered, ListChecks, Radio, Sparkles, ArrowDownUp, Cpu, Ban, Bell, Eye, FileBadge, FileText, Globe, HardDrive, History, House, Info, KeyRound, Layers, LayoutDashboard, List, Mail, Monitor, Network, Package, Plug, Plus, Radar, RefreshCw, Router, ScanSearch, ScrollText, Send, Server, Shield, ShieldCheck, SlidersHorizontal, Stethoscope, Timer, Users, Video, Webhook, Workflow, type LucideIcon } from "lucide-react";
 import type { Snapshot } from "../api";
 import type { TabId } from "./summary";
 import { tx } from "./i18n";
@@ -73,10 +73,9 @@ export const NAV: NavGroup[] = [
   ] },
   { id: "apps", label: tx("Applications"), items: [   // what runs on them
     { id: "services", hash: "services", tab: "services", icon: Globe, label: tx("Services"), subs: [
-      { ...sub("services-all", "services/all", "services", Layers, tx("Tous les services")), also: ["services/manual"] },
+      { ...sub("services-all", "services/all", "services", Layers, tx("Tous les services")), also: ["services/manual", "services/new"] },   // services/new: its « + Service » button, no menu entry of its own
       sub("services-fresh", "services/fresh", "services", Sparkles, tx("Nouveaux services"), (s) => s.me.role === "admin"),   // found these 7 days, to keep or pause
       sub("services-installed", "services/installed", "services", Package, tx("Installés à la main")),   // programs put by hand on the machines (curl | bash): version, updates, service
-      sub("services-new", "services/new", "settings", PenLine, tx("Déclarer un service")),
     ] },
     { id: "stream", hash: "stream", tab: "stream", icon: Video, label: tx("Vidéo et caméras"), subs: [
       sub("stream-overview", "stream/overview", "stream", LayoutDashboard, tx("Vue d'ensemble")),
