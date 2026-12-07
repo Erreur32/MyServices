@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Snapshot } from "../api";
 import { hm, longDay } from "../lib/format";
 import type { Selected } from "../lib/filter";
+import { openEditor } from "../lib/editors";
 import { tx } from "../lib/i18n";
 import { appIcon, appIconByText } from "../lib/appIcons";
 import { pointConnectors } from "../lib/connectorPrefill";
@@ -40,9 +41,10 @@ const SLOT = "w-full justify-center text-center";   // a button of « À traiter
 const DOT: Record<Tone | "off", string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad", off: "border-2 border-dim" };
 const TITLE_TONE: Record<Tone, string> = { ok: "text-ok", warn: "text-warn", bad: "text-bad" };
 
-/** A line leads to the exact address it names, else to its tab filtered on what it talks about, else to the tab */
+/** A line opens its window over the dashboard (a connector), else leads to the exact address it names, else to its tab filtered on what it talks about */
 export function openAttention(it: Attention, go: (t: TabId) => void, goFilter: (t: TabId, sel: Selected) => void): void {
-  if (it.href) location.hash = it.href;
+  if (it.edit) openEditor(it.edit);   // its window over the dashboard
+  else if (it.href) location.hash = it.href;
   else if (it.sel) goFilter(it.tab, it.sel);
   else go(it.tab);
 }
