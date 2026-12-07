@@ -1890,7 +1890,7 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
   const admin = snap.me.role === "admin";
   const detailOf = (m: Machine, extra?: PageCards) => {
     const h = hb.get(m.ip);
-    const onView = (v: MachineView) => location.replace(`#machines/${m.ip}${v === "apercu" ? "" : `/${v}`}`);   // replace: « back » leaves the page, not its tabs one by one
+    const onView = (v: MachineView) => location.replace(`#machines/${m.ip}` + (v === "apercu" ? "" : "/" + v));   // replace: « back » leaves the page, not its tabs one by one
     return <Detail view={target?.view} onView={onView} logviewr={logviewrOn(m.ip, snap.data.security, snap.data.hosts)} extra={extra} m={m} h={h} watch={watchOf(m)} mac={macOf(m)} net={seen.get(m.ip)} from={originsOf(m, snap, h, !!scanOs[m.ip]?.os, seen.has(m.ip))} npmIps={snap.data.npm_instances} hosts={snap.data.hosts} onFilter={onFilter} focus={focus} backups={snap.backups} ha={haOf(m)} unifi={unifiOf(m)} unifiSys={unifiOf(m) ? sysUnifi : undefined} unifiNet={unifiNetwork} freebox={freeboxOf(m, snap.data.network)} sheet={snap.data.sheets?.[m.ip]} stamp={snap.data.generated} pve={snap.data.virtualization?.find((c) => c.connector === "proxmox" && c.version && (c.ip === m.ip || c.name === m.links?.hypervisor?.instance))?.version ?? undefined} />;
   };
   const [view, pickView] = useStoredView("ms.machines.view", "table");  // Tableau ou Cartes, retenu
