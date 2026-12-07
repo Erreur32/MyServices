@@ -1,9 +1,10 @@
-"""LogviewR : fail2ban (jails, bannissements, menaces) et recherche dans les journaux, en lecture seule, par son serveur MCP.
+"""LogviewR : les journaux (sources, gros fichiers) et la recherche dedans, en lecture seule, par son serveur MCP. Fail2ban est lu par BanviewR
+(depuis le 2026-12-07) : LogviewR n'en lit plus rien, il cherche seulement dans les journaux web les domaines que les adresses bannies par
+BanviewR ont visés (add_log_domains).
 
 LogviewR n'a pas d'API REST à jeton : il parle MCP (Streamable HTTP, sans état) sur POST /mcp, avec un jeton « Lecture seule »
 (Réglages → MCP → Jetons d'accès). Il faut y activer « Transport HTTP distant » (désactivé par défaut). MyServices n'appelle que
-des outils de lecture : f2b_list_jails, f2b_get_metrics, f2b_get_ban_history, f2b_get_active_threats, log_list_sources.
-Jamais f2b_ban_ip, f2b_unban_ip, f2b_jail_start, f2b_jail_stop (écriture) : un jeton « read » les refuserait de toute façon.
+des outils de lecture : log_list_sources, log_list_files, log_search. Jamais un outil f2b_… (ni lecture, ni écriture).
 Les textes des journaux viennent d'attaquants : seuls des nombres, des IP et des noms de prison sont gardés, aucun texte libre.
 """
 from __future__ import annotations
@@ -19,7 +20,7 @@ from msv.core.plural import plural
 
 PROTOCOL = "2025-06-18"
 BIG_LOGS_MIN, BIG_LOGS_TOP = 10 * 1048576, 8   # biggest log files: over 10 MB, the first 8
-READ_TOOLS = ("f2b_list_jails", "f2b_get_metrics", "f2b_get_ban_history", "f2b_get_active_threats", "log_list_sources", "log_search", "f2b_lookup_ip", "log_list_files")
+READ_TOOLS = ("log_list_sources", "log_search", "log_list_files")
 
 
 def _body(raw: bytes, ctype: str) -> dict:
@@ -116,16 +117,6 @@ def origin_of(info: dict) -> dict:
     return {"country": code.upper() if COUNTRY_RE.fullmatch(code) else None, "asn": f"AS{asn.group(1)}" if asn else None, "org": org or None}
 
 
-def add_origins(stats: dict, lookup) -> dict:
-    """Adds `country` and `asn` to the most banned addresses of `stats`. `lookup(ip)` returns LogviewR's answer; one that fails leaves that address without."""
-    for w in stats["top_ips"][:ORIGIN_LOOKUPS]:
-        try:
-            w.update(origin_of(lookup(w["ip"]) or {}))
-        except ConnectorError:
-            w.update({"country": None, "asn": None, "org": None})
-    return stats
-
-
 def attack_domains(matches: list) -> dict[str, int]:
     """{domain: lines} from the matches of a log search. Only the `domain` field LogviewR worked out from a web log (NPM host, Apache vhost) is
     used, and only when it looks like a host name: the text of the log line is written by the attacker and is never kept."""
@@ -180,28 +171,6 @@ def add_threat_domains(threats: list[dict], stats: dict | None, search) -> list[
                 hits[d["domain"]] = hits.get(d["domain"], 0) + d["hits"]
         t["domains"] = [d for d, _ in sorted(hits.items(), key=lambda kv: -kv[1])][:5]
     return threats
-
-
-def cluster(c: dict) -> dict:
-    """An active threat (LogviewR ThreatCluster) reduced to safe fields: kind, IPs, jails, numbers and the AS number. The whois
-    organisation name is left out: free text written by third parties."""
-    ips = [str(i) for i in c.get("ips") or [] if isinstance(i, str) and re.fullmatch(r"[0-9a-fA-F:.]{3,45}", i)]
-    return {"key": str(c.get("clusterKey") or "")[:80], "kind": c.get("kind") if c.get("kind") in ("ip_escalation", "asn_campaign") else "autre",
-            "ips": ips[:20], "ip_count": len(ips), "jails": [str(j)[:40] for j in c.get("jails") or [] if isinstance(j, str)][:10],
-            "bans": c.get("totalBans") if isinstance(c.get("totalBans"), int) else None,
-            "first": c.get("firstSeen") if isinstance(c.get("firstSeen"), (int, float)) else None,
-            "last": c.get("lastSeen") if isinstance(c.get("lastSeen"), (int, float)) else None,
-            "severity": c.get("severity") if isinstance(c.get("severity"), (int, float)) else None,
-            "asn": str(c["asn"])[:20] if isinstance(c.get("asn"), (str, int)) and re.fullmatch(r"(AS)?\d{1,10}", str(c["asn"])) else None}
-
-
-def _threat_rows(threats: object) -> list:
-    """The active threats of f2b_get_active_threats: a list, or the first list of an object ({threats: […]})."""
-    if isinstance(threats, list):
-        return threats
-    if not isinstance(threats, dict):
-        return []
-    return next((v for v in threats.values() if isinstance(v, list)), [])
 
 
 class LogviewR(Connector):
@@ -273,34 +242,11 @@ class LogviewR(Connector):
 
     def collect(self) -> dict:
         sources = (self._tool("log_list_sources") or {}).get("sources") or []
-        own = {"log_sources": len(sources), "big_logs": self.big_logs()}
-        try:   # fail2ban cut in LogviewR (or no fail2ban on its machine): the card stays read, with its logs
-            return {**self.fail2ban(), **own}
-        except ConnectorError as e:
-            return {"jails": [], "bans_24h": 0, "bans": [], "threat_count": 0, "threats": [], "metrics": None, "stats": None,
-                    "f2b_off": str(e)[:200], **own}
+        return {"log_sources": len(sources), "big_logs": self.big_logs()}
 
-    def fail2ban(self) -> dict:
-        """What LogviewR reads of the fail2ban of its machine: jails, bans, active threats, metrics and a week of statistics."""
-        jails = self._tool("f2b_list_jails")
-        names = [j if isinstance(j, str) else (j or {}).get("name") for j in (jails or {}).get("jails") or []]
-        events = (self._tool("f2b_get_ban_history", {"days": 1, "limit": 1000}) or {}).get("events") or []
-        threats = self._tool("f2b_get_active_threats")
-        metrics = self._tool("f2b_get_metrics")
-        def search(ip):
-            return (self._tool("log_search", {"query": ip, "pluginIds": WEB_LOGS, "maxResults": 100}) or {}).get("matches") or []
-        try:   # a week of history for the statistics; an older LogviewR that refuses it just has no statistics
-            week = (self._tool("f2b_get_ban_history", {"days": 7, "limit": HISTORY_LIMIT}) or {}).get("events") or []
-            stats = add_origins(add_domains(ban_stats(week, time.time()), search),
-                                lambda ip: self._tool("f2b_lookup_ip", {"ip": ip}))
-        except ConnectorError:
-            stats = None
-        bans = [{"ip": e.get("ip"), "jail": e.get("jail"), "time": e.get("timeofban"), "failures": e.get("failures")}
-                for e in events if isinstance(e, dict)]
-        raw = _threat_rows(threats)
-        return {"jails": [n for n in names if n], "bans_24h": len(bans), "bans": bans[:200],
-                "threat_count": len(raw), "threats": add_threat_domains([cluster(c) for c in raw if isinstance(c, dict)][:50], stats, search),
-                "metrics": metrics if isinstance(metrics, dict) else None, "stats": stats}
+    def search_ip(self, ip: str) -> list:
+        """The web log lines of one address (NPM, Apache), for the domain it went after: only the `domain` field is kept (attack_domains)."""
+        return (self._tool("log_search", {"query": ip, "pluginIds": WEB_LOGS, "maxResults": 100}) or {}).get("matches") or []
 
     def big_logs(self) -> list[dict]:
         """The biggest log files LogviewR reads (size and date only, never the content); empty with a LogviewR that lacks the tool."""
@@ -317,11 +263,26 @@ class LogviewR(Connector):
             data = self.collect()
         except ConnectorError as e:
             return Result(False, str(e))
-        if data.get("f2b_off"):
-            return Result(True, f"fail2ban non lu ({data['f2b_off'][:80]}), {plural(data['log_sources'], 'source de logs', 'sources de logs')}", v)
-        return Result(True, f"{plural(len(data['jails']), 'jail')}, {plural(data['bans_24h'], 'bannissement')} en 24 h", v)
+        return Result(True, f"{plural(data['log_sources'], 'source de logs', 'sources de logs')}, {plural(len(data['big_logs']), 'gros journal', 'gros journaux')}", v)
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:
         web = next((h for h, c in ports if c in (3000, 8080, 5173)), None)
         return {"url": f"http://{ip}:{web}"} if web else None
+
+
+def add_log_domains(rows: list[dict], conns: list) -> None:
+    """The domains the addresses banned by BanviewR went after, searched in the web logs LogviewR reads (in place): `domains` on the most
+    banned addresses and the threats, `by_domain` in the statistics. Nothing without a LogviewR or a BanviewR read; a search that fails
+    leaves that address without domains."""
+    lv = next((c for c in conns if getattr(c, "type", "") == "logviewr"), None)
+    if lv is None:
+        return
+    for r in rows:
+        if r.get("connector") != "banviewr" or not r.get("ok") or r.get("stale"):
+            continue
+        stats = r.get("stats")
+        if stats and stats.get("top_ips"):
+            add_domains(stats, lv.search_ip)
+        if r.get("threats"):
+            r["threats"] = add_threat_domains(r["threats"], stats, lv.search_ip)
