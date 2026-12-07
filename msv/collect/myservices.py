@@ -49,6 +49,7 @@ from msv.core import docker_state, exposure, fail2ban
 from msv.core.docker_state import allowed_names, intended_stop
 import connectors.base as cbase
 from connectors.uptime_kuma import attach_monitors
+from connectors.logviewr import add_log_domains
 from connectors.docker_ssh import HOST_ADDR
 from connectors import process
 from connectors.process import host_ports
@@ -1551,6 +1552,8 @@ def main():
     services_status, network, security, containers, virtualization = connector_rows(("status", "network", "security", "containers", "virtualization")).values()
     exposure.mark(rows, services_status)   # names Cloudflare points to private addresses only: not reachable from the Internet
     fail2ban.mark_overlap(security)   # LogviewR and BanviewR read the same fail2ban: counted once
+    with contextlib.suppress(connectors.ConnectorError):   # the domains BanviewR's banned addresses went after, from the web logs LogviewR reads
+        add_log_domains(security, connectors.instances(CFG, kind="security"))
     wazuh_os = {ip: w["os"] for st in services_status if st.get("connector") == "wazuh" for ip, w in (st.get("machines") or {}).items() if w.get("os")}
     for m in machines_out:   # system name known only by Wazuh (no SSH, no agent): lets the page pick the right logo
         if m["ip"] in wazuh_os and not (m["info"] or {}).get("os") and not (m["agent"] or {}).get("os"):
