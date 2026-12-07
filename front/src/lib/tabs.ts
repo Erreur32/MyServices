@@ -41,18 +41,10 @@ export const NAV: NavGroup[] = [
       sub("history-availability", "history/availability", "home", Activity, tx("Disponibilité")),
     ] },
   ] },
-  { id: "inventory", label: tx("Inventaire"), items: [
+  { id: "infrastructure", label: tx("Infrastructure"), items: [   // the machines and what links them
     { id: "machines", hash: "machines", tab: "machines", icon: Monitor, label: tx("Machines"), subs: [
       { ...sub("machines-list", "machines", "machines", List, tx("Toutes les machines")), also: ["settings/machines"] },   // its « Add » and « Redetect » buttons open #settings/machines
       sub("machines-devices", "settings/machines/devices", "settings", Radar, tx("Appareils non suivis")),
-      sub("machines-agents", "settings/machines/agents", "settings", Cpu, tx("Agents")),
-      sub("machines-ssh", "settings/machines/ssh", "settings", KeyRound, tx("Connexions SSH")),
-    ] },
-    { id: "services", hash: "services", tab: "services", icon: Globe, label: tx("Services"), subs: [
-      { ...sub("services-all", "services/all", "services", Layers, tx("Tous les services")), also: ["services/manual"] },
-      sub("services-fresh", "services/fresh", "services", Sparkles, tx("Nouveaux services"), (s) => s.me.role === "admin"),   // found these 7 days, to keep or pause
-      sub("services-installed", "services/installed", "services", Package, tx("Installés à la main")),   // programs put by hand on the machines (curl | bash): version, updates, service
-      sub("services-new", "services/new", "settings", PenLine, tx("Déclarer un service")),
     ] },
     { id: "network", hash: "network", tab: "network", icon: Router, label: tx("Réseau"), subs: [
       views("network-view", "network", [
@@ -77,6 +69,14 @@ export const NAV: NavGroup[] = [
       sub("cloudflare-checks", "cloudflare/checks", "cloudflare", ListChecks, tx("Vérification")),
     ] },
     { id: "virtualization", hash: "virtualization", tab: "virtualization", icon: Server, label: tx("Virtualisation") },
+  ] },
+  { id: "apps", label: tx("Applications"), items: [   // what runs on them
+    { id: "services", hash: "services", tab: "services", icon: Globe, label: tx("Services"), subs: [
+      { ...sub("services-all", "services/all", "services", Layers, tx("Tous les services")), also: ["services/manual"] },
+      sub("services-fresh", "services/fresh", "services", Sparkles, tx("Nouveaux services"), (s) => s.me.role === "admin"),   // found these 7 days, to keep or pause
+      sub("services-installed", "services/installed", "services", Package, tx("Installés à la main")),   // programs put by hand on the machines (curl | bash): version, updates, service
+      sub("services-new", "services/new", "settings", PenLine, tx("Déclarer un service")),
+    ] },
     { id: "stream", hash: "stream", tab: "stream", icon: Video, label: tx("Vidéo et caméras"), subs: [
       sub("stream-overview", "stream/overview", "stream", LayoutDashboard, tx("Vue d'ensemble")),
       sub("stream-cameras", "stream/cameras", "stream", Camera, tx("Caméras"), (s) => streamCameras(streamCards(s)).length > 0),
@@ -121,7 +121,11 @@ export const NAV: NavGroup[] = [
       sub("connectors-mine", "settings/connectors", "settings", Plug, tx("Mes connecteurs")),
       sub("connectors-available", "settings/connectors/available", "settings", Plus, tx("Disponibles")),
       sub("connectors-detected", "settings/connectors/detected", "settings", Radar, tx("Détectés à relier")),
-      sub("connectors-read", "settings/connectors/read", "settings", Server, tx("Déjà lus par SSH ou agent")),
+      sub("connectors-read", "settings/connectors/read", "settings", Server, tx("Lus par Agents et SSH")),
+    ] },
+    { id: "machine-access", hash: "settings/machines/agents", tab: "settings", icon: KeyRound, label: tx("Agents et SSH"), subs: [   // how MyServices reads the machines themselves
+      sub("machines-agents", "settings/machines/agents", "settings", Cpu, tx("Agents")),
+      sub("machines-ssh", "settings/machines/ssh", "settings", KeyRound, tx("Connexions SSH")),
     ] },
     { id: "discovery", hash: "settings/discovery", tab: "settings", icon: ScanSearch, label: tx("Découverte") },   // its mode, what to do, the other suggestions
     { id: "tasks", hash: "settings/tasks", tab: "settings", icon: Timer, label: tx("Tâches et horaires") },
@@ -134,9 +138,7 @@ export const NAV: NavGroup[] = [
       sub("alerts-examples", "settings/alerts/examples", "settings", Sparkles, tx("Exemples")),
       sub("alerts-sent", "settings/alerts/sent", "settings", History, tx("Derniers envois")),
     ] },
-    { id: "access", hash: "settings/accounts", tab: "settings", icon: Users, label: tx("Comptes et accès"), subs: [
-      sub("accounts", "settings/accounts", "settings", Users, tx("Comptes et sessions")),
-    ] },
+    { id: "access", hash: "settings/accounts", tab: "settings", icon: Users, label: tx("Comptes et accès") },
     { id: "integrations", hash: "settings/api", tab: "settings", icon: Workflow, label: tx("Intégrations"), subs: [   // what other tools read or receive from MyServices
       sub("api", "settings/api", "settings", Webhook, tx("API et MCP")),
       sub("mqtt", "settings/mqtt", "settings", Radio, tx("Home Assistant (MQTT)")),
