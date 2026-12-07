@@ -28,6 +28,12 @@ describe("mState", () => {
     expect(mState({ ...base, api: [{ type: "home-assistant", name: "Home", label: "Home Assistant", ok: false }] })).toBe("nossh");  // connecteur en échec : pas lue
     expect(mState({ ...base, disabled: true, agent: { os: "x", via: "agent" } })).toBe("disabled");
   });
+
+  it("a machine with SSH set that answers neither ping nor SSH is down, not « SSH refused » (counted reachable before)", () => {
+    const ssh = { alias: "ha", identity: "k", user: "root", port: 22 };
+    expect(mState({ ...base, ping: false, ssh } as Machine)).toBe("down");
+    expect(mState({ ...base, ping: true, ssh } as Machine)).toBe("refused");   // it answers the ping: SSH is what fails
+  });
 });
 
 describe("a box has no SSH to offer", () => {
