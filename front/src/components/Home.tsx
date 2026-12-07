@@ -52,8 +52,8 @@ function Badge({ category, n }: Readonly<{ category: Category; n?: number }>) {
   return <span className={`inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-bold ${tint}`}><Icon size={14} aria-hidden />{label}{n != null && <span className="font-mono">{n}</span>}</span>;
 }
 
-function Line({ it, admin, go, goFilter }: Readonly<{ it: Attention; admin: boolean; go: (t: TabId) => void; goFilter: (t: TabId, sel: Selected) => void }>) {
-  const crit = it.level === "crit", fix = admin ? it.fix : undefined, help = it.help ?? KIND[it.category].help;
+function Line({ it, go, goFilter }: Readonly<{ it: Attention; go: (t: TabId) => void; goFilter: (t: TabId, sel: Selected) => void }>) {
+  const crit = it.level === "crit", help = it.help ?? KIND[it.category].help;
   return (
     <li className="grid items-center gap-x-3 gap-y-1.5 rounded-xl bg-bg/60 px-3 py-2.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto]">
       <Badge category={it.category} />
@@ -65,9 +65,8 @@ function Line({ it, admin, go, goFilter }: Readonly<{ it: Attention; admin: bool
         {help && <p className="mt-0.5 text-[13px] text-muted">{help}</p>}
         {it.via && <p className="mt-1 flex flex-wrap gap-1">{it.via.map((v) => <SourceBadge key={v} tone="off" title={tx("Lu par")}>{v}</SourceBadge>)}</p>}
       </div>
-      <div className="grid grid-cols-2 gap-1.5 sm:w-[20.4rem]">   {/* two slots of one width: every « Voir » on the right, « Régler » left of it, aligned row to row */}
-        {fix && <a href={`#${fix.href}`} className={`${FILL} ${SLOT}`}>{fix.label}</a>}
-        <button type="button" onClick={() => openAttention(it, go, goFilter)} className={`${!fix && crit ? FILL : QUIET} ${SLOT} col-start-2`}>{it.action}</button>
+      <div className="sm:w-[10rem]">   {/* one slot of one width: every « Voir » aligned row to row; the settings are on the page it opens */}
+        <button type="button" onClick={() => openAttention(it, go, goFilter)} className={`${crit ? FILL : QUIET} ${SLOT}`}>{it.action}</button>
       </div>
     </li>
   );
@@ -109,7 +108,7 @@ function ToDealHead({ count, crit, folded, toggle }: Readonly<{ count: number; c
 }
 
 /** « À traiter maintenant »: every alert with what to do; its badges filter the list; folds to its title and count (folded until opened), the choice kept in this browser */
-function ToDeal({ items, admin, go, goFilter }: Readonly<{ items: Attention[]; admin: boolean; go: (t: TabId) => void; goFilter: (t: TabId, sel: Selected) => void }>) {
+function ToDeal({ items, go, goFilter }: Readonly<{ items: Attention[]; go: (t: TabId) => void; goFilter: (t: TabId, sel: Selected) => void }>) {
   const [all, setAll] = useState(false);
   const [only, setOnly] = useState<Category | null>(null);
   const [folded, setFolded] = useStoredFlag("myservices.home.todo.folded", true);
@@ -126,7 +125,7 @@ function ToDeal({ items, admin, go, goFilter }: Readonly<{ items: Attention[]; a
       {items.length > 0 && !folded && (
         <div className="flex flex-col gap-1.5 px-3 pb-3">
           {cats.length > 1 && <CategoryFilter cats={cats} items={items} only={only} setOnly={setOnly} />}
-          <ol className="flex flex-col gap-1">{shown.map((it) => <Line key={`${it.category}/${it.text}`} it={it} admin={admin} go={go} goFilter={goFilter} />)}</ol>
+          <ol className="flex flex-col gap-1">{shown.map((it) => <Line key={`${it.category}/${it.text}`} it={it} go={go} goFilter={goFilter} />)}</ol>
           {kept.length > LIMIT && (
             <button type="button" onClick={() => setAll(!all)} aria-expanded={all}
               className="mx-auto mt-1 inline-flex items-center gap-1 rounded-full border border-line bg-bg2 px-3 py-1 text-xs font-semibold text-muted hover:border-link hover:text-link">
@@ -269,7 +268,7 @@ export function Home({ snap, items, go, goFilter, now, sub = "overview" }: Reado
       {admin && <AssistantBanner snap={snap} />}
       <Hero snap={snap} items={items} now={now} />
       <KeyFigures snap={snap} go={go} />
-      <ToDeal items={items} admin={admin} go={go} goFilter={goFilter} />
+      <ToDeal items={items} go={go} goFilter={goFilter} />
       {admin && <Missing snap={snap} />}   {/* setting up: only what is still to plug in or to follow, nothing once all is done */}
       {admin && <DiscoveryReminder machines={snap.data.machine_list} />}
 
