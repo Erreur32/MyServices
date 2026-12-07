@@ -10,7 +10,7 @@ import { LOAD_HIGH, loadOf, machineFigures, shortProbe } from "../lib/machineFig
 import { hostName, status } from "../lib/status";
 import { modelService } from "../lib/modelService";
 import { SwitchPanel } from "./UnifiCards";
-import type { AddressSheet, Backups, LinkSource, HealthHost, Host, HostSystem, Machine, MachineLinks, NetDevice, NetScan, NetworkConnector, FreeboxInfo, ServiceStatus, UnifiDevice, UnifiSystem } from "../types";
+import type { AddressSheet, Backups, LinkSource, HealthHost, Host, HostSystem, Machine, MachineLinks, NetDevice, NetScan, NetworkConnector, FreeboxInfo, SecurityConnector, ServiceStatus, UnifiDevice, UnifiSystem } from "../types";
 import { AddonStrip, HaAddons } from "../components/ServiceStatusCards";
 import { unifiDeviceOf, unifiDevices, unifiHealth, unifiSystem, withSystem } from "../lib/unifi";
 import { fibreLight, freeboxHealth, freeboxOf, type FibreLight } from "../lib/freebox";
@@ -53,6 +53,7 @@ import { dropMarks } from "../lib/textScan";
 import { returnTo, under } from "../lib/returnTo";
 import { MACHINE_VIEWS, machineFromHash, viewOfWatch, type MachineView } from "../lib/machineHash";
 import { MachineTabBar, viewDots } from "./MachineTabs";
+import { LogviewrLogs, logviewrOn } from "../components/LogviewrLogs";
 
 
 /** What each tile shows in the list under it when clicked (the same selection as the chips of the filter bar) */
@@ -1057,7 +1058,7 @@ export function SharedBackupsSection({ m, backups, from }: Readonly<{ m: Machine
 
 /** The page of one machine below its figures: its tabs, then the cards of the tab picked. Every panel stays in the page (hidden but the one
  *  shown), so a notice's link finds its card and a tab with nothing in it is seen and hidden */
-function Detail({ m, h, mac, net, from, watch, npmIps, ha, unifi, unifiSys, unifiNet, freebox, onFilter, focus, backups, pve, sheet, hosts, extra, stamp, view = "apercu", onView }: Readonly<{ stamp?: string; hosts?: Host[]; pve?: string; sheet?: AddressSheet; backups?: Backups | null; extra?: PageCards; focus?: { kind: WatchKind; n: number } | null; onFilter?: (sel: Selected) => void; m: Machine; h?: HealthHost; mac?: string; net?: NetDevice; from: ReturnType<typeof originsOf>; watch: WatchItem[]; npmIps?: Record<string, string>; ha?: ServiceStatus; unifi?: UnifiDevice; unifiSys?: UnifiSystem; unifiNet?: UnifiNet; freebox?: FreeboxInfo; view?: MachineView; onView?: (v: MachineView) => void }>) {
+function Detail({ m, h, mac, net, from, watch, npmIps, ha, unifi, unifiSys, unifiNet, freebox, onFilter, focus, backups, pve, sheet, hosts, extra, stamp, view = "apercu", onView, logviewr }: Readonly<{ stamp?: string; hosts?: Host[]; pve?: string; sheet?: AddressSheet; backups?: Backups | null; extra?: PageCards; focus?: { kind: WatchKind; n: number } | null; onFilter?: (sel: Selected) => void; m: Machine; h?: HealthHost; mac?: string; net?: NetDevice; from: ReturnType<typeof originsOf>; watch: WatchItem[]; npmIps?: Record<string, string>; ha?: ServiceStatus; unifi?: UnifiDevice; unifiSys?: UnifiSystem; unifiNet?: UnifiNet; freebox?: FreeboxInfo; view?: MachineView; onView?: (v: MachineView) => void; logviewr?: SecurityConnector[] }>) {
   const unifiOnly = !!unifi && !m.info && !m.agent;   // read only through UniFi: no SSH, no agent
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { if (focus) setTimeout(() => showWatch(root.current, focus.kind), 120); }, [focus]);   // opened from a badge: show where its notice is explained
@@ -1103,7 +1104,10 @@ function Detail({ m, h, mac, net, from, watch, npmIps, ha, unifi, unifiSys, unif
         {ha && <HaInsideSection ha={ha} from={from.services} />}
         {extra?.state}
       </>)}
-      {panel("journaux", <LogsSection h={h} from={from.health} />)}
+      {panel("journaux", <>
+        <LogsSection h={h} from={from.health} />
+        {logviewr?.map((c) => <LogviewrLogs key={c.name} c={c} />)}
+      </>)}
       {panel("sauvegardes", <>
         <MachineBackupsSection m={m} backups={backups} />
         <SharedBackupsSection m={m} backups={backups} from={from.services} />
@@ -1887,7 +1891,7 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
   const detailOf = (m: Machine, extra?: PageCards) => {
     const h = hb.get(m.ip);
     const onView = (v: MachineView) => location.replace(`#machines/${m.ip}${v === "apercu" ? "" : `/${v}`}`);   // replace: « back » leaves the page, not its tabs one by one
-    return <Detail view={target?.view} onView={onView} extra={extra} m={m} h={h} watch={watchOf(m)} mac={macOf(m)} net={seen.get(m.ip)} from={originsOf(m, snap, h, !!scanOs[m.ip]?.os, seen.has(m.ip))} npmIps={snap.data.npm_instances} hosts={snap.data.hosts} onFilter={onFilter} focus={focus} backups={snap.backups} ha={haOf(m)} unifi={unifiOf(m)} unifiSys={unifiOf(m) ? sysUnifi : undefined} unifiNet={unifiNetwork} freebox={freeboxOf(m, snap.data.network)} sheet={snap.data.sheets?.[m.ip]} stamp={snap.data.generated} pve={snap.data.virtualization?.find((c) => c.connector === "proxmox" && c.version && (c.ip === m.ip || c.name === m.links?.hypervisor?.instance))?.version ?? undefined} />;
+    return <Detail view={target?.view} onView={onView} logviewr={logviewrOn(m.ip, snap.data.security, snap.data.hosts)} extra={extra} m={m} h={h} watch={watchOf(m)} mac={macOf(m)} net={seen.get(m.ip)} from={originsOf(m, snap, h, !!scanOs[m.ip]?.os, seen.has(m.ip))} npmIps={snap.data.npm_instances} hosts={snap.data.hosts} onFilter={onFilter} focus={focus} backups={snap.backups} ha={haOf(m)} unifi={unifiOf(m)} unifiSys={unifiOf(m) ? sysUnifi : undefined} unifiNet={unifiNetwork} freebox={freeboxOf(m, snap.data.network)} sheet={snap.data.sheets?.[m.ip]} stamp={snap.data.generated} pve={snap.data.virtualization?.find((c) => c.connector === "proxmox" && c.version && (c.ip === m.ip || c.name === m.links?.hypervisor?.instance))?.version ?? undefined} />;
   };
   const [view, pickView] = useStoredView("ms.machines.view", "table");  // Tableau ou Cartes, retenu
   const cardGroups = useMemo(() => groupByHost(sort.sorted), [sort.sorted]);   // the cards: a hypervisor node and its VMs together
