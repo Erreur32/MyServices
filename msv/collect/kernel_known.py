@@ -10,15 +10,16 @@ import re
 MAX_KNOWN = 50   # patterns per list (one machine, or every machine)
 MIN_LEN, MAX_LEN = 8, 200   # a pattern shorter than this would hide too much (« error # »)
 
-_PREFIX = re.compile(r"^.*?\bkernel:\s*")   # « déc. 07 16:05:28 host kernel: » : the time and host change, the message does not
-_VARIABLE = re.compile(r"(?:0x)?[0-9a-f]*\d[0-9a-f]*", re.I)   # numbers, addresses, versions, table dates
+_HEX_RUN = re.compile(r"[0-9a-fx]+", re.I)   # a run of hex letters (and the x of 0x): with a digit in it, a number, an address, a version or a date
 _SPACES = re.compile(r"\s+")
 
 
 def pattern(text: str) -> str:
     """The stable part of a kernel line (or of a pattern typed by hand): what is stored and compared."""
-    msg = _PREFIX.sub("", str(text or "").strip(), count=1)
-    return _SPACES.sub(" ", _VARIABLE.sub("#", msg)).strip()[:MAX_LEN]
+    t = str(text or "").strip()
+    at = t.find("kernel:")   # « déc. 07 16:05:28 host kernel: » : the time and host change, the message does not
+    msg = t if at < 0 else t[at + 7:]
+    return _SPACES.sub(" ", _HEX_RUN.sub(lambda m: "#" if any(c.isdigit() for c in m.group()) else m.group(), msg)).strip()[:MAX_LEN]
 
 
 def matcher(known) -> "callable":
