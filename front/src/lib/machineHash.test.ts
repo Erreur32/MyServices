@@ -8,7 +8,10 @@ describe("machine page address", () => {
     expect(machineFromHash("#machines/10.0.0.5/access")).toEqual({ ip: "10.0.0.5", tab: "access" });
     expect(machineFromHash("#machines/10.0.0.5/settings")).toEqual({ ip: "10.0.0.5", tab: "settings" });
     expect(machineFromHash("#machines/10.0.0.5/agent")).toEqual({ ip: "10.0.0.5", tab: "access" });
-    expect(machineFromHash("#machines/10.0.0.5/watch/ssh_auth")).toEqual({ ip: "10.0.0.5", watch: "ssh_auth" });
+    expect(machineFromHash("#machines/10.0.0.5/watch/ssh_auth")).toEqual({ ip: "10.0.0.5", watch: "ssh_auth", view: "apercu" });   // health: on the Overview
+    expect(machineFromHash("#machines/10.0.0.5/watch/disk")).toEqual({ ip: "10.0.0.5", watch: "disk", view: "systeme" });
+    expect(machineFromHash("#machines/10.0.0.5/sauvegardes")).toEqual({ ip: "10.0.0.5", view: "sauvegardes" });
+    expect(machineFromHash("#machines/10.0.0.5/nimporte")).toEqual({ ip: "10.0.0.5" });
     expect(machineFromHash('#machines/10.0.0.5/watch/x"]')).toEqual({ ip: "10.0.0.5" });
   });
   it("the list, another tab or a bad address: nothing", () => {
