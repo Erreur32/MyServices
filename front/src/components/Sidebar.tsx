@@ -10,6 +10,7 @@ import { useRoute } from "../lib/route";
 import { HEADER_LOGOS, useFlyout, useHeaderLogo } from "../theme";
 import { securityFindings, type Area } from "../lib/securityFindings";
 import { wazuhToWatch } from "../lib/wazuh";
+import { figures } from "../lib/servicesState";
 import { useDiscoveries } from "./DiscoveryCard";
 import { tx } from "../lib/i18n";
 import { tipText } from "../lib/richText";
@@ -60,9 +61,19 @@ function FreshTodo({ generated, onTodo }: Readonly<{ generated?: string; onTodo:
   return null;
 }
 
-function CountChip({ n }: Readonly<{ n?: number }>) {
+/** Entries whose number is a plain total (grey), not something to do (yellow) */
+const TOTALS = new Set(["services-all", "services-installed"]);
+
+/** How many services and installed programs there are, for the grey number of their menu entries */
+function totalCounts(snap: Snapshot): Counts {
+  const installed = (snap.health?.hosts ?? []).reduce((n, h) => n + (h.reachable && h.tools?.available ? h.tools.items.length : 0), 0);
+  return { "services-all": figures(snap.data.hosts).total, "services-installed": installed };
+}
+
+function CountChip({ id, n }: Readonly<{ id: string; n?: number }>) {
   if (!n) return null;
-  return <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-warn/20 px-1.5 text-[11px] font-bold leading-none text-warn">{n}</span>;
+  const tone = TOTALS.has(id) ? "bg-line/60 text-muted" : "bg-warn/20 text-warn";
+  return <span className={`ml-auto grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold leading-none ${tone}`}>{n}</span>;
 }
 
 const levelText = (b: Level) => (b === "crit" ? tx("problème à regarder") : tx("à surveiller"));
@@ -115,7 +126,7 @@ function SubLinks({ subs, active, depth, counts, onNavigate, inPanel }: Readonly
     <>
       {subs.map((x) => {
         const on = x.subs ? leaves(x).some((y) => y.id === active) : x.id === active;
-        const inner = <><x.icon size={15} strokeWidth={1.75} aria-hidden className="shrink-0" />{x.label}<CountChip n={counts[x.id]} /></>;
+        const inner = <><x.icon size={15} strokeWidth={1.75} aria-hidden className="shrink-0" />{x.label}<CountChip id={x.id} n={counts[x.id]} /></>;
         const look = `${ROW} py-1.5 pr-3 text-[13px] ${pad[Math.min(depth, 1)]} ${subTone(!!x.subs, on)}`;
         return (
           <div key={x.id} className="flex flex-col gap-0.5">
@@ -181,7 +192,7 @@ function EntryLink({ item, open, soft, narrow, flies, flown, badge, two, counts,
       className={`${ROW} py-2 ${narrow ? "justify-center" : "px-3"} ${room} ${soft && open ? "bg-link/10 text-txt" : rowTone(open)}`}>
       <Icon size={17} strokeWidth={1.75} aria-hidden className="shrink-0" />
       {!narrow && <span className="truncate">{item.label}</span>}
-      {!narrow && !item.subs && <CountChip n={counts[item.id]} />}
+      {!narrow && !item.subs && <CountChip id={item.id} n={counts[item.id]} />}
     </a>
   );
 }
@@ -242,7 +253,7 @@ export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose
   const narrow = collapsed && !mobileOpen;   // the phone drawer always shows the names
   const [todo, setTodo] = useState(0), [fresh, setFresh] = useState(0);
   const security = useMemo(() => securityCounts(snap), [snap]);
-  const counts = useMemo(() => ({ ...security, ...cloudflareCounts(snap), discovery: todo, "services-fresh": fresh }), [security, snap, todo, fresh]);   // what the discovery asks for, on Collection › Discovery; the new services to decide on
+  const counts = useMemo(() => ({ ...totalCounts(snap), ...security, ...cloudflareCounts(snap), discovery: todo, "services-fresh": fresh }), [security, snap, todo, fresh]);   // what the discovery asks for, on Collection › Discovery; the new services to decide on
   const toggle = () => setCollapsed((c) => {
     try { localStorage.setItem(KEY, c ? "0" : "1"); } catch { /* storage refused: the choice lasts this visit */ }
     return !c;
