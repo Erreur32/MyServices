@@ -370,6 +370,28 @@ def services_watch_hide(body: ServiceHide, request: Request):
     return {"ok": True}
 
 
+class KernelKnown(BaseModel):
+    ip: str                # the machine the message was seen on
+    line: str = Field(max_length=400)   # a journal line, or a stored pattern (to take it out)
+    all: bool = False      # known on every machine, not only this one
+    known: bool = True     # false: no longer known
+
+
+@router.get(API + "/machines/kernel-known", tags=["machines"], summary="Messages noyau connus et sans danger : ceux de toutes les machines et ceux de chacune (admin)")
+def machines_kernel_known(request: Request):
+    return machine_call(request, "", "", lambda m: m.kernel_known_lists(), write=False)
+
+
+@router.post(API + "/machines/kernel-known", tags=["machines"], summary="Marquer un message noyau comme connu (il ne compte plus), ou plus connu ; la machine est relue (admin)")
+def machines_kernel_known_set(body: KernelKnown, request: Request):
+    def go(m):
+        p = m.set_kernel_known(body.ip, body.line, body.all, body.known)
+        started = core.enabled("health") and core.run_task("health", f"relecture de {body.ip} (message noyau connu)", ("--only", body.ip))
+        return {"ok": True, "pattern": p, "started": started, **m.kernel_known_lists()}
+    action = ("message noyau connu" if body.known else "message noyau de nouveau compté") + (" (toutes les machines)" if body.all else "")
+    return machine_call(request, action, body.ip, go)
+
+
 class LiveChecks(BaseModel):
     pulse_every: int | None = None
     pulse_confirm: int | None = None
