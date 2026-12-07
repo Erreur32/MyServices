@@ -9,6 +9,7 @@ import { ageDays, bytes, dateTime, dur, durShort, ipNum, isDate, splitHostName }
 import { LOAD_HIGH, loadOf, machineFigures, shortProbe } from "../lib/machineFigures";
 import { hostName, status } from "../lib/status";
 import { modelService } from "../lib/modelService";
+import { KERNEL_PATTERN_MIN, kernelPattern, setKernelKnown } from "../lib/kernelKnown";
 import { SwitchPanel } from "./UnifiCards";
 import type { AddressSheet, Backups, LinkSource, HealthHost, Host, HostSystem, Machine, MachineLinks, NetDevice, NetScan, NetworkConnector, FreeboxInfo, SecurityConnector, ServiceStatus, UnifiDevice, UnifiSystem } from "../types";
 import { AddonStrip, HaAddons } from "../components/ServiceStatusCards";
@@ -456,7 +457,7 @@ const EXPLAINED_HERE: ReadonlySet<WatchKind> = new Set<WatchKind>(["kernel"]);
 
 /** « To watch » frame of the overview: one line per notice, worst first; a line with messages behind it unfolds (the log, copy, set aside); what to do under it.
  *  Notices set aside by the viewer stay listed at the bottom, to bring them back. */
-function WatchSummary({ items, h, focus, onShow }: Readonly<{ items: WatchItem[]; h?: HealthHost; focus?: { kind: WatchKind; n: number } | null; onShow?: (kind: WatchKind) => void }>) {
+function WatchSummary({ items, h, ip, focus, onShow }: Readonly<{ items: WatchItem[]; h?: HealthHost; ip?: string; focus?: { kind: WatchKind; n: number } | null; onShow?: (kind: WatchKind) => void }>) {
   const [small, setSmall] = useState(() => { try { return localStorage.getItem(WATCH_SMALL_KEY) === "1"; } catch { return false; } });   // reduced to its title line, kept by this browser
   const [open, setOpen] = useState<ReadonlySet<WatchKind>>(new Set());
   const { ignored, set } = useContext(KernelIgnore);
@@ -480,7 +481,7 @@ function WatchSummary({ items, h, focus, onShow }: Readonly<{ items: WatchItem[]
       </h3>
       {!small && <ul className="mt-2 flex flex-col gap-1.5">
         {sorted.map((it) => (
-          <WatchLine key={`${it.kind}:${it.text}`} it={it} h={h} open={open.has(it.kind)} onToggle={() => toggle(it.kind)}
+          <WatchLine key={`${it.kind}:${it.text}`} it={it} h={h} ip={ip} open={open.has(it.kind)} onToggle={() => toggle(it.kind)}
             onShow={onShow && !EXPLAINED_HERE.has(it.kind) ? () => onShow(it.kind) : undefined} onAside={h ? () => set(h.id, kernelSig(h.kernel?.samples)) : undefined} />
         ))}
       </ul>}
@@ -495,7 +496,7 @@ function WatchSummary({ items, h, focus, onShow }: Readonly<{ items: WatchItem[]
 }
 
 /** One notice of the « To watch » frame: icon, sentence, time of the latest message; unfolded, the messages behind it and its tools; the hint on what to do */
-function WatchLine({ it, h, open, onToggle, onShow, onAside }: Readonly<{ it: WatchItem; h?: HealthHost; open: boolean; onToggle: () => void; onShow?: () => void; onAside?: () => void }>) {
+function WatchLine({ it, h, ip, open, onToggle, onShow, onAside }: Readonly<{ it: WatchItem; h?: HealthHost; ip?: string; open: boolean; onToggle: () => void; onShow?: () => void; onAside?: () => void }>) {
   const Icon = WATCH_ICON[it.kind], lines = it.detail ?? [], fold = lines.length > 0;
   const help = h ? healthHelp(h, it.kind) : "";
   const last = it.kind === "kernel" ? kernelLine(lines.at(-1) ?? "").when : "";
@@ -514,29 +515,60 @@ function WatchLine({ it, h, open, onToggle, onShow, onAside }: Readonly<{ it: Wa
         {onShow && <button type="button" onClick={onShow} title={tx("Voir où dans cette fenêtre")} aria-label={tx("Voir où dans cette fenêtre")} className="shrink-0 rounded p-1 text-dim hover:text-txt"><Crosshair size={13} aria-hidden /></button>}
       </div>
       {help && <span className="pl-8 text-xs text-dim">{help}</span>}
-      {fold && open && <div className="ml-8"><WatchDetail it={it} lines={lines} onAside={it.kind === "kernel" ? onAside : undefined} /></div>}
+      {fold && open && <div className="ml-8"><WatchDetail it={it} lines={lines} ip={it.kind === "kernel" ? ip : undefined} onAside={it.kind === "kernel" ? onAside : undefined} /></div>}
     </li>
   );
 }
 
-/** The messages behind a notice, unfolded: where they come from, the log, copy (to paste into a report or a search), set aside (kernel) */
-function WatchDetail({ it, lines, onAside }: Readonly<{ it: WatchItem; lines: string[]; onAside?: () => void }>) {
+/** The messages behind a notice, unfolded: where they come from, the log, copy (to paste into a report or a search), set aside (kernel).
+ *  `ip` (admins, kernel log): each line can be marked as a known, harmless message, on this machine or on every machine. */
+function WatchDetail({ it, lines, ip, onAside }: Readonly<{ it: WatchItem; lines: string[]; ip?: string; onAside?: () => void }>) {
   const [copied, setCopied] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   const copy = () => void copyText(lines.join("\n")).then((ok) => { setCopied(ok); setTimeout(() => setCopied(false), 1500); });
-  const btn = "inline-flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[11px] text-muted hover:border-link hover:text-txt";
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {it.kind === "kernel" && <Dim>{tx("sur 12 h, relevées par journalctl -k")}</Dim>}
-        <button type="button" onClick={copy} className={`ml-auto ${btn}`} title={tx("Copier ces messages")}>
+        <button type="button" onClick={copy} className={`ml-auto ${SMALL_BTN}`} title={tx("Copier ces messages")}>
           {copied ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}{copied ? tx("Copié") : tx("Copier")}
         </button>
-        {onAside && <button type="button" onClick={onAside} className={btn} title={tx("Cacher ces erreurs, déjà réglées : elles reviennent si un message plus récent apparaît")}>
+        {onAside && <button type="button" onClick={onAside} className={SMALL_BTN} title={tx("Cacher ces erreurs, déjà réglées : elles reviennent si un message plus récent apparaît")}>
           <EyeOff size={12} aria-hidden />{tx("Ignorer")}
         </button>}
       </div>
-      <KernelLines lines={lines} tall />
+      <KernelLines lines={lines} tall onPick={ip ? setPicked : undefined} />
+      {ip && picked && <KnownChoice ip={ip} line={picked} onClose={() => setPicked(null)} />}
       {it.kind === "kernel" && <Dim>{tx("Un message isolé n'est pas toujours grave ; plusieurs lignes de disque, mémoire ou réseau qui se répètent méritent un coup d'œil.")}</Dim>}
+    </div>
+  );
+}
+const SMALL_BTN = "inline-flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[11px] text-muted hover:border-link hover:text-txt";
+
+/** « Always ignore » a kernel line: what will be kept (time and numbers left out), then on this machine or on every machine.
+ *  The server saves it and reads the machine again: the notice goes once no other line is left. */
+function KnownChoice({ ip, line, onClose }: Readonly<{ ip: string; line: string; onClose: () => void }>) {
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const [error, setError] = useState("");
+  const pat = kernelPattern(line), tooShort = pat.length < KERNEL_PATTERN_MIN;
+  const save = (all: boolean) => {
+    setState("busy"); setError("");
+    setKernelKnown(ip, line, all).then(() => setState("done"), (e: Error) => { setState("idle"); setError(e.message); });
+  };
+  return (
+    <div className="flex flex-col gap-1.5 rounded-md border border-link/40 bg-link/5 p-2.5 text-xs">
+      <span className="text-muted">{tx("Ce message ne comptera plus (heures et numéros ignorés) :")}</span>
+      <code className="rounded bg-bg px-2 py-1 font-mono text-[11px] text-txt [overflow-wrap:anywhere]">{pat}</code>
+      {state === "done"
+        ? <span className="inline-flex items-center gap-1 text-ok"><Check size={12} aria-hidden />{tx("Enregistré : la machine est relue, l'avertissement part s'il ne reste aucune autre ligne.")}</span>
+        : <span className="flex flex-wrap items-center gap-1.5">
+            {tooShort && <span className="text-warn">{tx("Trop court : il cacherait trop de messages.")}</span>}
+            <button type="button" disabled={tooShort || state === "busy"} onClick={() => save(false)} className={SMALL_BTN}>{tx("Sur cette machine")}</button>
+            <button type="button" disabled={tooShort || state === "busy"} onClick={() => save(true)} className={SMALL_BTN}>{tx("Sur toutes les machines")}</button>
+            <button type="button" onClick={onClose} className={`ml-auto ${SMALL_BTN}`}>{tx("Annuler")}</button>
+          </span>}
+      {error && <span className="text-bad">{error}</span>}
+      <Dim>{tx("La liste se retrouve dans les réglages de la machine (onglet Options), où l'on peut retirer un message.")}</Dim>
     </div>
   );
 }
@@ -678,12 +710,18 @@ function ConsoleBox({ children, cols }: Readonly<{ children: React.ReactNode; co
 }
 
 /** The kernel messages of a machine, as a framed log of its own across the whole section: the time in a dim column, the message wrapped, scrolling past a dozen lines */
-function KernelLines({ lines, tall = false }: Readonly<{ lines: string[]; tall?: boolean }>) {
+function KernelLines({ lines, tall = false, onPick }: Readonly<{ lines: string[]; tall?: boolean; onPick?: (line: string) => void }>) {   // onPick: a button per line, « always ignore »
   return (
-    <span className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 overflow-y-auto rounded-md border border-warn/40 bg-bg px-2.5 py-2 font-mono text-[11px] leading-snug ${tall ? "max-h-60" : "max-h-32"}`}>
+    <span className={`grid ${onPick ? "grid-cols-[auto_minmax(0,1fr)_auto]" : "grid-cols-[auto_minmax(0,1fr)]"} items-start gap-x-3 gap-y-1 overflow-y-auto rounded-md border border-warn/40 bg-bg px-2.5 py-2 font-mono text-[11px] leading-snug ${tall ? "max-h-60" : "max-h-32"}`}>
       {lines.map((l, i) => {
         const { when, msg } = kernelLine(l);
-        return <Fragment key={i}><span className="whitespace-nowrap text-dim">{when}</span><span className="break-words text-muted">{msg}</span></Fragment>;
+        return (
+          <Fragment key={i}>
+            <span className="whitespace-nowrap text-dim">{when}</span><span className="break-words text-muted">{msg}</span>
+            {onPick && <button type="button" onClick={() => onPick(l)} title={tx("Toujours ignorer ce message (connu et sans danger)")} aria-label={tx("Toujours ignorer ce message (connu et sans danger)")}
+              className="rounded p-0.5 text-dim hover:bg-bg2 hover:text-txt"><EyeOff size={12} aria-hidden /></button>}
+          </Fragment>
+        );
       })}
     </span>
   );
@@ -1081,7 +1119,7 @@ export function SharedBackupsSection({ m, backups, from }: Readonly<{ m: Machine
 
 /** The page of one machine below its figures: its tabs, then the cards of the tab picked. Every panel stays in the page (hidden but the one
  *  shown), so a notice's link finds its card and a tab with nothing in it is seen and hidden */
-function Detail({ m, h, mac, net, from, watch, npmIps, ha, unifi, unifiSys, unifiNet, freebox, onFilter, focus, backups, pve, sheet, hosts, extra, stamp, view = "apercu", onView, logviewr }: Readonly<{ stamp?: string; hosts?: Host[]; pve?: string; sheet?: AddressSheet; backups?: Backups | null; extra?: PageCards; focus?: { kind: WatchKind; n: number } | null; onFilter?: (sel: Selected) => void; m: Machine; h?: HealthHost; mac?: string; net?: NetDevice; from: ReturnType<typeof originsOf>; watch: WatchItem[]; npmIps?: Record<string, string>; ha?: ServiceStatus; unifi?: UnifiDevice; unifiSys?: UnifiSystem; unifiNet?: UnifiNet; freebox?: FreeboxInfo; view?: MachineView; onView?: (v: MachineView) => void; logviewr?: SecurityConnector[] }>) {
+function Detail({ admin = false, m, h, mac, net, from, watch, npmIps, ha, unifi, unifiSys, unifiNet, freebox, onFilter, focus, backups, pve, sheet, hosts, extra, stamp, view = "apercu", onView, logviewr }: Readonly<{ admin?: boolean; stamp?: string; hosts?: Host[]; pve?: string; sheet?: AddressSheet; backups?: Backups | null; extra?: PageCards; focus?: { kind: WatchKind; n: number } | null; onFilter?: (sel: Selected) => void; m: Machine; h?: HealthHost; mac?: string; net?: NetDevice; from: ReturnType<typeof originsOf>; watch: WatchItem[]; npmIps?: Record<string, string>; ha?: ServiceStatus; unifi?: UnifiDevice; unifiSys?: UnifiSystem; unifiNet?: UnifiNet; freebox?: FreeboxInfo; view?: MachineView; onView?: (v: MachineView) => void; logviewr?: SecurityConnector[] }>) {
   const unifiOnly = !!unifi && !m.info && !m.agent;   // read only through UniFi: no SSH, no agent
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { if (focus) setTimeout(() => showWatch(root.current, focus.kind), 120); }, [focus]);   // opened from a badge: show where its notice is explained
@@ -1100,7 +1138,7 @@ function Detail({ m, h, mac, net, from, watch, npmIps, ha, unifi, unifiSys, unif
     <div ref={root} className="flex flex-col gap-3">
       <MachineTabBar view={view} dots={viewDots(m.ip, watch, backups)} hidden={empty} onPick={(v) => onView?.(v)} />
       {panel("apercu", <>
-        <div className="mb-3 break-inside-avoid"><WatchSummary items={watch} h={h} focus={focus} onShow={show} /></div>
+        <div className="mb-3 break-inside-avoid"><WatchSummary items={watch} h={h} ip={admin ? m.ip : undefined} focus={focus} onShow={show} /></div>
         <HealthSection h={h} from={from.health} />
         <IdentitySection m={m} mac={mac} net={net} from={uniqueOrigins([...from.role, ...from.mac])} tool={freebox || unifi ? "MynetworK" : undefined} pve={pve} sheet={sheet} />
       </>)}
@@ -1913,7 +1951,7 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
   const detailOf = (m: Machine, extra?: PageCards) => {
     const h = hb.get(m.ip);
     const onView = (v: MachineView) => location.replace(`#machines/${m.ip}` + (v === "apercu" ? "" : "/" + v));   // replace: « back » leaves the page, not its tabs one by one
-    return <Detail view={target?.view} onView={onView} logviewr={logviewrOn(m.ip, snap.data.security, snap.data.hosts)} extra={extra} m={m} h={h} watch={watchOf(m)} mac={macOf(m)} net={seen.get(m.ip)} from={originsOf(m, snap, h, !!scanOs[m.ip]?.os, seen.has(m.ip))} npmIps={snap.data.npm_instances} hosts={snap.data.hosts} onFilter={onFilter} focus={focus} backups={snap.backups} ha={haOf(m)} unifi={unifiOf(m)} unifiSys={unifiOf(m) ? sysUnifi : undefined} unifiNet={unifiNetwork} freebox={freeboxOf(m, snap.data.network)} sheet={snap.data.sheets?.[m.ip]} stamp={snap.data.generated} pve={snap.data.virtualization?.find((c) => c.connector === "proxmox" && c.version && (c.ip === m.ip || c.name === m.links?.hypervisor?.instance))?.version ?? undefined} />;
+    return <Detail admin={admin} view={target?.view} onView={onView} logviewr={logviewrOn(m.ip, snap.data.security, snap.data.hosts)} extra={extra} m={m} h={h} watch={watchOf(m)} mac={macOf(m)} net={seen.get(m.ip)} from={originsOf(m, snap, h, !!scanOs[m.ip]?.os, seen.has(m.ip))} npmIps={snap.data.npm_instances} hosts={snap.data.hosts} onFilter={onFilter} focus={focus} backups={snap.backups} ha={haOf(m)} unifi={unifiOf(m)} unifiSys={unifiOf(m) ? sysUnifi : undefined} unifiNet={unifiNetwork} freebox={freeboxOf(m, snap.data.network)} sheet={snap.data.sheets?.[m.ip]} stamp={snap.data.generated} pve={snap.data.virtualization?.find((c) => c.connector === "proxmox" && c.version && (c.ip === m.ip || c.name === m.links?.hypervisor?.instance))?.version ?? undefined} />;
   };
   const [view, pickView] = useStoredView("ms.machines.view", "table");  // Tableau ou Cartes, retenu
   const cardGroups = useMemo(() => groupByHost(sort.sorted), [sort.sorted]);   // the cards: a hypervisor node and its VMs together
