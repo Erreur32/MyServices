@@ -12,7 +12,8 @@ import { securityFindings, type Area } from "../lib/securityFindings";
 import { wazuhToWatch } from "../lib/wazuh";
 import { useDiscoveries } from "./DiscoveryCard";
 import { tx } from "../lib/i18n";
-import { plainText } from "../lib/richText";
+import { tipText } from "../lib/richText";
+import { tipAction } from "../lib/tip";
 
 const KEY = "ms.nav.collapsed";
 type Level = "crit" | "warn";
@@ -62,17 +63,23 @@ const rowTone = (on: boolean) => (on ? "bg-link/15 text-txt ring-1 ring-link/50"
 
 const SHOWN = 8;   // alerts listed in the dot's tooltip, then « and N more »
 
-/** The tooltip of a dot: what it means, the alerts behind it (as the home page words them, without the bold marks), then what a click does */
+/** The heading of a dot's tooltip: how many alerts, and what they are */
+function dotHeading(level: Level, n: number): string {
+  if (level === "warn") return tx("{0} à surveiller", n);
+  return n > 1 ? tx("{0} problèmes à regarder", n) : tx("{0} problème à regarder", n);
+}
+
+/** The tooltip of a dot: how many and what, the alerts behind it (as the home page words them, machines and services in bold), then what a click does */
 function dotTip(level: Level, why: string[] = []): string {
-  const lines = why.slice(0, SHOWN).map((t) => `• ${plainText(t)}`);
+  const lines = why.slice(0, SHOWN).map((t) => `• ${tipText(t)}`);
   if (why.length > SHOWN) lines.push(tx("… et {0} autres", why.length - SHOWN));
-  return [levelText(level), ...lines, tx("Cliquer pour voir les éléments concernés")].join("\n");
+  return [dotHeading(level, why.length), ...lines, tipAction(tx("Cliquer pour voir les éléments concernés"))].join("\n");
 }
 
 function Dot({ level, item, why, onBadge }: Readonly<{ level: Level; item: NavItem; why: string[]; onBadge: (item: NavItem) => void }>) {
   return (
     <button type="button" onClick={() => onBadge(item)} aria-label={level === "crit" ? tx("Voir les problèmes") : tx("Voir ce qui est à surveiller")}
-      title={dotTip(level, why)} className="grid h-6 w-6 place-items-center rounded-full hover:bg-bg">
+      title={dotTip(level, why)} data-tip-large className="grid h-6 w-6 place-items-center rounded-full hover:bg-bg">
       <span className={`h-2.5 w-2.5 rounded-full ${level === "crit" ? "bg-bad" : "bg-warn"}`} />
     </button>
   );
