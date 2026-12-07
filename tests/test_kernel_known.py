@@ -23,9 +23,9 @@ try:
 except ImportError:
     machines_admin = None
 
-ACPI = "déc. 07 16:05:28 echosystem kernel: ACPI Error: AE_NOT_FOUND, while evaluating GPE method [_L24] (20240827/evgpe-511)"
-NIC = "déc. 07 16:05:30 echosystem kernel: r8169 0000:03:00.0 eth0: rtl_rxtx_empty_cond == 0 (loop: 42, delay: 100)."   # not in the built-in list
-DISK = "déc. 07 16:06:00 echosystem kernel: EXT4-fs error (device sda1): ext4_find_entry:1455: inode #2: comm ls: reading directory lblock 0"
+ACPI = "déc. 07 16:05:28 host kernel: ACPI Error: AE_NOT_FOUND, while evaluating GPE method [_L24] (20240827/evgpe-511)"
+NIC = "déc. 07 16:05:30 host kernel: r8169 0000:03:00.0 eth0: rtl_rxtx_empty_cond == 0 (loop: 42, delay: 100)."   # not in the built-in list
+DISK = "déc. 07 16:06:00 host kernel: EXT4-fs error (device sda1): ext4_find_entry:1455: inode #2: comm ls: reading directory lblock 0"
 
 
 class Pattern(unittest.TestCase):
@@ -37,7 +37,7 @@ class Pattern(unittest.TestCase):
         self.assertEqual(kernel_known.pattern(p), p)
 
     def test_the_same_message_at_another_boot_matches(self):
-        other = "janv. 12 03:00:01 echosystem kernel: ACPI Error: AE_NOT_FOUND, while evaluating GPE method [_L31] (20250101/evgpe-512)"
+        other = "janv. 12 03:00:01 host kernel: ACPI Error: AE_NOT_FOUND, while evaluating GPE method [_L31] (20250101/evgpe-512)"
         self.assertTrue(kernel_known.matcher([kernel_known.pattern(ACPI)])(other))
 
     def test_another_error_does_not_match(self):
