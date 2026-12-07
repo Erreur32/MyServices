@@ -249,17 +249,21 @@ function setOriginIp(backups: Backups | null | undefined, setId: string | undefi
   return origin ? backups?.hosts?.find((h) => h.id === origin)?.ip : undefined;
 }
 
+/** Whether a backup issue gets its own line: not when another line says it already (health's disk, the machine down, which then names the set) */
+function ownBackupLine(i: ReturnType<typeof backupIssues>[number], backups: Backups | null | undefined, healthIps: Set<string>, c: Causes): boolean {
+  if (i.kind === "disk" && i.ip && healthIps.has(i.ip)) return false;   // Health reads that disk too, with the machine's own thresholds: one line, not two figures
+  if (i.level === "down" && c.downIps.has(backups?.hosts?.find((h) => h.id === i.host_id)?.ip ?? "")) return false;   // the machine's line says it is unreachable
+  const origin = setOriginIp(backups, i.set_id);
+  if (!origin || !c.downIps.has(origin)) return true;
+  fallout(c.byMachine, origin).backups.push(i.set);   // a set whose machine no longer answers goes on that machine's line
+  return false;
+}
+
 /** The backup lines; a set whose machine no longer answers goes on that machine's line, the cause */
 function backupLines(backups: Backups | null | undefined, healthIps: Set<string>, c: Causes): Attention[] {
   const out: Attention[] = [];
   for (const i of backupIssues(backups?.issues || [])) {
-    if (i.kind === "disk" && i.ip && healthIps.has(i.ip)) continue;   // Health reads that disk too, with the machine's own thresholds: one line, not two figures
-    if (i.level === "down" && c.downIps.has(backups?.hosts?.find((h) => h.id === i.host_id)?.ip ?? "")) continue;   // the machine's line says it is unreachable
-    const origin = setOriginIp(backups, i.set_id);
-    if (origin && c.downIps.has(origin)) {
-      fallout(c.byMachine, origin).backups.push(i.set);
-      continue;
-    }
+    if (!ownBackupLine(i, backups, healthIps, c)) continue;
     out.push({ category: "sauvegardes", level: i.level === "warn" ? "warn" : "crit", text: tx("Sauvegarde **{0}** : {1}", i.set, i.text), tab: "backups", action: tx("Voir le jeu"), sel: i.set_id ? { alerts: ["on"] } : { state: ["crit", "down", "warn"] },   // a set: the sets on Alerts; a machine (disk, unreachable): the machines in trouble
       help: i.kind === "disk" ? tx("Le disque qui garde les copies se remplit : fais de la place, ou garde moins de copies.") : undefined });
   }
