@@ -47,7 +47,7 @@ from msv.core.config import CFG, db_path, next_timer_run
 from msv.core import inventory_cache, nosudo
 from msv.machines.winname import windows_name
 from msv.core.docker_state import allowed_names, intended_stop
-from msv.collect import installed, readers, tile_history
+from msv.collect import installed, kernel_known, readers, tile_history
 from msv.remote.sshmux import SSH_MUX, ssh_run
 from msv.core.plural import agree, plural
 
@@ -129,6 +129,7 @@ def load_hosts(agent_ips: frozenset | set = frozenset()) -> tuple[list[dict], di
                       "mode": "local" if alias == "local" else "ssh", "target": alias, "vm": bool(m.get("vm")),
                       "os": m.get("os", "linux"), "ip": ip, "off": bool(m.get("off")),
                       "sources": _list_of(m, "health_sources"), "stopped_ok": _list_of(m, "stopped_ok"), "temp_warn_c": m.get("temp_warn_c"),
+                      "kernel_ignore": [*_list_of(meta, "kernel_ignore"), *_list_of(m, "kernel_ignore")],   # known kernel messages: every machine's, then its own
                       **{k: m.get(k) for k in LIMIT_KEYS}})
     return hosts, meta
 
@@ -347,11 +348,13 @@ def collect_apt(run) -> dict:
     return info
 
 
-def collect_kernel_errors(run) -> dict:
+def collect_kernel_errors(run, known=()) -> dict:
+    """The kernel errors of the last 12 h, minus the harmless ones: the built-in list (KERNEL_IGNORE_RE) and the messages the user
+    marked as known (`known`, kernel_known patterns: every machine's, then this one's). `known` counts the lines they hid."""
     # Pas de 2>&1 : le hint "vous ne voyez pas les messages des autres utilisateurs..."
     # (compte hors groupes adm/systemd-journal) part sur stderr et ne doit pas polluer stdout.
     rc, out = run(KERNEL_CMD, timeout=15)
-    lines = []
+    lines, hidden, is_known = [], 0, kernel_known.matcher(known)
     if rc == 0:
         for ln in out.splitlines():
             ln = ln.strip()
@@ -362,8 +365,11 @@ def collect_kernel_errors(run) -> dict:
                 continue
             if KERNEL_IGNORE_RE.search(ln):
                 continue
+            if is_known(ln):
+                hidden += 1
+                continue
             lines.append(ln[:200])
-    return {"has_errors": bool(lines), "samples": lines[-8:]}   # the 8 most recent (the journal comes oldest first)
+    return {"has_errors": bool(lines), "samples": lines[-8:], **({"known": hidden} if hidden else {})}   # the 8 most recent (the journal comes oldest first)
 
 
 def collect_reboot_required(run) -> bool:
@@ -1777,7 +1783,7 @@ def collect_linux(host: dict, run) -> dict:
     systemd = collect_systemd(run)
     docker = collect_docker(run, host.get("stopped_ok"))
     apt = collect_apt(run)
-    kernel = collect_kernel_errors(run)
+    kernel = collect_kernel_errors(run, host.get("kernel_ignore"))
     reboot_required = collect_reboot_required(run)
     load = collect_load(run)
     ssh_auth = collect_ssh_auth(run)
