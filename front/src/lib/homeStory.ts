@@ -1,8 +1,6 @@
-// Home page: the figures it is built on, the sentence that tells them, and the short list of machines shown live.
+// Home page: the figures it is built on, the sentence that tells them.
 import type { Snapshot } from "../api";
-import type { Machine } from "../types";
 import { CONNECTOR } from "./eventOrigin";
-import { tx } from "./i18n";
 import { mState } from "./machines";
 import { storyText, storyTitle } from "./homeLines";
 import { hiddenNow, isHidden } from "./servicesHidden";
@@ -10,7 +8,6 @@ import { perService } from "./servicesState";
 import { connectorCounts } from "./statsExtra";
 import { status } from "./status";
 import type { Attention } from "./summary";
-import { splitHostName } from "./format";
 
 export interface KeyCounts {
   machines: number; machinesUp: number; machinesOff: number;
@@ -58,21 +55,4 @@ export type Tone = "ok" | "warn" | "bad";
 export function homeStory(snap: Snapshot, items: Attention[], seed = Math.floor(Date.now() / 3_600_000)): { tone: Tone; title: string; text: string } {
   const worst = items.some((i) => i.level === "crit") ? "bad" : "warn";
   return { tone: items.length ? worst : "ok", title: storyTitle(items, seed), text: storyText(snap, items, seed) };
-}
-
-export interface FleetRow { machine: Machine; tone: Tone | "off"; note: string; rank: number }
-
-/** The machines shown live, those to watch first: `shown` at most, out of `total` */
-export function fleet(snap: Snapshot, shown = 6): { rows: FleetRow[]; total: number } {
-  const levels = new Map((snap.health?.hosts ?? []).map((h) => [splitHostName(h.name)[1], h.reachable === false ? "crit" : h.level]));
-  const row = (m: Machine): FleetRow => {
-    const level = levels.get(m.ip);
-    if (!m.ping && m.off) return { machine: m, tone: "off", note: tx("éteinte"), rank: 3 };
-    if (!m.ping) return { machine: m, tone: "bad", note: tx("hors ligne"), rank: 0 };
-    if (level === "crit" || level === "down") return { machine: m, tone: "bad", note: tx("critique"), rank: 0 };
-    if (level === "warn") return { machine: m, tone: "warn", note: tx("à surveiller"), rank: 1 };
-    return { machine: m, tone: "ok", note: tx("en ligne"), rank: 2 };
-  };
-  const rows = snap.data.machine_list.filter((m) => !m.disabled).map(row).sort((a, b) => a.rank - b.rank || a.machine.name.localeCompare(b.machine.name));
-  return { rows: rows.slice(0, shown), total: rows.length };
 }

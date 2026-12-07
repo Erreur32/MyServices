@@ -9,7 +9,7 @@ import { openEditor } from "../lib/editors";
 import { tx } from "../lib/i18n";
 import { appIcon, appIconByText } from "../lib/appIcons";
 import { pointConnectors } from "../lib/connectorPrefill";
-import { fleet, homeStory, installTools, type InstallTool, type Tone } from "../lib/homeStory";
+import { homeStory, installTools, type InstallTool, type Tone } from "../lib/homeStory";
 import { plural, type Attention, type Category, type TabId } from "../lib/summary";
 import { History } from "../tabs/History";
 import { SentAlerts } from "./SentAlerts";
@@ -140,38 +140,15 @@ function ToDeal({ items, go, goFilter }: Readonly<{ items: Attention[]; go: (t: 
   );
 }
 
-/** The machines shown live: those to watch first, with the state the pulse keeps up to date */
-function Fleet({ snap }: Readonly<{ snap: Snapshot }>) {
-  const { rows, total } = fleet(snap);
-  return (
-    <aside className="rounded-2xl border border-line bg-card/70 p-4 shadow-sm" aria-label={tx("Ton parc en direct")}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-base font-bold">{tx("Ton parc en direct")}</h2>
-        <a href="#machines" className="whitespace-nowrap text-xs font-semibold">{tx("Voir les {0} machines", total)}</a>
-      </div>
-      <ul className="mt-2 grid gap-x-5 gap-y-1 sm:grid-cols-2">
-        {rows.map(({ machine: m, tone, note }) => (
-          <li key={m.ip} className="flex min-w-0 items-center gap-2 py-0.5 text-sm">
-            <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[tone]}`} />
-            <a href={`#machines/${m.ip}`} className="min-w-0 flex-1 truncate text-txt no-underline hover:text-link">{m.name}</a>
-            <span className="shrink-0 text-xs text-dim">{note}</span>
-          </li>
-        ))}
-      </ul>
-    </aside>
-  );
-}
-
 function Hero({ snap, items, now }: Readonly<{ snap: Snapshot; items: Attention[]; now: number }>) {
   const day = longDay(now), story = homeStory(snap, items);
   return (
-    <section className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
+    <section>
       <div>
         <p className="text-sm text-dim">{day.charAt(0).toUpperCase() + day.slice(1)}, {hm(now)}</p>
         <h1 className={`mt-1 text-3xl font-extrabold leading-tight sm:text-4xl [&_b]:font-extrabold ${TITLE_TONE[story.tone]}`}><Rich text={story.title} /></h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted"><Rich text={story.text} /></p>
       </div>
-      <Fleet snap={snap} />
     </section>
   );
 }
