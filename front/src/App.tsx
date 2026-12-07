@@ -33,6 +33,7 @@ import { useTheme } from "./theme";
 import { tx } from "./lib/i18n";
 import { onStream, streamConnected } from "./lib/stream";
 import { GREY_CARDS } from "./lib/forms";
+import { noteAddress, noteScroll } from "./lib/returnTo";
 import { isHidden, useServicesHidden } from "./lib/servicesHidden";
 
 const REFRESH_MS = 15_000;      // without the event stream: one small manifest request, the files that moved are read again
@@ -86,12 +87,15 @@ export default function App() {
       else if (location.hash === "#audit" || location.hash === "#logs") location.replace(`#settings/requests/${location.hash.slice(1)}`);   // old pages apart, now sub-tabs of Settings → Requests and logs
       setTab(tabFromHash());
       setHash(location.hash);
+      noteAddress(location.hash);   // the way back of a page opened from anywhere (lib/returnTo)
     };
     onHash();
     addEventListener("hashchange", onHash);
+    const scrolled = () => noteScroll(scrollY);
+    addEventListener("scroll", scrolled, { passive: true });
     const changed = () => load();   // after a change: read now; the 15 s manifest ticks follow the pass it may have started
     addEventListener(RELOAD_EVENT, changed);
-    return () => { clearInterval(id); offManifest(); offOpen(); document.removeEventListener("visibilitychange", shown); removeEventListener("hashchange", onHash); removeEventListener(RELOAD_EVENT, changed); };
+    return () => { clearInterval(id); offManifest(); offOpen(); document.removeEventListener("visibilitychange", shown); removeEventListener("hashchange", onHash); removeEventListener("scroll", scrolled); removeEventListener(RELOAD_EVENT, changed); };
   }, [load]);
 
   const go = (t: TabId) => { location.hash = t === "home" ? "" : t; setTab(t); setPending((f) => ({ tab: "home", sel: {}, n: f.n })); scrollTo({ top: 0 }); };
