@@ -299,7 +299,7 @@ export function attention({ data, health, backups }: Inputs): Attention[] {
   out.push(...backupOut);
   const dockerOff = (data.connectors || []).filter((x) => x.type === "docker" && !x.ok && !c.absorbed.has(x));
   if (dockerOff.length)
-    out.push({ category: "connecteurs", level: "warn", text: tx("Docker illisible sur {0} : leurs conteneurs ne sont pas à jour", names(dockerOff.map((c) => c.name))), tab: "settings", action: tx("Voir l'accès"), dot: "machines", href: "settings/machines" });
+    out.push({ category: "connecteurs", level: "warn", text: tx("Docker illisible sur {0} : leurs conteneurs ne sont pas à jour", names(dockerOff.map((c) => c.name))), tab: "settings", action: tx("Voir l'accès"), dot: "machine-access", href: "settings/machines/ssh" });   // read over SSH: its connection, under Collection › Agents and SSH
   for (const con of data.connectors || [])
     if (con.type !== "docker" && !c.absorbed.has(con) && (!con.ok || (!con.ip && (con.stale || con.warning)))) {   // the reading itself in trouble; what the tool reports (a Nextcloud share) stays on its card, a partial SSH reading of a machine (ip) on Machines
       let why = short(con.message);
