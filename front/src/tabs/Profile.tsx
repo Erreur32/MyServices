@@ -141,7 +141,7 @@ function MyAvatar({ username, initial }: Readonly<{ username: string; initial: s
 
 /** What is wrong with the e-mail, if anything: sending not set up, the latest sending failed, or no address to send to (nothing when all is well) */
 function MailWarning({ email, admin, ready, error }: Readonly<{ email: string; admin: boolean; ready: boolean; error: string }>) {
-  const settings = admin && <> <a href="#settings/system" className="underline">{tx("Régler l'envoi")}</a></>;
+  const settings = admin && <> <a href="#settings/mail" className="underline">{tx("Régler l'envoi")}</a></>;
   if (!ready) {
     const text = email ? tx("Votre adresse est enregistrée, mais l'envoi d'e-mails n'est pas réglé : le lien « Mot de passe oublié ? » ne partira pas.") : tx("L'envoi d'e-mails n'est pas réglé : le lien « Mot de passe oublié ? » ne partira pas.");
     return <InfoNote tone="warn">{text}{admin ? settings : ` ${tx("Demandez à un administrateur.")}`}</InfoNote>;

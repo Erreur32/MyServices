@@ -191,7 +191,7 @@ const LIMITS: [string, string, boolean][] = [   // label, limit, sent as an aler
 
 function Limits() {
   return (
-    <DetailSection icon={SlidersHorizontal} title={tx("Seuils des alertes")} tone="link" right={<a href="#settings/alerts">{tx("Notifications")}</a>}>
+    <DetailSection icon={SlidersHorizontal} title={tx("Seuils des alertes")} tone="link" right={<a href="#settings/alerts/rules">{tx("Notifications")}</a>}>
       {LIMITS.map(([k, v, sent]) => (
         <DetailRow key={k} k={k}>
           <span className="min-w-0 flex-1">{v}</span>
