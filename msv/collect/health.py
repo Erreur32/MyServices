@@ -348,6 +348,14 @@ def collect_apt(run) -> dict:
     return info
 
 
+def _kernel_error_line(ln: str) -> bool:
+    """A journal line that is a kernel error: not a journal marker, not journalctl's hint, not a harmless message of the built-in list."""
+    if not ln or ln.startswith("--") or "No entries" in ln:
+        return False
+    # Filet de sécurité si le hint arrive quand même (certains systèmes le mettent sur stdout).
+    return not ln.startswith(("Hint:", "Users in groups", "Pass -q")) and not KERNEL_IGNORE_RE.search(ln)
+
+
 def collect_kernel_errors(run, known=()) -> dict:
     """The kernel errors of the last 12 h, minus the harmless ones: the built-in list (KERNEL_IGNORE_RE) and the messages the user
     marked as known (`known`, kernel_known patterns: every machine's, then this one's). `known` counts the lines they hid."""
@@ -355,20 +363,14 @@ def collect_kernel_errors(run, known=()) -> dict:
     # (compte hors groupes adm/systemd-journal) part sur stderr et ne doit pas polluer stdout.
     rc, out = run(KERNEL_CMD, timeout=15)
     lines, hidden, is_known = [], 0, kernel_known.matcher(known)
-    if rc == 0:
-        for ln in out.splitlines():
-            ln = ln.strip()
-            if not ln or ln.startswith("--") or "No entries" in ln:
-                continue
-            # Filet de sécurité si le hint arrive quand même (certains systèmes le mettent sur stdout).
-            if ln.startswith(("Hint:", "Users in groups", "Pass -q")):
-                continue
-            if KERNEL_IGNORE_RE.search(ln):
-                continue
-            if is_known(ln):
-                hidden += 1
-                continue
-            lines.append(ln[:200])
+    for ln in (out.splitlines() if rc == 0 else []):
+        ln = ln.strip()
+        if not _kernel_error_line(ln):
+            continue
+        if is_known(ln):
+            hidden += 1
+            continue
+        lines.append(ln[:200])
     return {"has_errors": bool(lines), "samples": lines[-8:], **({"known": hidden} if hidden else {})}   # the 8 most recent (the journal comes oldest first)
 
 
