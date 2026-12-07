@@ -29,6 +29,7 @@ import { pokeScan } from "../lib/scan";
 import { hardwareRows } from "../lib/hardware";
 import { byCount, plural, tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
+import { readKernelKnown, setKernelKnown } from "../lib/kernelKnown";
 import { describeAdvice } from "../lib/access";
 import { AddMachine } from "../components/AddMachine";
 import { SshConnections } from "./SshConnections";
@@ -1136,7 +1137,39 @@ function LimitsSetting({ ctx }: Readonly<{ ctx: FlagCtx }>) {
   );
 }
 
-function OptionsTab({ ctx, menu, agentActive }: Readonly<{ ctx: FlagCtx; menu: OptionsState; agentActive?: boolean }>) {
+/** Kernel messages marked as known and harmless (from « Always ignore » on a kernel line): this machine's, and those of every machine.
+ *  A message taken out counts again from the next reading. */
+function KernelKnownSetting({ ctx, ip }: Readonly<{ ctx: FlagCtx; ip: string }>) {
+  const { v, ss, autoSave } = ctx;
+  const own = Array.isArray(v.kernel_ignore) ? (v.kernel_ignore as string[]) : [];
+  const [all, setAll] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  useEffect(() => { readKernelKnown().then((r) => setAll(r.all), () => setAll([])); }, []);
+  const dropOwn = (p: string) => { const rest = own.filter((x) => x !== p); void autoSave("kernel_ignore", { kernel_ignore: rest.length ? rest : undefined }); };
+  const dropAll = (p: string) => { setError(""); setKernelKnown(ip, p, true, false).then((r) => setAll(r.all), (e: Error) => setError(e.message)); };
+  if (!own.length && !all.length) return null;   // nothing marked yet: the button is on each kernel line of the machine page
+  const row = (p: string, scope: string, drop: (p: string) => void) => (
+    <li key={`${scope}:${p}`} className="flex items-start gap-2">
+      <code className="min-w-0 flex-1 rounded bg-bg px-2 py-1 font-mono text-[11px] [overflow-wrap:anywhere]">{p}</code>
+      <Badge tone="info">{scope}</Badge>
+      <button type="button" onClick={() => drop(p)} className={quiet} title={tx("Ce message compte de nouveau")}><Trash2 size={13} aria-hidden />{tx("Retirer")}</button>
+    </li>
+  );
+  return (
+    <section className="rounded-2xl border border-dim/50 border-l-2 border-l-link bg-bg2/30 p-4" aria-label={tx("Messages noyau connus")}>
+      <h4 className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-dim"><ShieldCheck size={13} className="text-link" aria-hidden />{tx("Messages noyau connus")}</h4>
+      <InfoNote className="mb-3">{tx("Ces messages du noyau ne déclenchent plus d'avertissement : heures et numéros ne comptent pas. Retiré, un message compte de nouveau au prochain relevé.")}</InfoNote>
+      <ul className="flex flex-col gap-1.5">
+        {own.map((p) => row(p, tx("cette machine"), dropOwn))}
+        {all.map((p) => row(p, tx("toutes les machines"), dropAll))}
+      </ul>
+      <SavedMark k="kernel_ignore" s={ss} />
+      {error && <p className="mt-2 text-xs text-bad">{error}</p>}
+    </section>
+  );
+}
+
+function OptionsTab({ ctx, menu, agentActive, ip }: Readonly<{ ctx: FlagCtx; menu: OptionsState; agentActive?: boolean; ip: string }>) {
   const groups = flagGroups(ctx.v, ctx.found);
   const count = groups.detected.length + groups.manual.length + groups.missing.length;
   return (
@@ -1146,6 +1179,7 @@ function OptionsTab({ ctx, menu, agentActive }: Readonly<{ ctx: FlagCtx; menu: O
       {agentActive && <AgentPortsSetting ctx={ctx} />}
       <LimitsSetting ctx={ctx} />
       {!ctx.v.vm && <TempSetting ctx={ctx} />}
+      {ctx.v.os !== "windows" && <KernelKnownSetting ctx={ctx} ip={ip} />}
       {groups.active.length > 0 && (
         <OptionGroup title={tx("Options actives")} hint={tx("Allumées pour cette machine ; les autres sont dans « Options de la machine »")}>
           {groups.active.map((f) => <FlagRow key={String(f.k)} f={f} ctx={ctx} />)}
@@ -1216,7 +1250,7 @@ function MachineForm({ ip, m, st, isNew, process, extra, detected = [], live, sc
       {show("access") && <AccessTab tabbed={tabbed} agentActive={!!agent && agent.state !== "révoqué"} connectorsActive={linked.length > 0} agentMode={status.agentMode} sshBody={sshBody} agentBody={agentBody} connectorsBody={<ConnectorsBody linked={linked} />}
         sshSummary={<SshSummary sshOn={status.sshOn} agentMode={status.agentMode} refused={status.refusedSsh} />} agentSummary={<AgentSummary agent={agent} />} connectorSummary={<ConnectorSummary linked={linked} />} />}
       {show("identity") && <IdentityTab v={v} setV={setV} isNew={isNew} live={live} scan={scan} found={found} ss={ss} autoSave={autoSave} savedProc={savedProc} />}
-      {show("options") && <OptionsTab ctx={flagCtx} menu={menu} agentActive={!!agent && agent.state !== "révoqué"} />}
+      {show("options") && <OptionsTab ctx={flagCtx} menu={menu} ip={ip} agentActive={!!agent && agent.state !== "révoqué"} />}
       <div className="flex flex-wrap items-center gap-1.5">
         <button type="submit" className={primary} disabled={busy || !dirty} title={dirty ? undefined : tx("Rien à enregistrer : l'accès, les options et les étiquettes s'enregistrent tout seuls")}>{tx("Enregistrer")}</button>
         {actions}
