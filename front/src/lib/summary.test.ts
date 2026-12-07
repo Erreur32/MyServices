@@ -233,6 +233,7 @@ describe("every attention line leads somewhere", () => {
     expect(texts).toHaveLength(3);
     expect(texts[1]).toContain("lecture périmée");
     expect(texts[2]).toContain("lecture partielle : ss without root");
+    expect(attention({ data: d, now: NOW }).find((i) => i.dot === "connectors")?.edit).toEqual({ kind: "connector", type: "a", name: "fail" });   // its own window, over the dashboard
   });
 });
 
