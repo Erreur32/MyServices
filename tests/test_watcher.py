@@ -218,12 +218,12 @@ class ImageUpdates(unittest.TestCase):
 
 
 class JailSurges(unittest.TestCase):
-    """« Jail going up »: the last 24 hours far above the six days before, from the LogviewR statistics."""
+    """« Jail going up »: the last 24 hours far above the six days before, from the BanviewR statistics."""
 
     @staticmethod
     def data(*jails, ok=True, stats=True):
         by = [{"jail": j, "d1": d1, "d7": d7} for j, d1, d7 in jails]
-        return {"security": [{"connector": "logviewr", "name": "lv", "ok": ok, "stats": {"by_jail": by} if stats else None}]}
+        return {"security": [{"connector": "banviewr", "name": "lv", "ok": ok, "jails": [j for j, _, _ in jails], "stats": {"by_jail": by} if stats else None}]}
 
     def test_hausse_nette_seulement(self):
         snaps = watcher.jail_surge_snaps(self.data(("sshd", 60, 90),        # 60 today, 5 a day before: up

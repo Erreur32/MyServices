@@ -304,61 +304,33 @@ class Reseau(unittest.TestCase):
             raise ConnectorError("down")
         self.assertEqual(add_domains({"top_ips": [{"ip": "203.0.113.5"}]}, broken)["top_ips"][0]["domains"], [])
 
-    def test_logviewr_origin_keeps_the_country_code_and_the_as_number_only(self):
-        from connectors.logviewr import add_origins, origin_of
-        self.assertEqual(origin_of({"geo": {"countryCode": "nl", "org": "Infraly, LLC"}, "whois": {"asn": "AS64500", "org": "<b>x</b>"}}), {"country": "NL", "asn": "AS64500", "org": "Infraly, LLC"})
-        self.assertEqual(origin_of({"geo": {"org": "<script>alert(1)</script> Evil; DROP"}})["org"], "scriptalert1script Evil DROP")   # no markup, no instructions
-        self.assertEqual(len(origin_of({"geo": {"org": "x" * 200}})["org"]), 48)
-        self.assertEqual(origin_of({"whois": {"asn": "64500", "country": "DE"}}), {"country": "DE", "asn": "AS64500", "org": None})
-        self.assertEqual(origin_of({"geo": {"countryCode": "<script>"}, "whois": {"asn": "AS1; drop"}}), {"country": None, "asn": None, "org": None})
-        stats = {"top_ips": [{"ip": "203.0.113.5"}, {"ip": "198.51.100.7"}]}
-
-        def lookup(ip):
-            if ip.startswith("198"):
-                raise ConnectorError("down")
-            return {"geo": {"countryCode": "FR"}, "whois": {"asn": "AS3215"}}
-        out = add_origins(stats, lookup)
-        self.assertEqual((out["top_ips"][0]["country"], out["top_ips"][0]["asn"]), ("FR", "AS3215"))
-        self.assertEqual((out["top_ips"][1]["country"], out["top_ips"][1]["asn"]), (None, None))
-
-    def test_logviewr_ne_lit_que(self):
+    def test_logviewr_ne_lit_que_les_journaux(self):
         c = inst(LogviewR, self.url)
         data = c.collect()
-        self.assertEqual(data["jails"], ["sshd", "nginx"])
-        self.assertEqual(data["bans_24h"], 1)
-        self.assertNotIn("ignore-me", json.dumps(data))  # pas de texte libre
+        self.assertEqual(set(data), {"log_sources", "big_logs"})   # Fail2ban is BanviewR's: nothing of it here
         self.assertEqual(data["log_sources"], 2)
-        self.assertEqual(data["threats"][0]["domains"], ["app.example.test"])   # looked up for the threat's own addresses
         self.assertEqual(data["big_logs"], [{"plugin": "npm", "path": "/host/logs/big.log", "size": 15317565, "modified": "2026-10-18T13:46:19.573Z"}])   # sizes only, no content
-        self.assertIsNotNone(data["stats"])   # the week of history was accepted (LogviewR refuses a limit above 1000)
-        self.assertEqual(data["threat_count"], 1)   # JSON in the second block, after LogviewR's « UNTRUSTED DATA » notice
-        self.assertEqual(data["threats"][0]["ips"], ["203.0.113.5"])
         tools = {s[2] for s in Fake.seen if s[0] == "POST" and s[2]}
-        self.assertFalse({t for t in tools if t.startswith("f2b_ban") or t.startswith("f2b_unban") or "jail_st" in t})
+        self.assertFalse({t for t in tools if t.startswith("f2b_")})   # never a Fail2ban tool, read or write
         r = inst(LogviewR, self.url).test()
         self.assertTrue(r.ok)
         self.assertEqual(r.version, "1.2.3")
+        self.assertIn("2 sources de logs", r.message)
         with self.assertRaises(ConnectorError):
             c._tool("f2b_ban_ip", {"ip": "1.2.3.4"})
         self.assertFalse(inst(LogviewR, self.url, token="autre-" + "y" * 6).test().ok)
 
-    def test_logviewr_sans_fail2ban_reste_lu(self):
+    def test_logviewr_cherche_les_domaines_des_bannis_de_banviewr(self):
+        from connectors.logviewr import add_log_domains
         c = inst(LogviewR, self.url)
-        real = c._tool
-        def tool(name, args=None):
-            if name.startswith("f2b_"):
-                raise ConnectorError(f"{name} : Fail2ban metrics unavailable.")
-            return real(name, args) if args is not None else real(name)
-        c._tool = tool
-        data = c.collect()
-        self.assertEqual((data["jails"], data["bans_24h"], data["threats"], data["stats"]), ([], 0, [], None))
-        self.assertIn("unavailable", data["f2b_off"])
-        self.assertEqual(data["log_sources"], 2)   # its logs are still read
-        self.assertEqual(len(data["big_logs"]), 1)
-        c.version = lambda: "1.2.3"
-        r = c.test()
-        self.assertTrue(r.ok)
-        self.assertIn("fail2ban non lu", r.message)
+        row = {"connector": "banviewr", "ok": True, "stale": False, "stats": {"top_ips": [{"ip": "203.0.113.5", "bans": 3}]}, "threats": [{"ips": ["203.0.113.5"]}]}
+        add_log_domains([row], [c])
+        self.assertEqual(row["stats"]["top_ips"][0]["domains"], [{"domain": "app.example.test", "hits": 1}])
+        self.assertEqual(row["stats"]["by_domain"][0]["domain"], "app.example.test")
+        self.assertEqual(row["threats"][0]["domains"], ["app.example.test"])
+        alone = {"connector": "banviewr", "ok": True, "stats": {"top_ips": [{"ip": "203.0.113.5"}]}}
+        add_log_domains([alone], [])   # no LogviewR: nothing searched, nothing broken
+        self.assertNotIn("domains", alone["stats"]["top_ips"][0])
 
     def test_proxmox_ve(self):
         res = [{"type": "node", "node": "pve", "status": "online", "cpu": 0.1, "mem": 4, "maxmem": 8, "uptime": 99},
