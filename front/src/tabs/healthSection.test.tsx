@@ -34,15 +34,13 @@ describe("section Mises à jour de la fiche d'une Freebox", () => {
   });
 });
 
-describe("listes repliées de la fiche", () => {
-  it("garde les disques les plus pleins visibles, jamais une alerte repliée", () => {
+describe("disques de la fiche", () => {
+  it("tous visibles, sans cadre replié, les plus pleins d'abord", () => {
     const disks = [12, 95, 30, 40, 8].map((used_pct, i) => ({ mount: `/d${i}`, used_pct, size_gb: 100 }));
     const html = renderToStaticMarkup(<SystemSection h={{ name: "x", disks } as unknown as HealthHost} from={[]} />);
-    const fold = html.indexOf("<details");
-    expect(html.indexOf("/d1")).toBeLessThan(fold);
-    expect(html.indexOf("/d3")).toBeLessThan(fold);
-    expect(html.indexOf("/d4")).toBeGreaterThan(fold);
-    expect(html).toContain("Autres disques (2)");
+    expect(html).not.toContain("<details");
+    expect(html.indexOf("/d1")).toBeLessThan(html.indexOf("/d3"));
+    expect(html.indexOf("/d3")).toBeLessThan(html.indexOf("/d4"));
   });
 });
 
