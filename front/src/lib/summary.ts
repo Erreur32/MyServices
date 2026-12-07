@@ -7,6 +7,7 @@ import { splitHostName } from "./format";
 import { CHECK, CLEANUP, certIssue, checks, dnsDown, dnsSync, errText, hostName, status } from "./status";
 import { plural, tx } from "./i18n";
 import { healthCauses, hungOnly } from "./machineWatch";
+import type { Editor } from "./editors";
 import { machineTag } from "./richText";
 import { localVia } from "./eventOrigin";
 
@@ -23,6 +24,7 @@ export interface Attention {
   action: string;   // the button's label: where the line leads (« Voir la machine », « Voir le jeu »…)
   sel?: Selected;   // filter applied on arrival in the tab (the line lands on what it talks about)
   href?: string;  // adresse exacte (ex. « settings/machines ») quand l'onglet ne suffit pas
+  edit?: Editor;  // the window the button opens over Home (a connector): no page left, closing it is back on the dashboard
   dot?: string;   // the menu entry that carries the dot when it is not the tab's own entry (« connectors » for a connector in trouble)
   help?: string;  // the hint under the line when it depends on the cause (health); absent: the hint of its category, "" none
   via?: string[]; // what read the line (same labels as the Historique's « Lu par »): absent where the source is already obvious (ping, AdGuard…)
@@ -302,7 +304,7 @@ export function attention({ data, health, backups }: Inputs): Attention[] {
     if (con.type !== "docker" && !c.absorbed.has(con) && (!con.ok || (!con.ip && (con.stale || con.warning)))) {   // the reading itself in trouble; what the tool reports (a Nextcloud share) stays on its card, a partial SSH reading of a machine (ip) on Machines
       let why = short(con.message);
       if (con.ok) why = con.stale ? tx("lecture périmée") : short(con.warning!);
-      out.push({ category: "connecteurs", level: "warn", text: tx("Connecteur **{0}** ({1}) : {2}", con.name, con.type, why), tab: "settings", action: tx("Voir le connecteur"), dot: "connectors", href: "settings/connectors" });
+      out.push({ category: "connecteurs", level: "warn", text: tx("Connecteur **{0}** ({1}) : {2}", con.name, con.type, why), tab: "settings", action: tx("Voir le connecteur"), dot: "connectors", href: "settings/connectors", edit: { kind: "connector", type: con.type, name: con.name } });
     }
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === "crit" ? -1 : 1));
 }
