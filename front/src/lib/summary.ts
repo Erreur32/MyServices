@@ -6,7 +6,7 @@ import type { Selected } from "./filter";
 import { splitHostName } from "./format";
 import { CHECK, CLEANUP, certIssue, checks, dnsDown, dnsSync, errText, hostName, status } from "./status";
 import { plural, tx } from "./i18n";
-import { healthCauses, hungOnly } from "./machineWatch";
+import { healthCauses, healthHelp } from "./machineWatch";
 import type { Editor } from "./editors";
 import { machineTag } from "./richText";
 import { localVia } from "./eventOrigin";
@@ -93,12 +93,6 @@ function npmWarnings(hosts: Host[]): Attention[] {
     const help = found.includes("dns") ? tx("Crée ce nom dans la zone DNS du domaine, ou retire l'entrée de NPM si elle ne sert plus ({0}).", where) : undefined;   // not « check the service runs »: nothing runs behind a missing name
     return { category: "services", level: "warn", text: tx("**{0}** : {1}", hostName(r), why), tab: "services", action: tx("Voir le service"), sel, href: serviceHref(r), via: rowVia(r), help };
   });
-}
-
-/** The hint under a health line: only where there is something to know or a setting to change */
-function healthHelp(h: HealthHost, kind?: string): string {
-  if (kind === "kernel" && hungOnly(h)) return tx("Rien à faire si une copie tournait à cette heure : l'avertissement s'efface seul 12 h après.");
-  return kind === "disk" || kind === "mem" || kind === "temp" ? tx("Si c'est son niveau normal, monte le seuil dans les réglages de la machine.") : "";
 }
 
 /** A machine whose health needs a look: its name, the exact trouble, and a link to the frame of its page that explains it */
