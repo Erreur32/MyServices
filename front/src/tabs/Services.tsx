@@ -45,6 +45,7 @@ import { HistoryTile, useServicesHistory } from "../components/HistoryTile";
 import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
 import type { Period } from "../lib/tileHistory";
 import { isHidden, serviceKey, setServiceHidden, useServicesHidden, type HiddenMap } from "../lib/servicesHidden";
+import { returnTo } from "../lib/returnTo";
 
 const ST_TONE: Record<string, Tone> = { ok: "ok", warn: "warn", bad: "bad", off: "off" };
 const ST_NAME: Record<string, string> = { ok: "OK", warn: "avertissement", bad: tx("en panne"), off: tx("désactivé / non testé") };
@@ -292,12 +293,12 @@ function ServicePage({ g, hosts, agents, focusKey, hiddenMap, watchKeys, admin }
   const [editing, setEditing] = useState(false);
   const sheetKey = firstSheet(g, focusKey), sheet = g.hosts.find((r) => keyOfRow(r) === sheetKey);
   const guard = (go: () => void) => (dirty ? setPending(() => go) : go());   // unsaved settings: ask before they are lost
-  const back = () => { location.hash = "#services/all"; };
+  const way = returnTo((h) => h.startsWith("#services/all/"), "services/all"), back = way.go;   // the page it was opened from, else the list
   const pick = (key: string) => { if (key !== sheetKey) guard(() => location.replace(`#services/all/${encodeURIComponent(key)}`)); };
   const lead = leadOf(g), url = lead ? openUrl(lead) : g.cards[0]?.url, reasons = reasonsOf(g);
   return (
     <div className="flex flex-col gap-3 py-4">
-      <PageExit label={tx("Services")} onLeave={() => guard(back)} />
+      <PageExit label={way.label} onLeave={() => guard(back)} />
       {pending && !editing && <LeaveAsk onQuit={() => { setPending(null); setDirty(false); pending(); }} onStay={() => setPending(null)} />}
       <section className="flex flex-col gap-4 rounded-xl border border-link bg-bg2 p-3 ring-2 ring-link sm:p-4" aria-label={g.name}>
         <div className="flex flex-wrap items-center gap-3">
