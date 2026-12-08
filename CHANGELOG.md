@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.52.0 (2026-12-08)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Changed
 - **Security › Fail2ban in tabs.** The page no longer stacks everything: Overview (the figures, bans per hour and per day, active threats), Bans (the addresses banned most, the jails and latest bans of each source), Statistics (per jail, domains aimed at, BanviewR's 30 days), Machines (each machine's own Fail2ban) and Firewall (BanviewR's firewall and sets). Each tab has its address (`#security/fail2ban/<tab>`), an empty tab is hidden, and a red or yellow dot marks the tab with a trouble. The machine page and this page share the same tab bar.
 - **Cameras only on Video and cameras.** The Home automation pages no longer show any camera: no pictures on the Netatmo and Tapo pages, no « Cameras » figure on the brand cards nor tile, no camera row in « All devices », and a camera that stops answering is no longer listed under « To deal with » there. One line, « N cameras: see Video and cameras », leads to the Video page, which already lists them all with their brand. The Tapo (or Netatmo) entry of the menu is hidden when that brand only has cameras.
