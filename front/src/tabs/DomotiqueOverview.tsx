@@ -1,7 +1,9 @@
-// « Domotique › Vue d'ensemble »: the house in one look, then one card per brand that opens its own page.
+// « Domotique › Vue d'ensemble »: the house in one look, then one card per brand that opens its own page. No camera: one line leads to the
+// Video page, where they are.
 import { Home, TriangleAlert } from "lucide-react";
 import type { Snapshot } from "../api";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
+import { CamerasLink } from "../components/CamerasLink";
 import { FoldPanel } from "../components/FoldPanel";
 import { StatTile } from "../components/StatTile";
 import { TableCard } from "../components/ui";
@@ -55,7 +57,6 @@ export function DomotiqueOverview({ snap }: Readonly<{ snap: Snapshot }>) {
           { label: tx("Capteurs"), value: String(h.sensors.length) },
           ...(h.shutters.length ? [{ label: tx("Volets ouverts"), value: `${openCount(h.shutters)}/${h.shutters.length}` }] : []),
           ...(h.blinds.length ? [{ label: tx("Stores ouverts"), value: `${openCount(h.blinds)}/${h.blinds.length}` }] : []),
-          ...(h.cameras.length ? [{ label: tx("Caméras"), value: String(h.cameras.length) }] : []),
           ...(h.rooms.length ? [{ label: tx("Pièces chauffées"), value: String(h.rooms.length) }] : []),
         ]} />}
         {tapo && (
@@ -63,10 +64,10 @@ export function DomotiqueOverview({ snap }: Readonly<{ snap: Snapshot }>) {
             { label: tx("Appareils"), value: String(tapo.devices) },
             ...(tapo.watts != null ? [{ label: tx("Consommation maintenant"), value: `${Math.round(tapo.watts)} W` }] : []),
             ...(tapo.today_kwh != null ? [{ label: tx("Aujourd'hui"), value: `${tapo.today_kwh.toLocaleString(undefined, { maximumFractionDigits: 1 })} kWh` }] : []),
-            ...(tapo.cameras.total ? [{ label: tx("Caméras en ligne"), value: `${tapo.cameras.up}/${tapo.cameras.total}` }] : []),
           ]} note={tapo.offline.length ? tx("Hors ligne : {0}", tapo.offline.join(", ")) : undefined} />
         )}
       </div>
+      <CamerasLink n={h.cameras.length + (tapo?.cameras.total ?? 0)} />
       <TableCard zebra foldable folded title={tx("Tous les appareils")} tone="info" count={rows.length} sort={sort}
         cols={[{ label: tx("Appareil"), k: "name" }, { label: tx("Marque"), k: "brand" }, { label: tx("Type"), k: "kind" }, { label: tx("Pièce"), k: "room" }, { label: tx("État"), k: "state" }, { label: tx("Pile"), k: "battery", className: "text-right" }]}
         rows={rows.map((r) => [

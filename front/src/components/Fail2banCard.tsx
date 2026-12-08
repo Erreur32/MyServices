@@ -1,4 +1,5 @@
-// A Fail2ban / LogviewR source on the security page: its jails, the threats that are active now and the latest bans on aligned, striped columns.
+// A Fail2ban / LogviewR source on Security › Fail2ban: its jails and the latest bans on aligned, striped columns (Bans tab); the threats active
+// now, of every source (Overview tab).
 import { Ban, ShieldAlert } from "lucide-react";
 import { dateTime } from "../lib/format";
 import { plural, tx } from "../lib/i18n";
@@ -43,7 +44,30 @@ function LastBans({ bans }: Readonly<{ bans: NonNullable<SecurityConnector["bans
   );
 }
 
-/** One Fail2ban connector (BanviewR): jails, active threats and the latest bans (shared with the new security page) */
+type Threat = NonNullable<SecurityConnector["threats"]>[number];
+
+/** The threats active now, of every source that counts (lib/fail2ban counted): on the Overview tab */
+export function Fail2banThreats({ sources }: Readonly<{ sources: SecurityConnector[] }>) {
+  const threats = sources.flatMap((c) => (c.threats ?? []).map((t) => ({ c, t })));
+  if (!threats.length) return null;
+  return (
+    <FoldPanel id="security.f2b.threats" icon={ShieldAlert} title={tx("Menaces actives")} count={threats.length} tone="bad">
+      <ul className="flex flex-col gap-1 text-sm">{threats.map(({ c, t }) => <ThreatRow key={`${c.name}/${t.key}`} t={t} />)}</ul>
+    </FoldPanel>
+  );
+}
+
+function ThreatRow({ t }: Readonly<{ t: Threat }>) {
+  return (
+    <li className="flex flex-wrap items-baseline gap-2 rounded-lg bg-bad/5 px-3 py-1.5">
+      <Badge tone="bad">{t.kind === "ip_escalation" ? tx("IP sur plusieurs jails") : tx("campagne {0}", t.asn ?? "")}</Badge>
+      <code className="font-mono text-xs">{t.ips.slice(0, 5).join(", ")}{t.ip_count > 5 ? ` +${t.ip_count - 5}` : ""}</code>
+      <Dim>{t.jails.join(", ")}{t.bans != null ? ` · ${plural(t.bans, "bannissement")}` : ""}{t.last ? ` · ${tx("dernier")} ${dateTime(t.last * 1000)}` : ""}</Dim>
+    </li>
+  );
+}
+
+/** One Fail2ban connector (BanviewR): its jails and the latest bans, on the Bans tab (its threats are on the Overview tab) */
 export function Fail2banCard({ c }: Readonly<{ c: SecurityConnector }>) {
   const byJail = new Map<string, number>();
   (c.bans ?? []).forEach((b) => byJail.set(b.jail, (byJail.get(b.jail) ?? 0) + 1));
@@ -55,20 +79,6 @@ export function Fail2banCard({ c }: Readonly<{ c: SecurityConnector }>) {
       {!c.ok && !c.stale ? <p className="rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">{c.message}</p> : <>
         {c.f2b_shadow && <InfoNote className="mb-2">{tx("Ce fail2ban est aussi lu par {0} : ses chiffres restent ici, mais seuls ceux de {0} comptent dans les totaux, les statistiques et les alertes.", c.f2b_shadow)}</InfoNote>}
         {(c.jails ?? []).length > 0 && <p className="flex flex-wrap items-center gap-1.5 text-sm">{c.jails!.map((j) => <Badge key={j} tone={byJail.has(j) ? "warn" : "off"}>{j}{byJail.has(j) && ` · ${byJail.get(j)}`}</Badge>)}</p>}
-        {(c.threats ?? []).length > 0 && (
-          <div className="mt-3">
-            <h3 className="mb-1 flex items-center gap-1.5 text-sm font-bold text-bad"><ShieldAlert size={14} aria-hidden />{tx("Menaces actives")} <Count n={c.threats!.length} tone="bad" /></h3>
-            <ul className="flex flex-col gap-1 text-sm">
-              {c.threats!.map((t) => (
-                <li key={t.key} className="flex flex-wrap items-baseline gap-2 rounded-lg bg-bad/5 px-3 py-1.5">
-                  <Badge tone="bad">{t.kind === "ip_escalation" ? tx("IP sur plusieurs jails") : tx("campagne {0}", t.asn ?? "")}</Badge>
-                  <code className="font-mono text-xs">{t.ips.slice(0, 5).join(", ")}{t.ip_count > 5 ? ` +${t.ip_count - 5}` : ""}</code>
-                  <Dim>{t.jails.join(", ")}{t.bans != null ? ` · ${plural(t.bans, "bannissement")}` : ""}{t.last ? ` · ${tx("dernier")} ${dateTime(t.last * 1000)}` : ""}</Dim>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
         {(c.bans ?? []).length > 0 && <LastBans bans={c.bans!} />}
       </>}
     </FoldPanel>

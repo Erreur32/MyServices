@@ -5,6 +5,12 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.51.0 → 0.52.0
+
+**Nothing to do.** No volume, agent or database change. Good to know:
+- **Security › Fail2ban is in tabs**: the old address `#security/fail2ban` opens the Overview tab; each tab has its own address (`#security/fail2ban/statistiques`, `…/pare-feu`…).
+- **Cameras are only on Video and cameras**: the Home automation pages no longer show them; a line leads there. A Tapo account with cameras only no longer has a Home automation entry.
+
 ## 0.50.0 → 0.51.0
 
 **Nothing to do.** No volume, agent or database change. Good to know:

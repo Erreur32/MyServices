@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { counted } from "../lib/fail2ban";
 import type { Fail2banStats as Stats, SecurityConnector } from "../types";
 import { Fail2banFirewall } from "./Fail2banFirewall";
-import { Fail2banStats } from "./Fail2banStats";
+import { Fail2banStats, Fail2banSummary } from "./Fail2banStats";
 
 const STATS: Stats = { hours: Array(24).fill(1), days: Array(7).fill(10), by_jail: [], top_ips: [], unique_1d: 5, unique_7d: 30, repeat: 0, failures_1d: 9 };
 const WIDE = { days: 30, bans: 812, ips: 403, first_ban: 1760000000, countries: [{ country: "CN", bans: 300, ips: 120 }], orgs: [{ org: "Chinanet", bans: 200, ips: 80 }],
@@ -21,9 +21,10 @@ describe("BanviewR beside LogviewR", () => {
   });
 
   it("keeps LogviewR's domains and shows BanviewR's 30 days", () => {
+    const week = renderToStaticMarkup(<Fail2banSummary sources={counted([logviewr, banviewr])} />);
+    expect(week).toContain("70");   // the week of BanviewR alone, not doubled
+    expect(week).not.toContain("140");
     const html = renderToStaticMarkup(<Fail2banStats sources={counted([logviewr, banviewr])} all={[logviewr, banviewr]} />);
-    expect(html).toContain("70");   // the week of BanviewR alone, not doubled
-    expect(html).not.toContain("140");
     expect(html).toContain("Domaines visés");   // LogviewR knows them from its web logs, even when BanviewR counts the bans
     expect(html).toContain("Sur 30 jours (BanviewR)");
   });

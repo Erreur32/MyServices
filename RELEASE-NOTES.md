@@ -1,31 +1,29 @@
-# Release notes: MyServices 0.51.0
+# Release notes: MyServices 0.52.0
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.51.0** (7 December 2026) lets you silence kernel messages you know are harmless, and makes the « To watch » frame of a machine the one place to deal with a notice.
+**0.52.0** (8 December 2026) puts Security › Fail2ban in tabs instead of one long page, and keeps the cameras on the Video and cameras page only.
 
 ## For everyone
 
-**Known kernel messages**
-- On a machine's page, unfold its kernel errors in « To watch »: each line of the log has an **« Always ignore »** button at its end.
-- You see what will be kept (times and numbers left out), then choose **on this machine** or **on every machine**. The machine is read again at once, and the warning goes if no other line is left.
-- The list is in the machine's settings, **Options** tab, where each message can be taken out.
-- A message that is too short is refused, so a whole family of errors can never be hidden by mistake. A disk or memory error never matches a firmware message.
-- The server does the filtering: the home page, the Health column, MQTT and MCP all say the same thing.
+**Fail2ban in tabs**
+- **Overview**: the five figures, the bans per hour over 24 hours and per day over 7 days, and the **active threats**.
+- **Bans**: the addresses banned most, then each source with its jails and latest bans.
+- **Statistics**: per jail, the domains aimed at, and BanviewR's own 30 days (countries, network owners, places).
+- **Machines**: the Fail2ban of each machine, read by its agent or over SSH.
+- **Firewall**: what BanviewR reads of the firewall, its problems and the ipset and nft sets.
+- Each tab has its own address, an empty tab is hidden, and a red or yellow dot marks the tab that needs a look: red for an active threat, red or yellow for a firewall problem, yellow when a machine's Fail2ban goes up.
+- The machine page and this page now share the same tab bar.
 
-**One « To watch » frame**
-- One line per notice, worst first, with what to do under it when there is something to know.
-- A notice with messages behind it unfolds: the whole log, **Copy** and **Ignore**. Opened from a link to the notice, it is already unfolded.
-- Kernel errors you set aside are listed at the bottom, with **Reactivate**.
-- The Health card keeps its level only: the kernel log is no longer shown twice.
-
-**Fixed**
-- ACPI firmware messages at boot (`AE_NOT_FOUND`, a BIOS table naming an object it lacks, common on Supermicro X9 boards) no longer raise a kernel warning. Other ACPI errors still count.
+**Cameras only on Video and cameras**
+- The Home automation pages (Overview, Netatmo, Tapo) no longer show any camera: no pictures, no « Cameras » figure, no camera in « All devices » nor in « To deal with ».
+- One line, « 4 cameras: see Video and cameras », leads to the Video page, which lists them all with their brand.
+- A brand with cameras only no longer has its own Home automation entry in the menu.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.51.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Image**: `ghcr.io/erreur32/myservices:0.52.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
 - **Agents**: Linux v16 and Windows v11, unchanged.
-- **API**: `GET` and `POST /api/v1/machines/kernel-known` (admin). Machine setting `kernel_ignore`; the list for every machine is a top-level `kernel_ignore` in `services-meta.json`.
+- **API**: unchanged.
 - **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing to do, see [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).

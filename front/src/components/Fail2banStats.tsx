@@ -1,4 +1,5 @@
-// Security -> Fail2ban: the statistics of the bans of the last 7 days (worked out by the connector): bans per hour and per day, per jail, the IPs banned most.
+// Security › Fail2ban: the statistics of the bans of the last 7 days (worked out by the connector), one piece per tab: the figures and the bans
+// per hour and per day (Overview), per jail and the domains aimed at (Statistics), the IPs banned most (Bans).
 import { CalendarDays, Clock, Globe, Radar, ShieldAlert } from "lucide-react";
 import type { Fail2banStats as Stats, SecurityConnector } from "../types";
 import { dateTime } from "../lib/format";
@@ -97,16 +98,26 @@ function TopIps({ ips }: Readonly<{ ips: Stats["top_ips"] }>) {
   );
 }
 
-/** The statistics of the sources that count (lib/fail2ban counted); `all`: every source, for what only one knows (LogviewR the domains aimed at,
- *  from its web logs, even when BanviewR counts the bans) */
-export function Fail2banStats({ sources, all = sources }: Readonly<{ sources: SecurityConnector[]; all?: SecurityConnector[] }>) {
+type Merged = Stats & { by_domain: NonNullable<Stats["by_domain"]> };
+
+/** The statistics of the sources that count (lib/fail2ban counted), merged; `all`: every source, for what only one knows (LogviewR the domains
+ *  aimed at, from its web logs, even when BanviewR counts the bans). Null when no source sent any. */
+export function mergedStats(sources: SecurityConnector[], all: SecurityConnector[] = sources): Merged | null {
   const stats = sources.map((c) => c.stats).filter((s): s is Stats => !!s);
-  if (!stats.length) {
-    return <InfoNote>{tx("Pas de statistiques : elles demandent LogviewR ou BanviewR avec l'historique des bannissements (7 jours).")}</InfoNote>;
-  }
+  if (!stats.length) return null;
   const merged = stats.length > 1 ? mergeStats(stats) : stats[0];
-  const s = { ...merged, by_domain: mergeDomains(all.flatMap((c) => c.stats?.by_domain ?? [])) };
-  const wide = stats.find((x) => x.wide)?.wide;
+  return { ...merged, by_domain: mergeDomains(all.flatMap((c) => c.stats?.by_domain ?? [])), wide: stats.find((x) => x.wide)?.wide };
+}
+
+/** Whether the Statistics tab has something to show: the jails, the domains aimed at, BanviewR's 30 days */
+export const hasDeepStats = (s: Merged | null): boolean => !!s && (s.by_jail.length > 0 || s.by_domain.length > 0 || !!s.wide);
+
+const NO_STATS = tx("Pas de statistiques : elles demandent LogviewR ou BanviewR avec l'historique des bannissements (7 jours).");
+
+/** The Overview tab: the five figures, the bans per hour over 24 h and per day over 7 days */
+export function Fail2banSummary({ sources }: Readonly<{ sources: SecurityConnector[] }>) {
+  const s = mergedStats(sources);
+  if (!s) return <InfoNote>{NO_STATS}</InfoNote>;
   const bans24 = s.hours.reduce((n, v) => n + v, 0), bans7 = s.days.reduce((n, v) => n + v, 0);
   return (
     <div className="flex flex-col gap-4">
@@ -127,20 +138,36 @@ export function Fail2banStats({ sources, all = sources }: Readonly<{ sources: Se
             titleOf={(i, n) => tx("{0}, il y a {1} j", plural(n, "bannissement"), 6 - i)} />
         </FoldPanel>
       </div>
-      {(s.by_jail.length > 0 || (s.by_domain ?? []).length > 0) && (
+    </div>
+  );
+}
+
+/** The Statistics tab: per jail, the domains aimed at, BanviewR's 30 days (countries, network owners, places, jails) */
+export function Fail2banStats({ sources, all = sources }: Readonly<{ sources: SecurityConnector[]; all?: SecurityConnector[] }>) {
+  const s = mergedStats(sources, all);
+  if (!s) return <InfoNote>{NO_STATS}</InfoNote>;
+  return (
+    <div className="flex flex-col gap-4">
+      {(s.by_jail.length > 0 || s.by_domain.length > 0) && (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           {s.by_jail.length > 0 && (
-            <ChartToggle id="security.f2b.jails" icon={ShieldAlert} startFolded title={tx("Par jail")} rows={s.by_jail.map((j) => ({ key: j.jail, label: j.jail, value: j.d7, detail: tx("{0} sur 7 jours, {1} sur 24 h", j.d7, j.d1) }))}
+            <ChartToggle id="security.f2b.jails" icon={ShieldAlert} title={tx("Par jail")} rows={s.by_jail.map((j) => ({ key: j.jail, label: j.jail, value: j.d7, detail: tx("{0} sur 7 jours, {1} sur 24 h", j.d7, j.d1) }))}
               list={<JailBars jails={s.by_jail} />} />
           )}
-          {(s.by_domain ?? []).length > 0 && (
-            <ChartToggle id="security.f2b.domains" icon={Globe} startFolded title={tx("Domaines visés")} rows={s.by_domain!.map((d) => ({ key: d.domain, label: d.domain, value: d.hits }))} list={<Domains rows={s.by_domain!} />} />
+          {s.by_domain.length > 0 && (
+            <ChartToggle id="security.f2b.domains" icon={Globe} title={tx("Domaines visés")} rows={s.by_domain.map((d) => ({ key: d.domain, label: d.domain, value: d.hits }))} list={<Domains rows={s.by_domain} />} />
           )}
         </div>
       )}
-      {(s.by_domain ?? []).length === 0 && s.top_ips.length > 0 && <InfoNote>{tx("Domaine visé inconnu : seul LogviewR le sait, s'il lit les journaux de Nginx Proxy Manager ou d'Apache (BanviewR ne lit pas ces journaux).")}</InfoNote>}
-      {wide && <Fail2banWideStats w={wide} />}
-      {s.top_ips.length > 0 && <FoldPanel id="security.f2b.ips" icon={Radar} startFolded title={tx("Adresses les plus bannies")} count={s.top_ips.length}><TopIps ips={s.top_ips} /></FoldPanel>}
+      {s.by_domain.length === 0 && s.top_ips.length > 0 && <InfoNote>{tx("Domaine visé inconnu : seul LogviewR le sait, s'il lit les journaux de Nginx Proxy Manager ou d'Apache (BanviewR ne lit pas ces journaux).")}</InfoNote>}
+      {s.wide && <Fail2banWideStats w={s.wide} />}
     </div>
   );
+}
+
+/** The Bans tab: the addresses banned most over 7 days, with their country, network owner and the domains they went after */
+export function Fail2banTopIps({ sources, all = sources }: Readonly<{ sources: SecurityConnector[]; all?: SecurityConnector[] }>) {
+  const s = mergedStats(sources, all);
+  if (!s?.top_ips.length) return null;
+  return <FoldPanel id="security.f2b.ips" icon={Radar} title={tx("Adresses les plus bannies")} count={s.top_ips.length}><TopIps ips={s.top_ips} /></FoldPanel>;
 }

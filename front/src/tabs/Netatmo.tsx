@@ -1,7 +1,9 @@
-// « Domotique › Netatmo »: the state of the house, the 24 hours of every sensor in view, what to deal with, then the shutters, the heating and the cameras.
-import { House, ImageOff, RefreshCw, Video } from "lucide-react";
+// « Domotique › Netatmo »: the state of the house, the 24 hours of every sensor in view, what to deal with, then the shutters and the heating
+// (the cameras: one line leading to the Video page).
+import { House } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { read, ROOT, type Snapshot } from "../api";
+import { read, type Snapshot } from "../api";
+import { CamerasLink } from "../components/CamerasLink";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { StatTile } from "../components/StatTile";
 import { batteryTone, co2Pin, house, houseSource, linePath, measures, moduleState, scaleOf, shutterState, type HouseTone, type Point } from "../lib/domotique";
@@ -226,29 +228,6 @@ function Plain({ title, aside, rows }: Readonly<{ title: string; aside?: React.R
   );
 }
 
-const OUTDOOR_CAMERAS = new Set(["NOC", "NDB"]);
-
-/** A camera: its picture of the moment as a thumbnail (read by the server, never kept), its place and whether it watches */
-function CameraCard({ m, picture }: Readonly<{ m: NetatmoModule; picture: boolean }>) {
-  const [at, setAt] = useState(() => Date.now()), [failed, setFailed] = useState(false);
-  const up = m.reachable, watching = m.values.monitoring === "on", shows = picture && up && !failed;
-  const q = new URLSearchParams({ connector: m.source?.connector ?? "", name: m.source?.name ?? "", camera: m.name, t: String(at) });
-  return (
-    <article className={PANEL}>
-      <div className="relative aspect-video bg-bg2">
-        {shows
-          ? <img src={`${ROOT}api/v1/stream/snapshot?${q}`} alt={tx("Image de la caméra {0}", m.name)} loading="lazy" className="size-full object-cover" onError={() => setFailed(true)} />
-          : <div className="grid size-full place-items-center text-muted">{picture && up ? <ImageOff size={30} aria-hidden /> : <Video size={30} aria-hidden />}</div>}
-        <span className={`absolute left-2 top-2 rounded-full border border-line bg-card/90 px-2 py-0.5 text-[11px] font-bold ${up ? "text-ok" : "text-bad"}`}>{up ? tx("en ligne") : tx("Hors ligne")}</span>
-        {picture && up && <button type="button" onClick={() => { setFailed(false); setAt(Date.now()); }} aria-label={tx("Actualiser l'image")} title={tx("Actualiser l'image")} className="absolute right-2 top-2 rounded-full bg-card/90 p-1.5 text-muted hover:text-txt"><RefreshCw size={14} aria-hidden /></button>}
-      </div>
-      <div className="grid gap-0.5 px-3.5 py-2.5">
-        <h3 className="truncate text-sm font-bold">{m.name}</h3>
-        <p className="truncate text-xs text-muted">{[m.room, OUTDOOR_CAMERAS.has(m.type ?? "") ? tx("extérieure") : tx("intérieure"), watching ? tx("surveillance active") : tx("surveillance coupée")].filter(Boolean).join(" · ")}</p>
-      </div>
-    </article>
-  );
-}
 
 const place = (m: NetatmoModule, note: string) => [m.room, note].filter(Boolean).join(" · ");
 
@@ -282,12 +261,7 @@ export function Netatmo({ snap }: Readonly<{ snap: Snapshot }>) {
           </div>
         )}
       </div>
-      {h.cameras.length > 0 && (
-        <section aria-label={tx("Caméras")}>
-          <div className="mb-2.5 flex items-baseline justify-between gap-3"><h2 className="text-base font-bold">{tx("Caméras")}</h2>{h.pictures && <a href="#stream/cameras" className="text-xs font-semibold">{tx("Voir les images")}</a>}</div>
-          <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(250px,1fr))]">{h.cameras.map((m) => <CameraCard key={m.id ?? m.name} m={m} picture={h.pictures && m.source?.connector === "netatmo"} />)}</div>
-        </section>
-      )}
+      <CamerasLink n={h.cameras.length} />
     </div>
   );
 }

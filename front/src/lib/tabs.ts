@@ -10,7 +10,7 @@ import { hasCloudflare } from "./cloudflare";
 import { machineFail2ban, readF2b } from "./machineFail2ban";
 import { webMachines } from "./webTraffic";
 import { hasDomotique } from "./domotique";
-import { hasTapo } from "./tapo";
+import { tapoInDomotique } from "./tapo";
 import { hasStream, streamCameras, streamCards, streamFlows } from "./video";
 
 /** Cartes de services (hors outils réseau, qui ont leur onglet) et conteneurs lus par une API : l'onglet Infra */
@@ -87,7 +87,7 @@ export const NAV: NavGroup[] = [
     { id: "domotique", hash: "domotique/overview", tab: "domotique", icon: House, label: tx("Domotique"), subs: [
       sub("domotique-overview", "domotique/overview", "domotique", LayoutDashboard, tx("Vue d'ensemble")),
       sub("domotique-netatmo", "domotique/netatmo", "domotique", House, "Netatmo", hasDomotique),   // Netatmo, or the house read through Home Assistant
-      sub("domotique-tapo", "domotique/tapo", "domotique", Plug, "Tapo", hasTapo),
+      sub("domotique-tapo", "domotique/tapo", "domotique", Plug, "Tapo", tapoInDomotique),   // hidden when Tapo only has cameras (Video page)
     ] },
     { id: "ai", hash: "ai", tab: "ai", icon: Bot, label: tx("IA et agents"), subs: [
       sub("ai-overview", "ai/overview", "ai", LayoutDashboard, tx("Vue d'ensemble")),
@@ -168,7 +168,7 @@ export function visible(id: TabId, s: Snapshot): boolean {
   switch (id) {
     case "ai": return hasAi(s);   // an AI service in Services, an AI connector or GpuViewR
     case "cloudflare": return hasCloudflare(s);
-    case "domotique": return hasDomotique(s) || hasTapo(s);
+    case "domotique": return hasDomotique(s) || tapoInDomotique(s);
     case "stream": return hasStream(s);   // a « Stream » service in Services or a video connector
     case "backups": return !!s.backups;
     case "dns": return !!s.data.dns;

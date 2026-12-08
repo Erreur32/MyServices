@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
 import type { NetatmoModule } from "../types";
-import { batteryTone, deviceRows, co2Pin, curveRows, hasDomotique, house, houseSource, linePath, measures, moduleState, scaleOf, shutterState } from "./domotique";
+import { batteryTone, deviceRows, notCameras, co2Pin, curveRows, hasDomotique, house, houseSource, linePath, measures, moduleState, scaleOf, shutterState } from "./domotique";
 
 const mod = (o: Partial<NetatmoModule>): NetatmoModule => ({ name: "x", reachable: true, battery: null, low: false, values: {}, ...o });
 const snap = (modules: NetatmoModule[], problems: string[] = []) => ({ data: { services_status: [{ connector: "netatmo", modules, problems }] } }) as unknown as Snapshot;
@@ -101,6 +101,13 @@ describe("house page", () => {
       { connector: "netatmo", modules: [mod({ type: "NAMain", name: "Salon", room: "Salon", battery: 15 }), mod({ type: "NOC", name: "Cam", reachable: false })] },
       { connector: "tapo", devices: [{ id: "1", name: "Prise", model: "P110", kind: "plug", online: true }] },
     ] } } as unknown as Snapshot;
-    expect(deviceRows(s2).map((r) => [r.brand, r.name, r.kind, r.tone])).toEqual([["Netatmo", "Salon", "Capteur", "warn"], ["Netatmo", "Cam", "Caméra", "bad"], ["Tapo", "Prise", "Prise", "ok"]]);
+    expect(deviceRows(s2).map((r) => [r.brand, r.name, r.kind, r.tone])).toEqual([["Netatmo", "Salon", "Capteur", "warn"], ["Tapo", "Prise", "Prise", "ok"]]);   // no camera
+  });
+
+  it("leaves the cameras to the Video page", () => {
+    const cams = { data: { services_status: [{ connector: "netatmo", modules: [mod({ type: "NOC", name: "Cam" })], problems: ["Cam ne répond plus", "Salon : pile faible"] }] } } as unknown as Snapshot;
+    expect(hasDomotique(cams)).toBe(false);
+    expect(house(cams).problems).toEqual(["Salon : pile faible"]);
+    expect(notCameras(["Cam : pile faible", "Camping ne répond plus"], ["Cam"])).toEqual(["Camping ne répond plus"]);
   });
 });

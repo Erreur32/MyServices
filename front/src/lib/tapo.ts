@@ -5,6 +5,12 @@ import type { ServiceStatus, TapoDevice } from "../types";
 export const tapoRows = (snap: Snapshot): ServiceStatus[] => (snap.data.services_status ?? []).filter((c) => c.connector === "tapo");
 /** A Tapo connector is set up, whatever it read (its page then says why it reads nothing) */
 export const hasTapo = (snap: Snapshot): boolean => tapoRows(snap).length > 0;
+/** Tapo on the Domotique pages: a connector that read nothing yet (its page says why) or read a device that is not a camera (the cameras are on the
+ *  Video page) */
+export const tapoInDomotique = (snap: Snapshot): boolean => {
+  const all = tapoDevices(snap);
+  return hasTapo(snap) && (!all.length || all.some((d) => d.kind !== "camera"));
+};
 
 const sum = (ns: (number | null | undefined)[]): number | null => {
   const got = ns.filter((n): n is number => typeof n === "number");
@@ -21,8 +27,8 @@ export interface TapoSummary {
   month_kwh: number | null;
   cameras: { up: number; total: number };
   devices: number;
-  offline: string[];             // names
-  problems: string[];
+  offline: string[];             // names, cameras left out (they are on the Video page)
+  problems: string[];            // cameras left out too
 }
 
 /** The figures of the Tapo devices, null without a Tapo connector */
@@ -33,16 +39,18 @@ export function tapoSummary(snap: Snapshot): TapoSummary | null {
   return {
     watts: sum(metered.filter((d) => d.on !== false).map((d) => d.power_w)), today_kwh: wh("today_wh"), month_kwh: wh("month_wh"),
     cameras: { up: cams.filter((d) => d.online).length, total: cams.length }, devices: all.length,
-    offline: all.filter((d) => !d.online).map((d) => d.name), problems: tapoRows(snap).flatMap((c) => c.problems ?? []),
+    offline: all.filter((d) => !d.online && d.kind !== "camera").map((d) => d.name),
+    problems: tapoRows(snap).flatMap((c) => c.problems ?? []).filter((p) => !cams.some((d) => p.startsWith(`${d.name} `))),
   };
 }
 
-/** The devices by what they are: plugs (with a meter first), cameras, the rest (lights, hubs, sensors) */
+/** The devices by what they are: plugs (with a meter first), cameras (counted only: shown on the Video page), the rest (lights, hubs, sensors);
+ *  `home`: every device but the cameras */
 export function tapoGroups(snap: Snapshot) {
   const all = tapoDevices(snap);
   return {
     all, plugs: all.filter((d) => d.kind === "plug").sort((a, b) => Number(b.power_w != null) - Number(a.power_w != null)),
-    cameras: all.filter((d) => d.kind === "camera"), others: all.filter((d) => !["plug", "camera"].includes(d.kind)),
+    home: all.filter((d) => d.kind !== "camera"), cameras: all.filter((d) => d.kind === "camera"), others: all.filter((d) => !["plug", "camera"].includes(d.kind)),
   };
 }
 
