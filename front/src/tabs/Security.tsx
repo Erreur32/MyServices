@@ -3,12 +3,9 @@
 // ports, certificates). Read only.
 import { Activity, Ban, Check, ChevronDown, ChevronUp, EyeOff, FileBadge, Globe, KeyRound, Radar, ShieldCheck, UserCog, Wrench, X, type LucideIcon } from "lucide-react";
 import { counted, f2bSources } from "../lib/fail2ban";
-import { Fail2banFirewall } from "../components/Fail2banFirewall";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { send, type Snapshot } from "../api";
 import { Certificates, CERT_SOON } from "../components/Certificates";
-import { Fail2banCard } from "../components/Fail2banCard";
-import { Fail2banStats } from "../components/Fail2banStats";
 import { FoldPanel } from "../components/FoldPanel";
 import { InfoNote } from "../components/InfoNote";
 import { Badge, Dim, Empty } from "../components/ui";
@@ -28,9 +25,9 @@ import { useAccessData } from "../components/SecurityAccess";
 import { HeadTags } from "../components/HeadTags";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { WazuhPage } from "../components/WazuhPage";
+import { Fail2banPage } from "./Fail2banPage";
 import type { Host } from "../types";
 import { NoteLine } from "../components/form";
-import { MachineFail2ban } from "../components/MachineFail2ban";
 import { machineFail2ban, readF2b } from "../lib/machineFail2ban";
 import { SiteIcon, WebTraffic } from "../components/WebTraffic";
 import { webMachines } from "../lib/webTraffic";
@@ -350,19 +347,7 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
       </div>
     );
   }
-  if (sub === "fail2ban") {   // its own entry of the side menu, under Security: the machines' own Fail2ban, then the ones BanviewR reads
-    const machines = machineFail2ban(snap.health), read = readF2b(machines).length;
-    return (
-      <div className="flex flex-col gap-4 py-4">
-        <PageHead icon={Ban} title={tx("Fail2ban")} tags={<HeadTags counts={read ? [plural(read, "machine lue", "machines lues")] : []} sources={[tools[0]]} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["banviewr"]} />} />
-        {sources.length > 0 && <Fail2banStats sources={counted(sources)} all={sources} />}
-        <Fail2banFirewall sources={counted(sources)} />
-        {machines.length > 0 && <MachineFail2ban rows={machines} />}
-        {sources.map((c) => <Fail2banCard key={`${c.connector}/${c.name}`} c={c} />)}
-        {!sources.length && !machines.length && <Empty>{tx("Aucun Fail2ban n'est relié : reliez BanviewR dans Collecte, Connecteurs.")}</Empty>}
-      </div>
-    );
-  }
+  if (sub === "fail2ban") return <Fail2banPage snap={snap} route={route} admin={admin} tool={tools[0]} />;   // its own entry of the side menu, under Security, in tabs
   return (
     <div className="flex flex-col gap-4 py-4">
       <PageHead icon={ShieldCheck} title={tx("Sécurité")} tags={<HeadTags counts={[bySsh]} sources={tools} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["wazuh", "crowdsec", "logviewr", "banviewr"]} />} />
