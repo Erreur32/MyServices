@@ -13,19 +13,20 @@ const snap = {
 } as unknown as Snapshot;
 
 describe("Tapo page", () => {
-  it("shows the plug figures, the offline camera and the table", () => {
+  it("shows the plug figures and the table, the cameras only as a link to the Video page", () => {
     const html = renderToStaticMarkup(<Tapo snap={snap} />);
-    for (const text of ["Prise bureau", "86", "1,84 kWh", "142 W", "C310", "Hors ligne", "192.0.2.21", "Compte Tapo connecté", "1 appareils Tapo".replace("1", "3")]) expect(html).toContain(text);
+    for (const text of ["Prise bureau", "86", "1,84 kWh", "142 W", "192.0.2.21", "Compte Tapo connecté", "2 appareils Tapo", "1 caméra : voir Vidéo et caméras", "#stream/cameras"]) expect(html).toContain(text);
+    expect(html).not.toContain("C310");
   });
 
-  it("shows the picture of the recorder that films the same address", () => {
+  it("shows no camera picture: the cameras are on the Video page", () => {
     const filmed = { ...snap, data: { services_status: [
       { connector: "tapo", name: "t", ok: true, stale: false, message: "OK", problems: [], devices: [{ id: "c2", name: "Cour", model: "C310", kind: "camera", online: true, ip: "192.0.2.61" }] },
       { connector: "frigate", name: "Frigate", instance: "tower", stream: { role: "nvr", engine: "Frigate", snapshot: true, cameras: [{ name: "cam32", ip: "192.0.2.61", up: true }] } },
     ] } } as unknown as Snapshot;
     const html = renderToStaticMarkup(<Tapo snap={filmed} />);
-    expect(html).toContain("connector=frigate&amp;name=tower&amp;camera=cam32");
-    expect(html).toContain("lues par Frigate");
+    expect(html).not.toContain("api/v1/stream/snapshot");
+    expect(html).toContain("1 caméra : voir Vidéo et caméras");
   });
 
   it("says why when the account is refused", () => {
