@@ -129,11 +129,11 @@ export function Fail2banSummary({ sources }: Readonly<{ sources: SecurityConnect
         <Tile value={s.failures_1d} label={tx("échecs de connexion en 24 h")} tone={s.failures_1d ? "warn" : "ok"} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <FoldPanel id="security.f2b.hours" icon={Clock} title={tx("Par heure, sur 24 h")}>
+        <FoldPanel id="f2b.hours" icon={Clock} title={tx("Par heure, sur 24 h")}>
           <MiniBars values={s.hours} color="bg-warn" label={tx("Bannissements par heure sur 24 h")} from={tx("il y a 24 h")} to={tx("maintenant")}
             titleOf={(i, n) => tx("{0}, il y a {1} h", plural(n, "bannissement"), 23 - i)} />
         </FoldPanel>
-        <FoldPanel id="security.f2b.days" icon={CalendarDays} title={tx("Par jour, sur 7 jours")}>
+        <FoldPanel id="f2b.days" icon={CalendarDays} title={tx("Par jour, sur 7 jours")}>
           <MiniBars values={s.days} color="bg-bad/80" label={tx("Bannissements par jour sur 7 jours")} from={tx("il y a 7 j")} to={tx("aujourd'hui")}
             titleOf={(i, n) => tx("{0}, il y a {1} j", plural(n, "bannissement"), 6 - i)} />
         </FoldPanel>
@@ -151,11 +151,11 @@ export function Fail2banStats({ sources, all = sources }: Readonly<{ sources: Se
       {(s.by_jail.length > 0 || s.by_domain.length > 0) && (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           {s.by_jail.length > 0 && (
-            <ChartToggle id="security.f2b.jails" icon={ShieldAlert} title={tx("Par jail")} rows={s.by_jail.map((j) => ({ key: j.jail, label: j.jail, value: j.d7, detail: tx("{0} sur 7 jours, {1} sur 24 h", j.d7, j.d1) }))}
+            <ChartToggle id="f2b.jails" icon={ShieldAlert} title={tx("Par jail")} rows={s.by_jail.map((j) => ({ key: j.jail, label: j.jail, value: j.d7, detail: tx("{0} sur 7 jours, {1} sur 24 h", j.d7, j.d1) }))}
               list={<JailBars jails={s.by_jail} />} />
           )}
           {s.by_domain.length > 0 && (
-            <ChartToggle id="security.f2b.domains" icon={Globe} title={tx("Domaines visés")} rows={s.by_domain.map((d) => ({ key: d.domain, label: d.domain, value: d.hits }))} list={<Domains rows={s.by_domain} />} />
+            <ChartToggle id="f2b.domains" icon={Globe} title={tx("Domaines visés")} rows={s.by_domain.map((d) => ({ key: d.domain, label: d.domain, value: d.hits }))} list={<Domains rows={s.by_domain} />} />
           )}
         </div>
       )}
@@ -169,5 +169,5 @@ export function Fail2banStats({ sources, all = sources }: Readonly<{ sources: Se
 export function Fail2banTopIps({ sources, all = sources }: Readonly<{ sources: SecurityConnector[]; all?: SecurityConnector[] }>) {
   const s = mergedStats(sources, all);
   if (!s?.top_ips.length) return null;
-  return <FoldPanel id="security.f2b.ips" icon={Radar} title={tx("Adresses les plus bannies")} count={s.top_ips.length}><TopIps ips={s.top_ips} /></FoldPanel>;
+  return <FoldPanel id="f2b.ips" icon={Radar} title={tx("Adresses les plus bannies")} count={s.top_ips.length}><TopIps ips={s.top_ips} /></FoldPanel>;
 }

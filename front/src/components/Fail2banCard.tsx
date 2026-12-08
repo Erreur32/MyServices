@@ -18,7 +18,7 @@ function BanRow({ b }: Readonly<{ b: NonNullable<SecurityConnector["bans"]>[numb
     <li className={`${BAN_COLS} gap-y-1 px-2 py-1.5`}>
       <code className="truncate font-mono text-xs">{b.ip}</code>
       <span><Badge outline tone="off">{b.jail}</Badge></span>
-      <span className="text-xs text-muted">{b.failures ? `${b.failures} ${tx("échecs")}` : <Dim>-</Dim>}</span>
+      <span className={`text-xs ${b.failures ? "font-semibold text-bad" : ""}`}>{b.failures ? `${b.failures} ${tx("échecs")}` : <Dim>-</Dim>}</span>
       <span className="text-xs text-dim md:text-right">{b.time ? dateTime(b.time * 1000) : ""}</span>
     </li>
   );
@@ -30,7 +30,7 @@ function LastBans({ bans }: Readonly<{ bans: NonNullable<SecurityConnector["bans
   return (
     <div className="mt-4">
       <h3 className="mb-1 flex items-center gap-2 text-sm font-bold">{tx("Derniers bannissements")} <Count n={bans.length} tone="off" /></h3>
-      <div className={`${BAN_COLS} border-b border-line px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-dim max-md:hidden`} aria-hidden>
+      <div className={`${BAN_COLS} rounded-t-lg border-b border-line bg-bg2 px-2 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted max-md:hidden`} aria-hidden>
         <span>{tx("Adresse")}</span><span>{tx("Jail")}</span><span>{tx("Échecs")}</span><span className="text-right">{tx("Quand")}</span>
       </div>
       <ul className="flex flex-col divide-y divide-line/50 text-sm [&>li:nth-child(even)]:bg-bg/50">{sorted.slice(0, BANS_SHOWN).map((b) => <BanRow key={banKey(b)} b={b} />)}</ul>
@@ -51,7 +51,7 @@ export function Fail2banThreats({ sources }: Readonly<{ sources: SecurityConnect
   const threats = sources.flatMap((c) => (c.threats ?? []).map((t) => ({ c, t })));
   if (!threats.length) return null;
   return (
-    <FoldPanel id="security.f2b.threats" icon={ShieldAlert} title={tx("Menaces actives")} count={threats.length} tone="bad">
+    <FoldPanel id="f2b.threats" icon={ShieldAlert} title={tx("Menaces actives")} count={threats.length} tone="bad">
       <ul className="flex flex-col gap-1 text-sm">{threats.map(({ c, t }) => <ThreatRow key={`${c.name}/${t.key}`} t={t} />)}</ul>
     </FoldPanel>
   );
@@ -72,7 +72,7 @@ export function Fail2banCard({ c }: Readonly<{ c: SecurityConnector }>) {
   const byJail = new Map<string, number>();
   (c.bans ?? []).forEach((b) => byJail.set(b.jail, (byJail.get(b.jail) ?? 0) + 1));
   return (
-    <FoldPanel id={`security.fail2ban.${c.name}`} icon={Ban} title={tx("Fail2ban")} extra={<>
+    <FoldPanel id={`f2b.source.${c.name}`} icon={Ban} title={tx("Fail2ban")} extra={<>
       <Dim>· {c.label} {c.name}</Dim>
       <Badge tone={c.ok ? "ok" : "bad"}>{c.ok ? tx("en ligne") : tx("illisible")}</Badge>{c.stale && <Badge tone="warn">{tx("relevé périmé")}</Badge>}
     </>}>

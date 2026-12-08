@@ -13,6 +13,9 @@ const STATE: Record<F2bState, [string, "warn" | "off" | "ok"]> = {
   rising: [tx("Monte"), "warn"], usual: [tx("Habituel"), "off"], calm: [tx("Calme"), "ok"], unread: [tx("Non lu"), "warn"], absent: [tx("Non installé"), "off"],
 };
 
+/** The number banned now: yellow when it goes up, plain when some are banned, dimmed at zero */
+const TOTAL = { rising: () => "text-warn", other: (n: number) => (n ? "text-txt" : "font-normal text-dim") };
+
 function stateNote(m: MachineF2b): string {
   if (m.state === "rising") return tx("{0} fois son habitude ({1})", Math.round(m.total / Math.max(1, m.usual ?? 1)), Math.round(m.usual ?? 0));
   if (m.state === "unread") return m.rule ? tx("règle sudo à ajouter : {0}", m.rule) : tx("Fail2ban ne répond pas");
@@ -37,7 +40,7 @@ function Row({ m }: Readonly<{ m: MachineF2b }>) {
         {banning.map((j) => <Badge key={j.name} outline tone={m.state === "rising" ? "warn" : "off"}>{j.name} · {j.banned}</Badge>)}
         {read && quiet > 0 && <Dim>{banning.length ? tx("{0} à 0", plural(quiet, "autre")) : tx("{0}, aucune IP bannie", plural(quiet, "jail"))}</Dim>}
       </span></td>
-      <td className="px-3 py-2 text-right tabular-nums">{read ? <b>{m.total}</b> : <Dim>-</Dim>}</td>
+      <td className="px-3 py-2 text-right tabular-nums">{read ? <b className={TOTAL[m.state === "rising" ? "rising" : "other"](m.total)}>{m.total}</b> : <Dim>-</Dim>}</td>
       <td className="px-3 py-2 text-right tabular-nums">{read && m.peak != null ? m.peak : <Dim>-</Dim>}</td>
       <td className="px-3 py-2"><Badge tone={tone}>{label}</Badge>{note && <span className="mt-0.5 block truncate text-xs text-dim" title={note}>{note}</span>}</td>
     </tr>
@@ -49,7 +52,7 @@ export function MachineFail2ban({ rows }: Readonly<{ rows: MachineF2b[] }>) {
   const rising = rows.filter((m) => m.state === "rising").length;
   const { sorted, ...sort } = useSort(rows, rowKey, "state");
   return (
-    <FoldPanel id="security.fail2ban.machines" icon={Server} title={tx("Fail2ban des machines")} count={rows.length} tone={rising ? "warn" : undefined}>
+    <FoldPanel id="f2b.machines" icon={Server} title={tx("Fail2ban des machines")} count={rows.length} tone={rising ? "warn" : undefined}>
       <InfoNote className="mb-3">{tx("Lu sur chaque machine par son agent, ou par SSH sans agent, à chaque passe de santé. « Monte » : au moins 10 IP bannies et 3 fois le niveau habituel de la machine (moyenne des 6 jours d'avant).")}</InfoNote>
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[760px] table-fixed border-collapse text-sm">
