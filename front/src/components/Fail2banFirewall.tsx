@@ -45,10 +45,10 @@ function Hooked({ r }: Readonly<{ r: FwSet }>) {
 function Hosts({ hosts }: Readonly<{ hosts: FirewallHost[] }>) {
   const sort = useSort(hosts, hostKey, "host");
   return (
-    <TableCard zebra title={tx("Machines")} tone="info" sort={sort}
+    <TableCard zebra vivid title={tx("Machines")} tone="info" sort={sort}
       cols={[{ label: tx("Machine"), className: "w-[18%]", k: "host" }, { label: tx("Lisible par BanviewR") }, { label: tx("Ensembles"), className: "w-24", k: "sets" },
         { label: tx("Entrées"), className: "w-24", k: "entries" }, { label: tx("Problèmes"), className: "w-24", k: "issues" }]}
-      rows={sort.sorted.map((h) => [<b key="h" className="whitespace-nowrap font-semibold">{h.host}</b>, <Readable key="r" h={h} />,
+      rows={sort.sorted.map((h) => [<b key="h" className="block truncate font-semibold" title={h.host}>{h.host}</b>, <Readable key="r" h={h} />,
         <span key="s" className="tabular-nums">{h.sets?.length ?? 0}</span>, <span key="e" className="tabular-nums">{entriesOf(h).toLocaleString()}</span>,
         <IssueCount key="i" h={h} />])} />
   );
@@ -57,9 +57,9 @@ function Hosts({ hosts }: Readonly<{ hosts: FirewallHost[] }>) {
 function Issues({ rows }: Readonly<{ rows: Issue[] }>) {
   const sort = useSort(rows, issueKey, "sev");
   return (
-    <TableCard zebra title={tx("Problèmes du pare-feu")} tone={rows.some((r) => r.severity === "critical") ? "bad" : "warn"} sort={sort}
+    <TableCard zebra vivid title={tx("Problèmes du pare-feu")} tone={rows.some((r) => r.severity === "critical") ? "bad" : "warn"} sort={sort}
       cols={[{ label: tx("Machine"), className: "w-[14%]", k: "host" }, { label: tx("Gravité"), className: "w-24", k: "sev" }, { label: tx("Problème"), k: "kind" }, { label: tx("Commande") }]}
-      rows={sort.sorted.map((r) => [<b key="h" className="whitespace-nowrap font-semibold">{r.host}</b>,
+      rows={sort.sorted.map((r) => [<b key="h" className="block truncate font-semibold" title={r.host}>{r.host}</b>,
         <Badge key="g" tone={r.severity === "critical" ? "bad" : "warn"}>{r.severity === "critical" ? tx("critique") : tx("à voir")}</Badge>,
         <span key="k"><span className="block">{ISSUE_TEXT[r.kind] ?? r.kind}</span><Dim>{[r.jail, r.target, r.ip].filter(Boolean).join(" · ")}</Dim></span>,
         r.fix ? <Copyable key="f" text={r.fix} /> : <Dim key="f">-</Dim>])} />
@@ -69,14 +69,14 @@ function Issues({ rows }: Readonly<{ rows: Issue[] }>) {
 function Sets({ rows }: Readonly<{ rows: FwSet[] }>) {
   const sort = useSort(rows, setKey, "entries", false);
   return (
-    <TableCard zebra foldable folded title={tx("Ensembles ipset et nft")} tone="info" sort={sort}
+    <TableCard zebra vivid foldable title={tx("Ensembles ipset et nft")} tone="info" sort={sort}
       cols={[{ label: tx("Machine"), className: "w-[14%]", k: "host" }, { label: tx("Ensemble"), k: "name" }, { label: tx("Entrées"), className: "w-24", k: "entries" },
         { label: tx("Branché"), className: "w-24", k: "hooked" }, { label: tx("Rempli par"), className: "w-32", k: "owner" }]}
-      rows={sort.sorted.map((r) => [<b key="h" className="whitespace-nowrap font-semibold">{r.host}</b>,
-        <span key="n"><code className="font-mono text-xs">{r.name}</code> <Dim>{[r.source, r.table, r.family].filter(Boolean).join(" · ")}</Dim></span>,
-        <span key="e" className="tabular-nums">{r.entries.toLocaleString()}</span>,
+      rows={sort.sorted.map((r) => [<b key="h" className="block truncate font-semibold" title={r.host}>{r.host}</b>,
+        <span key="n" className="block min-w-0"><code className="break-all font-mono text-xs">{r.name}</code> <Dim>{[r.source, r.table, r.family].filter(Boolean).join(" · ")}</Dim></span>,
+        <span key="e" className={`tabular-nums ${r.entries ? "font-semibold text-txt" : "text-dim"}`}>{r.entries.toLocaleString()}</span>,
         <Hooked key="k" r={r} />,
-        <span key="o" className="whitespace-nowrap">{OWNER[r.owner] ?? r.owner}{r.owner_label && <Dim> · {r.owner_label}</Dim>}</span>])} />
+        <span key="o" className="block min-w-0"><span className="block truncate">{OWNER[r.owner] ?? r.owner}</span>{r.owner_label && <span className="block truncate text-xs text-dim">{r.owner_label}</span>}</span>])} />
   );
 }
 
@@ -86,7 +86,7 @@ export function Fail2banFirewall({ sources }: Readonly<{ sources: SecurityConnec
   const issues = hosts.flatMap((h) => (h.issues ?? []).map((i) => ({ ...i, host: h.host })));
   const sets = hosts.flatMap((h) => (h.sets ?? []).map((s) => ({ ...s, host: h.host })));
   return (
-    <FoldPanel id="security.f2b.firewall" icon={BrickWall} title={tx("Pare-feu et ipset (BanviewR)")} count={hosts.length}>
+    <FoldPanel id="f2b.firewall" icon={BrickWall} title={tx("Pare-feu et ipset (BanviewR)")} count={hosts.length}>
       <div className="flex flex-col gap-3">
         {errors.map((c) => <p key={c.name} className="text-sm text-warn">{tx("Pare-feu non lu par {0} : {1}", c.label ?? c.name, c.firewall_error!)}</p>)}
         {hosts.length > 0 && <Hosts hosts={hosts} />}

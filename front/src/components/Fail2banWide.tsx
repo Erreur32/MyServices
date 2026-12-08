@@ -16,22 +16,25 @@ type Jail = Fail2banWide["jails"][number];
 const JAIL_KEY: Record<string, (r: Jail) => string | number> = { bans: (r) => r.bans, failures: (r) => r.failures };
 const jailKey = (r: Jail, k: string): string | number => JAIL_KEY[k]?.(r) ?? r.jail.toLowerCase();
 const num = (n: number) => <span className="tabular-nums">{n.toLocaleString()}</span>;
+/** A count in the colour of what it means: bans in yellow, failures in red, a zero dimmed */
+const HOT = { warn: "font-semibold text-warn", bad: "font-semibold text-bad" };
+const hot = (n: number, tone: keyof typeof HOT) => <span className={`tabular-nums ${n ? HOT[tone] : "text-dim"}`}>{n.toLocaleString()}</span>;
 
 /** One sortable top list: a name, its bans, its distinct addresses */
 function CountTable({ title, first, rows }: Readonly<{ title: string; first: string; rows: Count[] }>) {
   const sort = useSort(rows, countKey, "bans", false);
   return (
-    <TableCard zebra title={title} tone="info" sort={sort} cols={[{ label: first, k: "label" }, { label: tx("Bannissements"), className: "w-32", k: "bans" }, { label: tx("Adresses"), className: "w-24", k: "ips" }]}
-      rows={sort.sorted.map((r) => [<span key="l" className="whitespace-nowrap"><b className="font-semibold">{r.label}</b>{r.sub && <Dim> · {r.sub}</Dim>}</span>, num(r.bans), num(r.ips)])} />
+    <TableCard zebra vivid title={title} tone="info" sort={sort} cols={[{ label: first, k: "label" }, { label: tx("Bannissements"), className: "w-32", k: "bans" }, { label: tx("Adresses"), className: "w-24", k: "ips" }]}
+      rows={sort.sorted.map((r) => [<span key="l" className="block truncate" title={r.sub ? `${r.label} · ${r.sub}` : r.label}><b className="font-semibold">{r.label}</b>{r.sub && <Dim> · {r.sub}</Dim>}</span>, hot(r.bans, "warn"), num(r.ips)])} />
   );
 }
 
 function JailTable({ rows }: Readonly<{ rows: Jail[] }>) {
   const sort = useSort(rows, jailKey, "bans", false);
   return (
-    <TableCard zebra title={tx("Jails : bannissements et échecs")} tone="info" sort={sort}
+    <TableCard zebra vivid title={tx("Jails : bannissements et échecs")} tone="info" sort={sort}
       cols={[{ label: tx("Jail"), k: "jail" }, { label: tx("Bannissements"), className: "w-32", k: "bans" }, { label: tx("Échecs"), className: "w-24", k: "failures" }]}
-      rows={sort.sorted.map((r) => [<b key="j" className="whitespace-nowrap font-semibold">{r.jail}</b>, num(r.bans), num(r.failures)])} />
+      rows={sort.sorted.map((r) => [<b key="j" className="block truncate font-semibold" title={r.jail}>{r.jail}</b>, hot(r.bans, "warn"), hot(r.failures, "bad")])} />
   );
 }
 
@@ -40,7 +43,7 @@ export function Fail2banWideStats({ w }: Readonly<{ w: Fail2banWide }>) {
   const orgs = w.orgs.map((o) => ({ label: o.org, bans: o.bans, ips: o.ips }));
   const places = w.places.map((p) => ({ label: p.city ?? (p.country ? countryName(p.country) : "?"), sub: p.city && p.country ? p.country : undefined, bans: p.bans, ips: p.ips }));
   return (
-    <FoldPanel id="security.f2b.wide" icon={CalendarRange} startFolded title={tx("Sur {0} jours (BanviewR)", w.days)}>
+    <FoldPanel id="f2b.wide" icon={CalendarRange} title={tx("Sur {0} jours (BanviewR)", w.days)}>
       <div className="flex flex-col gap-3">
         <div className="flex gap-2.5 overflow-x-auto pb-1">
           <StatTile n={w.bans} label={tx("bannissements en {0} jours", w.days)} tone={w.bans ? "warn" : "ok"} />
