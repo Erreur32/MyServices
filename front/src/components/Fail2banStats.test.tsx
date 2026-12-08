@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Fail2banStats as Stats, SecurityConnector } from "../types";
-import { Fail2banStats, mergeStats } from "./Fail2banStats";
+import { Fail2banStats, Fail2banSummary, Fail2banTopIps, mergeStats } from "./Fail2banStats";
 
 const stats = (n: number): Stats => ({
   hours: Array.from({ length: 24 }, (_, i) => (i === 23 ? n : 0)), days: [0, 0, 0, 0, 0, 1, n], by_jail: [{ jail: "sshd", d1: n, d7: n + 1 }],
@@ -10,15 +10,22 @@ const stats = (n: number): Stats => ({
 const source = (s: Stats | null) => ({ connector: "logviewr", name: "lv", stats: s } as unknown as SecurityConnector);
 
 describe("Fail2ban statistics", () => {
-  it("shows the numbers; the jail, domain and address panels start folded", () => {
-    const html = renderToStaticMarkup(<Fail2banStats sources={[source(stats(4))]} />);
+  it("shows the figures and the curves on the Overview tab", () => {
+    const html = renderToStaticMarkup(<Fail2banSummary sources={[source(stats(4))]} />);
     expect(html).toContain(">4<");
-    expect(html).toContain("Adresses les plus bannies");
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).not.toContain("203.0.113.5");
+    expect(html).toContain("Par heure, sur 24 h");
+    expect(html).not.toContain("Par jail");
+  });
+  it("shows the jails on the Statistics tab, the addresses on the Bans tab", () => {
+    expect(renderToStaticMarkup(<Fail2banStats sources={[source(stats(4))]} />)).toContain("Par jail");
+    const ips = renderToStaticMarkup(<Fail2banTopIps sources={[source(stats(4))]} />);
+    expect(ips).toContain("Adresses les plus bannies");
+    expect(ips).toContain("203.0.113.5");
+    expect(renderToStaticMarkup(<Fail2banTopIps sources={[source(null)]} />)).toBe("");
   });
   it("says so when the connector sent no statistics", () => {
     expect(renderToStaticMarkup(<Fail2banStats sources={[source(null)]} />)).toContain("role=\"note\"");
+    expect(renderToStaticMarkup(<Fail2banSummary sources={[source(null)]} />)).toContain("role=\"note\"");
   });
   it("adds up several sources", () => {
     const m = mergeStats([stats(2), stats(3)]);
