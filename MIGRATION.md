@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.52.0 → 0.52.1
+
+**Nothing to do.** No volume, agent or database change. The frames of Security › Fail2ban open unfolded once, even those you had folded before.
+
 ## 0.51.0 → 0.52.0
 
 **Nothing to do.** No volume, agent or database change. Good to know:

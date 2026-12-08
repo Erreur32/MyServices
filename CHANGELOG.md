@@ -11,6 +11,16 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.52.1 (2026-12-08)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Changed
+- **Security › Fail2ban, easier to read.** Every frame of the tabs opens unfolded (the 30 days of BanviewR and the ipset and nft sets used to start folded, and a fold remembered from the old one-page layout no longer applies). The tables get a blue frame and count, their column labels on a dark band, and their numbers in the colour of what they mean (bans in yellow, failures in red, zero dimmed).
+
+### Fixed
+- **Firewall tab: no more sideways scrolling** in the ipset and nft sets table. Long set names wrap, a long machine name is cut with its full name on hover, and the « Filled by » detail goes under its owner.
+
 ## v0.52.0 (2026-12-08)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

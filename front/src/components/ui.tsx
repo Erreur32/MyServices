@@ -53,19 +53,26 @@ const DARK_STRIP = "border-b border-line/60 bg-bg";
 const STRIP: Record<CardTone, string> = { bad: DARK_STRIP, warn: DARK_STRIP, info: DARK_STRIP, ok: DARK_STRIP };
 const BUBBLE: Record<CardTone, "bad" | "warn" | "off" | "ok"> = { bad: "bad", warn: "warn", info: "off", ok: "ok" };
 
+/** The colours of a TableCard: its frame, its count bubble and its column labels (vivid: blue on an information table, labels on a dark band) */
+function cardLook(tone: CardTone, vivid: boolean): { frame: string; bubble: "info" | "bad" | "warn" | "off" | "ok"; head: string } {
+  if (!vivid) return { frame: FRAME[tone], bubble: BUBBLE[tone], head: "text-dim" };
+  const info = tone === "info";
+  return { frame: info ? "border-link/35" : FRAME[tone], bubble: info ? "info" : BUBBLE[tone], head: "bg-bg2 text-muted" };
+}
+
 /** Card with a coloured header strip (title, count in a round bubble) over a table with fixed columns and headers. Nothing is shown without a row,
  *  unless `empty` (the "all good" message) is given. `footer` goes under the table. */
-export function TableCard({ title, tone, count, cols, rows, sort, note, empty, footer, className = "", zebra = false, foldable = false, folded = false, tableWidth = "min-w-[420px]" }: Readonly<{
-  title: ReactNode; tone: CardTone; count?: number; cols: { label: string; className?: string; k?: string }[]; rows: ReactNode[][]; sort?: ColumnSort; note?: ReactNode; empty?: ReactNode; footer?: ReactNode; className?: string; zebra?: boolean; foldable?: boolean; folded?: boolean; tableWidth?: string;   // zebra: every other row darker; foldable: the header strip folds the frame, `folded` is its starting state
+export function TableCard({ title, tone, count, cols, rows, sort, note, empty, footer, className = "", zebra = false, foldable = false, folded = false, vivid = false, tableWidth = "min-w-[420px]" }: Readonly<{
+  title: ReactNode; tone: CardTone; count?: number; cols: { label: string; className?: string; k?: string }[]; rows: ReactNode[][]; sort?: ColumnSort; note?: ReactNode; empty?: ReactNode; footer?: ReactNode; className?: string; zebra?: boolean; foldable?: boolean; folded?: boolean; vivid?: boolean; tableWidth?: string;   // zebra: every other row darker; foldable: the header strip folds the frame, `folded` is its starting state; vivid: blue frame and count, column labels on a dark band
 }>) {
   const [shut, setShut] = useState(foldable && folded);
   const n = count ?? rows.length;
-  const clickable = foldable ? FOLD_HEADER + " hover:bg-bg2/40" : "";
+  const clickable = foldable ? FOLD_HEADER + " hover:bg-bg2/40" : "", look = cardLook(tone, vivid);
   if (!n && !empty) return null;
   return (
-    <section className={`overflow-hidden rounded-2xl border bg-card shadow-sm ${FRAME[tone]} ${className}`}>
+    <section className={`overflow-hidden rounded-2xl border bg-card shadow-sm ${look.frame} ${className}`}>
       <div className={`flex flex-wrap items-center gap-3 px-4 py-3 ${STRIP[tone]} ${clickable}`} {...(foldable ? foldHeaderProps(() => setShut(!shut)) : {})}>
-        <h3 className="font-bold">{title}</h3><Count n={n} tone={BUBBLE[tone]} />
+        <h3 className="font-bold">{title}</h3><Count n={n} tone={look.bubble} />
         {foldable && <button type="button" className="ml-auto text-dim hover:text-txt" aria-expanded={!shut} onClick={() => setShut(!shut)} title={shut ? tx("Déplier") : tx("Replier")}>{shut ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}</button>}
       </div>
       {!shut && note && <p className="border-b border-line/60 px-4 py-2 text-sm text-muted">{note}</p>}
@@ -73,7 +80,7 @@ export function TableCard({ title, tone, count, cols, rows, sort, note, empty, f
         <div className="overflow-x-auto">
           <table className={`w-full ${tableWidth} table-fixed border-collapse text-sm`}>
             <thead>
-              <tr className="border-b border-line text-left text-[11px] font-bold uppercase tracking-wider text-dim">
+              <tr className={`border-b border-line text-left text-[11px] font-bold uppercase tracking-wider ${look.head}`}>
                 {cols.map((c) => <th key={c.label} aria-sort={ariaSort(c.k, sort)} className={`px-4 py-2 ${c.className ?? ""}`}>{c.k && sort ? <SortLabel k={c.k} sort={sort}>{c.label}</SortLabel> : c.label}</th>)}
               </tr>
             </thead>
