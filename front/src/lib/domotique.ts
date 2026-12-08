@@ -1,4 +1,5 @@
-// « Domotique » page: what the Netatmo connector (else Home Assistant) read, put in the order of a house (figures, sensors room by room, shutters, cameras).
+// « Domotique » page: what the Netatmo connector (else Home Assistant) read, put in the order of a house (figures, sensors room by room, shutters,
+// heating). The cameras are counted only: they are shown on the Video and cameras page.
 import type { Snapshot } from "../api";
 import type { HouseCurves, NetatmoModule } from "../types";
 import { LOCALE, plural, tx } from "./i18n";
@@ -16,7 +17,12 @@ function rows(snap: Snapshot) {
   const netatmo = direct.length ? direct : all.filter((c) => c.netatmo?.modules.length).map((c) => ({ ...c, ...c.netatmo }));
   return [...netatmo, ...all.filter((c) => c.home).map((c) => ({ ...c, ...c.home }))];
 }
-export const hasDomotique = (snap: Snapshot): boolean => rows(snap).length > 0;
+/** A house to show: a device that is not a camera, or a heated room (the cameras are on the Video page) */
+export const hasDomotique = (snap: Snapshot): boolean =>
+  rows(snap).some((c) => (c.modules ?? []).some((m) => !CAMERAS.includes(m.type ?? "")) || (c.rooms ?? []).length > 0);
+
+/** The problems that are not about a camera (« Cam ne répond plus », « Cam : pile faible »): those belong to the Video page */
+export const notCameras = (problems: string[], cameras: string[]): string[] => problems.filter((p) => !cameras.some((n) => p.startsWith(`${n} `)));
 
 /** Whose house the page shows: Netatmo (its connector, or its devices through Home Assistant), else Home Assistant alone, else nothing */
 export function houseSource(snap: Snapshot): { name: string; logo: string; color: string } | null {
@@ -89,12 +95,12 @@ export function house(snap: Snapshot) {
   if (noise.length) tiles.push({ label: tx("Bruit"), value: `${num(Math.max(...noise))} dB` });
   if (pressure.length) tiles.push({ label: tx("Pression"), value: `${num(pressure[0])} hPa` });
   if (rain.length) tiles.push({ label: tx("Pluie sur 24 h"), value: `${num(rain[0], 1)} mm` });
-  const problems = list.flatMap((c) => c.problems ?? []);
+  const problems = notCameras(list.flatMap((c) => c.problems ?? []), cameras.map((m) => m.name)), home = modules.length - cameras.length;
   return {
     tiles, problems, sensors, shutters, blinds, cameras, rooms: list.flatMap((c) => c.rooms ?? []), pictures: list.some((c) => c.connector === "netatmo" || c.stream?.snapshot),
     others: modules.filter((m) => !sensors.includes(m) && !covers.includes(m) && !cameras.includes(m)),
     title: problems.length ? tx("{0} à regarder dans ta maison.", pointsText(problems.length)) : tx("Tout va bien dans ta maison."),
-    text: worst > 1000 ? tx("L'air est à aérer : {0}.", co2?.name) : tx("{0} appareils suivis.", modules.length),
+    text: worst > 1000 ? tx("L'air est à aérer : {0}.", co2?.name) : tx("{0} appareils suivis.", home),
   };
 }
 
@@ -137,18 +143,18 @@ export const openCount = (ms: NetatmoModule[]): number => ms.filter((m) => typeo
 
 export interface DeviceRow { key: string; name: string; brand: "Netatmo" | "Tapo"; kind: string; room: string; tone: HouseTone; state: string; battery: number | null }
 
-const TAPO_KINDS = (): Record<string, string> => ({ plug: tx("Prise"), light: tx("Ampoule"), hub: tx("Hub"), camera: tx("Caméra"), sensor: tx("Capteur"), other: tx("Autre") });
+const TAPO_KINDS = (): Record<string, string> => ({ plug: tx("Prise"), light: tx("Ampoule"), hub: tx("Hub"), sensor: tx("Capteur"), other: tx("Autre") });
 
 const lineState = (d: { online: boolean; battery_low?: boolean }): { tone: HouseTone; label: string } => {
   if (!d.online) return { tone: "bad", label: tx("Hors ligne") };
   return d.battery_low ? { tone: "warn", label: tx("Pile faible") } : { tone: "ok", label: tx("En ligne") };
 };
 
-/** Every device of the house on one list, by brand: what it is, where, whether it answers, its battery */
+/** Every device of the house on one list, by brand: what it is, where, whether it answers, its battery (no camera: they are on the Video page) */
 export function deviceRows(snap: Snapshot): DeviceRow[] {
-  const h = house(snap), kinds: [NetatmoModule[], string][] = [[h.sensors, tx("Capteur")], [h.shutters, tx("Volet roulant")], [h.blinds, tx("Store extérieur")], [h.cameras, tx("Caméra")], [h.others, tx("Autre")]];
+  const h = house(snap), kinds: [NetatmoModule[], string][] = [[h.sensors, tx("Capteur")], [h.shutters, tx("Volet roulant")], [h.blinds, tx("Store extérieur")], [h.others, tx("Autre")]];
   const netatmo = kinds.flatMap(([list, kind]) => list.map((m): DeviceRow => ({ key: `n:${m.id ?? m.name}`, name: m.name, brand: "Netatmo", kind, room: m.room ?? "", tone: moduleState(m).tone, state: moduleState(m).label, battery: m.battery })));
   const names = TAPO_KINDS();
-  const tapo = tapoDevices(snap).map((d): DeviceRow => ({ key: `t:${d.id}`, name: d.name, brand: "Tapo", kind: names[d.kind] ?? d.kind, room: "", tone: lineState(d).tone, state: lineState(d).label, battery: null }));
+  const tapo = tapoDevices(snap).filter((d) => d.kind !== "camera").map((d): DeviceRow => ({ key: `t:${d.id}`, name: d.name, brand: "Tapo", kind: names[d.kind] ?? d.kind, room: "", tone: lineState(d).tone, state: lineState(d).label, battery: null }));
   return [...netatmo, ...tapo];
 }

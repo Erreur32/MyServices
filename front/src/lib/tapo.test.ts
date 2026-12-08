@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
 import type { TapoDevice } from "../types";
-import { hasTapo, tapoGroups, tapoState, tapoSummary, wifiBars } from "./tapo";
+import { hasTapo, tapoGroups, tapoInDomotique, tapoState, tapoSummary, wifiBars } from "./tapo";
 
 const dev = (o: Partial<TapoDevice>): TapoDevice => ({ id: o.name ?? "x", name: "x", model: "P110M", kind: "plug", online: true, ...o });
 const snap = (devices: TapoDevice[], extra: object = {}) => ({ data: { services_status: [{ connector: "tapo", ok: true, stale: false, message: "", devices, problems: [], ...extra }] } }) as unknown as Snapshot;
@@ -20,7 +20,13 @@ describe("Tapo", () => {
       dev({ name: "c", kind: "camera", model: "C520WS" }), dev({ name: "d", kind: "camera", online: false }),
     ], { problems: ["d ne répond plus"] }))!;
     expect([s.watts, s.today_kwh, s.month_kwh]).toEqual([86, 2, 42]);
-    expect([s.cameras, s.devices, s.offline, s.problems]).toEqual([{ up: 1, total: 2 }, 4, ["d"], ["d ne répond plus"]]);
+    expect([s.cameras, s.devices, s.offline, s.problems]).toEqual([{ up: 1, total: 2 }, 4, [], []]);   // a camera's trouble is on the Video page
+  });
+
+  it("is on the Domotique pages unless it only has cameras", () => {
+    expect(tapoInDomotique(snap([]))).toBe(true);   // nothing read yet: its page says why
+    expect(tapoInDomotique(snap([dev({ kind: "camera" })]))).toBe(false);
+    expect(tapoInDomotique(snap([dev({ kind: "camera" }), dev({ name: "p" })]))).toBe(true);
   });
 
   it("leaves the figures empty when no plug has a meter", () => {
