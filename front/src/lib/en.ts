@@ -510,6 +510,7 @@ export const EN: Record<string, string> = {
   "Aucun événement pour ce filtre.": "No events for this filter.",
   "Aucun événement enregistré pour lui sur cette période : la coupure n'a été vue que par les relevés de disponibilité, trop courte pour être confirmée comme panne.": "No event recorded for it over this period: the outage was only seen by the availability readings, too short to be confirmed as an outage.",
   "Seulement : {0}": "Only: {0}",
+  "Ouvrir sa page": "Open its page",
   "Dernière coupure le {0}": "Last outage on {0}",
   "Un quart d'heure où il n'a pas répondu, même une minute": "A quarter of an hour when it did not answer, even for a minute",
   "Voir les événements de cette coupure": "See the events of this outage",

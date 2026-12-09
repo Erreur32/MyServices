@@ -9,6 +9,7 @@ import { loadHistory, type Snapshot } from "../api";
 import { useFilter, type Facet } from "../lib/filter";
 import { dayKey, hm, longDay, splitHostName } from "../lib/format";
 import { localVia, originOf } from "../lib/eventOrigin";
+import { eventHref } from "../lib/eventLinks";
 import type { StoredEvent } from "../types";
 import { AreaChart, BarsChart, HeatChart, PointsChart, heatDays, type HeatCell, type Range } from "../components/HistoryCharts";
 import { Badge, ChipButton, Count, Empty, FilterBar } from "../components/ui";
@@ -96,6 +97,13 @@ function groupByDay(listed: StoredEvent[]): [string, StoredEvent[]][] {
   return byDay;
 }
 
+/** The name of an event: a link to the page that shows what it talks about, when it has one */
+function EventName({ e, href, className, bold = false }: Readonly<{ e: StoredEvent; href: string | null; className: string; bold?: boolean }>) {
+  const name = e.label || "?";
+  if (!href) return bold ? <b className={className}>{name}</b> : <span className={className}>{name}</span>;
+  return <a href={href} title={tx("Ouvrir sa page")} className={`${className} ${bold ? "font-semibold" : ""} text-link no-underline hover:underline`}>{name}</a>;
+}
+
 /** Why the list is empty: one thing with no event (its outage too short to be confirmed), a filter, or a quiet period */
 function emptyText(pinnedNone: boolean, total: number): string {
   if (pinnedNone) return tx("Aucun événement enregistré pour lui sur cette période : la coupure n'a été vue que par les relevés de disponibilité, trop courte pour être confirmée comme panne.");
@@ -164,6 +172,7 @@ function Events({ snap, middle, route }: Readonly<{ snap: Snapshot; middle: Reac
     return r ? localVia(r.service?.kind, agentIps.has(r.host_ip || r.ip || "")) : undefined;
   };
   const byDay = groupByDay(listed);
+  const hrefOf = (e: StoredEvent) => eventHref(e, snap.data.hosts, snap.health);
   const fig = periodFigures(f.shown, days, snap.severity), period = PERIODS.find(([d]) => d === days)?.[1] ?? "";
 
   return (
@@ -231,7 +240,7 @@ function Events({ snap, middle, route }: Readonly<{ snap: Snapshot; middle: Reac
                         <span className="min-w-0 flex-1 text-sm"><b className="font-semibold">{it.title}</b><span className="block truncate text-xs text-dim">{it.detail} · {tx("cliquer pour le détail")}</span></span>
                       </summary>
                       <ul className="border-t border-line/40 bg-bg2/30 px-4 py-1.5 text-xs">
-                        {it.events.map((e, j) => <li key={`${e.ts}-${j}`} className="flex gap-3 py-0.5"><span className="w-12 shrink-0 font-mono text-dim">{hm(e.ts * 1000)}</span><span className="text-txt">{e.label || "?"}</span><span className="truncate text-dim">{[e.target, e.detail].filter(Boolean).join(" · ")}</span></li>)}
+                        {it.events.map((e, j) => <li key={`${e.ts}-${j}`} className="flex gap-3 py-0.5"><span className="w-12 shrink-0 font-mono text-dim">{hm(e.ts * 1000)}</span><EventName e={e} href={hrefOf(e)} className="text-txt" /><span className="truncate text-dim">{[e.target, e.detail].filter(Boolean).join(" · ")}</span></li>)}
                       </ul>
                     </details>
                   </li>
@@ -249,7 +258,7 @@ function Events({ snap, middle, route }: Readonly<{ snap: Snapshot; middle: Reac
                       <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${GROUP_COLOR[groupOf(e.kind)]}`} />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                          <b className="font-semibold">{e.label || "?"}</b>
+                          <EventName e={e} href={hrefOf(e)} className="font-semibold" bold />
                           {o.via.map((v) => <Badge key={v} tone="off" title={tx("Lu par")}>{v}</Badge>)}
                         </div>
                         <div className="truncate text-xs text-dim" title={[e.machine, e.target, e.detail].filter(Boolean).join(" · ")}>
