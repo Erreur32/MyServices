@@ -282,11 +282,9 @@ export function attention({ data, health, backups }: Inputs): Attention[] {
     if (l === "down" && c.downIps.has(splitHostName(h.name)[1])) continue;   // « unreachable »: the machine's line says it already
     if (l === "down" || l === "crit" || l === "warn") out.push(healthLine(h, l, data));
   }
-  const reboot = (health?.hosts || []).filter((h) => h.reboot_required);
-  if (reboot.length) {
-    const ip = reboot.length === 1 ? splitHostName(reboot[0].name)[1] : "";
-    const tags = reboot.map((h) => { const at = splitHostName(h.name)[1]; return machineTag(machineOf(h), at ? `machines/${at}/watch/reboot` : undefined); });
-    out.push({ category: "sante", level: "warn", text: tx("Redémarrage demandé {0}", tags.join(" ")), tab: "machines", action: tx("Voir les machines"), href: ip ? `machines/${ip}/watch/reboot` : undefined });
+  for (const h of (health?.hosts || []).filter((x) => x.reboot_required)) {   // a line per machine: its button opens that machine's page, never the list
+    const ip = splitHostName(h.name)[1], href = ip ? `machines/${ip}/watch/reboot` : undefined;
+    out.push({ category: "sante", level: "warn", text: tx("Redémarrage demandé {0}", machineTag(machineOf(h), href)), tab: "machines", action: tx("Voir la machine"), href });
   }
   if (data.dns) {
     for (const n of dnsDown(data.dns)) out.push({ category: "dns", level: "crit", text: tx("Le serveur DNS **{0}** ne répond pas", n), tab: "dns", action: tx("Voir le DNS"), sel: { alerts: ["on"] } });

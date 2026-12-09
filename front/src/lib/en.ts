@@ -2892,7 +2892,6 @@ export const EN: Record<string, string> = {
   "Voir le service": "See the service",
   "Voir le site": "See the site",
   "Voir la santé": "See the health",
-  "Voir les machines": "See the machines",
   "Voir le DNS": "See the DNS",
   "Voir les réécritures": "See the rewrites",
   "Voir le jeu": "See the set",

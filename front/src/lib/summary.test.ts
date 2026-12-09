@@ -68,6 +68,13 @@ describe("accueil", () => {
     expect(items.find((i) => i.tab === "dns")!.text).toContain("1 réécriture AdGuard orpheline");
   });
 
+  it("redémarrage demandé sur deux machines : une ligne chacune, son bouton ouvre la fiche de la machine", () => {
+    const hosts = ["10.0.0.2", "10.0.0.3"].map((ip) => ({ id: ip, name: `srv · ${ip}`, reachable: true, level: "ok", reboot_required: true }));
+    const items = attention({ data: data([host({})]), now: NOW, health: { timestamp: "", hosts } as never }).filter((i) => i.category === "sante");
+    expect(items.map((i) => i.href)).toEqual(["machines/10.0.0.2/watch/reboot", "machines/10.0.0.3/watch/reboot"]);
+    expect(items.every((i) => i.action === "Voir la machine")).toBe(true);
+  });
+
   it("pannes, santé et sauvegardes triées par gravité, avec les noms", () => {
     const d = data([host({ domains: ["plex.lan"], ip: "10.0.0.9", port: 32400, backend: { up: false, err: "ConnectionRefusedError" } }), host({ id: 2, domains: ["x.lan"], webcheck: { cert_days: 5 } })]);
     const items = attention({
