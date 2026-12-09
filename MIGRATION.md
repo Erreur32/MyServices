@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.52.1 → 0.53.0
+
+**Nothing to do.** No volume, agent or database change. The availability report (`/api/v1/availability`) gains one field per row, `last_down` (when it was last seen down, or `null`).
+
 ## 0.52.0 → 0.52.1
 
 **Nothing to do.** No volume, agent or database change. The frames of Security › Fail2ban open unfolded once, even those you had folded before.

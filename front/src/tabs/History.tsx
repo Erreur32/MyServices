@@ -3,11 +3,13 @@
 import { usePageView, useRoute } from "../lib/route";
 import { BarChart3, Flame, LineChart, ScatterChart } from "lucide-react";
 import { Availability } from "./Availability";
+import { eventsPin, periodHolding } from "../lib/availability";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { loadHistory, type Snapshot } from "../api";
 import { useFilter, type Facet } from "../lib/filter";
 import { dayKey, hm, longDay, splitHostName } from "../lib/format";
 import { localVia, originOf } from "../lib/eventOrigin";
+import { eventHref } from "../lib/eventLinks";
 import type { StoredEvent } from "../types";
 import { AreaChart, BarsChart, HeatChart, PointsChart, heatDays, type HeatCell, type Range } from "../components/HistoryCharts";
 import { Badge, ChipButton, Count, Empty, FilterBar } from "../components/ui";
@@ -48,8 +50,8 @@ const VIEWS = ["events", "availability"] as const;
 
 /** Historique : les événements, ou la disponibilité dans le temps ; deux sous-pages du menu (#history/events, #history/availability) */
 export function History({ snap }: Readonly<{ snap: Snapshot }>) {
-  const view = usePageView(useRoute(), "history", VIEWS, "events");
-  return view === "events" ? <Events snap={snap} middle={null} /> : <Availability snap={snap} />;
+  const route = useRoute(), view = usePageView(route, "history", VIEWS, "events");
+  return view === "events" ? <Events snap={snap} middle={null} route={route} /> : <Availability snap={snap} />;
 }
 
 /** Period chips, the view switch in the middle, the chart style on the right */
@@ -95,8 +97,24 @@ function groupByDay(listed: StoredEvent[]): [string, StoredEvent[]][] {
   return byDay;
 }
 
-function Events({ snap, middle }: Readonly<{ snap: Snapshot; middle: ReactNode }>) {
-  const [days, setDays] = useState(savedDays);
+/** The name of an event: a link to the page that shows what it talks about, when it has one */
+function EventName({ e, href, className, bold = false }: Readonly<{ e: StoredEvent; href: string | null; className: string; bold?: boolean }>) {
+  const name = e.label || "?";
+  if (!href) return bold ? <b className={className}>{name}</b> : <span className={className}>{name}</span>;
+  return <a href={href} title={tx("Ouvrir sa page")} className={`${className} ${bold ? "font-semibold" : ""} text-link no-underline hover:underline`}>{name}</a>;
+}
+
+/** Why the list is empty: one thing with no event (its outage too short to be confirmed), a filter, or a quiet period */
+function emptyText(pinnedNone: boolean, total: number): string {
+  if (pinnedNone) return tx("Aucun événement enregistré pour lui sur cette période : la coupure n'a été vue que par les relevés de disponibilité, trop courte pour être confirmée comme panne.");
+  return total ? tx("Aucun événement pour ce filtre.") : tx("Aucun événement sur cette période : rien n'est tombé, rien n'a changé.");
+}
+
+function Events({ snap, middle, route }: Readonly<{ snap: Snapshot; middle: ReactNode; route: string }>) {
+  // Opened on one thing (#history/events/<key>[/<ts>], from Availability): only its events, over a period that holds the moment named
+  const pinKey = eventsPin(route)?.key ?? null, pinAt = eventsPin(route)?.at ?? null;
+  const [days, setDays] = useState(() => (pinAt ? periodHolding(pinAt, Date.now() / 1000, PERIODS.map(([d]) => d)) : savedDays()));
+  useEffect(() => { if (pinAt) setDays(periodHolding(pinAt, Date.now() / 1000, PERIODS.map(([d]) => d))); }, [pinAt]);
   const [style, setStyle] = useState<ChartStyle>(savedStyle);
   const [range, setRange] = useState<Range | null>(null);
   const [cell, setCell] = useState<HeatCell | null>(null);   // heat map: one weekday and hour
@@ -116,7 +134,8 @@ function Events({ snap, middle }: Readonly<{ snap: Snapshot; middle: ReactNode }
   const [hidden, setHidden] = useState<NoiseId[]>(savedHidden);
   const setHide = (v: NoiseId[]) => { setHidden(v); saveHidden(v); };
   const masked = useMemo(() => unmasked(ready?.events ?? [], hidden), [ready, hidden]);
-  const all = masked.shown;
+  const pinned = useMemo(() => (pinKey ? (ready?.events ?? []).filter((e) => e.key === pinKey) : null), [ready, pinKey]);   // the noise filters do not hide them
+  const all = pinned ?? masked.shown;
   const nHidden = hidden.reduce((n, k) => n + masked.counts[k], 0);
   const facets = useMemo((): Facet<StoredEvent>[] => [
     { key: "group", label: tx("Type"), get: (e) => groupOf(e.kind), name: (v) => GROUP_NAME[v] || v, order: GROUPS.map(([k]) => k), mark: (v) => <Square cls={GROUP_COLOR[v] ?? "bg-dim"} /> },
@@ -153,6 +172,7 @@ function Events({ snap, middle }: Readonly<{ snap: Snapshot; middle: ReactNode }
     return r ? localVia(r.service?.kind, agentIps.has(r.host_ip || r.ip || "")) : undefined;
   };
   const byDay = groupByDay(listed);
+  const hrefOf = (e: StoredEvent) => eventHref(e, snap.data.hosts, snap.health);
   const fig = periodFigures(f.shown, days, snap.severity), period = PERIODS.find(([d]) => d === days)?.[1] ?? "";
 
   return (
@@ -193,13 +213,15 @@ function Events({ snap, middle }: Readonly<{ snap: Snapshot; middle: ReactNode }
         options={NOISE.filter(([k]) => k !== "appareil").map(([k, l]) => ({ id: k, label: l, on: !hidden.includes(k), count: masked.counts[k], tucked: k === "flap",
           toggle: () => setHide(hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k]) }))}
         extra={<>
+          {pinKey && <button type="button" onClick={() => { location.hash = "#history/events"; }} className="rounded-lg border border-link px-2.5 py-1.5 text-sm text-txt">
+            {tx("Seulement : {0}", pinned?.[0]?.label || pinKey)} ✕</button>}
           {range && <button type="button" onClick={() => setRange(null)} className="rounded-lg border border-link px-2.5 py-1.5 text-sm text-txt">{range.label} ✕</button>}
           {cell && <button type="button" onClick={() => setCell(null)} className="rounded-lg border border-link px-2.5 py-1.5 text-sm capitalize text-txt">{heatDays()[cell.d]} {cell.h} h ✕</button>}
           {nHidden > 0 && <button type="button" onClick={() => setHide([])} className="text-sm text-link hover:underline" title={tx("Les menaces fail2ban, les connecteurs revenus vite et les appareils de la recherche réseau sont masqués")}>
             {tx("{0} : tout afficher", plural(nHidden, "masqué"))}</button>}
         </>} />
       {listed.length === 0 ? (
-        <Empty>{ready.events.length ? tx("Aucun événement pour ce filtre.") : tx("Aucun événement sur cette période : rien n'est tombé, rien n'a changé.")}</Empty>
+        <Empty>{emptyText(!!pinKey && !pinned?.length, ready.events.length)}</Empty>
       ) : (
         <div className="flex flex-col gap-4">
           {byDay.map(([k, evs]) => (
@@ -218,7 +240,7 @@ function Events({ snap, middle }: Readonly<{ snap: Snapshot; middle: ReactNode }
                         <span className="min-w-0 flex-1 text-sm"><b className="font-semibold">{it.title}</b><span className="block truncate text-xs text-dim">{it.detail} · {tx("cliquer pour le détail")}</span></span>
                       </summary>
                       <ul className="border-t border-line/40 bg-bg2/30 px-4 py-1.5 text-xs">
-                        {it.events.map((e, j) => <li key={`${e.ts}-${j}`} className="flex gap-3 py-0.5"><span className="w-12 shrink-0 font-mono text-dim">{hm(e.ts * 1000)}</span><span className="text-txt">{e.label || "?"}</span><span className="truncate text-dim">{[e.target, e.detail].filter(Boolean).join(" · ")}</span></li>)}
+                        {it.events.map((e, j) => <li key={`${e.ts}-${j}`} className="flex gap-3 py-0.5"><span className="w-12 shrink-0 font-mono text-dim">{hm(e.ts * 1000)}</span><EventName e={e} href={hrefOf(e)} className="text-txt" /><span className="truncate text-dim">{[e.target, e.detail].filter(Boolean).join(" · ")}</span></li>)}
                       </ul>
                     </details>
                   </li>
@@ -236,7 +258,7 @@ function Events({ snap, middle }: Readonly<{ snap: Snapshot; middle: ReactNode }
                       <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${GROUP_COLOR[groupOf(e.kind)]}`} />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                          <b className="font-semibold">{e.label || "?"}</b>
+                          <EventName e={e} href={hrefOf(e)} className="font-semibold" bold />
                           {o.via.map((v) => <Badge key={v} tone="off" title={tx("Lu par")}>{v}</Badge>)}
                         </div>
                         <div className="truncate text-xs text-dim" title={[e.machine, e.target, e.detail].filter(Boolean).join(" · ")}>

@@ -11,6 +11,17 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.53.0 (2026-12-09)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **History › Availability: « N readings down » leads to the outage.** The text is a link: its tooltip gives when the row was last seen down, and a click opens History › Events on that row only, over the period that holds the outage (a « Only: … ✕ » chip removes the filter). When no event was recorded (an outage too short to be confirmed as one, only seen by the availability readings), the page says so. Uptime Kuma probes have no events, so no link. A reading down is a quarter of an hour in which the row did not answer, even for a minute.
+- **History › Events: each event opens its page.** A machine's events open its page on the tab that explains them (Access for SSH, System for updates, the agent's frame for a silent agent), a service's events open its page, and connectors, VMs, threats and jails open their pages. A service that is gone has no link.
+
+### Fixed
+- **Home, « To deal with now »: a restart request opens the machine.** With several machines asking for a restart, the single line had no machine to open and its button led to the machine list. Each machine now has its own line, and « See the machine » opens its page on the restart frame.
+
 ## v0.52.1 (2026-12-08)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

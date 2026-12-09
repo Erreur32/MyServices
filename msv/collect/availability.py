@@ -153,9 +153,10 @@ def _run_cells(runs: list[tuple[int, int, int]], slots: list[int], width: int) -
 
 
 def report(db_path: str | Path, days: int = 30, now: float | None = None) -> dict:
-    """Per thing: uptime % and mean response time over `days`, one cell per quarter of an hour (over 1 day) or per day, last state.
-    Worst uptime first. Cells: {"t": start (s), "pct": 0..100 or None when nothing was sampled}. A cell the pulses' runs cover comes from
-    them (to the minute), else from the collections; `samples` and `down` count readings of QUARTER s either way."""
+    """Per thing: uptime % and mean response time over `days`, one cell per quarter of an hour (over 1 day) or per day, last state, and
+    when it was last seen down in the period (`last_down`, s; None without outage). Worst uptime first. Cells: {"t": start (s), "pct":
+    0..100 or None when nothing was sampled}. A cell the pulses' runs cover comes from them (to the minute), else from the collections;
+    `samples` and `down` count readings of QUARTER s either way."""
     now = now or time.time()
     days = min(max(int(days), 1), DAY_DAYS)
     with _db(db_path) as db:
@@ -181,6 +182,11 @@ def report(db_path: str | Path, days: int = 30, now: float | None = None) -> dic
         runs: dict[str, list[tuple[int, int, int]]] = {}
         for r in db.execute("SELECT key, t0, t1, up FROM avail_runs WHERE t1 >= ? ORDER BY key, t0", (slots[0],)):
             runs.setdefault(r["key"], []).append((r["t0"], r["t1"], r["up"]))
+        last_down = {r["key"]: r["ts"] for r in db.execute("SELECT key, MAX(ts) AS ts FROM avail_samples WHERE up = 0 AND ts >= ? GROUP BY key", (slots[0],))}
+    for key, rs in runs.items():   # the latest outage the pulses saw, when fresher than the collections' one
+        t = max((max(t0, slots[0]) for t0, _, up in rs if not up), default=0)
+        if t > last_down.get(key, 0):
+            last_down[key] = t
     out = []
     for key, it in items.items():
         by_run = _run_cells(runs.get(key, []), slots, width)
@@ -206,7 +212,8 @@ def report(db_path: str | Path, days: int = 30, now: float | None = None) -> dic
             samples, down, uptime = n, n - up, 100 * up / n
         lt = last.get(key)
         out.append({**it, "uptime": round(uptime, 2), "samples": samples, "down": down, "ms": round(ms_sum / ms_n) if ms_n else None,
-                    "last": {"ts": lt[0], "up": lt[1]} if lt else None, "cells": cells})
+                    "last": {"ts": lt[0], "up": lt[1]} if lt else None,
+                    "last_down": last_down.get(key) if down else None, "cells": cells})
     out.sort(key=lambda x: (x["uptime"], x["kind"], (x["label"] or "").lower()))
     return {"days": days, "step": "hour" if days == 1 else "day", "items": out}
 
