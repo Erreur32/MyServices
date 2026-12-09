@@ -4,7 +4,7 @@ import { StatTile } from "../components/StatTile";
 import { Activity, Boxes, Globe, Monitor } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { read, type Snapshot } from "../api";
-import { rootDomain, rowKind, type RowKind } from "../lib/availability";
+import { outagesHref, rootDomain, rowKind, type RowKind } from "../lib/availability";
 import { useFilter, type Chip, type Facet, type Selected } from "../lib/filter";
 import { input } from "../lib/forms";
 import { dateTime, hm, longDay } from "../lib/format";
@@ -17,7 +17,7 @@ import type { ReactNode } from "react";
 
 export interface Cell { t: number; pct: number | null }
 export interface Item { key: string; kind: "service" | "machine" | "kuma"; label: string | null; machine: string | null; target: string | null;
-  uptime: number; samples: number; down: number; ms: number | null; last: { ts: number; up: boolean } | null; cells: Cell[] }
+  uptime: number; samples: number; down: number; ms: number | null; last: { ts: number; up: boolean } | null; last_down?: number | null; cells: Cell[] }
 export interface Report { days: number; step: "hour" | "day"; items: Item[] }
 
 const PERIODS: [number, string][] = [[1, tx("24 h")], [7, tx("7 jours")], [30, tx("30 jours")], [90, tx("90 jours")]];
@@ -129,6 +129,16 @@ export function Availability({ snap }: Readonly<{ snap: Snapshot }>) {
   );
 }
 
+/** « N readings down »: a quarter of an hour with an outage, even of a minute; a link to its events when it has some */
+function Outages({ x }: Readonly<{ x: Item }>) {
+  const label = plural(x.down, "relevé en panne", "relevés en panne"), href = outagesHref(x);
+  const when = x.last_down ? tx("Dernière coupure le {0}", dateTime(x.last_down * 1000)) : "";
+  const title = [tx("Un quart d'heure où il n'a pas répondu, même une minute"), when, href ? tx("Voir les événements de cette coupure") : ""].filter(Boolean).join(". ");
+  return href
+    ? <a href={href} title={title} className="block whitespace-nowrap text-bad hover:underline">{label}</a>
+    : <span title={title} className="block whitespace-nowrap text-bad">{label}</span>;
+}
+
 /** One line: who, its availability, how it answers, a cell per hour or day that lines up from row to row */
 function Row({ x, step }: Readonly<{ x: Item; step: Report["step"] }>) {
   const [kind, Icon] = KIND[rowKind(x)];
@@ -140,7 +150,7 @@ function Row({ x, step }: Readonly<{ x: Item; step: Report["step"] }>) {
         <span title={kind} className="shrink-0 text-dim"><Icon size={14} aria-label={kind} /></span>
       </span>
       <span className={`text-right font-mono text-sm font-bold tabular-nums ${pctTone(x.uptime)}`}>{pct(x.uptime)}</span>
-      <span className="text-xs text-dim tabular-nums">{x.ms != null && `${x.ms} ms`}{x.down > 0 && <span className="block text-bad">{plural(x.down, "relevé en panne", "relevés en panne")}</span>}</span>
+      <span className="text-xs text-dim tabular-nums">{x.ms != null && `${x.ms} ms`}{x.down > 0 && <Outages x={x} />}</span>
       <Strip cells={x.cells} step={step} />
     </li>
   );

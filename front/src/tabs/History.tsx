@@ -3,6 +3,7 @@
 import { usePageView, useRoute } from "../lib/route";
 import { BarChart3, Flame, LineChart, ScatterChart } from "lucide-react";
 import { Availability } from "./Availability";
+import { eventsPin, periodHolding } from "../lib/availability";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { loadHistory, type Snapshot } from "../api";
 import { useFilter, type Facet } from "../lib/filter";
@@ -48,8 +49,8 @@ const VIEWS = ["events", "availability"] as const;
 
 /** Historique : les événements, ou la disponibilité dans le temps ; deux sous-pages du menu (#history/events, #history/availability) */
 export function History({ snap }: Readonly<{ snap: Snapshot }>) {
-  const view = usePageView(useRoute(), "history", VIEWS, "events");
-  return view === "events" ? <Events snap={snap} middle={null} /> : <Availability snap={snap} />;
+  const route = useRoute(), view = usePageView(route, "history", VIEWS, "events");
+  return view === "events" ? <Events snap={snap} middle={null} route={route} /> : <Availability snap={snap} />;
 }
 
 /** Period chips, the view switch in the middle, the chart style on the right */
@@ -95,8 +96,17 @@ function groupByDay(listed: StoredEvent[]): [string, StoredEvent[]][] {
   return byDay;
 }
 
-function Events({ snap, middle }: Readonly<{ snap: Snapshot; middle: ReactNode }>) {
-  const [days, setDays] = useState(savedDays);
+/** Why the list is empty: one thing with no event (its outage too short to be confirmed), a filter, or a quiet period */
+function emptyText(pinnedNone: boolean, total: number): string {
+  if (pinnedNone) return tx("Aucun événement enregistré pour lui sur cette période : la coupure n'a été vue que par les relevés de disponibilité, trop courte pour être confirmée comme panne.");
+  return total ? tx("Aucun événement pour ce filtre.") : tx("Aucun événement sur cette période : rien n'est tombé, rien n'a changé.");
+}
+
+function Events({ snap, middle, route }: Readonly<{ snap: Snapshot; middle: ReactNode; route: string }>) {
+  // Opened on one thing (#history/events/<key>[/<ts>], from Availability): only its events, over a period that holds the moment named
+  const pinKey = eventsPin(route)?.key ?? null, pinAt = eventsPin(route)?.at ?? null;
+  const [days, setDays] = useState(() => (pinAt ? periodHolding(pinAt, Date.now() / 1000, PERIODS.map(([d]) => d)) : savedDays()));
+  useEffect(() => { if (pinAt) setDays(periodHolding(pinAt, Date.now() / 1000, PERIODS.map(([d]) => d))); }, [pinAt]);
   const [style, setStyle] = useState<ChartStyle>(savedStyle);
   const [range, setRange] = useState<Range | null>(null);
   const [cell, setCell] = useState<HeatCell | null>(null);   // heat map: one weekday and hour
@@ -116,7 +126,8 @@ function Events({ snap, middle }: Readonly<{ snap: Snapshot; middle: ReactNode }
   const [hidden, setHidden] = useState<NoiseId[]>(savedHidden);
   const setHide = (v: NoiseId[]) => { setHidden(v); saveHidden(v); };
   const masked = useMemo(() => unmasked(ready?.events ?? [], hidden), [ready, hidden]);
-  const all = masked.shown;
+  const pinned = useMemo(() => (pinKey ? (ready?.events ?? []).filter((e) => e.key === pinKey) : null), [ready, pinKey]);   // the noise filters do not hide them
+  const all = pinned ?? masked.shown;
   const nHidden = hidden.reduce((n, k) => n + masked.counts[k], 0);
   const facets = useMemo((): Facet<StoredEvent>[] => [
     { key: "group", label: tx("Type"), get: (e) => groupOf(e.kind), name: (v) => GROUP_NAME[v] || v, order: GROUPS.map(([k]) => k), mark: (v) => <Square cls={GROUP_COLOR[v] ?? "bg-dim"} /> },
@@ -193,13 +204,15 @@ function Events({ snap, middle }: Readonly<{ snap: Snapshot; middle: ReactNode }
         options={NOISE.filter(([k]) => k !== "appareil").map(([k, l]) => ({ id: k, label: l, on: !hidden.includes(k), count: masked.counts[k], tucked: k === "flap",
           toggle: () => setHide(hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k]) }))}
         extra={<>
+          {pinKey && <button type="button" onClick={() => { location.hash = "#history/events"; }} className="rounded-lg border border-link px-2.5 py-1.5 text-sm text-txt">
+            {tx("Seulement : {0}", pinned?.[0]?.label || pinKey)} ✕</button>}
           {range && <button type="button" onClick={() => setRange(null)} className="rounded-lg border border-link px-2.5 py-1.5 text-sm text-txt">{range.label} ✕</button>}
           {cell && <button type="button" onClick={() => setCell(null)} className="rounded-lg border border-link px-2.5 py-1.5 text-sm capitalize text-txt">{heatDays()[cell.d]} {cell.h} h ✕</button>}
           {nHidden > 0 && <button type="button" onClick={() => setHide([])} className="text-sm text-link hover:underline" title={tx("Les menaces fail2ban, les connecteurs revenus vite et les appareils de la recherche réseau sont masqués")}>
             {tx("{0} : tout afficher", plural(nHidden, "masqué"))}</button>}
         </>} />
       {listed.length === 0 ? (
-        <Empty>{ready.events.length ? tx("Aucun événement pour ce filtre.") : tx("Aucun événement sur cette période : rien n'est tombé, rien n'a changé.")}</Empty>
+        <Empty>{emptyText(!!pinKey && !pinned?.length, ready.events.length)}</Empty>
       ) : (
         <div className="flex flex-col gap-4">
           {byDay.map(([k, evs]) => (

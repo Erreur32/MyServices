@@ -56,6 +56,7 @@ class Availability(unittest.TestCase):
         web = by["svc:proxy:1"]
         self.assertEqual((web["samples"], web["down"], web["uptime"], web["ms"], web["last"]["up"]), (3, 1, 66.67, 20, True))
         self.assertEqual(len(web["cells"]), 96)   # a cell per quarter of an hour
+        self.assertEqual((web["last_down"], by["svc:proxy:3"]["last_down"]), (NOW - 1800, None))   # when it was last seen down; never down: none
         self.assertEqual(r["items"][0]["uptime"], 0.0)   # worst first: the local service always down
         week = av.report(self.db, 7, now=NOW)
         self.assertEqual(len(week["items"][0]["cells"]), 7)
@@ -158,6 +159,7 @@ class PulseRuns(unittest.TestCase):
         day = av.report(self.db, 1, now=NOW)["items"][0]
         self.assertEqual((day["uptime"], day["down"], len(day["cells"])), (91.11, 1, 96))   # a minute-long outage still counts as one reading down
         self.assertEqual(min(c["pct"] for c in day["cells"] if c["pct"] is not None), 20.0)
+        self.assertEqual(day["last_down"], t + 300)   # the outage the pulses saw, from its start
         week = av.report(self.db, 7, now=NOW)["items"][0]
         self.assertEqual((len(week["cells"]), week["cells"][-1]["pct"]), (7, 73.3))
         self.assertTrue(day["last"]["up"])
