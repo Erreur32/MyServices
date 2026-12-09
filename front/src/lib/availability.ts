@@ -21,7 +21,9 @@ export function eventKeyOf(key: string): string | null {
 /** The address of a row's outages in History › Events: its events, over a period that holds its last outage; null when it has none */
 export function outagesHref(x: { key: string; down: number; last_down?: number | null }): string | null {
   const k = x.down > 0 ? eventKeyOf(x.key) : null;
-  return k ? `#history/events/${encodeURIComponent(k)}${x.last_down ? `/${Math.floor(x.last_down)}` : ""}` : null;
+  if (!k) return null;
+  const at = x.last_down ? "/" + String(Math.floor(x.last_down)) : "";
+  return `#history/events/${encodeURIComponent(k)}${at}`;
 }
 
 /** The events page pinned on one thing (#history/events/<key>[/<ts>]): its event key and the moment to show; null otherwise */
