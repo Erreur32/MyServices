@@ -1,26 +1,28 @@
-# Release notes: MyServices 0.52.1
+# Release notes: MyServices 0.53.0
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.52.1** (8 December 2026) makes the Fail2ban tabs of 0.52.0 easier to read.
+**0.53.0** (9 December 2026) makes the history lead to the trouble: an outage in Availability opens its events, and every event opens the page it talks about.
 
 ## For everyone
 
-**Frames open by default**
-- Every frame of Security › Fail2ban opens unfolded, including the 30 days of BanviewR and the ipset and nft sets, which used to start folded.
-- A frame folded on the old one-page layout opens again once; fold it again and it stays folded.
+**Availability: what « 1 reading down » means, and where it leads**
+- A reading down is a quarter of an hour in which the service or machine did not answer, even for a minute: often a short restart.
+- The text is now a link. Its tooltip gives when it was last seen down; a click opens History › Events on that service or machine only, over the period that holds the outage. The « Only: … ✕ » chip removes the filter.
+- When the outage was too short to be confirmed, no event exists for it: the page says so instead of an empty list. Uptime Kuma probes have no events, so their text stays plain.
 
-**Clearer tables**
-- A blue frame and count on the information tables, and the column labels on a dark band (the latest bans too).
-- Numbers in the colour of what they mean: bans in yellow, failures in red, zero dimmed. On the Machines tab, the number banned turns yellow when a machine's Fail2ban goes up.
+**Events: each one opens its page**
+- A machine's events open its page on the right tab: Access for SSH, System for updates, the agent's frame for a silent agent.
+- A service's events (outage, back up, DNS) open the service page; connectors, VMs, threats and jails open their pages.
+- A service that is gone has no link.
 
 **Fixed**
-- Firewall tab: the ipset and nft sets table no longer scrolls sideways. Long set names wrap, a long machine name is cut with its full name on hover, and the « Filled by » detail goes under its owner.
+- Home, « To deal with now »: with several machines asking for a restart, the button led to the machine list. Each machine now has its own line, and « See the machine » opens its page on the restart frame.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.52.1` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Image**: `ghcr.io/erreur32/myservices:0.53.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
 - **Agents**: Linux v16 and Windows v11, unchanged.
-- **API**: unchanged.
+- **API**: the availability report (`/api/v1/availability`) gains `last_down` on each row; nothing else changes.
 - **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing to do, see [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).
