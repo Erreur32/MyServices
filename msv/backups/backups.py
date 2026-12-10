@@ -487,6 +487,22 @@ def machine_aliases() -> dict[str, str]:
     return {ip: m["ssh"] for ip, m in machines.items() if m.get("ssh") and not m.get("disabled")}
 
 
+def moved_aliases(declared: list[dict], resolved: dict) -> dict[str, str]:
+    """{declared alias: the access resolve_ssh found for it}, for the aliases this installation does not define"""
+    out = {}
+    for h in declared:
+        new = (resolved.get(h["id"]) or {}).get("ssh")
+        if h.get("ssh") and new and new != h["ssh"]:
+            out[h["ssh"]] = new
+    return out
+
+
+def cron_via(value: str, moved: dict[str, str]) -> str:
+    """« alias:vmid » of the Proxmox a VM's crontab is read through, its alias found again like the machine's own (resolve_ssh)"""
+    alias, sep, vmid = value.partition(":")
+    return moved.get(alias, alias) + sep + vmid
+
+
 def not_followed() -> set[str]:
     """IP of the machines not followed any more (services-meta « disabled »): nothing is read on them"""
     try:
@@ -654,9 +670,10 @@ def collect(meta: dict) -> tuple[dict, dict]:
         res = dict(ex.map(one, reqs))
         sres = dict(ex.map(st, meta.get("syncthing", [])))
     res.update(_api_results(meta, hosts, skip))
+    moved = moved_aliases(meta["hosts"], hosts)
     for hid, h in hosts.items():
         if h.get("cron_via") and res.get(hid, (None,))[0]:
-            res[hid][0]["crons"] += qm_crontab(h["cron_via"])
+            res[hid][0]["crons"] += qm_crontab(cron_via(h["cron_via"], moved))
             res[hid][0]["cron_root"] = None
     return res, sres
 
