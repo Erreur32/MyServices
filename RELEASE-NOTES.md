@@ -11,6 +11,7 @@
 
 **A machine not followed: its backups too**
 - When « Machine followed » is off, its backup sets, Syncthing and API sources (Synology, Veeam, Proxmox Backup, Home Assistant) are no longer read: no SSH or API call, no alert, « switched off » until you follow it again. Before, an SSH attempt was made at every pass.
+- The crontab of a VM read through Proxmox (« cron_via ») works again with a backup declaration brought from another install: its Proxmox alias is found from the machine's address, like the machine's own access.
 
 **Fewer calls**
 - Glances: the API that answered (Glances 4 or 5) is asked first, so a Glances 5 is no longer asked a route it does not have at every pass.
