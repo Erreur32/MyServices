@@ -44,7 +44,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import connectors
-from msv.collect import dns_zones, readers
+from msv.collect import connector_hosts, dns_zones, readers
 from msv.core import docker_state, exposure, fail2ban
 from msv.core.docker_state import allowed_names, intended_stop
 import connectors.base as cbase
@@ -1622,6 +1622,9 @@ def main():
             p.update(linked=True, via="ssh")
         elif (p["connector"], p["ip"]) in by_name or p["connector"] in one:
             p["linked"] = True
+    conn_out = [{**{k: v for k, v in vars(st).items() if k != "extra"}, **{k: st.extra[k] for k in ("ip", "host") if st.extra.get(k)}}
+                for st in CONNECTOR_STATUS]
+    connector_hosts.add_host_ips(conn_out, {d.lower() for r in rows if r.get("ip") for d in r.get("domains") or []}, set(MACHINES))   # a name NPM does not carry: its DNS answer, if it is a known machine
     out = {
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "next_run": next_timer_run("myservices.timer"),
@@ -1632,8 +1635,7 @@ def main():
         "docker_unreachable": [MACHINES[ip][0] for ip, c in dock.items() if c is None],
         "machines": {ip: {"name": m[0], "role": m[1], **MACHINE_FLAGS[ip]} for ip, m in MACHINES.items()},
         "npm_instances": NPM_IPS,
-        "connectors": [{**{k: v for k, v in vars(st).items() if k != "extra"}, **{k: st.extra[k] for k in ("ip", "host") if st.extra.get(k)}}
-                       for st in CONNECTOR_STATUS],  # ip : la machine visée (deux machines peuvent porter le même nom) ; host : celui de son URL
+        "connectors": conn_out,  # ip : la machine visée (deux machines peuvent porter le même nom) ; host : celui de son URL ; host_ip : ce nom résolu
         "categories": [n for n, _ in CATEGORIES] + ["Autre"],
         "hosts": rows,
         "proposals": [p for p in detected_apps if not p["linked"]],
