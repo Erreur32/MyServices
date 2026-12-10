@@ -11,6 +11,13 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.53.2 (2026-12-10)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Fixed
+- **A connector of a machine no longer followed goes quiet too.** A connector reading a machine you stopped following (or switched off on purpose), such as GpuViewR on that machine, kept its line in Home › « À traiter maintenant » and could still send « connector » alerts. It now has no line and keeps its last known state in the watcher. The machine is found by the connector's own address, else by the NPM host its URL name leads to, else by the DNS answer for that name (`host_ip` in data.json « connectors », resolved once per collection within 2 s, kept only when it is a known machine).
+
 ## v0.53.1 (2026-12-10)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

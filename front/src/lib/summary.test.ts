@@ -142,6 +142,15 @@ describe("services tombés : une ligne par service, pas par domaine", () => {
       "**Home Assistant** ne répond plus, sur [[m:homeassistant]] : 10.0.0.20:8123, connexion refusée (rien n'écoute sur ce port) (2 domaines) ; le connecteur **home-assistant** ne le lit plus non plus"]);
   });
 
+  it("machine non suivie ou éteinte voulue : ses connecteurs en panne n'ont plus de ligne", () => {
+    for (const quiet of [{ disabled: true, ping: false }, { off: true, ping: false }]) {
+      const d = data([]);
+      d.machine_list = [...d.machine_list, { ...haMachine, ...quiet } as unknown as Data["machine_list"][number]];
+      d.connectors = [haConn({ type: "gpuviewr", name: "GpuViewR" }), haConn({ name: "par-dns", host: "dns-only.lan", host_ip: "10.0.0.20" }), { type: "npm", name: "NPM", ok: false, message: "401" }];
+      expect(attention({ data: d, now: NOW }).map((i) => i.text)).toEqual(["Connecteur **NPM** (npm) : 401"]);   // a connector reading elsewhere keeps its line
+    }
+  });
+
   it("connecteur seul en panne (service en ligne) : sa ligne reste", () => {
     const d = data([]);
     d.connectors = [haConn({ message: "jeton refusé" })];

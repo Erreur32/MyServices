@@ -197,6 +197,7 @@ export interface Connector {
   warning?: string;   // read fine but incomplete
   ip?: string;  // machine visée (connecteurs SSH : Docker, process, AdGuard)
   host?: string;   // the host of its URL (an address or a name): which machine or service it reads
+  host_ip?: string;   // that name resolved by the DNS of the collector, only when it is a known machine and NPM does not carry the name
   found?: { name: string; count: number }[];
 }
 

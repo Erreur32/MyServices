@@ -124,6 +124,7 @@ type Fallout = { services: string[]; connectors: string[]; backups: string[] };
  *  carries the connector that reads it. What is left has its own line. Every domain and connector keeps its event in Events. */
 interface Causes {
   downIps: Set<string>;
+  quietIps: Set<string>;                 // machines nobody expects an answer from: not followed, or off on purpose and silent
   services: Host[][];                    // services down whose machine answers: a line each
   byMachine: Map<string, Fallout>;       // machine ip -> what went down with it
   byService: Map<string, string[]>;      // service target -> the connectors that no longer read it
@@ -139,7 +140,8 @@ function connectorTarget(c: Connector, hosts: Host[]): { ip?: string; key?: stri
   if (!c.host) return {};
   if (IPV4.test(c.host)) return { ip: c.host };
   const row = hosts.find((r) => r.domains.includes(c.host!));
-  return row?.ip ? { ip: row.ip, key: targetOf(row) } : {};
+  if (row?.ip) return { ip: row.ip, key: targetOf(row) };
+  return c.host_ip ? { ip: c.host_ip } : {};   // a name NPM does not carry: what the DNS answers, when it is a known machine
 }
 
 function fallout(map: Map<string, Fallout>, ip: string): Fallout {
@@ -166,6 +168,7 @@ function downGroups(hosts: Host[]): Host[][] {
 function placeConnector(c: Connector, data: Data, k: Causes): boolean {
   const t = connectorTarget(c, data.hosts);
   if (!t.ip) return false;
+  if (k.quietIps.has(t.ip)) return true;   // its machine is not followed (or off on purpose): nothing to deal with, no line
   if (k.downIps.has(t.ip)) {
     fallout(k.byMachine, t.ip).connectors.push(connectorLabel(c));
     return true;
@@ -177,7 +180,8 @@ function placeConnector(c: Connector, data: Data, k: Causes): boolean {
 
 function causes(data: Data): Causes {
   const downIps = new Set(data.machine_list.filter((m) => !m.ping && !m.off && !m.disabled).map((m) => m.ip));
-  const k: Causes = { downIps, services: [], byMachine: new Map(), byService: new Map(), absorbed: new Set() };
+  const quietIps = new Set(data.machine_list.filter((m) => m.disabled || (m.off && !m.ping)).map((m) => m.ip));
+  const k: Causes = { downIps, quietIps, services: [], byMachine: new Map(), byService: new Map(), absorbed: new Set() };
   for (const rows of downGroups(data.hosts)) {
     const ip = rows[0].ip;
     if (ip && downIps.has(ip)) fallout(k.byMachine, ip).services.push(serviceName(rows));
