@@ -11,6 +11,12 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Security
+- **Changing your e-mail address asks for your password.** The address that receives the « Forgot your password? » link could be changed from a session left open, with no password: someone using that session could then send the link to their own mailbox and keep the account. The current password is now asked (with the same lock-out as a sign-in), and the previous address is told of the change.
+
+### Fixed
+- **E-mail change with accounts switched off:** a clear refusal instead of a server error (500).
+
 ## v0.54.1 (2026-12-10)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
