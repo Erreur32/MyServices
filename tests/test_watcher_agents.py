@@ -61,5 +61,36 @@ class SilentAgent(unittest.TestCase):
         self.assertEqual(alerts.RESOLVES["agent_revenu"], "agent_silencieux")
 
 
+def _snap(kind, target, status="ok"):
+    return {"label": target, "type": kind, "machine": "m", "target": target, "status": status, "pulse": False, "enabled": True, "no_acl": False,
+            "ssl_weak": False, "ui_hors": False, "unhealthy": False, "dns": [], "service": None, "alerts": None}
+
+
+class QuietMachine(unittest.TestCase):
+    """A machine not followed, or off on purpose and silent: its services and its agent raise nothing until it is followed again."""
+
+    def test_machines_muettes(self):
+        data = {"machine_list": [{"ip": "10.0.0.1", "disabled": True, "ping": True}, {"ip": "10.0.0.2", "off": True, "ping": False},
+                                 {"ip": "10.0.0.3", "off": True, "ping": True}, {"ip": "10.0.0.4", "ping": False}]}
+        self.assertEqual(watcher.quiet_machines(data), {"10.0.0.1", "10.0.0.2"})   # off but answering: followed; down without « off »: a real outage
+        self.assertEqual(watcher.quiet_machines(data, {"10.0.0.2": {"ping": True}}), {"10.0.0.1"})   # the pulse is fresher than data.json
+
+    def test_services_gardes_eteints_sans_disparu_ni_nouveau(self):
+        prev = {"local:a": _snap("local", "10.0.0.1:8080", "bad"), "local:b": _snap("local", "10.0.0.9:80")}
+        cur = {}
+        watcher.keep_quiet(prev, cur, {"10.0.0.1"})
+        self.assertEqual(cur["local:a"]["status"], "off")
+        ev, _ = watcher.diff(prev, cur, {})
+        self.assertEqual([(e["kind"], e["key"]) for e in ev], [("disparu", "local:b")])   # no « retabli » nor « disparu » for the quiet one
+        back = {"local:a": _snap("local", "10.0.0.1:8080")}
+        self.assertEqual(watcher.diff(cur, back, {})[0], [])   # followed again: no « nouveau »
+
+    def test_agent_d_une_machine_muette(self):
+        self.assertEqual(watcher.agent_snaps({"10.0.0.1": "Jarvis"}, {"10.0.0.1"}), {})
+        known = watcher.agent_snaps({"10.0.0.1": "Jarvis"})
+        kept = watcher.agent_snaps({}, {"10.0.0.1"}, known)
+        self.assertEqual(watcher.diff_silent(known, kept)[0], [])   # no false « agent_revenu » while it is not followed
+
+
 if __name__ == "__main__":
     unittest.main()
