@@ -78,6 +78,17 @@ function Figures({ snap, findings, admin }: Readonly<{ snap: Snapshot; findings:
 }
 
 /** « To watch »: one row per problem, the detail unfolding in the row with the things it covers and the way to the sub-tab or the machine */
+/** The detail of an overview row: a list of sites, each with its icon, or the text as it is */
+function Detail({ text }: Readonly<{ text: string }>) {
+  const sites = text.split(", ");
+  if (!sites.every(isDomain)) return <>{text}</>;
+  return (
+    <span className="flex flex-wrap gap-x-3 gap-y-1">
+      {sites.map((d) => <span key={d} className="inline-flex items-center gap-1.5 whitespace-nowrap"><SiteFavicon name={d} />{d}</span>)}
+    </span>
+  );
+}
+
 function Watch({ rows, open, ignore }: Readonly<{ rows: WatchRow[]; open: (s: Sub) => void; ignore?: (keys: string[]) => void }>) {
   const [on, setOn] = useState<string | null>(null);
   const worst = worstTone(rows.some((r) => r.sev === "bad"), rows.length > 0);
@@ -97,7 +108,7 @@ function Watch({ rows, open, ignore }: Readonly<{ rows: WatchRow[]; open: (s: Su
                     <tr className={`border-t border-line/60 ${isOn ? "bg-bg2/40" : "even:bg-bg/50 hover:bg-bg2/40"}`}>
                       <td className="px-3 py-2"><Badge tone={bad ? "bad" : "warn"}>{AREA_LABEL[r.area]}</Badge></td>
                       <td className="px-3 py-2"><span className="flex min-w-0 items-center gap-1.5">{isDomain(r.title) && <SiteFavicon name={r.title} />}<b className="font-semibold">{r.title}</b></span>{r.sub && <span className="block truncate font-mono text-[11px] text-dim" title={r.sub}>{r.sub}</span>}</td>
-                      <td className="px-3 py-2 text-muted">{r.detail}</td>
+                      <td className="px-3 py-2 text-muted"><Detail text={r.detail} /></td>
                       <td className="px-3 py-2 text-xs text-muted"><span className="flex items-start gap-1.5"><Wrench size={12} className="mt-0.5 shrink-0" aria-hidden />{r.fix}</span></td>
                       <td className="px-3 py-2"><span className="flex items-center justify-end gap-1">
                         {ignore && <button type="button" onClick={() => ignore(r.items.map(findingKey))} className={`${quiet} py-1`} title={tx("Ne plus signaler ce point (il revient si son détail change)")} aria-label={tx("Ne plus signaler")}><EyeOff size={14} aria-hidden /></button>}
