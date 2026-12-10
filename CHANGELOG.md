@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Fixed
+- **A machine no longer followed silences its services too.** Stopping to follow a machine (or a machine switched off on purpose that does not answer) used to send one « gone » alert per service, then one « new » alert per service when it was followed again, plus « agent silent » and « VM stopped ». Its services now keep their last known state, switched off, its agent and its Proxmox VM raise nothing, and following it again brings everything back without a flood of alerts. The « Stop following » dialog says so.
+
 ## v0.53.0 (2026-12-09)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
