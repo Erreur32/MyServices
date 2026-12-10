@@ -360,9 +360,10 @@ function ServiceCard({ g, upd, agents }: Readonly<{ g: ServiceGroup; upd: Servic
   const url = lead ? openUrl(lead) : g.cards[0]?.url;
   const text = g.domains[0] ?? addressOf(g, lead);
   const favicon = g.hosts.find((r) => r.favicon)?.favicon;
+  const icon = favicon ? faviconUrl(favicon) : g.hosts.map((r) => serviceIcon(r)).find(Boolean);   // no icon read: the logo of the app recognised
   const label = (
     <>
-      {favicon ? <img src={faviconUrl(favicon)} alt="" className="h-3.5 w-3.5 shrink-0 object-contain" /> : g.domains[0] && <LetterAvatar domain={g.domains[0]} size={14} />}
+      {icon ? <img src={icon} alt="" className="h-3.5 w-3.5 shrink-0 object-contain" /> : g.domains[0] && <LetterAvatar domain={g.domains[0]} size={14} />}
       <span className="min-w-0 break-words">{text}</span>
     </>
   );
