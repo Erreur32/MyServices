@@ -140,7 +140,8 @@ function connectorTarget(c: Connector, hosts: Host[]): { ip?: string; key?: stri
   if (!c.host) return {};
   if (IPV4.test(c.host)) return { ip: c.host };
   const row = hosts.find((r) => r.domains.includes(c.host!));
-  return row?.ip ? { ip: row.ip, key: targetOf(row) } : {};
+  if (row?.ip) return { ip: row.ip, key: targetOf(row) };
+  return c.host_ip ? { ip: c.host_ip } : {};   // a name NPM does not carry: what the DNS answers, when it is a known machine
 }
 
 function fallout(map: Map<string, Fallout>, ip: string): Fallout {
