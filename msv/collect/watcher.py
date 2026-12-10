@@ -319,6 +319,16 @@ def virt_snaps(data: dict) -> dict:
     return out
 
 
+def keep_quiet_guests(data: dict, prev: dict, cur: dict, quiet: set[str]) -> None:
+    """The VM or container of a quiet machine (not followed, or off on purpose) keeps its last known state: no « vm_arret » while nobody
+    follows it. Followed again and still stopped, the change shows then. The link is the one the collection made (machine « links.guest »)."""
+    for m in data.get("machine_list") or []:
+        g = (m.get("links") or {}).get("guest") or {}
+        k = f'vm:{g.get("node")}/{g.get("vmid")}'
+        if m.get("ip") in quiet and g.get("vmid") is not None and k in prev:
+            cur[k] = prev[k]
+
+
 def diff_virt(prev: dict, cur: dict, pending: dict) -> tuple[list[dict], dict]:
     """Guest stopped / started again and storage filling past STORAGE_FULL % / freed, confirmed on CONFIRM_RUNS runs. A guest that
     appears or goes away (created, deleted, host not read) is not an event."""
@@ -400,10 +410,36 @@ def keep_silent(prev: dict, cur: dict, silent: set[str]) -> None:
             cur[k] = p
 
 
-def agent_snaps(silent: dict[str, str] | None) -> dict | None:
+def quiet_machines(data: dict, live: dict | None = None) -> set[str]:
+    """IP of the machines nobody expects an answer from: not followed any more (« Machine suivie » off), or switched off on purpose and not
+    answering the ping (the pulse first, fresher than data.json). Their services and their agent raise nothing until they are followed again."""
+    live = live or {}
+    out = set()
+    for m in data.get("machine_list") or []:
+        pl = live.get(m.get("ip"))
+        if m.get("disabled") or (m.get("off") and not (pl["ping"] if pl else m.get("ping"))):
+            out.add(m["ip"])
+    return out
+
+
+def keep_quiet(prev: dict, cur: dict, quiet: set[str]) -> None:
+    """A machine not followed (or off on purpose) is read no more: its local services leave data.json. They keep their last snapshot, switched
+    to « off », instead of one « disparu » each, then one « nouveau » each when the machine is followed again."""
+    for k, p in prev.items():
+        if k not in cur and p.get("type") == "local" and str(p.get("target") or "").rpartition(":")[0] in quiet:
+            cur[k] = {**p, "status": "off", "pulse": False}
+
+
+def agent_snaps(silent: dict[str, str] | None, quiet: set[str] | None = None, prev: dict | None = None) -> dict | None:
+    """Silent agents, by stable key. The agent of a quiet machine (not followed, or off on purpose) raises nothing: what was known of it stays
+    as it was, so neither « agent_silencieux » nor a false « agent_revenu »."""
     if silent is None:
         return None
-    return {f"agent_silencieux:{ip}": {"label": name, "machine": name, "target": ip, "text": "plus aucun relevé de son agent"} for ip, name in silent.items()}
+    quiet = quiet or set()
+    out = {f"agent_silencieux:{ip}": {"label": name, "machine": name, "target": ip, "text": "plus aucun relevé de son agent"}
+           for ip, name in silent.items() if ip not in quiet}
+    out.update({k: v for k, v in (prev or {}).items() if v.get("target") in quiet})
+    return out
 
 
 def diff_silent(prev: dict | None, cur: dict | None) -> tuple[list[dict], dict | None]:
@@ -705,10 +741,13 @@ def main() -> int:
     silent = silent_agents()
     if silent:
         keep_silent(state.get("snap") or {}, cur, set(silent))
+    live = pulse.read(PULSE_FILE)
+    quiet = quiet_machines(data, live)
+    keep_quiet(state.get("snap") or {}, cur, quiet)
     baseline = "snap" not in state
 
     events, pending = ([], {}) if baseline else diff(state["snap"], cur, state.get("pending", {}))
-    mcur = machine_snaps(data, pulse.read(PULSE_FILE))
+    mcur = machine_snaps(data, live)
     if "machines" in state:  # baseline machines à part : ajoutée après le premier déploiement
         mev, mpending = diff_machines(state["machines"], mcur, state.get("mpending", {}))
         events = sorted(mev + events, key=lambda e: -SEVERITY[e["kind"]])
@@ -726,6 +765,7 @@ def main() -> int:
                    for k, v in dcur.items() if k not in state["dns"]]
         events.sort(key=lambda e: -SEVERITY[e["kind"]])
     vcur = virt_snaps(data)
+    keep_quiet_guests(data, state.get("virt") or {}, vcur, quiet)
     if "virt" in state:   # reference on the first run, like the machines
         vev, vpending = diff_virt(state["virt"], vcur, state.get("vpending", {}))
         events = sorted(vev + events, key=lambda e: -SEVERITY[e["kind"]])
@@ -742,7 +782,7 @@ def main() -> int:
     tup, tdown = tool_snaps(hosts, installed.read_prefs(installed.prefs_file(STATE_DIR)))
     luev, lucur = diff_points("maj_logiciel", state.get("tool_updates"), tup)
     ldev, ldcur = diff_points("logiciel_arret", state.get("tools_down"), tdown)
-    agev, agcur = diff_silent(state.get("agents_silent"), agent_snaps(silent))
+    agev, agcur = diff_silent(state.get("agents_silent"), agent_snaps(silent, quiet, state.get("agents_silent")))
     peaks, scraped = web_snaps(hosts)
     wpev, wpcur = diff_points("web_pic", state.get("web_peaks"), peaks)
     asev, ascur = diff_points("aspiration", state.get("web_scraped"), scraped)

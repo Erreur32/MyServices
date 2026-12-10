@@ -1381,7 +1381,7 @@ export const EN: Record<string, string> = {
   "Logiciel": "Software",
   "Sans service": "No service",
   "Ne plus suivre": "Stop following",
-  "Ne plus suivre {0} ? Ping, SSH, santé et alertes s'arrêtent. Tu pourras reprendre le suivi.": "Stop following {0}? Ping, SSH, health and alerts stop. You can follow it again later.",
+  "Ne plus suivre {0} ? Ping, SSH, santé, ses services et toutes leurs alertes s'arrêtent. Tu pourras reprendre le suivi.": "Stop following {0}? Ping, SSH, health, its services and all their alerts stop. You can follow it again later.",
   "Reprendre le suivi de {0} ? Ping, SSH, santé et alertes repartent.": "Follow {0} again? Ping, SSH, health and alerts start again.",
   "Cette machine n'est plus suivie : ni ping, ni SSH, ni santé, aucune alerte. Un agent installé dessus continue d'envoyer ses relevés tant qu'il n'est pas désinstallé.": "This machine is no longer followed: no ping, no SSH, no health, no alert. An agent installed on it keeps sending its reports until it is uninstalled.",
   "coupée : ni ping, ni SSH, ni santé, aucune alerte ; elle reste ici pour être réactivée": "off: no ping, no SSH, no health, no alert; it stays here so it can be turned back on",

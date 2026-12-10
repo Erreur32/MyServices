@@ -35,7 +35,7 @@ export function FollowAsk({ m, onClose }: Readonly<{ m: Machine; onClose: () => 
     <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-sm">
       <span className="min-w-0 flex-1">{m.disabled
         ? tx("Reprendre le suivi de {0} ? Ping, SSH, santé et alertes repartent.", m.name)
-        : tx("Ne plus suivre {0} ? Ping, SSH, santé et alertes s'arrêtent. Tu pourras reprendre le suivi.", m.name)}</span>
+        : tx("Ne plus suivre {0} ? Ping, SSH, santé, ses services et toutes leurs alertes s'arrêtent. Tu pourras reprendre le suivi.", m.name)}</span>
       <button type="button" disabled={busy} className={m.disabled ? quiet : danger} onClick={() => void confirm()}>{followLabel(m)}</button>
       <button type="button" className={quiet} onClick={onClose}>{tx("Annuler")}</button>
       <NoteLine note={note} />
