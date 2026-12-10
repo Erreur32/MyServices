@@ -72,6 +72,13 @@ def send(cfg: dict, to: str, subject: str, text: str) -> None:
     LAST.update(ok=True, error="", at=time.time())
 
 
+def email_changed_text(username: str) -> tuple[str, str]:
+    return ("MyServices : adresse e-mail du compte changée",
+            f"Bonjour,\n\nL'adresse e-mail du compte « {username} » vient d'être remplacée : celle-ci ne recevra plus les liens "
+            "« Mot de passe oublié ? ».\n\nCe n'est pas vous ? Changez votre mot de passe tout de suite (il ferme toutes les sessions), "
+            "ou prévenez un administrateur.\n\n-- MyServices\n")
+
+
 def reset_text(page_url: str, token: str, username: str, minutes: int) -> tuple[str, str]:
     link = f"{page_url.rstrip('/')}/login.html?reset={token}"
     return ("MyServices : réinitialiser votre mot de passe",

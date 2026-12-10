@@ -143,19 +143,45 @@ TOO_MANY_FAILURES = "trop d'échecs : réessayer dans 15 minutes"   # sign-in an
 
 class EmailBody(BaseModel):
     email: str = Field(max_length=254)
+    current: str = Field(default="", max_length=256)   # the account's password: a session left open is not enough to move the reset link elsewhere
 
 
 @router.put(API + "/me/email", tags=["comptes"], summary="Mon adresse e-mail (lien de mot de passe oublié)")
 def set_my_email(body: EmailBody, request: Request):
-    u = request.state.user or {}
+    u, ip = request.state.user or {}, ip_of(request)
     if not common.AUTH or not u or u.get("token"):
-        return deny(400, ACCOUNTS_OFF if not AUcommon.TH else SESSION_NEEDED)
+        return deny(400, ACCOUNTS_OFF if not common.AUTH else SESSION_NEEDED)
+    if store().too_many_failures(ip):  # same limit as the sign-in
+        return deny(429, TOO_MANY_FAILURES)
+    if store().verify(u["username"], body.current, ip) is None:  # a failure counted like a missed sign-in
+        return deny(401, "mot de passe actuel incorrect")
+    old = store().email_of(u["username"])
     try:
         email = store().set_email(u["username"], body.email)
     except AuthError as e:
         return deny(400, str(e))
-    store().audit("adresse e-mail changée", u["username"], ip_of(request))
+    store().audit("adresse e-mail changée", u["username"], ip)
+    if old and old != email and mailer_ready():
+        notify_old_address(old, u["username"], ip)
     return {"ok": True, "email": email}
+
+
+def mailer_ready() -> bool:
+    from msv.alerts import mailer
+    return mailer.ready(core.CFG)
+
+
+def notify_old_address(old: str, username: str, ip: str) -> None:
+    """The previous address is told its account changed its e-mail: a change nobody asked for is seen. Sent aside, like the reset link."""
+    from msv.alerts import mailer
+    subject, text = mailer.email_changed_text(username)
+
+    def go():
+        try:
+            mailer.send(core.CFG, old, subject, text)
+        except mailer.MailError as e:
+            store().audit("ancienne adresse non prévenue", username, ip, str(e))
+    threading.Thread(target=go, daemon=True).start()
 
 
 class AvatarBody(BaseModel):

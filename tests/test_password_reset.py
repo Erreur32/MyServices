@@ -136,9 +136,28 @@ class Reset(unittest.TestCase):
 
     def test_my_email_route(self):
         h = self.admin()
-        self.assertEqual(self.c.put(BASE + "/me/email", json={"email": "pas-une-adresse"}, headers=h).status_code, 400)
-        self.assertEqual(self.c.put(BASE + "/me/email", json={"email": "new@example.test"}, headers=h).json()["email"], "new@example.test")
+        self.assertEqual(self.c.put(BASE + "/me/email", json={"email": "pas-une-adresse", "current": self.pw}, headers=h).status_code, 400)
+        self.assertEqual(self.c.put(BASE + "/me/email", json={"email": "new@example.test", "current": self.pw}, headers=h).json()["email"], "new@example.test")
         self.assertEqual(self.c.get(BASE + "/me").json()["email"], "new@example.test")
+
+    def test_my_email_needs_the_password_and_warns_the_old_address(self):
+        """A session left open is not enough to move the reset link to another mailbox; the previous address is told"""
+        h = self.admin()
+        for body in ({"email": "evil@example.test"}, {"email": "evil@example.test", "current": "pas le bon mot de passe"}):
+            self.assertEqual(self.c.put(BASE + "/me/email", json=body, headers=h).status_code, 401)
+        self.assertEqual(self.c.get(BASE + "/me").json()["email"], "admin@example.test")
+        self.assertEqual(self.c.put(BASE + "/me/email", json={"email": "new@example.test", "current": self.pw}, headers=h).status_code, 200)
+        for _ in range(50):   # sent aside, in a thread
+            if self.sent:
+                break
+            time.sleep(0.05)
+        self.assertEqual(self.sent[-1][0], "admin@example.test")
+        self.assertIn("vient d'être remplacée", self.sent[-1][1])
+
+    def test_my_email_accounts_off_is_a_clear_refusal(self):
+        h = self.admin()
+        with mock.patch.object(common, "AUTH", False):
+            self.assertEqual(self.c.put(BASE + "/me/email", json={"email": "x@example.test"}, headers=h).status_code, 400)
 
     def test_mail_routes(self):
         h = self.admin()
