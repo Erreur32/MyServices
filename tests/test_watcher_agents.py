@@ -107,7 +107,7 @@ class QuietMachine(unittest.TestCase):
     def test_connecteur_d_une_machine_muette(self):
         data = {"machine_list": [{"ip": "10.0.0.1", "disabled": True}], "hosts": [{"domains": ["gpu.lan"], "ip": "10.0.0.1"}],
                 "connectors": [{"type": "gpuviewr", "name": "a", "host": "10.0.0.1", "ok": False}, {"type": "gpuviewr", "name": "b", "host": "gpu.lan", "ok": False},
-                               {"type": "npm", "name": "c", "host": "10.0.0.9", "ok": False}]}
+                               {"type": "npm", "name": "c", "host": "10.0.0.9", "ok": False}, {"type": "gpuviewr", "name": "d", "host": "dns-only.lan", "host_ip": "10.0.0.1", "ok": False}]}
         prev = {k: {**v, "ok": True} for k, v in watcher.connector_snaps(data).items()}
         cur = watcher.connector_snaps(data)
         watcher.keep_quiet_connectors(data, prev, cur, watcher.quiet_machines(data))
