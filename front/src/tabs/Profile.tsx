@@ -153,14 +153,17 @@ function MailWarning({ email, admin, ready, error }: Readonly<{ email: string; a
 
 /** Address that receives the link of « Forgot your password? » on the sign-in page */
 function MyEmail({ initial, admin, mailReady, mailError }: Readonly<{ initial: string; admin: boolean; mailReady: boolean; mailError: string }>) {
-  const [email, setEmail] = useState(initial), [saved, setSaved] = useState(initial);
+  const [email, setEmail] = useState(initial), [saved, setSaved] = useState(initial), [cur, setCur] = useState("");
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
   const submit = async (e: { preventDefault: () => void }) => {
     e.preventDefault();
     setBusy(true);
-    const ok = await act(() => send("PUT", "me/email", { email: email.trim() }), email.trim() ? tx("adresse enregistrée") : tx("adresse retirée"), setNote);
+    const ok = await act(() => send("PUT", "me/email", { email: email.trim(), current: cur }), email.trim() ? tx("adresse enregistrée") : tx("adresse retirée"), setNote);
     setBusy(false);
-    if (ok) setSaved(email.trim());
+    if (ok) {
+      setSaved(email.trim());
+      setCur("");
+    }
   };
   const test = async () => {
     setBusy(true);
@@ -174,8 +177,13 @@ function MyEmail({ initial, admin, mailReady, mailError }: Readonly<{ initial: s
         <Field label={tx("Adresse e-mail")}>
           <input className={input} type="email" autoComplete="email" maxLength={254} value={email} placeholder="nom@exemple.fr" onChange={(e) => setEmail(e.target.value)} />
         </Field>
+        {email.trim() !== saved && (
+          <Field label={tx("Mot de passe actuel")}>
+            <input className={input} type="password" autoComplete="current-password" maxLength={256} value={cur} onChange={(e) => setCur(e.target.value)} />
+          </Field>
+        )}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className={primary} disabled={busy || email.trim() === saved}><Mail size={14} aria-hidden />{tx("Enregistrer")}</button>
+          <button type="submit" className={primary} disabled={busy || email.trim() === saved || !cur}><Mail size={14} aria-hidden />{tx("Enregistrer")}</button>
           {admin && saved !== "" && (
             <button type="button" className={quiet} disabled={busy} onClick={() => void test()} title={tx("Envoie un message à cette adresse pour vérifier que l'envoi fonctionne")}><Send size={14} aria-hidden />{tx("Envoyer un e-mail de test")}</button>
           )}
