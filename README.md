@@ -51,7 +51,7 @@
 > - **Feedback is welcome**: [questions and ideas](https://github.com/Erreur32/MyServices/discussions), bug reports and connector requests
 >   (see below). Pull requests are not handled yet.
 >
-> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.53.2`, `0.53.3`…).
+> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.54.0`, `0.54.1`…).
 > Details: [CHANGELOG.md](CHANGELOG.md) (always in English) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (in English).
 
 ## Local only, private by design
@@ -109,7 +109,7 @@ Then open **`http://<IP>:8090/`** (the app is at the root of the site; the old `
 
 > **The app listens on port `8090`.** It is a setting, not a fixed value: if 8090 is already taken on your machine, put **`MYSERVICES_PORT=8095`** (or any free port) in a `.env` file next to `docker-compose.yaml` (example: [`deploy/env.example`](deploy/env.example), downloaded by the second `curl` above), then run `docker compose up -d` and open `http://<IP>:8095/`. The container uses the host network, so editing a `ports:` mapping would do nothing.
 
-Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.53.2` pins a version, `:main` tracks the latest commit of the `main` branch.
+Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.54.0` pins a version, `:main` tracks the latest commit of the `main` branch.
 Update: `docker compose pull && docker compose up -d` (settings and data live in the `./config` and `./data` volumes).
 
 ---
@@ -344,6 +344,8 @@ Fail2ban in one call: `GET /api/v1/fail2ban` and the MCP tool `get_fail2ban` (ea
 Services and security settings for an assistant: the MCP tool `services_config` (admin, off until switched on, like the other `*_config` tools): new services to follow or ignore, a « To check » point said normal, domains never « public? », services hidden from « To watch », security points ignored, choices on programs installed by hand. An admin API token reaches the same routes.
 
 Updates of the whole network in one call: `GET /api/v1/updates` and the MCP tool `get_updates` (MyServices itself, system packages and restarts required, MyServices agents, newer container images, services read by a connector, programs installed by hand; a summary with counts first, `only=` picks sections). Programs installed by hand, machine by machine: `GET /api/v1/tools` and the MCP tool `list_installed_tools` (each agent with the server it reports to, and when each machine was read); `refresh_installed_tools` (a **runs** token) reads them again now. MyServices agents: `GET /api/v1/agents/overview` and `list_agents` (state, silent ones first, version, update stuck; nothing of their token). Docker per machine: `GET /api/v1/containers` and `list_containers` (stopped with their image, unhealthy, restarting, busiest). Uptime: `GET /api/v1/availability` and `get_availability` (worst first, `below=` and `kind=` filters, the daily cells only on request). `list_events` also filters by `machine` and `source`. `get_backups` also lists the backup folders found on the machines that no set follows yet (`local_dirs`). All of them except `refresh_installed_tools` are read only and open to a **read** token.
+
+Service icons for another tool (LogviewR, BanviewR): `GET /api/v1/favicons` gives every domain (each NPM alias, not only the first) and each `ip:port` service with its icon file and where it came from (`site`, `npm`, `manual`), with an `ETag` (send `If-None-Match` to get a `304` when nothing changed); the image itself is `GET /api/v1/favicon/<file>` (the name is the hash of its content, so it can be cached for good). Both are open to a **read** token. Icons are only read on the service itself, or through NPM with the domain, never from a third-party icon service.
 
 </details>
 

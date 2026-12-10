@@ -1,7 +1,10 @@
 // Security › Fail2ban: the statistics of the bans of the last 7 days (worked out by the connector), one piece per tab: the figures and the bans
 // per hour and per day (Overview), per jail and the domains aimed at (Statistics), the IPs banned most (Bans).
+import { CountryFlag } from "./CountryFlag";
+import { SiteFavicon } from "./SiteFavicon";
+import { countryName } from "../lib/cloudflare";
 import { CalendarDays, Clock, Globe, Radar, ShieldAlert } from "lucide-react";
-import type { Fail2banStats as Stats, SecurityConnector } from "../types";
+import type { DomainBans, Fail2banStats as Stats, SecurityConnector } from "../types";
 import { dateTime } from "../lib/format";
 import { byCount, plural, tx } from "../lib/i18n";
 import { InfoNote } from "./InfoNote";
@@ -13,12 +16,15 @@ import { StatTile } from "./StatTile";
 import { BarsTile } from "./HistoryTile";
 import { Fail2banWideStats } from "./Fail2banWide";
 
-/** The same domain seen by several sources counts once, with the numbers added */
-function mergeDomains(rows: NonNullable<Stats["by_domain"]>): NonNullable<Stats["by_domain"]> {
-  const by = new Map<string, { domain: string; hits: number; ips: number }>();
+const add = (a?: number, b?: number) => (a == null && b == null ? undefined : (a ?? 0) + (b ?? 0));
+
+/** The same domain seen by several sources counts once, with the numbers added; the details are the first source's that has them */
+function mergeDomains(rows: DomainBans[]): DomainBans[] {
+  const by = new Map<string, DomainBans>();
   for (const r of rows) {
-    const cur = by.get(r.domain) ?? { domain: r.domain, hits: 0, ips: 0 };
-    by.set(r.domain, { domain: r.domain, hits: cur.hits + r.hits, ips: cur.ips + r.ips });
+    const cur = by.get(r.domain);
+    by.set(r.domain, cur ? { ...r, ...cur, hits: cur.hits + r.hits, ips: cur.ips + r.ips, bans_1d: add(cur.bans_1d, r.bans_1d), bans_7d: add(cur.bans_7d, r.bans_7d),
+      bans_30d: add(cur.bans_30d, r.bans_30d), last: Math.max(cur.last ?? 0, r.last ?? 0) || cur.last || r.last } : r);
   }
   return [...by.values()].sort((a, b) => b.ips - a.ips || b.hits - a.hits);
 }
@@ -62,16 +68,32 @@ function JailBars({ jails }: Readonly<{ jails: Stats["by_jail"] }>) {
   );
 }
 
-/** The domains the banned addresses went after: how many addresses and how many log lines each */
-function Domains({ rows }: Readonly<{ rows: NonNullable<Stats["by_domain"]> }>) {
+/** BanviewR's details of a domain: bans over 1, 7 and 30 days, last ban, jails, the paths asked for and the most active addresses */
+function DomainDetail({ r }: Readonly<{ r: DomainBans }>) {
+  const windows = ([["24 h", r.bans_1d], [tx("7 j"), r.bans_7d], [tx("30 j"), r.bans_30d]] as const).filter(([, n]) => n != null);
+  if (!windows.length && !r.jails?.length && !r.top_ips?.length) return null;
+  return (
+    <span className="col-span-full flex flex-wrap items-center gap-1.5 text-xs text-dim">
+      {windows.map(([w, n]) => <span key={w} className="whitespace-nowrap">{w} : <b className="text-txt">{n}</b></span>)}
+      {r.last && <span className="whitespace-nowrap">· {tx("dernier {0}", dateTime(r.last * 1000))}</span>}
+      {(r.jails ?? []).map((j) => <Badge key={j} outline tone="off">{j}</Badge>)}
+      {(r.paths ?? []).map((p) => <Badge key={p.path} outline tone="off" title={plural(p.bans, "ban")}><code className="max-w-[14rem] truncate">{p.path}</code></Badge>)}
+      {(r.top_ips ?? []).map((w) => <Badge key={w.ip} outline tone="off" title={plural(w.count, "ban")}><CountryFlag code={w.country} className="h-2.5 w-[15px]" /><code>{w.ip}</code></Badge>)}
+    </span>
+  );
+}
+
+/** The domains the banned addresses went after: how many addresses and how many bans or log lines each, with BanviewR's details */
+function Domains({ rows, bans }: Readonly<{ rows: DomainBans[]; bans: boolean }>) {
   const max = Math.max(1, ...rows.map((r) => r.hits));
   return (
     <ul className="flex flex-col divide-y divide-line/50 text-sm [&>li:nth-child(even)]:bg-bg/50">
       {rows.map((r) => (
-        <li key={r.domain} className="grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)_auto] items-center gap-x-4 px-2 py-1.5 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto]">
-          <span className="truncate font-semibold">{r.domain}</span>
+        <li key={r.domain} className="grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)_auto] items-center gap-x-4 gap-y-1 px-2 py-1.5 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto]">
+          <span className="flex min-w-0 items-center gap-1.5"><SiteFavicon name={r.domain} /><span className="truncate font-semibold">{r.domain}</span></span>
           <span className="h-2 overflow-hidden rounded-full bg-line/60"><span className="block h-full rounded-full bg-bad/70" style={{ width: `${(r.hits / max) * 100}%` }} /></span>
-          <span className="whitespace-nowrap text-xs text-dim"><b className="text-txt">{r.ips}</b> {byCount(r.ips, tx("adresse"), tx("adresses"))} · {r.hits} {byCount(r.hits, tx("ligne"), tx("lignes"))}</span>
+          <span className="whitespace-nowrap text-xs text-dim"><b className="text-txt">{r.ips}</b> {byCount(r.ips, tx("adresse"), tx("adresses"))} · {r.hits} {bans ? byCount(r.hits, tx("ban"), tx("bans")) : byCount(r.hits, tx("ligne"), tx("lignes"))}</span>
+          <DomainDetail r={r} />
         </li>
       ))}
     </ul>
@@ -84,7 +106,7 @@ function TopIps({ ips }: Readonly<{ ips: Stats["top_ips"] }>) {
       {ips.map((w) => (
         <li key={w.ip} className="grid grid-cols-[minmax(0,13rem)_4rem_minmax(0,1fr)_auto] items-center gap-3 px-2 py-1.5">
           <span className="flex min-w-0 items-center gap-1.5"><code className="truncate font-mono text-xs">{w.ip}</code>
-            {w.country && <Badge outline tone="off" title={[w.country, w.asn, w.org].filter(Boolean).join(" · ")}>{w.country}</Badge>}</span>
+            {w.country && <Badge outline tone="off" title={[countryName(w.country), w.asn, w.org].filter(Boolean).join(" · ")}><CountryFlag code={w.country} className="h-2.5 w-[15px]" />{w.country}</Badge>}</span>
           <Badge tone={w.bans > 2 ? "bad" : "warn"}>{plural(w.bans, "ban")}</Badge>
           <span className="flex min-w-0 flex-wrap gap-1">
             {w.jails.map((j) => <Badge key={j} outline tone="off">{j}</Badge>)}
@@ -106,7 +128,8 @@ export function mergedStats(sources: SecurityConnector[], all: SecurityConnector
   const stats = sources.map((c) => c.stats).filter((s): s is Stats => !!s);
   if (!stats.length) return null;
   const merged = stats.length > 1 ? mergeStats(stats) : stats[0];
-  return { ...merged, by_domain: mergeDomains(all.flatMap((c) => c.stats?.by_domain ?? [])), wide: stats.find((x) => x.wide)?.wide };
+  const domainsBy = all.some((c) => c.stats?.domains_by === "banviewr") ? "banviewr" as const : undefined;   // counted in bans, not in log lines
+  return { ...merged, by_domain: mergeDomains(all.flatMap((c) => c.stats?.by_domain ?? [])), domains_by: domainsBy, wide: stats.find((x) => x.wide)?.wide };
 }
 
 /** Whether the Statistics tab has something to show: the jails, the domains aimed at, BanviewR's 30 days */
@@ -155,11 +178,11 @@ export function Fail2banStats({ sources, all = sources }: Readonly<{ sources: Se
               list={<JailBars jails={s.by_jail} />} />
           )}
           {s.by_domain.length > 0 && (
-            <ChartToggle id="f2b.domains" icon={Globe} title={tx("Domaines visés")} rows={s.by_domain.map((d) => ({ key: d.domain, label: d.domain, value: d.hits }))} list={<Domains rows={s.by_domain} />} />
+            <ChartToggle id="f2b.domains" icon={Globe} title={tx("Domaines visés")} rows={s.by_domain.map((d) => ({ key: d.domain, label: d.domain, value: d.hits }))} list={<Domains rows={s.by_domain} bans={s.domains_by === "banviewr"} />} />
           )}
         </div>
       )}
-      {s.by_domain.length === 0 && s.top_ips.length > 0 && <InfoNote>{tx("Domaine visé inconnu : seul LogviewR le sait, s'il lit les journaux de Nginx Proxy Manager ou d'Apache (BanviewR ne lit pas ces journaux).")}</InfoNote>}
+      {s.by_domain.length === 0 && s.top_ips.length > 0 && <InfoNote>{tx("Domaine visé inconnu : BanviewR le lit lui-même à partir de sa version 0.54.0 ; sinon LogviewR, s'il lit les journaux de Nginx Proxy Manager ou d'Apache.")}</InfoNote>}
       {s.wide && <Fail2banWideStats w={s.wide} />}
     </div>
   );

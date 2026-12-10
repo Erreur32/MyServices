@@ -1,5 +1,7 @@
 {
  "exact": {
+  "image illisible : base64 ou URL data: attendue": "unreadable image: base64 or a data: URL expected",
+  "service inconnu (pas vu à la dernière collecte)": "unknown service (not seen in the last collection)",
   "export MQTT coupé ou broker non réglé": "MQTT export off or broker not set",
   "adresse du broker vide": "broker address empty",
   "adresse du broker requise pour publier": "broker address needed to publish",

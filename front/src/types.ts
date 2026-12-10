@@ -62,6 +62,7 @@ export interface Host {
   hand?: string[];         // the fields of services-meta.json set by hand for this service
   page_title?: string;
   favicon?: string;        // file of the icon read on the service (api/v1/favicon/<file>)
+  favicon_manual?: boolean;   // that icon was chosen by hand on the service page: never read again until « Relire »
   machine_role?: string;
   manual?: boolean;
   hsts?: boolean;
@@ -960,11 +961,19 @@ export interface Fail2banWide {
   countries: { country: string; bans: number; ips: number }[]; orgs: { org: string; bans: number; ips: number }[];
   places: { city: string | null; country: string | null; bans: number; ips: number }[]; jails: { jail: string; bans: number; failures: number }[];
 }
+/** Bans of one domain: `hits` (bans) and `ips` over 7 days; BanviewR 0.54.0+ adds the 1, 7 and 30-day counts and the details */
+export interface DomainBans {
+  domain: string; hits: number; ips: number;
+  bans_1d?: number; bans_7d?: number; bans_30d?: number;
+  jails?: string[]; paths?: { path: string; bans: number }[]; last?: number | null; top_ips?: { ip: string; count: number; country: string | null }[];
+}
+
 export interface Fail2banStats {
   hours: number[]; days: number[];   // bans per hour over the last 24 h, per day over the last 7 (the last value is the most recent)
   by_jail: { jail: string; d1: number; d7: number }[];
   top_ips: { ip: string; bans: number; jails: string[]; failures: number; last: number; domains?: { domain: string; hits: number }[]; country?: string | null; asn?: string | null; org?: string | null }[];
-  by_domain?: { domain: string; hits: number; ips: number }[];   // the domains the banned addresses went after (from the web logs LogviewR reads)
+  by_domain?: DomainBans[];   // the domains the banned addresses went after (BanviewR 0.54.0+ reads them itself, else the web logs LogviewR reads)
+  domains_by?: "banviewr";    // by_domain comes from BanviewR's own reading (with its details), not from LogviewR
   unique_1d: number; unique_7d: number; repeat: number; failures_1d: number;
   wide?: Fail2banWide | null;   // BanviewR only: its own figures over 30 days
 }

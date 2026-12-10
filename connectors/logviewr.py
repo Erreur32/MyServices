@@ -282,7 +282,7 @@ def add_log_domains(rows: list[dict], conns: list) -> None:
         if r.get("connector") != "banviewr" or not r.get("ok") or r.get("stale"):
             continue
         stats = r.get("stats")
-        if stats and stats.get("top_ips"):
+        if stats and stats.get("top_ips") and stats.get("domains_by") != "banviewr":   # BanviewR 0.54.0+ reads them itself: its figures stay
             add_domains(stats, lv.search_ip)
         if r.get("threats"):
             r["threats"] = add_threat_domains(r["threats"], stats, lv.search_ip)

@@ -5,6 +5,13 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.53.2 → 0.54.0
+
+**Nothing to do.** No volume, agent or database change. Good to know:
+- **Icons are read again** at the first collection: the cache keeps its files, but its keys are now in lower case, so each service is read once more. Services without a domain are read for the first time.
+- **Bans by domain** need BanviewR 0.54.0 or later; MyServices reads BanviewR's version once an hour and asks nothing more of an older one.
+- **A read token** can now read `GET /api/v1/favicons` and `GET /api/v1/favicon/<file>`.
+
 ## 0.53.1 → 0.53.2
 
 **Nothing to do.** No volume, agent or database change. Good to know: a connector that reads a machine you no longer follow (or switched off on purpose) keeps its last known state in the watcher, so following the machine again sends no « connector back » alert.

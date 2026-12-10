@@ -1,6 +1,8 @@
 """API routes: services."""
 from __future__ import annotations
 
+import base64
+import hashlib
 import ipaddress
 import re
 import threading
@@ -237,6 +239,66 @@ def favicon(name: str):
     # Comes from a service: an SVG opened on its own must not run anything. The name holds the content's hash, so it never goes stale.
     return Response(path.read_bytes(), media_type=favicons.MEDIA[ext], headers={  # NOSONAR S2083: file name = the hash checked just before
         "Cache-Control": "private, max-age=604800, immutable", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox"})
+
+
+FAVICON_TIMEOUT = 3   # s per request of « Relire l'icône »: the page waits for it
+
+
+def _favicons_dir() -> Path:
+    return Path(core.CFG["cache_dir"]).expanduser() / "favicons"
+
+
+def _row_of(key: str) -> dict | None:
+    """The row of the last collection whose icon key (first domain, or « ip:port ») is `key`"""
+    return next((r for r in core.last_collection().get("hosts") or [] if favicons.key_of(r) == key.lower()), None)
+
+
+@router.get(API + "/favicons", tags=["services"], summary="Icônes connues, par domaine (chaque alias NPM) ou ip:port, pour un autre outil (LogviewR) ; ETag")
+def favicons_list(request: Request):
+    data = core.last_collection()
+    icons = favicons.shared(data.get("hosts") or [], _favicons_dir())
+    tag = '"' + hashlib.sha256(json.dumps(icons, sort_keys=True).encode()).hexdigest()[:32] + '"'
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers={"ETag": tag})
+    return JSONResponse({"generated": data.get("generated"), "etag": tag.strip('"'), "file_url": API + "/favicon/{file}", "icons": icons},
+                        headers={"ETag": tag, "Cache-Control": "private, no-cache"})
+
+
+class FaviconKey(BaseModel):
+    key: str = Field(min_length=1, max_length=300)
+
+
+class FaviconHand(FaviconKey):
+    data: str = Field(min_length=8, max_length=400_000)   # base64 or a data: URL, 256 KB of image at most
+
+
+@router.post(API + "/services/favicon/reread", tags=["services"], summary="Relire l'icône d'un service tout de suite (retour à l'automatique) (admin)")
+def favicon_reread(body: FaviconKey, request: Request):
+    if denied := admin_write(request):
+        return denied
+    r = _row_of(body.key)
+    if r is None:
+        return deny(404, "service inconnu (pas vu à la dernière collecte)")
+    npm = {k: v for k, v in (core.last_collection().get("npm_instances") or {}).items() if v}
+    file = favicons.read_now(r, _favicons_dir(), npm, FAVICON_TIMEOUT)
+    return {"ok": bool(file), "file": file, "message": None if file else "aucune icône trouvée sur le service ni par NPM : nouvel essai à la prochaine collecte"}
+
+
+@router.put(API + "/services/favicon", tags=["services"], summary="Choisir l'icône d'un service à la main : une image envoyée (admin)")
+def favicon_by_hand(body: FaviconHand, request: Request):
+    if denied := admin_write(request):
+        return denied
+    r = _row_of(body.key)
+    if r is None:
+        return deny(404, "service inconnu (pas vu à la dernière collecte)")
+    raw = body.data.partition(",")[2] if body.data.startswith("data:") else body.data
+    try:
+        file = favicons.set_by_hand(favicons.key_of(r), base64.b64decode(raw, validate=True), _favicons_dir())
+    except favicons.BadIcon as e:
+        return deny(400, str(e))
+    except ValueError:   # not base64 (binascii.Error is one)
+        return deny(400, "image illisible : base64 ou URL data: attendue")
+    return {"ok": True, "file": file}
 
 
 @router.get(API + "/stream/snapshot", tags=["services"], summary="Image du moment d'une caméra, lue à la demande et jamais gardée (tout utilisateur connecté)")

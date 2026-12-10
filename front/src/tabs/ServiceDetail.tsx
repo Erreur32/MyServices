@@ -6,6 +6,7 @@ import { NoteLine } from "../components/form";
 import { act, quiet, type Note } from "../lib/forms";
 import { CHECK, KIND_NAME, checks, detectedName, errText, noIdentity, openUrl, status } from "../lib/status";
 import { AcceptedList } from "../components/CheckAccept";
+import { ServiceIconRow } from "../components/ServiceIconRow";
 import { mergePorts } from "../lib/servicesState";
 import type { Host } from "../types";
 import { tx } from "../lib/i18n";
@@ -133,6 +134,7 @@ function identRows(r: Host, ports: Host[], related: Host[], admin: boolean, onOp
     ...optRows(ck.length, [[tx("À vérifier"), <ul key="checks" className="flex flex-col gap-0.5">{ck.map((k) => <li key={k}><b className="text-warn">⚑ {CHECK[k][0]}</b> <span className="text-dim">{CHECK[k][1]}</span></li>)}</ul>]]),
     ...optRows(r.accepted?.length, [[tx("Validés"), <AcceptedList key="accepted" r={r} admin={admin} />]]),
     ...optRows(r.display_name, [[tx("Nom affiché"), <span key="name">{r.display_name}<Src>{tx("réglé à la main (détecté : {0})", detectedName(r))}</Src></span>]]),
+    ...optRows(r.type === "proxy" || r.type === "local", [[tx("Icône"), <ServiceIconRow key="icon" r={r} admin={admin} />]]),
     ["Domaines", r.domains.join(", ") || "-", r.domains.length ? undefined : "mut"],
     ...optRows(ports.length > 1, [[tx("Ports"), <PortsRow key="ports" r={r} ports={ports} onOpen={onOpen} />]]),
     ...optRows(related.length, [[tx("Associé à"), <RelatedRow key="related" related={related} onOpen={onOpen} />]]),
