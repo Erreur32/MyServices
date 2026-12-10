@@ -1976,7 +1976,7 @@ export const EN: Record<string, string> = {
   "Quand": "When",
   "Voir les {0} suivants": "Show the next {0}",
   "Domaines visés": "Targeted domains",
-  "Domaine visé inconnu : seul LogviewR le sait, s'il lit les journaux de Nginx Proxy Manager ou d'Apache (BanviewR ne lit pas ces journaux).": "Targeted domain unknown: only LogviewR knows it, when it reads the Nginx Proxy Manager or Apache logs (BanviewR does not read these logs).",
+  "Domaine visé inconnu : BanviewR le lit lui-même à partir de sa version 0.54.0 ; sinon LogviewR, s'il lit les journaux de Nginx Proxy Manager ou d'Apache.": "Targeted domain unknown: BanviewR reads it itself from its version 0.54.0 on; otherwise LogviewR, if it reads the logs of Nginx Proxy Manager or Apache.",
   "Box ou passerelle : pas de SSH possible, elle est lue par son API ou par vos outils réseau ; ce n'est pas un manque": "Box or gateway: no SSH is possible, it is read through its API or your network tools; this is not something missing",
   "indisponible": "unavailable",
   "Le serveur de MyServices n'a pas répondu": "The MyServices server did not answer",
@@ -4669,4 +4669,5 @@ export const EN: Record<string, string> = {
   "Relire l'icône sur le service maintenant (et revenir à l'automatique)": "Read the icon on the service now (and go back to automatic)",
   "Envoyer une image (PNG, ICO, SVG…, 256 Ko au plus) : elle reste jusqu'à « Relire »": "Send an image (PNG, ICO, SVG…, 256 KB at most): it stays until « Read again »",
   "Choisir une image": "Choose an image",
+  "dernier {0}": "last {0}",
 };
