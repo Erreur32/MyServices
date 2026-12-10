@@ -14,7 +14,8 @@ from pathlib import Path
 PREFIX = "enc:v1:"
 # Clés secrètes de config.json, et champs secrets des connecteurs (Field.secret) dans « npm » / « connectors »
 TOP = ("discord_webhook", "health_webhook", "telegram_token", "smtp_password", "mqtt_password")
-NESTED = ("password", "token", "api_key", "webhook", "client_secret", "refresh_token", "camera_accounts")
+NESTED = ("password", "token", "api_key", "webhook", "client_secret", "refresh_token", "camera_accounts",
+          "secret", "key", "indexer_password", "mcp_url")   # every Field.secret of connectors/ (a test checks none is missing)
 
 
 class SecretError(Exception):

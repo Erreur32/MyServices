@@ -11,6 +11,13 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.54.3 (2026-12-10)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Security
+- **Every connector secret is encrypted in `config.json`.** Four kinds of secret fields were left out of the encryption and written in clear: the API token secret of Proxmox VE, Proxmox Backup Server, Proxmox Datacenter Manager and OPNsense, the OPNsense key, the Wazuh indexer password and the Home Assistant MCP address. A settings export without the « secrets » part therefore carried them. They are now encrypted like the others (values already saved are encrypted at the next save of any connector), and a test fails if a future connector's secret field is missed.
+
 ## v0.54.2 (2026-12-10)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
