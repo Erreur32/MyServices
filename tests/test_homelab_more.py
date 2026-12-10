@@ -132,6 +132,15 @@ class Glances(Base):
         from connectors import homelab_more
         homelab_more._glances_off.clear()
         homelab_more._glances_plugins.clear()
+        homelab_more._glances_api.clear()
+
+    def test_glances_5_not_asked_api_4_at_every_pass(self):
+        """The API that answered is asked first next time: a Glances 5 gets one 404 on /api/4/status, at the first pass only"""
+        self.route("/api/5/version", {"version": "5.0.0"})
+        self.route("/api/5/quicklook", {"cpu": 6.2, "mem": 31.5})
+        for _ in range(3):
+            self.assertEqual(self.conn("glances").collect()["version"], "5.0.0")
+        self.assertEqual(sum(1 for x in SEEN if "/api/4/status" in x[1]), 1)
 
     def test_a_plugin_this_glances_lacks_is_never_called(self):
         self.route("/api/4/status", {"version": "4.5.8"})
