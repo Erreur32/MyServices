@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.53.0 → 0.53.1
+
+**Nothing to do.** No volume, agent or database change. Good to know: services of a machine you no longer follow (or switched off on purpose) stay in the watcher's memory, switched off, so following the machine again sends no « new » alert for each of them.
+
 ## 0.52.1 → 0.53.0
 
 **Nothing to do.** No volume, agent or database change. The availability report (`/api/v1/availability`) gains one field per row, `last_down` (when it was last seen down, or `null`).

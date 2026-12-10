@@ -1,28 +1,23 @@
-# Release notes: MyServices 0.53.0
+# Release notes: MyServices 0.53.1
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.53.0** (9 December 2026) makes the history lead to the trouble: an outage in Availability opens its events, and every event opens the page it talks about.
+**0.53.1** (10 December 2026) makes « Stop following » a machine really mean it: its services, its agent and its VM go quiet with it.
 
 ## For everyone
 
-**Availability: what « 1 reading down » means, and where it leads**
-- A reading down is a quarter of an hour in which the service or machine did not answer, even for a minute: often a short restart.
-- The text is now a link. Its tooltip gives when it was last seen down; a click opens History › Events on that service or machine only, over the period that holds the outage. The « Only: … ✕ » chip removes the filter.
-- When the outage was too short to be confirmed, no event exists for it: the page says so instead of an empty list. Uptime Kuma probes have no events, so their text stays plain.
-
-**Events: each one opens its page**
-- A machine's events open its page on the right tab: Access for SSH, System for updates, the agent's frame for a silent agent.
-- A service's events (outage, back up, DNS) open the service page; connectors, VMs, threats and jails open their pages.
-- A service that is gone has no link.
-
-**Fixed**
-- Home, « To deal with now »: with several machines asking for a restart, the button led to the machine list. Each machine now has its own line, and « See the machine » opens its page on the restart frame.
+**A machine no longer followed takes its services with it**
+- Before, stopping to follow a machine (Machines, « Stop following ») sent one « gone » alert per service, then one « new » alert per service when you followed it again. You had to hide each service by hand.
+- Now its services keep their last known state, switched off: no outage, no « gone », no « back », no « new ».
+- Its agent no longer raises « agent silent », and its Proxmox VM no longer raises « VM stopped ».
+- Following it again brings everything back without a flood of alerts. A VM still stopped at that moment is announced then, as it should be.
+- The same applies to a machine switched off on purpose while it does not answer.
+- The « Stop following » dialog now says its services and their alerts stop too.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.53.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Image**: `ghcr.io/erreur32/myservices:0.53.1` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
 - **Agents**: Linux v16 and Windows v11, unchanged.
-- **API**: the availability report (`/api/v1/availability`) gains `last_down` on each row; nothing else changes.
+- **API**: unchanged.
 - **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing to do, see [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).
