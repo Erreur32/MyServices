@@ -62,6 +62,7 @@ export interface Host {
   hand?: string[];         // the fields of services-meta.json set by hand for this service
   page_title?: string;
   favicon?: string;        // file of the icon read on the service (api/v1/favicon/<file>)
+  favicon_manual?: boolean;   // that icon was chosen by hand on the service page: never read again until « Relire »
   machine_role?: string;
   manual?: boolean;
   hsts?: boolean;
