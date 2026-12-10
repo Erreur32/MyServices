@@ -30,6 +30,8 @@ import type { Host } from "../types";
 import { NoteLine } from "../components/form";
 import { machineFail2ban, readF2b } from "../lib/machineFail2ban";
 import { SiteIcon, WebTraffic } from "../components/WebTraffic";
+import { SiteFavicon, SiteHosts } from "../components/SiteFavicon";
+import { isDomain, siteIndex } from "../lib/siteHost";
 import { webMachines } from "../lib/webTraffic";
 import { portsShown } from "../lib/tabs";
 
@@ -94,7 +96,7 @@ function Watch({ rows, open, ignore }: Readonly<{ rows: WatchRow[]; open: (s: Su
                   <Fragment key={r.key}>
                     <tr className={`border-t border-line/60 ${isOn ? "bg-bg2/40" : "even:bg-bg/50 hover:bg-bg2/40"}`}>
                       <td className="px-3 py-2"><Badge tone={bad ? "bad" : "warn"}>{AREA_LABEL[r.area]}</Badge></td>
-                      <td className="px-3 py-2"><b className="font-semibold">{r.title}</b>{r.sub && <span className="block truncate font-mono text-[11px] text-dim" title={r.sub}>{r.sub}</span>}</td>
+                      <td className="px-3 py-2"><span className="flex min-w-0 items-center gap-1.5">{isDomain(r.title) && <SiteFavicon name={r.title} />}<b className="font-semibold">{r.title}</b></span>{r.sub && <span className="block truncate font-mono text-[11px] text-dim" title={r.sub}>{r.sub}</span>}</td>
                       <td className="px-3 py-2 text-muted">{r.detail}</td>
                       <td className="px-3 py-2 text-xs text-muted"><span className="flex items-start gap-1.5"><Wrench size={12} className="mt-0.5 shrink-0" aria-hidden />{r.fix}</span></td>
                       <td className="px-3 py-2"><span className="flex items-center justify-end gap-1">
@@ -105,8 +107,8 @@ function Watch({ rows, open, ignore }: Readonly<{ rows: WatchRow[]; open: (s: Su
                       <tr><td colSpan={5} className="bg-link/5 px-4 py-3 shadow-[inset_3px_0_0_rgb(var(--link))]">
                         <ul className="mb-2 flex flex-col gap-1 text-sm">
                           {r.items.map((f) => (
-                            <li key={`${f.title}/${f.detail}`} className="flex flex-wrap items-baseline gap-x-2">
-                              {f.href ? <a href={f.href} className="font-semibold text-link hover:underline">{f.title}</a> : <b className="font-semibold">{f.title}</b>}
+                            <li key={`${f.title}/${f.detail}`} className="flex flex-wrap items-center gap-x-2">
+                              {isDomain(f.title) && <SiteFavicon name={f.title} />}{f.href ? <a href={f.href} className="font-semibold text-link hover:underline">{f.title}</a> : <b className="font-semibold">{f.title}</b>}
                               {f.sub && <span className="font-mono text-xs text-dim">{f.sub}</span>}<span className="text-muted">{f.detail}</span>
                             </li>
                           ))}
@@ -330,6 +332,7 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
   const admin = snap.me.role === "admin", access = useAccessData(admin), now = Math.floor(Date.now() / 1000);
   const findings = useMemo(() => securityFindings(snap, access ? accessFindings(access, now) : []), [snap, access, now]);
   const rows = useMemo(() => watchRows(findings), [findings]);
+  const sites = useMemo(() => siteIndex(snap.data.hosts), [snap.data.hosts]);   // a site name -> its service, for its icon
   const ignored = snap.data.security_ignore ?? [], [note, setNote] = useState<Note>(null);
   const saveIgnored = (keys: string[], done: string) => void act(async () => { await send("PUT", "security/ignore", { keys: [...new Set(keys)] }); }, done, setNote);
   const ignore = (add: string[]) => saveIgnored([...ignored, ...add], tx("point ignoré"));
@@ -347,8 +350,9 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
       </div>
     );
   }
-  if (sub === "fail2ban") return <Fail2banPage snap={snap} route={route} admin={admin} tool={tools[0]} />;   // its own entry of the side menu, under Security, in tabs
+  if (sub === "fail2ban") return <SiteHosts.Provider value={sites}><Fail2banPage snap={snap} route={route} admin={admin} tool={tools[0]} /></SiteHosts.Provider>;   // its own entry of the side menu, under Security, in tabs
   return (
+    <SiteHosts.Provider value={sites}>
     <div className="flex flex-col gap-4 py-4">
       <PageHead icon={ShieldCheck} title={tx("Sécurité")} tags={<HeadTags counts={[bySsh]} sources={tools} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["wazuh", "crowdsec", "logviewr", "banviewr"]} />} />
       <Figures snap={snap} findings={findings} admin={admin} />
@@ -362,5 +366,6 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
       <InfoNote>{read.length ? tx("Cette page lit ce que vos outils savent : {0}. Elle ne change rien et ne donne pas de note : des faits, du plus grave au moins grave.", read.join(", ")) : tx("Cette page ne change rien et ne donne pas de note : des faits, du plus grave au moins grave.")}</InfoNote>
       {sources.length === 0 && f2bMachines === 0 && <InfoNote>{tx("Aucun Fail2ban n'est lu : reliez LogviewR ou BanviewR (Réglages, Connecteurs), ou laissez l'agent ou SSH le lire sur chaque machine, pour voir les bannissements et les menaces.")}</InfoNote>}
     </div>
+    </SiteHosts.Provider>
   );
 }
