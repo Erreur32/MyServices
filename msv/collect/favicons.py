@@ -352,14 +352,39 @@ def record(index: dict, key: str, data: bytes | None, source: str, folder: Path,
         index[key] = {**({"file": old["file"], "source": old.get("source", "site")} if old.get("file") else {}), "at": now, "fails": old.get("fails", 0) + 1}
 
 
+def _first_by_key(rows: list[dict]) -> dict[str, dict]:
+    """Several rows can share a domain (NPM host, the container behind it): the first one is asked"""
+    first: dict[str, dict] = {}
+    for r in rows:
+        if k := key_of(r):
+            first.setdefault(k, r)
+    return first
+
+
+def _prune(index: dict, keep: dict, folder: Path) -> None:
+    """Forgets the keys no row has any more, and the files no entry points to"""
+    for k in [k for k in index if k not in keep]:
+        del index[k]
+    kept = {e.get("file") for e in index.values()} | {INDEX, LOCK}
+    for f in folder.iterdir():
+        if f.name not in kept and not f.name.endswith(".tmp"):
+            f.unlink(missing_ok=True)
+
+
+def _apply(rows: list[dict], index: dict) -> None:
+    for r in rows:
+        e = index.get(key_of(r) or "") or {}
+        if e.get("file"):
+            r["favicon"] = e["file"]
+            if e.get("source") == "manual":
+                r["favicon_manual"] = True
+
+
 def refresh(rows: list[dict], folder: Path, opener, timeout: float, npm_ips: dict[str, str] | None = None, now: float | None = None) -> None:
     """Sets `favicon` on each row with a key (its domain, or « ip:port »); see due() for when a service is read again"""
     now = time.time() if now is None else now
     npm_ips = npm_ips or {}
-    first: dict[str, dict] = {}
-    for r in rows:   # several rows can share a domain (NPM host, the container behind it): the first one is asked
-        if k := key_of(r):
-            first.setdefault(k, r)
+    first = _first_by_key(rows)
     with locked(folder) as snap:
         todo = {k: r for k, r in first.items() if wanted(r) and due(snap.get(k) or {}, now)}
     with ThreadPoolExecutor(WORKERS) as ex:
@@ -367,14 +392,5 @@ def refresh(rows: list[dict], folder: Path, opener, timeout: float, npm_ips: dic
     with locked(folder) as index:
         for k, (data, source) in zip(todo, found):
             record(index, k, data, source, folder, now)
-        for k in [k for k in index if k not in first]:
-            del index[k]
-        kept = {e.get("file") for e in index.values()} | {INDEX, LOCK}
-        for f in folder.iterdir():
-            if f.name not in kept and not f.name.endswith(".tmp"):
-                f.unlink(missing_ok=True)
-        for r in rows:
-            if (k := key_of(r)) and (e := index.get(k) or {}).get("file"):
-                r["favicon"] = e["file"]
-                if e.get("source") == "manual":
-                    r["favicon_manual"] = True
+        _prune(index, first, folder)
+        _apply(rows, index)

@@ -17,7 +17,10 @@ export const iconKey = (r: Host) => r.domains[0]?.toLowerCase() ?? `${r.ip}:${r.
 function readAsDataUrl(file: File): Promise<string> {
   return new Promise((ok, ko) => {
     const reader = new FileReader();
-    reader.onload = () => ok(String(reader.result));
+    reader.onload = () => {
+      if (typeof reader.result === "string") ok(reader.result);
+      else ko(new Error(tx("fichier illisible")));
+    };
     reader.onerror = () => ko(new Error(tx("fichier illisible")));
     reader.readAsDataURL(file);
   });
