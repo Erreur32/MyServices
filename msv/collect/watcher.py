@@ -319,6 +319,16 @@ def virt_snaps(data: dict) -> dict:
     return out
 
 
+def keep_quiet_guests(data: dict, prev: dict, cur: dict, quiet: set[str]) -> None:
+    """The VM or container of a quiet machine (not followed, or off on purpose) keeps its last known state: no « vm_arret » while nobody
+    follows it. Followed again and still stopped, the change shows then. The link is the one the collection made (machine « links.guest »)."""
+    for m in data.get("machine_list") or []:
+        g = (m.get("links") or {}).get("guest") or {}
+        k = f'vm:{g.get("node")}/{g.get("vmid")}'
+        if m.get("ip") in quiet and g.get("vmid") is not None and k in prev:
+            cur[k] = prev[k]
+
+
 def diff_virt(prev: dict, cur: dict, pending: dict) -> tuple[list[dict], dict]:
     """Guest stopped / started again and storage filling past STORAGE_FULL % / freed, confirmed on CONFIRM_RUNS runs. A guest that
     appears or goes away (created, deleted, host not read) is not an event."""
@@ -755,6 +765,7 @@ def main() -> int:
                    for k, v in dcur.items() if k not in state["dns"]]
         events.sort(key=lambda e: -SEVERITY[e["kind"]])
     vcur = virt_snaps(data)
+    keep_quiet_guests(data, state.get("virt") or {}, vcur, quiet)
     if "virt" in state:   # reference on the first run, like the machines
         vev, vpending = diff_virt(state["virt"], vcur, state.get("vpending", {}))
         events = sorted(vev + events, key=lambda e: -SEVERITY[e["kind"]])
