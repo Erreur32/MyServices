@@ -12,6 +12,7 @@
     "test:cov": "vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text-summary --coverage.include='src/**' --coverage.exclude='src/**/*.test.*'"
   },
   "dependencies": {
+    "country-flag-icons": "1.6.20",
     "lucide-react": "^0.577.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
