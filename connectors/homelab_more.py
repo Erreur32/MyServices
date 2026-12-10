@@ -259,6 +259,7 @@ class Arcane(StatusConnector):
 GLANCES_OFF_RETRY = 3600   # a plugin switched off in Glances is asked again after an hour, not at every pass
 _glances_off: dict[tuple[str, str], float] = {}   # (url, plugin) -> when to ask again ; kept by the server process between passes
 _glances_plugins: dict[str, tuple[float, set | None]] = {}   # url -> (when to ask again, its plugins), kept the same way
+_glances_api: dict[str, str] = {}   # url -> the API prefix that answered last time: asked first, so a Glances 5 is not asked /api/4 at every pass
 
 
 class Glances(StatusConnector):
@@ -292,12 +293,18 @@ class Glances(StatusConnector):
 
     def _api(self, h) -> tuple[str, dict | None]:
         """(API prefix, version answer): Glances 4 (/api/4/status), Glances 5 (/api/5/version, no /status any more), else Glances 3."""
-        for api, route in (("/api/4", "status"), ("/api/5", "version")):
+        tries = (("/api/4", "status"), ("/api/5", "version"))
+        known = _glances_api.get(self.conf["url"])
+        for api, route in sorted(tries, key=lambda t: t[0] != known):
             try:
-                return api, self.get(f"{api}/{route}", h)
+                answer = self.get(f"{api}/{route}", h)
             except ConnectorError as e:
                 if not str(e).startswith(HTTP_404):
                     raise
+                continue
+            _glances_api[self.conf["url"]] = api
+            return api, answer
+        _glances_api.pop(self.conf["url"], None)
         return "/api/3", None   # Glances 3: no /status route
 
     def collect(self) -> dict:
