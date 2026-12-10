@@ -1,5 +1,8 @@
 // Security › Fail2ban: the statistics of the bans of the last 7 days (worked out by the connector), one piece per tab: the figures and the bans
 // per hour and per day (Overview), per jail and the domains aimed at (Statistics), the IPs banned most (Bans).
+import { CountryFlag } from "./CountryFlag";
+import { SiteFavicon } from "./SiteFavicon";
+import { countryName } from "../lib/cloudflare";
 import { CalendarDays, Clock, Globe, Radar, ShieldAlert } from "lucide-react";
 import type { Fail2banStats as Stats, SecurityConnector } from "../types";
 import { dateTime } from "../lib/format";
@@ -69,7 +72,7 @@ function Domains({ rows }: Readonly<{ rows: NonNullable<Stats["by_domain"]> }>) 
     <ul className="flex flex-col divide-y divide-line/50 text-sm [&>li:nth-child(even)]:bg-bg/50">
       {rows.map((r) => (
         <li key={r.domain} className="grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)_auto] items-center gap-x-4 px-2 py-1.5 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto]">
-          <span className="truncate font-semibold">{r.domain}</span>
+          <span className="flex min-w-0 items-center gap-1.5"><SiteFavicon name={r.domain} /><span className="truncate font-semibold">{r.domain}</span></span>
           <span className="h-2 overflow-hidden rounded-full bg-line/60"><span className="block h-full rounded-full bg-bad/70" style={{ width: `${(r.hits / max) * 100}%` }} /></span>
           <span className="whitespace-nowrap text-xs text-dim"><b className="text-txt">{r.ips}</b> {byCount(r.ips, tx("adresse"), tx("adresses"))} · {r.hits} {byCount(r.hits, tx("ligne"), tx("lignes"))}</span>
         </li>
@@ -84,7 +87,7 @@ function TopIps({ ips }: Readonly<{ ips: Stats["top_ips"] }>) {
       {ips.map((w) => (
         <li key={w.ip} className="grid grid-cols-[minmax(0,13rem)_4rem_minmax(0,1fr)_auto] items-center gap-3 px-2 py-1.5">
           <span className="flex min-w-0 items-center gap-1.5"><code className="truncate font-mono text-xs">{w.ip}</code>
-            {w.country && <Badge outline tone="off" title={[w.country, w.asn, w.org].filter(Boolean).join(" · ")}>{w.country}</Badge>}</span>
+            {w.country && <Badge outline tone="off" title={[countryName(w.country), w.asn, w.org].filter(Boolean).join(" · ")}><CountryFlag code={w.country} className="h-2.5 w-[15px]" />{w.country}</Badge>}</span>
           <Badge tone={w.bans > 2 ? "bad" : "warn"}>{plural(w.bans, "ban")}</Badge>
           <span className="flex min-w-0 flex-wrap gap-1">
             {w.jails.map((j) => <Badge key={j} outline tone="off">{j}</Badge>)}
