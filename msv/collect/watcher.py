@@ -646,6 +646,18 @@ def diff_network(prev: dict | None, cur: dict | None) -> tuple[list[dict], dict 
     return ev, {**prev, **cur}
 
 
+def keep_quiet_connectors(data: dict, prev: dict, cur: dict, quiet: set[str]) -> None:
+    """A connector that reads a quiet machine (not followed, or off on purpose) keeps its last known state: no « connecteur » while nobody
+    follows that machine, nor a false « connecteur_ok ». Its machine: its own IP, or the host of its URL (an address, or a name an NPM host leads to)."""
+    by_name = {d.lower(): r.get("ip") for r in data.get("hosts") or [] for d in r.get("domains") or []}
+    for c in data.get("connectors") or []:
+        host = str(c.get("host") or "")
+        ip = c.get("ip") or by_name.get(host.lower()) or host
+        k = f'connecteur:{c.get("type")}/{c.get("name")}'
+        if ip in quiet and k in prev:
+            cur[k] = prev[k]
+
+
 def diff_connectors(prev: dict, cur: dict, pending: dict) -> tuple[list[dict], dict]:
     """Connecteur qui ne lit plus son service (API changée, compte refusé, injoignable) et retour,
     confirmés sur CONFIRM_RUNS runs. Un connecteur ajouté ou retiré n'est pas un événement."""
@@ -754,6 +766,7 @@ def main() -> int:
     else:
         mpending = {}
     ccur = connector_snaps(data)
+    keep_quiet_connectors(data, state.get("connectors") or {}, ccur, quiet)
     if "connectors" in state:  # même principe que les machines : référence au premier passage
         cev, cpending = diff_connectors(state["connectors"], ccur, state.get("cpending", {}))
         events = sorted(cev + events, key=lambda e: -SEVERITY[e["kind"]])
