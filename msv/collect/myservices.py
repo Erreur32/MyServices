@@ -1499,7 +1499,8 @@ def main():
     rows = [r for r in rows if not r.pop("_drop", False)]
 
     try:
-        favicons.refresh(rows, Path(CFG["cache_dir"]).expanduser() / "favicons", _opener_insecure, PROBE_TIMEOUT)
+        favicons.refresh(rows, Path(CFG["cache_dir"]).expanduser() / "favicons", favicons.SniOpener(_insecure), PROBE_TIMEOUT,
+                         {k: v for k, v in NPM_IPS.items() if v})   # NPM by its LAN address, asked with the domain when the backend says nothing
     except OSError as e:   # an icon is never worth losing a collection
         print(f"favicons: {e}", file=sys.stderr)
     webcheck_rows(rows)
