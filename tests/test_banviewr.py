@@ -85,7 +85,8 @@ class Read(unittest.TestCase):
         conn(ctx).collect()
         self.assertTrue(all(h == {"Authorization": "Bearer bvr_test"} for p, h in ctx.calls if not p.startswith("cache:")))
         self.assertEqual({p.split("?")[0] for p, _ in ctx.calls if not p.startswith("cache:")},
-                         {"/api/all/jails", "/api/all/history", "/api/all/threats", "/api/all/stats", "/api/hosts", "/api/hosts/1/firewall", "/api/hosts/1/firewall/sets"})
+                         {"/api/health", "/api/all/jails", "/api/all/history", "/api/all/threats", "/api/all/stats", "/api/hosts", "/api/hosts/1/firewall", "/api/hosts/1/firewall/sets"})
+        self.assertIn(("cache:banviewr-banviewr-version:3600", None), ctx.calls)   # the version (bans by domain from 0.54.0) once an hour
         self.assertIn(("cache:banviewr-banviewr-firewall:900", None), ctx.calls)   # the firewall at most every 15 minutes
 
     def test_same_fields_as_logviewr(self):
@@ -149,6 +150,62 @@ class Read(unittest.TestCase):
     def test_discover(self):
         self.assertEqual(BanviewR.discover("ghcr.io/erreur32/banviewr", "10.0.0.5", [(3025, 3025)]), {"url": "http://10.0.0.5:3025"})
         self.assertIsNone(BanviewR.discover("ghcr.io/erreur32/banviewr", "10.0.0.5", [(80, 80)]))
+
+
+def domains(*rows):
+    return ok(stats={"domains": list(rows), "withDomain": 10, "unread": 0})
+
+
+DOM_A = {"domain": "Shop.Example.test", "bans": 9, "ips": 4, "jails": ["web1/npm-4xx", "web1/npm-auth"], "paths": [{"path": "/wp-login.php", "bans": 6}, {"path": "<script>", "bans": 1}],
+         "lastBanAt": iso(600), "topIps": [{"ip": "203.0.113.7", "count": 5, "geo": GEO}, {"ip": "bad ip", "count": 1, "geo": GEO}]}
+
+
+class Domains(unittest.TestCase):
+    """BanviewR 0.54.0+: the domain read with each ban (history `domain`) and the aggregate /all/domains over 1, 7 and 30 days"""
+
+    def setUp(self):
+        self.old = dict(ANSWERS)
+        self.addCleanup(lambda: (ANSWERS.clear(), ANSWERS.update(self.old)))
+        ANSWERS["/api/health"] = {"success": True, "result": {"ok": True, "version": "0.54.0"}}
+        ANSWERS["/api/all/domains?days=1"] = domains({**DOM_A, "bans": 2, "ips": 1})
+        ANSWERS["/api/all/domains?days=7"] = domains(DOM_A, {"domain": "10.0.0.1", "bans": 3, "ips": 3})
+        ANSWERS["/api/all/domains?days=30"] = domains({**DOM_A, "bans": 30, "ips": 12}, {"domain": "old.example.test", "bans": 4, "ips": 2, "jails": [], "lastBanAt": iso(20 * 86400)})
+        bans = ANSWERS["/api/all/history?limit=1000"]["result"]["bans"]
+        ANSWERS["/api/all/history?limit=1000"] = ok(bans=[{**b, "domain": "shop.example.test" if b["jail"].endswith("botsearch") else ""} for b in bans])
+
+    def test_bans_by_domain(self):
+        st = conn(FakeCtx()).collect()["stats"]
+        self.assertEqual(st["domains_by"], "banviewr")
+        shop, old = st["by_domain"]
+        self.assertEqual((shop["domain"], shop["hits"], shop["ips"], shop["bans_1d"], shop["bans_7d"], shop["bans_30d"]), ("shop.example.test", 9, 4, 2, 9, 30))
+        self.assertEqual(shop["paths"], [{"path": "/wp-login.php", "bans": 6}, {"path": "script", "bans": 1}])   # third-party text cleaned
+        self.assertEqual(shop["top_ips"], [{"ip": "203.0.113.7", "count": 5, "country": "NL"}])   # an address that is not one is dropped
+        self.assertEqual((old["domain"], old["hits"], old.get("bans_7d")), ("old.example.test", 0, None))   # only in the 30-day window
+        self.assertNotIn("10.0.0.1", [d["domain"] for d in st["by_domain"]])   # an address is never a domain
+
+    def test_domains_of_the_most_banned_addresses(self):
+        st = conn(FakeCtx()).collect()["stats"]
+        w = next(w for w in st["top_ips"] if w["ip"] == "203.0.113.7")
+        self.assertEqual(w["domains"], [{"domain": "shop.example.test", "hits": 1}])
+
+    def test_older_banviewr_leaves_them_to_logviewr(self):
+        ANSWERS["/api/health"] = {"success": True, "result": {"ok": True, "version": "0.53.9"}}
+        ctx = FakeCtx()
+        st = conn(ctx).collect()["stats"]
+        self.assertNotIn("domains_by", st)
+        self.assertFalse(any(p.startswith("/api/all/domains") for p, _ in ctx.calls))
+
+    def test_logviewr_does_not_overwrite(self):
+        from connectors import logviewr
+        rows = [{"connector": "banviewr", "ok": True, "stats": {"top_ips": [{"ip": "203.0.113.7"}], "by_domain": [{"domain": "a.test"}], "domains_by": "banviewr"}}]
+
+        class Lv:
+            type = "logviewr"
+
+            def search_ip(self, ip):
+                raise AssertionError("LogviewR must not be asked")
+        logviewr.add_log_domains(rows, [Lv()])
+        self.assertEqual(rows[0]["stats"]["by_domain"], [{"domain": "a.test"}])
 
 
 if __name__ == "__main__":
