@@ -22,6 +22,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 ### Fixed
 - **Backups of a machine not followed are not read any more.** Its backup sets, Syncthing and API sources (Synology, Veeam, PBS, HA) said « switched off » with no SSH or API call and no alert, instead of an SSH attempt at every pass (« No route to host » on a machine switched off).
 - **Automatic updates: an error a later run got over is no alert any more.** An error of the unattended-upgrades log (apt-listbugs stopping dpkg, for one) kept « automatic updates failing » for 48 hours even after a run went well; only the errors since the last successful run (the stamp apt writes on success) count now.
+- **Backups: the crontab of a VM read through Proxmox works with a declaration brought from another install.** The Proxmox alias of « cron_via » (« proxmox:101 ») is found again from the machine's address like the machine's own access, instead of being used as is (« Permission denied » for an alias this installation does not define).
 
 ## v0.54.0 (2026-12-10)
 
