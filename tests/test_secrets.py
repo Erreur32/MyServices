@@ -73,3 +73,22 @@ class Secrets(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipIf(secrets_store is None, "cryptography absente")
+class EveryConnectorSecretIsEncrypted(unittest.TestCase):
+    def test_every_secret_field_is_in_the_encrypted_names(self):
+        """A connector's secret field missing from NESTED would be written in clear in config.json (and in a settings export)"""
+        from connectors import settings
+        missing = sorted({f"{t}.{f.name}" for t, cls in settings.TYPES.items() for f in cls.fields
+                          if f.secret and f.name not in secrets_store.NESTED})
+        self.assertEqual(missing, [])
+
+    def test_a_proxmox_token_secret_is_encrypted(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "config.json"
+            out, n = secrets_store.encrypt_all({"connectors": [{"type": "proxmox", "url": "https://pve:8006", "secret": "abc"}]}, f)
+            self.assertEqual(n, 1)
+            self.assertTrue(out["connectors"][0]["secret"].startswith(secrets_store.PREFIX))
+            self.assertEqual(out["connectors"][0]["url"], "https://pve:8006")
+            self.assertEqual(secrets_store.decrypt_all(out, f)["connectors"][0]["secret"], "abc")
