@@ -648,11 +648,11 @@ def diff_network(prev: dict | None, cur: dict | None) -> tuple[list[dict], dict 
 
 def keep_quiet_connectors(data: dict, prev: dict, cur: dict, quiet: set[str]) -> None:
     """A connector that reads a quiet machine (not followed, or off on purpose) keeps its last known state: no « connecteur » while nobody
-    follows that machine, nor a false « connecteur_ok ». Its machine: its own IP, or the host of its URL (an address, or a name an NPM host leads to)."""
+    follows that machine, nor a false « connecteur_ok ». Its machine: its own IP, or the host of its URL (an address, a name an NPM host leads to, or the DNS answer « host_ip »)."""
     by_name = {d.lower(): r.get("ip") for r in data.get("hosts") or [] for d in r.get("domains") or []}
     for c in data.get("connectors") or []:
         host = str(c.get("host") or "")
-        ip = c.get("ip") or by_name.get(host.lower()) or host
+        ip = c.get("ip") or by_name.get(host.lower()) or c.get("host_ip") or host
         k = f'connecteur:{c.get("type")}/{c.get("name")}'
         if ip in quiet and k in prev:
             cur[k] = prev[k]
