@@ -101,6 +101,15 @@ class System(unittest.TestCase):
         self.assertEqual(health._uu_errors([harmless], NOW), [])
         self.assertEqual(health._uu_errors([harmless, real_deb, real_other], NOW), [real_deb[2:], real_other[2:]])
 
+    def test_erreur_rattrapee_par_un_passage_reussi(self):
+        """An error (apt-listbugs stopping dpkg) the next run got over: the stamp, written only on success, is later, so no alert"""
+        at = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(NOW - 36 * 3600))
+        err = f"X {at},737 ERROR dpkg a renvoyé une erreur !"
+        base = ["I install ok installed", 'APT::Periodic::Unattended-Upgrade "1";', err]
+        self.assertEqual(health.parse_unattended(base + [f"S {NOW - 13 * 3600}"], NOW)["errors"], [])          # a run went well since
+        self.assertEqual(health.parse_unattended(base + [f"S {NOW - 60 * 3600}"], NOW)["errors"], [err[2:]])   # none since: still in error
+        self.assertEqual(health.parse_unattended(base, NOW)["errors"], [err[2:]])                              # no stamp: as before
+
     def test_snap_et_sessions(self):
         s = health.parse_snap(["Name     Version  Rev   Size  Publisher  Notes", "firefox  131.0    5000  80MB  mozilla**  -"])
         self.assertEqual((s["pending"], s["names"]), (1, ["firefox"]))

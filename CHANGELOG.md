@@ -11,6 +11,19 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.54.1 (2026-12-10)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Changed
+- **Service icons: a redirect to a sibling site is followed.** When a site sends to another one of the same domain (a shared login page, home32 to nextcloud under the same parent domain), its icon is read there, at the same address with the sibling's name. A redirect anywhere else is still never followed.
+- **Glances: one call less per instance and pass.** The API that answered (Glances 4 or 5) is asked first next time, so a Glances 5 is no longer asked `/api/4/status` (a 404) at every pass; after an upgrade it is found again by itself.
+
+### Fixed
+- **Backups of a machine not followed are not read any more.** Its backup sets, Syncthing and API sources (Synology, Veeam, PBS, HA) said « switched off » with no SSH or API call and no alert, instead of an SSH attempt at every pass (« No route to host » on a machine switched off).
+- **Automatic updates: an error a later run got over is no alert any more.** An error of the unattended-upgrades log (apt-listbugs stopping dpkg, for one) kept « automatic updates failing » for 48 hours even after a run went well; only the errors since the last successful run (the stamp apt writes on success) count now.
+- **Backups: the crontab of a VM read through Proxmox works with a declaration brought from another install.** The Proxmox alias of « cron_via » (« proxmox:101 ») is found again from the machine's address like the machine's own access, instead of being used as is (« Permission denied » for an alias this installation does not define).
+
 ## v0.54.0 (2026-12-10)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

@@ -44,6 +44,40 @@ class Resolve(unittest.TestCase):
                 self.assertEqual((backups.ssh_aliases(), backups.machine_aliases()), (set(), {}))
 
 
+class NotFollowed(unittest.TestCase):
+    """A machine whose « Machine suivie » is off: no SSH, no API call, its backups « off » (no alert) until it is followed again"""
+    def test_not_read_and_switched_off(self):
+        meta = {"hosts": [{"id": "jarvis", "ip": "10.0.0.10", "ssh": "m-10"}, {"id": "nas", "ip": "10.0.0.10", "api": "synology"},
+                          {"id": "ok", "ip": "10.0.0.6", "ssh": "m-6"}],
+                "sets": [], "syncthing": [{"host": "jarvis", "conf": "{}"}]}
+        asked = []
+        with tempfile.TemporaryDirectory() as d:
+            m = Path(d) / "services-meta.json"
+            m.write_text(json.dumps({"machines": {"10.0.0.10": {"ssh": "m-10", "disabled": True}, "10.0.0.6": {"ssh": "m-6"}}}), encoding="utf-8")
+            with mock.patch.dict(backups.CFG, {"meta": str(m)}), mock.patch.object(backups, "agent_reports", return_value={}), \
+                    mock.patch.object(backups, "ssh_aliases", return_value={"m-10", "m-6"}), \
+                    mock.patch.object(backups, "run_py", side_effect=lambda alias, *a, **k: asked.append(alias) or ({"user": "root"}, "")), \
+                    mock.patch.object(backups, "api_collect", side_effect=lambda *a: asked.append("api") or (None, "x")):
+                res, sres = backups.collect(meta)
+        self.assertEqual(asked, ["m-6"])
+        for got in (res["jarvis"], res["nas"], sres["jarvis"]):
+            self.assertEqual(got, (None, backups.NOT_FOLLOWED))
+        self.assertTrue(backups.not_read(res["jarvis"][1]))
+        self.assertTrue(backups.not_read("connecteur « x » " + backups.STOPPED))
+        self.assertFalse(backups.not_read("ssh: connect to host 10.0.0.10 port 22: No route to host"))
+
+
+class CronVia(unittest.TestCase):
+    def test_the_proxmox_of_cron_via_is_found_again_like_the_machine(self):
+        """« proxmox:101 » brought from another install: « proxmox » is not defined here, the access found for the Proxmox machine is used"""
+        declared = [{"id": "proxmox", "ip": "10.0.0.1", "ssh": "proxmox"}, {"id": "vm", "ip": "10.0.0.6", "ssh": "hote", "cron_via": "proxmox:101"}]
+        resolved = {h["id"]: h for h in backups.resolve_ssh(declared, {"10.0.0.1": "m-1"}, {"hote", "m-1"}, True)}
+        moved = backups.moved_aliases(declared, resolved)
+        self.assertEqual(moved, {"proxmox": "m-1"})
+        self.assertEqual(backups.cron_via("proxmox:101", moved), "m-1:101")
+        self.assertEqual(backups.cron_via("pve:102", moved), "pve:102")   # defined here: left alone
+
+
 class RootCron(unittest.TestCase):
     def test_cron_via_sans_sudo(self):   # root's crontab read through Proxmox: no refused sudo over SSH, it is mailed
         reqs = backups.scan_requests({"sets": []}, {"vm": {"id": "vm", "ssh": "vm", "cron_via": "pve:101"}, "srv": {"id": "srv", "ssh": "srv"}})

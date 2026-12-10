@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.54.0 → 0.54.1
+
+**Nothing to do.** No volume, agent or database change. Good to know: the backups of a machine whose « Machine followed » is off now show « switched off » instead of « unreachable ».
+
 ## 0.53.2 → 0.54.0
 
 **Nothing to do.** No volume, agent or database change. Good to know:

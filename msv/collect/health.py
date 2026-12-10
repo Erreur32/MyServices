@@ -911,15 +911,17 @@ def parse_unattended(lines: list[str], now: int | None) -> dict:
     m = re.search(r'Unattended-Upgrade "(\d+)"', "\n".join(lines))
     stamp = next((int(ln[2:]) for ln in lines if ln.startswith("S ") and ln[2:].isdigit()), None)
     days = round((now - stamp) / 86400, 1) if now and stamp else None
-    return {"available": True, "enabled": bool(m and m.group(1) != "0"), "days": days, "errors": _uu_errors(lines, now)}
+    return {"available": True, "enabled": bool(m and m.group(1) != "0"), "days": days, "errors": _uu_errors(lines, now, stamp)}
 
 
+UU_STAMP_SLACK = 2 * 3600   # the log is in the machine's local time, read here as the collector's: a success must be clearly later
 # unattended-upgrades reads a mirror+file list as a package before seeing it is no .deb, then goes on: not a failure
 _UU_HARMLESS = ("ERROR failed to read deb file ", "/auxfiles/", ".list (")
 
 
-def _uu_errors(lines: list[str], now: int | None) -> list[str]:
-    """The errors of the unattended-upgrades log (« X <date> <text> » lines) in the last 48 hours."""
+def _uu_errors(lines: list[str], now: int | None, stamp: int | None = None) -> list[str]:
+    """The errors of the unattended-upgrades log (« X <date> <text> » lines) in the last 48 hours, and only since the last run that went
+    well: the stamp is written by apt only when unattended-upgrade succeeds, so an error a later run got over is no error any more."""
     errors = []
     for ln in lines:
         if ln.startswith("X ") and not all(part in ln for part in _UU_HARMLESS):
@@ -928,7 +930,7 @@ def _uu_errors(lines: list[str], now: int | None) -> list[str]:
                 t = int(datetime.strptime(when, "%Y-%m-%d %H:%M:%S").timestamp())
             except ValueError:
                 continue
-            if now and now - t <= 48 * 3600:
+            if now and now - t <= 48 * 3600 and not (stamp and stamp > t + UU_STAMP_SLACK):
                 errors.append(ln[2:][:200])
     return errors
 
