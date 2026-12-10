@@ -66,6 +66,17 @@ class NotFollowed(unittest.TestCase):
         self.assertFalse(backups.not_read("ssh: connect to host 10.0.0.10 port 22: No route to host"))
 
 
+class CronVia(unittest.TestCase):
+    def test_the_proxmox_of_cron_via_is_found_again_like_the_machine(self):
+        """« proxmox:101 » brought from another install: « proxmox » is not defined here, the access found for the Proxmox machine is used"""
+        declared = [{"id": "proxmox", "ip": "10.0.0.1", "ssh": "proxmox"}, {"id": "vm", "ip": "10.0.0.6", "ssh": "hote", "cron_via": "proxmox:101"}]
+        resolved = {h["id"]: h for h in backups.resolve_ssh(declared, {"10.0.0.1": "m-1"}, {"hote", "m-1"}, True)}
+        moved = backups.moved_aliases(declared, resolved)
+        self.assertEqual(moved, {"proxmox": "m-1"})
+        self.assertEqual(backups.cron_via("proxmox:101", moved), "m-1:101")
+        self.assertEqual(backups.cron_via("pve:102", moved), "pve:102")   # defined here: left alone
+
+
 class RootCron(unittest.TestCase):
     def test_cron_via_sans_sudo(self):   # root's crontab read through Proxmox: no refused sudo over SSH, it is mailed
         reqs = backups.scan_requests({"sets": []}, {"vm": {"id": "vm", "ssh": "vm", "cron_via": "pve:101"}, "srv": {"id": "srv", "ssh": "srv"}})
