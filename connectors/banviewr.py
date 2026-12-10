@@ -11,6 +11,7 @@ The fields are the ones of the LogviewR connector, so the Security › Fail2ban 
 """
 from __future__ import annotations
 
+import re
 import time
 from datetime import datetime
 
@@ -22,6 +23,10 @@ THREAT_HOURS = 24      # window of the repeat offenders
 THREATS_MAX = 50
 BANS_MAX = 200
 STATS_DAYS = 30        # the long view of /all/stats (its own figures: no history row limit)
+DOMAINS_SINCE = (0, 54, 0)   # BanviewR reads the domain of each ban (/all/domains, `domain` in the history) from this version on
+DOMAINS_DAYS = (1, 7, 30)    # the windows of the bans by domain; 7 days is the one the other statistics use
+DOMAIN_RE = re.compile(r"^(?=.{1,253}$)([a-z0-9-]+\.)+[a-z]{2,}$")
+VERSION_TTL = 3600           # s: BanviewR's version, read again once an hour
 TOP = 10
 FIREWALL_TTL = 900     # the firewall is read every 15 minutes at most
 HOSTS_MAX = 20
@@ -117,6 +122,64 @@ def origin(geo: object) -> dict:
     return {"country": code.upper() if COUNTRY_RE.fullmatch(code) else None, "asn": f"AS{asn.group(1)}" if asn else None, "org": org or None}
 
 
+PATH_UNSAFE = re.compile(r"[^\w/.\-~%?=&+:@]")
+
+
+def _path(v: object) -> str | None:
+    """A path an attacker asked for (third-party text): only the characters of a URL path, cut; None when empty"""
+    t = PATH_UNSAFE.sub("", str(v or ""))[:120]
+    return t or None
+
+
+def _domain(v: object) -> str | None:
+    """A domain BanviewR read in the log lines of a ban, checked (lower case, a name, never an address); None for none or unread"""
+    d = str(v or "").strip().lower()
+    return d if DOMAIN_RE.fullmatch(d) else None
+
+
+def version_tuple(v: str | None) -> tuple[int, ...]:
+    """« 0.54.1 » -> (0, 54, 1); () when unreadable"""
+    m = re.match(r"v?(\d+)\.(\d+)(?:\.(\d+))?", str(v or ""))
+    return tuple(int(x or 0) for x in m.groups()) if m else ()
+
+
+def domain_list(stats: dict) -> list[dict]:
+    """The rows of /all/domains (result.stats.domains), checked: domain, bans, addresses, jails, paths, last ban, most banned addresses"""
+    out = []
+    for d in stats.get("domains") or []:
+        name = _domain(d.get("domain")) if isinstance(d, dict) else None
+        if not name:
+            continue
+        paths = [{"path": _path(x.get("path")), "bans": _n(x.get("bans"))} for x in d.get("paths") or [] if isinstance(x, dict) and _path(x.get("path"))]
+        ips = [{"ip": str(x["ip"]), "count": _n(x.get("count")), "country": origin(x.get("geo"))["country"]}
+               for x in d.get("topIps") or [] if isinstance(x, dict) and IP_RE.fullmatch(str(x.get("ip") or ""))]
+        out.append({"domain": name, "bans": _n(d.get("bans")), "ips": _n(d.get("ips")), "jails": [_jail(j) for j in d.get("jails") or [] if isinstance(j, str)][:8],
+                    "paths": paths[:3], "last": _epoch(d.get("lastBanAt")), "top_ips": ips[:5]})
+    return out
+
+
+def by_domain(windows: dict[int, list[dict]]) -> list[dict]:
+    """The bans by domain over 1, 7 and 30 days, one row per domain. `hits` and `ips` are the 7-day figures, as the other statistics; the
+    details (jails, paths, last ban, addresses) come from the widest window that has the domain."""
+    rows: dict[str, dict] = {}
+    for days in sorted(windows, reverse=True):
+        for d in windows[days]:
+            row = rows.setdefault(d["domain"], {"domain": d["domain"], "hits": 0, "ips": 0, **{k: d[k] for k in ("jails", "paths", "last", "top_ips")}})
+            row[f"bans_{days}d"] = d["bans"]
+            if days == 7:
+                row["hits"], row["ips"] = d["bans"], d["ips"]
+    return sorted(rows.values(), key=lambda r: (-r["ips"], -r["hits"], r["domain"]))
+
+
+def ip_domains(events: list[dict], ip: str) -> list[dict]:
+    """The domains one address went after, from the domain of each of its bans"""
+    hits: dict[str, int] = {}
+    for e in events:
+        if e["ip"] == ip and e.get("domain"):
+            hits[e["domain"]] = hits.get(e["domain"], 0) + 1
+    return [{"domain": d, "hits": n} for d, n in sorted(hits.items(), key=lambda kv: (-kv[1], kv[0]))][:5]
+
+
 def events_of(rows: list) -> list[dict]:
     """Ban history rows as the events ban_stats reads (timeofban, ip, jail, failures), with where the address comes from."""
     out = []
@@ -127,7 +190,7 @@ def events_of(rows: list) -> list[dict]:
             continue
         failures = r.get("failures")
         out.append({"timeofban": t, "ip": ip, "jail": _jail(r.get("jail")), "failures": failures if isinstance(failures, int) else 0,
-                    "origin": origin(r.get("geo"))})
+                    "origin": origin(r.get("geo")), "domain": _domain(r.get("domain"))})
     return out
 
 
@@ -148,6 +211,8 @@ def stats_of(events: list[dict], now: float) -> dict:
     where = {e["ip"]: e["origin"] for e in events}
     for w in stats["top_ips"]:
         w.update(where.get(w["ip"]) or {"country": None, "asn": None, "org": None})
+        if found := ip_domains(events, w["ip"]):   # BanviewR 0.54.0+: the domain read with each ban
+            w["domains"] = found
     return stats
 
 
@@ -215,6 +280,7 @@ class BanviewR(Connector):
                "threat_count": len(threats), "threats": threats[:THREATS_MAX], "stats": stats_of(week, now) if week else None}
         if out["stats"] is not None:
             out["stats"]["wide"] = wide_stats(_obj(self._get(f"/all/stats?days={STATS_DAYS}&slots=false"), "stats"))
+            self._add_domains(out["stats"])
         try:   # a token limited to some instances, or an older BanviewR: no firewall, the rest stays read
             out["firewall"] = self.ctx.cached(f"banviewr-{self.name}-firewall", FIREWALL_TTL, self.firewall)
         except ConnectorError as e:
@@ -222,6 +288,17 @@ class BanviewR(Connector):
         if down:
             out["problems"] = [f"instance « {n} » injoignable : ses prisons manquent" for n in down]
         return out
+
+    def _add_domains(self, stats: dict) -> None:
+        """Bans by domain, from BanviewR 0.54.0 on (its own reading of the log lines kept with each ban); an older one, or a refused call,
+        leaves them to LogviewR (connectors.logviewr.add_log_domains)"""
+        try:
+            if version_tuple(self.ctx.cached(f"banviewr-{self.name}-version", VERSION_TTL, self.version)) < DOMAINS_SINCE:
+                return
+            rows = by_domain({days: domain_list(_obj(self._get(f"/all/domains?days={days}"), "stats")) for days in DOMAINS_DAYS})
+        except ConnectorError:
+            return
+        stats["by_domain"], stats["domains_by"] = rows, "banviewr"
 
     def test(self) -> Result:
         try:
