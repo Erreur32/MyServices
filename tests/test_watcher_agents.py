@@ -92,5 +92,17 @@ class QuietMachine(unittest.TestCase):
         self.assertEqual(watcher.diff_silent(known, kept)[0], [])   # no false « agent_revenu » while it is not followed
 
 
+    def test_vm_d_une_machine_muette(self):
+        data = {"machine_list": [{"ip": "10.0.0.1", "disabled": True, "links": {"guest": {"vmid": 104, "node": "pve"}}},
+                                 {"ip": "10.0.0.2", "links": {"guest": {"vmid": 105, "node": "pve"}}}]}
+        prev = {"vm:pve/104": {"label": "jarvis", "machine": "pve", "target": "VM 104", "up": True},
+                "vm:pve/105": {"label": "autre", "machine": "pve", "target": "VM 105", "up": True}}
+        cur = {k: {**v, "up": False} for k, v in prev.items()}
+        watcher.keep_quiet_guests(data, prev, cur, watcher.quiet_machines(data))
+        self.assertTrue(cur["vm:pve/104"]["up"])   # not followed: its last state stays
+        ev, pend = watcher.diff_virt(prev, cur, {"vm:pve/105": watcher.CONFIRM_RUNS})
+        self.assertEqual([e["key"] for e in ev], ["vm:pve/105"])   # the other VM still raises its stop
+
+
 if __name__ == "__main__":
     unittest.main()
