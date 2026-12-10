@@ -146,7 +146,7 @@ describe("services tombés : une ligne par service, pas par domaine", () => {
     for (const quiet of [{ disabled: true, ping: false }, { off: true, ping: false }]) {
       const d = data([]);
       d.machine_list = [...d.machine_list, { ...haMachine, ...quiet } as unknown as Data["machine_list"][number]];
-      d.connectors = [haConn({ type: "gpuviewr", name: "GpuViewR" }), { type: "npm", name: "NPM", ok: false, message: "401" }];
+      d.connectors = [haConn({ type: "gpuviewr", name: "GpuViewR" }), haConn({ name: "par-dns", host: "dns-only.lan", host_ip: "10.0.0.20" }), { type: "npm", name: "NPM", ok: false, message: "401" }];
       expect(attention({ data: d, now: NOW }).map((i) => i.text)).toEqual(["Connecteur **NPM** (npm) : 401"]);   // a connector reading elsewhere keeps its line
     }
   });
