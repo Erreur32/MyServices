@@ -37,6 +37,7 @@ WELL_KNOWN = ("/favicon.ico", "/favicon.svg", "/apple-touch-icon.png")
 INDEX = "index.json"
 LOCK = ".lock"
 MEDIA = {"png": "image/png", "ico": "image/x-icon", "gif": "image/gif", "jpg": "image/jpeg", "webp": "image/webp", "svg": "image/svg+xml"}
+LOCAL_TLDS = {"lan", "local", "home", "internal", "localdomain", "intranet", "home.arpa"}   # a site name ending here has no public parent
 SVG_START = (b"<svg", b"<?xml", b"<!--", b"<!doctype svg")
 
 
@@ -215,18 +216,44 @@ def _read(opener, url: str, host: str, limit: int, timeout: float):
         return 0, {}, b""
 
 
-def _page(opener, root: str, host: str, timeout: float) -> tuple[str, bytes]:
-    """The home page, whose icons a login page behind a redirect usually declares too"""
-    path = "/"
+def _sibling(host: str, other: str) -> bool:
+    """Another site of the same domain, as home32 -> nextcloud under lan.example.org: a login page shared by several services"""
+    host, other = host.lower(), other.lower()
+    parent = host.partition(".")[2]
+    if not parent or host.replace(".", "").isdigit() or ":" in host:
+        return False
+    if "." not in parent and parent not in LOCAL_TLDS:   # « example.com » has no parent to share with « other.com »
+        return False
+    return other == parent or other.endswith("." + parent)
+
+
+def _follow(location: str, root: str, host: str, path: str) -> tuple[str, str, str] | None:
+    """(root, host, path) a redirect leads to: the same service, or a sibling site asked at the same address with its own name"""
+    if (same := path_of(location, root + path, host)) is not None:
+        return root, host, same
+    try:
+        u = urllib.parse.urlsplit(urllib.parse.urljoin(root + path, location))
+        port = u.port or (443 if u.scheme == "https" else 80)
+    except ValueError:
+        return None
+    if u.scheme not in ("http", "https") or not u.hostname or not _sibling(host, u.hostname):
+        return None
+    ip = urllib.parse.urlsplit(root).hostname
+    return f"{u.scheme}://{ip}:{port}", u.hostname, urllib.parse.urlunsplit(("", "", u.path or "/", u.query, ""))
+
+
+def _page(opener, root: str, host: str, timeout: float) -> tuple[str, str, str, bytes]:
+    """(root, host, path, body) of the home page, whose icons a login page behind a redirect usually declares too"""
+    at = (root, host, "/")
     for _ in range(MAX_HOPS):
-        status, headers, body = _read(opener, root + path, host, MAX_PAGE, timeout)
+        status, headers, body = _read(opener, at[0] + at[2], at[1], MAX_PAGE, timeout)
         location = headers.get("Location") if 300 <= status < 400 else None
         if not location:
-            return path, body
-        path = path_of(location, root + path, host)
-        if path is None:
+            return *at, body
+        if (hop := _follow(location, *at)) is None:
             break
-    return "/", b""
+        at = hop
+    return root, host, "/", b""
 
 
 def _image(opener, root: str, link: str, page_url: str, host: str, timeout: float) -> bytes | None:
@@ -250,8 +277,7 @@ def _from_manifest(opener, root: str, link: str | None, page_url: str, host: str
 
 def fetch(opener, scheme: str, ip: str, port: int, host: str, timeout: float) -> bytes | None:
     """The first icon of the service that is really an image of a sane size: the page's icons, its manifest's, then the usual paths"""
-    root = f"{scheme}://{ip}:{port}"
-    path, page = _page(opener, root, host, timeout)
+    root, host, path, page = _page(opener, f"{scheme}://{ip}:{port}", host, timeout)
     page_url = root + path
     links = [(link, page_url) for link in icon_links(page)] + _from_manifest(opener, root, manifest_link(page), page_url, host, timeout)
     for link, base in links + [(w, page_url) for w in WELL_KNOWN]:
