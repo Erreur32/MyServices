@@ -48,10 +48,11 @@ class Answer:
 class Site:
     """An opener answering from a table of url -> body, or -> Location for a redirect; records what was asked"""
     def __init__(self, pages):
-        self.pages, self.asked = pages, []
+        self.pages, self.asked, self.hosts = pages, [], []
 
     def open(self, req, timeout):
         self.asked.append(req.full_url)
+        self.hosts.append(req.get_header("Host"))
         hit = self.pages.get(req.full_url)
         if isinstance(hit, str):
             headers = Message()
@@ -121,6 +122,23 @@ class Fetch(unittest.TestCase):
         data, site = grab({f"{ROOT_URL}/": b'<link rel="icon" href="https://evil.test/i.png">'})
         self.assertIsNone(data)
         self.assertTrue(all(u.startswith(ROOT_URL) for u in site.asked), site.asked)
+
+    def test_follows_a_sibling_site_of_the_same_domain(self):
+        # home32 sends to the shared login of nextcloud: asked at the same address (NPM), with the sibling's name
+        data, site = grab({f"{ROOT_URL}/": "https://cloud.example.test/login", "https://10.0.0.5:443/login": b'<link rel="icon" href="/c.png">',
+                           "https://10.0.0.5:443/c.png": PNG})
+        self.assertEqual(data, PNG)
+        self.assertEqual(site.hosts[-1], "cloud.example.test")
+        self.assertTrue(all(u.startswith(("http://10.0.0.5", "https://10.0.0.5")) for u in site.asked), site.asked)
+
+    def test_sibling_rule(self):
+        self.assertTrue(favicons._sibling("home32.lan.example.org", "nextcloud.lan.example.org"))
+        self.assertTrue(favicons._sibling("home32.lan.example.org", "lan.example.org"))
+        self.assertTrue(favicons._sibling("home32.lan", "nextcloud.lan"))
+        self.assertFalse(favicons._sibling("example.com", "other.com"))          # a public suffix is no shared parent
+        self.assertFalse(favicons._sibling("app.example.org", "example.org.evil.test"))
+        self.assertFalse(favicons._sibling("app.example.org", "evilexample.org"))
+        self.assertFalse(favicons._sibling("10.0.0.5:8080", "10.0.0.6"))
 
     def test_oversized_or_fake_is_refused(self):
         big = PNG + b"x" * favicons.MAX_ICON
