@@ -60,7 +60,8 @@ class NotFollowed(unittest.TestCase):
                     mock.patch.object(backups, "api_collect", side_effect=lambda *a: asked.append("api") or (None, "x")):
                 res, sres = backups.collect(meta)
         self.assertEqual(asked, ["m-6"])
-        self.assertEqual((res["jarvis"], res["nas"], sres["jarvis"]), ((None, backups.NOT_FOLLOWED),) * 3)
+        for got in (res["jarvis"], res["nas"], sres["jarvis"]):
+            self.assertEqual(got, (None, backups.NOT_FOLLOWED))
         self.assertTrue(backups.not_read(res["jarvis"][1]))
         self.assertTrue(backups.not_read("connecteur « x » " + backups.STOPPED))
         self.assertFalse(backups.not_read("ssh: connect to host 10.0.0.10 port 22: No route to host"))
