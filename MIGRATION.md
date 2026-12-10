@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.54.2 → 0.54.3
+
+**Nothing to do.** Secrets already saved in clear are encrypted at the next save of any connector; to do it at once: `docker compose exec -u myservices myservices python3 -m msv.tools.manage encrypt-secrets`. Keep `secret.key` with your backups, as before.
+
 ## 0.54.1 → 0.54.2
 
 **Nothing to do.** No volume, agent or database change. Good to know: a script that changed an account's e-mail through `PUT /api/v1/me/email` with a session must now send `current` (the account's password) too.

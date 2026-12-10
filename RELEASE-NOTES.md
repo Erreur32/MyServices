@@ -1,27 +1,24 @@
-# Release notes: MyServices 0.54.2
+# Release notes: MyServices 0.54.3
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.54.2** (10 December 2026) is a security update from a review of the sign-in, the API and the MCP server: changing the e-mail address of your account now asks for your password.
+**0.54.3** (10 December 2026) ends the security review started in 0.54.2: every connector secret is now encrypted on disk.
 
 ## For everyone
 
-**Changing your e-mail address asks for your password**
-- The address that receives the « Forgot your password? » link could be changed from a session left open, without the password. Someone using that session could then send the link to their own mailbox and keep the account.
-- Now, in My account, the field « Current password » shows as soon as you edit the address. Wrong tries count like failed sign-ins (10 per address, then 15 minutes of wait), and the previous address receives a message telling it of the change.
-- Two-factor sign-in already blocked this path; this closes it for accounts without it.
+**Every connector secret is encrypted**
+- Passwords and tokens of the connectors are encrypted in `config.json`, with a key kept apart (`secret.key`). That is what lets you export « Settings » without « Secrets » and give it away safely.
+- Four kinds of secret fields had been left out and were written in clear: the API token secret of **Proxmox VE**, **Proxmox Backup Server**, **Proxmox Datacenter Manager** and **OPNsense**, the **OPNsense** key, the **Wazuh** indexer password and the **Home Assistant** MCP address.
+- They are now encrypted like the others. A test now fails whenever a new connector's secret field would be missed.
+- **Values you already saved** are encrypted at the next save of any connector. To do it at once: `docker compose exec -u myservices myservices python3 -m msv.tools.manage encrypt-secrets`.
 
-**Also fixed**
-- With accounts switched off, changing the e-mail gave a server error: it is now a clear refusal.
+## What the second review checked
 
-## What the review checked
-
-Sign-in (argon2, lock-out, cookies, CSRF), two-factor codes, the roles (a viewer account tried every write route: all refused but the ⟳ collection button, as intended), API and MCP tokens and their levels, the reset link, uploaded and fetched images (SVG cleaned, sandboxed), and agent reports. Nothing else needed a change.
+The way secrets are stored, the agent installer (its own account without a shell, files readable by it only, sudo rules limited to exact commands, root scripts owned by root, checked fingerprints for the NPM script and the agent's own updates) and the libraries (pinned with their fingerprints, watched by Dependabot; no open alert). Only the secrets needed a change.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.54.2` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Image**: `ghcr.io/erreur32/myservices:0.54.3` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
 - **Agents**: Linux v16 and Windows v11, unchanged.
-- **API**: `PUT /api/v1/me/email` now needs `current` (the account's password) besides `email`; it was never open to tokens.
-- **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing to do, see [MIGRATION.md](MIGRATION.md).
+- **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing else to do, see [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).
