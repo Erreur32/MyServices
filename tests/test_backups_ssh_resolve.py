@@ -44,6 +44,28 @@ class Resolve(unittest.TestCase):
                 self.assertEqual((backups.ssh_aliases(), backups.machine_aliases()), (set(), {}))
 
 
+class NotFollowed(unittest.TestCase):
+    """A machine whose « Machine suivie » is off: no SSH, no API call, its backups « off » (no alert) until it is followed again"""
+    def test_not_read_and_switched_off(self):
+        meta = {"hosts": [{"id": "jarvis", "ip": "10.0.0.10", "ssh": "m-10"}, {"id": "nas", "ip": "10.0.0.10", "api": "synology"},
+                          {"id": "ok", "ip": "10.0.0.6", "ssh": "m-6"}],
+                "sets": [], "syncthing": [{"host": "jarvis", "conf": "{}"}]}
+        asked = []
+        with tempfile.TemporaryDirectory() as d:
+            m = Path(d) / "services-meta.json"
+            m.write_text(json.dumps({"machines": {"10.0.0.10": {"ssh": "m-10", "disabled": True}, "10.0.0.6": {"ssh": "m-6"}}}), encoding="utf-8")
+            with mock.patch.dict(backups.CFG, {"meta": str(m)}), mock.patch.object(backups, "agent_reports", return_value={}), \
+                    mock.patch.object(backups, "ssh_aliases", return_value={"m-10", "m-6"}), \
+                    mock.patch.object(backups, "run_py", side_effect=lambda alias, *a, **k: asked.append(alias) or ({"user": "root"}, "")), \
+                    mock.patch.object(backups, "api_collect", side_effect=lambda *a: asked.append("api") or (None, "x")):
+                res, sres = backups.collect(meta)
+        self.assertEqual(asked, ["m-6"])
+        self.assertEqual((res["jarvis"], res["nas"], sres["jarvis"]), ((None, backups.NOT_FOLLOWED),) * 3)
+        self.assertTrue(backups.not_read(res["jarvis"][1]))
+        self.assertTrue(backups.not_read("connecteur « x » " + backups.STOPPED))
+        self.assertFalse(backups.not_read("ssh: connect to host 10.0.0.10 port 22: No route to host"))
+
+
 class RootCron(unittest.TestCase):
     def test_cron_via_sans_sudo(self):   # root's crontab read through Proxmox: no refused sudo over SSH, it is mailed
         reqs = backups.scan_requests({"sets": []}, {"vm": {"id": "vm", "ssh": "vm", "cron_via": "pve:101"}, "srv": {"id": "srv", "ssh": "srv"}})
