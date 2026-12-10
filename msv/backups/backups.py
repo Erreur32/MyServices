@@ -48,6 +48,12 @@ GRACE_H = 6  # une copie a ce délai pour rattraper une archive toute neuve
 EVERY_DAYS_MAX = 31   # a copy that runs less often than monthly is not followed on its rhythm
 RANK = {"ok": 0, "archive": 0, "na": 0, "off": 0, "warn": 1, "crit": 2, "down": 3}   # off: its connector switched off in Settings, nothing read, no alert
 STOPPED = "coupé dans Réglages"   # end of the message of a machine read by a connector switched off
+NOT_FOLLOWED = "machine non suivie"   # a machine whose « Machine suivie » is off: not read at all, no alert, until it is followed again
+
+
+def not_read(err: str) -> bool:
+    """A source not read on purpose: its connector switched off, or its machine not followed"""
+    return err.endswith((STOPPED, NOT_FOLLOWED))
 
 
 def _reference_files(src_files: list, each: bool, grace: float, now: float) -> list:
@@ -481,6 +487,15 @@ def machine_aliases() -> dict[str, str]:
     return {ip: m["ssh"] for ip, m in machines.items() if m.get("ssh") and not m.get("disabled")}
 
 
+def not_followed() -> set[str]:
+    """IP of the machines not followed any more (services-meta « disabled »): nothing is read on them"""
+    try:
+        machines = json.loads(Path(CFG["meta"]).read_text(encoding="utf-8")).get("machines", {})
+    except (OSError, ValueError, KeyError):
+        return set()
+    return {ip for ip, m in machines.items() if m.get("disabled")}
+
+
 def resolve_ssh(hosts: list[dict], by_ip: dict[str, str], known: set[str], docker: bool) -> list[dict]:
     """The access of each declared machine, found again from its address when the declared one cannot work here: an alias the SSH config of this
     installation does not define (a declaration brought from another install), or « local » in a container (the collector is not that machine).
@@ -584,11 +599,39 @@ def scan_requests(meta: dict, hosts: dict[str, dict]) -> dict[str, dict]:
     return reqs
 
 
+API_READERS = {"ha": (HomeAssistant, "API HA"), "veeam": (Veeam, "API Veeam"), "pbs": (PbsBackups, "API Proxmox Backup"),
+               "synology": (SynologyBackups, "API Synology")}
+
+
+def _api_results(meta: dict, hosts: dict, skip: set[str]) -> dict:
+    """The machines read by an API, an agent or another install rather than over SSH; a machine not followed is not read"""
+    res = {}
+    for hid, h in hosts.items():
+        api = h.get("api")
+        if hid in skip and api:
+            res[hid] = (None, NOT_FOLLOWED)
+        elif api in API_READERS:
+            cls, label = API_READERS[api]
+            res[hid] = api_collect(cls, h, label)
+        elif api == "agent":
+            res[hid] = agent_collect(h)
+        elif api == "remote":
+            res[hid] = remote_collect(h, [(f"{s['id']}#{i}", loc) for s in meta["sets"] for i, loc in enumerate(s["locations"])
+                                          if loc["host"] == hid and loc.get("path")])
+        elif api == "none":  # origine sans accès (poste sauvegardé par Veeam) : rien à lire, pas « injoignable »
+            res[hid] = ({"user": None, "locs": {}, "disks": [], "crons": [], "cron_root": None}, "")
+    return res
+
+
 def collect(meta: dict) -> tuple[dict, dict]:
     hosts = {h["id"]: h for h in resolve_ssh(meta["hosts"], machine_aliases(), ssh_aliases(), os.environ.get("MYSERVICES_DOCKER") == "1")}
     reqs, reports = scan_requests(meta, hosts), agent_reports()
+    quiet = not_followed()
+    skip = {hid for hid, h in hosts.items() if h.get("ip") and h["ip"] in quiet}
 
     def one(hid):
+        if hid in skip:
+            return hid, (None, NOT_FOLLOWED)
         scan = agent_scan(hosts[hid], reqs[hid], reports)
         if scan is None and hosts[hid].get("agent"):   # no SSH on this machine: never read here instead
             return hid, (None, "agent : pas de relevé récent des sauvegardes")
@@ -603,27 +646,14 @@ def collect(meta: dict) -> tuple[dict, dict]:
         return hid, got
 
     def st(node):
+        if node["host"] in skip:
+            return node["host"], (None, NOT_FOLLOWED)
         return node["host"], run_py(hosts[node["host"]]["ssh"], ST_AGENT, node["conf"], node.get("sudo"))
 
     with ThreadPoolExecutor(max_workers=12) as ex:
         res = dict(ex.map(one, reqs))
         sres = dict(ex.map(st, meta.get("syncthing", [])))
-    for hid, h in hosts.items():
-        if h.get("api") == "ha":
-            res[hid] = api_collect(HomeAssistant, h, "API HA")
-        elif h.get("api") == "veeam":
-            res[hid] = api_collect(Veeam, h, "API Veeam")
-        elif h.get("api") == "pbs":
-            res[hid] = api_collect(PbsBackups, h, "API Proxmox Backup")
-        elif h.get("api") == "synology":
-            res[hid] = api_collect(SynologyBackups, h, "API Synology")
-        elif h.get("api") == "agent":
-            res[hid] = agent_collect(h)
-        elif h.get("api") == "remote":
-            res[hid] = remote_collect(h, [(f"{s['id']}#{i}", loc) for s in meta["sets"] for i, loc in enumerate(s["locations"])
-                                          if loc["host"] == hid and loc.get("path")])
-        elif h.get("api") == "none":  # origine sans accès (poste sauvegardé par Veeam) : rien à lire, pas « injoignable »
-            res[hid] = ({"user": None, "locs": {}, "disks": [], "crons": [], "cron_root": None}, "")
+    res.update(_api_results(meta, hosts, skip))
     for hid, h in hosts.items():
         if h.get("cron_via") and res.get(hid, (None,))[0]:
             res[hid][0]["crons"] += qm_crontab(h["cron_via"])
@@ -807,7 +837,7 @@ def analyse(meta: dict, res: dict, sres: dict, now: float) -> dict:
                 locs.append(L)
                 continue
             if r is None:
-                L["level"], L["detail"] = ("off", err) if err.endswith(STOPPED) else ("down", f"injoignable ({err})")
+                L["level"], L["detail"] = ("off", err) if not_read(err) else ("down", f"injoignable ({err})")
             elif not data or not data.get("exists"):
                 L["level"], L["detail"] = "crit", f"dossier absent : {loc['path']} (à créer sur {L['label']})" if loc.get("path") else "dossier absent"
             elif not data["count"]:
@@ -941,7 +971,7 @@ def analyse(meta: dict, res: dict, sres: dict, now: float) -> dict:
                 dd["level"] = max(dd["level"], "warn" if l["level"] in ("crit", "down") else l["level"], key=RANK.get)
                 if l.get("age") is not None:
                     dd["age"] = l["age"] if dd["age"] is None else min(dd["age"], l["age"])
-        off = r is None and err.endswith(STOPPED)
+        off = r is None and not_read(err)
         lv = _host_level(off, r is not None, [dlevel] + [x["level"] for x in mine])
         hosts_out.append({"id": h["id"], "label": h["label"], "ip": h.get("ip", ""), "kind": h.get("kind", ""), "note": h.get("note", ""),
                           "storage": bool(h.get("storage") or h.get("mount")),
