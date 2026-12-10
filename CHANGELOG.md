@@ -11,6 +11,11 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Added
+- **Service icons found far more often, local domains included.** The collection still reads the icon on the service itself, then, when the backend says nothing (internal Docker address, a machine reachable only from NPM, an https backend that wants the site's name), asks the NPM in front of it with the domain as Host and TLS name, as a browser on the LAN does. It also reads the web app manifest, `/favicon.svg` and `/apple-touch-icon.png`, and services without a domain (`ip:port`) get their icon too. A read that found nothing is tried again after 30 minutes, 2 hours, 6 hours, then daily, instead of a week later. With no icon at all, the logo of the recognised app is shown instead of a letter.
+- **Service page: an « Icon » line.** It shows where the icon came from; « Read again » reads it at once, « Choose an image » sets one by hand (PNG, ICO, GIF, JPEG, WebP or SVG, 256 KB at most), kept until « Read again ».
+- **API: `GET /api/v1/favicons`**, every domain (each NPM alias) and `ip:port` with its icon, with an `ETag`; open to a read token, so LogviewR and BanviewR can show the same icons.
+
 ## v0.53.2 (2026-12-10)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
