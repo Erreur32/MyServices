@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.55.0 → 0.55.1
+
+**Nothing to do.** No volume, agent or database change. Good to know: a backup set created by itself on an empty `/home/backup` (critical « no archive » since the first SSH reading of that machine) is not removed by the update: remove it from Backups › Sets › « Remove » if it is of no use. It will not come back.
+
 ## 0.54.3 → 0.55.0
 
 **Nothing to do.** No volume, agent or database change. Good to know:

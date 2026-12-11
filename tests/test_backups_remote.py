@@ -141,6 +141,16 @@ class Collect(unittest.TestCase):
         old = dict(data, locs={"s#0": {"exists": True, "count": 2, "size": 150, "files": [{"name": "a.vma", "mtime": NOW - 9 * DAY, "size": 100}]}})
         self.assertEqual(backups.analyse(meta, {"remote-box": (old, "")}, {}, NOW)["sets"][0]["locations"][0]["level"], "crit")
 
+    def test_unreadable_folder_is_not_no_archive(self):
+        meta = {"hosts": [{"id": "pve", "label": "Proxmox", "ssh": "proxmox"}],
+                "sets": [{"id": "s", "label": "PVE", "origin": "pve", "max_age_days": 2, "expect_offsite": False,
+                          "locations": [{"host": "pve", "path": "/home/backup", "depth": 1}]}]}
+        data = {"user": "myservices", "locs": {"s#0": {"exists": True, "unreadable": True}}, "disks": [], "crons": [], "cron_root": None}
+        loc = backups.analyse(meta, {"pve": (data, "")}, {}, NOW)["sets"][0]["locations"][0]
+        self.assertEqual(loc["level"], "crit")
+        self.assertIn("dossier illisible par le compte myservices", loc["detail"])
+        self.assertNotIn("aucune archive", loc["detail"])
+
     def test_missing_folder_names_the_path_to_create(self):
         meta = {"hosts": [{"id": "remote-box", "label": "Freebox", "api": "remote"}],
                 "sets": [{"id": "s", "label": "PVE", "origin": "remote-box", "max_age_days": 2, "expect_offsite": False,
