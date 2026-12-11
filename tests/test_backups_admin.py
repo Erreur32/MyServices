@@ -120,6 +120,13 @@ class AutoDefault(Base):
         self.assertEqual(self.scan_with((unreadable, ""))[0], [])
         self.assertFalse(self.meta.exists())                    # rien d'écrit
 
+    def test_dossier_vide_pas_suivi_mais_machine_regardee(self):
+        empty = {"local": [{"path": "/home/backup", "size": 4096, "newest": None, "newest_name": "", "readable": True}]}
+        added, state = self.scan_with((empty, ""))
+        self.assertEqual(added, [])                             # vide : il serait critique « aucune archive » d'emblée
+        self.assertFalse(self.meta.exists())
+        self.assertEqual(json.loads(state.read_text(encoding="utf-8")), ["10.0.0.2"])   # regardée une fois : pas de SSH à chaque passage
+
 
 class Seuil(Base):
     def test_seuil_propose_d_apres_l_age_observe(self):
