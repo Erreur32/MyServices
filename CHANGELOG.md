@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.55.1 (2026-12-11)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Fixed
 - **An empty `/home/backup` is no longer followed by itself.** At the first SSH reading of a machine, its `/home/backup` was followed as soon as it existed, even empty, and the set was critical at once (« no archive »): seen on a Proxmox host whose backups live elsewhere. An empty folder is now left out (« Add backups » still offers it). A set already created this way stays: remove it from Backups › Sets if it is of no use.
 - **A backup folder the reading account cannot open** is now said « folder unreadable by the account X » instead of « no archive ».
