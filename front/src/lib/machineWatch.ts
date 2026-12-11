@@ -138,7 +138,7 @@ export function healthItems(h: HealthHost): WatchItem[] {
   if (h.kernel?.has_errors) {   // only hung tasks: processes waiting on a saturated disk (a big copy, a backup); any other line keeps the general words
     const s = h.kernel.samples ?? [], hung = hungOnly(h);
     const at = /(\d{2}:\d{2}):\d{2}/.exec(s.at(-1) ?? "")?.[1] ?? "?";   // the latest report, short enough for the home line
-    add("warn", "kernel", hung ? byCount(s.length, tx("{0} processus bloqué sur le disque à {1} (copie, sauvegarde ?)", s.length, at), tx("{0} processus bloqués sur le disque à {1} (copie, sauvegarde ?)", s.length, at)) : tx("erreurs noyau récentes"), s);
+    add("warn", "kernel", hung ? byCount(s.length, tx("{0} processus bloqué sur le disque à {1} (copie, sauvegarde ?)", s.length, at), tx("{0} processus bloqués sur le disque à {1} (copie, sauvegarde ?)", s.length, at)) : kernelText(h), s);
   }
   for (const d of h.smart?.disks || []) if (d.failed) add("bad", "smart", tx("SMART : {0} en défaut", d.device));
   if (h.load?.available) {
@@ -182,7 +182,22 @@ function connectorItems(m: Machine, connectors: Connector[]): WatchItem[] {
 /** The hint under a health line (home page, « To watch » frame): only where there is something to know or a setting to change */
 export function healthHelp(h: HealthHost, kind?: string): string {
   if (kind === "kernel" && hungOnly(h)) return tx("Rien à faire si une copie tournait à cette heure : l'avertissement s'efface seul 12 h après.");
+  if (kind === "kernel" && sharesOnly(h)) return tx("Rien à faire si la machine qui partage est éteinte : l'avertissement s'efface seul 12 h après le dernier message.");
   return kind === "disk" || kind === "mem" || kind === "temp" ? tx("Si c'est son niveau normal, monte le seuil dans les réglages de la machine.") : "";
+}
+
+/** Every kernel line is about a Samba share (CIFS): the machine that shares it is off or unreachable, the kernel itself is fine (health.py kernel_shares_only) */
+const SHARE_LINE = /\b(CIFS|SMB[23]?)\b/i;
+export const sharesOnly = (h: HealthHost): boolean => !!h.kernel?.samples?.length && h.kernel.samples.every((l) => SHARE_LINE.test(l));
+
+/** The servers named in the share lines (« \\\\10.0.0.6\\data » gives 10.0.0.6), each once */
+export const shareServers = (lines: string[]): string[] => [...new Set(lines.flatMap((l) => [...l.matchAll(/\\\\([\w.-]+)/g)].map((m) => m[1])))];
+
+/** The kernel notice in words: a share that does not answer, or kernel errors */
+function kernelText(h: HealthHost): string {
+  if (!sharesOnly(h)) return tx("erreurs noyau récentes");
+  const servers = shareServers(h.kernel?.samples ?? []);
+  return servers.length ? tx("partage Samba injoignable ({0})", servers.join(", ")) : tx("partage Samba injoignable");
 }
 
 /** Every kernel line is a hung task: processes waited on a saturated disk (a big copy, a backup), no other kernel error */
