@@ -1,0 +1,16 @@
+# Security policy
+
+MyServices is at an early stage (0.x): only the latest release receives fixes.
+
+## Reporting a vulnerability
+
+Please do not open a public issue. Use GitHub's private reporting instead:
+**Security** tab of this repository, then **Report a vulnerability**.
+
+Include the version, what you did, what happened and, if possible, how to reproduce it.
+You should get a first answer within a week. Once a fix is released, the advisory is published with credit to the reporter, unless you prefer otherwise.
+
+## Scope
+
+MyServices is meant to run on a private network, behind your own reverse proxy. Reports about the application itself
+(authentication, API, agent tokens, stored secrets, the Docker image) are welcome; issues in the services it monitors are not in scope.
