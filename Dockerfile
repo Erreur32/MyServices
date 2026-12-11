@@ -2,7 +2,7 @@
 # Outils système : ssh, ping, ip ; Node pour Archify.
 
 # Nouveau front (front/, React + Vite) : tests, contrôle des types, puis compilation ; seul dist/ passe dans l'image
-FROM node:22-trixie-slim AS front
+FROM node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS front
 WORKDIR /front
 COPY front/package.json front/package-lock.json front/.npmrc ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
@@ -11,7 +11,7 @@ RUN npm test && npm run build
 
 # Node du runtime (Archify, server.py : `node archify.mjs`) : le binaire officiel de l'étape front (même base trixie, même glibc),
 # pas le paquet Debian (trixie : Node 20, fin de vie, CVE-2026-111497 non corrigée). Archify n'a pas besoin de npm.
-FROM python:3.14-slim-trixie
+FROM python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tini openssh-client smbclient iputils-ping iproute2 ca-certificates tzdata \
