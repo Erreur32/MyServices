@@ -11,6 +11,21 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.55.0 (2026-12-11)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **How long kernel errors stay « to watch », per machine.** A new setting in the machine's Settings › Options, « Kernel errors shown »: 1 to 12 hours after the last message, **6 h by default** (it was a fixed 12 h). The journal is still read over 12 h, so agents need no update; older lines are dropped by the server.
+
+### Changed
+- **An unreachable Samba share is no longer called a kernel error.** When every kernel line is a CIFS message (a share whose server is off or does not answer), the notice says « Samba share unreachable (server address) », with « Nothing to do if the machine sharing it is off ». Alerts sent to the channels say « Samba share » instead of « kernel ». A real kernel error among them keeps the usual wording.
+- **The « To watch » frame of a machine always opens in full**, every line unfolded (kernel log, services). « Reduce » still works, for the current visit only.
+
+### Documentation
+- **README (English and French) reviewed**: the current menu (six groups; agents and SSH connections are under Collection › Agents and SSH), a new **Health checks** section (what is checked, thresholds, per-machine settings), a **Troubleshooting** section, a quick start in four steps, update steps with MIGRATION.md, the missing connectors (Virgin Media Hub 5 / Ziggo SmartWifi, local DNS through the agent) and variables (`MYSERVICES_COOKIE_SECURE`, `MYSERVICES_NETSCAN_EVERY`). Synology DSM is now marked as confirmed by a user (DSM 7.1).
+- The list of connector ideas says which are still to write; the historical page plan of October left the repository.
+
 ## v0.54.3 (2026-12-10)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
