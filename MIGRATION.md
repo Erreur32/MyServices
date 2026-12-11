@@ -5,6 +5,12 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.54.3 → 0.55.0
+
+**Nothing to do.** No volume, agent or database change. Good to know:
+- **Kernel errors now stay « to watch » 6 h** after their last message instead of 12 h. To keep 12 h on a machine: its Settings › Options › « Kernel errors shown ».
+- Agents need no update: the kernel journal is still read over 12 h with the same command, and the server keeps only the lines of the chosen window.
+
 ## 0.54.2 → 0.54.3
 
 **Nothing to do.** Secrets already saved in clear are encrypted at the next save of any connector; to do it at once: `docker compose exec -u myservices myservices python3 -m msv.tools.manage encrypt-secrets`. Keep `secret.key` with your backups, as before.
