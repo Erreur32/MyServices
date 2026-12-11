@@ -1609,6 +1609,20 @@ def kernel_level(kernel: dict) -> str:
     return "warn" if kernel.get("has_errors") else "ok"
 
 
+SHARE_LINE_RE = re.compile(r"\b(CIFS|SMB[23]?)\b", re.I)   # a network share (Samba) mount talking: its server off or unreachable, not a kernel fault
+
+
+def kernel_shares_only(kernel: dict) -> bool:
+    """Every kernel line is about a Samba share (CIFS): the machine that shares it is off or unreachable, the kernel itself is fine."""
+    samples = kernel.get("samples") or []
+    return bool(samples) and all(SHARE_LINE_RE.search(str(ln)) for ln in samples)
+
+
+def kernel_name(kernel: dict) -> str:
+    """The word for the kernel control in a summary: « partage Samba » when only a share is talking, else « noyau »."""
+    return "partage Samba" if kernel_shares_only(kernel) else "noyau"
+
+
 def load_level(load: dict) -> str:
     if not load.get("available"):
         return "na"
@@ -1833,7 +1847,7 @@ def build_discord_payload(stats: dict) -> dict:
         if h["systemd"]["failed"]:
             bits.append(f"{plural(len(h['systemd']['failed']), 'service')} KO")
         if h["kernel"]["has_errors"]:
-            bits.append("erreurs kernel")
+            bits.append("partage Samba injoignable" if kernel_shares_only(h["kernel"]) else "erreurs kernel")
         if h["reboot_required"]:
             bits.append("reboot requis")
         if load_level(h["load"]) not in ("ok", "na"):
@@ -2251,7 +2265,7 @@ def host_reasons(h: dict) -> str:
     if not h["reachable"]:
         return "SSH injoignable"
     sub = (("disque", disk_level(h["disks"])), ("systemd", systemd_level(h["systemd"])),
-           ("docker", docker_level(h["docker"])), ("noyau", kernel_level(h["kernel"])),
+           ("docker", docker_level(h["docker"])), (kernel_name(h["kernel"]), kernel_level(h["kernel"])),
            ("charge", load_level(h["load"])), ("SSH", ssh_auth_level(h["ssh_auth"])),
            ("SMART", smart_level(h["smart"])), ("température", temp_level(h.get("temp"))), ("mémoire", resources_level(h.get("res"))))
     return ", ".join(f"{name} {LEVEL_LABEL[lvl]}" for name, lvl in sub if lvl in ("warn", "crit"))
