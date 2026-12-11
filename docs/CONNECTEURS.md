@@ -69,7 +69,7 @@ python3 -m unittest discover -s tests
 
 ## Formes de données communes
 
-Ce qu'un connecteur (ou la santé, la veille, les sauvegardes) produit se plie à `models.py` : `Machine`, `Service`, `Health`,
+Ce qu'un connecteur (ou la santé, la veille, les sauvegardes) produit se plie à `msv/core/models.py` : `Machine`, `Service`, `Health`,
 `Backup`, `Event`, `Alert` (pydantic). Un champ en plus est gardé ; un champ de base manquant ou mal typé est refusé par
 `models.validate()`, utilisé par les tests. Le front lit les mêmes formes (`front/src/types.ts`).
 

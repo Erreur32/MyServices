@@ -72,5 +72,23 @@ class KernelErrors(unittest.TestCase):
         self.assertTrue(health.collect_kernel_errors(lambda cmd, timeout=0: (0, line))["has_errors"])
 
 
+
+
+@unittest.skipIf(health is None, "health.py needs its dependencies (run in the image)")
+class SharesOnly(unittest.TestCase):
+    CIFS = "déc. 10 22:15:01 dev kernel: CIFS: VFS: \\\\10.0.0.6 Send error in SessSetup = -11"
+
+    def test_only_share_lines_name_the_share(self):
+        k = {"has_errors": True, "samples": [self.CIFS, self.CIFS]}
+        self.assertTrue(health.kernel_shares_only(k))
+        self.assertEqual(health.kernel_name(k), "partage Samba")
+
+    def test_a_real_kernel_error_stays_a_kernel_error(self):
+        k = {"has_errors": True, "samples": [self.CIFS, "déc. 10 22:16:01 dev kernel: EXT4-fs error"]}
+        self.assertFalse(health.kernel_shares_only(k))
+        self.assertEqual(health.kernel_name(k), "noyau")
+        self.assertFalse(health.kernel_shares_only({"has_errors": False, "samples": []}))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -43,7 +43,7 @@ import { veeamOf, type VeeamRow } from "../lib/veeamMachines";
 import { primary, quiet } from "../lib/forms";
 import { copyText } from "../lib/clipboard";
 import { flash } from "../lib/flash";
-import { SHARE_STATE, UU_STALE_DAYS, WATCH_SECTION, ZFS_BAD, healthHelp, healthItems, kernelLine, watchItems, worst, type WatchItem, type WatchKind, type WatchTone } from "../lib/machineWatch";
+import { SHARE_STATE, UU_STALE_DAYS, WATCH_SECTION, ZFS_BAD, healthHelp, healthItems, kernelHours, kernelLine, watchItems, worst, type WatchItem, type WatchKind, type WatchTone } from "../lib/machineWatch";
 import { MachineIcon } from "../components/MachineIcon";
 import { FollowAsk, FollowIcon } from "../components/MachineFollow";
 import { InfoNote } from "../components/InfoNote";
@@ -449,7 +449,6 @@ function WatchList({ items, wrap = false, quiet = false, ip }: Readonly<{ items:
 function showWatch(root: HTMLElement | null, kind: WatchKind) {
   flash(root?.querySelector<HTMLElement>(`[data-watch="${kind}"]`) ?? root?.querySelector<HTMLElement>(`[data-sec="${WATCH_SECTION[kind]}"]`));
 }
-const WATCH_SMALL_KEY = "ms.machine.watch.small";
 
 const TONE_ORDER: Record<WatchTone, number> = { bad: 0, warn: 1, info: 2 };
 /** The notices explained in the frame itself (their log is here), so no « show where » target */
@@ -458,12 +457,11 @@ const EXPLAINED_HERE: ReadonlySet<WatchKind> = new Set<WatchKind>(["kernel"]);
 /** « To watch » frame of the overview: one line per notice, worst first; a line with messages behind it unfolds (the log, copy, set aside); what to do under it.
  *  Notices set aside by the viewer stay listed at the bottom, to bring them back. */
 function WatchSummary({ items, h, ip, focus, onShow }: Readonly<{ items: WatchItem[]; h?: HealthHost; ip?: string; focus?: { kind: WatchKind; n: number } | null; onShow?: (kind: WatchKind) => void }>) {
-  const [small, setSmall] = useState(() => { try { return localStorage.getItem(WATCH_SMALL_KEY) === "1"; } catch { return false; } });   // reduced to its title line, kept by this browser
-  const [open, setOpen] = useState<ReadonlySet<WatchKind>>(new Set());
+  const [small, setSmall] = useState(false);   // always shown in full on arrival; « Reduce » lasts this visit only
+  const [closed, setClosed] = useState<ReadonlySet<WatchKind>>(new Set());   // every line unfolded by default (its log, its services); folded only by hand
   const { ignored, set } = useContext(KernelIgnore);
-  useEffect(() => { if (focus) { setSmall(false); setOpen((o) => new Set([...o, focus.kind])); } }, [focus]);   // opened at a notice (#…/watch/kernel): that line unfolded
-  const pick = (v: boolean) => { setSmall(v); try { localStorage.setItem(WATCH_SMALL_KEY, v ? "1" : "0"); } catch { /* storage refused: the choice lasts this visit */ } };
-  const toggle = (k: WatchKind) => setOpen((o) => { const n = new Set(o); if (n.has(k)) { n.delete(k); } else { n.add(k); } return n; });
+  useEffect(() => { if (focus) { setSmall(false); setClosed((o) => { const n = new Set(o); n.delete(focus.kind); return n; }); } }, [focus]);   // opened at a notice (#…/watch/kernel): that line unfolded
+  const toggle = (k: WatchKind) => setClosed((o) => { const n = new Set(o); if (n.has(k)) { n.delete(k); } else { n.add(k); } return n; });
   const kernelAside = !!h?.kernel?.has_errors && ignored[h.id] === kernelSig(h.kernel.samples);
   if (!items.length && !kernelAside) return null;   // nothing to watch: no block
   const count = (t: WatchTone) => items.filter((i) => i.tone === t).length;
@@ -474,14 +472,14 @@ function WatchSummary({ items, h, ip, focus, onShow }: Readonly<{ items: WatchIt
         <Eye size={13} aria-hidden />{tx("À surveiller")}
         <span className="ml-auto flex items-center gap-1.5 normal-case tracking-normal">
           {(["bad", "warn", "info"] as WatchTone[]).filter(count).map((t) => <Badge key={t} tone={t === "info" ? "info" : t}>{count(t)}</Badge>)}
-          <button type="button" onClick={() => pick(!small)} aria-expanded={!small} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted hover:bg-bg2 hover:text-txt">
+          <button type="button" onClick={() => setSmall(!small)} aria-expanded={!small} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted hover:bg-bg2 hover:text-txt">
             {small ? <><ChevronDown size={13} aria-hidden />{tx("Afficher")}</> : <><ChevronUp size={13} aria-hidden />{tx("Réduire")}</>}
           </button>
         </span>
       </h3>
       {!small && <ul className="mt-2 flex flex-col gap-1.5">
         {sorted.map((it) => (
-          <WatchLine key={`${it.kind}:${it.text}`} it={it} h={h} ip={ip} open={open.has(it.kind)} onToggle={() => toggle(it.kind)}
+          <WatchLine key={`${it.kind}:${it.text}`} it={it} h={h} ip={ip} open={!closed.has(it.kind)} onToggle={() => toggle(it.kind)}
             onShow={onShow && !EXPLAINED_HERE.has(it.kind) ? () => onShow(it.kind) : undefined} onAside={h ? () => set(h.id, kernelSig(h.kernel?.samples)) : undefined} />
         ))}
       </ul>}
@@ -515,21 +513,21 @@ function WatchLine({ it, h, ip, open, onToggle, onShow, onAside }: Readonly<{ it
         {onShow && <button type="button" onClick={onShow} title={tx("Voir où dans cette fenêtre")} aria-label={tx("Voir où dans cette fenêtre")} className="shrink-0 rounded p-1 text-dim hover:text-txt"><Crosshair size={13} aria-hidden /></button>}
       </div>
       {help && <span className="pl-8 text-xs text-dim">{help}</span>}
-      {fold && open && <div className="ml-8"><WatchDetail it={it} lines={lines} ip={it.kind === "kernel" ? ip : undefined} onAside={it.kind === "kernel" ? onAside : undefined} /></div>}
+      {fold && open && <div className="ml-8"><WatchDetail it={it} lines={lines} hours={kernelHours(h)} ip={it.kind === "kernel" ? ip : undefined} onAside={it.kind === "kernel" ? onAside : undefined} /></div>}
     </li>
   );
 }
 
 /** The messages behind a notice, unfolded: where they come from, the log, copy (to paste into a report or a search), set aside (kernel).
  *  `ip` (admins, kernel log): each line can be marked as a known, harmless message, on this machine or on every machine. */
-function WatchDetail({ it, lines, ip, onAside }: Readonly<{ it: WatchItem; lines: string[]; ip?: string; onAside?: () => void }>) {
+function WatchDetail({ it, lines, hours, ip, onAside }: Readonly<{ it: WatchItem; lines: string[]; hours: number; ip?: string; onAside?: () => void }>) {
   const [copied, setCopied] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const copy = () => void copyText(lines.join("\n")).then((ok) => { setCopied(ok); setTimeout(() => setCopied(false), 1500); });
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        {it.kind === "kernel" && <Dim>{tx("sur 12 h, relevées par journalctl -k")}</Dim>}
+        {it.kind === "kernel" && <Dim>{tx("sur {0} h, relevées par journalctl -k", hours)}</Dim>}
         <button type="button" onClick={copy} className={`ml-auto ${SMALL_BTN}`} title={tx("Copier ces messages")}>
           {copied ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}{copied ? tx("Copié") : tx("Copier")}
         </button>

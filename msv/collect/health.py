@@ -128,7 +128,7 @@ def load_hosts(agent_ips: frozenset | set = frozenset()) -> tuple[list[dict], di
         hosts.append({"id": hid, "name": f"{m['name']} · {ip}",  # « Nom · IP » : l'IP est relue par la page
                       "mode": "local" if alias == "local" else "ssh", "target": alias, "vm": bool(m.get("vm")),
                       "os": m.get("os", "linux"), "ip": ip, "off": bool(m.get("off")),
-                      "sources": _list_of(m, "health_sources"), "stopped_ok": _list_of(m, "stopped_ok"), "temp_warn_c": m.get("temp_warn_c"),
+                      "sources": _list_of(m, "health_sources"), "stopped_ok": _list_of(m, "stopped_ok"), "temp_warn_c": m.get("temp_warn_c"), "kernel_hours": m.get("kernel_hours"),
                       "kernel_ignore": [*_list_of(meta, "kernel_ignore"), *_list_of(m, "kernel_ignore")],   # known kernel messages: every machine's, then its own
                       **{k: m.get(k) for k in LIMIT_KEYS}})
     return hosts, meta
@@ -356,22 +356,52 @@ def _kernel_error_line(ln: str) -> bool:
     return not ln.startswith(("Hint:", "Users in groups", "Pass -q")) and not KERNEL_IGNORE_RE.search(ln)
 
 
-def collect_kernel_errors(run, known=()) -> dict:
-    """The kernel errors of the last 12 h, minus the harmless ones: the built-in list (KERNEL_IGNORE_RE) and the messages the user
-    marked as known (`known`, kernel_known patterns: every machine's, then this one's). `known` counts the lines they hid."""
+KERNEL_HOURS, KERNEL_HOURS_MAX = 6, 12   # kernel lines kept: the last 6 h by default (machine setting kernel_hours); KERNEL_CMD reads 12 h, the most
+_JOURNAL_TIME_RE = re.compile(r"^\S+\s+(\d{1,2})\s+(\d{2}):(\d{2}):(\d{2})\s")   # « déc. 10 22:15:01 host … » : day of the month and time
+
+
+def journal_age_s(line: str, now: datetime) -> float | None:
+    """Seconds since a journal line was written (its day and time, local time like the machines), None when it has no readable time.
+    The journal read covers 12 h at most: the line is from today, or from yesterday when its day differs or its time is still to come."""
+    m = _JOURNAL_TIME_RE.match(line)
+    if not m:
+        return None
+    day, hh, mm, ss = (int(x) for x in m.groups())
+    try:
+        at = now.replace(hour=hh, minute=mm, second=ss, microsecond=0)
+    except ValueError:
+        return None
+    if day != now.day or at > now + timedelta(minutes=10):   # a few minutes ahead: the clocks differ a little, still today
+        at -= timedelta(days=1)
+    return max((now - at).total_seconds(), 0.0)
+
+
+def kernel_hours(value) -> int:
+    """The window of a machine (its setting kernel_hours), KERNEL_HOURS when unset or out of range."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= KERNEL_HOURS_MAX else KERNEL_HOURS
+
+
+def collect_kernel_errors(run, known=(), hours=None, now: datetime | None = None) -> dict:
+    """The kernel errors of the last `hours` (machine setting kernel_hours, 6 h by default; None: the 12 h read), minus the harmless ones: the built-in list
+    (KERNEL_IGNORE_RE) and the messages the user marked as known (`known`, kernel_known patterns: every machine's, then this one's).
+    `known` counts the lines they hid. The command reads 12 h (its text is what agents report under): older lines are dropped here."""
     # Pas de 2>&1 : le hint "vous ne voyez pas les messages des autres utilisateurs..."
     # (compte hors groupes adm/systemd-journal) part sur stderr et ne doit pas polluer stdout.
     rc, out = run(KERNEL_CMD, timeout=15)
     lines, hidden, is_known = [], 0, kernel_known.matcher(known)
+    limit, now = (kernel_hours(hours) * 3600 if hours is not None else None), now or datetime.now()   # no hours: every line read (12 h)
     for ln in (out.splitlines() if rc == 0 else []):
         ln = ln.strip()
         if not _kernel_error_line(ln):
+            continue
+        age = journal_age_s(ln, now) if limit else None
+        if age is not None and age > limit:
             continue
         if is_known(ln):
             hidden += 1
             continue
         lines.append(ln[:200])
-    return {"has_errors": bool(lines), "samples": lines[-8:], **({"known": hidden} if hidden else {})}   # the 8 most recent (the journal comes oldest first)
+    return {"has_errors": bool(lines), "samples": lines[-8:], **({"hours": limit // 3600} if limit else {}), **({"known": hidden} if hidden else {})}   # the 8 most recent (the journal comes oldest first)
 
 
 def collect_reboot_required(run) -> bool:
@@ -1609,6 +1639,20 @@ def kernel_level(kernel: dict) -> str:
     return "warn" if kernel.get("has_errors") else "ok"
 
 
+SHARE_LINE_RE = re.compile(r"\b(CIFS|SMB[23]?)\b", re.I)   # a network share (Samba) mount talking: its server off or unreachable, not a kernel fault
+
+
+def kernel_shares_only(kernel: dict) -> bool:
+    """Every kernel line is about a Samba share (CIFS): the machine that shares it is off or unreachable, the kernel itself is fine."""
+    samples = kernel.get("samples") or []
+    return bool(samples) and all(SHARE_LINE_RE.search(str(ln)) for ln in samples)
+
+
+def kernel_name(kernel: dict) -> str:
+    """The word for the kernel control in a summary: « partage Samba » when only a share is talking, else « noyau »."""
+    return "partage Samba" if kernel_shares_only(kernel) else "noyau"
+
+
 def load_level(load: dict) -> str:
     if not load.get("available"):
         return "na"
@@ -1787,7 +1831,7 @@ def collect_linux(host: dict, run) -> dict:
     systemd = collect_systemd(run)
     docker = collect_docker(run, host.get("stopped_ok"))
     apt = collect_apt(run)
-    kernel = collect_kernel_errors(run, host.get("kernel_ignore"))
+    kernel = collect_kernel_errors(run, host.get("kernel_ignore"), kernel_hours(host.get("kernel_hours")))
     reboot_required = collect_reboot_required(run)
     load = collect_load(run)
     ssh_auth = collect_ssh_auth(run)
@@ -1833,7 +1877,7 @@ def build_discord_payload(stats: dict) -> dict:
         if h["systemd"]["failed"]:
             bits.append(f"{plural(len(h['systemd']['failed']), 'service')} KO")
         if h["kernel"]["has_errors"]:
-            bits.append("erreurs kernel")
+            bits.append("partage Samba injoignable" if kernel_shares_only(h["kernel"]) else "erreurs kernel")
         if h["reboot_required"]:
             bits.append("reboot requis")
         if load_level(h["load"]) not in ("ok", "na"):
@@ -2075,7 +2119,7 @@ def compute_host_blocks(h: dict) -> dict:
         kernel_block = "<div class='muted'>Non relevé (Beszel seul)</div>"
     else:
         kernel_block = ("<div class='muted'>✅ Aucune erreur critique ou disque (journal Système, 12h)</div>"
-                        if h.get("os") == "windows" else "<div class='muted'>✅ Aucune erreur kernel (12h)</div>")
+                        if h.get("os") == "windows" else "<div class='muted'>✅ Aucune erreur kernel récente</div>")
 
     apt = h["apt"]
     if apt.get("available") is False:
@@ -2251,7 +2295,7 @@ def host_reasons(h: dict) -> str:
     if not h["reachable"]:
         return "SSH injoignable"
     sub = (("disque", disk_level(h["disks"])), ("systemd", systemd_level(h["systemd"])),
-           ("docker", docker_level(h["docker"])), ("noyau", kernel_level(h["kernel"])),
+           ("docker", docker_level(h["docker"])), (kernel_name(h["kernel"]), kernel_level(h["kernel"])),
            ("charge", load_level(h["load"])), ("SSH", ssh_auth_level(h["ssh_auth"])),
            ("SMART", smart_level(h["smart"])), ("température", temp_level(h.get("temp"))), ("mémoire", resources_level(h.get("res"))))
     return ", ".join(f"{name} {LEVEL_LABEL[lvl]}" for name, lvl in sub if lvl in ("warn", "crit"))

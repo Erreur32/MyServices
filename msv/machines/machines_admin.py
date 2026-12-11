@@ -37,10 +37,11 @@ BAD_IP = "IP invalide"
 FLAGS = ("off", "gateway", "npm", "npm_only", "vm", "disabled")
 TEXT = ("name", "role", "ssh", "adguard", "adguard_sync", "health", "os", "icon")
 PAGE = TEXT + FLAGS + ("health_sources", "stopped_ok", "temp_warn_c", "disk_warn_pct", "disk_crit_pct", "mem_warn_pct", "mem_crit_pct",
-                       "agent_ports", "agent_ignore", "kernel_ignore")   # every field the Machines page (and machines_config) may set
+                       "agent_ports", "agent_ignore", "kernel_ignore", "kernel_hours")   # every field the Machines page (and machines_config) may set
 AGENT_PORTS_MODES = ("all", "reachable", "none")   # ports its agent reports -> services: every one, only those the collector reaches, or none
 LIMIT_LABELS = {"disk_warn_pct": "seuil disque (à surveiller)", "disk_crit_pct": "seuil disque (critique)",
                 "mem_warn_pct": "seuil mémoire (à surveiller)", "mem_crit_pct": "seuil mémoire (critique)"}
+KERNEL_HOURS_MAX = 12   # h: kernel errors kept on the page (health.KERNEL_HOURS_MAX, the journal read covers 12 h)
 TEMP_WARN_MIN, TEMP_WARN_MAX = 50, 110   # °C: a processor warning threshold a machine may set for itself (default: health.TEMP_WARN_C)
 STOPPED_OK_MAX = 30  # containers that may stay stopped, per machine
 HEALTH_SOURCES = ("ssh", "agent", "beszel")  # priorité de lecture de la santé (health.py : source_order)
@@ -299,6 +300,11 @@ def _clean(m: dict) -> dict:
             out["kernel_ignore"] = kernel_known.clean(ki)
         except ValueError as e:
             raise MachineError(str(e)) from None
+    kh = m.get("kernel_hours")
+    if kh not in (None, ""):
+        if isinstance(kh, bool) or not str(kh).strip().isdigit() or not 1 <= int(kh) <= KERNEL_HOURS_MAX:
+            raise MachineError(f"erreurs noyau : une durée entière entre 1 et {KERNEL_HOURS_MAX} h")
+        out["kernel_hours"] = int(kh)
     t = m.get("temp_warn_c")
     if t not in (None, ""):
         if isinstance(t, bool) or not str(t).strip().isdigit() or not TEMP_WARN_MIN <= int(t) <= TEMP_WARN_MAX:

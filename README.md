@@ -40,9 +40,7 @@
 > between versions.
 >
 > - **What is solid**: the core (collection, health, history, alerts, accounts, API and MCP) and the connectors used every day on the
->   author's own network: **Nginx Proxy Manager, AdGuard Home, Beszel, Cloudflare, Dockhand, Dozzle, Frigate, Glances, GpuViewR, Hermes Agent, Home
->   Assistant, LogviewR, MynetworK (and, through it, UniFi and the Freebox), Netatmo, Nextcloud, Ollama, Open WebUI, Rybbit, Speedtest Tracker,
->   Tapo, Tautulli, UniFi Network, Uptime Kuma, Wazuh and Web-Check**.
+>   author's own network (about 25 of them, [in bold in the table](#connectors)).
 > - **What is less tested**: the other connectors were written from each service's documentation and tried against simulated servers only,
 >   so they may not match every version or setup; the same goes for the Windows agent (one PC so far). The [table of connectors](#connectors)
 >   below says which is which. If one does not match your real service, please tell us.
@@ -51,7 +49,7 @@
 > - **Feedback is welcome**: [questions and ideas](https://github.com/Erreur32/MyServices/discussions), bug reports and connector requests
 >   (see below). Pull requests are not handled yet.
 >
-> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.54.3`, `0.54.4`…).
+> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.55.0`, `0.55.1`…).
 > Details: [CHANGELOG.md](CHANGELOG.md) (always in English) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (in English).
 
 ## Local only, private by design
@@ -73,7 +71,8 @@ tells you what needs your attention.
 - **More than 80 connectors**: Nginx Proxy Manager, AdGuard Home, Home Assistant, Proxmox, UniFi, MynetworK, Beszel, Ollama, Frigate… (which ones are proven: see [Connectors](#connectors)).
 - **Live tiles with a history**: reachability, health, processor and memory, services, backups, and the speed of your Internet link (Freebox and UniFi), over 24 hours, 3 days or 7 days.
 - **A history** of every event, with what detected it and where the data came from.
-- **System binaries** (programs installed by hand: `curl | bash`, a downloaded binary): their version against the latest stable GitHub release, and whether their service runs. Read every 6 h, or at once with « Read again now » (a whole network or one machine; over SSH in about a minute, by an agent at its next report). Never updated for you: the official command is shown, to run yourself. A program is never run as root when another account can change it: read by root, it runs under the account that owns its file; a file others can write is never run, and its sheet gives the command that fixes it.
+- **Health checks** per machine: disks and SMART, memory, load and temperature, failed services, Docker, kernel errors, network shares, updates waiting; each problem said in words, with its own thresholds per machine (see [Health checks](#health-checks)).
+- **System binaries** (programs installed by hand: `curl | bash`, a downloaded binary): their version against the latest stable GitHub release, and whether their service runs. Never updated for you: the official command is shown, to run yourself.
 - **Service icons**: each service shows its logo or the favicon of its own site, read directly on the service, never through a third party.
 - **Diagrams** drawn for you (network, machine access, backups, alerts, and more in one click).
 - **Alerts and notifications** on Discord, Telegram and webhook.
@@ -92,7 +91,7 @@ Checked on the author's real network (about 20 machines and 200 services):
 - **Home Assistant over MQTT**: devices and sensors created in the author's Home Assistant (Mosquitto broker).
 - **Connectors**: those [in bold in the table](#connectors).
 
-Not validated on a real installation yet: the other connectors, including Proxmox, Veeam and Synology (waiting for a tester).
+Not validated on a real installation yet: the other connectors, including Proxmox and Veeam (waiting for a tester). Synology DSM was confirmed by a user (DSM 7.1).
 
 ## Quick start (on a test machine)
 
@@ -104,13 +103,17 @@ curl -fsSLo .env https://raw.githubusercontent.com/Erreur32/MyServices/main/depl
 docker compose up -d
 ```
 
-Then open **`http://<IP>:8090/`** (the app is at the root of the site; the old `/myservices/…` addresses still work and redirect) **within 30 minutes** to create the admin account (after that delay:
-`docker compose restart myservices`) and follow the **setup assistant**, which opens by itself the first time (five short steps: welcome, this machine, the network, how to read each machine, what to do next; every step can be skipped and redone, from the account menu: "Review the setup assistant"), then the **Help** page of the account menu. The app's SSH key and the command to authorize it on a machine are in **Machines › SSH connections**.
+Then:
+
+1. Open **`http://<IP>:8090/`** **within 30 minutes** and create the admin account (after that delay: `docker compose restart myservices`, then try again).
+2. Follow the **setup assistant**, which opens by itself the first time: five short steps (welcome, this machine, the network, how to read each machine, what to do next). Every step can be skipped and redone from the account menu, « Review the setup assistant ».
+3. Authorize the app on your Linux machines: its SSH key and the one-line command are in **Collection › Agents and SSH › SSH connections**. For a Windows PC (or a Linux machine without SSH), install the agent from the machine's page, **Access** tab.
+4. The **Help** page (account menu, top right) explains each page.
 
 > **The app listens on port `8090`.** It is a setting, not a fixed value: if 8090 is already taken on your machine, put **`MYSERVICES_PORT=8095`** (or any free port) in a `.env` file next to `docker-compose.yaml` (example: [`deploy/env.example`](deploy/env.example), downloaded by the second `curl` above), then run `docker compose up -d` and open `http://<IP>:8095/`. The container uses the host network, so editing a `ports:` mapping would do nothing.
 
-Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.54.3` pins a version, `:main` tracks the latest commit of the `main` branch.
-Update: `docker compose pull && docker compose up -d` (settings and data live in the `./config` and `./data` volumes).
+Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.55.0` pins a version, `:main` tracks the latest commit of the `main` branch.
+Update: copy `./config` and `./data` first, read [MIGRATION.md](MIGRATION.md) for the version you go to (most say « Nothing to do »), then `docker compose pull && docker compose up -d`. Settings and data live in those two volumes.
 
 ---
 
@@ -128,15 +131,16 @@ Pull requests are not handled yet (see the notice at the top).
 <details>
 <summary><b>What you see: the menu</b></summary>
 
-One menu on the left holds every page, in five groups; the views of a page are its sub-pages, listed under it, each with its own address. What needs your attention is the « Alerts » filter of each list (Security: its Overview). An entry appears once its source is linked.
+One menu on the left holds every page, in six groups; the views of a page are its sub-pages, listed under it, each with its own address. What needs your attention is the « Alerts » filter of each list (Security: its Overview). An entry appears once its source is linked.
 
 | Group | Pages |
 |---|---|
-| **Overview** | **Home** (dashboard: what needs your attention, then counters that open the page already filtered; Events: from the last 24 h to one year, as dots, bars, curve or heat map; Availability) |
-| **Inventory** | **Machines** (every machine, each with its own page and settings; devices seen by your tools but not followed; agents; SSH connections and the app's SSH key), **Services** (NPM hosts and local services, each with its page, read and edited in place; each « to check » point can be said normal, and comes back if the host changes; a host whose names Cloudflare points to private addresses only is « LAN », not « public? »; new services; system binaries; declare a service, through « + Service »), **Network** (UniFi, Internet box, scan, equipment and devices, diagnostic), **DNS** (AdGuard Home: servers, details), **Cloudflare** (what to improve and why, traffic, security, server and cache, DNS, domains side by side, each proxied name checked against NPM, Apache or nginx), **Virtualization**, **Home automation** (overview, Netatmo, Tapo; no camera: they are all on Video and cameras), **AI and agents** (overview, models, agents and MCP, GPU; shown once an AI service or connector exists), **Video and cameras** (overview, cameras, streams, recordings, Frigate; shown once a Stream service or a video connector exists), **Diagrams** |
-| **Protection** | **Security** (overview, exposed sites, SSH access, network ports, certificates, Fail2ban in tabs: overview, bans, statistics, machines, firewall; Wazuh), **Backups** (by machine; sets, with « Find the copies »; add backups: sources, folders and crons not followed yet, each to follow or ignore in one click) |
-| **Collection** | **Connectors** (mine, available, found to link, already read over SSH or by an agent), **Discovery** (automatic mode, what to do, other suggestions), **Tasks and schedules** |
-| **Administration** | **Notifications** (channels, alert rules, my notifications, examples, last sent), **Accounts and access** (accounts and sessions), **Integrations** (API and MCP, Home Assistant over MQTT), **Application** (updates, e-mail, export and import, requests, audit log, logs, information) |
+| **At a glance** | **Home**: dashboard (what needs your attention, then counters that open the page already filtered), Events (from the last 24 h to one year, as dots, bars, curve or heat map), Availability |
+| **Infrastructure** | **Machines** (all machines, each with its own page and settings; devices seen by your tools but not followed), **Network** (UniFi, Internet box, scan, equipment and devices, diagnostic), **DNS** (AdGuard Home: servers, details), **Cloudflare** (overview, traffic, domains side by side, security, server and cache, DNS, each proxied name checked against NPM, Apache or nginx), **Virtualization** |
+| **Applications** | **Services** (NPM hosts and local services, each with its page; new services; system binaries; declare one with « + Service »), **Video and cameras** (overview, cameras, streams, recordings, Frigate), **Smart home** (overview, Netatmo, Tapo; cameras are on Video and cameras), **AI and agents** (overview, models, agents and MCP, GPU), **Diagrams** |
+| **Protection** | **Security** (overview, exposed sites, SSH access, network ports, certificates, Fail2ban, web traffic, Wazuh), **Backups** (by machine, sets with « Find the copies », add backups) |
+| **Collection** | **Connectors** (mine, available, found to link, read by agents and SSH), **Agents and SSH** (the agents, the SSH connections and the app's SSH key), **Discovery** (automatic mode, what to do, other suggestions), **Tasks and schedules** |
+| **Administration** | **Notifications** (channels, alert rules, my notifications, examples, last sent), **Accounts and access**, **Integrations** (API and MCP, Home Assistant over MQTT), **Application** (updates, e-mail, export and import, requests, audit log, logs, information) |
 
 Profile, Help and About are in the account menu, top right.
 
@@ -150,14 +154,14 @@ Every filter is a toggle: click to turn it off, click again to turn it back on; 
 A machine can be followed in three ways, which can be combined. The first source that answers is used, and the next ones fill in what it could not read (the order is set per machine).
 
 1. **MyServices itself**, nothing else to install:
-   - **SSH** (Linux): MyServices connects with its **own key** (shown in Machines › SSH connections) and reads health, Docker, listening services and web servers. The key is never sent anywhere; you authorize it on each machine with one command. A dedicated non-root account in the `docker` and `adm` groups is the safest.
+   - **SSH** (Linux): MyServices connects with its **own key** (shown in Collection › Agents and SSH › SSH connections) and reads health, Docker, listening services and web servers. The key is never sent anywhere; you authorize it on each machine with one command. A dedicated non-root account in the `docker` and `adm` groups is the safest.
    - **Agent** (Windows or Linux): a small read-only script (PowerShell as a scheduled task, or Python as a systemd timer) sends the machine's own health, disks, ports, services, hardware and Docker containers. Nothing to open on the PC.
 2. **External services already on your network** (connectors): if you already run Beszel, Proxmox, Uptime Kuma, MynetworK… MyServices reads their API with a read-only key. Nothing is installed on the machine.
 3. **Ping and network scan**: only tell whether a machine is up and which apps answer on it. The first scan of your local network runs on its own, then repeats at the frequency you set. In manual mode you choose which machines to follow; in automatic mode the useful ones are added for you.
 
 > **Which one to use? A simple rule.**
 > - **A Windows PC or a Linux machine**: the agent. It reads the machine every 5 minutes by default and sends it itself, with no SSH key on the machine.
-> - **SSH**: kept for what the agent does not read (backups, Proxmox or ESXi, NPM, AdGuard), for a Mac (no macOS agent), or when the agent cannot be installed. Machines › SSH connections tells, per machine, whether SSH is still useful.
+> - **SSH**: kept for what the agent does not read (backups, Proxmox or ESXi, NPM, AdGuard), for a Mac (no macOS agent), or when the agent cannot be installed. Collection › Agents and SSH › SSH connections tells, per machine, whether SSH is still useful.
 > - **A box, a gateway, an app** (Freebox, UniFi, Home Assistant...): the connector, no agent.
 >
 > SSH, agent and connectors can run together on the same machine. The health comes from the agent while it answers (SSH takes over if it goes silent); a connector adds what only it knows (virtual machines, network clients, GPU...), shown as one badge per tool.
@@ -224,6 +228,25 @@ Machines found but not yet followed, SSH keys to authorize and agents not yet in
 </details>
 
 <details>
+<a id="health-checks"></a>
+<summary><b>Health checks</b></summary>
+
+Each followed machine gets a level (OK, to watch, critical) and, on its page, a « To watch » frame that says why in plain words, worst first. Read over SSH every 2 hours by default (Collection › Tasks and schedules), or by its agent every 5 minutes.
+
+| Checked | Becomes « to watch » or « critical » when |
+|---|---|
+| Disks | a disk passes its threshold (80 % and 90 % used by default); a SMART failure |
+| Memory, load, temperature | memory past 90 % / 97 %; load past 1.5× / 3× the cores; a processor that stays hot more than ten minutes (a short peak does not count) |
+| Services | failed systemd units and timers; PM2 apps stopped; Docker containers stopped, unhealthy or restarting in a loop |
+| Kernel | errors in the kernel journal (`journalctl -k`, errors only). Lines that only come from a Samba share whose server does not answer are named « Samba share unreachable », not kernel errors |
+| Storage | a degraded RAID array, a ZFS pool not healthy, a network share mounted on the machine that does not answer |
+| System | many refused SSH logins over 24 h, clock not synchronised, updates waiting, reboot required, automatic updates that stopped running |
+
+**Settings of each machine** (its page › Settings › Options): disk and memory thresholds, processor temperature threshold, how long a kernel error stays « to watch » after its last message (6 h by default, 1 to 12 h), known kernel messages that never warn again, and containers allowed to stay stopped. On the kernel log itself, each line can be set aside until a newer message comes, or « always ignored ».
+
+</details>
+
+<details>
 <a id="connectors"></a>
 <summary><b>Connectors (more than 80)</b></summary>
 
@@ -233,9 +256,9 @@ A connector lets MyServices read a tool through its API, **read-only**: give it 
 |---|---|
 | **Web and proxies** | **Nginx Proxy Manager**, **Web-Check**, Traefik, Caddy, Apache (mod_status) |
 | **Apps** | **Home Assistant**, **Netatmo**, **Tapo**, **Nextcloud**, Jellyfin, **Tautulli**, Overseerr / Jellyseerr, Sonarr / Radarr / Prowlarr…, Bazarr, qBittorrent, Transmission, ntfy |
-| **DNS** | **AdGuard Home**, **Cloudflare**, Pi-hole, Technitium DNS |
+| **DNS** | **AdGuard Home**, **Cloudflare**, Pi-hole, Technitium DNS, Local DNS through the agent (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND) |
 | **Monitoring** | **Beszel**, **Uptime Kuma**, **Dozzle**, **Glances**, **LogviewR**, Prometheus, Healthchecks, Netdata, Pulse, **Speedtest Tracker**, Webmin, Umami, **Rybbit** |
-| **Network** | **MynetworK** (UniFi and Freebox through it), **UniFi Network** (direct), Tailscale / Headscale, OPNsense, NetAlertX, Internet box (UPnP IGD), FRITZ!Box, SFR Box, Livebox, Vodafone Station, Sagemcom F@st, Bbox, Swisscom Internet-Box, Compal Connect Box, Telekom Speedport, Technicolor Homeware, T-Mobile Home Internet, Hitron CODA, Verizon Fios, Arris SURFboard, Liberty gateway, OpenWrt, MikroTik RouterOS, Asus (AsusWRT / Merlin), TP-Link Archer (these four routers: not tested on a real router yet) |
+| **Network** | **MynetworK** (UniFi and Freebox through it), **UniFi Network** (direct), Tailscale / Headscale, OPNsense, NetAlertX, Internet box (UPnP IGD), FRITZ!Box, SFR Box, Livebox, Vodafone Station, Sagemcom F@st, Bbox, Swisscom Internet-Box, Compal Connect Box, Telekom Speedport, Technicolor Homeware, T-Mobile Home Internet, Hitron CODA, Verizon Fios, Arris SURFboard, Virgin Media Hub 5 / Ziggo SmartWifi, OpenWrt, MikroTik RouterOS, Asus (AsusWRT / Merlin), TP-Link Archer (these four routers: not tested on a real router yet) |
 | **Security** | **Wazuh**, CrowdSec, BanviewR (Fail2ban: bans, 30-day statistics, firewall and ipset sets) |
 | **Virtualization and containers** | **Dockhand**, Proxmox VE, Proxmox Datacenter Manager, VMware vCenter, VMware ESXi (without vCenter), Portainer, Arcane, Unraid |
 | **Storage and backups** | Proxmox Backup Server, Veeam Backup & Replication, Veeam for Microsoft 365, Backrest, borgmatic, UrBackup, TrueNAS, Synology DSM, remote folder (FTP, FTPS, Samba) |
@@ -245,8 +268,9 @@ A connector lets MyServices read a tool through its API, **read-only**: give it 
 | **Channels** | Discord, Telegram, webhook |
 
 > **In bold: used every day on the author's own network.** The others were written from each service's documentation and **tried against
-> simulated servers only**: they should work, but they have not met a real installation yet (Proxmox, Veeam and Synology are waiting for a
-> tester). If one does not match your real service, please say so in an issue.
+> simulated servers only**: they should work, but most have not met a real installation yet (Proxmox and Veeam are waiting for a tester).
+> Synology DSM was confirmed by a user on DSM 7.1 (its Hyper Backup tasks are still to confirm). If one does not match your real service,
+> please say so in an issue.
 
 Writing a connector: [docs/CONNECTEURS.md](docs/CONNECTEURS.md) (in French). Ideas for more: [docs/IDEES-CONNECTEURS.md](docs/IDEES-CONNECTEURS.md).
 
@@ -327,6 +351,8 @@ Almost everything is set in the page (Settings). Files and variables, for refere
 | `MYSERVICES_ALLOW` | networks allowed to open the page (default: private networks and loopback) |
 | `MYSERVICES_HOST_USER` | SSH account of the `hote` alias (the host machine) |
 | `MYSERVICES_COLLECT_AT` | schedule of the collection, `minutes hours` (default `0,15,30,45 *`); same with `MYSERVICES_WATCH_AT`, `MYSERVICES_HEALTH_AT` and `MYSERVICES_BACKUPS_AT` |
+| `MYSERVICES_COOKIE_SECURE` | `1` behind a reverse proxy that serves HTTPS (NPM…): session cookies are then sent over HTTPS only (automatic when MyServices itself serves HTTPS) |
+| `MYSERVICES_NETSCAN_EVERY` | hours between two automatic scans of the local network (default `6`, `0` turns it off); when set, it can no longer be changed in the page |
 | `MYSERVICES_GITHUB_TOKEN` | optional GitHub token (fine-grained, « Public repositories (read-only) », no permission) for the latest releases of the programs installed by hand; without it, anonymous requests, few and cached. Put the value in `.env` and uncomment its line under `environment:` in the compose file |
 | `TZ` | time zone |
 
@@ -465,6 +491,18 @@ show_empty: false
 ```
 
 The names of the stopped containers and of the failed system services are in the sensors' attributes (`containers_stopped_names`, `systemd_units`), to put in a message. Everything is read only: Home Assistant never acts on MyServices.
+
+</details>
+
+<details>
+<summary><b>Troubleshooting</b></summary>
+
+- **The page does not open**: check the port (`MYSERVICES_PORT`, 8090 by default) and that your network is allowed (`MYSERVICES_ALLOW`: private networks by default). `docker compose logs myservices` shows why it stopped.
+- **The admin account cannot be created**: the first account must be created within 30 minutes of the start. `docker compose restart myservices`, then open the page again.
+- **A machine is « SSH refused »**: the app's key is not authorized on it, or the port is wrong. Collection › Agents and SSH › SSH connections gives the command to paste on the machine.
+- **An agent stays silent**: its card (Collection › Agents and SSH › Agents) says when it last reported. A renamed PC must be confirmed once (« Confirm this name »); a revoked token needs a new install command.
+- **A connector fails**: Collection › Connectors › Mine, button **Test**: the message says what to do (key refused, address wrong, version not tested).
+- **A bug**: open an issue with the « Bug report » form, with your version (About, in the account menu) and what the page said.
 
 </details>
 

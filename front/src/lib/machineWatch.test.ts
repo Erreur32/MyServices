@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HealthHost, Machine } from "../types";
-import { WATCH_SECTION, healthItems, kernelLine, watchItems, worst } from "./machineWatch";
+import { WATCH_SECTION, healthItems, kernelLine, watchItems, worst, healthHelp } from "./machineWatch";
 
 const machine = (o: Partial<Machine> = {}): Machine => ({ ip: "10.0.0.2", name: "srv", ping: true, off: false, services: 3, npm: 0, down: 0, info: { os: "Debian" }, ssh: { alias: "a", port: 22, identity: "k" }, ...o }) as Machine;
 const health = (o: Partial<HealthHost> = {}): HealthHost => ({ id: "srv", name: "srv · 10.0.0.2", reachable: true, level: "ok", ...o }) as HealthHost;
@@ -91,6 +91,14 @@ describe("à surveiller", () => {
     const hung = "nov. 02 11:08:18 echosystem kernel: INFO: task bash:2337998 blocked for more than 120 seconds.";
     expect(healthItems(health({ kernel: { has_errors: true, samples: [hung, hung] } }))[0].text).toBe("2 processus bloqués sur le disque à 11:08 (copie, sauvegarde ?)");
     expect(healthItems(health({ kernel: { has_errors: true, samples: [hung, "EXT4-fs error"] } }))[0].text).toBe("erreurs noyau récentes");   // another error: never hidden behind the backup reading
+  });
+
+  it("erreurs noyau d'un partage Samba seul : le partage injoignable, pas le noyau", () => {
+    const cifs = ["déc. 10 22:15:01 dev kernel: CIFS: VFS: \\\\10.0.0.6 Send error in SessSetup = -11", "déc. 10 22:16:01 dev kernel: CIFS: VFS: \\\\10.0.0.6\\data has not responded in 180 seconds. Reconnecting..."];
+    const h = health({ kernel: { has_errors: true, samples: cifs } });
+    expect(healthItems(h)[0].text).toBe("partage Samba injoignable (10.0.0.6)");
+    expect(healthHelp(h, "kernel")).toContain("éteinte");
+    expect(healthItems(health({ kernel: { has_errors: true, samples: [...cifs, "EXT4-fs error"] } }))[0].text).toBe("erreurs noyau récentes");   // a real kernel error stays a kernel error
   });
 
   it("Windows : le CPU instantané fait une ligne ; conteneurs arrêtés comptés ; seuils de charge du serveur", () => {

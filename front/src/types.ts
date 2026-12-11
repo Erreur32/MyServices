@@ -463,7 +463,7 @@ export interface HealthHost {
   systemd?: { failed: { unit: string }[] };
   docker?: { accessible: boolean; total?: number; stopped?: number; unhealthy?: number; restarting?: number; exited?: number; issues?: (DockerIssue | string)[]; loops?: { name: string; restarts: number }[] };
   apt?: { upgradable: number; sample?: string[]; available?: boolean; security?: number | null; firmware?: boolean };   // packages (apt) or Windows updates; sample: up to 30 named
-  kernel?: { has_errors: boolean; samples?: string[]; known?: number };   // known: lines hidden as known, harmless messages (Machines › Options)
+  kernel?: { has_errors: boolean; samples?: string[]; known?: number; hours?: number };   // hours: the window read (machine setting kernel_hours, 6 by default)   // known: lines hidden as known, harmless messages (Machines › Options)
   load?: { load_1: number; ncpu: number; available: boolean; cpu_pct?: number | null };   // cpu_pct: Windows, instant CPU instead of a load average
   check_s?: Record<string, number>;   // seconds each of those controls has been in warn or crit (health.py track_checks)
   checks?: Record<string, string>;   // the controls not « ok » (disk, systemd, docker, kernel, load, ssh_auth, smart, temp, res, pm2, raid, zfs, mounts, ntp, timers, auto_upd -> warn | crit), from health.py host_checks
@@ -782,6 +782,7 @@ export interface MachineConf {
   agent_ports?: "all" | "reachable" | "none";   // its agent's open ports -> services: all, only those the collector reaches (default), or none
   agent_ignore?: string[];       // program names (agent's report) that never become a service, whatever agent_ports says
   kernel_ignore?: string[];      // known, harmless kernel messages of this machine (patterns: no time, numbers as #)
+  kernel_hours?: number;         // kernel errors kept for this many hours (1 to 12); absent: health.py's KERNEL_HOURS (6)
   [k: string]: unknown;
 }
 export interface SshAlias { alias: string; host: string; ip: string | null; user?: string; port?: number }
