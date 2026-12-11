@@ -521,3 +521,7 @@ Versions : `python3 scripts/release.py` vérifie que la version, les deux README
 </details>
 
 > La documentation complète (installation détaillée, chaque connecteur, API et MCP) sera écrite à mesure que le projet mûrit ; la page **Aide** (menu du compte, en haut à droite) couvre aujourd'hui les premiers pas.
+
+## Licence
+
+MIT : voir [LICENSE](LICENSE). Pour signaler une faille de sécurité, voir [SECURITY.md](SECURITY.md).
