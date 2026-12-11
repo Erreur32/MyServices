@@ -124,6 +124,8 @@ for key, loc in req.get("locs", {}).items():
             out["locs"][key] = {"exists": False}; continue
     except OSError as e:
         out["locs"][key] = {"exists": False, "error": str(e)}; continue
+    if not os.access(base, os.R_OK | os.X_OK):
+        out["locs"][key] = {"exists": True, "unreadable": True}; continue
     depth, pat, files, err = loc.get("depth", 1), loc.get("pattern", "*"), [], None
     skip = loc.get("exclude", [])
     bd = base.count("/")
@@ -857,6 +859,9 @@ def analyse(meta: dict, res: dict, sres: dict, now: float) -> dict:
                 L["level"], L["detail"] = ("off", err) if not_read(err) else ("down", f"injoignable ({err})")
             elif not data or not data.get("exists"):
                 L["level"], L["detail"] = "crit", f"dossier absent : {loc['path']} (à créer sur {L['label']})" if loc.get("path") else "dossier absent"
+            elif data.get("unreadable"):
+                L["level"], L["detail"] = "crit", f"dossier illisible par le compte {r.get('user') or '?'} : {loc['path']} (droits à donner sur {L['label']})"
+                L["count"] = 0
             elif not data["count"]:
                 L["level"], L["detail"] = "crit", "aucune archive"
                 L["count"] = 0
