@@ -1,8 +1,14 @@
 # Idées de connecteurs
 
+> **État au 2026-12-11 : la plupart de ces idées sont écrites** (la liste à jour est dans le tableau des connecteurs du README).
+> Restent à écrire : pfSense, WireGuard (wg-easy), Blocky, CoreDNS, Authentik, Authelia, Vaultwarden, UniFi Protect, ZoneMinder,
+> Scrypted, Blue Iris, Hikvision et Dahua en direct (ONVIF les lit déjà), OpenMediaVault, MinIO, Immich, Paperless-ngx, Grafana,
+> Watchtower, Plex, SABnzbd, apcupsd, Zigbee2MQTT, Shelly et Tasmota. Une demande passe par le formulaire « Connector request »
+> ([CONNECTOR-REQUESTS.md](CONNECTOR-REQUESTS.md)).
+
 Services auto-hébergés courants en homelab ou en réseau local particulier, qui exposent une API de lecture. Classés par famille, avec
-ce que MyServices pourrait en tirer. **Rien de tout cela n'est écrit** : c'est une liste de départ pour choisir. Les API sont décrites
-de mémoire : **à vérifier dans la documentation du service avant d'écrire le connecteur** (c'est ce que dit la colonne « Certitude »).
+ce que MyServices pourrait en tirer. Les API sont décrites de mémoire : **à vérifier dans la documentation du service avant d'écrire
+le connecteur** (c'est ce que dit la colonne « Certitude »).
 
 Principes (voir [CONNECTEURS.md](CONNECTEURS.md)) : lecture seule, jeton ou compte dédié à créer par l'utilisateur, jamais de secret dans
 `data.json`, essai contre un faux serveur d'abord, puis contre le vrai service par l'auteur.
@@ -13,7 +19,7 @@ Familles d'apport (`kinds`) déjà là : `inventory`, `services`, `dns`, `health
 
 > Écrits depuis (2026-10-11, essai contre de faux serveurs seulement) : Prometheus, Healthchecks, Netdata, Jellyfin, en plus de la liste ci-dessous.
 
-## Par où commencer (ma proposition, dans cet ordre)
+## Par où commencer (proposition d'octobre 2026, toute écrite depuis)
 
 | # | Connecteur | Pourquoi |
 |---|---|---|
