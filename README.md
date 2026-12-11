@@ -520,3 +520,7 @@ Versions: `python3 scripts/release.py` checks that the version, both READMEs, th
 </details>
 
 > Full documentation (detailed installation, every connector, API and MCP) will be written as the project matures; the **Help** page (account menu, top right) covers the first steps today.
+
+## License
+
+MIT: see [LICENSE](LICENSE). To report a security issue, see [SECURITY.md](SECURITY.md).
