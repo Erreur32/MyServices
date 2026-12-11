@@ -181,10 +181,14 @@ function connectorItems(m: Machine, connectors: Connector[]): WatchItem[] {
 /** Why the health of a machine is not « ok », short: what the server flagged when it says, the worst first; `kind` is the frame that explains it */
 /** The hint under a health line (home page, « To watch » frame): only where there is something to know or a setting to change */
 export function healthHelp(h: HealthHost, kind?: string): string {
-  if (kind === "kernel" && hungOnly(h)) return tx("Rien à faire si une copie tournait à cette heure : l'avertissement s'efface seul 12 h après.");
-  if (kind === "kernel" && sharesOnly(h)) return tx("Rien à faire si la machine qui partage est éteinte : l'avertissement s'efface seul 12 h après le dernier message.");
+  if (kind === "kernel" && hungOnly(h)) return tx("Rien à faire si une copie tournait à cette heure : l'avertissement s'efface seul {0} h après.", kernelHours(h));
+  if (kind === "kernel" && sharesOnly(h)) return tx("Rien à faire si la machine qui partage est éteinte : l'avertissement s'efface seul {0} h après le dernier message.", kernelHours(h));
   return kind === "disk" || kind === "mem" || kind === "temp" ? tx("Si c'est son niveau normal, monte le seuil dans les réglages de la machine.") : "";
 }
+
+/** How many hours of kernel messages the server kept for this machine (its setting, health.py KERNEL_HOURS by default) */
+export const KERNEL_HOURS = 6;
+export const kernelHours = (h?: HealthHost): number => h?.kernel?.hours ?? KERNEL_HOURS;
 
 /** Every kernel line is about a Samba share (CIFS): the machine that shares it is off or unreachable, the kernel itself is fine (health.py kernel_shares_only) */
 const SHARE_LINE = /\b(CIFS|SMB[23]?)\b/i;
