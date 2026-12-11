@@ -43,7 +43,7 @@ import { veeamOf, type VeeamRow } from "../lib/veeamMachines";
 import { primary, quiet } from "../lib/forms";
 import { copyText } from "../lib/clipboard";
 import { flash } from "../lib/flash";
-import { SHARE_STATE, UU_STALE_DAYS, WATCH_SECTION, ZFS_BAD, healthHelp, healthItems, kernelLine, watchItems, worst, type WatchItem, type WatchKind, type WatchTone } from "../lib/machineWatch";
+import { SHARE_STATE, UU_STALE_DAYS, WATCH_SECTION, ZFS_BAD, healthHelp, healthItems, kernelHours, kernelLine, watchItems, worst, type WatchItem, type WatchKind, type WatchTone } from "../lib/machineWatch";
 import { MachineIcon } from "../components/MachineIcon";
 import { FollowAsk, FollowIcon } from "../components/MachineFollow";
 import { InfoNote } from "../components/InfoNote";
@@ -515,21 +515,21 @@ function WatchLine({ it, h, ip, open, onToggle, onShow, onAside }: Readonly<{ it
         {onShow && <button type="button" onClick={onShow} title={tx("Voir où dans cette fenêtre")} aria-label={tx("Voir où dans cette fenêtre")} className="shrink-0 rounded p-1 text-dim hover:text-txt"><Crosshair size={13} aria-hidden /></button>}
       </div>
       {help && <span className="pl-8 text-xs text-dim">{help}</span>}
-      {fold && open && <div className="ml-8"><WatchDetail it={it} lines={lines} ip={it.kind === "kernel" ? ip : undefined} onAside={it.kind === "kernel" ? onAside : undefined} /></div>}
+      {fold && open && <div className="ml-8"><WatchDetail it={it} lines={lines} hours={kernelHours(h)} ip={it.kind === "kernel" ? ip : undefined} onAside={it.kind === "kernel" ? onAside : undefined} /></div>}
     </li>
   );
 }
 
 /** The messages behind a notice, unfolded: where they come from, the log, copy (to paste into a report or a search), set aside (kernel).
  *  `ip` (admins, kernel log): each line can be marked as a known, harmless message, on this machine or on every machine. */
-function WatchDetail({ it, lines, ip, onAside }: Readonly<{ it: WatchItem; lines: string[]; ip?: string; onAside?: () => void }>) {
+function WatchDetail({ it, lines, hours, ip, onAside }: Readonly<{ it: WatchItem; lines: string[]; hours: number; ip?: string; onAside?: () => void }>) {
   const [copied, setCopied] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const copy = () => void copyText(lines.join("\n")).then((ok) => { setCopied(ok); setTimeout(() => setCopied(false), 1500); });
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        {it.kind === "kernel" && <Dim>{tx("sur 12 h, relevées par journalctl -k")}</Dim>}
+        {it.kind === "kernel" && <Dim>{tx("sur {0} h, relevées par journalctl -k", hours)}</Dim>}
         <button type="button" onClick={copy} className={`ml-auto ${SMALL_BTN}`} title={tx("Copier ces messages")}>
           {copied ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}{copied ? tx("Copié") : tx("Copier")}
         </button>
