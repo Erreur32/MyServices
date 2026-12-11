@@ -4,7 +4,7 @@
 // Les réglages de chaque machine sont dans sa page (#machines/<ip>) ; ici, trois sous-pages du menu Machines : ajouter et détecter,
 // les appareils vus par les outils et pas suivis, les agents. La clé refusée par une machine est signalée sur la page de la clé SSH.
 import { NetworkSettings } from "./NetworkSettings";
-import { Box, Check, ChevronDown, ChevronRight, IdCard, Info, KeyRound, Loader2, MonitorUp, Plug, Plus, Power, Radar, RefreshCw, Server, Gauge, ShieldCheck, Thermometer, Trash2 } from "lucide-react";
+import { Box, Check, ChevronDown, ChevronRight, IdCard, Info, KeyRound, Loader2, MonitorUp, Plug, Plus, Power, Radar, RefreshCw, Server, Clock, Gauge, ShieldCheck, Thermometer, Trash2 } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type Dispatch, type FormEvent, type KeyboardEvent, type ReactNode, type SetStateAction } from "react";
 import { Overlay } from "../components/Overlay";
 import { agentPointed, askClose, markDirty, openEditor } from "../lib/editors";
@@ -30,6 +30,7 @@ import { hardwareRows } from "../lib/hardware";
 import { byCount, plural, tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
 import { readKernelKnown, setKernelKnown } from "../lib/kernelKnown";
+import { KERNEL_HOURS } from "../lib/machineWatch";
 import { describeAdvice } from "../lib/access";
 import { AddMachine } from "../components/AddMachine";
 import { SshConnections } from "./SshConnections";
@@ -1071,7 +1072,7 @@ const TEMP_MIN = 50, TEMP_MAX = 110, TEMP_DEFAULT = 85;   // °C, as machines_ad
 /** Processor temperature threshold of this machine: health warns above it once the machine stays hot (critical 10 °C higher) */
 /** A number with a default: the field always shows the value in force, so that its arrows start from it; emptied, it goes back to the default.
  *  The default is not stored: the machine goes on following it. */
-function useLimit(ctx: FlagCtx, k: LimitKey | "temp_warn_c", base: number, min: number, max: number) {
+function useLimit(ctx: FlagCtx, k: LimitKey | "temp_warn_c" | "kernel_hours", base: number, min: number, max: number) {
   const { v, autoSave } = ctx;
   const cur = typeof v[k] === "number" ? v[k] : null;
   const shown = String(cur ?? base);
@@ -1098,6 +1099,23 @@ function TempSetting({ ctx }: Readonly<{ ctx: FlagCtx }>) {
         <span>°C</span>
       </label>
       <SavedMark k="temp_warn_c" s={ctx.ss} />
+    </section>
+  );
+}
+
+/** How long a kernel error stays « to watch » on this machine (hours after its last message); the journal read covers 12 h */
+const KERNEL_HOURS_MAX = 12;   // machines_admin.py KERNEL_HOURS_MAX
+function KernelHoursSetting({ ctx }: Readonly<{ ctx: FlagCtx }>) {
+  const field = useLimit(ctx, "kernel_hours", KERNEL_HOURS, 1, KERNEL_HOURS_MAX);
+  return (
+    <section className="rounded-2xl border border-dim/50 border-l-2 border-l-link bg-bg2/30 p-4" aria-label={tx("Erreurs noyau affichées")}>
+      <h4 className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-dim"><Clock size={13} className="text-link" aria-hidden />{tx("Erreurs noyau affichées")}</h4>
+      <InfoNote className="mb-3">{tx("Une erreur du noyau (ou d'un partage Samba) reste « à surveiller » pendant cette durée après son dernier message, puis s'efface seule. Vide : {0} h, au plus {1} h.", KERNEL_HOURS, KERNEL_HOURS_MAX)}</InfoNote>
+      <label className="inline-flex items-center gap-2 text-sm text-muted">{tx("Garder les erreurs des")}
+        <input className={`${input} !w-20`} type="number" min={1} max={KERNEL_HOURS_MAX} step={1} {...field} />
+        <span>{tx("dernières heures")}</span>
+      </label>
+      <SavedMark k="kernel_hours" s={ctx.ss} />
     </section>
   );
 }
@@ -1179,6 +1197,7 @@ function OptionsTab({ ctx, menu, agentActive, ip }: Readonly<{ ctx: FlagCtx; men
       {agentActive && <AgentPortsSetting ctx={ctx} />}
       <LimitsSetting ctx={ctx} />
       {!ctx.v.vm && <TempSetting ctx={ctx} />}
+      {ctx.v.os !== "windows" && <KernelHoursSetting ctx={ctx} />}
       {ctx.v.os !== "windows" && <KernelKnownSetting ctx={ctx} ip={ip} />}
       {groups.active.length > 0 && (
         <OptionGroup title={tx("Options actives")} hint={tx("Allumées pour cette machine ; les autres sont dans « Options de la machine »")}>
