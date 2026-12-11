@@ -249,8 +249,8 @@ def suggest_age(age_days: float | None) -> float:
 
 
 def auto_default(state_file: Path) -> list[dict]:
-    """Première lecture d'une machine par SSH : si le dossier par défaut (/home/backup) existe et est lisible, il est suivi tout de suite
-    (nom et âge par défaut). Chaque machine n'est regardée qu'une fois (liste dans `state_file`) : retirer ensuite le jeu ne le fait pas
+    """Première lecture d'une machine par SSH : si le dossier par défaut (/home/backup) existe, est lisible et contient un fichier, il est suivi tout de suite
+    (nom et âge par défaut) ; vide, il n'est pas suivi (il serait critique « aucune archive » d'emblée). Chaque machine n'est regardée qu'une fois (liste dans `state_file`) : retirer ensuite le jeu ne le fait pas
     revenir. Une machine qui ne répond pas est retentée au passage suivant. Retourne les jeux ajoutés [{ip, name, path}]."""
     try:
         checked = set(json.loads(state_file.read_text(encoding="utf-8")))
@@ -263,9 +263,9 @@ def auto_default(state_file: Path) -> list[dict]:
         if not res["ok"]:
             continue                                           # injoignable pour l'instant : on réessaiera
         checked.add(ip)
-        hit = next((f for f in res["folders"] if f["path"] == DEFAULT_PATH and f.get("readable", True)), None)
-        if hit:
-            age = (time.time() - hit["newest"]) / 86400 if hit.get("newest") else None
+        hit = next((f for f in res["folders"] if f["path"] == DEFAULT_PATH and f.get("readable", True) and f.get("newest")), None)
+        if hit:   # an empty folder is not followed: the page « Add backups » still offers it
+            age = (time.time() - hit["newest"]) / 86400
             follow([{"ip": ip, "path": DEFAULT_PATH, "label": f"{m['name']} : {DEFAULT_PATH}"[:LABEL_MAX], "max_age_days": suggest_age(age)}])
             added.append({"ip": ip, "name": m["name"], "path": DEFAULT_PATH})
     state_file.parent.mkdir(parents=True, exist_ok=True)
