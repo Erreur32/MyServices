@@ -310,6 +310,14 @@ class McpToolsRefresh(unittest.TestCase):
         self.assertFalse(out["result"].get("isError"))
         self.assertEqual(asked.call_args[0][0], "web1")
 
+    def test_refused_text_built_from_the_request(self):
+        try:
+            from msv.api import common
+        except ImportError:
+            self.skipTest("common.py needs FastAPI (run in the image)")
+        self.assertEqual(common.refresh_refused_text("10.0.0.3", 120), "relecture déjà demandée il y a peu : réessayer dans 120 s")
+        self.assertEqual(common.refresh_refused_text("web9", 0), "machine inconnue, ou dont les logiciels ne sont pas lus : web9")
+
 
 if __name__ == "__main__":
     unittest.main()

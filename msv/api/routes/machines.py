@@ -329,13 +329,15 @@ def tools_refresh_get():
 @router.post(API + "/tools/refresh", tags=["machines"], summary="Logiciels installés à la main : relire maintenant une machine ou toutes (admin ; "
              "SSH aussitôt, agent à son prochain relevé ; 5 min entre deux)")
 def tools_refresh_post(body: ToolRefresh, request: Request):
-    from msv.api.common import RefreshRefused, refresh_installed
+    from msv.api.common import RefreshRefused, refresh_installed, refresh_refused_text
     if denied := admin_only(request):
         return denied
     try:
         out = refresh_installed(body.machine, f"relecture des logiciels installés ({request.state.user['username']})")
     except RefreshRefused as e:
-        return JSONResponse({"error": str(e), "wait": e.wait}, status_code=429 if e.wait else 404, headers=SECURITY_HEADERS)
+        wait = int(e.wait)
+        return JSONResponse({"error": refresh_refused_text(body.machine, wait), "wait": wait}, status_code=429 if wait else 404,
+                            headers=SECURITY_HEADERS)
     store().audit("logiciels : relecture demandée", request.state.user["username"], ip_of(request), body.machine or "toutes les machines")
     return out
 

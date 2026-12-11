@@ -463,6 +463,13 @@ class RefreshRefused(ValueError):
         self.wait = wait
 
 
+def refresh_refused_text(machine: str | None, wait: int) -> str:
+    """The words of a refused « read again now », built from the request and the delay alone (never from the exception object)."""
+    if wait:
+        return f"relecture déjà demandée il y a peu : réessayer dans {int(wait)} s"
+    return f"machine inconnue, ou dont les logiciels ne sont pas lus : {machine}"
+
+
 def refresh_installed(machine: str | None, why: str) -> dict:
     """« Read again now » the programs installed by hand of one machine (name, IP or id) or of all of them: kept for the agents (told at their next
     report), then a health pass of that machine (or a full one) that reads again over SSH the machines it reads that way. A pass already
@@ -475,10 +482,10 @@ def refresh_installed(machine: str | None, why: str) -> dict:
         found = next((r for r in installed.refresh_view(hosts, None, Path(core.CFG["state_dir"]))
                       if m in (r["machine"].casefold(), r["ip"], str(r["id"]).casefold())), None)
         if not found:
-            raise RefreshRefused(f"machine inconnue, ou dont les logiciels ne sont pas lus : {machine}")
+            raise RefreshRefused(refresh_refused_text(machine, 0))
         ip = found["ip"]
     if wait := installed.ask_refresh(Path(core.CFG["state_dir"]), ip):
-        raise RefreshRefused(f"relecture déjà demandée il y a peu : réessayer dans {wait} s", wait)
+        raise RefreshRefused(refresh_refused_text(ip, wait), wait)
     if core.enabled("health"):
         core.run_chain(["health"], why, ("--only", ip) if ip else ())
     return {"ok": True, "machine": ip, **tools_refresh_state()}
