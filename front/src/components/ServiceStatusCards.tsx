@@ -138,7 +138,7 @@ function HomeAssistantCard({ s }: Readonly<{ s: ServiceStatus }>) {
             <Fold title={tx("Mises à jour de Home Assistant")} tone="warn" items={core.map(upd)} open />
             <Fold title={tx("Piles faibles (20 % ou moins)")} tone="warn" items={low} open={low.length <= 4} />
             <Fold title={tx("Entités indisponibles")} tone="off" items={[...(s.unavailable_names ?? []), ...(unav > (s.unavailable_names?.length ?? 0) ? [tx("… et {0} autres", unav - (s.unavailable_names?.length ?? 0))] : [])]} />
-            <Fold title={tx("Autres mises à jour (modules, appareils)")} tone="off" items={rest.map(upd)} open />
+            <Fold title={tx("Autres mises à jour (modules, appareils)")} tone="off" items={rest.map(upd)} />
             <HaAddons s={s} />
           </div>
           {!!h?.ips?.length && <p className="font-mono text-xs text-dim">{h.ips.join(" · ")}</p>}
