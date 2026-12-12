@@ -78,7 +78,7 @@ def _public(ip: object) -> str | None:
 
 def freebox_wan_ip(state: dict) -> str | None:
     """The public IPv4 of the Freebox from the first MynetworK reading that carries its connection (`connection.ipv4`, MynetworK sends it
-    to API tokens from the version after 0.13.13); None before."""
+    to API tokens from 0.13.14); None before."""
     for name, entry in state.items():
         found = _freebox_connection(name, entry)
         if found and (ip := _public(found[1].get("ipv4"))):
