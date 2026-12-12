@@ -66,6 +66,7 @@ from msv.core import last_known as last_known_services
 from msv.collect import favicons
 from msv.collect import pulse
 from msv.collect import webservers
+from msv.collect import ptr
 from msv.machines import matching
 from connectors import mynetwork as mynetwork_conn
 from msv.remote import npmapi
@@ -706,6 +707,35 @@ def mark_dns_ok(rows):
             p["dns_ok"] = True
 
 
+def machine_addresses(info: dict | None) -> list[str]:
+    """Every address of a machine's interfaces (« 192.168.1.2/24 », IPv4 then IPv6), from its info read over SSH or by its agent."""
+    ifaces = (((info or {}).get("net") or {}).get("ifaces")) or []
+    return [a for it in ifaces for a in (it.get("v4") or []) + (it.get("v6") or [])]
+
+
+def wan_address(state: dict | None = None, devices: list | None = None) -> dict | None:
+    """The public address of the Internet link, {"ip", "source": "freebox" | "unifi"}: the Freebox's from the MynetworK reading, else the UniFi
+    gateway's (reading shared with the cards, kept 30 s); None when neither gives it. Never raises."""
+    from msv.collect import bandwidth, unifi_cards
+    try:
+        if ip := bandwidth.freebox_wan_ip(cbase.load_state(CONNECTORS_STATE) if state is None else state):
+            return {"ip": ip, "source": "freebox"}
+        if ip := bandwidth.unifi_wan_ip(unifi_cards.read(CFG)["devices"] if devices is None else devices):
+            return {"ip": ip, "source": "unifi"}
+    except Exception:  # noqa: BLE001 - an address is never worth losing a collection
+        pass
+    return None
+
+
+def rewrites_to_machines(rewrites: list[dict], machines: set[str]) -> dict[str, list[dict]]:
+    """The active AdGuard rewrites whose answer is the address of a followed machine: {ip: [{"domain", "on"}]}, for its DNS card."""
+    out: dict[str, list[dict]] = {}
+    for x in rewrites:
+        if x["answer"] in machines:
+            out.setdefault(x["answer"], []).append({"domain": x["domain"], "on": x["on"]})
+    return out
+
+
 def dns_check(rows):
     """Contrôle DNS, lecture seule : chaque domaine NPM (et chaque nom de machine suivie) est demandé à chaque serveur DNS,
     les AdGuard branchés, sinon les résolveurs du conteneur ; les réécritures AdGuard sont comparées entre instances et aux
@@ -782,6 +812,7 @@ def dns_check(rows):
                          if ip in ADGUARD else {"name": MACHINES[ip][0] if ip in MACHINES else "résolveur du conteneur", "resolver": True, "readable": False, "rewrites": None, "user_rules": None})
                         | {"silent": sum(1 for d in names if ans[(ip, d)] is None)} for ip in servers},
         "machines": machine_names_check(servers, search, ans),
+        "rewrites_to": rewrites_to_machines(rewrites, set(MACHINES)),   # rewrites pointing to a followed machine, for its Network tab
         "sync": sync,
         "zones": dns_zones.zones(servers, names, DNS_ZONES),
         **report,
@@ -1520,6 +1551,8 @@ def main():
     for ip, e in extras.items():
         sshc.setdefault(ip, e)
     machines_out = []
+    ptr_of = {ip: ptr.wanted(ip, machine_addresses(hinfo.get(ip))) for ip in MACHINES if ip not in DISABLED}
+    ptr_names = ptr.lookup([a for v in ptr_of.values() for a in v])   # all at once, at most ptr.WAIT_S, kept 24 h
     for ip, (name, role, _) in MACHINES.items():
         info, sc = hinfo.get(ip), sshc.get(ip)
         rs = [r for r in rows if (r.get("host_ip") or r.get("ip")) == ip]
@@ -1537,6 +1570,7 @@ def main():
                     "methods": ssh_methods(ssh_cache, ip, sc["port"], ip in changed),
                     "note": notes.get(f'{sc["user"]}@{ip}:{sc["port"]}') or sc.get("note")} if sc and ip not in DISABLED | SSH_OFF else None,
             "info": info,
+            "ptr": {a: ptr_names.get(a) for a in ptr_of.get(ip, [])},   # reverse DNS of its main address and its global ones
             "web": webservers.machine_web(ip, dock.get(ip), internal.get(ip), procs.get(ip), info),   # web servers: Docker, service or binary
             "containers": webservers.container_list(dock.get(ip)) if ip in dock else None,   # every container, with or without a service
             "agent": ({**agent_sys[ip], "via": "agent"} if agent_sys.get(ip) else None),  # système lu par l'agent (info = lu par SSH)
@@ -1650,6 +1684,7 @@ def main():
         "containers": containers,
         "virtualization": virtualization,
         "dns": dns,
+        "wan": wan_address(),   # public address of the Internet link (Freebox through MynetworK, else UniFi), for a machine's Network tab
         "machine_list": machines_out,
         "unlinked": links["unlinked"],   # seen by a tool (MynetworK, Proxmox, Dockhand, Beszel), not followed here
     }

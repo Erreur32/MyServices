@@ -150,9 +150,22 @@ export interface Machine {
     os?: string; kernel?: string; uptime_s?: number; gpus?: string[]; apache?: boolean; nginx?: boolean; docker?: number; docker_installed?: boolean;
     sshd?: { permitrootlogin?: string; passwordauthentication?: string };
     vhosts?: unknown[]; vhosts_unreadable?: string[];
+    nginx_vhosts?: unknown[];
+    nics?: { name: string; mac?: string | null; up: boolean; speed?: number | null; duplex?: string | null; max?: number | null }[];   // wired cards: negotiated speed
+    net?: MachineNet | null;   // interfaces, addresses, gateways and DNS servers (null: Linux agent older than 17)
   } | null;
+  ptr?: Record<string, string | null>;   // reverse DNS of its main address and its global ones (null: no name)
   web?: WebServer[];   // web servers: Docker, service or binary
   containers?: MachineContainer[] | null;   // null: Docker not readable; absent: no Docker reading for this machine
+}
+
+/** What hostinfo.ADDR_SH reads of a machine's network (SSH or Linux agent 17) */
+export interface MachineNet {
+  ifaces: { name: string; up: boolean | null; mac: string | null; kind: "hw" | "wifi" | "sw"; virtual: boolean; v4: string[]; v6: string[] }[];
+  gw4: { ip: string; dev: string | null } | null;
+  gw6: { ip: string; dev: string | null } | null;
+  resolvers: { ip: string; link: string | null; stub: boolean }[];
+  resolver_source: "resolved" | "resolv.conf" | null;
 }
 
 export interface DnsServer {
@@ -180,6 +193,7 @@ export interface Dns {
   zones?: Record<string, string>;   // domain -> who runs its DNS, read from its NS
   resolver?: { servers: string[]; search: string[] } | null;   // set when no DNS tool is wired: the resolvers asked and the search domains
   machines?: { ip: string; name: string; state: "ok" | "ailleurs" | "absent"; answer: string[] }[];   // each followed machine's name asked to the servers
+  rewrites_to?: Record<string, { domain: string; on: string[] }[]>;   // active AdGuard rewrites pointing to a followed machine, by its address
   servers: Record<string, DnsServer & { container?: string; user_rules?: number }>;
   sync?: Record<string, { container: string; origin?: string; last_done?: Record<string, string>; errors_24h?: number; errors_open?: number; last_error?: string | null; interval_min?: number; unreadable?: boolean }>;
   rewrites_diff: Rewrite[];
@@ -421,6 +435,7 @@ export interface Data {
   sheets?: Record<string, AddressSheet>;   // address -> sheet, from the fast reads (live.json), not from data.json
   hosts: Host[];
   dns?: Dns;
+  wan?: { ip: string; source: "freebox" | "unifi" } | null;   // public address of the Internet link (Freebox through MynetworK, else UniFi)
   machine_list: Machine[];
   unlinked?: Unlinked[];   // seen by a tool (MynetworK, Proxmox, Dockhand, Beszel), not followed here
 }

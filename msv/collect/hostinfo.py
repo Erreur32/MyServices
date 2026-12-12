@@ -58,6 +58,107 @@ UNITS_SH = r"""echo "##UNITS $(systemctl show -p FragmentPath $(systemctl list-u
 """
 PACKAGED_UNITS = ("/lib/", "/usr/lib/", "/run/")   # unit files shipped by a package or generated; the others were added by hand
 
+# Apart from REMOTE for the same reason (Linux agent 17): every interface but lo with its state, MAC and addresses, the default routes, and the
+# DNS servers really asked (systemd-resolved's, else /etc/resolv.conf). ##NETV marks a machine that ran it: absent, the page says the agent is too old.
+ADDR_SH = r"""echo "##NETV 1"
+for n in /sys/class/net/*; do
+  i=${n##*/}; [ "$i" = lo ] && continue
+  k=sw; [ -e "$n/device" ] && k=hw; [ -d "$n/wireless" ] && k=wifi
+  echo "##IF $i $(cat "$n/operstate" 2>/dev/null || echo -) $(cat "$n/address" 2>/dev/null || echo -) $k"
+done
+ip -o addr show 2>/dev/null | awk '{s="-"; for(k=1;k<NF;k++) if($k=="scope") s=$(k+1); print "##IP", $2, $3, $4, s}'
+ip -o -4 route show default 2>/dev/null | head -1 | sed 's/^/##GW4 /'
+ip -o -6 route show default 2>/dev/null | head -1 | sed 's/^/##GW6 /'
+command -v resolvectl >/dev/null 2>&1 && resolvectl dns 2>/dev/null | sed 's/^/##RDNS /'
+grep -E '^[[:space:]]*nameserver[[:space:]]' /etc/resolv.conf 2>/dev/null | awk '{print "##NS", $2}'
+"""
+VIRTUAL_PREFIXES = ("docker", "br-", "veth", "virbr", "vnet", "tap", "fwbr", "fwpr", "fwln", "cali", "flannel.", "cni", "lxcbr")   # Docker, containers, VM taps, Proxmox firewall
+STUB_RESOLVERS = ("127.0.0.53", "127.0.0.54")   # the local relay of systemd-resolved: says nothing of the real servers
+
+
+def _route_line(line: str) -> dict | None:
+    """« default via 192.168.1.1 dev eno1 proto dhcp … » -> {"ip", "dev"}; None without a gateway."""
+    words = line.split()
+    via = words[words.index("via") + 1] if "via" in words[:-1] else None
+    dev = words[words.index("dev") + 1] if "dev" in words[:-1] else None
+    return {"ip": via, "dev": dev} if via else None
+
+
+def _resolved_line(line: str) -> tuple[str | None, list[str]] | None:
+    """One line of `resolvectl dns` -> (its interface or None for « Global », its servers), the « #name » and « %interface » suffixes dropped;
+    None for another line."""
+    head, sep, rest = line.partition(":")
+    if not sep or not head.startswith(("Global", "Link")):
+        return None
+    link = head[head.find("(") + 1:head.rfind(")")] if "(" in head else None
+    return link, [w.split("#")[0].split("%")[0] for w in rest.split()]
+
+
+def _resolved_servers(lines: list[str]) -> list[dict]:
+    """The lines of `resolvectl dns` (« Global: 1.1.1.1 », « Link 2 (eno1): 192.168.1.10 fd00::1 ») -> [{"ip", "link"}], each server once."""
+    out, seen = [], set()
+    for link, ips in filter(None, map(_resolved_line, lines)):
+        for ip in ips:
+            if ip and ip not in seen:
+                seen.add(ip)
+                out.append({"ip": ip, "link": link})
+    return out
+
+
+def _add_address(ifs: dict, words: list[str]) -> None:
+    """One « ##IP name family address/prefix scope » line into its interface (created when the sysfs loop missed it); link-local left out."""
+    name, family, addr, scope = words[0].split("@")[0], words[1], words[2], words[3]
+    if scope == "link" or family not in ("inet", "inet6"):
+        return
+    it = ifs.setdefault(name, {"name": name, "up": None, "mac": None, "kind": "sw", "v4": [], "v6": []})
+    it["v4" if family == "inet" else "v6"].append(addr)
+
+
+MAC_RE = re.compile(r"([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}")
+
+
+def _iface(words: list[str]) -> dict:
+    """One « ##IF name state mac kind » line -> its interface, without addresses yet."""
+    mac = words[2].lower() if MAC_RE.fullmatch(words[2]) and words[2] != "00:00:00:00:00:00" else None
+    return {"name": words[0], "up": words[1] in ("up", "unknown"), "mac": mac, "kind": words[3] if words[3] in ("hw", "wifi") else "sw", "v4": [], "v6": []}
+
+
+def _addr_lines(out: str) -> tuple[dict, dict, list[str], list[str]]:
+    """The lines of ADDR_SH sorted out: ({name: interface}, {"gw4"/"gw6": route}, resolvectl lines, resolv.conf servers)."""
+    ifs, gw, rdns, ns = {}, {}, [], []
+    for line in out.split("\n"):
+        tag, _, rest = line.partition(" ")
+        words = rest.split()
+        if tag == "##IF" and len(words) == 4:
+            ifs[words[0]] = _iface(words)
+        elif tag == "##IP" and len(words) == 4 and words[0] != "lo":
+            _add_address(ifs, words)
+        elif tag in ("##GW4", "##GW6"):
+            gw[tag[2:].lower()] = _route_line(rest)
+        elif tag == "##RDNS":
+            rdns.append(rest)
+        elif tag == "##NS" and words:
+            ns.append(words[0])
+    return ifs, gw, rdns, ns
+
+
+def parse_addr(out: str) -> dict | None:
+    """The output of ADDR_SH -> {"ifaces": [{name, up, mac, kind (hw, wifi, sw), virtual, v4, v6}], "gw4", "gw6", "resolvers": [{ip, link, stub}],
+    "resolver_source": "resolved" | "resolv.conf" | None}; None when the machine did not run it (old agent)."""
+    if "##NETV" not in out:
+        return None
+    ifs, gw, rdns, ns = _addr_lines(out)
+    resolvers, source = _resolved_servers(rdns), "resolved"
+    if not resolvers:
+        resolvers = [{"ip": ip, "link": None} for ip in dict.fromkeys(ns)]
+        source = "resolv.conf" if resolvers else None
+    for r in resolvers:
+        r["stub"] = r["ip"] in STUB_RESOLVERS
+    for it in ifs.values():
+        it["virtual"] = it["kind"] == "sw" and it["name"].startswith(VIRTUAL_PREFIXES)
+    return {"ifaces": sorted(ifs.values(), key=lambda x: x["name"])[:64], "gw4": gw.get("gw4"), "gw6": gw.get("gw6"),
+            "resolvers": resolvers[:8], "resolver_source": source}
+
 
 # Emulated display adapters of virtual machines: not a real GPU, not worth a line
 VIRTUAL_GPU = re.compile(r"virtio|qxl|cirrus|bochs|vmware svga|vga adapter|hyper-v|virtualbox|microsoft corporation", re.I)
@@ -310,7 +411,7 @@ def parse_nics(raw: str) -> list[dict]:
 
 def host_info(alias: str) -> dict | None:
     """Infos d'une machine : 1 commande SSH (ou locale). None si injoignable."""
-    script = REMOTE + UNITS_SH
+    script = REMOTE + UNITS_SH + ADDR_SH
     cmd = ["bash", "-c", script] if alias == "local" else \
         ["ssh", *SSH_MUX, "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", alias, script]
     try:
@@ -380,6 +481,7 @@ def parse_host_info(out: str) -> dict | None:
         "proxmox": tag.get("PVE") == "yes",
         "esxi": tag.get("ESXI", "").startswith("VMware ESXi"),  # VMware ESXi host: its VMs and datastores are read by vim-cmd  # Proxmox VE host: its guests and storages are read by pvesh at each collection
         "hypervisors": [t for t in tag.get("HV", "").split() if t in ("virsh", "incus", "lxc", "VBoxManage")],  # other hypervisors read by virt_ssh.py
+        "net": parse_addr(out),  # interfaces with their addresses, gateways, DNS servers asked (ADDR_SH); None: not run (old agent)
         "nics": parse_nics(out),  # wired network cards: negotiated speed / duplex, and the maximum when ethtool says it
         "gpus": parse_gpus(tag.get("GPU", "")),  # lspci: the graphics adapters (iGPU included), names only, no load
         "sshd": sshd,  # vide si /etc/ssh/sshd_config illisible pour ce compte

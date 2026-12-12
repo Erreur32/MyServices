@@ -24,6 +24,7 @@ import { openEditor } from "../lib/editors";
 import { COLOR, StatTile } from "../components/StatTile";
 import { PageExit } from "../components/BackButton";
 import { WazuhCard } from "../components/WazuhCard";
+import { DnsCard, NetworkCard } from "../components/MachineNetwork";
 import type { MachineFigure } from "../lib/machineFigures";
 import { METRIC_COLUMN, minMax, spanStart, sparkPath, SPAN_S, type MetricKey, type MetricPoint } from "../lib/sparkline";
 
@@ -71,7 +72,7 @@ function AvailabilityTile({ item }: Readonly<{ item: Item | null | undefined }>)
 }
 
 /** The cards only this page adds, each in the column of its subject */
-export interface PageCards { state: ReactNode; running: ReactNode; protection: ReactNode }
+export interface PageCards { state: ReactNode; running: ReactNode; protection: ReactNode; network: ReactNode; dns: ReactNode }
 
 const DOMAINS_SHOWN = 2;
 type PortFilter = "all" | "apps" | "system";
@@ -258,6 +259,8 @@ function MachineInfoPage({ m, snap, detail, figures, admin, onMachine, back, hea
         state: <PortsCard snap={snap} m={m} />,
         running: guestsOf(m, snap.data.virtualization, snap.data.machine_list).length ? <GuestsCard snap={snap} m={m} /> : null,
         protection: <WazuhCard snap={snap} ip={m.ip} name={m.name} />,
+        network: <NetworkCard snap={snap} m={m} />,
+        dns: <DnsCard snap={snap} m={m} />,
       })}
       </section>
     </div>

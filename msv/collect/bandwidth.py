@@ -67,6 +67,31 @@ def _wan_port(gateway: dict) -> dict | None:
     return next((p for p in ports if idx is not None and p.get("port_idx") == idx), None) or next((p for p in ports if p.get("is_uplink")), None)
 
 
+def _public(ip: object) -> str | None:
+    """The address when it is a public one, else None (private, CGNAT, not an address)."""
+    import ipaddress
+    try:
+        return ip if isinstance(ip, str) and ipaddress.ip_address(ip).is_global else None
+    except ValueError:
+        return None
+
+
+def freebox_wan_ip(state: dict) -> str | None:
+    """The public IPv4 of the Freebox from the first MynetworK reading that carries its connection (`connection.ipv4`, MynetworK sends it
+    to API tokens from 0.13.14); None before."""
+    for name, entry in state.items():
+        found = _freebox_connection(name, entry)
+        if found and (ip := _public(found[1].get("ipv4"))):
+            return ip
+    return None
+
+
+def unifi_wan_ip(devices: list) -> str | None:
+    """The public address of the first UniFi gateway of the cards (its `wan1.ip`), None when the source does not give it or gives a private one."""
+    gateway = next((d for d in devices if isinstance(d, dict) and (d.get("type") in GATEWAYS or d.get("wan1"))), None)
+    return _public(((gateway or {}).get("wan1") or {}).get("ip"))
+
+
 def unifi_points(devices: list, now: float) -> dict[str, tuple[int, int, int]]:
     """{key: (time, kbit/s, link kbit/s)} of the WAN port of the first UniFi gateway of the cards (received = download, sent = upload)."""
     gateway = next((d for d in devices if isinstance(d, dict) and (d.get("type") in GATEWAYS or d.get("wan1"))), None)

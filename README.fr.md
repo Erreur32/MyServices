@@ -50,7 +50,7 @@
 > - **Les retours sont les bienvenus** : [questions et idées](https://github.com/Erreur32/MyServices/discussions), bugs et demandes de
 >   connecteur (voir plus bas). Les pull requests ne sont pas encore traitées.
 >
-> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.57.0`, `0.57.1`…).
+> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.58.0`, `0.58.1`…).
 > Détail : [CHANGELOG.md](CHANGELOG.md) (en anglais) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (en anglais).
 
 ## Local uniquement, respect de la vie privée
@@ -73,6 +73,7 @@ signale ce qui demande votre attention.
 - **Cadres en direct avec historique** : joignabilité, santé, processeur et mémoire, services, sauvegardes, et le débit de votre accès Internet (Freebox et UniFi), sur 24 heures, 3 jours ou 7 jours.
 - **Un historique** de chaque événement, avec ce qui l'a détecté et d'où vient l'information.
 - **Contrôles de santé** par machine : disques et SMART, mémoire, charge et température, services en échec, Docker, erreurs du noyau, partages réseau, mises à jour en attente ; chaque problème dit en mots, avec ses propres seuils par machine (voir [Contrôles de santé](#controles-de-sante)).
+- **Le réseau de chaque machine** (onglet Réseau de sa page) : son IP locale, les serveurs DNS qu'elle interroge vraiment (lus par `resolvectl`, sinon dans `resolv.conf`, avec une alerte quand une machine du LAN ne passe par aucun de vos AdGuard), sa passerelle et ses interfaces ; puis tous les noms DNS qui y mènent (Nginx Proxy Manager, réécritures AdGuard, vhosts, nom de la machine, PTR), avec leur état.
 - **Binaires système** (logiciels installés à la main : `curl | bash`, binaire téléchargé) : leur version face à la dernière version stable publiée sur GitHub, et si leur service tourne. Jamais mis à jour à votre place : la commande officielle est affichée, à lancer vous-même.
 - **Des icônes de services** : chaque service affiche son logo ou le favicon de son propre site, lu directement sur le service, jamais par un tiers.
 - **Schémas** générés pour vous (réseau, accès aux machines, sauvegardes, alertes, et d'autres en un clic).
@@ -113,7 +114,7 @@ Ensuite :
 
 > **L'application écoute sur le port `8090`.** C'est un réglage, pas une valeur figée : si le 8090 est déjà pris sur votre machine, mettez **`MYSERVICES_PORT=8095`** (ou un autre port libre) dans un fichier `.env` à côté de `docker-compose.yaml` (exemple : [`deploy/env.example`](deploy/env.example), téléchargé par le second `curl` ci-dessus), puis lancez `docker compose up -d` et ouvrez `http://<IP>:8095/`. Le conteneur utilise le réseau de l'hôte : modifier un `ports:` ne servirait à rien.
 
-Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.57.0` une version précise, `:main` le dernier commit de la branche `main`.
+Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.58.0` une version précise, `:main` le dernier commit de la branche `main`.
 Mise à jour : copiez d'abord `./config` et `./data`, lisez [MIGRATION.md](MIGRATION.md) pour la version visée (la plupart disent « Nothing to do »), puis `docker compose pull && docker compose up -d`. Réglages et données vivent dans ces deux volumes.
 
 ---
