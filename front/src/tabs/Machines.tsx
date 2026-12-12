@@ -60,7 +60,7 @@ import { LogviewrLogs, logviewrOn } from "../components/LogviewrLogs";
 /** What each tile shows in the list under it when clicked (the same selection as the chips of the filter bar) */
 const TILE_SEL: Record<"reach" | "health" | "watch" | "down" | "off" | "cpu" | "mem", Selected> = {
   reach: { state: ["ssh", "agent", "api", "network", "box", "manual", "refused", "nossh"] },   // every state but off and down
-  health: { health: ["warn", "crit", "down"] },   // the machines whose health is not fully good
+  health: { health: ["warn", "crit", "down", "reboot"] },   // the machines whose health is not fully good, or that ask for a restart
   watch: { alert: ["bad", "warn"] },
   down: { state: ["down"] },
   off: { state: ["off"] },
@@ -1897,10 +1897,16 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
     const items = watchItems(shownM, h, snap.data.connectors ?? [], !!freeboxOf(m, snap.data.network) || !!unifiOf(m), downList);
     return h && ignored[h.id] === kernelSig(h.kernel?.samples) ? items.filter((i) => i.kind !== "kernel") : items;   // set aside by the viewer, until a newer message
   }, [hb, snap.data.connectors, snap.data.network, snap.data.hosts, unifiOf, ignored, hiddenSvc]);
+  const healthValues = useCallback((m: Machine): string[] => {
+    const h = hb.get(m.ip);
+    if (!h) return [];
+    return [h.reachable === false ? "down" : h.level, ...(h.reboot_required ? ["reboot"] : [])];
+  }, [hb]);
   const facets = useMemo((): Facet<Machine>[] => [
     { key: "state", label: tx("État"), get: mState, name: (v) => MSTATE[v as MState][1], order: ORDER, quiet: ["api", "network", "manual"], mark: stateMark },
-    { key: "health", label: tx("Santé"), get: (m) => { const h = hb.get(m.ip); return h ? (h.reachable === false ? "down" : h.level) : ""; },
-      name: (v) => ({ ok: "OK", warn: tx("à surveiller"), crit: "critique", down: "injoignable" } as Record<string, string>)[v] || v, order: ["ok", "warn", "crit", "down"], mark: (v) => <Dot tone={LEVEL[v]?.[0] ?? "off"} /> },
+    { key: "health", label: tx("Santé"), get: healthValues,   // a restart asked is a health line of the home page and the menu's dot: the dot's click lists that machine too
+      name: (v) => ({ ok: "OK", warn: tx("à surveiller"), crit: "critique", down: "injoignable", reboot: tx("à redémarrer") } as Record<string, string>)[v] || v, order: ["ok", "warn", "crit", "down", "reboot"],
+      mark: (v) => <Dot tone={v === "reboot" ? "warn" : LEVEL[v]?.[0] ?? "off"} /> },
     { key: "upkeep", label: tx("Mises à jour"), get: (m) => { const h = hb.get(m.ip); return [...((h?.apt?.upgradable ?? 0) > 0 ? ["updates"] : []), ...(h?.reboot_required ? ["reboot"] : [])]; },
       name: (v) => (v === "reboot" ? tx("à redémarrer") : tx("à mettre à jour")), quiet: ["updates", "reboot"] },   // only reached from the home page counters
     { key: "alert", label: tx("Alertes"), get: (m) => { const w = worst(watchOf(m)); return w ? TONE_OF_RANK[w] : ""; },
