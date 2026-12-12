@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
 from msv.core.config import CFG
@@ -366,6 +367,8 @@ def parse_host_info(out: str) -> dict | None:
         "os": tag.get("OS") or (tag.get("ESXI") if tag.get("ESXI", "").startswith("VMware ESXi") else None),
         "kernel": tag.get("KERNEL") or None,
         "uptime_s": int(tag["UP"]) if tag.get("UP", "").isdigit() else None,
+        # when the machine booted (epoch s), fixed at the reading: uptime_s ages in the 2 h cache, the boot time does not (watcher.restarts)
+        "boot": int(time.time()) - int(tag["UP"]) if tag.get("UP", "").isdigit() else None,
         "apache": svc.get("apache2") == "active",
         "nginx": svc.get("nginx") == "active",
         "web_units": [u for u, st in svc.items() if st == "active"],  # web servers running as a systemd service (the others are binaries)
