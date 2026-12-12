@@ -165,6 +165,10 @@ def _from_agent(inst: dict) -> dict[str, list]:
     return out
 
 
+TWO_FA_HELP = ("Créez dans NPM un compte réservé à MyServices, sans double authentification : Users › Add User (sans « Administrator »), "
+               "puis Permissions : Item Visibility « All Items » et « View Only » partout ; mettez son e-mail et son mot de passe ici.")
+
+
 def fetch(inst: dict) -> dict[str, list]:
     """{hosts, redirects, dead, streams, acls} bruts de l'API NPM ; NPMError si une lecture échoue."""
     if inst.get("agent"):
@@ -172,7 +176,11 @@ def fetch(inst: dict) -> dict[str, list]:
     elif inst.get("api"):
         out = {k: _script(inst["api"], opt, inst.get("ssh")) for k, (_, opt) in LISTS.items()}
     else:
-        token = _request(inst, "tokens", body={"identity": inst["user"], "secret": inst["password"]}).get("token")
+        login = _request(inst, "tokens", body={"identity": inst["user"], "secret": inst["password"]})
+        token = login.get("token") if isinstance(login, dict) else None
+        if not token and isinstance(login, dict) and login.get("requires_2fa"):
+            # NPM 2.13.6+: a 2FA account gets a challenge for a 6-digit code instead of a token, which MyServices cannot answer
+            raise NPMError(f"NPM {inst['name']} : ce compte a la double authentification, MyServices ne peut pas s'y connecter. {TWO_FA_HELP}")
         if not token:
             raise NPMError(f"NPM {inst['name']} : connexion refusée (identifiants ?)")
         out = {k: _request(inst, ep, token=token) for k, (ep, _) in LISTS.items()}

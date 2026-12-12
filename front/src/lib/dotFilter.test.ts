@@ -10,7 +10,15 @@ describe("pastille du menu : le clic montre ce que la bulle liste", () => {
     const items = attention({ data, health }).filter((i) => i.tab === "machines");
     expect(items).toHaveLength(1);
     expect(items[0].sel).toEqual(DOT_FILTER.machines);
-    expect(DOT_FILTER.machines).toEqual({ health: ["warn", "crit", "down"] });   // not the « Alertes » facet (the wider « À surveiller » column)
+    expect(DOT_FILTER.machines).toEqual({ health: ["warn", "crit", "down", "reboot"] });   // not the « Alertes » facet (the wider « À surveiller » column)
+  });
+
+  it("machines : un redémarrage demandé sur une machine en bonne santé reste dans la liste du clic", () => {
+    const health = { hosts: [{ name: "pc · 10.0.0.3", level: "ok", reachable: true, reboot_required: true }] } as unknown as Health;
+    const items = attention({ data, health }).filter((i) => i.tab === "machines");
+    expect(items).toHaveLength(1);
+    expect(items[0].sel).toEqual(DOT_FILTER.machines);
+    expect(DOT_FILTER.machines?.health).toContain("reboot");   // the Santé facet gives « reboot » for that machine (tabs/Machines)
   });
 
   it("services : la facette « en alerte » de la page (en panne ou avertissement, non masqué)", () => {

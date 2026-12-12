@@ -1702,6 +1702,7 @@
   ["^(.+) VM, (.+) en marche, (\\d+) (?:datastores|datastore)$", "$1 VM, $2 running, $3 datastores"],
   ["^(.+) : seulement pour une copie, dans un dossier sous (.+)$", "$1: only for a copy, in a folder under $2"],
   ["^relecture déjà demandée il y a peu : réessayer dans (\\d+) s$", "reading already asked a moment ago: try again in $1 s"],
-  ["^machine inconnue, ou dont les logiciels ne sont pas lus : (.+)$", "unknown machine, or one whose programs are not read: $1"]
+  ["^machine inconnue, ou dont les logiciels ne sont pas lus : (.+)$", "unknown machine, or one whose programs are not read: $1"],
+  ["^NPM (.+) : ce compte a la double authentification, MyServices ne peut pas s'y connecter\\. .*$", "NPM $1: this account has two-factor authentication, MyServices cannot sign in. Create in NPM an account for MyServices only, without two-factor authentication: Users › Add User (without « Administrator »), then Permissions: Item Visibility « All Items » and « View Only » everywhere; enter its e-mail and password here."]
  ]
 }

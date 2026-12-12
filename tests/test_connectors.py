@@ -48,6 +48,8 @@ class FakeNPM(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if body == {"identity": "a@b", "secret": "bon"}:
             return self.reply(200, {"token": "jeton"})
+        if body == {"identity": "a@b", "secret": "2fa"}:   # NPM 2.13.6+, account with two-factor authentication
+            return self.reply(200, {"requires_2fa": True, "challenge_token": "defi"})
         return self.reply(401, {"error": {"message": "Invalid email or password"}})
 
     def log_message(self, *a):
@@ -82,6 +84,12 @@ class Npm(unittest.TestCase):
         r = self.conn("faux").test()
         self.assertFalse(r.ok)
         self.assertIn("401", r.message)
+
+    def test_two_factor_account_said_plainly(self):
+        r = self.conn("2fa").test()
+        self.assertFalse(r.ok)
+        self.assertIn("double authentification", r.message)
+        self.assertIn("Users › Add User", r.message)
 
     def test_untested_version_flagged(self):
         FakeNPM.version = {"major": 3, "minor": 0, "revision": 1}

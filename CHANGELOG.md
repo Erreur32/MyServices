@@ -11,6 +11,18 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.56.1 (2026-12-12)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+## v0.56.1 (2026-12-12)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Fixed
+- **The yellow dot of the Machines menu now lists the machine that asks for a restart.** A click on it filtered on the Health levels « to watch, critical, unreachable », while a machine waiting for a restart keeps a good health: the list came out empty. The Health filter gets a « to restart » choice, ticked by that click and by the Health tile.
+- **NPM with two-factor authentication is said plainly.** Since NPM 2.13.6 an account with two-factor authentication gets a request for a 6-digit code instead of a token; MyServices said « connection refused (credentials?) ». It now says the account has two-factor authentication and how to create an NPM account for MyServices only (no two-factor authentication, not administrator, « View Only » permissions).
+
 ## v0.56.0 (2026-12-12)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
