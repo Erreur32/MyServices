@@ -16,6 +16,7 @@ import { InfoNote } from "../components/InfoNote";
 import { useOffKinds } from "../components/OffKinds";
 import { linkedFirst } from "../lib/alertKinds";
 import { Overlay } from "../components/Overlay";
+import { FORMAT_DEFAULT, FormatEditor, FormatPreview } from "../components/ChannelFormat";
 
 /** Logo de chaque type de canal (public/icons, simple-icons) ; le webhook générique n'a pas de marque : icône d'objet */
 export const CHANNEL_ICON: Record<ChannelType, React.ReactNode> = {
@@ -107,7 +108,7 @@ function Channels({ st, reload }: Readonly<{ st: AlertsState; reload: () => void
       <ul className="flex flex-col gap-2">
         {st.channels.map((c) => <ChannelRow key={c.id} c={c} reload={reload} />)}
       </ul>
-      {adding && <Overlay form title={<><Plus size={18} aria-hidden />{tx("Ajouter un canal")}</>} onClose={() => setAdding(false)}>
+      {adding && <Overlay wide form title={<><Plus size={18} aria-hidden />{tx("Ajouter un canal")}</>} onClose={() => setAdding(false)}>
         <ChannelForm onDone={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />
       </Overlay>}
     </Card>
@@ -146,7 +147,7 @@ function ChannelRow({ c, reload }: Readonly<{ c: AlertChannel; reload: () => voi
           </> : <button type="button" className={danger} onClick={() => setConfirm(true)}><Trash2 size={14} />{tx("Supprimer")}</button>}
         </div>
       </div>
-      {edit && <Overlay form title={<><Pencil size={18} aria-hidden />{tx("Modifier « {0} »", c.name)}</>} onClose={() => setEdit(false)}>
+      {edit && <Overlay wide form title={<><Pencil size={18} aria-hidden />{tx("Modifier « {0} »", c.name)}</>} onClose={() => setEdit(false)}>
         <ChannelForm channel={c} onDone={() => { setEdit(false); reload(); }} onCancel={() => setEdit(false)} />
       </Overlay>}
       <NoteLine note={note} />
@@ -158,13 +159,15 @@ export function ChannelForm({ channel, onDone, onCancel }: Readonly<{ channel?: 
   const [type, setType] = useState<ChannelType>(channel?.type || "discord");
   const [name, setName] = useState(channel?.name || "");
   const [conf, setConf] = useState<Record<string, string>>(channel?.config || {});
+  const [format, setFormat] = useState(channel?.format ?? FORMAT_DEFAULT);
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
+  const styled = type !== "webhook";   // the webhook keeps its JSON body
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     const ok = await act(() => channel
-      ? send("PATCH", `alerts/channels/${channel.id}`, { name, config: conf })
-      : send("POST", "alerts/channels", { name: name || TYPES[type].label, type, config: conf }),
+      ? send("PATCH", `alerts/channels/${channel.id}`, { name, config: conf, ...(styled && { format }) })
+      : send("POST", "alerts/channels", { name: name || TYPES[type].label, type, config: conf, ...(styled && { format }) }),
     channel ? tx("canal enregistré") : tx("canal ajouté : l'essayer"), setNote);
     setBusy(false);
     if (ok) onDone();
@@ -192,6 +195,15 @@ export function ChannelForm({ channel, onDone, onCancel }: Readonly<{ channel?: 
           </Field>
         );
       })}
+      {styled && (
+        <section className="flex flex-col gap-3 border-t border-line pt-3">
+          <h3 className="m-0 text-sm font-bold">{tx("Mise en forme des messages")}</h3>
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
+            <FormatEditor type={type} value={format} onChange={setFormat} />
+            <FormatPreview type={type} value={format} />
+          </div>
+        </section>
+      )}
       <div className="flex gap-2">
         <button type="submit" className={primary} disabled={busy}>{channel ? tx("Enregistrer") : tx("Ajouter")}</button>
         <button type="button" className={quiet} onClick={onCancel}>{tx("Annuler")}</button>
