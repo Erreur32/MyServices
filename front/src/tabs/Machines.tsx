@@ -57,6 +57,11 @@ import { MachineTabBar, viewDots } from "./MachineTabs";
 import { LogviewrLogs, logviewrOn } from "../components/LogviewrLogs";
 
 
+/** The dot of a value of the Santé facet: the level's colour, yellow for « reboot » (a restart asked) */
+function healthMark(v: string) {
+  return <Dot tone={v === "reboot" ? "warn" : LEVEL[v]?.[0] ?? "off"} />;
+}
+
 /** What each tile shows in the list under it when clicked (the same selection as the chips of the filter bar) */
 const TILE_SEL: Record<"reach" | "health" | "watch" | "down" | "off" | "cpu" | "mem", Selected> = {
   reach: { state: ["ssh", "agent", "api", "network", "box", "manual", "refused", "nossh"] },   // every state but off and down
@@ -1906,7 +1911,7 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
     { key: "state", label: tx("État"), get: mState, name: (v) => MSTATE[v as MState][1], order: ORDER, quiet: ["api", "network", "manual"], mark: stateMark },
     { key: "health", label: tx("Santé"), get: healthValues,   // a restart asked is a health line of the home page and the menu's dot: the dot's click lists that machine too
       name: (v) => ({ ok: "OK", warn: tx("à surveiller"), crit: "critique", down: "injoignable", reboot: tx("à redémarrer") } as Record<string, string>)[v] || v, order: ["ok", "warn", "crit", "down", "reboot"],
-      mark: (v) => <Dot tone={v === "reboot" ? "warn" : LEVEL[v]?.[0] ?? "off"} /> },
+      mark: healthMark },
     { key: "upkeep", label: tx("Mises à jour"), get: (m) => { const h = hb.get(m.ip); return [...((h?.apt?.upgradable ?? 0) > 0 ? ["updates"] : []), ...(h?.reboot_required ? ["reboot"] : [])]; },
       name: (v) => (v === "reboot" ? tx("à redémarrer") : tx("à mettre à jour")), quiet: ["updates", "reboot"] },   // only reached from the home page counters
     { key: "alert", label: tx("Alertes"), get: (m) => { const w = worst(watchOf(m)); return w ? TONE_OF_RANK[w] : ""; },
