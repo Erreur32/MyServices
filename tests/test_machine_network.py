@@ -127,6 +127,21 @@ class Wan(unittest.TestCase):
         self.assertIsNone(bandwidth.unifi_wan_ip([]))
 
 
+class FreeboxWan(unittest.TestCase):
+    STATE = {"mynetwork/home": {"at": 1000, "last": {"freebox": {"connection": {"state": "up", "ipv4": "8.8.8.8"}}}}}
+
+    def test_freebox_address_from_mynetwork(self):
+        self.assertEqual(bandwidth.freebox_wan_ip(self.STATE), "8.8.8.8")
+        self.assertIsNone(bandwidth.freebox_wan_ip({"mynetwork/home": {"at": 1000, "last": {"freebox": {"connection": {"state": "up"}}}}}))   # MynetworK 0.13.13
+        self.assertIsNone(bandwidth.freebox_wan_ip({"adguard/x": {"at": 1, "last": {}}}))
+
+    def test_freebox_first_then_unifi(self):
+        unifi = [{"type": "udm", "wan1": {"ip": "9.9.9.9"}}]
+        self.assertEqual(myservices.wan_address(self.STATE, unifi), {"ip": "8.8.8.8", "source": "freebox"})
+        self.assertEqual(myservices.wan_address({}, unifi), {"ip": "9.9.9.9", "source": "unifi"})
+        self.assertIsNone(myservices.wan_address({}, []))
+
+
 class Collection(unittest.TestCase):
     def test_machine_addresses(self):
         info = {"net": {"ifaces": [{"v4": ["192.168.1.2/24"], "v6": ["2001:db8::2/64"]}, {"v4": [], "v6": []}]}}
