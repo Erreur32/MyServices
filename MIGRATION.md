@@ -5,6 +5,13 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.57.0 → 0.58.0
+
+**Nothing to do.** No volume or database change. Good to know:
+- **Linux agent 17**: agents with automatic update take it by themselves; else « Update now » on the agent. Until then, the Network tab of that machine shows its cards only and says to update the agent.
+- **Addresses and DNS servers of a machine read over SSH** come with its next inventory reading (kept 2 h): the Network tab may say « read at the next reading » for a while after the update.
+- **The public IP of the Internet link** needs MynetworK 0.13.14 or later (Freebox), or a UniFi gateway that gives its WAN address.
+
 ## 0.56.1 → 0.57.0
 
 **Nothing to do.** No volume, agent or database change (Availability reuses its table). Good to know: restarts are recognised from the update on; outages from before stay as they are. The boot time is read at the next SSH reading or agent report.
