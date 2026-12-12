@@ -70,19 +70,27 @@ export interface DnsRow { key: string; name: string; source: DnsSource; answer: 
 
 const answersOf = (r: Host, name: string): string[] => [...new Set(Object.values(r.dns?.answers?.[name] ?? {}).flatMap((v) => v ?? []))];
 
+/** The tone of an NPM name from the problems of the DNS check: not resolving is red, any other problem orange */
+function issueTone(kinds: string[]): NetTone {
+  if (!kinds.length) return "ok";
+  return kinds.includes("absent") ? "bad" : "warn";
+}
+
+/** One NPM name of a host, with the DNS answers and problems found for it */
+function npmRow(r: Host, name: string, ips: string[]): DnsRow {
+  const kinds = (r.dns?.issues ?? []).filter((i) => i[1] === name).map((i) => String(i[0]));
+  const answer = ips.length ? ips.join(", ") : tx("aucune réponse");
+  return { key: `npm/${r.type}${r.id}/${name}`, name, source: "npm", answer, tone: issueTone(kinds), note: kinds.map((k) => ISSUE[k] ?? k).join(" · ") };
+}
+
 /** The NPM names that lead to the machine: its NPM holds them, or the DNS servers answer its address */
 function npmRows(m: Machine, hosts: Host[], dns: Dns | undefined): DnsRow[] {
   const out: DnsRow[] = [];
-  for (const r of hosts) {
-    if (!r.enabled || !r.dns) continue;
+  for (const r of hosts.filter((x) => x.enabled && x.dns)) {
     const here = !!r.npm && dns?.npm_ips?.[r.npm] === m.ip;
     for (const name of (r.domains ?? []).map((d) => d.toLowerCase())) {
       const ips = answersOf(r, name);
-      if (!here && !ips.includes(m.ip)) continue;
-      const kinds = r.dns.issues.filter((i) => i[1] === name).map((i) => String(i[0]));
-      let tone: NetTone = "ok";
-      if (kinds.length) tone = kinds.includes("absent") ? "bad" : "warn";
-      out.push({ key: `npm/${r.type}${r.id}/${name}`, name, source: "npm", answer: ips.length ? ips.join(", ") : tx("aucune réponse"), tone, note: kinds.map((k) => ISSUE[k] ?? k).join(" · ") });
+      if (here || ips.includes(m.ip)) out.push(npmRow(r, name, ips));
     }
   }
   return out;
