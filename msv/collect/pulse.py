@@ -72,6 +72,12 @@ def agent_states(hosts: list[dict], listening: dict[str, set[int]]) -> dict[str,
     return out
 
 
+def blind(seen: dict[str, tuple[bool, float | None]], network: set[str] | None) -> bool:
+    """Not one of at least BLIND_MIN targets probed over the network answered (see BLIND_MIN)."""
+    probed = [t for t in seen if network is None or t in network]
+    return len(probed) >= BLIND_MIN and not any(seen[t][0] for t in probed)
+
+
 class Pulse:
     """Confirmed ping state of each machine: {ip: {"ping", "ms", "since", "streak", "began"}}."""
 
@@ -86,8 +92,7 @@ class Pulse:
         now = time.time() if now is None else now
         with ThreadPoolExecutor(max(1, min(8, len(ips)))) as ex:
             seen = dict(zip(ips, ex.map(self.probe, ips)))
-        probed = [t for t in ips if network is None or t in network]
-        self.blind = len(probed) >= BLIND_MIN and not any(seen[t][0] for t in probed)
+        self.blind = blind(seen, network)
         if self.blind:
             self.save(now)   # the last confirmed states stay fresh for the page and the watcher
             return []
