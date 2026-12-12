@@ -16,7 +16,7 @@ from urllib.parse import quote
 STYLES = ("detailed", "compact", "plain")
 SHOW = ("machine", "target", "detail", "time", "link", "duration")
 TONES = ("bad", "warn", "ok", "info")
-FORMAT_DEFAULT = {"style": "detailed", "show": {k: True for k in SHOW},
+FORMAT_DEFAULT = {"style": "detailed", "show": dict.fromkeys(SHOW, True),
                   "colors": {"bad": "#e5484d", "warn": "#f5a524", "ok": "#30a46c", "info": "#6e7681"},
                   "silent_returns": True, "mention": ""}
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -95,38 +95,54 @@ def _detail(e: dict, show: dict) -> str:
     return " · ".join(b for b in bits if b)
 
 
-def discord(title: str, events: list[dict], fmt: dict, label, state, base: str) -> dict:
-    """The Discord webhook body: cards (detailed) or one text (compact, plain)."""
+MAX_LINES = 15   # events written out in one text message; the others are counted
+
+
+def _more(events: list[dict]) -> list[str]:
+    return [f"… et {len(events) - MAX_LINES} autres"] if len(events) > MAX_LINES else []
+
+
+def _fields(e: dict, show: dict) -> list[dict]:
+    """The fields of a Discord card: machine, target, detail (with the outage length)."""
+    fields = []
+    if show["machine"] and e.get("machine"):
+        fields.append({"name": "Machine", "value": str(e["machine"])[:1024], "inline": True})
+    if show["target"] and e.get("target"):
+        fields.append({"name": "Cible", "value": str(e["target"])[:1024], "inline": True})
+    if text := _detail(e, show):
+        fields.append({"name": "Détail", "value": text[:1024], "inline": True})
+    return fields
+
+
+def _embed(e: dict, title: str, fmt: dict, label, state, base: str) -> dict:
+    """One Discord card: coloured by its tone, its title linked to the event, the time Discord shows in the reader's zone."""
     show = fmt["show"]
+    emb = {"title": f"{label(e.get('kind', ''))} · {e.get('label') or '?'}"[:256],
+           "color": int(fmt["colors"][tone(e, state(e) == "resolved")][1:], 16), "footer": {"text": title[:200]}}
+    if show["link"] and (url := link(e, base)):
+        emb["url"] = url
+    if show["time"] and e.get("ts"):
+        emb["timestamp"] = datetime.fromtimestamp(float(e["ts"])).astimezone().isoformat(timespec="seconds")
+    if fields := _fields(e, show):
+        emb["fields"] = fields
+    return emb
+
+
+def _first_link(events: list[dict], fmt: dict, base: str) -> str | None:
+    return link(events[0], base) if fmt["show"]["link"] and events else None
+
+
+def discord(title: str, events: list[dict], fmt: dict, label, state, base: str) -> dict:
+    """The Discord webhook body: cards (detailed) or one text (compact)."""
     if fmt["style"] != "detailed":
-        lines = [f"**{title}**", *(_line(e, fmt, label, state, md=True) for e in events[:15])]
-        if len(events) > 15:
-            lines.append(f"… et {len(events) - 15} autres")
-        url = link(events[0], base) if show["link"] and events else None
-        if url:
+        lines = [f"**{title}**", *(_line(e, fmt, label, state, md=True) for e in events[:MAX_LINES]), *_more(events)]
+        if url := _first_link(events, fmt, base):
             lines.append(f"[Ouvrir dans MyServices]({url})")
         return {"content": _mention(fmt, events, state) + "\n".join(lines)[:1900]}
-    embeds = []
-    for e in events[:MAX_EMBEDS - 1 if len(events) > MAX_EMBEDS else MAX_EMBEDS]:
-        resolved = state(e) == "resolved"
-        emb = {"title": f"{label(e.get('kind', ''))} · {e.get('label') or '?'}"[:256],
-               "color": int(fmt["colors"][tone(e, resolved)][1:], 16), "footer": {"text": title[:200]}}
-        if show["link"] and (url := link(e, base)):
-            emb["url"] = url
-        if show["time"] and e.get("ts"):
-            emb["timestamp"] = datetime.fromtimestamp(float(e["ts"])).astimezone().isoformat(timespec="seconds")
-        fields = []
-        if show["machine"] and e.get("machine"):
-            fields.append({"name": "Machine", "value": str(e["machine"])[:1024], "inline": True})
-        if show["target"] and e.get("target"):
-            fields.append({"name": "Cible", "value": str(e["target"])[:1024], "inline": True})
-        if text := _detail(e, show):
-            fields.append({"name": "Détail", "value": text[:1024], "inline": True})
-        if fields:
-            emb["fields"] = fields
-        embeds.append(emb)
+    room = MAX_EMBEDS - 1 if len(events) > MAX_EMBEDS else MAX_EMBEDS
+    embeds = [_embed(e, title, fmt, label, state, base) for e in events[:room]]
     if len(events) > MAX_EMBEDS:
-        embeds.append({"description": f"… et {len(events) - len(embeds)} autres événements", "color": int(fmt["colors"]["info"][1:], 16)})
+        embeds.append({"description": f"… et {len(events) - room} autres événements", "color": int(fmt["colors"]["info"][1:], 16)})
     body = {"embeds": embeds, "allowed_mentions": {"parse": ["roles", "users", "everyone"]}}
     if m := _mention(fmt, events, state):
         body["content"] = m.strip()
@@ -140,12 +156,17 @@ def _mention(fmt: dict, events: list[dict], state) -> str:
     return ""
 
 
+def _who(e: dict, md: bool, tg: bool) -> str:
+    who = str(e.get("label") or "?")
+    if tg:
+        return f"<b>{html.escape(who)}</b>"
+    return f"**{who}**" if md else who
+
+
 def _line(e: dict, fmt: dict, label, state, md: bool = False, tg: bool = False) -> str:
     """One event on one line (compact): its dot, what, who, where, the detail."""
     show, esc = fmt["show"], (html.escape if tg else str)
-    who = esc(str(e.get("label") or "?"))
-    who = f"<b>{who}</b>" if tg else f"**{who}**" if md else who
-    out = f"{DOT[tone(e, state(e) == 'resolved')]} {esc(label(e.get('kind', '')))} : {who}"
+    out = f"{DOT[tone(e, state(e) == 'resolved')]} {esc(label(e.get('kind', '')))} : {_who(e, md, tg)}"
     if show["target"] and e.get("target"):
         out += f" <code>{esc(str(e['target']))}</code>" if tg else f" ({e['target']})"
     if show["machine"] and e.get("machine") and e.get("machine") != e.get("label"):
@@ -157,30 +178,28 @@ def _line(e: dict, fmt: dict, label, state, md: bool = False, tg: bool = False) 
     return out
 
 
+def _tg_block(e: dict, show: dict, label, state) -> str:
+    """One event as a Telegram block (detailed): what and who, then machine, target, detail and time, one per line."""
+    b = [f"{DOT[tone(e, state(e) == 'resolved')]} <b>{html.escape(label(e.get('kind', '')))}</b> · {html.escape(str(e.get('label') or '?'))}"]
+    if show["machine"] and e.get("machine"):
+        b.append(f"Machine : <b>{html.escape(str(e['machine']))}</b>")
+    if show["target"] and e.get("target"):
+        b.append(f"Cible : <code>{html.escape(str(e['target']))}</code>")
+    if text := _detail(e, show):
+        b.append(f"<i>{html.escape(text)}</i>")
+    if show["time"] and (t := when(e)):
+        b.append(t)
+    return "\n".join(b)
+
+
 def telegram(title: str, events: list[dict], fmt: dict, label, state, base: str) -> dict:
-    """sendMessage fields: text (HTML, or plain), and no sound for returns only when asked."""
-    show = fmt["show"]
+    """sendMessage fields: text (HTML), and no sound for returns only when asked."""
+    head = f"<b>{html.escape(title)}</b>"
     if fmt["style"] == "detailed":
-        blocks = [f"<b>{html.escape(title)}</b>"]
-        for e in events[:15]:
-            b = [f"{DOT[tone(e, state(e) == 'resolved')]} <b>{html.escape(label(e.get('kind', '')))}</b> · {html.escape(str(e.get('label') or '?'))}"]
-            if show["machine"] and e.get("machine"):
-                b.append(f"Machine : <b>{html.escape(str(e['machine']))}</b>")
-            if show["target"] and e.get("target"):
-                b.append(f"Cible : <code>{html.escape(str(e['target']))}</code>")
-            if text := _detail(e, show):
-                b.append(f"<i>{html.escape(text)}</i>")
-            if show["time"] and (t := when(e)):
-                b.append(t)
-            blocks.append("\n".join(b))
-        if len(events) > 15:
-            blocks.append(f"… et {len(events) - 15} autres")
-        text = "\n\n".join(blocks)
+        text = "\n\n".join([head, *(_tg_block(e, fmt["show"], label, state) for e in events[:MAX_LINES]), *_more(events)])
     else:
-        text = "\n".join([f"<b>{html.escape(title)}</b>", *(_line(e, fmt, label, state, tg=True) for e in events[:15])])
-        if len(events) > 15:
-            text += f"\n… et {len(events) - 15} autres"
-    if show["link"] and events and (url := link(events[0], base)):
+        text = "\n".join([head, *(_line(e, fmt, label, state, tg=True) for e in events[:MAX_LINES]), *_more(events)])
+    if url := _first_link(events, fmt, base):
         text += f'\n<a href="{html.escape(url, quote=True)}">Ouvrir dans MyServices</a>'
     out = {"text": text, "parse_mode": "HTML"}
     if fmt["silent_returns"] and events and all(state(e) == "resolved" for e in events):
