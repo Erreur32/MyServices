@@ -1139,8 +1139,8 @@ function Detail({ admin = false, m, h, mac, net, from, watch, npmIps, ha, unifi,
   const show = (kind: WatchKind) => { onView?.(viewOfWatch(kind)); setTimeout(() => showWatch(root.current, kind), 60); };   // its tab first, then its card
   const i = m.info, hw = hardwareRows(m.agent?.hardware);
   const software = !(freebox && (freebox.vms || freebox.vm_system)) && !(!freebox && unifiOnly);   // a Freebox or a device read through UniFi has its own card
-  const panel = (v: MachineView, children: React.ReactNode) => (
-    <div data-view={v} hidden={v !== view} className="gap-3 lg:columns-2">{children}</div>
+  const panel = (v: MachineView, children: React.ReactNode, columns = true) => (   // columns: two on a wide screen; off for a tab of wide tables
+    <div data-view={v} hidden={v !== view} className={columns ? "gap-3 lg:columns-2" : undefined}>{children}</div>
   );
   return (
     <div ref={root} className="flex flex-col gap-3">
@@ -1168,7 +1168,7 @@ function Detail({ admin = false, m, h, mac, net, from, watch, npmIps, ha, unifi,
       {panel("reseau", <>
         {extra?.network}
         {extra?.dns}
-      </>)}
+      </>, false)}
       {panel("services", <>
         {software && <SoftwareSection m={m} down={watch.find((w) => w.kind === "services")?.detail} hosts={hosts ?? []} npmIps={npmIps} ha={ha} from={from.services} onFilter={onFilter} />}
         {freebox && (freebox.vms || freebox.vm_system) && <FreeboxVmSection fb={freebox} from={from.services} />}
