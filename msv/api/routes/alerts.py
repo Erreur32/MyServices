@@ -24,12 +24,14 @@ class Channel(BaseModel):
     type: Literal["discord", "telegram", "webhook"] = "discord"
     config: dict[str, str] = {}
     enabled: bool = True
+    format: dict | None = None   # mise en forme (render.py) ; absente : celle par défaut
 
 
 class ChannelChange(BaseModel):
     name: str | None = Field(None, max_length=80)
     config: dict[str, str] | None = None
     enabled: bool | None = None
+    format: dict | None = None   # absente : gardée
 
 
 class Rule(BaseModel):
@@ -74,12 +76,12 @@ def alerts_state(request: Request):
 @router.post(API + "/alerts/channels", tags=["alertes"], summary="Ajouter un canal (admin)")
 def alerts_channel_add(body: Channel, request: Request):
     return alerts_call(request, "canal d'alerte ajouté", f"{body.name or body.type} ({body.type})",
-                       lambda a: {"id": a.add_channel(body.name, body.type, body.config, body.enabled)})
+                       lambda a: {"id": a.add_channel(body.name, body.type, body.config, body.enabled, body.format)})
 
 
 @router.patch(API + "/alerts/channels/{cid}", tags=["alertes"], summary="Modifier un canal (admin ; secret vide = gardé)")
 def alerts_channel_update(cid: int, body: ChannelChange, request: Request):
-    return alerts_call(request, "canal d'alerte modifié", str(cid), lambda a: a.update_channel(cid, body.name, body.config, body.enabled))
+    return alerts_call(request, "canal d'alerte modifié", str(cid), lambda a: a.update_channel(cid, body.name, body.config, body.enabled, body.format))
 
 
 @router.delete(API + "/alerts/channels/{cid}", tags=["alertes"], summary="Supprimer un canal (admin)")
