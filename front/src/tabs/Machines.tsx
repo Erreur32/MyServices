@@ -1165,6 +1165,10 @@ function Detail({ admin = false, m, h, mac, net, from, watch, npmIps, ha, unifi,
         {freebox?.connection && <FreeboxLineSection fb={freebox} from={from.ssh} stamp={stamp ?? ""} />}
         {freebox?.ftth && <FreeboxFibreSection fb={freebox} from={from.ssh} />}
       </>)}
+      {panel("reseau", <>
+        {extra?.network}
+        {extra?.dns}
+      </>)}
       {panel("services", <>
         {software && <SoftwareSection m={m} down={watch.find((w) => w.kind === "services")?.detail} hosts={hosts ?? []} npmIps={npmIps} ha={ha} from={from.services} onFilter={onFilter} />}
         {freebox && (freebox.vms || freebox.vm_system) && <FreeboxVmSection fb={freebox} from={from.services} />}
