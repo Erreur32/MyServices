@@ -56,6 +56,11 @@ def ingest(db_path: str | Path, events_file: Path, source: str, added: list | No
         events = json.loads(events_file.read_text(encoding="utf-8")).get("events", [])
     except (OSError, ValueError):
         return 0
+    return add(db_path, events, source, added)
+
+
+def add(db_path: str | Path, events: list[dict], source: str, added: list | None = None) -> int:
+    """Events written straight into the history (the ones no events.json carries, such as MyServices restarted); number added."""
     oldest = time.time() - RETENTION_DAYS * 86400
     # Clé vide plutôt que NULL : deux NULL ne sont jamais « égaux » pour UNIQUE, d'où des doublons
     rows = [(t, source, e.get("kind", "?"), e.get("key") or "", e.get("label"), e.get("machine"), e.get("target"),
