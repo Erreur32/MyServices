@@ -589,6 +589,20 @@ def keep_metrics() -> None:
         log(f"⚠ mesures des machines : {e}")
 
 
+def keep_restarts(added: list[dict]) -> None:
+    """A machine restart just recognised (watcher.restarts): its outage in Availability, and its services', becomes a restart."""
+    from msv.collect import availability
+    from msv.core.auth import db_path
+    for e in added:
+        if e.get("kind") == "redemarrage" and e.get("up_ts") and str(e.get("key", "")).startswith("machine:"):
+            try:
+                n = availability.mark_restart(db_path(CFG), e["key"].split(":", 1)[1], e["ts"], e["up_ts"])
+            except Exception as err:  # base unavailable: the outage stays an outage
+                log(f"⚠ disponibilité : {err}")
+                continue
+            log(f"redémarrage de {e.get('label')} : {plural(n, 'période de coupure devenue redémarrage', 'périodes de coupure devenues redémarrage')}")
+
+
 def keep_history(name: str, alert: bool = False) -> None:
     """Événements du passage recopiés dans SQLite (un an d'historique ; events.json n'en garde que 90 jours),
     puis envoyés aux règles d'alerte (pas à la reprise du démarrage : déjà annoncés en leur temps)."""
@@ -603,6 +617,7 @@ def keep_history(name: str, alert: bool = False) -> None:
         return
     if n:
         log(f"historique : {plural(n, 'événement ajouté', 'événements ajoutés')}")
+    keep_restarts(added)
     if alert and added:
         try:
             for msg in alerts_store().dispatch(added):

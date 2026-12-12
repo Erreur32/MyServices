@@ -4,7 +4,7 @@ import { StatTile } from "../components/StatTile";
 import { Activity, Boxes, Globe, Monitor } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { read, type Snapshot } from "../api";
-import { outagesHref, rootDomain, rowKind, type RowKind } from "../lib/availability";
+import { eventKeyOf, outagesHref, rootDomain, rowKind, type RowKind } from "../lib/availability";
 import { useFilter, type Chip, type Facet, type Selected } from "../lib/filter";
 import { input } from "../lib/forms";
 import { dateTime, hm, longDay } from "../lib/format";
@@ -15,9 +15,10 @@ import { InfoNote } from "../components/InfoNote";
 import { PageHead } from "../components/PageHead";
 import type { ReactNode } from "react";
 
-export interface Cell { t: number; pct: number | null }
+export interface Cell { t: number; pct: number | null; boot?: boolean }   // boot: the machine restarted in it (counted as up)
 export interface Item { key: string; kind: "service" | "machine" | "kuma"; label: string | null; machine: string | null; target: string | null;
-  uptime: number; samples: number; down: number; ms: number | null; last: { ts: number; up: boolean } | null; last_down?: number | null; cells: Cell[] }
+  uptime: number; samples: number; down: number; ms: number | null; last: { ts: number; up: boolean } | null; last_down?: number | null;
+  restarts?: number; last_restart?: number | null; cells: Cell[] }
 export interface Report { days: number; step: "hour" | "day"; items: Item[] }
 
 const PERIODS: [number, string][] = [[1, tx("24 h")], [7, tx("7 jours")], [30, tx("30 jours")], [90, tx("90 jours")]];
@@ -50,6 +51,13 @@ const savedFilters = (): Selected => {
   } catch { return FIRST_FILTERS; }
 };
 
+/** A cell where the machine restarted: grey, a restart is not an outage */
+const BOOT_COLOR = "bg-dim";
+const cellText = (c: Cell): string => {
+  if (c.pct == null) return tx("pas de relevé");
+  return c.boot ? tx("{0}, redémarrage", pct(c.pct)) : pct(c.pct);
+};
+
 export const cellColor = (p: number | null) => (p == null ? "bg-bg2" : p >= 100 ? "bg-ok" : p >= 95 ? "bg-ok/60" : p >= 80 ? "bg-warn" : "bg-bad");
 export const pctTone = (p: number) => (p >= 99.9 ? "text-ok" : p >= 95 ? "text-warn" : "text-bad");
 export const pct = (p: number) => `${p >= 99.995 ? "100" : p.toFixed(p >= 99 ? 2 : 1).replace(".", LANG === "fr" ? "," : ".")} %`;
@@ -58,8 +66,8 @@ function Strip({ cells, step }: Readonly<{ cells: Cell[]; step: Report["step"] }
   return (
     <span className="flex h-5 min-w-[9rem] flex-1 items-stretch gap-px" aria-hidden>
       {cells.map((c) => (
-        <span key={c.t} className={`flex-1 rounded-[2px] ${cellColor(c.pct)}`}
-          title={`${step === "hour" ? hm(c.t * 1000) : longDay(new Date(c.t * 1000))} : ${c.pct == null ? tx("pas de relevé") : pct(c.pct)}`} />
+        <span key={c.t} className={`flex-1 rounded-[2px] ${c.boot ? BOOT_COLOR : cellColor(c.pct)}`}
+          title={`${step === "hour" ? hm(c.t * 1000) : longDay(new Date(c.t * 1000))} : ${cellText(c)}`} />
       ))}
     </span>
   );
@@ -122,6 +130,7 @@ export function Availability({ snap }: Readonly<{ snap: Snapshot }>) {
           </section>
           <p className="flex flex-wrap gap-3 text-xs text-muted">
             {([[100, tx("répond")], [85, tx("coupure courte")], [50, tx("en panne")], [null, tx("pas de relevé")]] as const).map(([v, l]) => <span key={l} className="inline-flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-[2px] ${cellColor(v)}`} aria-hidden />{l}</span>)}
+            <span className="inline-flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-[2px] ${BOOT_COLOR}`} aria-hidden />{tx("redémarrage")}</span>
           </p>
           <InfoNote>{tx("Les machines et les services dont le port est suivi sont relevés à la minute (le pouls, sans requête de plus) ; le reste à chaque collecte (toutes les 15 minutes par défaut), où une coupure plus courte peut passer inaperçue.")}</InfoNote>
         </>)}
@@ -139,6 +148,19 @@ function Outages({ x }: Readonly<{ x: Item }>) {
     : <span title={title} className="block whitespace-nowrap text-bad">{label}</span>;
 }
 
+/** « N restarts »: the machine booted during these outages (read from its boot time), counted as up; a link to the last one's event */
+function Restarts({ x }: Readonly<{ x: Item }>) {
+  const n = x.restarts ?? 0, k = eventKeyOf(x.key);
+  const label = plural(n, "redémarrage", "redémarrages");
+  const when = x.last_restart ? tx("Dernier redémarrage le {0}", dateTime(x.last_restart * 1000)) : "";
+  const title = [tx("La machine a redémarré pendant ces coupures : comptées comme disponibles"), when].filter(Boolean).join(". ");
+  const at = x.last_restart ? "/" + String(Math.floor(x.last_restart)) : "";
+  const href = k ? `#history/events/${encodeURIComponent(k)}${at}` : null;
+  return href
+    ? <a href={href} title={title} className="block whitespace-nowrap text-dim hover:underline">{label}</a>
+    : <span title={title} className="block whitespace-nowrap text-dim">{label}</span>;
+}
+
 /** One line: who, its availability, how it answers, a cell per hour or day that lines up from row to row */
 function Row({ x, step }: Readonly<{ x: Item; step: Report["step"] }>) {
   const [kind, Icon] = KIND[rowKind(x)];
@@ -150,7 +172,7 @@ function Row({ x, step }: Readonly<{ x: Item; step: Report["step"] }>) {
         <span title={kind} className="shrink-0 text-dim"><Icon size={14} aria-label={kind} /></span>
       </span>
       <span className={`text-right font-mono text-sm font-bold tabular-nums ${pctTone(x.uptime)}`}>{pct(x.uptime)}</span>
-      <span className="text-xs text-dim tabular-nums">{x.ms != null && `${x.ms} ms`}{x.down > 0 && <Outages x={x} />}</span>
+      <span className="text-xs text-dim tabular-nums">{x.ms != null && `${x.ms} ms`}{x.down > 0 && <Outages x={x} />}{(x.restarts ?? 0) > 0 && <Restarts x={x} />}</span>
       <Strip cells={x.cells} step={step} />
     </li>
   );

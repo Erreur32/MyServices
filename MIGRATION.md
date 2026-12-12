@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.56.1 → 0.57.0
+
+**Nothing to do.** No volume, agent or database change (Availability reuses its table). Good to know: restarts are recognised from the update on; outages from before stay as they are. The boot time is read at the next SSH reading or agent report.
+
 ## 0.56.0 → 0.56.1
 
 **Nothing to do.** No volume, agent or database change. Good to know: if your NPM account uses two-factor authentication, the NPM connector cannot sign in with it; create an NPM account for MyServices only, without two-factor authentication (Users › Add User, not administrator, Permissions: Item Visibility « All Items » and « View Only »), and enter it in Collection › Connectors.

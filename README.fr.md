@@ -50,7 +50,7 @@
 > - **Les retours sont les bienvenus** : [questions et idées](https://github.com/Erreur32/MyServices/discussions), bugs et demandes de
 >   connecteur (voir plus bas). Les pull requests ne sont pas encore traitées.
 >
-> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.56.1`, `0.56.2`…).
+> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.57.0`, `0.57.1`…).
 > Détail : [CHANGELOG.md](CHANGELOG.md) (en anglais) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (en anglais).
 
 ## Local uniquement, respect de la vie privée
@@ -113,7 +113,7 @@ Ensuite :
 
 > **L'application écoute sur le port `8090`.** C'est un réglage, pas une valeur figée : si le 8090 est déjà pris sur votre machine, mettez **`MYSERVICES_PORT=8095`** (ou un autre port libre) dans un fichier `.env` à côté de `docker-compose.yaml` (exemple : [`deploy/env.example`](deploy/env.example), téléchargé par le second `curl` ci-dessus), puis lancez `docker compose up -d` et ouvrez `http://<IP>:8095/`. Le conteneur utilise le réseau de l'hôte : modifier un `ports:` ne servirait à rien.
 
-Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.56.1` une version précise, `:main` le dernier commit de la branche `main`.
+Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.57.0` une version précise, `:main` le dernier commit de la branche `main`.
 Mise à jour : copiez d'abord `./config` et `./data`, lisez [MIGRATION.md](MIGRATION.md) pour la version visée (la plupart disent « Nothing to do »), puis `docker compose pull && docker compose up -d`. Réglages et données vivent dans ces deux volumes.
 
 ---
@@ -136,7 +136,7 @@ Un menu à gauche réunit toutes les pages, en six groupes ; les vues d'une page
 
 | Groupe | Pages |
 |---|---|
-| **En bref** | **Accueil** : tableau de bord (ce qui demande votre attention, puis des compteurs qui ouvrent la page déjà filtrée), Événements (de 24 h à un an, en points, barres, courbe ou carte de chaleur), Disponibilité |
+| **En bref** | **Accueil** : tableau de bord (ce qui demande votre attention, puis des compteurs qui ouvrent la page déjà filtrée), Événements (de 24 h à un an, en points, barres, courbe ou carte de chaleur), Disponibilité (une machine qui a redémarré pendant une coupure, d'après son heure de démarrage, donne un seul événement « Machine redémarrée » et des « redémarrages » en gris, comptés comme disponibles) |
 | **Infrastructure** | **Machines** (toutes les machines, chacune avec sa page et ses réglages ; appareils vus par vos outils mais pas suivis), **Réseau** (UniFi, box internet, scan, équipements et appareils, diagnostic), **DNS** (AdGuard Home : serveurs, détails), **Cloudflare** (vue d'ensemble, trafic, domaines côte à côte, sécurité, serveur et cache, DNS, chaque nom proxifié vérifié face à NPM, Apache ou nginx), **Virtualisation** |
 | **Applications** | **Services** (hôtes NPM et services locaux, chacun avec sa page ; nouveaux services ; binaires système ; en déclarer un par « + Service »), **Vidéo et caméras** (vue d'ensemble, caméras, flux, enregistrements, Frigate), **Domotique** (vue d'ensemble, Netatmo, Tapo ; les caméras sont dans Vidéo et caméras), **IA et agents** (vue d'ensemble, modèles, agents et MCP, GPU), **Schémas** |
 | **Protection** | **Sécurité** (vue d'ensemble, sites exposés, accès SSH, ports du réseau, certificats, Fail2ban, trafic web, Wazuh), **Sauvegardes** (par machine, jeux avec « Chercher les copies », ajouter des sauvegardes) |
@@ -311,7 +311,7 @@ Pour chaque sauvegarde suivie, vous fixez l'âge au-delà duquel une alerte part
 <summary><b>Alertes et notifications</b></summary>
 
 - **Canaux** : Discord, Telegram, webhook.
-- **Mise en forme des messages, par canal** (Discord, Telegram) : détaillé (Discord : une carte colorée par événement), compact (une ligne par événement) ou texte brut ; choix des éléments affichés (machine, IP, détail, heure, lien vers l'événement dans MyServices, durée de la coupure sur les retours), des couleurs des cartes, d'une mention sur une panne critique (Discord) et des retours à la normale sans sonnerie (Telegram), avec un aperçu en direct. Le lien demande `public_url` dans la configuration.
+- **Mise en forme des messages, par canal** (Discord, Telegram) : détaillé (Discord : une carte colorée par événement), compact (une ligne par événement) ou texte brut ; choix des éléments affichés (machine, IP, détail, heure, lien vers l'événement dans MyServices, durée de la coupure sur les retours), des couleurs des cartes, d'une mention sur une panne critique (Discord) et des retours à la normale sans sonnerie (Telegram), avec un aperçu en direct. Le lien demande `public_url` dans la configuration. Les rapports programmés (Notifications) suivent le même format : une carte ou un bloc par machine, coloré selon sa santé, un champ par capteur.
 - **Alertes envoyées** : liste triable de ce qui est parti, gardée 90 jours, avec « Tout effacer ».
 - **Alertes** : des règles choisissent quels événements (machine hors ligne, santé critique, sauvegarde en retard, nouveau service…) partent sur quel canal, avec un délai pour ne pas répéter la même alerte. Des préréglages aident à démarrer.
 - **Notifications** : des messages que vous composez : un **rapport** de machines et de capteurs choisis à heure fixe, ou des **événements en direct** filtrés par type, machine ou texte. Des exemples prêts à l'emploi s'ajoutent en un clic, et « Envoyer maintenant » envoie un vrai message.

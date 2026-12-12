@@ -452,12 +452,14 @@ def system_of(report: dict | None) -> dict | None:
     o = data.get("os")
     if not isinstance(o, dict) or not o.get("n"):
         return None
-    up = None
+    up = boot = None
     try:
-        up = int((datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(str(data["boot"]).replace("Z", "+00:00"))).total_seconds())
+        booted = datetime.datetime.fromisoformat(str(data["boot"]).replace("Z", "+00:00"))
+        up, boot = int((datetime.datetime.now(datetime.timezone.utc) - booted).total_seconds()), int(booted.timestamp())
     except (KeyError, ValueError, TypeError):
         pass
-    return {"os": windows_name(str(o["n"]).strip(), o.get("b")), "kernel": f"{o.get('v') or ''} (build {o.get('b')})".strip() if o.get("b") else o.get("v"), "uptime_s": up}
+    return {"os": windows_name(str(o["n"]).strip(), o.get("b")), "kernel": f"{o.get('v') or ''} (build {o.get('b')})".strip() if o.get("b") else o.get("v"),
+            "uptime_s": up, "boot": boot}
 
 
 def hardware_of(report: dict | None) -> dict | None:

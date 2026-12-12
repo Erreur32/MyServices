@@ -39,7 +39,7 @@ UNKNOWN_CHANNEL = "canal inconnu"
 KINDS = {
     "panne": ("Service en panne", "services"), "unhealthy": ("Conteneur unhealthy", "services"),
     "hors_ligne": ("Machine hors ligne", "machines"), "ssh_down": ("SSH injoignable", "machines"),
-    "myservices_redemarre": ("MyServices redémarré", "machines"),
+    "myservices_redemarre": ("MyServices redémarré", "machines"), "redemarrage": ("Machine redémarrée", "machines"),
     "health_crit": ("Santé critique", "sante"), "health_warn": ("Santé à surveiller", "sante"),
     "health_down": ("Machine injoignable (santé)", "sante"),
     "securite": ("Sécurité (ACL, SSL)", "securite"), "ui_hors": ("Interface sans domaine", "securite"),

@@ -69,11 +69,11 @@ COLLECTOR = CFG["collector_name"] or socket.gethostname()
 
 SEVERITY = {"panne": 3, "unhealthy": 3, "perime": 3, "securite": 2, "ui_hors": 1,
             "nouveau": 1, "disparu": 1, "retabli": 0, "dns": 2,
-            "hors_ligne": 3, "myservices_redemarre": 1, "ssh_down": 3, "en_ligne": 0, "ssh_ok": 0, "connecteur": 2, "connecteur_ok": 0, "connecteur_version": 1, "appareil": 1,
+            "hors_ligne": 3, "myservices_redemarre": 1, "redemarrage": 1, "ssh_down": 3, "en_ligne": 0, "ssh_ok": 0, "connecteur": 2, "connecteur_ok": 0, "connecteur_version": 1, "appareil": 1,
             "vm_arret": 2, "vm_marche": 0, "stockage": 2, "stockage_ok": 0, "menace": 2, "nextcloud": 1, "maj_image": 1, "maj_machine": 1, "maj_logiciel": 1, "logiciel_arret": 2, "agent_silencieux": 1, "agent_revenu": 0, "jail_hausse": 2, "web_pic": 2, "aspiration": 1, "sauvegarde": 2, "sauvegarde_ok": 0}
 LABEL = {"panne": "🔴 Panne", "retabli": "🟢 Rétabli", "nouveau": "🆕 Nouveau", "disparu": "➖ Disparu",
          "securite": "🛡️ Sécurité", "ui_hors": "🌐 UI sans domaine", "unhealthy": "💔 Unhealthy",
-         "perime": "⏱️ Données périmées", "myservices_redemarre": "🔁 MyServices redémarré", "hors_ligne": "📴 Machine hors ligne",
+         "perime": "⏱️ Données périmées", "myservices_redemarre": "🔁 MyServices redémarré", "hors_ligne": "📴 Machine hors ligne", "redemarrage": "🔁 Machine redémarrée",
          "en_ligne": "📶 Machine en ligne", "ssh_down": "🔒 SSH injoignable", "ssh_ok": "🔑 SSH rétabli",
          "dns": "🧭 DNS", "connecteur": "🔌 Connecteur en panne", "connecteur_ok": "🔌 Connecteur rétabli", "connecteur_version": "🔌 Version non testée",
          "appareil": "📡 Nouvel appareil", "vm_arret": "⏹️ VM arrêtée", "vm_marche": "▶️ VM en marche",
@@ -693,6 +693,52 @@ def prune(history: list[dict], now_dt: datetime) -> list[dict]:
     return keep[:HISTORY_MAX]
 
 
+# A machine that went offline then online again was restarted when it booted during that gap. Its boot time comes with the collection after
+# its return (SSH reading, agent report), so the pair is turned into one « restarted » event afterwards, at the first run that knows it.
+RESTART_BEFORE = 180   # s: the pulse confirms an outage a little after the last answer, a quick restart can boot before
+RESTART_AFTER = 120    # s: the boot time of an agent report is the report's, a minute or two late at most
+RESTART_WITHIN = 6 * 3600   # s: only a return of the last hours is looked at (the boot time names one restart, the latest)
+PING_KINDS = ("hors_ligne", "en_ligne", "redemarrage")
+
+
+def _event_ts(e: dict) -> float | None:
+    try:
+        return datetime.fromisoformat(e["ts"]).timestamp()
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def boot_of(m: dict) -> int | None:
+    """When a machine of data.json booted (epoch s): read over SSH or by its Linux agent (info), or by its Windows agent."""
+    b = (m.get("info") or {}).get("boot") or (m.get("agent") or {}).get("boot")
+    return b if isinstance(b, (int, float)) and not isinstance(b, bool) else None
+
+
+def _gap(seconds: float) -> str:
+    m = max(1, round(seconds / 60))
+    return f"{m} min" if m < 60 else f"{m // 60} h {m % 60:02d}"
+
+
+def restarts(history: list[dict], data: dict, now: float) -> tuple[list[dict], list[dict]]:
+    """history (newest first) where the last « offline » then « online » of a machine that booted in between became one « restarted »
+    event, at the time of the outage, with up_ts (the return) so that the history base drops the pair too; and the events made."""
+    out, made = list(history), []
+    for m in data.get("machine_list") or []:
+        boot, k = boot_of(m), f'machine:{m.get("ip")}'
+        idx = [i for i, e in enumerate(out) if e.get("key") == k and e.get("kind") in PING_KINDS][:2]
+        if boot is None or len(idx) < 2 or (out[idx[0]]["kind"], out[idx[1]]["kind"]) != ("en_ligne", "hors_ligne"):
+            continue
+        up, down = _event_ts(out[idx[0]]), _event_ts(out[idx[1]])
+        if up is None or down is None or now - up > RESTART_WITHIN or not down - RESTART_BEFORE <= boot <= up + RESTART_AFTER:
+            continue
+        ev = {**out[idx[1]], "kind": "redemarrage", "detail": f"redémarrée : sans réponse au ping pendant {_gap(up - down)}",
+              "up_ts": out[idx[0]]["ts"]}
+        out[idx[1]] = ev
+        del out[idx[0]]
+        made.append(ev)
+    return out, made
+
+
 # ---------------------------------------------------------------------------
 # État, sorties, notification
 # ---------------------------------------------------------------------------
@@ -837,6 +883,9 @@ def main() -> int:
     for e in events:
         e["at"], e["ts"] = now, now_dt.isoformat(timespec="seconds")
     history = prune(events + state.get("history", []), now_dt)
+    history, made = restarts(history, data, now_dt.timestamp())
+    if made:
+        print("redémarrage reconnu : " + ", ".join(e["label"] for e in made), file=sys.stderr)
     info = "baseline initialisée (aucune alerte au 1er run)" if baseline else plural(len(events), CHANGE)
     if events:
         if not baseline and os.environ.get("MYSERVICES_ALERTS_ENGINE") == "1":
