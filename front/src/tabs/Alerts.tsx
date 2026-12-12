@@ -88,7 +88,7 @@ export function Alerts({ part }: Readonly<{ part: "channels" | "rules" | "sent" 
     <div className="flex flex-col gap-4">
       {part === "channels" && <><Status active={st.active} /><Channels st={st} reload={reload} /></>}
       {part === "rules" && <Rules st={st} reload={reload} />}
-      {part === "sent" && <Sent st={st} />}
+      {part === "sent" && <Sent st={st} reload={reload} />}
     </div>
   );
 }
@@ -371,13 +371,31 @@ function SentResult({ s }: Readonly<{ s: SentRow }>) {
   return <span title={s.info} className={`block truncate ${s.ok ? "text-ok" : "text-bad"}`}>{s.ok ? "✓" : "⚠"} {s.info}</span>;
 }
 
-function Sent({ st }: Readonly<{ st: AlertsState }>) {
+/** « Clear all » of the sendings, with a confirmation: rules, channels and the history of events stay */
+function ClearSent({ reload }: Readonly<{ reload: () => void }>) {
+  const [confirm, setConfirm] = useState(false), [note, setNote] = useState<Note>(null);
+  const clear = async () => {
+    if (await act(() => send("DELETE", "alerts/sent"), tx("liste effacée"), setNote)) reload();
+    setConfirm(false);
+  };
+  return (
+    <span className="ml-auto inline-flex items-center gap-1.5 text-sm font-normal">
+      {confirm ? <>
+        <button type="button" className={danger} onClick={() => void clear()}>{tx("Confirmer")}</button>
+        <button type="button" className={quiet} onClick={() => setConfirm(false)}>{tx("Annuler")}</button>
+      </> : <button type="button" className={quiet} onClick={() => setConfirm(true)} title={tx("Efface la liste des envois ; les règles, les canaux et l'historique des événements restent")}><Trash2 size={14} />{tx("Tout effacer")}</button>}
+      <NoteLine note={note} />
+    </span>
+  );
+}
+
+function Sent({ st, reload }: Readonly<{ st: AlertsState; reload: () => void }>) {
   const [open, setOpen] = useState<number | null>(null), [doc, setDoc] = useState(false);
   const sort = useSort(st.sent, sentKey, "ts", false);
   const events = (n: number) => `${n} ${tx("événement")}${n > 1 ? "s" : ""}`;
   return (
     <Card>
-      <h2 className="mb-2 flex items-center gap-2 font-bold"><History size={16} aria-hidden />{tx("Alertes envoyées")} <Count n={st.sent.length} /></h2>
+      <h2 className="mb-2 flex items-center gap-2 font-bold"><History size={16} aria-hidden />{tx("Alertes envoyées")} <Count n={st.sent.length} />{st.sent.length > 0 && <ClearSent reload={reload} />}</h2>
       {st.sent.length === 0 ? <p className="text-sm text-muted">{tx("Rien envoyé pour l'instant.")}</p> : (<>
         <div className="max-h-[420px] overflow-y-auto">
           <Table fixed head={<><Th k="ts" sort={sort} className="w-40">{tx("Date")}</Th><Th k="rule" sort={sort} className="w-56">{tx("Règle")}</Th>

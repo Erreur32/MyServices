@@ -1510,6 +1510,8 @@ export const EN: Record<string, string> = {
   "Règle": "Rule",
   "Canal": "Channel",
   "Voir le message envoyé": "See the message sent",
+  "liste effacée": "list cleared",
+  "Efface la liste des envois ; les règles, les canaux et l'historique des événements restent": "Clears the list of sendings; rules, channels and the history of events stay",
   "autres": "others",
   "Répartition : {0} au total": "Breakdown: {0} in total",
   "Liste": "List",
