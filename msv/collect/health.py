@@ -1108,7 +1108,7 @@ def system_levels(sys_: dict) -> dict[str, str]:
 WIN_PS = r"""
 $ErrorActionPreference='SilentlyContinue';$ProgressPreference='SilentlyContinue';$o=@{};$t=(Get-Date).AddHours(-24)
 $o.disks=@(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3'|%{@{m=$_.DeviceID;s=[double]$_.Size;f=[double]$_.FreeSpace}})
-$sa=@(Get-CimInstance Win32_Service);$o.svc=@($sa|?{$_.StartMode -eq 'Auto' -and $_.State -ne 'Running' -and $_.ExitCode -ne 0}|%{@{n=$_.Name;d=$_.DisplayName;e=$_.ExitCode}})
+$sa=@(Get-CimInstance Win32_Service);$o.svc=@($sa|?{$_.StartMode -eq 'Auto' -and $_.State -ne 'Running' -and $_.ExitCode -ne 0}|%{@{n=$_.Name;d=$_.DisplayName;e=$_.ExitCode;t=(Test-Path "HKLM:\SYSTEM\CurrentControlSet\Services\$($_.Name)\TriggerInfo")}})
 $p=@(Get-CimInstance Win32_Processor);$o.cpu=($p|Measure-Object LoadPercentage -Average).Average;$o.ncpu=($p|Measure-Object NumberOfLogicalProcessors -Sum).Sum
 $w=Get-CimInstance Win32_OperatingSystem;$o.boot=$w.LastBootUpTime.ToUniversalTime().ToString('o');if($w.TotalVisibleMemorySize){$o.mem=[math]::Round(100*($w.TotalVisibleMemorySize-$w.FreePhysicalMemory)/$w.TotalVisibleMemorySize,1)}
 $o.os=@{n=$w.Caption;v=$w.Version;b=$w.BuildNumber;h=$env:COMPUTERNAME}
@@ -1204,6 +1204,16 @@ def _titles(upd) -> list[str] | None:
     return out
 
 
+# Automatic services that stop with a non-zero code and are not broken: 1077 (ERROR_SERVICE_NEVER_STARTED, never started since boot)
+# and the trigger-start services (t: a TriggerInfo key), which Windows starts on an event and stops again when idle.
+WIN_SVC_NOT_FAILED = {1077}
+
+
+def _windows_service_failed(s) -> bool:
+    """A stopped automatic Windows service that really failed (not a normal stop of Windows)."""
+    return isinstance(s, dict) and s.get("e") not in WIN_SVC_NOT_FAILED and not s.get("t")
+
+
 def parse_windows(raw: dict) -> dict:
     """Relevé PowerShell -> mêmes champs que la collecte Linux (rendu, niveaux et alertes communs)."""
     gb = 1024 ** 3
@@ -1224,7 +1234,7 @@ def parse_windows(raw: dict) -> dict:
     return {
         "disks": disks,
         "systemd": {"failed": [{"unit": s.get("n", "?"), "active": "arrêté", "sub": f"code {s.get('e')}",
-                                "desc": s.get("d", "")} for s in raw.get("svc") or []]},
+                                "desc": s.get("d", "")} for s in raw.get("svc") or [] if _windows_service_failed(s)]},
         "docker": {"accessible": False, "reason": "windows"},
         "apt": {"upgradable": len(upd), "sample": upd[:8], "available": True} if isinstance(upd, list)
                else {"upgradable": 0, "sample": [], "available": False},

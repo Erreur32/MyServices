@@ -28,7 +28,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from msv.alerts import notify
+from msv.alerts import notify, render
 from msv.core import secrets_store
 from msv.core.plural import plural
 
@@ -39,6 +39,7 @@ UNKNOWN_CHANNEL = "canal inconnu"
 KINDS = {
     "panne": ("Service en panne", "services"), "unhealthy": ("Conteneur unhealthy", "services"),
     "hors_ligne": ("Machine hors ligne", "machines"), "ssh_down": ("SSH injoignable", "machines"),
+    "myservices_redemarre": ("MyServices redémarré", "machines"),
     "health_crit": ("Santé critique", "sante"), "health_warn": ("Santé à surveiller", "sante"),
     "health_down": ("Machine injoignable (santé)", "sante"),
     "securite": ("Sécurité (ACL, SSL)", "securite"), "ui_hors": ("Interface sans domaine", "securite"),
@@ -134,9 +135,10 @@ class Alerts:
         with self._db() as db:
             for r in db.execute("SELECT * FROM alert_channels ORDER BY id"):
                 conf = json.loads(r["config"])
+                fmt = render.normalize(conf.pop("format", None))
                 out.append({"id": r["id"], "name": r["name"], "type": r["type"], "enabled": bool(r["enabled"]),
                             "config": {k: ("" if k in SECRET_FIELDS else v) for k, v in conf.items()},
-                            "set": {k: bool(v) for k, v in conf.items() if k in SECRET_FIELDS}})
+                            "set": {k: bool(v) for k, v in conf.items() if k in SECRET_FIELDS}, "format": fmt})
         return out
 
     def _check_channel(self, type_: str, conf: dict) -> dict:
@@ -150,24 +152,25 @@ class Alerts:
             raise AlertError("l'URL doit commencer par https:// (ou http:// sur le réseau local)")
         return conf
 
-    def add_channel(self, name: str, type_: str, conf: dict, enabled: bool = True) -> int:
-        conf = self._check_channel(type_, conf)
+    def add_channel(self, name: str, type_: str, conf: dict, enabled: bool = True, fmt: dict | None = None) -> int:
+        conf = {**self._check_channel(type_, conf), "format": render.normalize(fmt)}
         with self._db() as db:
             return db.execute("INSERT INTO alert_channels (name, type, config, enabled, created) VALUES (?, ?, ?, ?, ?)",
                               (name.strip() or type_, type_, self._seal(conf), int(enabled), time.time())).lastrowid
 
-    def update_channel(self, cid: int, name: str | None = None, conf: dict | None = None, enabled: bool | None = None) -> None:
-        """Secret laissé vide = gardé tel quel (la page ne le connaît pas)."""
+    def update_channel(self, cid: int, name: str | None = None, conf: dict | None = None, enabled: bool | None = None,
+                       fmt: dict | None = None) -> None:
+        """Secret laissé vide = gardé tel quel (la page ne le connaît pas) ; fmt : sa mise en forme (None = gardée)."""
         with self._db() as db:
             r = db.execute("SELECT * FROM alert_channels WHERE id = ?", (cid,)).fetchone()
             if r is None:
                 raise AlertError(UNKNOWN_CHANNEL)
-            if conf is not None:
+            if conf is not None or fmt is not None:
                 old = self._open(r["config"])
                 merged = {k: (conf.get(k) or old.get(k, "") if k in SECRET_FIELDS else conf.get(k, old.get(k, "")))
-                          for k in CHANNELS[r["type"]]}
-                db.execute("UPDATE alert_channels SET config = ? WHERE id = ?",
-                           (self._seal(self._check_channel(r["type"], merged)), cid))
+                          for k in CHANNELS[r["type"]]} if conf is not None else {k: old.get(k, "") for k in CHANNELS[r["type"]]}
+                new = {**self._check_channel(r["type"], merged), "format": render.normalize(fmt if fmt is not None else old.get("format"))}
+                db.execute("UPDATE alert_channels SET config = ? WHERE id = ?", (self._seal(new), cid))
             if name is not None:
                 db.execute("UPDATE alert_channels SET name = ? WHERE id = ?", (name.strip() or r["type"], cid))
             if enabled is not None:
@@ -180,11 +183,13 @@ class Alerts:
 
     def test_channel(self, cid: int) -> tuple[bool, str]:
         """Message d'essai sur ce canal (noté dans le journal)."""
-        ch = self._channel(cid)
-        ev = {"kind": "essai", "label": "Essai", "machine": None, "target": None,
-              "detail": "message d'essai envoyé depuis Notifications", "ts": time.time()}
-        ok, info = send(ch, "Essai", [ev], test=True)
-        self._log("Essai", ch["name"], ok, 1, info, "message d'essai")
+        ch, now = self._channel(cid), time.time()
+        evs = [{"kind": "hors_ligne", "key": "essai", "label": "Exemple", "machine": "Exemple", "target": "192.0.2.10",
+                "detail": "message d'essai : ne répond plus au ping", "ts": now},
+               {"kind": "en_ligne", "key": "essai", "label": "Exemple", "machine": "Exemple", "target": "192.0.2.10",
+                "detail": "message d'essai : répond de nouveau au ping", "ts": now, "since": now - 240}]
+        ok, info = send(ch, "Essai", evs, test=True, base=public_url())
+        self._log("Essai", ch["name"], ok, len(evs), info, "message d'essai")
         return ok, info
 
     def _channel(self, cid: int) -> dict:
@@ -261,14 +266,33 @@ class Alerts:
             picked = [e for e in events if matches(rule, e) and self._due(rule, e, now)]
             if not picked:
                 continue
+            picked = self._with_since(picked)
             for cid in targets:
                 ch = self._channel(cid)
-                ok, info = send(ch, rule["name"], picked)
+                ok, info = send(ch, rule["name"], picked, base=public_url())
                 self._log(rule["name"], ch["name"], ok, len(picked), info, summary(picked))
                 out.append(f"{rule['name']} → {ch['name']} : {info}")
             with self._db() as db:
                 db.executemany("INSERT OR REPLACE INTO alert_last (rule_id, key, ts) VALUES (?, ?, ?)",
                                [(rule["id"], _last_key(e), now) for e in picked])
+        return out
+
+    def _with_since(self, events: list[dict]) -> list[dict]:
+        """A return gets « since », when its problem began (the latest such event of the same key in the history), for « outage of 4 min »."""
+        out = []
+        for e in events:
+            firing = RESOLVES.get(e.get("kind", ""))
+            firing = (firing,) if isinstance(firing, str) else firing or ()
+            if firing and e.get("key") and e.get("ts") and "since" not in e:
+                try:
+                    with self._db() as db:
+                        starts = [db.execute("SELECT MAX(ts) FROM events WHERE key = ? AND ts <= ? AND kind = ?",
+                                             (e["key"], float(e["ts"]), k)).fetchone()[0] for k in firing]
+                    if since := max((t for t in starts if t), default=None):
+                        e = {**e, "since": since}
+                except (sqlite3.Error, TypeError, ValueError):
+                    pass   # no history table (tests, a fresh base): the return goes without its length
+            out.append(e)
         return out
 
     def _due(self, rule: dict, e: dict, now: float) -> bool:
@@ -283,6 +307,11 @@ class Alerts:
             db.execute("INSERT INTO alert_sent (ts, rule, channel, ok, n, info, summary) VALUES (?, ?, ?, ?, ?, ?, ?)",
                        (time.time(), rule, channel, int(ok), n, info[:300], text[:500]))
             db.execute("DELETE FROM alert_sent WHERE ts < ?", (time.time() - SENT_KEEP_DAYS * 86400,))
+
+    def clear_sent(self) -> dict:
+        """« Clear all » of Alerts › Sent: the list of sendings only (rules, channels and the history of events stay)."""
+        with self._db() as db:
+            return {"removed": db.execute("DELETE FROM alert_sent").rowcount}
 
     def sent(self, limit: int = 100) -> list[dict]:
         with self._db() as db:
@@ -354,30 +383,47 @@ def summary(events: list[dict]) -> str:
         f"\n… et {plural(len(events) - MAX_LINES, 'autre')}" if len(events) > MAX_LINES else "")
 
 
-def send(ch: dict, rule: str, events: list[dict], test: bool = False) -> tuple[bool, str]:
-    """Envoi sur un canal ; (réussi, motif lisible). Jamais d'exception : un canal en panne n'arrête pas les autres."""
+def public_url() -> str:
+    """The page's address (config public_url), for the link of each alert; empty: no link."""
+    try:
+        from msv.core.config import CFG
+        return str(CFG.get("public_url") or "")
+    except (ImportError, OSError, ValueError, KeyError):   # no configuration (tests, tools)
+        return ""
+
+
+def send(ch: dict, rule: str, events: list[dict], test: bool = False, base: str = "") -> tuple[bool, str]:
+    """Envoi sur un canal ; (réussi, motif lisible). Jamais d'exception : un canal en panne n'arrête pas les autres.
+    Discord and Telegram follow the channel's format (render.py); « plain » is the text of before."""
     title = f"MyServices · {rule}" + ("" if test else f" · {len(events)} événement{'s' if len(events) > 1 else ''}")
     text = f"{title}\n{summary(events)}"
+    fmt = render.normalize(ch.get("format"))
+    if test:
+        fmt["mention"] = ""   # a try never calls people
     try:
         if ch["type"] == "discord":
-            _post(ch["url"], {"content": f"**{title}**\n{summary(events)}"[:1900]})
+            body = {"content": f"**{title}**\n{summary(events)}"[:1900]} if fmt["style"] == "plain" \
+                else render.discord(title, events, fmt, label, state, base)
+            _post(ch["url"], body)
         elif ch["type"] == "telegram":
-            notify._tg("sendMessage", {"chat_id": ch["chat_id"], "text": text[:notify.TG_MAX],
-                                       "link_preview_options": {"is_disabled": True}}, token=ch["token"])
+            msg = {"text": text} if fmt["style"] == "plain" else render.telegram(title, events, fmt, label, state, base)
+            if len(msg["text"]) > notify.TG_MAX:   # cut HTML would be refused: the plain text, cut
+                msg = {"text": text[:notify.TG_MAX]}
+            notify._tg("sendMessage", {"chat_id": ch["chat_id"], **msg, "link_preview_options": {"is_disabled": True}}, token=ch["token"])
         else:
-            _post(ch["url"], payload(rule, events, text, test), ch.get("token"))
+            _post(ch["url"], payload(rule, events, text, test, base), ch.get("token"))
         return True, "envoyé"
     except (OSError, ValueError, KeyError) as e:
         return False, f"échec : {notify.why(e)}"
 
 
-def payload(rule: str, events: list[dict], text: str, test: bool = False) -> dict:
+def payload(rule: str, events: list[dict], text: str, test: bool = False, base: str = "") -> dict:
     """Corps du webhook générique : stable, documenté dans la page (Notifications)."""
     return {"source": "myservices", "test": test, "rule": rule, "message": text,
             "sent_at": datetime.now().astimezone().isoformat(timespec="seconds"),
             "events": [{"state": state(e), "kind": e.get("kind"), "title": label(e.get("kind", "")),
                         "label": e.get("label"), "machine": e.get("machine"), "target": e.get("target"),
-                        "detail": e.get("detail"), "ts": e.get("ts")} for e in events]}
+                        "detail": e.get("detail"), "ts": e.get("ts"), "since": e.get("since"), "link": render.link(e, base)} for e in events]}
 
 
 def _post(url: str, body: dict, token: str | None = None) -> None:

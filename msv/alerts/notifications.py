@@ -281,7 +281,7 @@ class Notifications:
         ev = found or [{"kind": "essai", "label": "Aucun événement correspondant pour l'instant", "machine": None, "target": None, "detail": "le filtre est valide, rien n'a encore été vu", "ts": time.time()}]
         out = []
         for ch in self._targets(n):
-            ok, info = alerts.send(ch, n["name"], ev, test=True)
+            ok, info = alerts.send(ch, n["name"], ev, test=True, base=alerts.public_url())
             self.a._log(f"🔔 {n['name']}", ch["name"], ok, len(ev), info, alerts.summary(ev))
             out.append(f"{n['name']} → {ch['name']} : {info}")
         return out
@@ -301,8 +301,9 @@ class Notifications:
             picked = [e for e in events if targets and self._event_ok(n, e) and self._due(n, e, now)]
             if not picked:
                 continue
+            picked = self.a._with_since(picked)
             for ch in targets:
-                ok, info = alerts.send(ch, n["name"], picked)
+                ok, info = alerts.send(ch, n["name"], picked, base=alerts.public_url())
                 self.a._log(f"🔔 {n['name']}", ch["name"], ok, len(picked), info, alerts.summary(picked))
                 out.append(f"{n['name']} → {ch['name']} : {info}")
             with self.a._db() as db:

@@ -49,7 +49,7 @@
 > - **Feedback is welcome**: [questions and ideas](https://github.com/Erreur32/MyServices/discussions), bug reports and connector requests
 >   (see below). Pull requests are not handled yet.
 >
-> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.55.1`, `0.55.2`…).
+> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.56.0`, `0.56.1`…).
 > Details: [CHANGELOG.md](CHANGELOG.md) (always in English) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (in English).
 
 ## Local only, private by design
@@ -112,7 +112,7 @@ Then:
 
 > **The app listens on port `8090`.** It is a setting, not a fixed value: if 8090 is already taken on your machine, put **`MYSERVICES_PORT=8095`** (or any free port) in a `.env` file next to `docker-compose.yaml` (example: [`deploy/env.example`](deploy/env.example), downloaded by the second `curl` above), then run `docker compose up -d` and open `http://<IP>:8095/`. The container uses the host network, so editing a `ports:` mapping would do nothing.
 
-Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.55.1` pins a version, `:main` tracks the latest commit of the `main` branch.
+Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.56.0` pins a version, `:main` tracks the latest commit of the `main` branch.
 Update: copy `./config` and `./data` first, read [MIGRATION.md](MIGRATION.md) for the version you go to (most say « Nothing to do »), then `docker compose pull && docker compose up -d`. Settings and data live in those two volumes.
 
 ---
@@ -310,6 +310,8 @@ For each followed backup you set the age after which an alert fires, and whether
 <summary><b>Alerts and notifications</b></summary>
 
 - **Channels**: Discord, Telegram, webhook.
+- **Message format, per channel** (Discord, Telegram): detailed (Discord: one coloured card per event), compact (one line per event) or plain text; choose the elements shown (machine, IP, detail, time, link to the event in MyServices, outage length on returns), the card colours, a mention on a critical problem (Discord) and silent returns to normal (Telegram), with a live preview. The link needs `public_url` in the configuration.
+- **Alerts sent**: a sortable list of what left, kept 90 days, with « Clear all ».
 - **Alerts**: rules choose which events (machine down, critical health, late backup, new service…) go to which channel, with a delay so the same alert is not repeated. Presets get you started.
 - **Notifications**: messages you compose: a **report** of chosen machines and sensors at fixed times, or **live events** filtered by kind, machine or text. Ready-to-use examples can be added in one click, and "Send now" sends a real message.
 

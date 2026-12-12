@@ -78,6 +78,12 @@ describe("à surveiller", () => {
     expect(healthItems(health({ reachable: false }))[0].tone).toBe("bad");
   });
 
+  it("services en échec : « Windows » sur une machine Windows, « systemd » ailleurs", () => {
+    const failed = { failed: [{ unit: "Spooler" }] };
+    expect(healthItems(health({ os: "windows", systemd: failed }))[0].text).toBe("1 service Windows en échec : Spooler");
+    expect(healthItems(health({ os: "linux", systemd: failed }))[0].text).toBe("1 service systemd en échec : Spooler");
+  });
+
   it("connecteur en échec rattaché à la machine (hors Docker, déjà dit par « SSH refusé »)", () => {
     const cs = [{ type: "adguard", name: "dns", ok: false, message: "refusé", ip: "10.0.0.2" }, { type: "docker", name: "srv", ok: false, message: "x", ip: "10.0.0.2" }, { type: "npm", name: "n", ok: false, message: "y", ip: "10.0.0.9" }];
     expect(watchItems(machine(), health(), cs).map((i) => i.kind)).toEqual(["connector"]);

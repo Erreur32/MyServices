@@ -28,6 +28,7 @@ const FIXED: Record<string, () => Origin> = {
   ssh_down: () => ({ method: "SSH", via: [tx("Collecte")] }), ssh_ok: () => ({ method: "SSH", via: [tx("Collecte")] }),
   agent_silencieux: () => ({ method: tx("Agent"), via: [tx("Veille")] }), agent_revenu: () => ({ method: tx("Agent"), via: [tx("Veille")] }),
   sauvegarde: () => ({ method: tx("Sauvegardes"), via: [tx("Veille")] }), sauvegarde_ok: () => ({ method: tx("Sauvegardes"), via: [tx("Veille")] }),
+  myservices_redemarre: () => ({ method: tx("Démarrage"), via: ["MyServices"] }),
   dns: () => ({ method: "DNS", via: ["AdGuard Home"] }), appareil: () => ({ method: tx("Inventaire"), via: ["MynetworK"] }),
   menace: () => ({ method: "Fail2ban", via: ["LogviewR / BanviewR"] }), perime: () => ({ method: tx("Données"), via: [tx("Collecte")] }),
 };

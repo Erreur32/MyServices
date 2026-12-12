@@ -661,6 +661,17 @@ export interface User {
 
 /** Notifications (api/v1/alerts) ; secrets jamais renvoyés (« set » dit s'ils sont renseignés). */
 export type ChannelType = "discord" | "telegram" | "webhook";
+/** How a channel's alerts look (msv/alerts/render.py): Discord and Telegram; the webhook keeps its JSON */
+export type FormatStyle = "detailed" | "compact" | "plain";
+export type FormatShow = "machine" | "target" | "detail" | "time" | "link" | "duration";
+export type FormatTone = "bad" | "warn" | "ok" | "info";
+export interface ChannelFormat {
+  style: FormatStyle;
+  show: Record<FormatShow, boolean>;
+  colors: Record<FormatTone, string>;
+  silent_returns: boolean;   // Telegram: returns to normal without a sound
+  mention: string;           // Discord: in front of a critical problem (@here, <@&role id>)
+}
 export interface AlertChannel {
   id: number;
   name: string;
@@ -668,6 +679,7 @@ export interface AlertChannel {
   enabled: boolean;
   config: Record<string, string>;
   set: Record<string, boolean>;
+  format?: ChannelFormat;   // absent from a server older than 0.56
 }
 export interface AlertRule {
   id: number;

@@ -486,6 +486,15 @@ class Agents(unittest.TestCase):
         self.assertEqual((h["model"], h["ram_gb"], h["cores"], h["gpu"], h["net"]), ("PC", None, None, [], []))
         self.assertIsNone(health.parse_windows(DATA)["hardware"])
 
+    def test_services_windows_arretes_normalement_ignores(self):
+        svc = [{"n": "Panne", "d": "Vraie panne", "e": 1067, "t": False},
+               {"n": "JamaisLance", "d": "Jamais démarré", "e": 1077, "t": False},
+               {"n": "SurEvenement", "d": "Lancé sur événement", "e": 1, "t": True},
+               {"n": "AncienAgent", "d": "Relevé sans t", "e": 2}, "illisible"]
+        h = health.parse_windows({**DATA, "svc": svc})
+        self.assertEqual([u["unit"] for u in h["systemd"]["failed"]], ["Panne", "AncienAgent"])
+        self.assertEqual(health.systemd_level(h["systemd"]), "warn")
+
     def test_mise_a_jour_de_l_agent_automatique_ou_demandee(self):
         token, info = self.create()
         old = {**REPORT, "version": "1"}
@@ -545,7 +554,7 @@ class Agents(unittest.TestCase):
         self.assertEqual(agents.docker_of({"data": {"dk": "seule|ligne|0.0.0.0:80->80/tcp|Up|bridge"}})[0]["ports"], [(80, 80)])   # PowerShell : un seul élément = texte
 
     def test_script_ascii_et_version(self):
-        self.assertEqual(agents.VERSION, "11")
+        self.assertEqual(agents.VERSION, "12")
         agents.script("agent.ps1").encode("ascii")
 
     def test_titres_de_mises_a_jour_au_format_powershell_5_1(self):

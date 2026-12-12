@@ -34,6 +34,7 @@ from msv.collect import netscan
 from msv.collect import pulse
 from msv.collect import recheck
 from msv.core.config import CFG
+from msv.core import restart
 from msv.core.plural import plural
 
 HERE = Path(__file__).resolve().parents[2]   # the project folder (msv/api/server.py -> ../..)
@@ -266,6 +267,30 @@ def auto_backup_default() -> None:
 
 
 PULSE = pulse.Pulse(WEB / "pulse.json", CFG["pulse_confirm"])
+STOPPING = threading.Event()   # set at the stop order: the pulses stop at once, a pass during the stop would see everything down
+ALIVE = Path(CFG["state_dir"]) / "alive.json"   # the heartbeat (msv/core/restart.py)
+
+
+def stopping() -> None:
+    """The stop order (docker stop, compose down, the host shutting down): pulses off, last heartbeat marked clean."""
+    STOPPING.set()
+    restart.beat(ALIVE, os.environ.get("MYSERVICES_VERSION"), clean=True)
+
+
+def note_restart() -> None:
+    """At start: « MyServices restarted » in the history, with how long it was stopped and why (msv/core/restart.py)."""
+    from msv.core import history
+    from msv.core.auth import db_path
+    ev = restart.restart_event(restart.last_beat(ALIVE), time.time(), restart.host_uptime(), os.environ.get("MYSERVICES_VERSION"),
+                               socket.gethostname())
+    restart.beat(ALIVE, os.environ.get("MYSERVICES_VERSION"))
+    if not ev:
+        return
+    log(f"MyServices redémarré : {ev['detail']}")
+    try:
+        history.add(db_path(CFG), [ev], "watcher")
+    except Exception as e:  # base unavailable: the log line above still says it
+        log(f"⚠ historique (redémarrage) : {e}")
 AGENT_PORTS: dict[str, bool] = {}   # « ip:port » -> listening, from the fresh agent reports (set by ports_loop)
 
 
@@ -305,11 +330,23 @@ def pulse_ips() -> list[str]:
     return [m["ip"] for m in pulse_machines()]
 
 
+BLIND_LOGGED: dict[str, float] = {}
+
+
+def log_blind(what: str, n: int) -> None:
+    """A dropped pass (pulse.BLIND_MIN) said in the log, once every ten minutes at most per pulse."""
+    if time.time() - BLIND_LOGGED.get(what, 0) >= 600:
+        BLIND_LOGGED[what] = time.time()
+        log(f"⚠ {what} : aucune des {n} cibles ne répond, passage ignoré (réseau de MyServices coupé ou arrêt en cours)")
+
+
 def keep_pulse_availability(p: pulse.Pulse, keys: dict[str, list[tuple[str, str | None]]], every: float) -> None:
     """What a pulse just saw goes to the availability runs (no request of its own). keys: {target: [(availability key, ip of its machine)]}; a
     service that is down while its machine does not ping is left to the machine's own line, as in availability.points."""
     from msv.collect import availability
     from msv.core.auth import db_path
+    if STOPPING.is_set():
+        return
     states = {}
     for target, ks in keys.items():
         s = p.state.get(target)
@@ -358,15 +395,19 @@ def pulse_loop() -> None:
     """Ping every machine every `pulse_every` s; a confirmed change starts the watcher at once (its events, history and alerts)
     and a health reading of that machine alone."""
     owed = pulse.Owed()
-    while True:
+    while not STOPPING.is_set():
         t0, every = time.time(), CFG["pulse_every"]   # read again at every pass: a change in the settings applies at once
+        restart.beat(ALIVE, os.environ.get("MYSERVICES_VERSION"), now=t0)
         PULSE.confirm = max(1, CFG["pulse_confirm"])
         try:
             machines = pulse_machines() if every > 0 else []
             ips = [m["ip"] for m in machines]
             if ips:
                 owed.add(PULSE.tick(ips))
-                keep_pulse_availability(PULSE, {m["ip"]: [(f'machine:{m["ip"]}', None)] for m in machines if not m.get("off")}, every)
+                if PULSE.blind:
+                    log_blind("pouls", len(ips))
+                else:
+                    keep_pulse_availability(PULSE, {m["ip"]: [(f'machine:{m["ip"]}', None)] for m in machines if not m.get("off")}, every)
                 owed.health += [ip for ip in pulse_stale_health() if ip not in owed.health]
             # the machine that moved also gets its health read again at once (not at the next 6 h pass), alone
             owed.settle(lambda: run_task("watch", "pouls"), lambda ip: run_task("health", f"ping de {ip} changé (pouls)", ("--only", ip)),
@@ -387,8 +428,10 @@ def ports_pass(every: int) -> bool:
     AGENT_PORTS.update(pulse.agent_states(hosts, agent_listening()))
     # a row read by its agent whose report is missing is not followed at all (never probed, never announced down)
     ports = sorted({p for r in hosts if (p := pulse.port_of(r)) and (not r.get("by_agent") or p in AGENT_PORTS)})
-    changed = bool(ports and PORTS.tick(ports))
-    if ports:
+    changed = bool(ports and PORTS.tick(ports, network={p for p in ports if p not in AGENT_PORTS}))
+    if ports and PORTS.blind:
+        log_blind("pouls des services", len(ports))
+    elif ports:
         keep_pulse_availability(PORTS, ports_keys(hosts), every)
     return changed
 
@@ -397,7 +440,7 @@ def ports_loop() -> None:
     """Try the port of every service each `ports_every` s; a confirmed change starts the watcher at once, as for the ping of a machine."""
     owed = False
     time.sleep(PORTS_FIRST_WAIT)
-    while True:
+    while not STOPPING.is_set():
         t0, every = time.time(), CFG["ports_every"]
         PORTS.confirm = max(1, CFG["pulse_confirm"])
         try:
@@ -1013,6 +1056,7 @@ def start() -> None:
             "docker compose exec myservices python3 -m msv.machines.setup")
     for name in ("watch", "health"):  # reprise de ce que events.json contient déjà (sans doublon)
         keep_history(name)
+    note_restart()
     threading.Thread(target=scheduler, daemon=True).start()
     threading.Thread(target=pulse_loop, daemon=True, name="pulse").start()
     threading.Thread(target=ports_loop, daemon=True, name="ports").start()

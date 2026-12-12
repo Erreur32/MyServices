@@ -7,14 +7,16 @@ import { LOGIN, LoginRequired, read, send } from "../api";
 import { Field, NoteLine } from "../components/form";
 import { IconChoice } from "../components/IconChoice";
 import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
-import { Badge, Card, ChipButton, Count, Dim } from "../components/ui";
+import { Badge, Card, ChipButton, Count, Dim, Table, Td, Th } from "../components/ui";
+import { useSort } from "../lib/filter";
 import { dateTime } from "../lib/format";
-import type { AlertChannel, AlertRule, AlertsState, ChannelType } from "../types";
+import type { AlertChannel, AlertRule, AlertSent, AlertsState, ChannelType } from "../types";
 import { tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
 import { useOffKinds } from "../components/OffKinds";
 import { linkedFirst } from "../lib/alertKinds";
 import { Overlay } from "../components/Overlay";
+import { FORMAT_DEFAULT, FormatEditor, FormatPreview } from "../components/ChannelFormat";
 
 /** Logo de chaque type de canal (public/icons, simple-icons) ; le webhook générique n'a pas de marque : icône d'objet */
 export const CHANNEL_ICON: Record<ChannelType, React.ReactNode> = {
@@ -87,7 +89,7 @@ export function Alerts({ part }: Readonly<{ part: "channels" | "rules" | "sent" 
     <div className="flex flex-col gap-4">
       {part === "channels" && <><Status active={st.active} /><Channels st={st} reload={reload} /></>}
       {part === "rules" && <Rules st={st} reload={reload} />}
-      {part === "sent" && <Sent st={st} />}
+      {part === "sent" && <Sent st={st} reload={reload} />}
     </div>
   );
 }
@@ -106,7 +108,7 @@ function Channels({ st, reload }: Readonly<{ st: AlertsState; reload: () => void
       <ul className="flex flex-col gap-2">
         {st.channels.map((c) => <ChannelRow key={c.id} c={c} reload={reload} />)}
       </ul>
-      {adding && <Overlay form title={<><Plus size={18} aria-hidden />{tx("Ajouter un canal")}</>} onClose={() => setAdding(false)}>
+      {adding && <Overlay wide form title={<><Plus size={18} aria-hidden />{tx("Ajouter un canal")}</>} onClose={() => setAdding(false)}>
         <ChannelForm onDone={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />
       </Overlay>}
     </Card>
@@ -145,7 +147,7 @@ function ChannelRow({ c, reload }: Readonly<{ c: AlertChannel; reload: () => voi
           </> : <button type="button" className={danger} onClick={() => setConfirm(true)}><Trash2 size={14} />{tx("Supprimer")}</button>}
         </div>
       </div>
-      {edit && <Overlay form title={<><Pencil size={18} aria-hidden />{tx("Modifier « {0} »", c.name)}</>} onClose={() => setEdit(false)}>
+      {edit && <Overlay wide form title={<><Pencil size={18} aria-hidden />{tx("Modifier « {0} »", c.name)}</>} onClose={() => setEdit(false)}>
         <ChannelForm channel={c} onDone={() => { setEdit(false); reload(); }} onCancel={() => setEdit(false)} />
       </Overlay>}
       <NoteLine note={note} />
@@ -157,13 +159,15 @@ export function ChannelForm({ channel, onDone, onCancel }: Readonly<{ channel?: 
   const [type, setType] = useState<ChannelType>(channel?.type || "discord");
   const [name, setName] = useState(channel?.name || "");
   const [conf, setConf] = useState<Record<string, string>>(channel?.config || {});
+  const [format, setFormat] = useState(channel?.format ?? FORMAT_DEFAULT);
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
+  const styled = type !== "webhook";   // the webhook keeps its JSON body
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     const ok = await act(() => channel
-      ? send("PATCH", `alerts/channels/${channel.id}`, { name, config: conf })
-      : send("POST", "alerts/channels", { name: name || TYPES[type].label, type, config: conf }),
+      ? send("PATCH", `alerts/channels/${channel.id}`, { name, config: conf, ...(styled && { format }) })
+      : send("POST", "alerts/channels", { name: name || TYPES[type].label, type, config: conf, ...(styled && { format }) }),
     channel ? tx("canal enregistré") : tx("canal ajouté : l'essayer"), setNote);
     setBusy(false);
     if (ok) onDone();
@@ -191,6 +195,15 @@ export function ChannelForm({ channel, onDone, onCancel }: Readonly<{ channel?: 
           </Field>
         );
       })}
+      {styled && (
+        <section className="flex flex-col gap-3 border-t border-line pt-3">
+          <h3 className="m-0 text-sm font-bold">{tx("Mise en forme des messages")}</h3>
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
+            <FormatEditor type={type} value={format} onChange={setFormat} />
+            <FormatPreview type={type} value={format} />
+          </div>
+        </section>
+      )}
       <div className="flex gap-2">
         <button type="submit" className={primary} disabled={busy}>{channel ? tx("Enregistrer") : tx("Ajouter")}</button>
         <button type="button" className={quiet} onClick={onCancel}>{tx("Annuler")}</button>
@@ -355,27 +368,84 @@ function RuleForm({ st, rule, onDone, onCancel }: Readonly<{ st: AlertsState; ru
 
 // ── Envois ──
 
-function Sent({ st }: Readonly<{ st: AlertsState }>) {
+type SentRow = AlertSent;
+
+const sentKey = (s: SentRow, k: string): string | number => {
+  if (k === "rule") return s.rule.toLowerCase();
+  if (k === "channel") return s.channel.toLowerCase();
+  if (k === "ok") return s.ok ? 1 : 0;
+  if (k === "n") return s.n;
+  return s.ts;
+};
+
+/** What a sending answered: ✓ or ⚠ and the channel's words, on one line (the full text in the tooltip) */
+function SentResult({ s }: Readonly<{ s: SentRow }>) {
+  return <span title={s.info} className={`block truncate ${s.ok ? "text-ok" : "text-bad"}`}>{s.ok ? "✓" : "⚠"} {s.info}</span>;
+}
+
+/** « Clear all » of the sendings, with a confirmation: rules, channels and the history of events stay */
+function ClearSent({ reload }: Readonly<{ reload: () => void }>) {
+  const [confirm, setConfirm] = useState(false), [note, setNote] = useState<Note>(null);
+  const clear = async () => {
+    if (await act(() => send("DELETE", "alerts/sent"), tx("liste effacée"), setNote)) reload();
+    setConfirm(false);
+  };
+  return (
+    <span className="ml-auto inline-flex items-center gap-1.5 text-sm font-normal">
+      {confirm ? <>
+        <button type="button" className={danger} onClick={() => void clear()}>{tx("Confirmer")}</button>
+        <button type="button" className={quiet} onClick={() => setConfirm(false)}>{tx("Annuler")}</button>
+      </> : <button type="button" className={quiet} onClick={() => setConfirm(true)} title={tx("Efface la liste des envois ; les règles, les canaux et l'historique des événements restent")}><Trash2 size={14} />{tx("Tout effacer")}</button>}
+      <NoteLine note={note} />
+    </span>
+  );
+}
+
+function Sent({ st, reload }: Readonly<{ st: AlertsState; reload: () => void }>) {
   const [open, setOpen] = useState<number | null>(null), [doc, setDoc] = useState(false);
+  const sort = useSort(st.sent, sentKey, "ts", false);
+  const events = (n: number) => `${n} ${tx("événement")}${n > 1 ? "s" : ""}`;
   return (
     <Card>
-      <h2 className="mb-2 flex items-center gap-2 font-bold"><History size={16} aria-hidden />{tx("Alertes envoyées")} <Count n={st.sent.length} /></h2>
-      {st.sent.length === 0 ? <p className="text-sm text-muted">{tx("Rien envoyé pour l'instant.")}</p> : (
-        <ul className="flex max-h-[420px] flex-col divide-y divide-line/60 overflow-y-auto text-sm">
-          {st.sent.map((s, i) => (
-            <li key={i} className="py-1.5">
-              <button type="button" className="flex w-full flex-wrap items-center gap-x-3 text-left" onClick={() => setOpen(open === i ? null : i)}>
-                <span className="whitespace-nowrap text-dim">{dateTime(s.ts * 1000)}</span>
-                <span className="font-medium">{s.rule}</span>
-                <Dim>→ {s.channel}</Dim>
-                <span className={s.ok ? "text-ok" : "text-bad"}>{s.ok ? "✓" : "⚠"} {s.info}</span>
-                <Dim>{s.n} {tx("événement")}{s.n > 1 ? "s" : ""}</Dim>
-              </button>
-              {open === i && <pre className="mt-1 whitespace-pre-wrap rounded-lg bg-bg2 p-2 font-mono text-xs text-muted">{s.summary}</pre>}
-            </li>
-          ))}
+      <h2 className="mb-2 flex items-center gap-2 font-bold"><History size={16} aria-hidden />{tx("Alertes envoyées")} <Count n={st.sent.length} />{st.sent.length > 0 && <ClearSent reload={reload} />}</h2>
+      {st.sent.length === 0 ? <p className="text-sm text-muted">{tx("Rien envoyé pour l'instant.")}</p> : (<>
+        <div className="max-h-[420px] overflow-y-auto">
+          <Table fixed head={<><Th k="ts" sort={sort} className="w-40">{tx("Date")}</Th><Th k="rule" sort={sort} className="w-56">{tx("Règle")}</Th>
+            <Th k="channel" sort={sort} className="w-40">{tx("Canal")}</Th><Th k="ok" sort={sort}>{tx("Résultat")}</Th>
+            <Th k="n" sort={sort} className="w-32 text-right">{tx("Événements")}</Th></>}>
+            {sort.sorted.map((s) => {
+              const i = st.sent.indexOf(s);
+              return [
+                <tr key={i} className="cursor-pointer even:bg-bg/50 hover:bg-bg2/60" onClick={() => setOpen(open === i ? null : i)} title={tx("Voir le message envoyé")}>
+                  <Td className="whitespace-nowrap tabular-nums text-dim">{dateTime(s.ts * 1000)}</Td>
+                  <Td className="truncate font-medium">{s.rule}</Td>
+                  <Td className="truncate text-muted">{s.channel}</Td>
+                  <Td><SentResult s={s} /></Td>
+                  <Td className="whitespace-nowrap text-right tabular-nums text-muted">{events(s.n)}</Td>
+                </tr>,
+                open === i && <tr key={`${i}-msg`}><td colSpan={5} className="px-3 pb-2.5"><pre className="whitespace-pre-wrap rounded-lg bg-bg2 p-2 font-mono text-xs text-muted">{s.summary}</pre></td></tr>,
+              ];
+            })}
+          </Table>
+        </div>
+        <ul className="flex max-h-[420px] flex-col divide-y divide-line/60 overflow-y-auto text-sm md:hidden">
+          {sort.sorted.map((s) => {
+            const i = st.sent.indexOf(s);
+            return (
+              <li key={i} className="py-1.5">
+                <button type="button" className="flex w-full flex-wrap items-center gap-x-3 text-left" onClick={() => setOpen(open === i ? null : i)}>
+                  <span className="whitespace-nowrap text-dim">{dateTime(s.ts * 1000)}</span>
+                  <span className="font-medium">{s.rule}</span>
+                  <Dim>→ {s.channel}</Dim>
+                  <SentResult s={s} />
+                  <Dim>{events(s.n)}</Dim>
+                </button>
+                {open === i && <pre className="mt-1 whitespace-pre-wrap rounded-lg bg-bg2 p-2 font-mono text-xs text-muted">{s.summary}</pre>}
+              </li>
+            );
+          })}
         </ul>
-      )}
+      </>)}
       <button type="button" className="mt-3 inline-flex items-center gap-1 text-xs text-link hover:underline" onClick={() => setDoc(!doc)}>
         {doc ? <ChevronUp size={12} /> : <ChevronDown size={12} />}{tx("Ce que reçoit un webhook")}
       </button>

@@ -94,8 +94,14 @@ class PortsPass(WithCollection):
     def test_a_followed_port_is_tried_and_kept(self):
         self.write({"hosts": [ROW]})
         self.assertTrue(server.ports_pass(60))
-        self.tick.assert_called_once_with([TARGET])
+        self.tick.assert_called_once_with([TARGET], network={TARGET})
         self.keep_pulse_availability.assert_called_once_with(server.PORTS, {TARGET: [("svc:npm:7", IP)]}, 60)
+
+    def test_a_blind_pass_writes_no_availability(self):
+        self.write({"hosts": [ROW]})
+        with mock.patch.object(server.PORTS, "blind", True), mock.patch.object(server, "log"):
+            server.ports_pass(60)
+        self.keep_pulse_availability.assert_not_called()
 
     def test_period_zero_tries_nothing(self):
         self.write({"hosts": [ROW]})

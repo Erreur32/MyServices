@@ -106,6 +106,8 @@ class Engine(unittest.TestCase):
         self.a.dispatch([ev("panne")], now=1000 + 61 * 60)  # délai passé : renvoyé
         self.assertEqual(len(Hook.got), 3)
         self.assertEqual([s["ok"] for s in self.a.sent()], [1, 1, 1])
+        self.assertEqual(self.a.clear_sent(), {"removed": 3})   # « Clear all »: the sendings only
+        self.assertEqual((self.a.sent(), len(self.a.rules()), len(self.a.channels())), ([], 1, 1))
 
     def test_disabled_rule_or_channel_and_failures(self):
         cid = self.a.add_channel("Discord", "discord", {"url": self.url + "/refuse"})
@@ -113,7 +115,7 @@ class Engine(unittest.TestCase):
         self.assertEqual(self.a.dispatch([ev("en_ligne")]), [])  # retour non demandé
         out = self.a.dispatch([ev("hors_ligne")])
         self.assertIn("échec : HTTP 404", out[0])  # échec noté, pas d'exception
-        self.assertIn("**MyServices", Hook.got[0]["body"]["content"])
+        self.assertIn("MyServices", Hook.got[0]["body"]["embeds"][0]["footer"]["text"])   # detailed by default: one card per event
         self.a.update_rule(rid, {"enabled": False})
         self.assertFalse(self.a.active())
         self.assertEqual(self.a.dispatch([ev("hors_ligne", key="autre")]), [])
