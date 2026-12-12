@@ -124,13 +124,19 @@ function withSince(items: WatchItem[], h: HealthHost): WatchItem[] {
   });
 }
 
+/** The failed system services in words: Windows services on Windows (the same field, read by the agent), systemd units elsewhere */
+function failedText(h: HealthHost, n: number, units: string): string {
+  if (h.os === "windows") return byCount(n, tx("{0} service Windows en échec : {1}", n, units), tx("{0} services Windows en échec : {1}", n, units));
+  return byCount(n, tx("{0} service systemd en échec : {1}", n, units), tx("{0} services systemd en échec : {1}", n, units));
+}
+
 export function healthItems(h: HealthHost): WatchItem[] {
   if (h.reachable === false) return [{ tone: "bad", kind: "down", text: tx("injoignable : ni SSH ni Beszel") }];
   const out: WatchItem[] = [];
   const add = (tone: WatchTone, kind: WatchKind, text: string, detail?: string[]) => out.push({ tone, kind, text, ...(detail?.length ? { detail } : {}) });
   for (const d of h.disks || []) if (d.critical || d.warning) add(d.critical ? "bad" : "warn", "disk", diskText(d));
   const failed = h.systemd?.failed || [], units = failed.map((u) => u.unit).join(", ");
-  if (failed.length) add(failed.length >= SYSTEMD_CRIT_N ? "bad" : "warn", "systemd", byCount(failed.length, tx("{0} service systemd en échec : {1}", failed.length, units), tx("{0} services systemd en échec : {1}", failed.length, units)));
+  if (failed.length) add(failed.length >= SYSTEMD_CRIT_N ? "bad" : "warn", "systemd", failedText(h, failed.length, units));
   const dk = h.docker, dkN = (dk?.unhealthy || 0) + (dk?.restarting || 0) + (dk?.exited || 0);
   if (dk?.accessible && dkN) add(dkN >= DOCKER_CRIT_N ? "bad" : "warn", "docker", tx("Docker : {0} unhealthy, {1} en redémarrage, {2}", dk.unhealthy || 0, dk.restarting || 0, plural(dk.exited || 0, "arrêté")));
   if (dk?.issues?.length) add("warn", "docker", tx("Docker : {0}", dk.issues.map((c) => typeof c === "string" ? c : `${c.name} (${c.status})`).join(", ")));
@@ -157,7 +163,7 @@ export function healthItems(h: HealthHost): WatchItem[] {
   // A control the server flags that nothing above explained (another threshold, a datum this page does not read): said anyway, in general terms
   for (const [check, level] of Object.entries(h.checks ?? {})) {
     const kind = CHECK_KIND[check];
-    if (kind && (level === "warn" || level === "crit") && !out.some((i) => i.kind === kind)) add(level === "crit" ? "bad" : "warn", kind, CHECK_TEXT[check]());
+    if (kind && (level === "warn" || level === "crit") && !out.some((i) => i.kind === kind)) add(level === "crit" ? "bad" : "warn", kind, check === "systemd" && h.os === "windows" ? tx("des services Windows sont en échec") : CHECK_TEXT[check]());
   }
   return withSince(out, h);
 }
