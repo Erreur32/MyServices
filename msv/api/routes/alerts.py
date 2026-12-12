@@ -97,6 +97,11 @@ def alerts_channel_test(cid: int, request: Request):
     return alerts_call(request, "essai d'alerte", str(cid), test)
 
 
+@router.delete(API + "/alerts/sent", tags=["alertes"], summary="Effacer la liste des alertes envoyées (admin)")
+def alerts_sent_clear(request: Request):
+    return alerts_call(request, "alertes envoyées effacées", "", lambda a: a.clear_sent())
+
+
 @router.post(API + "/alerts/rules", tags=["alertes"], summary="Ajouter une règle (admin)")
 def alerts_rule_add(body: Rule, request: Request):
     return alerts_call(request, "règle d'alerte ajoutée", body.name or "",
