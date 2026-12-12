@@ -5,6 +5,14 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.55.1 → 0.56.0
+
+**Nothing to do.** No volume or database change. Good to know:
+- **Discord and Telegram alerts change look**: they switch to the detailed format (Discord cards, Telegram HTML). To keep the old text: Alerts › Channels › Edit › Message format › « Plain text ».
+- **The link to MyServices** in each alert needs `public_url` in the configuration (the page's address as your browser reaches it, ending with `/`). Empty: messages go without a link, as before.
+- **Windows agent 12**: agents with automatic update take it by themselves; else « Update now » on the agent. Until then, an old agent still reports trigger-start services as failed.
+- The first start after the update writes a « MyServices restarted » event (it needs the heartbeat of a previous start, so the very first one after updating to 0.56.0 says nothing).
+
 ## 0.55.0 → 0.55.1
 
 **Nothing to do.** No volume, agent or database change. Good to know: a backup set created by itself on an empty `/home/backup` (critical « no archive » since the first SSH reading of that machine) is not removed by the update: remove it from Backups › Sets › « Remove » if it is of no use. It will not come back.

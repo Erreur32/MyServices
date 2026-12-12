@@ -11,6 +11,28 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.56.0 (2026-12-12)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **Message format per channel (Discord, Telegram).** In Alerts › Channels › Edit, a « Message format » section with a live preview: **detailed** (Discord: one coloured card per event, with fields, time and link; Telegram: one block per event, in HTML), **compact** (one line per event, a coloured dot in front) or **plain text** (the message of before). Choose the elements shown (machine, IP, detail, time, link to the event in MyServices, outage length on returns: « outage of 4 min »), the card colours, a mention in front of a critical problem (Discord: `@here`, `@everyone` or `<@&role id>`) and returns to normal without a sound (Telegram). « Try » now sends an example outage and its return in the chosen format, without calling anyone. The live events of Notifications follow the same format. The webhook keeps its JSON and gains, per event, `link` and `since` (when the problem began).
+- **« MyServices restarted » in the history.** At start, one event says how long MyServices was stopped and why: its machine rebooted, or only the container restarted, with « updated 0.55.1 → 0.56.0 » when the version changed, and « abrupt stop » when it was not stopped cleanly. It can be chosen in an alert rule.
+- **Alerts sent: « Clear all »** (admin, with a confirmation): empties the list of sendings only; rules, channels and the history of events stay. The list still clears itself after 90 days.
+
+### Changed
+- **Alerts sent is a sortable table** with aligned columns (date, rule, channel, result, events); a click on a row shows the message sent. Phones keep the list.
+- **Windows machines say « Windows services »**, not « Systemd », in the Health section and the « To watch » list.
+- **Discord and Telegram channels switch to the detailed format** at the update. Choose « Plain text » in the channel to keep the old messages.
+
+### Fixed
+- **No more false outages when MyServices itself stops or loses its network.** A pulse pass where not one of at least three machines (or service ports) answers is now dropped: no « offline » event, no « 1 reading down » in Availability. Seen on 9 and 10 December: 80 services, then every machine including MyServices' own host, marked down at the same minute. The pulses also stop at once on the stop order (docker stop, compose down, host shutdown), and the minutes MyServices was stopped stay « no reading » (grey). A real outage of the whole network can no longer be told apart and is not counted either.
+- **A Windows machine no longer turns critical for services Windows stops on purpose.** Automatic services that never started since boot (code 1077) or that Windows starts on an event (trigger start) and stops when idle are no longer « failed services ». Windows agent 12 sends the trigger-start flag; older agents only get the 1077 filter until they update.
+- **The alert link was never sent.** The `public_url` setting (« link in alerts ») was read by no channel; Discord and Telegram messages now carry the link to the event when it is set.
+
+### Security
+- Code scanning brought to zero (pull requests #153 and #154, shipped with this version): a CodeQL finding fixed, Docker base images pinned by digest, a `SECURITY.md` with the private report form and the disclosure policy, the MIT licence.
+
 ## v0.55.1 (2026-12-11)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
