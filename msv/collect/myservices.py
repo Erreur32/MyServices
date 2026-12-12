@@ -713,13 +713,18 @@ def machine_addresses(info: dict | None) -> list[str]:
     return [a for it in ifaces for a in (it.get("v4") or []) + (it.get("v6") or [])]
 
 
-def wan_ip() -> str | None:
-    """The public address of the Internet link when the UniFi gateway gives it (reading shared with the cards, kept 30 s); never raises."""
+def wan_address(state: dict | None = None, devices: list | None = None) -> dict | None:
+    """The public address of the Internet link, {"ip", "source": "freebox" | "unifi"}: the Freebox's from the MynetworK reading, else the UniFi
+    gateway's (reading shared with the cards, kept 30 s); None when neither gives it. Never raises."""
     from msv.collect import bandwidth, unifi_cards
     try:
-        return bandwidth.unifi_wan_ip(unifi_cards.read(CFG)["devices"])
+        if ip := bandwidth.freebox_wan_ip(cbase.load_state(CONNECTORS_STATE) if state is None else state):
+            return {"ip": ip, "source": "freebox"}
+        if ip := bandwidth.unifi_wan_ip(unifi_cards.read(CFG)["devices"] if devices is None else devices):
+            return {"ip": ip, "source": "unifi"}
     except Exception:  # noqa: BLE001 - an address is never worth losing a collection
-        return None
+        pass
+    return None
 
 
 def rewrites_to_machines(rewrites: list[dict], machines: set[str]) -> dict[str, list[dict]]:
@@ -1679,7 +1684,7 @@ def main():
         "containers": containers,
         "virtualization": virtualization,
         "dns": dns,
-        "wan_ip": wan_ip(),   # public address of the Internet link when UniFi gives it (a machine's Network tab), else None
+        "wan": wan_address(),   # public address of the Internet link (Freebox through MynetworK, else UniFi), for a machine's Network tab
         "machine_list": machines_out,
         "unlinked": links["unlinked"],   # seen by a tool (MynetworK, Proxmox, Dockhand, Beszel), not followed here
     }
