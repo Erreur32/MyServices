@@ -1736,7 +1736,7 @@ export function HealthSection({ h, from }: Readonly<{ h?: HealthHost; from: Orig
             </span>
           </Row>
           <HealthRows h={h} />
-          <Row k="Systemd">{failed ? <span className="text-bad">{plural(failed, "service en échec", "services en échec")}</span> : undefined}</Row>
+          <Row k={h.os === "windows" ? tx("Services Windows") : "Systemd"}>{failed ? <span className="text-bad">{plural(failed, "service en échec", "services en échec")}</span> : undefined}</Row>
         </> : <Dim>{tx("non suivie")}</Dim>}
       </Section>
   );
