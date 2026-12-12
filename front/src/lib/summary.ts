@@ -61,7 +61,7 @@ function healthLevel(h: HealthHost): Level | "na" {
 }
 
 /** Machines tab filtered on the Santé facet: the machines whose health is not « ok », the ones the menu's dot lists */
-const HEALTH_SEL: Selected = { health: ["warn", "crit", "down"] };
+const HEALTH_SEL: Selected = { health: ["warn", "crit", "down", "reboot"] };   // reboot: a restart asked, a yellow dot of its own
 
 /** What a click on a menu dot filters its page on, by menu entry: exactly what the dot's tooltip lists, so the dot and the list agree.
  *  Machines: the Santé facet, not « Alertes » (the wider « À surveiller » column); Services: its « Alertes » facet (down or warning, not
@@ -288,7 +288,7 @@ export function attention({ data, health, backups }: Inputs): Attention[] {
   }
   for (const h of (health?.hosts || []).filter((x) => x.reboot_required)) {   // a line per machine: its button opens that machine's page, never the list
     const ip = splitHostName(h.name)[1], href = ip ? `machines/${ip}/watch/reboot` : undefined;
-    out.push({ category: "sante", level: "warn", text: tx("Redémarrage demandé {0}", machineTag(machineOf(h), href)), tab: "machines", action: tx("Voir la machine"), href });
+    out.push({ category: "sante", level: "warn", text: tx("Redémarrage demandé {0}", machineTag(machineOf(h), href)), tab: "machines", action: tx("Voir la machine"), sel: HEALTH_SEL, href });
   }
   if (data.dns) {
     for (const n of dnsDown(data.dns)) out.push({ category: "dns", level: "crit", text: tx("Le serveur DNS **{0}** ne répond pas", n), tab: "dns", action: tx("Voir le DNS"), sel: { alerts: ["on"] } });
