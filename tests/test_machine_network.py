@@ -116,7 +116,7 @@ class Ptr(unittest.TestCase):
             got = ptr.lookup(["10.0.0.2"], now=1000, ask=lambda ip: time.sleep(1) or "late")
             self.assertLess(time.monotonic() - t0, 0.8)
         self.assertEqual(got, {"10.0.0.2": None})
-        self.assertEqual(ptr._cache["10.0.0.2"][2], False)   # asked again after TTL_FAILED_S, not a day
+        self.assertFalse(ptr._cache["10.0.0.2"][2])   # asked again after TTL_FAILED_S, not a day
 
 
 class Wan(unittest.TestCase):
