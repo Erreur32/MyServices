@@ -89,8 +89,10 @@ function SampleLine({ s, f, color }: Readonly<{ s: Sample; f: ChannelFormat; col
   );
 }
 
+const PLAIN = [TITLE, ...SAMPLES.map((s) => `${s.kind} : ${s.who} · ${s.detail}`)].join("\n");
+
 function PlainText() {
-  return <div className="whitespace-pre-line">{`${TITLE}\n${SAMPLES.map((s) => `${s.kind} : ${s.who} · ${s.detail}`).join("\n")}`}</div>;
+  return <div className="whitespace-pre-line">{PLAIN}</div>;
 }
 
 function DiscordCard({ s, f }: Readonly<{ s: Sample; f: ChannelFormat }>) {
