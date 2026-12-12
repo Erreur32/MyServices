@@ -6,12 +6,13 @@ import type { Snapshot } from "../api";
 import type { Machine } from "../types";
 import { useSort } from "../lib/filter";
 import { tx } from "../lib/i18n";
-import { DNS_SOURCE, dnsKey, dnsRows, ifaceKey, ifaceRows, localIp, publicIp, resolverAlert, resolverRows, worstTone, type DnsRow, type DnsSource, type IfaceRow, type NetTone } from "../lib/machineNetwork";
+import { DNS_SOURCE, dnsKey, dnsRows, ifaceKey, ifaceRows, localIp, publicIp, resolverAlert, resolverRows, worstTone, type DnsRow, type PublicSource, type DnsSource, type IfaceRow, type NetTone } from "../lib/machineNetwork";
 import { DetailRow, DetailSection } from "./DetailSection";
 import { Dot } from "./marks";
 import { COLOR } from "./StatTile";
 import { ChipButton, Count, SortTh } from "./ui";
 
+const PUBLIC_SOURCE: Record<PublicSource, string> = { machine: tx("adresse de la machine"), freebox: tx("lien Internet, lu sur la Freebox"), unifi: tx("lien Internet, lu par UniFi") };
 const TH = "whitespace-nowrap py-1.5 pr-3 text-left text-[11px] font-bold text-dim";
 const TD = "py-1 pr-3 align-top";
 const MONO = "font-mono text-xs";
@@ -112,7 +113,7 @@ function missingNet(m: Machine): string | null {
 export function NetworkCard({ snap, m }: Readonly<{ snap: Snapshot; m: Machine }>) {
   const net = m.info?.net, rows = ifaceRows(m);
   if (!net && !rows.length) return null;
-  const local = localIp(m), pub = publicIp(m, snap.data.wan_ip), missing = missingNet(m);
+  const local = localIp(m), pub = publicIp(m, snap.data.wan), missing = missingNet(m);
   const gws = [net?.gw4, net?.gw6].filter((g): g is NonNullable<typeof g> => !!g);
   return (
     <DetailSection sec="network" icon={Network} title={tx("Réseau")} tone="link" right={<span className="text-dim">{m.info?.via === "agent" ? tx("lu par l'agent") : tx("lu par SSH")}</span>}>
@@ -124,7 +125,7 @@ export function NetworkCard({ snap, m }: Readonly<{ snap: Snapshot; m: Machine }
       <ResolverLine snap={snap} m={m} />
       {pub && (
         <DetailRow k={tx("IP publique")}>
-          <span className={MONO}>{pub.ip}</span><span className="text-dim">{pub.source === "machine" ? tx("adresse de la machine") : tx("lien Internet, lu par UniFi")}</span>
+          <span className={MONO}>{pub.ip}</span><span className="text-dim">{PUBLIC_SOURCE[pub.source]}</span>
         </DetailRow>
       )}
       {gws.length > 0 && (
