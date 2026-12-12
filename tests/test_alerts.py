@@ -115,7 +115,7 @@ class Engine(unittest.TestCase):
         self.assertEqual(self.a.dispatch([ev("en_ligne")]), [])  # retour non demandé
         out = self.a.dispatch([ev("hors_ligne")])
         self.assertIn("échec : HTTP 404", out[0])  # échec noté, pas d'exception
-        self.assertIn("**MyServices", Hook.got[0]["body"]["content"])
+        self.assertIn("MyServices", Hook.got[0]["body"]["embeds"][0]["footer"]["text"])   # detailed by default: one card per event
         self.a.update_rule(rid, {"enabled": False})
         self.assertFalse(self.a.active())
         self.assertEqual(self.a.dispatch([ev("hors_ligne", key="autre")]), [])
