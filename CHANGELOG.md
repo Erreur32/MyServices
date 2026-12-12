@@ -11,6 +11,17 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.58.0 (2026-12-12)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **Network tab on a machine's page** (`#machines/<ip>/reseau`), with two cards:
+  - **Network**: the local IP and its interface, the **DNS servers the machine really asks** (read with `resolvectl` when systemd-resolved runs, else in `/etc/resolv.conf`, each named when it is a DNS server MyServices reads or a followed machine; an orange dot when a LAN machine asks none of your AdGuard servers), the public IP (the machine's own outside the LAN, else the Internet link's read on the Freebox through MynetworK 0.13.14+ or on the UniFi gateway, never asked to the Internet), the gateways, and a sortable table of the interfaces (state, IPv4, IPv6, MAC, speed), Docker and container interfaces hidden behind a chip.
+  - **DNS**: every name that leads to the machine, sortable and filtered by source: Nginx Proxy Manager names (with the state of the DNS check), AdGuard rewrites pointing to it, Apache and nginx vhosts not already listed, the machine's own name (orange when it resolves elsewhere or no DNS server knows it) and the **reverse DNS (PTR)** of its main and public addresses.
+- **Linux agent 17**: sends the interfaces, addresses, gateways and DNS servers. Older agents keep working; the tab says to update them.
+- **Reverse DNS** of each followed machine, asked by the MyServices host (2 s at most, kept 24 h).
+
 ## v0.57.0 (2026-12-12)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
