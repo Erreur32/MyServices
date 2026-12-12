@@ -305,6 +305,16 @@ def pulse_ips() -> list[str]:
     return [m["ip"] for m in pulse_machines()]
 
 
+BLIND_LOGGED: dict[str, float] = {}
+
+
+def log_blind(what: str, n: int) -> None:
+    """A dropped pass (pulse.BLIND_MIN) said in the log, once every ten minutes at most per pulse."""
+    if time.time() - BLIND_LOGGED.get(what, 0) >= 600:
+        BLIND_LOGGED[what] = time.time()
+        log(f"⚠ {what} : aucune des {n} cibles ne répond, passage ignoré (réseau de MyServices coupé ou arrêt en cours)")
+
+
 def keep_pulse_availability(p: pulse.Pulse, keys: dict[str, list[tuple[str, str | None]]], every: float) -> None:
     """What a pulse just saw goes to the availability runs (no request of its own). keys: {target: [(availability key, ip of its machine)]}; a
     service that is down while its machine does not ping is left to the machine's own line, as in availability.points."""
@@ -366,7 +376,10 @@ def pulse_loop() -> None:
             ips = [m["ip"] for m in machines]
             if ips:
                 owed.add(PULSE.tick(ips))
-                keep_pulse_availability(PULSE, {m["ip"]: [(f'machine:{m["ip"]}', None)] for m in machines if not m.get("off")}, every)
+                if PULSE.blind:
+                    log_blind("pouls", len(ips))
+                else:
+                    keep_pulse_availability(PULSE, {m["ip"]: [(f'machine:{m["ip"]}', None)] for m in machines if not m.get("off")}, every)
                 owed.health += [ip for ip in pulse_stale_health() if ip not in owed.health]
             # the machine that moved also gets its health read again at once (not at the next 6 h pass), alone
             owed.settle(lambda: run_task("watch", "pouls"), lambda ip: run_task("health", f"ping de {ip} changé (pouls)", ("--only", ip)),
@@ -387,8 +400,10 @@ def ports_pass(every: int) -> bool:
     AGENT_PORTS.update(pulse.agent_states(hosts, agent_listening()))
     # a row read by its agent whose report is missing is not followed at all (never probed, never announced down)
     ports = sorted({p for r in hosts if (p := pulse.port_of(r)) and (not r.get("by_agent") or p in AGENT_PORTS)})
-    changed = bool(ports and PORTS.tick(ports))
-    if ports:
+    changed = bool(ports and PORTS.tick(ports, network={p for p in ports if p not in AGENT_PORTS}))
+    if ports and PORTS.blind:
+        log_blind("pouls des services", len(ports))
+    elif ports:
         keep_pulse_availability(PORTS, ports_keys(hosts), every)
     return changed
 
