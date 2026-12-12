@@ -17,7 +17,7 @@ import time
 from datetime import datetime
 
 from msv.alerts import alerts
-from msv.alerts import notify
+from msv.alerts import notify, render, report_render
 from msv.core.plural import plural
 
 UNKNOWN_NOTIFICATION = "notification inconnue"
@@ -144,15 +144,33 @@ def build_report(stats: dict, data: dict, cfg: dict, name: str, now: datetime | 
         title = h["name"].replace(" · ", " (") + ")" if " · " in h["name"] else h["name"]
         lines.append(f"🖥 {title}")
         lines.append("   " + (" · ".join(f"{SENSORS[k][1]} {SENSORS[k][0]} : {v}" if len(wanted) <= 3 else f"{SENSORS[k][1]} {v}" for k, v in shown) if shown else "aucune donnée pour ces capteurs"))
-        payload.append({"name": h["name"].split(" · ")[0], "ip": ip_of(h), "values": dict(shown)})
+        payload.append({"name": h["name"].split(" · ")[0], "ip": ip_of(h), "values": dict(shown),
+                        "level": "down" if h.get("reachable") is False else h.get("level", "ok")})
     for a in asleep:
         lines.append(f"💤 {a['name'].split(' · ')[0]} : éteinte (aucun relevé récent)" + (" · répond au ping" if a.get("ping") else ""))
-        payload.append({"name": a["name"].split(" · ")[0], "ip": a.get("ip"), "values": {}, "asleep": True})
+        payload.append({"name": a["name"].split(" · ")[0], "ip": a.get("ip"), "values": {}, "asleep": True, "ping": bool(a.get("ping"))})
     if not rows and not asleep:
         lines.append("Aucune machine ne correspond (santé pas encore relevée ?).")
     if len(wanted) > 3:
         lines.append("Capteurs : " + " · ".join(f"{SENSORS[k][1]} {SENSORS[k][0]}" for k in wanted))
-    return "\n".join(lines), {"machines": payload, "sensors": wanted}
+    return "\n".join(lines), {"machines": payload, "sensors": wanted, "title": lines[0]}
+
+
+def send_report_to(ch: dict, title: str, text: str, report: dict, test: bool = False) -> tuple[bool, str]:
+    """A report on a channel in its format (report_render): Discord cards or Telegram blocks; plain text and the webhook as before."""
+    fmt = render.normalize(ch.get("format"))
+    if fmt["style"] == "plain" or ch["type"] not in ("discord", "telegram"):
+        return send_text(ch, title, text, {"report": {k: v for k, v in report.items() if k != "title"}}, test)
+    try:
+        if ch["type"] == "discord":
+            for body in report_render.discord(report, fmt, SENSORS, alerts.public_url()):
+                alerts._post(ch["url"], body)
+        else:
+            for msg in report_render.telegram(report, fmt, SENSORS, alerts.public_url()):
+                notify._tg("sendMessage", {"chat_id": ch["chat_id"], **msg, "link_preview_options": {"is_disabled": True}}, token=ch["token"])
+        return True, "envoyé"
+    except (OSError, ValueError, KeyError) as e:
+        return False, f"échec : {notify.why(e)}"
 
 
 def send_text(ch: dict, title: str, text: str, extra: dict | None = None, test: bool = False) -> tuple[bool, str]:
@@ -261,7 +279,7 @@ class Notifications:
         text, extra = build_report(stats, data, n["config"], n["name"])
         out = []
         for ch in self._targets(n):
-            ok, info = send_text(ch, n["name"], text, {"report": extra}, test)
+            ok, info = send_report_to(ch, n["name"], text, extra, test)
             self.a._log(f"🔔 {n['name']}", ch["name"], ok, len(extra["machines"]), info, text)
             out.append(f"{n['name']} → {ch['name']} : {info}")
         return out
