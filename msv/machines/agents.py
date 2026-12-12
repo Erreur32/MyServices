@@ -23,7 +23,7 @@ from msv.machines.agent_reports import DEFAULT_INTERVAL, FRESH_MULT, fresh_repor
 from msv.machines.winname import windows_name
 
 VERSION = "12"               # Windows agent (agent.ps1)
-LINUX_VERSION = "16"          # Linux agent (agent.py)
+LINUX_VERSION = "17"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH)
 INSTALL_REV = 1               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
 KINDS = ("windows", "linux")
 PS_AGENT = "agent.ps1"       # script de l'agent Windows
@@ -308,18 +308,18 @@ def sync_log(report: dict | None, container: str) -> str | None:
 
 
 def inventory_commands() -> list[str]:
-    """Commands of the SSH inventory the Linux agent runs too (version 4, running services from version 5): machine info, Docker containers and networks, listening ports."""
+    """Commands of the SSH inventory the Linux agent runs too (version 4, running services from version 5, addresses and DNS servers from 17): machine info, Docker containers and networks, listening ports."""
     from msv.collect import hostinfo
     from connectors.docker_ssh import DOCKER_SH, NET_SH
     from connectors.process import LISTEN_SH
     from msv.remote.virt_ssh import AGENT_CMD
-    return [hostinfo.REMOTE, hostinfo.UNITS_SH, DOCKER_SH, NET_SH, LISTEN_SH, AGENT_CMD, SYNC_LOG_SH]
+    return [hostinfo.REMOTE, hostinfo.UNITS_SH, hostinfo.ADDR_SH, DOCKER_SH, NET_SH, LISTEN_SH, AGENT_CMD, SYNC_LOG_SH]
 
 
 def inventory_cache() -> dict[str, int]:
     """Machine info changes seldom: the agent sends its last output again for an hour (the SSH inventory is kept 2 h)."""
     from msv.collect import hostinfo
-    return {hostinfo.REMOTE: 3600, hostinfo.UNITS_SH: 3600}
+    return {hostinfo.REMOTE: 3600, hostinfo.UNITS_SH: 3600, hostinfo.ADDR_SH: 3600}
 
 
 def linux_inventory(report: dict | None) -> dict | None:
@@ -337,6 +337,7 @@ def linux_inventory(report: dict | None) -> dict | None:
         info["via"] = "agent"   # the page says where it was read
         rc_units, out_units = got(hostinfo.UNITS_SH)
         info["units"] = None if rc_units is None else hostinfo.parse_units(out_units)   # None: an agent too old to send them, the page says so
+        info["net"] = hostinfo.parse_addr(got(hostinfo.ADDR_SH)[1])   # None before agent 17: the Network tab says to update it
     rc, out = got(docker_ssh.DOCKER_SH)
     if rc == 0:
         containers = docker_ssh.parse_containers(out)
