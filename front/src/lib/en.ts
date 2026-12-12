@@ -1506,6 +1506,7 @@ export const EN: Record<string, string> = {
   "coupée": "off",
   "Mes connecteurs": "My connectors",
   "Collecte": "Collection",
+  "Démarrage": "Start",
   "autres": "others",
   "Répartition : {0} au total": "Breakdown: {0} in total",
   "Liste": "List",
