@@ -27,6 +27,8 @@ from pathlib import Path
 
 SAMPLE_DAYS = 14
 DAY_DAYS = 365
+REBOOT = 2   # up of a run: a restart of the machine (watcher.restarts), counted as available and shown apart, never an outage
+RESTART_SLACK = 180   # s around a restart: its runs begin and end on pulses, a little apart from the events
 QUARTER = 900   # s: a cell of the 24 h view; also what one collection stands for in a mix (shortcut: the default 15 minutes, read the setting if it matters)
 
 SCHEMA = """
@@ -124,7 +126,7 @@ def record(db_path: str | Path, states: dict[str, tuple[bool, float | None]], no
         for key, (up, began) in states.items():
             last = db.execute("SELECT t0, t1, up FROM avail_runs WHERE key = ? ORDER BY t0 DESC LIMIT 1", (key,)).fetchone()
             joined = last is not None and at - last["t1"] <= gap
-            if joined and bool(last["up"]) == up:
+            if joined and last["up"] != REBOOT and bool(last["up"]) == up:
                 db.execute("UPDATE avail_runs SET t1 = ? WHERE key = ? AND t0 = ?", (at, key, last["t0"]))
                 continue
             t0 = at
@@ -136,8 +138,17 @@ def record(db_path: str | Path, states: dict[str, tuple[bool, float | None]], no
         db.execute("COMMIT")
 
 
+def mark_restart(db_path: str | Path, ip: str, t0: float, t1: float) -> int:
+    """The outage runs of a machine and of its services between t0 and t1 become a restart (REBOOT); number of runs changed."""
+    with _db(db_path) as db:
+        return db.execute("UPDATE avail_runs SET up = ? WHERE up = 0 AND t0 <= ? AND t1 >= ? AND (key = ? OR key IN "
+                          "(SELECT key FROM avail_items WHERE substr(target, 1, ?) = ?))",
+                          (REBOOT, int(t1) + RESTART_SLACK, int(t0) - RESTART_SLACK, f"machine:{ip}", len(ip) + 1, f"{ip}:")).rowcount
+
+
 def _run_cells(runs: list[tuple[int, int, int]], slots: list[int], width: int) -> dict[int, list[int]]:
-    """{slot index: [seconds covered by the runs, seconds up]} for the runs (t0, t1, up) of one key; a slot lasts until the next one (`width` for the last)."""
+    """{slot index: [seconds covered by the runs, seconds up, seconds of a restart]} for the runs (t0, t1, up) of one key; a slot lasts until the
+    next one (`width` for the last). A restart counts as up."""
     out: dict[int, list[int]] = {}
     for t0, t1, up in runs:
         i = max(bisect_right(slots, t0) - 1, 0)
@@ -145,11 +156,18 @@ def _run_cells(runs: list[tuple[int, int, int]], slots: list[int], width: int) -
             end = slots[i + 1] if i + 1 < len(slots) else slots[i] + width
             sec = min(t1, end) - max(t0, slots[i])
             if sec > 0:
-                c = out.setdefault(i, [0, 0])
+                c = out.setdefault(i, [0, 0, 0])
                 c[0] += sec
-                c[1] += sec * up
+                c[1] += sec * (up != 0)
+                c[2] += sec * (up == REBOOT)
             i += 1
     return out
+
+
+def _restarts(runs: list[tuple[int, int, int]]) -> dict:
+    """How many restarts (REBOOT runs) a key had in the period, and when the last one began."""
+    boots = [t0 for t0, _, up in runs if up == REBOOT]
+    return {"restarts": len(boots), "last_restart": max(boots, default=None)}
 
 
 def report(db_path: str | Path, days: int = 30, now: float | None = None) -> dict:
@@ -196,7 +214,7 @@ def report(db_path: str | Path, days: int = 30, now: float | None = None) -> dic
             if r:
                 ms_sum, ms_n = ms_sum + r["ms_sum"], ms_n + r["ms_n"]
             if c:   # covered by the pulses: to the second
-                cells.append({"t": s, "pct": round(100 * c[1] / c[0], 1)})
+                cells.append({"t": s, "pct": round(100 * c[1] / c[0], 1), **({"boot": True} if c[2] else {})})
                 w, w_up = w + c[0], w_up + c[1]
             else:
                 cells.append({"t": s, "pct": round(100 * r["up"] / r["n"], 1) if r and r["n"] else None})
@@ -212,6 +230,7 @@ def report(db_path: str | Path, days: int = 30, now: float | None = None) -> dic
             samples, down, uptime = n, n - up, 100 * up / n
         lt = last.get(key)
         out.append({**it, "uptime": round(uptime, 2), "samples": samples, "down": down, "ms": round(ms_sum / ms_n) if ms_n else None,
+                    **_restarts(runs.get(key, [])),
                     "last": {"ts": lt[0], "up": lt[1]} if lt else None,
                     "last_down": last_down.get(key) if down else None, "cells": cells})
     out.sort(key=lambda x: (x["uptime"], x["kind"], (x["label"] or "").lower()))
