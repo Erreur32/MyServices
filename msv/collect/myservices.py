@@ -1110,6 +1110,8 @@ def main():
         if a["fresh"] and (inv := agents.linux_inventory(a["report"])):
             if not hinfo.get(ip) and inv["info"]:
                 hinfo[ip] = inv["info"]
+                if inv["info"].get("uptime_s") is not None and isinstance(a.get("seen"), (int, float)):
+                    inv["info"]["boot"] = int(a["seen"]) - inv["info"]["uptime_s"]   # the report was sent then, not parsed now
             if dock.get(ip) is None and inv["containers"] is not None:
                 dock[ip] = inv["containers"]
             if not internal.get(ip) and inv["internal"]:
