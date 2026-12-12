@@ -88,7 +88,7 @@ class Store(unittest.TestCase):
         self.n.add(self.report(days=[0]))                                 # lundi
         monday = datetime(2026, 10, 12, 8, 0, 5)
         self.assertEqual(len(self.n.tick(monday)), 1)
-        self.assertIn("Gamer32", self.sent[0][1]["content"])
+        self.assertIn("Gamer32", self.sent[0][1]["embeds"][0]["title"])   # Discord: a card per machine (the channel's format)
         self.assertEqual(self.n.tick(monday.replace(second=40)), [])      # même minute : pas deux fois
         self.assertEqual(self.n.tick(datetime(2026, 10, 12, 8, 1)), [])   # mauvaise heure
         self.assertEqual(self.n.tick(datetime(2026, 10, 13, 8, 0)), [])   # mardi : pas dans les jours choisis
@@ -135,7 +135,7 @@ class Store(unittest.TestCase):
     def test_envoyer_maintenant(self):
         rid = self.n.add(self.report())
         self.assertIn("envoyé", self.n.send_now(rid)[0])
-        self.assertIn("Gamer32", self.sent[-1][1]["content"])
+        self.assertIn("Gamer32", self.sent[-1][1]["embeds"][0]["title"])
         eid = self.n.add({"name": "E", "kind": "events", "channels": [self.cid], "config": {"kinds": ["panne"]}})
         self.assertIn("envoyé", self.n.send_now(eid)[0])                    # aucun événement : message explicite
         self.assertIn("Aucun événement correspondant", self.sent[-1][1]["embeds"][0]["title"])
