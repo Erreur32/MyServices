@@ -14,6 +14,8 @@ export const FORMAT_DEFAULT: ChannelFormat = {
 };
 
 const STYLES: [FormatStyle, () => string][] = [["detailed", () => tx("Détaillé")], ["compact", () => tx("Compact")], ["plain", () => tx("Texte brut")]];
+/** The name of a style, as the channel's editor says it */
+export const styleName = (s: FormatStyle | undefined): string => (STYLES.find(([k]) => k === (s ?? FORMAT_DEFAULT.style)) ?? STYLES[0])[1]();
 const SHOWN: [FormatShow, () => string][] = [
   ["machine", () => tx("Machine")], ["target", () => tx("Cible (adresse IP)")], ["detail", () => tx("Détail")], ["time", () => tx("Heure")],
   ["link", () => tx("Lien vers MyServices")], ["duration", () => tx("Durée de la coupure (retours)")],
