@@ -4727,6 +4727,7 @@ export const EN: Record<string, string> = {
   "IP locale": "Local IP",
   "adresse de la machine": "the machine's address",
   "lien Internet, lu par UniFi": "Internet link, read by UniFi",
+  "lien Internet, lu sur la Freebox": "Internet link, read on the Freebox",
   "résout": "resolves",
   "à noter": "note",
   "Voir la page DNS": "See the DNS page",
