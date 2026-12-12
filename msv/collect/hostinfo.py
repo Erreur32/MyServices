@@ -72,7 +72,7 @@ ip -o -6 route show default 2>/dev/null | head -1 | sed 's/^/##GW6 /'
 command -v resolvectl >/dev/null 2>&1 && resolvectl dns 2>/dev/null | sed 's/^/##RDNS /'
 grep -E '^[[:space:]]*nameserver[[:space:]]' /etc/resolv.conf 2>/dev/null | awk '{print "##NS", $2}'
 """
-VIRTUAL_IF = re.compile(r"^(docker\d*|br-[0-9a-f]+|veth\w*|virbr\d+(-nic)?|vnet\d+|tap\w+|fwbr\w+|fwpr\w+|fwln\w+|cali\w+|flannel\.\d+|cni\d+|lxcbr\d+)$")
+VIRTUAL_PREFIXES = ("docker", "br-", "veth", "virbr", "vnet", "tap", "fwbr", "fwpr", "fwln", "cali", "flannel.", "cni", "lxcbr")   # Docker, containers, VM taps, Proxmox firewall
 STUB_RESOLVERS = ("127.0.0.53", "127.0.0.54")   # the local relay of systemd-resolved: says nothing of the real servers
 
 
@@ -155,7 +155,7 @@ def parse_addr(out: str) -> dict | None:
     for r in resolvers:
         r["stub"] = r["ip"] in STUB_RESOLVERS
     for it in ifs.values():
-        it["virtual"] = it["kind"] == "sw" and bool(VIRTUAL_IF.match(it["name"]))
+        it["virtual"] = it["kind"] == "sw" and it["name"].startswith(VIRTUAL_PREFIXES)
     return {"ifaces": sorted(ifs.values(), key=lambda x: x["name"])[:64], "gw4": gw.get("gw4"), "gw6": gw.get("gw6"),
             "resolvers": resolvers[:8], "resolver_source": source}
 
