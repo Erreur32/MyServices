@@ -72,6 +72,7 @@ tells you what needs your attention.
 - **Live tiles with a history**: reachability, health, processor and memory, services, backups, and the speed of your Internet link (Freebox and UniFi), over 24 hours, 3 days or 7 days.
 - **A history** of every event, with what detected it and where the data came from.
 - **Health checks** per machine: disks and SMART, memory, load and temperature, failed services, Docker, kernel errors, network shares, updates waiting; each problem said in words, with its own thresholds per machine (see [Health checks](#health-checks)).
+- **Each machine's network** (Network tab of its page): its local IP, the DNS servers it really asks (read with `resolvectl`, else in `resolv.conf`, with a warning when a LAN machine skips all your AdGuard servers), its gateway and interfaces; then every DNS name leading to it (Nginx Proxy Manager, AdGuard rewrites, vhosts, machine name, PTR), with its state.
 - **System binaries** (programs installed by hand: `curl | bash`, a downloaded binary): their version against the latest stable GitHub release, and whether their service runs. Never updated for you: the official command is shown, to run yourself.
 - **Service icons**: each service shows its logo or the favicon of its own site, read directly on the service, never through a third party.
 - **Diagrams** drawn for you (network, machine access, backups, alerts, and more in one click).
