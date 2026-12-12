@@ -435,7 +435,7 @@ export interface Data {
   sheets?: Record<string, AddressSheet>;   // address -> sheet, from the fast reads (live.json), not from data.json
   hosts: Host[];
   dns?: Dns;
-  wan_ip?: string | null;   // public address of the Internet link when the UniFi gateway gives it
+  wan?: { ip: string; source: "freebox" | "unifi" } | null;   // public address of the Internet link (Freebox through MynetworK, else UniFi)
   machine_list: Machine[];
   unlinked?: Unlinked[];   // seen by a tool (MynetworK, Proxmox, Dockhand, Beszel), not followed here
 }
