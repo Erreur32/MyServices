@@ -29,6 +29,7 @@ const FIXED: Record<string, () => Origin> = {
   agent_silencieux: () => ({ method: tx("Agent"), via: [tx("Veille")] }), agent_revenu: () => ({ method: tx("Agent"), via: [tx("Veille")] }),
   sauvegarde: () => ({ method: tx("Sauvegardes"), via: [tx("Veille")] }), sauvegarde_ok: () => ({ method: tx("Sauvegardes"), via: [tx("Veille")] }),
   myservices_redemarre: () => ({ method: tx("Démarrage"), via: ["MyServices"] }),
+  redemarrage: () => ({ method: tx("Démarrage"), via: [tx("Collecte")] }),   // the boot time read after the return (watcher.restarts)
   dns: () => ({ method: "DNS", via: ["AdGuard Home"] }), appareil: () => ({ method: tx("Inventaire"), via: ["MynetworK"] }),
   menace: () => ({ method: "Fail2ban", via: ["LogviewR / BanviewR"] }), perime: () => ({ method: tx("Données"), via: [tx("Collecte")] }),
 };
