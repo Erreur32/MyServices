@@ -84,17 +84,21 @@ def _route_line(line: str) -> dict | None:
     return {"ip": via, "dev": dev} if via else None
 
 
+def _resolved_line(line: str) -> tuple[str | None, list[str]] | None:
+    """One line of `resolvectl dns` -> (its interface or None for « Global », its servers), the « #name » and « %interface » suffixes dropped;
+    None for another line."""
+    head, sep, rest = line.partition(":")
+    if not sep or not head.startswith(("Global", "Link")):
+        return None
+    link = head[head.find("(") + 1:head.rfind(")")] if "(" in head else None
+    return link, [w.split("#")[0].split("%")[0] for w in rest.split()]
+
+
 def _resolved_servers(lines: list[str]) -> list[dict]:
-    """The lines of `resolvectl dns` (« Global: 1.1.1.1 », « Link 2 (eno1): 192.168.1.10 fd00::1 ») -> [{"ip", "link"}], the
-    « #server name » and « %interface » suffixes dropped, each server once."""
+    """The lines of `resolvectl dns` (« Global: 1.1.1.1 », « Link 2 (eno1): 192.168.1.10 fd00::1 ») -> [{"ip", "link"}], each server once."""
     out, seen = [], set()
-    for line in lines:
-        head, sep, rest = line.partition(":")
-        if not sep or not (head.startswith("Global") or head.startswith("Link")):
-            continue
-        link = head[head.find("(") + 1:head.rfind(")")] if "(" in head else None
-        for word in rest.split():
-            ip = word.split("#")[0].split("%")[0]
+    for link, ips in filter(None, map(_resolved_line, lines)):
+        for ip in ips:
             if ip and ip not in seen:
                 seen.add(ip)
                 out.append({"ip": ip, "link": link})
@@ -110,18 +114,23 @@ def _add_address(ifs: dict, words: list[str]) -> None:
     it["v4" if family == "inet" else "v6"].append(addr)
 
 
-def parse_addr(out: str) -> dict | None:
-    """The output of ADDR_SH -> {"ifaces": [{name, up, mac, kind (hw, wifi, sw), virtual, v4, v6}], "gw4", "gw6", "resolvers": [{ip, link, stub}],
-    "resolver_source": "resolved" | "resolv.conf" | None}; None when the machine did not run it (old agent)."""
-    if "##NETV" not in out:
-        return None
+MAC_RE = re.compile(r"([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}")
+
+
+def _iface(words: list[str]) -> dict:
+    """One « ##IF name state mac kind » line -> its interface, without addresses yet."""
+    mac = words[2].lower() if MAC_RE.fullmatch(words[2]) and words[2] != "00:00:00:00:00:00" else None
+    return {"name": words[0], "up": words[1] in ("up", "unknown"), "mac": mac, "kind": words[3] if words[3] in ("hw", "wifi") else "sw", "v4": [], "v6": []}
+
+
+def _addr_lines(out: str) -> tuple[dict, dict, list[str], list[str]]:
+    """The lines of ADDR_SH sorted out: ({name: interface}, {"gw4"/"gw6": route}, resolvectl lines, resolv.conf servers)."""
     ifs, gw, rdns, ns = {}, {}, [], []
     for line in out.split("\n"):
         tag, _, rest = line.partition(" ")
         words = rest.split()
         if tag == "##IF" and len(words) == 4:
-            mac = words[2].lower() if re.fullmatch(r"([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}", words[2]) and words[2] != "00:00:00:00:00:00" else None
-            ifs[words[0]] = {"name": words[0], "up": words[1] in ("up", "unknown"), "mac": mac, "kind": words[3] if words[3] in ("hw", "wifi") else "sw", "v4": [], "v6": []}
+            ifs[words[0]] = _iface(words)
         elif tag == "##IP" and len(words) == 4 and words[0] != "lo":
             _add_address(ifs, words)
         elif tag in ("##GW4", "##GW6"):
@@ -130,10 +139,17 @@ def parse_addr(out: str) -> dict | None:
             rdns.append(rest)
         elif tag == "##NS" and words:
             ns.append(words[0])
-    resolved = _resolved_servers(rdns)
-    if resolved:
-        resolvers, source = resolved, "resolved"
-    else:
+    return ifs, gw, rdns, ns
+
+
+def parse_addr(out: str) -> dict | None:
+    """The output of ADDR_SH -> {"ifaces": [{name, up, mac, kind (hw, wifi, sw), virtual, v4, v6}], "gw4", "gw6", "resolvers": [{ip, link, stub}],
+    "resolver_source": "resolved" | "resolv.conf" | None}; None when the machine did not run it (old agent)."""
+    if "##NETV" not in out:
+        return None
+    ifs, gw, rdns, ns = _addr_lines(out)
+    resolvers, source = _resolved_servers(rdns), "resolved"
+    if not resolvers:
         resolvers = [{"ip": ip, "link": None} for ip in dict.fromkeys(ns)]
         source = "resolv.conf" if resolvers else None
     for r in resolvers:
