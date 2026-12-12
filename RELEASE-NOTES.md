@@ -2,7 +2,7 @@
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.57.0** (12 December 2026) tells a restart from an outage: a machine that rebooted is no longer counted as down.
+**0.57.0** (12 December 2026) tells a restart from an outage (a machine that rebooted is no longer counted as down), and sends the scheduled reports in the channel's format.
 
 ## For everyone
 
@@ -18,6 +18,11 @@
 
 **Alerts**
 - « Machine restarted » can be picked in an alert rule, if you want to be told.
+
+**Reports in the channel's format**
+- The scheduled reports of **Notifications** (the morning health report, for instance) now follow the format of their channel, like the alerts: on Discord, **one card per machine**, coloured by its health, with each sensor in a field and a link to the machine; on Telegram, one tidy block per machine.
+- Compact gives one line per machine; « Plain text » keeps the message of before.
+- The format is set in one place, on the channel (**Alerts › Channels › Edit › Message format**): the editor of a notification now says which one applies, with a link.
 
 Restarts are recognised from this update on: outages from before stay as they are.
 
