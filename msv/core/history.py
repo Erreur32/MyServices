@@ -76,12 +76,17 @@ def add(db_path: str | Path, events: list[dict], source: str, added: list | None
                 if added is not None:
                     added.append({**dict(zip(("ts", "source", "kind", "key", "label", "machine", "target", "detail"), row)),
                                   **({"up_ts": _ts({"ts": e["up_ts"]})} if e.get("up_ts") else {})})
-        for e in events:   # a « restarted » event replaces the offline and online pair it was made from (watcher.restarts)
-            t0, t1 = _ts(e), _ts({"ts": e.get("up_ts")})
-            if e.get("kind") == RESTART and t0 is not None and t1 is not None:
-                db.execute("DELETE FROM events WHERE source = ? AND key = ? AND kind IN ('hors_ligne', 'en_ligne') AND ts BETWEEN ? AND ?",
-                           (source, e.get("key") or "", t0, t1))
+        _drop_replaced(db, events, source)
         return n
+
+
+def _drop_replaced(db, events: list[dict], source: str) -> None:
+    """A « restarted » event replaces the offline and online pair it was made from (watcher.restarts): the pair leaves the base."""
+    for e in events:
+        t0, t1 = _ts(e), _ts({"ts": e.get("up_ts")})
+        if e.get("kind") == RESTART and t0 is not None and t1 is not None:
+            db.execute("DELETE FROM events WHERE source = ? AND key = ? AND kind IN ('hors_ligne', 'en_ligne') AND ts BETWEEN ? AND ?",
+                       (source, e.get("key") or "", t0, t1))
 
 
 def query(db_path: str | Path, since: float | None = None, until: float | None = None, kind: str | None = None,
