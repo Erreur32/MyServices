@@ -183,7 +183,7 @@ export function DnsCard({ snap, m }: Readonly<{ snap: Snapshot; m: Machine }>) {
 function DnsLine({ r }: Readonly<{ r: DnsRow }>) {
   return (
     <tr className="border-t border-line/60">
-      <td className={`${TD} [overflow-wrap:anywhere]`}>{r.name}</td>
+      <td className={`${TD} whitespace-nowrap`}>{r.name}</td>
       <td className={`${TD} whitespace-nowrap text-muted`}>{DNS_SOURCE[r.source]}</td>
       <td className={`${TD} ${MONO} text-muted [overflow-wrap:anywhere]`}>{r.answer}</td>
       <td className={TD}>
