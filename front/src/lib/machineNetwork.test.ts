@@ -72,7 +72,7 @@ describe("DNS names", () => {
       host({ id: 4, enabled: false, domains: ["off.example.org"] }),
     ];
     const m = machine({ ptr: { "192.168.1.20": "srv.lan", "2001:db8::20": null } });
-    m.info!.nginx_vhosts = [{ names: ["site.lan", "_"], port: 80 }];
+    m.info!.nginx_vhosts = [{ names: ["site.lan", "_", "ok.example.org"], port: 80 }];   // a name NPM already shows is not repeated
     const rows = dnsRows(m, hosts, dns);
     expect(rows.map((r) => [r.source, r.name, r.tone])).toEqual([
       ["npm", "gone.example.org", "bad"],
@@ -82,7 +82,7 @@ describe("DNS names", () => {
       ["ptr", "srv.lan", "ok"],
       ["ptr", "aucun nom", "info"],
       ["vhost", "site.lan", "info"],
-    ].sort((a, b) => ["bad", "warn", "info", "ok"].indexOf(a[2]) - ["bad", "warn", "info", "ok"].indexOf(b[2]) || a[1].localeCompare(b[1])));
+    ].sort((a, b) => ["bad", "warn", "ok", "info"].indexOf(a[2]) - ["bad", "warn", "ok", "info"].indexOf(b[2]) || a[1].localeCompare(b[1])));
     expect(worstTone(rows)).toBe("bad");
   });
 
