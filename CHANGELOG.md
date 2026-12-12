@@ -11,9 +11,17 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
-## v0.56.1 (2026-12-12)
+## v0.57.0 (2026-12-12)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **A machine restart is recognised from its boot time.** MyServices now keeps when each machine booted (SSH reading, Linux agent, Windows agent). When a machine that went offline comes back having booted during the outage, the « Machine offline » and « Machine online » pair becomes one **« 🔁 Machine restarted »** event (« no answer to ping for 3 min »), at the first collection after its return. A network cut without a boot stays an outage.
+- **Availability shows restarts apart.** The time of a restart counts as available and shows in grey (cells and legend), with « 1 restart » instead of « 1 reading down », for the machine and its services.
+- **« Machine restarted » can be chosen in an alert rule.**
+
+### Fixed
+- **Changelog**: the 0.56.1 section was written twice (one empty).
 
 ## v0.56.1 (2026-12-12)
 

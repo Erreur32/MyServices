@@ -1,23 +1,29 @@
-# Release notes: MyServices 0.56.1
+# Release notes: MyServices 0.57.0
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.56.1** (12 December 2026) fixes two small things seen right after 0.56.0: a dot that led to an empty list, and an NPM message that blamed the password for no reason.
+**0.57.0** (12 December 2026) tells a restart from an outage: a machine that rebooted is no longer counted as down.
 
 ## For everyone
 
-**The Machines dot shows the machine to restart**
-- When a machine asks for a restart (after updates), the home page says « Restart requested » and the Machines menu gets a yellow dot.
-- A click on that dot used to open an empty list: the machine's health is still good, so the Health filter left it out.
-- The Health filter now has a **« to restart »** choice, ticked by that click and by the Health tile: the machine is in the list.
+**A restart is a restart, not an outage**
+- MyServices now knows when each machine booted: read over SSH, or sent by the Linux or Windows agent.
+- When a machine goes offline and comes back having booted in between, the history shows **one event**, « 🔁 Machine restarted », with how long it did not answer (« no answer to ping for 3 min »), instead of « Machine offline » then « Machine online ».
+- It appears at the first collection after the return (15 minutes at most), when the new boot time is read.
+- A network cut, where the machine did not boot, stays an outage, as before.
 
-**NPM with two-factor authentication**
-- Since NPM 2.13.6 an account can have two-factor authentication. MyServices cannot type the 6-digit code, and it used to say « connection refused (credentials?) ».
-- It now says so plainly, with the way out: create in NPM an account for MyServices only, **without** two-factor authentication, **not** administrator, with « View Only » permissions (Users › Add User, then Permissions, Item Visibility « All Items »). Your own account keeps its two-factor authentication.
+**Availability**
+- The minutes of a restart count as available, and show in **grey** in the strip (a new « restart » colour in the legend).
+- The line says « 1 restart » in grey instead of « 1 reading down », with a link to the event. The services of that machine follow the same rule.
+
+**Alerts**
+- « Machine restarted » can be picked in an alert rule, if you want to be told.
+
+Restarts are recognised from this update on: outages from before stay as they are.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.56.1` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Image**: `ghcr.io/erreur32/myservices:0.57.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
 - **Agents**: unchanged (Linux v16, Windows v12).
 - **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing else to do, see [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).
