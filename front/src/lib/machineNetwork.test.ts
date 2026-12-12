@@ -30,8 +30,9 @@ describe("addresses", () => {
   });
 
   it("public IP: the machine's own, else UniFi's, never asked to the Internet", () => {
-    expect(publicIp(machine({ ip: "8.8.8.8" }), "9.9.9.9")).toEqual({ ip: "8.8.8.8", source: "machine" });
-    expect(publicIp(machine(), "9.9.9.9")).toEqual({ ip: "9.9.9.9", source: "unifi" });
+    expect(publicIp(machine({ ip: "8.8.8.8" }), { ip: "9.9.9.9", source: "unifi" })).toEqual({ ip: "8.8.8.8", source: "machine" });
+    expect(publicIp(machine(), { ip: "9.9.9.9", source: "unifi" })).toEqual({ ip: "9.9.9.9", source: "unifi" });
+    expect(publicIp(machine(), { ip: "9.9.9.8", source: "freebox" })).toEqual({ ip: "9.9.9.8", source: "freebox" });
     expect(publicIp(machine(), null)).toBeNull();
   });
 
