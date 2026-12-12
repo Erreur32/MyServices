@@ -35,14 +35,15 @@ export function localIp(m: Machine): { ip: string; dev: string | null } | null {
   return out ? { ip: bare(out.v4[0]), dev: out.name } : null;
 }
 
-export type PublicSource = "machine" | "unifi";
+export type PublicSource = "machine" | "freebox" | "unifi";
 
-/** The public address: the machine's own when it has one (a server outside the LAN), else the Internet link's when UniFi gives it; none asked to the Internet */
-export function publicIp(m: Machine, wan?: string | null): { ip: string; source: PublicSource } | null {
+/** The public address: the machine's own when it has one (a server outside the LAN), else the Internet link's when the Freebox or UniFi gives it;
+ *  none asked to the Internet */
+export function publicIp(m: Machine, wan?: { ip: string; source: "freebox" | "unifi" } | null): { ip: string; source: PublicSource } | null {
   if (!isPrivateIp(m.ip)) return { ip: m.ip, source: "machine" };
   const own = (m.info?.net?.ifaces ?? []).flatMap((i) => i.v4.map(bare)).find((a) => !isPrivateIp(a));
   if (own) return { ip: own, source: "machine" };
-  return wan ? { ip: wan, source: "unifi" } : null;
+  return wan ? { ip: wan.ip, source: wan.source } : null;
 }
 
 export interface ResolverRow { ip: string; link: string | null; stub: boolean; name: string | null; tool: boolean }
