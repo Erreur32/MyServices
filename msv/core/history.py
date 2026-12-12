@@ -15,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 RETENTION_DAYS = 365
+RESTART = "redemarrage"   # a machine restarted, made by the watcher from an offline then online pair
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
@@ -63,17 +64,23 @@ def add(db_path: str | Path, events: list[dict], source: str, added: list | None
     """Events written straight into the history (the ones no events.json carries, such as MyServices restarted); number added."""
     oldest = time.time() - RETENTION_DAYS * 86400
     # Clé vide plutôt que NULL : deux NULL ne sont jamais « égaux » pour UNIQUE, d'où des doublons
-    rows = [(t, source, e.get("kind", "?"), e.get("key") or "", e.get("label"), e.get("machine"), e.get("target"),
-             e.get("detail")) for e in events if (t := _ts(e)) is not None and t >= oldest]
+    rows = [((t, source, e.get("kind", "?"), e.get("key") or "", e.get("label"), e.get("machine"), e.get("target"), e.get("detail")), e)
+            for e in events if (t := _ts(e)) is not None and t >= oldest]
     with _db(db_path) as db:
         db.execute("DELETE FROM events WHERE ts < ?", (oldest,))
         n = 0
-        for row in rows:
+        for row, e in rows:
             if db.execute("INSERT OR IGNORE INTO events (ts, source, kind, key, label, machine, target, detail) "
                           "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", row).rowcount:
                 n += 1
                 if added is not None:
-                    added.append(dict(zip(("ts", "source", "kind", "key", "label", "machine", "target", "detail"), row)))
+                    added.append({**dict(zip(("ts", "source", "kind", "key", "label", "machine", "target", "detail"), row)),
+                                  **({"up_ts": _ts({"ts": e["up_ts"]})} if e.get("up_ts") else {})})
+        for e in events:   # a « restarted » event replaces the offline and online pair it was made from (watcher.restarts)
+            t0, t1 = _ts(e), _ts({"ts": e.get("up_ts")})
+            if e.get("kind") == RESTART and t0 is not None and t1 is not None:
+                db.execute("DELETE FROM events WHERE source = ? AND key = ? AND kind IN ('hors_ligne', 'en_ligne') AND ts BETWEEN ? AND ?",
+                           (source, e.get("key") or "", t0, t1))
         return n
 
 
