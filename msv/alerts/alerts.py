@@ -285,6 +285,11 @@ class Alerts:
                        (time.time(), rule, channel, int(ok), n, info[:300], text[:500]))
             db.execute("DELETE FROM alert_sent WHERE ts < ?", (time.time() - SENT_KEEP_DAYS * 86400,))
 
+    def clear_sent(self) -> dict:
+        """« Clear all » of Alerts › Sent: the list of sendings only (rules, channels and the history of events stay)."""
+        with self._db() as db:
+            return {"removed": db.execute("DELETE FROM alert_sent").rowcount}
+
     def sent(self, limit: int = 100) -> list[dict]:
         with self._db() as db:
             return [dict(r) for r in db.execute("SELECT ts, rule, channel, ok, n, info, summary FROM alert_sent "

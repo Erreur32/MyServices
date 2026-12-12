@@ -106,6 +106,8 @@ class Engine(unittest.TestCase):
         self.a.dispatch([ev("panne")], now=1000 + 61 * 60)  # délai passé : renvoyé
         self.assertEqual(len(Hook.got), 3)
         self.assertEqual([s["ok"] for s in self.a.sent()], [1, 1, 1])
+        self.assertEqual(self.a.clear_sent(), {"removed": 3})   # « Clear all »: the sendings only
+        self.assertEqual((self.a.sent(), len(self.a.rules()), len(self.a.channels())), ([], 1, 1))
 
     def test_disabled_rule_or_channel_and_failures(self):
         cid = self.a.add_channel("Discord", "discord", {"url": self.url + "/refuse"})
