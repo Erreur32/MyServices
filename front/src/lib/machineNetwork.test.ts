@@ -86,6 +86,11 @@ describe("DNS names", () => {
     expect(worstTone(rows)).toBe("bad");
   });
 
+  it("the machine's name unknown to every DNS server is a warning", () => {
+    const g = { ...DNS, machines: [{ ip: "192.168.1.20", name: "srv", state: "absent", answer: [] }] } as unknown as Dns;
+    expect(dnsRows(machine(), [], g).map((r) => [r.name, r.tone])).toEqual([["srv", "warn"]]);
+  });
+
   it("a name another NPM holds but that resolves to the machine is kept", () => {
     const hosts = [host({ npm: "npm2", domains: ["here.example.org"], dns: { answers: { "here.example.org": { s: ["192.168.1.20"] } }, issues: [] } as Host["dns"] })];
     expect(dnsRows(machine(), hosts, DNS).map((r) => r.name)).toEqual(["here.example.org"]);
