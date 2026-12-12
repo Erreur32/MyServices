@@ -5,7 +5,7 @@ import { ISSUE } from "./dnsState";
 import { tx } from "./i18n";
 
 export type NetTone = "ok" | "info" | "warn" | "bad";
-export const TONE_ORDER: NetTone[] = ["bad", "warn", "info", "ok"];
+export const TONE_ORDER: NetTone[] = ["bad", "warn", "ok", "info"];   // the notes last: nothing to do about them
 
 const PRIVATE_V4 = /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/;
 const PRIVATE_V6 = /^(f[cd]|fe[89ab]|::1$)/i;
@@ -88,10 +88,10 @@ function npmRows(m: Machine, hosts: Host[], dns: Dns | undefined): DnsRow[] {
   return out;
 }
 
-/** The server names Apache and nginx declare on the machine (« _ » and localhost left out) */
-function vhostRows(m: Machine): DnsRow[] {
+/** The server names Apache and nginx declare on the machine (« _ » and localhost left out), but those already in the table through NPM */
+function vhostRows(m: Machine, known: Set<string>): DnsRow[] {
   const list = [...(m.info?.vhosts ?? []), ...(m.info?.nginx_vhosts ?? [])] as { names?: string[]; port?: number }[];
-  const seen = new Set<string>(), out: DnsRow[] = [];
+  const seen = new Set<string>(known), out: DnsRow[] = [];
   for (const v of list) {
     for (const name of (v.names ?? []).map((n) => n.toLowerCase())) {
       if (name === "_" || name === "localhost" || seen.has(name)) continue;
@@ -115,7 +115,8 @@ function machineRows(m: Machine, dns: Dns | undefined): DnsRow[] {
 export function dnsRows(m: Machine, hosts: Host[], dns: Dns | undefined): DnsRow[] {
   const rewrites: DnsRow[] = (dns?.rewrites_to?.[m.ip] ?? []).map((x) => ({ key: `adguard/${x.domain}`, name: x.domain, source: "adguard", answer: m.ip, tone: "ok", note: tx("réécriture sur {0}", x.on.join(", ")) }));
   const ptr: DnsRow[] = Object.entries(m.ptr ?? {}).map(([ip, name]) => ({ key: `ptr/${ip}`, name: name ?? tx("aucun nom"), source: "ptr", answer: ip, tone: name ? "ok" : "info", note: name ? "" : tx("pas d'enregistrement inverse pour cette adresse") }));
-  return [...npmRows(m, hosts, dns), ...rewrites, ...vhostRows(m), ...machineRows(m, dns), ...ptr]
+  const npm = npmRows(m, hosts, dns);
+  return [...npm, ...rewrites, ...vhostRows(m, new Set(npm.map((r) => r.name))), ...machineRows(m, dns), ...ptr]
     .sort((a, b) => TONE_ORDER.indexOf(a.tone) - TONE_ORDER.indexOf(b.tone) || a.name.localeCompare(b.name));
 }
 
