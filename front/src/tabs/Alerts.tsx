@@ -7,9 +7,10 @@ import { LOGIN, LoginRequired, read, send } from "../api";
 import { Field, NoteLine } from "../components/form";
 import { IconChoice } from "../components/IconChoice";
 import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
-import { Badge, Card, ChipButton, Count, Dim } from "../components/ui";
+import { Badge, Card, ChipButton, Count, Dim, Table, Td, Th } from "../components/ui";
+import { useSort } from "../lib/filter";
 import { dateTime } from "../lib/format";
-import type { AlertChannel, AlertRule, AlertsState, ChannelType } from "../types";
+import type { AlertChannel, AlertRule, AlertSent, AlertsState, ChannelType } from "../types";
 import { tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
 import { useOffKinds } from "../components/OffKinds";
@@ -355,27 +356,66 @@ function RuleForm({ st, rule, onDone, onCancel }: Readonly<{ st: AlertsState; ru
 
 // ── Envois ──
 
+type SentRow = AlertSent;
+
+const sentKey = (s: SentRow, k: string): string | number => {
+  if (k === "rule") return s.rule.toLowerCase();
+  if (k === "channel") return s.channel.toLowerCase();
+  if (k === "ok") return s.ok ? 1 : 0;
+  if (k === "n") return s.n;
+  return s.ts;
+};
+
+/** What a sending answered: ✓ or ⚠ and the channel's words, on one line (the full text in the tooltip) */
+function SentResult({ s }: Readonly<{ s: SentRow }>) {
+  return <span title={s.info} className={`block truncate ${s.ok ? "text-ok" : "text-bad"}`}>{s.ok ? "✓" : "⚠"} {s.info}</span>;
+}
+
 function Sent({ st }: Readonly<{ st: AlertsState }>) {
   const [open, setOpen] = useState<number | null>(null), [doc, setDoc] = useState(false);
+  const sort = useSort(st.sent, sentKey, "ts", false);
+  const events = (n: number) => `${n} ${tx("événement")}${n > 1 ? "s" : ""}`;
   return (
     <Card>
       <h2 className="mb-2 flex items-center gap-2 font-bold"><History size={16} aria-hidden />{tx("Alertes envoyées")} <Count n={st.sent.length} /></h2>
-      {st.sent.length === 0 ? <p className="text-sm text-muted">{tx("Rien envoyé pour l'instant.")}</p> : (
-        <ul className="flex max-h-[420px] flex-col divide-y divide-line/60 overflow-y-auto text-sm">
-          {st.sent.map((s, i) => (
-            <li key={i} className="py-1.5">
-              <button type="button" className="flex w-full flex-wrap items-center gap-x-3 text-left" onClick={() => setOpen(open === i ? null : i)}>
-                <span className="whitespace-nowrap text-dim">{dateTime(s.ts * 1000)}</span>
-                <span className="font-medium">{s.rule}</span>
-                <Dim>→ {s.channel}</Dim>
-                <span className={s.ok ? "text-ok" : "text-bad"}>{s.ok ? "✓" : "⚠"} {s.info}</span>
-                <Dim>{s.n} {tx("événement")}{s.n > 1 ? "s" : ""}</Dim>
-              </button>
-              {open === i && <pre className="mt-1 whitespace-pre-wrap rounded-lg bg-bg2 p-2 font-mono text-xs text-muted">{s.summary}</pre>}
-            </li>
-          ))}
+      {st.sent.length === 0 ? <p className="text-sm text-muted">{tx("Rien envoyé pour l'instant.")}</p> : (<>
+        <div className="max-h-[420px] overflow-y-auto">
+          <Table fixed head={<><Th k="ts" sort={sort} className="w-40">{tx("Date")}</Th><Th k="rule" sort={sort} className="w-56">{tx("Règle")}</Th>
+            <Th k="channel" sort={sort} className="w-40">{tx("Canal")}</Th><Th k="ok" sort={sort}>{tx("Résultat")}</Th>
+            <Th k="n" sort={sort} className="w-32 text-right">{tx("Événements")}</Th></>}>
+            {sort.sorted.map((s) => {
+              const i = st.sent.indexOf(s);
+              return [
+                <tr key={i} className="cursor-pointer even:bg-bg/50 hover:bg-bg2/60" onClick={() => setOpen(open === i ? null : i)} title={tx("Voir le message envoyé")}>
+                  <Td className="whitespace-nowrap tabular-nums text-dim">{dateTime(s.ts * 1000)}</Td>
+                  <Td className="truncate font-medium">{s.rule}</Td>
+                  <Td className="truncate text-muted">{s.channel}</Td>
+                  <Td><SentResult s={s} /></Td>
+                  <Td className="whitespace-nowrap text-right tabular-nums text-muted">{events(s.n)}</Td>
+                </tr>,
+                open === i && <tr key={`${i}-msg`}><td colSpan={5} className="px-3 pb-2.5"><pre className="whitespace-pre-wrap rounded-lg bg-bg2 p-2 font-mono text-xs text-muted">{s.summary}</pre></td></tr>,
+              ];
+            })}
+          </Table>
+        </div>
+        <ul className="flex max-h-[420px] flex-col divide-y divide-line/60 overflow-y-auto text-sm md:hidden">
+          {sort.sorted.map((s) => {
+            const i = st.sent.indexOf(s);
+            return (
+              <li key={i} className="py-1.5">
+                <button type="button" className="flex w-full flex-wrap items-center gap-x-3 text-left" onClick={() => setOpen(open === i ? null : i)}>
+                  <span className="whitespace-nowrap text-dim">{dateTime(s.ts * 1000)}</span>
+                  <span className="font-medium">{s.rule}</span>
+                  <Dim>→ {s.channel}</Dim>
+                  <SentResult s={s} />
+                  <Dim>{events(s.n)}</Dim>
+                </button>
+                {open === i && <pre className="mt-1 whitespace-pre-wrap rounded-lg bg-bg2 p-2 font-mono text-xs text-muted">{s.summary}</pre>}
+              </li>
+            );
+          })}
         </ul>
-      )}
+      </>)}
       <button type="button" className="mt-3 inline-flex items-center gap-1 text-xs text-link hover:underline" onClick={() => setDoc(!doc)}>
         {doc ? <ChevronUp size={12} /> : <ChevronDown size={12} />}{tx("Ce que reçoit un webhook")}
       </button>
