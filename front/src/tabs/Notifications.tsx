@@ -15,6 +15,7 @@ import { CHANNEL_ICON, NO_SOURCE } from "./Alerts";
 import { useOffKinds } from "../components/OffKinds";
 import { linkedFirst } from "../lib/alertKinds";
 import { InfoNote } from "../components/InfoNote";
+import { styleName } from "../components/ChannelFormat";
 
 export const DAYS = [tx("Lun"), tx("Mar"), tx("Mer"), tx("Jeu"), tx("Ven"), tx("Sam"), tx("Dim")];
 const COOLDOWNS: [number, string][] = [[0, tx("aucun")], [5, "5 min"], [60, "1 h"], [360, "6 h"], [1440, "24 h"]];
@@ -118,6 +119,18 @@ function ChannelPick({ channels, value, onChange }: Readonly<{ channels: AlertCh
   );
 }
 
+/** Where the look of the messages is set: on each channel (Alerts › Channels), the same for its alerts, events and reports */
+function FormatHint({ channels }: Readonly<{ channels: AlertChannel[] }>) {
+  const styled = channels.filter((c) => c.type !== "webhook");
+  if (!styled.length) return null;
+  return (
+    <p className="mt-1.5 text-xs text-muted">
+      {tx("Mise en forme : celle du canal")} ({styled.map((c) => `${c.name} : ${styleName(c.format?.style)}`).join(", ")}).{" "}
+      <a href="#settings/alerts/channels" className="text-link hover:underline">{tx("Modifier dans Canaux")}</a>
+    </p>
+  );
+}
+
 function Form({ st, item, onDone, onCancel }: Readonly<{ st: NotificationsState; item?: NotificationItem; onDone: () => void; onCancel: () => void }>) {
   const off = useOffKinds();   // kinds with no linked source: greyed, last
   const [kind, setKind] = useState<"report" | "events">(item?.kind ?? "report");
@@ -202,7 +215,8 @@ function Form({ st, item, onDone, onCancel }: Readonly<{ st: NotificationsState;
         </>
       )}
 
-      <fieldset><legend className="mb-1.5 text-sm text-muted">{tx("Envoyer sur")}</legend><ChannelPick channels={st.channels} value={channels} onChange={setChannels} /></fieldset>
+      <fieldset><legend className="mb-1.5 text-sm text-muted">{tx("Envoyer sur")}</legend><ChannelPick channels={st.channels} value={channels} onChange={setChannels} />
+        <FormatHint channels={st.channels.filter((c) => channels.includes(c.id))} /></fieldset>
       <div className="flex gap-2"><button type="submit" className={primary} disabled={busy}>{item ? tx("Enregistrer") : tx("Ajouter")}</button><button type="button" className={quiet} onClick={onCancel}>{tx("Annuler")}</button></div>
       <NoteLine note={note} />
     </form>
