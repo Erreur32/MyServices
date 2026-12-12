@@ -310,7 +310,7 @@ For each followed backup you set the age after which an alert fires, and whether
 <summary><b>Alerts and notifications</b></summary>
 
 - **Channels**: Discord, Telegram, webhook.
-- **Message format, per channel** (Discord, Telegram): detailed (Discord: one coloured card per event), compact (one line per event) or plain text; choose the elements shown (machine, IP, detail, time, link to the event in MyServices, outage length on returns), the card colours, a mention on a critical problem (Discord) and silent returns to normal (Telegram), with a live preview. The link needs `public_url` in the configuration.
+- **Message format, per channel** (Discord, Telegram): detailed (Discord: one coloured card per event), compact (one line per event) or plain text; choose the elements shown (machine, IP, detail, time, link to the event in MyServices, outage length on returns), the card colours, a mention on a critical problem (Discord) and silent returns to normal (Telegram), with a live preview. The link needs `public_url` in the configuration. Scheduled reports (Notifications) follow the same format: one card or block per machine, coloured by its health, a field per sensor.
 - **Alerts sent**: a sortable list of what left, kept 90 days, with « Clear all ».
 - **Alerts**: rules choose which events (machine down, critical health, late backup, new service…) go to which channel, with a delay so the same alert is not repeated. Presets get you started.
 - **Notifications**: messages you compose: a **report** of chosen machines and sensors at fixed times, or **live events** filtered by kind, machine or text. Ready-to-use examples can be added in one click, and "Send now" sends a real message.
