@@ -4384,6 +4384,8 @@ export const EN: Record<string, string> = {
   "groupes suivis": "groups followed",
   "relevé en panne": "reading down",
   "relevés en panne": "readings down",
+  "Mise en forme : celle du canal": "Message format: the channel's own",
+  "Modifier dans Canaux": "Change it in Channels",
   "redémarrages": "restarts",
   "tâche suivie": "task followed",
   "tâches suivies": "tasks followed",
