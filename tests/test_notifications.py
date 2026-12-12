@@ -110,8 +110,8 @@ class Store(unittest.TestCase):
         out = self.n.dispatch(evs)
         self.assertEqual(len(out), 2)                                      # une notification « Tout », une « Pannes de dev »
         by = {}
-        for _, body in self.sent:
-            by[body["content"].split("**")[1].split(" · ")[1]] = body["content"]
+        for _, body in self.sent:   # detailed by default: one card per event, the notification's name in the footer
+            by[body["embeds"][0]["footer"]["text"].split(" · ")[1]] = str(body["embeds"])
         self.assertIn("nginx", by["Tout"])                                  # tous les événements
         self.assertIn("plex", by["Pannes de dev"])
         self.assertNotIn("nginx", by["Pannes de dev"])                      # filtré par machine
@@ -138,7 +138,7 @@ class Store(unittest.TestCase):
         self.assertIn("Gamer32", self.sent[-1][1]["content"])
         eid = self.n.add({"name": "E", "kind": "events", "channels": [self.cid], "config": {"kinds": ["panne"]}})
         self.assertIn("envoyé", self.n.send_now(eid)[0])                    # aucun événement : message explicite
-        self.assertIn("Aucun événement correspondant", self.sent[-1][1]["content"])
+        self.assertIn("Aucun événement correspondant", self.sent[-1][1]["embeds"][0]["title"])
         with self.assertRaises(nf.NotificationError):
             self.n.send_now(999)
         nid = self.n.add({**self.report(), "channels": []})
