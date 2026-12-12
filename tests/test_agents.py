@@ -486,6 +486,15 @@ class Agents(unittest.TestCase):
         self.assertEqual((h["model"], h["ram_gb"], h["cores"], h["gpu"], h["net"]), ("PC", None, None, [], []))
         self.assertIsNone(health.parse_windows(DATA)["hardware"])
 
+    def test_services_windows_arretes_normalement_ignores(self):
+        svc = [{"n": "Panne", "d": "Vraie panne", "e": 1067, "t": False},
+               {"n": "JamaisLance", "d": "Jamais démarré", "e": 1077, "t": False},
+               {"n": "SurEvenement", "d": "Lancé sur événement", "e": 1, "t": True},
+               {"n": "AncienAgent", "d": "Relevé sans t", "e": 2}, "illisible"]
+        h = health.parse_windows({**DATA, "svc": svc})
+        self.assertEqual([u["unit"] for u in h["systemd"]["failed"]], ["Panne", "AncienAgent"])
+        self.assertEqual(health.systemd_level(h["systemd"]), "warn")
+
     def test_mise_a_jour_de_l_agent_automatique_ou_demandee(self):
         token, info = self.create()
         old = {**REPORT, "version": "1"}
