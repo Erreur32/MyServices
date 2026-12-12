@@ -388,7 +388,7 @@ def public_url() -> str:
     try:
         from msv.core.config import CFG
         return str(CFG.get("public_url") or "")
-    except Exception:  # noqa: BLE001 : no configuration (tests, tools)
+    except (ImportError, OSError, ValueError, KeyError):   # no configuration (tests, tools)
         return ""
 
 
