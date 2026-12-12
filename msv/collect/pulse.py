@@ -17,6 +17,10 @@ from pathlib import Path
 
 TIME = re.compile(r"time[=<]([\d.]+) ?ms")
 PORT_TIMEOUT = 3   # s
+# A pass where not one of at least BLIND_MIN targets answers says more about MyServices than about them: its own network is cut, or it is
+# stopping (seen in prod on 2026-12-09 14:18, 80 service ports at once, and 2026-12-10 21:13, every machine, its own host included). Such
+# a pass is dropped: no state moves, so no event and no availability run is written from it.
+BLIND_MIN = 3
 
 
 def ping(ip: str) -> tuple[bool, float | None]:
@@ -74,12 +78,19 @@ class Pulse:
     def __init__(self, path: Path, confirm: int = 2, probe=ping) -> None:
         self.path, self.confirm, self.probe = path, max(1, confirm), probe
         self.state: dict[str, dict] = {}
+        self.blind = False   # the last pass was dropped (see BLIND_MIN)
 
-    def tick(self, ips: list[str], now: float | None = None) -> list[str]:
-        """Pings `ips` once, updates the confirmed state, writes the file; the IPs whose confirmed state changed."""
+    def tick(self, ips: list[str], now: float | None = None, network: set[str] | None = None) -> list[str]:
+        """Pings `ips` once, updates the confirmed state, writes the file; the IPs whose confirmed state changed. network: the targets really
+        probed over the network (all by default; a port read in an agent report is not), the ones that tell a blind pass."""
         now = time.time() if now is None else now
         with ThreadPoolExecutor(max(1, min(8, len(ips)))) as ex:
             seen = dict(zip(ips, ex.map(self.probe, ips)))
+        probed = [t for t in ips if network is None or t in network]
+        self.blind = len(probed) >= BLIND_MIN and not any(seen[t][0] for t in probed)
+        if self.blind:
+            self.save(now)   # the last confirmed states stay fresh for the page and the watcher
+            return []
         changed = []
         for ip, (up, ms) in seen.items():
             s = self.state.get(ip)

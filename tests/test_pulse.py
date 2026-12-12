@@ -61,6 +61,31 @@ class Confirm(unittest.TestCase):
         self.assertEqual(self.p.tick(["10.0.0.2"]), [])
         self.assertTrue(self.p.state["10.0.0.2"]["ping"])
 
+    def test_a_pass_where_nothing_answers_is_dropped(self):
+        ips = ["10.0.0.2", "10.0.0.3", "10.0.0.4"]
+        self.up.update({ip: True for ip in ips})
+        self.p.tick(ips)
+        self.up.update({ip: False for ip in ips})
+        for _ in range(3):   # MyServices blind (its network cut, or stopping): no state moves, nothing is announced
+            self.assertEqual(self.p.tick(ips), [])
+            self.assertTrue(self.p.blind)
+        self.assertTrue(all(self.p.state[ip]["ping"] and self.p.state[ip]["streak"] == 0 for ip in ips))
+        self.up["10.0.0.2"] = True   # one answers: the others are really down
+        self.p.tick(ips)
+        self.assertFalse(self.p.blind)
+        self.assertEqual(sorted(self.p.tick(ips)), ["10.0.0.3", "10.0.0.4"])
+
+    def test_too_few_targets_or_a_target_read_elsewhere_never_make_a_blind_pass(self):
+        self.up.update({"10.0.0.3": True, "10.0.0.4": True})
+        self.p.tick(["10.0.0.2", "10.0.0.3"])
+        self.up.update({"10.0.0.2": False, "10.0.0.3": False})
+        self.p.tick(["10.0.0.2", "10.0.0.3"])
+        self.assertFalse(self.p.blind)   # two machines down: can be real
+        ips = ["10.0.0.2", "10.0.0.3", "10.0.0.4"]
+        self.up["10.0.0.4"] = False
+        self.p.tick(ips, network={"10.0.0.2", "10.0.0.3"})
+        self.assertFalse(self.p.blind)   # only two really probed
+
     def test_a_confirmed_change_remembers_its_first_contrary_pulse(self):
         self.p.tick(["10.0.0.2"], now=100)
         self.up["10.0.0.2"] = False
