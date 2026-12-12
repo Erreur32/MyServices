@@ -102,10 +102,10 @@ function vhostRows(m: Machine): DnsRow[] {
   return out;
 }
 
-/** The machine's own name as the DNS servers answer it: elsewhere is a warning, like on the DNS page; no answer only a note */
+/** The machine's own name as the DNS servers answer it: elsewhere or unknown to every server is a warning (the author's choice, 2026-12-12) */
 function machineRows(m: Machine, dns: Dns | undefined): DnsRow[] {
   return (dns?.machines ?? []).filter((x) => x.ip === m.ip).map((x) => {
-    const tone: NetTone = { ok: "ok", ailleurs: "warn", absent: "info" }[x.state] as NetTone;
+    const tone: NetTone = { ok: "ok", ailleurs: "warn", absent: "warn" }[x.state] as NetTone;
     const note = { ok: "", ailleurs: tx("résout vers {0}, pas vers {1}", x.answer.join(", "), m.ip), absent: tx("aucun serveur DNS ne le connaît") }[x.state];
     return { key: `machine/${x.name}`, name: x.name, source: "machine", answer: x.answer.join(", ") || "-", tone, note };
   });
