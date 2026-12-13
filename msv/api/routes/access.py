@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -259,6 +259,8 @@ def _agent_report(a: dict, raw: bytes, ip: str, url: str | None = None):
     out = {"ok": True, "interval": agents.DEFAULT_INTERVAL}
     if a.get("kind") == "linux" and (scan := backup_request(a["ip"])):
         out["backups"] = scan
+    if a.get("kind") == "linux" and (npm := agents.npm_update(report, bool(a.get("update_requested")))):   # before update_for, which may close the request
+        out["npm_update"] = npm   # the npm-api.sh it installed itself is older than the fixed version: it replaces it, conf kept
     if upd := agents_store().update_for(a["id"], str(report.get("version") or "")):   # mise à jour automatique ou demandée : l'agent s'en charge
         out["update"] = upd
     elif a.get("kind") == "linux" and tools_refresh_due(a, report):   # not with an update: the agent then stops there, the request waits
@@ -292,6 +294,14 @@ def agent_script_py():
     return Response(agents.script("agent.py"), media_type=PLAIN)
 
 
+@router.get("/agent/npm-api.sh", tags=["agents"], summary="npm-api.sh figé, pour les agents Linux qui l'ont installé (sans secret, réseau local)")
+def agent_npm_script():
+    from msv.remote import npmapi
+    if npmapi.served_script() is None:   # missing, or not the fixed tag
+        return deny(404, "npm-api.sh absent de cette image")
+    return FileResponse(npmapi.SERVED, media_type=PLAIN)
+
+
 @router.get("/agent/install.sh", tags=["agents"], summary="Installateur de l'agent Linux (sans secret, réseau local)")
 def agent_script_sh():
     from msv.machines import agents
@@ -313,7 +323,7 @@ def agents_list(request: Request):
     reports = store.fresh_reports()
     fresh = lambda a: reports[a["ip"]]["report"] if reports.get(a["ip"], {}).get("fresh") else None  # noqa: E731
     last = lambda a: reports.get(a["ip"], {}).get("report")  # noqa: E731
-    rows = [{**a, "gaps": agents.inventory_gaps(fresh(a)), "rights": agents.rights_gaps(fresh(a)), "options": agents.options_of(last(a)), "redo": agents.install_behind(last(a))} for a in store.listing()]
+    rows = [{**a, "gaps": agents.inventory_gaps(fresh(a)), "rights": agents.rights_gaps(fresh(a)), "options": agents.options_of(last(a)), "npm": agents.npm_state(last(a)), "redo": agents.install_behind(last(a))} for a in store.listing()]
     return {"agents": rows, "report_path": AGENT_REPORT}
 
 

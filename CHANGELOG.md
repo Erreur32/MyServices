@@ -11,6 +11,19 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.59.0 (2026-12-13)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **npm-api.sh kept up to date.** An agent that installed npm-api.sh itself (`MSV_NPM=install`, in `/opt/myservices-agent/npm/`) now replaces it with the fixed version of MyServices when it is older: the script comes from the MyServices server (the image carries the fixed tag, fingerprint checked at build and again by the agent), the old one is kept as `npm-api.sh.bak` and put back if NPM stops answering, `npm-api.conf` is never touched. On by default; a new box of the agent command turns it off (`MSV_NPM_AUTO=0`), and « Update now » then asks for it once.
+- **Version of npm-api.sh shown** under the update state of each Linux agent (agent 18): up to date, updated at the next report, a button when its update is off, or a warning for a copy set by hand (`MSV_NPM=<path>`), which the agent never replaces.
+- **Dashboard banner** (admin) when a npm-api.sh read by an agent is older and nobody will update it by itself; closed until the next version of the script.
+- **NPM connector, script mode**: « Check the path » gives the version of the script found; « Install npm-api.sh on this machine » with the account and password left empty updates the script and keeps its `npm-api.conf`.
+
+### Fixed
+- The install form of the NPM connector said v3.6.9 whatever the version installed: it now shows the real one.
+
 ## v0.58.1 (2026-12-13)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

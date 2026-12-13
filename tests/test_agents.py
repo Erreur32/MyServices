@@ -161,6 +161,24 @@ class Agents(unittest.TestCase):
         self.assertEqual(out.get("/agent/install.sh").status_code, 403)   # revoking closes the door
         self.assertEqual(TestClient(api.app, client=("203.0.113.8", 50000)).get("/agent/install.sh").status_code, 403)
 
+    def test_npm_api_sh_served_only_when_it_is_the_fixed_one(self):
+        import hashlib
+        from unittest import mock
+        from msv.remote import npmapi
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d, "npm-api.sh")
+            f.write_bytes(b'VERSION="9.9.9"\n')
+            try:
+                npmapi.served_script.cache_clear()
+                with mock.patch.object(npmapi, "SERVED", str(f)), mock.patch.object(npmapi, "SCRIPT_SHA256", hashlib.sha256(f.read_bytes()).hexdigest()):
+                    r = self.anon.get("/agent/npm-api.sh")
+                    self.assertEqual((r.status_code, r.content), (200, f.read_bytes()))
+                npmapi.served_script.cache_clear()
+                with mock.patch.object(npmapi, "SERVED", str(f)):   # not the fixed tag: never served
+                    self.assertEqual(self.anon.get("/agent/npm-api.sh").status_code, 404)
+            finally:
+                npmapi.served_script.cache_clear()
+
     def test_sans_jeton_ou_mauvais_jeton_refuse(self):
         self.assertEqual(self.anon.post(BASE + "/agent/report", json=REPORT).status_code, 401)
         self.assertEqual(self.send("msv_agent_faux").status_code, 401)

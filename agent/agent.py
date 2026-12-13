@@ -202,7 +202,61 @@ def install_options(cfg, now):
     if isinstance(cfg.get("npm"), dict):
         path = str(cfg["npm"].get("path"))
         out["npm"] = "" if path.startswith(DIR + os.sep) else path   # empty: set by the install, as the box says
+        out["npmVersion"] = npm_version(path)   # None: a copy this account cannot read (home folder of its owner)
+        out["npmAuto"] = cfg["npm"].get("auto") is not False
     return out
+
+
+def npm_version(path):
+    """The version written in npm-api.sh (VERSION="x.y.z"), read from the file, never by running it; None when it cannot be read."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            m = re.search(r'^VERSION="(\d+(?:\.\d+){1,3})"', f.read(), re.M)
+        return m.group(1) if m else None
+    except OSError:
+        return None
+
+
+def npm_answers(path):
+    """True when npm-api.sh reads NPM: a list of JSON on a success."""
+    rc, text = run("%s --json --access-list" % shlex.quote(path), 60)
+    try:
+        return rc == 0 and isinstance(json.loads(text), list)
+    except ValueError:
+        return False
+
+
+def npm_update(cfg, upd):
+    """Only for the npm-api.sh this agent installed (MSV_NPM=install), when the server says it is older than its fixed version and the update
+    is automatic (the default) or asked: download it from the server, check its SHA-256 and its syntax, keep the old one as npm-api.sh.bak,
+    replace it, then read NPM once; on failure the old one is put back. npm-api.conf and the login token are never touched."""
+    npm = cfg.get("npm") if isinstance(cfg.get("npm"), dict) else {}
+    path = str(npm.get("path") or "")
+    if upd.get("path") != "/myservices/agent/npm-api.sh" or not upd.get("sha256") or not path.startswith(os.path.join(DIR, "npm") + os.sep):
+        return
+    old = path + ".bak"
+    try:
+        with urllib.request.urlopen(cfg["url"].rstrip("/") + upd["path"], timeout=30) as r:  # NOSONAR S5144: same address as post(); fixed path checked above
+            new = r.read()
+        if hashlib.sha256(new).hexdigest() != str(upd["sha256"]):
+            raise ValueError("downloaded npm-api.sh does not match the announced SHA-256")
+        tmp = path + ".new"
+        with open(tmp, "wb") as f:
+            f.write(new)
+        os.chmod(tmp, 0o700)   # run by this account only, as the install set it
+        if run("bash -n %s" % shlex.quote(tmp), 30)[0] != 0:
+            os.remove(tmp)
+            raise ValueError("downloaded npm-api.sh has syntax errors")
+        shutil.copy2(path, old)
+        os.replace(tmp, path)
+    except Exception as e:  # a failed update must never break the agent
+        log("NPM-API.SH UPDATE FAILED: %s" % e)
+        return
+    if not (npm_answers(path) or npm_answers(path)):   # the first run may write a line before its JSON (new login token): once more
+        os.replace(old, path)
+        log("NPM-API.SH UPDATE UNDONE: version %s did not read NPM, the old one is back" % upd.get("version"))
+        return
+    log("npm-api.sh updated to version %s (old one kept as %s)" % (upd.get("version"), old))
 
 
 def npm_clean(opt, text):
@@ -355,6 +409,19 @@ def send(cfg, body, tries=3):
     return None
 
 
+def follow(cfg, answer):
+    """What the server asked with its answer: keep a backups request, update npm-api.sh, then this script. True when this script was
+    replaced: the run stops there."""
+    if isinstance(answer.get("backups"), dict) and isinstance(cfg.get("backups"), dict):
+        keep_backup_request(answer["backups"])
+    if isinstance(answer.get("npm_update"), dict):
+        npm_update(cfg, answer["npm_update"])
+    if isinstance(answer.get("update"), dict):
+        self_update(cfg, answer["update"])
+        return True
+    return False
+
+
 def main(again=False):
     started = time.time()
     cfg = load_config()
@@ -380,10 +447,7 @@ def main(again=False):
     if answer is None:
         return 1
     log("report sent to %s (agent %s)" % (cfg["url"], VERSION))
-    if isinstance(answer.get("backups"), dict) and isinstance(cfg.get("backups"), dict):
-        keep_backup_request(answer["backups"])
-    if isinstance(answer.get("update"), dict):
-        self_update(cfg, answer["update"])
+    if follow(cfg, answer):
         return 0   # the new script reads them at its next run
     if tools_again(answer, started, again):
         return main(again=True)

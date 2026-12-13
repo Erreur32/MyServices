@@ -15,7 +15,10 @@ L'ancienne clé npm_api (chemin de npm-api.sh) vaut une instance « api » nomm�
 """
 from __future__ import annotations
 
+import functools
+import hashlib
 import json
+import os
 import re
 import shlex
 import socket
@@ -197,6 +200,34 @@ def fetch(inst: dict) -> dict[str, list]:
 SCRIPT_VERSION = "3.7.2"
 SCRIPT_URL = f"https://raw.githubusercontent.com/Erreur32/nginx-proxy-manager-Bash-API/v{SCRIPT_VERSION}/npm-api.sh"
 SCRIPT_SHA256 = "eae046f219e2141b9cebc8f253c062edc1d25a9f6243117aeda3329d64aa46bc"
+SERVED = os.environ.get("MYSERVICES_NPM_API", "/opt/npm-api/npm-api.sh")   # put in the image by deploy/fetch_npm_api.py
+
+
+@functools.cache
+def served_script() -> bytes | None:
+    """npm-api.sh of the image, the fixed tag above, served to the Linux agents that installed it; None when the image has none or when it
+    is not the expected file (read and checked once): no update is offered then."""
+    try:
+        raw = Path(SERVED).read_bytes()
+    except OSError:
+        return None
+    return raw if hashlib.sha256(raw).hexdigest() == SCRIPT_SHA256 else None
+
+
+def behind(version: str | None) -> bool:
+    """True when a npm-api.sh version (« 3.6.9 ») is older than the fixed one; False when it cannot be read."""
+    def num(v: str | None) -> tuple[int, ...] | None:
+        return tuple(int(x) for x in v.split(".")) if v and re.fullmatch(r"\d+(\.\d+){1,3}", v) else None
+    mine, want = num(version), num(SCRIPT_VERSION)
+    return mine is not None and want is not None and mine < want
+
+
+def script_version(text: str) -> str | None:
+    """The version written in a npm-api.sh (its line VERSION="x.y.z"), None when there is none."""
+    m = re.search(r'^VERSION="(\d+(?:\.\d+){1,3})"', text or "", re.M)
+    return m[1] if m else None
+
+
 _DIR_RE = re.compile(r"^[A-Za-z0-9._/~-]{1,120}$")
 _USER_RE = re.compile(r"^[^\s'\"\\$`]{1,120}$")
 
@@ -221,6 +252,7 @@ def check_script(path: str, ssh: str | None = None) -> list[dict]:
              'if [ -x "$P" ]; then echo EXEC; elif [ -e "$P" ]; then echo NOEXEC; else echo MISSING; fi; '
              '[ -r "$D/npm-api.conf" ] && echo CONF; '
              'command -v curl >/dev/null 2>&1 && echo CURL; command -v jq >/dev/null 2>&1 && echo JQ; '
+             '[ -r "$P" ] && sed -n "s/^VERSION=\\"\\([0-9.]*\\)\\".*/VER \\1/p" "$P" | head -1; '
              '[ -r "$D/npm-api.conf" ] && sed -n "s/^[[:space:]]*\\(NGINX_IP\\|NGINX_PORT\\|API_USER\\)=\\(.*\\)$/\\1=\\2/p" "$D/npm-api.conf" | head -3')
     code, out = _run_remote(ssh, probe, timeout=15)
     if code == 255 or (ssh and code != 0 and not out.startswith(("EXEC", "NOEXEC", "MISSING"))):
@@ -235,6 +267,8 @@ def check_script(path: str, ssh: str | None = None) -> list[dict]:
         hint = ("le conteneur ne voit que ses dossiers /config et /data : installez le script sur une machine et choisissez-la ci-dessus, ou utilisez « Installer »"
                 if not ssh else "utilisez « Installer npm-api.sh sur cette machine » ci-dessous, ou corrigez le chemin")
         return [{"level": "bad", "text": f"npm-api.sh introuvable {where} ({path}) : {hint}"}]
+    if tip := _version_tip(lines):
+        tips.append(tip)
     tips.append({"level": "ok", "text": "npm-api.conf présent à côté du script"} if "CONF" in lines
                 else {"level": "warn", "text": "pas de npm-api.conf à côté du script : il prendra ses valeurs par défaut (NPM en 127.0.0.1:81, compte d'exemple), ce qui ne marchera pas"})
     for name, key in (("curl", "CURL"), ("jq", "JQ")):
@@ -246,9 +280,22 @@ def check_script(path: str, ssh: str | None = None) -> list[dict]:
     return tips
 
 
+def _version_tip(lines: list[str]) -> dict | None:
+    """The version of the script found, against the fixed one: older says how to update it (same folder, its npm-api.conf kept)."""
+    ver = next((l[4:].strip() for l in lines if l.startswith("VER ")), "")
+    if not ver:
+        return None
+    if behind(ver):
+        return {"level": "warn", "text": f"npm-api.sh v{ver} : MyServices installe la v{SCRIPT_VERSION}. « Installer npm-api.sh sur cette machine » dans le même dossier "
+                                         "la remplace et garde son npm-api.conf (compte NPM inutile)"}
+    return {"level": "ok", "text": f"npm-api.sh v{ver}" + (", celle que MyServices installe" if ver == SCRIPT_VERSION else "")}
+
+
 _INSTALL = r"""set -e
 IFS= read -r DIR
 case "$DIR" in /*) ;; "~"/*) DIR="$HOME/${DIR#"~"/}" ;; *) DIR="$HOME/$DIR" ;; esac
+CONF=$(cat)
+if [ ! -e "$DIR/npm-api.conf" ] && [ -z "$CONF" ]; then echo "ERR pas de npm-api.conf dans ce dossier : compte et mot de passe NPM requis"; exit 4; fi
 mkdir -p "$DIR"
 have() { command -v "$1" >/dev/null 2>&1; }
 TMP=$(mktemp)
@@ -260,7 +307,7 @@ echo "OK $DIR/npm-api.sh"
 if [ -e "$DIR/npm-api.conf" ]; then
   echo "KEEP npm-api.conf existant conservé"
 else
-  ( umask 077; cat > "$DIR/npm-api.conf" )
+  ( umask 077; printf '%s\n' "$CONF" > "$DIR/npm-api.conf" )
   chmod 600 "$DIR/npm-api.conf"
   echo "OK $DIR/npm-api.conf"
 fi
@@ -285,9 +332,22 @@ def conf_text(ip: str, port: int, user: str, password: str) -> str:
             "# DATA_DIR=\"/path/nginx_backup\"\n")
 
 
+def _new_conf(ip: str, port: int, user: str, password: str) -> str:
+    """npm-api.conf to write, or "" without account nor password: an update, the npm-api.conf already there is kept (the script stops
+    before anything when there is none)."""
+    if not user and not password:
+        return ""
+    if not _USER_RE.match(user or ""):
+        raise NPMError("compte NPM : sans espace ni guillemet")
+    if not password or "\n" in password or "\r" in password or len(password) > 200:
+        raise NPMError("mot de passe NPM : une ligne, 200 caractères au plus")
+    return conf_text(ip, port, user, password)
+
+
 def install_script(ssh: str | None, directory: str, ip: str, port: int, user: str, password: str) -> dict:
     """Installe npm-api.sh (version figée, empreinte vérifiée) dans `directory` de la machine `ssh` et y écrit npm-api.conf (600) avec le
-    compte NPM donné, SAUF si un npm-api.conf existe déjà (conservé). Le mot de passe passe par stdin : jamais dans une ligne de commande.
+    compte NPM donné, SAUF si un npm-api.conf existe déjà (conservé ; sans compte ni mot de passe, c'est une mise à jour du script). Le mot de
+    passe passe par stdin : jamais dans une ligne de commande.
     Rend {"ok", "path" (chemin absolu), "lines"}."""
     if not _DIR_RE.match(directory or ""):
         raise NPMError("dossier : lettres, chiffres, . _ - / ~ seulement")
@@ -295,11 +355,7 @@ def install_script(ssh: str | None, directory: str, ip: str, port: int, user: st
         raise NPMError("adresse de NPM : une IP ou un nom, sans espace")
     if not isinstance(port, int) or not 1 <= port <= 65535:
         raise NPMError("port de NPM invalide")
-    if not _USER_RE.match(user or ""):
-        raise NPMError("compte NPM : sans espace ni guillemet")
-    if not password or "\n" in password or "\r" in password or len(password) > 200:
-        raise NPMError("mot de passe NPM : une ligne, 200 caractères au plus")
-    conf = conf_text(ip, port, user, password)
+    conf = _new_conf(ip, port, user, password)
     script = f"URL={shlex.quote(SCRIPT_URL)}; SHA={SCRIPT_SHA256}; " + _INSTALL
     code, out = _run_remote(ssh, script, stdin=directory + "\n" + conf, timeout=90)
     lines = [l for l in out.splitlines() if l.strip()]

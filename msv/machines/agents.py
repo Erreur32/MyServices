@@ -23,7 +23,7 @@ from msv.machines.agent_reports import DEFAULT_INTERVAL, FRESH_MULT, fresh_repor
 from msv.machines.winname import windows_name
 
 VERSION = "12"               # Windows agent (agent.ps1)
-LINUX_VERSION = "17"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH)
+LINUX_VERSION = "18"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed
 INSTALL_REV = 1               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
 KINDS = ("windows", "linux")
 PS_AGENT = "agent.ps1"       # script de l'agent Windows
@@ -415,8 +415,44 @@ def options_of(report: dict | None) -> dict:
     npm = raw.get("npm")
     if npm == "" or (isinstance(npm, str) and SAFE_PATH.fullmatch(npm)):
         out["npm"] = npm
+    if npm == "" and raw.get("npmAuto") is False:   # installed by the agent with its update turned off: the next command keeps it off
+        out["npmAuto"] = False
     return out
 
+
+NPM_PATH = "/myservices/agent/npm-api.sh"   # where an agent downloads the npm-api.sh of the server (msv/api/routes/access.py)
+
+
+def _dotted(v: str) -> tuple[int, ...] | None:
+    return tuple(int(x) for x in v.split(".")) if re.fullmatch(r"\d+(\.\d+){1,3}", v or "") else None
+
+
+def npm_state(report: dict | None) -> dict | None:
+    """The npm-api.sh a Linux agent reads NPM with (agent 18+): {"version", "latest", "own", "auto", "outdated"}; None without NPM, or for an
+    older agent that does not say its version. own: installed by the agent (MSV_NPM=install), so the agent may replace it; auto: it does so
+    by itself (the default, MSV_NPM_AUTO=0 turns it off). version None: the agent cannot read the file (a copy in a home folder closed to
+    its account): unknown, never said outdated."""
+    from msv.remote import npmapi
+    raw = _raw_options(report)
+    if not isinstance(raw.get("npm"), str) or "npmVersion" not in raw:
+        return None
+    seen, latest = str(raw.get("npmVersion") or ""), npmapi.SCRIPT_VERSION
+    mine, want = _dotted(seen), _dotted(latest)
+    own = raw["npm"] == ""
+    return {"version": seen or None, "latest": latest, "own": own, "auto": own and raw.get("npmAuto") is not False,
+            "outdated": mine is not None and want is not None and mine < want}
+
+
+def npm_update(report: dict | None, requested: bool) -> dict | None:
+    """What the server answers about npm-api.sh: {"version", "path", "sha256"} when the agent installed it itself, it is older than the
+    fixed version, and the update is automatic or asked (« update now »), and this image serves the script; None otherwise."""
+    from msv.remote import npmapi
+    state = npm_state(report)
+    if not state or not state["own"] or not state["outdated"] or not (state["auto"] or requested):
+        return None
+    if npmapi.served_script() is None:
+        return None
+    return {"version": npmapi.SCRIPT_VERSION, "path": NPM_PATH, "sha256": npmapi.SCRIPT_SHA256}
 
 def listening_ports(report: dict | None) -> set[int] | None:
     """Ports a fresh agent report says are listening (Linux: the `ss` of the inventory, Windows: its ports list); None when the report has

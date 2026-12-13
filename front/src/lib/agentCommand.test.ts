@@ -43,6 +43,9 @@ describe("commande d'installation de l'agent", () => {
     expect(env({ npm: "" })).toBe("MSV_NPM=install ");
     expect(env({ npm: " ", npmUrl: "http://127.0.0.1:8081" })).toBe("MSV_NPM=install MSV_NPM_URL=http://127.0.0.1:8081 ");
     expect(env({ npm: "/opt/npm-api.sh", npmUrl: "http://x:1" })).toBe("MSV_NPM=/opt/npm-api.sh ");
+    expect(env({ npm: "", npmAuto: false })).toBe("MSV_NPM=install MSV_NPM_AUTO=0 ");   // update turned off: said in the command
+    expect(env({ npm: "", npmAuto: true })).toBe("MSV_NPM=install ");                   // on is the default: nothing to add
+    expect(env({ npm: "/opt/npm-api.sh", npmAuto: false })).toBe("MSV_NPM=/opt/npm-api.sh ");   // a copy set by hand is never replaced
     expect(env({ npm: "/opt/$(id)" })).toBe("");
     expect(env({ npm: "", npmUrl: "https://x" })).toBe("");
     expect(npmProblem({ npm: "relatif/npm-api.sh" })).toBe(true);
