@@ -852,7 +852,7 @@ function NpmScript({ conf, setConf, version }: Readonly<{ conf: Conf; setConf: (
             <Field label={tx("Mot de passe NPM")}><SecretInput value={f.password} autoComplete="new-password" onChange={(x) => setF({ ...f, password: x })} /></Field>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={primary} disabled={busy || !f.directory || !f.ip || !f.user !== !f.password} onClick={() => void run()}>
+            <button type="button" className={primary} disabled={busy || !f.directory || !f.ip || Boolean(f.user) !== Boolean(f.password)} onClick={() => void run()}>
               {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Check size={14} aria-hidden />}{tx("Installer")}
             </button>
             <button type="button" className={quiet} onClick={() => setInstall(false)}>{tx("Annuler")}</button>
