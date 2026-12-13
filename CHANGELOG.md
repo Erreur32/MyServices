@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.59.2 (2026-12-13)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Fixed
 - **Linux agent install, `MSV_NPM=install`**: the NPM address is checked before anything is set, and the install stops on « NPM does not answer at <address> » instead of ending with an agent that never reads NPM. A new command without address keeps the one of the existing `npm-api.conf`; a new command with an address now replaces it in that file (the account is kept: it used to be ignored). An account NPM refuses stops the install and is asked again by the next command.
 
