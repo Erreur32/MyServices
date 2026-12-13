@@ -14,6 +14,7 @@ import { plural, type Attention, type Category, type TabId } from "../lib/summar
 import { History } from "../tabs/History";
 import { SentAlerts } from "./SentAlerts";
 import { AssistantBanner } from "./AssistantBanner";
+import { NpmBanner } from "./NpmBanner";
 import { DiscoveryReminder } from "./DiscoveryCard";
 import { LastDay } from "./LastDay";
 import { Missing } from "./Missing";
@@ -245,6 +246,7 @@ export function Home({ snap, items, go, goFilter, now, sub = "overview" }: Reado
   return (
     <div className="flex flex-col gap-5 py-5">
       {admin && <AssistantBanner snap={snap} />}
+      {admin && <NpmBanner />}
       <Hero snap={snap} items={items} now={now} />
       <KeyFigures snap={snap} go={go} />
       <ToDeal items={items} go={go} goFilter={goFilter} />
