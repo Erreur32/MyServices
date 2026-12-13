@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.59.1 → 0.59.2
+
+**Nothing to do.** No volume, agent or database change. Good to know: the install command of a Linux agent with npm-api.sh set up by the agent now checks the NPM address first. If NPM is not on `127.0.0.1:81`, give its address in the command (« NPM address »). An agent already installed with a wrong address: run a new command with the right one, it now replaces the address in `npm-api.conf` and keeps the account.
+
 ## 0.59.0 → 0.59.1
 
 **Nothing to do.** No volume, agent or database change. Good to know: on the Agents page, the machine name now opens the machine settings on its Access tab (agent and SSH).
