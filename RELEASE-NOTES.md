@@ -1,24 +1,25 @@
-# Release notes: MyServices 0.59.2
+# Release notes: MyServices 0.60.0
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.59.2** (13 December 2026) fixes the install of a Linux agent that sets up npm-api.sh itself, when NPM is not at its default address.
+**0.60.0** (13 December 2026) shows your Cloudflare names on the Network tab of the machine they lead to.
 
 ## For everyone
 
-**Agent install with npm-api.sh: the NPM address is checked**
-- The install command now checks that NPM answers at the address given, before anything is set. If nothing answers, it stops and says so: « NPM does not answer at http://… ». It used to end without error, and the agent then never read NPM.
-- NPM is looked for at `127.0.0.1:81` unless you give its address in the command (« NPM address »). Give it when NPM uses another port, or runs on another machine of your network.
-- A new command with an address now replaces the address of the `npm-api.conf` already there and keeps its account. It used to be ignored.
-- A new command without address keeps the one already set, instead of going back to `127.0.0.1:81`.
-- An account NPM refuses stops the install. The next command asks for it again.
+**Cloudflare in the DNS card of a machine's Network tab**
+- The DNS card now lists the Cloudflare records that lead to the machine, next to NPM, AdGuard, vhosts and PTR, with their own « Cloudflare » filter.
+- A record pointing to the machine's address shows on that machine. A record pointing to your box shows on the machine whose NPM receives it (the NPM of your local network, never one on a server outside it). A CNAME is followed to the name it points to.
+- Each name says whether its address is hidden (« proxied ») or visible (« DNS only »). A name NPM already shows gets this note on its line, without a second line.
+- A name that reaches your box with no enabled NPM host for it is marked « to check »: its visitors most likely land on the default page of NPM.
 
-**Fixing an agent already installed with a wrong address**
-- Run a new command for that agent with the right NPM address. The account is not asked again.
+**Your addresses stay private**
+- MyServices still never stores the address of a Cloudflare record. It keeps a fingerprint, made with a key of your install, only to recognise your machines and your box.
+- A CNAME keeps its target only when it is a name of your own Cloudflare zones.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.59.2` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
-- **Agents**: Linux v18 and Windows v12 (both unchanged). Only the install command changed.
+- **Image**: `ghcr.io/erreur32/myservices:0.60.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Agents**: Linux v18 and Windows v12 (both unchanged).
+- **Cloudflare**: no new right for the token (DNS Read, as before). The names appear after the connector's next reading, up to an hour after the update. A new file, `address.key`, holds the fingerprint key in the cache folder.
 - **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing else to do, see [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).
