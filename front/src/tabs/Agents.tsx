@@ -2,7 +2,7 @@
 // Machines → Agents (tous les agents avec leurs gestes, agents révoqués). Un agent = un jeton lié à la machine, montré une seule fois avec la commande à coller.
 // Gérés seulement depuis une session admin.
 import { AgentTodo } from "../components/AgentGaps";
-import { NpmScript } from "../components/NpmScript";
+import { NpmHandNotice, NpmScript } from "../components/NpmScript";
 import { ArrowUpCircle, Check, Download, KeyRound, MonitorUp, Plus, Trash2 } from "lucide-react";
 import { Overlay } from "../components/Overlay";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -201,6 +201,7 @@ export function AgentBlock({ ip, name, kind, agent, create, onChanged }: Readonl
         <code className="font-mono text-xs text-dim" title={tx("Jeton")}>{tx("msv_")}agent_…{agent.hint}</code>
       </div>
       <AgentOptionBoxes a={agent} />
+      <NpmHandNotice n={agent.npm} path={agent.options?.npm || undefined} />
       {agent.host_pending && <HostConfirm a={agent} reload={onChanged} setNote={setNote} />}
       <NoteLine note={note} />
       <AgentActions a={agent} kind={kind} onChanged={onChanged} onInstall={setInstall} />
