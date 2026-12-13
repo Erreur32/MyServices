@@ -396,7 +396,8 @@ class LinuxAgentScripts(unittest.TestCase):
             got = ns["install_options"](cfg, 100000)
             ns["install_options"](cfg, 101000)
             self.assertEqual(len(calls), 1)    # one line in the system log, not one per report
-            self.assertEqual(got, {"sudo": True, "dns": True, "borgmatic": True, "backups": True, "backupDirs": ["/mnt/nas"], "npm": ""})
+            self.assertEqual(got, {"sudo": True, "dns": True, "borgmatic": True, "backups": True, "backupDirs": ["/mnt/nas"], "npm": "",
+                                   "npmVersion": None, "npmAuto": True})   # no script in this folder: version unknown
             self.assertNotIn("secret", json.dumps(got))
             self.assertEqual(ns["install_options"]({"npm": {"path": "/srv/npm-api.sh"}}, 100000 + ns["SUDO_EVERY"])["npm"], "/srv/npm-api.sh")
 
