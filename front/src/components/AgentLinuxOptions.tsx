@@ -41,6 +41,7 @@ export function AgentLinuxOptions({ value, onChange }: Readonly<{ value: AgentOp
         {value.npm.trim() === "" && <>
           <input className={input} aria-label={tx("Adresse de l'admin de NPM vue de la machine")} placeholder="http://127.0.0.1:81" value={value.npmUrl ?? ""} onChange={(e) => set({ npmUrl: e.target.value })} />
           <p className="text-sm text-muted">{tx("Le script sera installé pour l'agent (jq requis). Le terminal demandera le compte et le mot de passe NPM : ils restent sur la machine.")}</p>
+          <Box on={value.npmAuto !== false} onChange={(npmAuto) => set({ npmAuto })}>{tx("Mettre à jour npm-api.sh automatiquement : l'agent prend la version de MyServices dès qu'elle est plus récente, garde l'ancienne à côté et la remet si NPM ne répond plus. Son npm-api.conf n'est jamais touché.")}</Box>
         </>}
         {npmProblem(value) && <p className="text-sm text-warn">{tx("Chemin complet ou adresse http://hôte:port attendus : NPM reste hors de la commande tant que ce n'est pas corrigé.")}</p>}
       </div>}
