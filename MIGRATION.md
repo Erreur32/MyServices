@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.59.0 → 0.59.1
+
+**Nothing to do.** No volume, agent or database change. Good to know: on the Agents page, the machine name now opens the machine settings on its Access tab (agent and SSH).
+
 ## 0.58.1 → 0.59.0
 
 **Nothing to do.** No volume or database change. Good to know:
