@@ -116,7 +116,7 @@ if [[ "$NPM" = install ]]; then
   NPM_HOST=${BASH_REMATCH[1]}
   NPM_PORT=${BASH_REMATCH[3]:-81}
   NPM_CONF="$DIR/npm/npm-api.conf"
-  conf_value() { sed -n "s/^$1=//p" "$NPM_CONF" | tail -1 | tr -d "\"'"; }
+  conf_value() { local key=$1; sed -n "s/^$key=//p" "$NPM_CONF" | tail -1 | tr -d "\"'"; }
   if [[ -z "${MSV_NPM_URL:-}" && -r "$NPM_CONF" ]]; then   # no address given: a new command keeps the one already set
     NPM_HOST=$(conf_value NGINX_IP)
     NPM_PORT=$(conf_value NGINX_PORT)
