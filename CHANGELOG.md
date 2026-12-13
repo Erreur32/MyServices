@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.58.1 (2026-12-13)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Changed
 - **npm-api.sh installed by MyServices is now v3.7.2** (was v3.6.9), from the « Install npm-api.sh » button and `MSV_NPM=install`, still a fixed tag checked by its SHA-256. The newer script keeps its token and backups away from other local users and no longer shows passwords in the process list. The lists MyServices reads are unchanged: a script already installed keeps working, updating it is advised but not required.
 
