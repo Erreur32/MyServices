@@ -1,8 +1,8 @@
-# Release notes: MyServices 0.58.1
+# Release notes: MyServices 0.59.0
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.58.1** (13 December 2026) installs a newer, safer **npm-api.sh** for Nginx Proxy Manager.
+**0.59.0** (13 December 2026) installs a newer, safer **npm-api.sh** for Nginx Proxy Manager.
 
 ## For everyone
 
@@ -13,7 +13,7 @@
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.58.1` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Image**: `ghcr.io/erreur32/myservices:0.59.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
 - **Agents**: Linux v17, Windows v12 (both unchanged).
 - **Updating**: `docker compose pull`, then `docker compose up -d`. Nothing else to do, see [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).
