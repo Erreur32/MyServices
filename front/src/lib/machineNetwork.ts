@@ -133,6 +133,12 @@ function cloudAnswer(c: CloudflareName, ip: string): string {
   return c.to === "wan" ? tx("IP de la box") : ip;
 }
 
+/** The note of a Cloudflare line: a redirect made by Cloudflare, or the missing NPM host, before the cloud */
+function cloudLineNote(c: CloudflareName, stray: boolean, cloud: string): string {
+  if (c.redirect) return `${tx("redirigé par Cloudflare vers {0}", c.redirect)} · ${cloud}`;
+  return stray ? `${tx("aucun host NPM actif pour ce nom")} · ${cloud}` : cloud;
+}
+
 /** The Cloudflare names that lead to the machine: a name NPM already shows gets the Cloudflare note, the others get their own line */
 function cloudRows(m: Machine, cf: CloudflareName[], hosts: Host[], dns: Dns | undefined, npm: DnsRow[]): DnsRow[] {
   const out: DnsRow[] = [];
@@ -145,9 +151,8 @@ function cloudRows(m: Machine, cf: CloudflareName[], hosts: Host[], dns: Dns | u
       same.note = [same.note, note].filter(Boolean).join(" · ");
       continue;
     }
-    const answer = cloudAnswer(c, m.ip);
-    const tone: NetTone = orphan ? "warn" : "ok";
-    out.push({ key: `cloudflare/${c.name}/${c.type}`, name: c.name, source: "cloudflare", answer, tone, note: orphan ? `${tx("aucun host NPM actif pour ce nom")} · ${note}` : note });
+    const stray = orphan && !c.redirect;   // a name Cloudflare redirects itself never reaches NPM: nothing missing there
+    out.push({ key: `cloudflare/${c.name}/${c.type}`, name: c.name, source: "cloudflare", answer: cloudAnswer(c, m.ip), tone: stray ? "warn" : "ok", note: cloudLineNote(c, stray, note) });
   }
   return out;
 }

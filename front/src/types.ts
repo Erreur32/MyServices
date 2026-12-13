@@ -44,8 +44,9 @@ export interface Service {
   behind?: { kind: string | null; name: string | null; addr: string; image?: string } | null;   // what runs at that target
 }
 
-/** A Cloudflare record that leads to a followed machine (its address) or to the Internet link (« wan »); via: the CNAME target */
-export interface CloudflareName { name: string; type: string; proxied: boolean; to: string; via?: string }
+/** A Cloudflare record that leads to a followed machine (its address) or to the Internet link (« wan »); via: the CNAME target;
+ *  redirect: where Cloudflare itself redirects a name of the box that no NPM host carries (a redirect rule: nothing reaches the box) */
+export interface CloudflareName { name: string; type: string; proxied: boolean; to: string; via?: string; redirect?: string }
 
 export interface Host {
   id: string | number;

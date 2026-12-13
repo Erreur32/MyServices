@@ -4740,6 +4740,7 @@ export const EN: Record<string, string> = {
   "Cloudflare : DNS seul, adresse locale": "Cloudflare: DNS only, local address",
   "Cloudflare : DNS seul, adresse visible": "Cloudflare: DNS only, address visible",
   "aucun host NPM actif pour ce nom": "no enabled NPM host for this name",
+  "redirigé par Cloudflare vers {0}": "redirected by Cloudflare to {0}",
   "IP de la box": "IP of the box",
   "aucun nom": "no name",
   "pas d'enregistrement inverse pour cette adresse": "no reverse record for this address",

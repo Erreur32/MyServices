@@ -112,6 +112,13 @@ describe("DNS names", () => {
       expect(gist?.note).toContain("aucun host NPM actif pour ce nom");
     });
 
+    it("a name Cloudflare redirects itself is no warning", () => {
+      const rows = dnsRows(machine(), [site], one, [cf({ name: "www.example.org", type: "CNAME", via: "example.org", redirect: "https://example.org/" })]);
+      const www = rows.find((r) => r.name === "www.example.org");
+      expect(www).toMatchObject({ source: "cloudflare", tone: "ok" });
+      expect(www?.note).toBe("redirigé par Cloudflare vers https://example.org/ · Cloudflare : proxied, adresse cachée");
+    });
+
     it("a wildcard is answered by the NPM hosts under it", () => {
       const lan = host({ domains: ["app.lan.example.org"], dns: undefined });   // no DNS check: not in the NPM lines, the wildcard gets its own
       const rows = dnsRows(machine(), [lan], one, [cf({ name: "*.lan.example.org", proxied: false, to: "192.168.1.20" })]);
