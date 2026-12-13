@@ -4754,7 +4754,4 @@ export const EN: Record<string, string> = {
   "Fermer jusqu'à la prochaine version": "Close until the next version",
   "Pour mettre à jour un script déjà installé, laissez le compte et le mot de passe vides : seul le script est remplacé, son npm-api.conf reste.": "To update a script already installed, leave the account and the password empty: only the script is replaced, its npm-api.conf stays.",
   "Réglages de la machine, onglet Accès (agent et SSH)": "Machine settings, Access tab (agent and SSH)",
-  "npm-api.sh pas tenu à jour par MyServices": "npm-api.sh not kept up to date by MyServices",
-  "Cet agent lit NPM avec une copie posée à la main ({0}) : MyServices ne la remplace jamais.": "This agent reads NPM with a copy set by hand ({0}): MyServices never replaces it.",
-  "Pour qu'il la tienne à jour : le bouton à clé « Nouvelle commande » ci-dessous, case Nginx Proxy Manager cochée, chemin du script effacé (champ vide), « Mettre à jour npm-api.sh automatiquement » cochée, puis lancez la commande sur la machine (le compte NPM est demandé une fois). Ensuite, l'ancienne copie ne sert plus.": "To have it kept up to date: the key button « New command » below, Nginx Proxy Manager box ticked, path of the script cleared (empty field), « Update npm-api.sh automatically » ticked, then run the command on the machine (the NPM account is asked once). The old copy is then no longer used.",
 };
