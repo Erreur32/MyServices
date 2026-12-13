@@ -182,7 +182,8 @@ if (( NPM_INSTALL )); then
   chown -R "$USER_NAME:$USER_NAME" "$DIR/npm"
   chmod 600 "$NPM_CONF"
   NPM="$DIR/npm/npm-api.sh"
-  if su -s /bin/bash "$USER_NAME" -c "$NPM --json --access-list" 2>/dev/null | python3 -c 'import json,sys; sys.exit(not isinstance(json.load(sys.stdin), list))' 2>/dev/null; then
+  npm_lists() { su -s /bin/bash "$USER_NAME" -c "$NPM --json --access-list" 2>/dev/null | python3 -c 'import json,sys; sys.exit(not isinstance(json.load(sys.stdin), list))' 2>/dev/null; }
+  if npm_lists || npm_lists; then   # its first run may print the new token line before the list, like the agent's retry
     ok "NPM answers"
   else
     (( NEW_CONF )) && rm -f "$NPM_CONF"   # the next command asks the account again
