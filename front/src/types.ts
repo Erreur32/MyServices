@@ -748,6 +748,7 @@ export interface ConnectorType {
   guide?: string[];
   fields: ConnectorField[];
   modes?: ConnectorMode[];
+  script?: string;     // NPM: the npm-api.sh version MyServices installs
 }
 /** Conseil sur le chemin de npm-api.sh (vert / orange / rouge) */
 export interface ScriptTip { level: "ok" | "warn" | "bad"; text: string }
@@ -888,6 +889,7 @@ export interface AgentInfo {
   gaps?: string[];             // what its fresh report lacks to replace SSH (agents.inventory_gaps)
   rights?: string[];           // what it cannot read for lack of sudo, SSH or not (agents.rights_gaps)
   options?: AgentOptions;      // what its install reads (agents.options_of): ticks the boxes of its next command
+  npm?: NpmScriptState | null; // the npm-api.sh it reads NPM with (agents.npm_state, agent 18+); null: no NPM or older agent
   redo?: boolean;              // its install is older than install.sh (agents.install_behind): run the command again
   url?: string | null;         // MyServices address its last report came through: a new command starts from it
   id: number;
@@ -910,6 +912,9 @@ export interface Advice {
   agent_possible: boolean; agent_kind: "windows" | "linux" | null;
   agent_state: "actif" | "silencieux" | "en attente" | null;   // état de l'agent installé, s'il y en a un
 }
+/** npm-api.sh of a Linux agent: own = installed by the agent (it may replace it), auto = it does so by itself; version null: unreadable */
+export interface NpmScriptState { version: string | null; latest: string; own: boolean; auto: boolean; outdated: boolean }
+
 export interface AgentsState { agents: AgentInfo[]; report_path: string }
 
 /** Tasks and schedules, Application and the app's SSH key (api/v1/system) */
