@@ -45,7 +45,7 @@ from pathlib import Path
 
 import connectors
 from msv.collect import connector_hosts, dns_zones, readers
-from msv.core import docker_state, exposure, fail2ban
+from msv.core import address_print, docker_state, exposure, fail2ban
 from msv.core.docker_state import allowed_names, intended_stop
 import connectors.base as cbase
 from connectors.uptime_kuma import attach_monitors
@@ -725,6 +725,14 @@ def wan_address(state: dict | None = None, devices: list | None = None) -> dict 
     except Exception:  # noqa: BLE001 - an address is never worth losing a collection
         pass
     return None
+
+
+def cloudflare_names(services_status: list[dict], machines: set[str], wan: dict | None) -> list[dict]:
+    """The Cloudflare names that lead to a followed machine or to the Internet link (« wan »), matched by the fingerprint of the address."""
+    known = {fp: ip for ip in machines if (fp := address_print.fingerprint(ip, CFG["cache_dir"]))}
+    if wan and (fp := address_print.fingerprint(wan["ip"], CFG["cache_dir"])):
+        known[fp] = "wan"
+    return exposure.cloudflare_names(exposure.cloudflare_zones(services_status), known)
 
 
 def rewrites_to_machines(rewrites: list[dict], machines: set[str]) -> dict[str, list[dict]]:
@@ -1588,6 +1596,8 @@ def main():
     # lues dans le dictionnaire, après « connectors », leur état manquait et la page disait « pas encore lu »
     services_status, network, security, containers, virtualization = connector_rows(("status", "network", "security", "containers", "virtualization")).values()
     exposure.mark(rows, services_status)   # names Cloudflare points to private addresses only: not reachable from the Internet
+    wan = wan_address()
+    cf_names = cloudflare_names(services_status, set(MACHINES), wan)
     fail2ban.mark_overlap(security)   # LogviewR and BanviewR read the same fail2ban: counted once
     with contextlib.suppress(connectors.ConnectorError):   # the domains BanviewR's banned addresses went after, from the web logs LogviewR reads
         add_log_domains(security, connectors.instances(CFG, kind="security"))
@@ -1684,7 +1694,8 @@ def main():
         "containers": containers,
         "virtualization": virtualization,
         "dns": dns,
-        "wan": wan_address(),   # public address of the Internet link (Freebox through MynetworK, else UniFi), for a machine's Network tab
+        "cloudflare_names": cf_names,
+        "wan": wan,   # public address of the Internet link (Freebox through MynetworK, else UniFi), for a machine's Network tab
         "machine_list": machines_out,
         "unlinked": links["unlinked"],   # seen by a tool (MynetworK, Proxmox, Dockhand, Beszel), not followed here
     }

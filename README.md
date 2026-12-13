@@ -49,7 +49,7 @@
 > - **Feedback is welcome**: [questions and ideas](https://github.com/Erreur32/MyServices/discussions), bug reports and connector requests
 >   (see below). Pull requests are not handled yet.
 >
-> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.59.2`, `0.59.3`…).
+> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.60.0`, `0.60.1`…).
 > Details: [CHANGELOG.md](CHANGELOG.md) (always in English) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (in English).
 
 ## Local only, private by design
@@ -72,7 +72,7 @@ tells you what needs your attention.
 - **Live tiles with a history**: reachability, health, processor and memory, services, backups, and the speed of your Internet link (Freebox and UniFi), over 24 hours, 3 days or 7 days.
 - **A history** of every event, with what detected it and where the data came from.
 - **Health checks** per machine: disks and SMART, memory, load and temperature, failed services, Docker, kernel errors, network shares, updates waiting; each problem said in words, with its own thresholds per machine (see [Health checks](#health-checks)).
-- **Each machine's network** (Network tab of its page): its local IP, the DNS servers it really asks (read with `resolvectl`, else in `resolv.conf`, with a warning when a LAN machine skips all your AdGuard servers), its gateway and interfaces; then every DNS name leading to it (Nginx Proxy Manager, AdGuard rewrites, vhosts, machine name, PTR), with its state.
+- **Each machine's network** (Network tab of its page): its local IP, the DNS servers it really asks (read with `resolvectl`, else in `resolv.conf`, with a warning when a LAN machine skips all your AdGuard servers), its gateway and interfaces; then every DNS name leading to it (Nginx Proxy Manager, Cloudflare, AdGuard rewrites, vhosts, machine name, PTR), with its state. A Cloudflare name says whether the address is hidden (proxied) or visible (DNS only), and a name that reaches the box with no NPM host behind it is flagged. Cloudflare addresses are never stored: only a fingerprint keyed to your install, to match them with your machines.
 - **System binaries** (programs installed by hand: `curl | bash`, a downloaded binary): their version against the latest stable GitHub release, and whether their service runs. Never updated for you: the official command is shown, to run yourself.
 - **Service icons**: each service shows its logo or the favicon of its own site, read directly on the service, never through a third party.
 - **Diagrams** drawn for you (network, machine access, backups, alerts, and more in one click).
@@ -113,7 +113,7 @@ Then:
 
 > **The app listens on port `8090`.** It is a setting, not a fixed value: if 8090 is already taken on your machine, put **`MYSERVICES_PORT=8095`** (or any free port) in a `.env` file next to `docker-compose.yaml` (example: [`deploy/env.example`](deploy/env.example), downloaded by the second `curl` above), then run `docker compose up -d` and open `http://<IP>:8095/`. The container uses the host network, so editing a `ports:` mapping would do nothing.
 
-Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.59.2` pins a version, `:main` tracks the latest commit of the `main` branch.
+Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.60.0` pins a version, `:main` tracks the latest commit of the `main` branch.
 Update: copy `./config` and `./data` first, read [MIGRATION.md](MIGRATION.md) for the version you go to (most say « Nothing to do »), then `docker compose pull && docker compose up -d`. Settings and data live in those two volumes.
 
 ---

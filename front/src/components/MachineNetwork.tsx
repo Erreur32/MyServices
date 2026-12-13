@@ -139,12 +139,12 @@ export function NetworkCard({ snap, m }: Readonly<{ snap: Snapshot; m: Machine }
   );
 }
 
-const SOURCES: DnsSource[] = ["npm", "adguard", "vhost", "machine", "ptr"];
+const SOURCES: DnsSource[] = ["npm", "cloudflare", "adguard", "vhost", "machine", "ptr"];
 const TONE_LABEL: Record<NetTone, string> = { ok: tx("résout"), info: tx("à noter"), warn: tx("à vérifier"), bad: tx("ne résout pas") };
 
 /** Every DNS name that leads to the machine, sortable and filtered by where it comes from */
 export function DnsCard({ snap, m }: Readonly<{ snap: Snapshot; m: Machine }>) {
-  const rows = dnsRows(m, snap.data.hosts, snap.data.dns);
+  const rows = dnsRows(m, snap.data.hosts, snap.data.dns, snap.data.cloudflare_names);
   const [picked, setPicked] = useState<DnsSource | "all">("all");
   const keyOf = useCallback(dnsKey, []);
   const present = SOURCES.filter((s) => rows.some((r) => r.source === s));

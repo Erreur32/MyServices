@@ -1,6 +1,7 @@
 // The Network tab of a machine's page: its local address, the DNS servers it really asks, its public address, its gateways and interfaces
-// (hostinfo.ADDR_SH, read over SSH or by the Linux agent 17), then every DNS name that leads to it (NPM, AdGuard rewrites, vhosts, its own name, PTR).
-import type { Dns, Host, Machine, MachineNet } from "../types";
+// (hostinfo.ADDR_SH, read over SSH or by the Linux agent 17), then every DNS name that leads to it (NPM, Cloudflare, AdGuard rewrites, vhosts,
+// its own name, PTR).
+import type { CloudflareName, Dns, Host, Machine, MachineNet } from "../types";
 import { ISSUE } from "./dnsState";
 import { tx } from "./i18n";
 
@@ -63,8 +64,8 @@ export function resolverAlert(m: Machine, rows: ResolverRow[], dns: Dns | undefi
   return isPrivateIp(m.ip) && tools && rows.some((r) => !r.stub) && !rows.some((r) => r.tool);
 }
 
-export type DnsSource = "npm" | "adguard" | "vhost" | "machine" | "ptr";
-export const DNS_SOURCE: Record<DnsSource, string> = { npm: "NPM", adguard: tx("AdGuard"), vhost: tx("vhost"), machine: tx("nom de la machine"), ptr: tx("PTR") };
+export type DnsSource = "npm" | "cloudflare" | "adguard" | "vhost" | "machine" | "ptr";
+export const DNS_SOURCE: Record<DnsSource, string> = { npm: "NPM", cloudflare: "Cloudflare", adguard: tx("AdGuard"), vhost: tx("vhost"), machine: tx("nom de la machine"), ptr: tx("PTR") };
 
 export interface DnsRow { key: string; name: string; source: DnsSource; answer: string; tone: NetTone; note: string }
 
@@ -96,6 +97,61 @@ function npmRows(m: Machine, hosts: Host[], dns: Dns | undefined): DnsRow[] {
   return out;
 }
 
+/** Whether Cloudflare hides the address behind the name: proxied (orange cloud), or DNS only with a public or a local address */
+function cloudNote(c: CloudflareName, local: boolean): string {
+  if (c.proxied) return tx("Cloudflare : proxied, adresse cachée");
+  return local ? tx("Cloudflare : DNS seul, adresse locale") : tx("Cloudflare : DNS seul, adresse visible");
+}
+
+/** The NPM behind the box: those on a local address (an NPM on a server outside the LAN never gets the box's traffic) */
+function homeNpm(dns: Dns | undefined): Record<string, string> {
+  return Object.fromEntries(Object.entries(dns?.npm_ips ?? {}).filter(([, ip]) => isPrivateIp(ip)));
+}
+
+/** An enabled host of one of these NPM answers this Cloudflare name: the name itself, or one of its names under a wildcard record */
+function npmOf(name: string, hosts: Host[], npm: Record<string, string>): Host | undefined {
+  const under = name.startsWith("*.") ? name.slice(1) : null;
+  return hosts.find((h) => h.enabled && h.npm && h.npm in npm && (h.domains ?? []).some((d) => {
+    const low = d.toLowerCase();
+    return low === name || (under !== null && low.endsWith(under));
+  }));
+}
+
+/** The machine a Cloudflare name leads to: its own address, else for the box the machine of the NPM behind it that answers the name, or the
+ *  only NPM behind the box for a name none of its hosts answers (the box sends 80 and 443 there) */
+function cloudMachine(c: CloudflareName, hosts: Host[], dns: Dns | undefined): { ip: string | null; orphan: boolean } {
+  if (c.to !== "wan") return { ip: c.to, orphan: false };
+  const npm = homeNpm(dns), host = npmOf(c.name, hosts, npm);
+  if (host) return { ip: npm[host.npm as string], orphan: false };
+  const ips = [...new Set(Object.values(npm))];
+  return { ip: ips.length === 1 ? ips[0] : null, orphan: true };
+}
+
+/** What the Cloudflare record answers: the target of a CNAME, the box for the Internet link, else the machine's address */
+function cloudAnswer(c: CloudflareName, ip: string): string {
+  if (c.via) return `CNAME ${c.via}`;
+  return c.to === "wan" ? tx("IP de la box") : ip;
+}
+
+/** The Cloudflare names that lead to the machine: a name NPM already shows gets the Cloudflare note, the others get their own line */
+function cloudRows(m: Machine, cf: CloudflareName[], hosts: Host[], dns: Dns | undefined, npm: DnsRow[]): DnsRow[] {
+  const out: DnsRow[] = [];
+  for (const c of cf) {
+    const { ip, orphan } = cloudMachine(c, hosts, dns);
+    if (ip !== m.ip) continue;
+    const note = cloudNote(c, c.to !== "wan" && isPrivateIp(m.ip));
+    const same = npm.find((r) => r.name === c.name);
+    if (same) {
+      same.note = [same.note, note].filter(Boolean).join(" · ");
+      continue;
+    }
+    const answer = cloudAnswer(c, m.ip);
+    const tone: NetTone = orphan ? "warn" : "ok";
+    out.push({ key: `cloudflare/${c.name}/${c.type}`, name: c.name, source: "cloudflare", answer, tone, note: orphan ? `${tx("aucun host NPM actif pour ce nom")} · ${note}` : note });
+  }
+  return out;
+}
+
 /** The server names Apache and nginx declare on the machine (« _ » and localhost left out), but those already in the table through NPM */
 function vhostRows(m: Machine, known: Set<string>): DnsRow[] {
   const list = [...(m.info?.vhosts ?? []), ...(m.info?.nginx_vhosts ?? [])] as { names?: string[]; port?: number }[];
@@ -120,11 +176,11 @@ function machineRows(m: Machine, dns: Dns | undefined): DnsRow[] {
 }
 
 /** Every DNS name that leads to the machine, the problems first */
-export function dnsRows(m: Machine, hosts: Host[], dns: Dns | undefined): DnsRow[] {
+export function dnsRows(m: Machine, hosts: Host[], dns: Dns | undefined, cf: CloudflareName[] = []): DnsRow[] {
   const rewrites: DnsRow[] = (dns?.rewrites_to?.[m.ip] ?? []).map((x) => ({ key: `adguard/${x.domain}`, name: x.domain, source: "adguard", answer: m.ip, tone: "ok", note: tx("réécriture sur {0}", x.on.join(", ")) }));
   const ptr: DnsRow[] = Object.entries(m.ptr ?? {}).map(([ip, name]) => ({ key: `ptr/${ip}`, name: name ?? tx("aucun nom"), source: "ptr", answer: ip, tone: name ? "ok" : "info", note: name ? "" : tx("pas d'enregistrement inverse pour cette adresse") }));
-  const npm = npmRows(m, hosts, dns);
-  return [...npm, ...rewrites, ...vhostRows(m, new Set(npm.map((r) => r.name))), ...machineRows(m, dns), ...ptr]
+  const npm = npmRows(m, hosts, dns), cloud = cloudRows(m, cf, hosts, dns, npm);
+  return [...npm, ...cloud, ...rewrites, ...vhostRows(m, new Set([...npm, ...cloud].map((r) => r.name))), ...machineRows(m, dns), ...ptr]
     .sort((a, b) => TONE_ORDER.indexOf(a.tone) - TONE_ORDER.indexOf(b.tone) || a.name.localeCompare(b.name));
 }
 

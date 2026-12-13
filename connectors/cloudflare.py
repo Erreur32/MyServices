@@ -4,6 +4,8 @@ the firewall, the server behind and the DNS queries.
 Routes read: GET /zones, GET /zones/{id}/settings/{setting} (one by one, the global read is deprecated), GET /zones/{id}/dns_records and POST /graphql
 (Analytics: queries only). DNS: only the name, type and proxied state of the web records are kept, never their content: origin addresses are not stored.
 Only whether an A or AAAA record points to a private address (192.168.x, 10.x, fd00::…) is kept: such a name answers nothing from the Internet.
+To show a name on the machine it leads to, an A or AAAA record also keeps the fingerprint of its address (msv.core.address_print: a keyed HMAC,
+never the address), and a CNAME its target only when that target is a name of the account's zones.
 Firewall events: the client's address is never asked for. Paths and user agents are written by whoever sends the request: cut to MAX_NAME, shown as text.
 A token without one of the optional rights (DNS, Zone Settings, Analytics) still lists its domains: what it cannot read is named in the problems.
 """
@@ -17,6 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from connectors.base import ConnectorError, Field, RateLimited
 from connectors.status_kit import StatusConnector, fact, num, size
+from msv.core.address_print import fingerprint
 from msv.core.plural import agree, plural
 
 API = "https://api.cloudflare.com/client/v4"
@@ -188,6 +191,16 @@ def _private(r: dict) -> bool:
     return ip.is_private or ip.is_loopback or ip.is_link_local
 
 
+def _inside(zones: list[dict]) -> None:
+    """Drop the target of a CNAME that is not a name of the account's zones (in place): an outside name may tell the origin."""
+    names = {str(z.get("name") or "").lower() for z in zones if z.get("name")}
+    for z in zones:
+        for r in (z.get("dns") or {}).get("records") or []:
+            to = r.get("to") if r.get("type") == "CNAME" else None
+            if to is not None and not any(to == n or to.endswith("." + n) for n in names):
+                r.pop("to")
+
+
 class Cloudflare(StatusConnector):
     type = "cloudflare"
     label = "Cloudflare"
@@ -238,9 +251,17 @@ class Cloudflare(StatusConnector):
         total = (got.get("result_info") or {}).get("total_count")
         if total is None:
             return None
-        records = [{"name": r.get("name"), "type": r.get("type"), "proxied": r.get("proxied") is True, **({"private": True} if _private(r) else {})}
+        records = [{"name": r.get("name"), "type": r.get("type"), "proxied": r.get("proxied") is True, **({"private": True} if _private(r) else {}), **self._to(r)}
                    for r in got.get("result") or [] if isinstance(r, dict) and r.get("type") in WEB_RECORDS]
         return {"total": total, "proxied": sum(1 for r in records if r["proxied"]), "records": records}
+
+    def _to(self, r: dict) -> dict:
+        """Where the record leads: the fingerprint of an A or AAAA address, the target of a CNAME (kept or dropped by _inside, once every zone is known)."""
+        content = str(r.get("content") or "").strip()
+        if r.get("type") == "CNAME":
+            return {"to": content.lower().rstrip(".")} if content else {}
+        got = fingerprint(content, getattr(self.ctx, "cache_dir", None))
+        return {"to": got} if got else {}
 
     def _graphql(self, query: str, variables: dict) -> dict | None:
         got = self._read("/graphql", method="POST", body={"query": query, "variables": variables})
@@ -282,6 +303,7 @@ class Cloudflare(StatusConnector):
         with ThreadPoolExecutor(READERS) as pool:
             zones = list(pool.map(lambda z: self._zone(z, windows), [z for z in got["result"] if isinstance(z, dict)]))
         total = (got.get("result_info") or {}).get("total_count") or len(zones)
+        _inside(zones)
 
         return {**self.out(None, self._facts(zones, total), self._problems(zones, total)), "cloudflare": {"days": DAYS, "zones": zones}}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Dns, Host, Machine, MachineNet } from "../types";
+import type { CloudflareName, Dns, Host, Machine, MachineNet } from "../types";
 import { dnsRows, ifaceRows, isPrivateIp, localIp, publicIp, resolverAlert, resolverRows, worstTone } from "./machineNetwork";
 
 const NET: MachineNet = {
@@ -94,5 +94,47 @@ describe("DNS names", () => {
   it("a name another NPM holds but that resolves to the machine is kept", () => {
     const hosts = [host({ npm: "npm2", domains: ["here.example.org"], dns: { answers: { "here.example.org": { s: ["192.168.1.20"] } }, issues: [] } as Host["dns"] })];
     expect(dnsRows(machine(), hosts, DNS).map((r) => r.name)).toEqual(["here.example.org"]);
+  });
+  describe("Cloudflare", () => {
+    const one = { ...DNS, npm_ips: { npm1: "192.168.1.20" } } as unknown as Dns;
+    const cf = (over: Partial<CloudflareName>): CloudflareName => ({ name: "example.org", type: "A", proxied: true, to: "wan", ...over });
+    const site = host({ domains: ["example.org"], dns: { answers: { "example.org": { s: ["104.16.0.1"] } }, issues: [] } as Host["dns"] });
+
+    it("a name NPM already shows gets the Cloudflare note, no second line", () => {
+      const rows = dnsRows(machine(), [site], one, [cf({})]);
+      expect(rows.map((r) => [r.source, r.name, r.note])).toEqual([["npm", "example.org", "Cloudflare : proxied, adresse cachée"]]);
+    });
+
+    it("a name no NPM host answers goes to the only NPM machine, as a warning", () => {
+      const rows = dnsRows(machine(), [site], one, [cf({ name: "gist.example.org", type: "CNAME", via: "example.org" })]);
+      const gist = rows.find((r) => r.name === "gist.example.org");
+      expect(gist).toMatchObject({ source: "cloudflare", answer: "CNAME example.org", tone: "warn" });
+      expect(gist?.note).toContain("aucun host NPM actif pour ce nom");
+    });
+
+    it("a wildcard is answered by the NPM hosts under it", () => {
+      const lan = host({ domains: ["app.lan.example.org"], dns: undefined });   // no DNS check: not in the NPM lines, the wildcard gets its own
+      const rows = dnsRows(machine(), [lan], one, [cf({ name: "*.lan.example.org", proxied: false, to: "192.168.1.20" })]);
+      expect(rows.map((r) => [r.source, r.name, r.answer, r.tone, r.note])).toEqual([["cloudflare", "*.lan.example.org", "192.168.1.20", "ok", "Cloudflare : DNS seul, adresse locale"]]);
+    });
+
+    it("a name of another machine, or the box's with several NPM behind it, stays away", () => {
+      const two = { ...DNS, npm_ips: { npm1: "192.168.1.20", npm2: "192.168.1.30" } } as unknown as Dns;
+      expect(dnsRows(machine(), [], one, [cf({ to: "192.168.1.30" })])).toEqual([]);
+      expect(dnsRows(machine(), [], two, [cf({ name: "stray.example.org" })])).toEqual([]);
+    });
+
+    it("an NPM on a server outside the LAN is never behind the box", () => {
+      const far = { ...DNS, npm_ips: { npm1: "192.168.1.20", npm2: "203.0.113.7" } } as unknown as Dns;
+      const there = host({ npm: "npm2", domains: ["far.example.org"], dns: undefined });
+      const rows = dnsRows(machine(), [there], far, [cf({ name: "far.example.org" })]);
+      expect(rows.map((r) => [r.name, r.tone])).toEqual([["far.example.org", "warn"]]);   // the box sends it to the local NPM, which has no host for it
+      expect(dnsRows(machine({ ip: "203.0.113.7" }, null), [there], far, [cf({ name: "far.example.org" })])).toEqual([]);
+    });
+
+    it("a server with its own public address: the record shows the address is visible", () => {
+      const far = machine({ ip: "203.0.113.7" }, null);
+      expect(dnsRows(far, [], undefined, [cf({ proxied: false, to: "203.0.113.7" })]).map((r) => [r.answer, r.note])).toEqual([["203.0.113.7", "Cloudflare : DNS seul, adresse visible"]]);
+    });
   });
 });
