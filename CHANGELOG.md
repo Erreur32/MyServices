@@ -13,7 +13,6 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 ### Changed
 - **Agents page**: the machine name opens the machine settings on its Access tab (agent and SSH), instead of its information page.
-- **Agent frame of a machine** (Access tab): a red notice when the agent reads NPM with a npm-api.sh set by hand (`MSV_NPM=<path>`), which MyServices never updates, with the way to switch: a new command with the NPM path cleared, so that the agent sets its own copy and keeps it up to date.
 - **README**: how npm-api.sh set up by the agent stays up to date, and where to check it.
 
 ## v0.59.0 (2026-12-13)
