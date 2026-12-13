@@ -193,5 +193,58 @@ class Image(unittest.TestCase):
         self.assertIn('[[ "${MSV_NPM_AUTO:-1}" = 0 ]] && NPM_AUTO=false', text)
 
 
+class InstallAddress(unittest.TestCase):
+    """The NPM address of `MSV_NPM=install`, run for real in bash with a fake curl: taken from the conf a new command keeps, replaced by the
+    one given, and refused before anything is set when nothing answers there"""
+
+    def run_block(self, conf: str | None, url: str = "", answers: bool = True) -> tuple[int, str, str]:
+        import re
+        import subprocess
+        text = (Path(__file__).resolve().parent.parent / "agent" / "install.sh").read_text()
+        block = text[text.index('[[ "${MSV_NPM_URL:-http://127.0.0.1:81}"'):text.index("elif [[ -n \"$NPM\" ]]; then")]
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "npm").mkdir()
+            (Path(d) / "bin").mkdir()
+            if conf is not None:
+                (Path(d) / "npm" / "npm-api.conf").write_text(conf)
+            fake = Path(d) / "bin" / "curl"
+            fake.write_text(f'#!/bin/bash\necho "$@" > {d}/asked\nprintf {"200" if answers else "000"}\n')
+            fake.chmod(0o755)
+            env = {"PATH": f"{d}/bin:/usr/bin:/bin", "DIR": d, **({"MSV_NPM_URL": url} if url else {})}
+            script = 'die() { echo "x $*" >&2; exit 1; }\n' + block + 'echo "$NPM_HOST:$NPM_PORT"\n'
+            r = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, timeout=20)
+            asked = (Path(d) / "asked").read_text() if (Path(d) / "asked").exists() else ""
+        self.assertFalse(re.search(r"[\u2013\u2014]", r.stderr))
+        return r.returncode, r.stdout.strip() + r.stderr.strip(), asked
+
+    def test_new_command_without_address_keeps_the_conf_one(self):
+        code, out, asked = self.run_block("NGINX_IP='127.0.0.1'\nNGINX_PORT=\"8081\"\nAPI_USER='a'\n")
+        self.assertEqual((code, out), (0, "127.0.0.1:8081"))
+        self.assertIn("http://127.0.0.1:8081/api/", asked)
+
+    def test_address_given_wins_over_the_conf(self):
+        code, out, _ = self.run_block("NGINX_IP='127.0.0.1'\nNGINX_PORT='81'\n", url="http://10.0.0.5:8090")
+        self.assertEqual((code, out), (0, "10.0.0.5:8090"))
+
+    def test_first_install_default_address(self):
+        self.assertEqual(self.run_block(None)[:2], (0, "127.0.0.1:81"))
+
+    def test_nothing_answers_stops_before_anything_is_set(self):
+        code, out, _ = self.run_block(None, url="http://127.0.0.1:81", answers=False)
+        self.assertEqual(code, 1)
+        self.assertIn("NPM does not answer at http://127.0.0.1:81", out)
+
+    def test_unreadable_conf_address_is_refused(self):
+        code, out, _ = self.run_block("NGINX_IP='$(reboot)'\nNGINX_PORT='81'\n")
+        self.assertEqual(code, 1)
+        self.assertIn("unreadable", out)
+
+    def test_new_address_rewrites_only_host_and_port_and_a_refused_account_is_asked_again(self):
+        text = (Path(__file__).resolve().parent.parent / "agent" / "install.sh").read_text()
+        self.assertIn("-e \"s|^NGINX_IP=.*|NGINX_IP='$NPM_HOST'|\" -e \"s|^NGINX_PORT=.*|NGINX_PORT='$NPM_PORT'|\"", text)
+        self.assertIn('(( NEW_CONF )) && rm -f "$NPM_CONF"', text)
+        self.assertNotIn("! NPM did not answer", text)
+
+
 if __name__ == "__main__":
     unittest.main()
