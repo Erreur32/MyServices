@@ -211,7 +211,7 @@ def npm_version(path):
     """The version written in npm-api.sh (VERSION="x.y.z"), read from the file, never by running it; None when it cannot be read."""
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
-            m = re.search(r'^VERSION="([0-9]+(?:\.[0-9]+){1,3})"', f.read(), re.M)
+            m = re.search(r'^VERSION="(\d+(?:\.\d+){1,3})"', f.read(), re.M)
         return m.group(1) if m else None
     except OSError:
         return None
@@ -243,7 +243,7 @@ def npm_update(cfg, upd):
         tmp = path + ".new"
         with open(tmp, "wb") as f:
             f.write(new)
-        os.chmod(tmp, 0o755)
+        os.chmod(tmp, 0o700)   # run by this account only, as the install set it
         if run("bash -n %s" % shlex.quote(tmp), 30)[0] != 0:
             os.remove(tmp)
             raise ValueError("downloaded npm-api.sh has syntax errors")
@@ -409,6 +409,19 @@ def send(cfg, body, tries=3):
     return None
 
 
+def follow(cfg, answer):
+    """What the server asked with its answer: keep a backups request, update npm-api.sh, then this script. True when this script was
+    replaced: the run stops there."""
+    if isinstance(answer.get("backups"), dict) and isinstance(cfg.get("backups"), dict):
+        keep_backup_request(answer["backups"])
+    if isinstance(answer.get("npm_update"), dict):
+        npm_update(cfg, answer["npm_update"])
+    if isinstance(answer.get("update"), dict):
+        self_update(cfg, answer["update"])
+        return True
+    return False
+
+
 def main(again=False):
     started = time.time()
     cfg = load_config()
@@ -434,12 +447,7 @@ def main(again=False):
     if answer is None:
         return 1
     log("report sent to %s (agent %s)" % (cfg["url"], VERSION))
-    if isinstance(answer.get("backups"), dict) and isinstance(cfg.get("backups"), dict):
-        keep_backup_request(answer["backups"])
-    if isinstance(answer.get("npm_update"), dict):
-        npm_update(cfg, answer["npm_update"])
-    if isinstance(answer.get("update"), dict):
-        self_update(cfg, answer["update"])
+    if follow(cfg, answer):
         return 0   # the new script reads them at its next run
     if tools_again(answer, started, again):
         return main(again=True)
