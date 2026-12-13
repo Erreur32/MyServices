@@ -44,6 +44,9 @@ export interface Service {
   behind?: { kind: string | null; name: string | null; addr: string; image?: string } | null;   // what runs at that target
 }
 
+/** A Cloudflare record that leads to a followed machine (its address) or to the Internet link (« wan »); via: the CNAME target */
+export interface CloudflareName { name: string; type: string; proxied: boolean; to: string; via?: string }
+
 export interface Host {
   id: string | number;
   forward_declared?: string | null;   // NPM forward target, when the advanced config sends the traffic elsewhere (the real target is ip:port)
@@ -435,6 +438,7 @@ export interface Data {
   sheets?: Record<string, AddressSheet>;   // address -> sheet, from the fast reads (live.json), not from data.json
   hosts: Host[];
   dns?: Dns;
+  cloudflare_names?: CloudflareName[];   // Cloudflare records leading to a followed machine or to the Internet link (matched by fingerprint)
   wan?: { ip: string; source: "freebox" | "unifi" } | null;   // public address of the Internet link (Freebox through MynetworK, else UniFi)
   machine_list: Machine[];
   unlinked?: Unlinked[];   // seen by a tool (MynetworK, Proxmox, Dockhand, Beszel), not followed here
