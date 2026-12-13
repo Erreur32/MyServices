@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.60.1 (2026-12-13)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Fixed
 - **A name Cloudflare redirects itself is no longer « to check ».** A proxied name of the box with no NPM host (`www` sent to the bare domain by a redirect rule, say) was flagged on the Network tab, while the request never reaches the box. The collection now asks the name once (anonymous `GET /`, redirection not followed): a redirect page signed by Cloudflare shows « redirected by Cloudflare to … » in green. Only those names are asked, and only when a Cloudflare connector is set.
 
