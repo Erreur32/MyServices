@@ -115,6 +115,16 @@ if [[ "$NPM" = install ]]; then
   [[ "${MSV_NPM_URL:-http://127.0.0.1:81}" =~ ^http://([A-Za-z0-9.-]+)(:([0-9]{1,5}))?$ ]] || die "MSV_NPM_URL: http://host:port of the NPM admin"  # NOSONAR S5332: npm-api.sh reads the admin port, on this machine
   NPM_HOST=${BASH_REMATCH[1]}
   NPM_PORT=${BASH_REMATCH[3]:-81}
+  NPM_CONF="$DIR/npm/npm-api.conf"
+  conf_value() { sed -n "s/^$1=//p" "$NPM_CONF" | tail -1 | tr -d "\"'"; }
+  if [[ -z "${MSV_NPM_URL:-}" && -r "$NPM_CONF" ]]; then   # no address given: a new command keeps the one already set
+    NPM_HOST=$(conf_value NGINX_IP)
+    NPM_PORT=$(conf_value NGINX_PORT)
+    [[ "$NPM_HOST" =~ ^[A-Za-z0-9.-]+$ && "$NPM_PORT" =~ ^[0-9]{1,5}$ ]] || die "$NPM_CONF: NGINX_IP and NGINX_PORT unreadable, give the NPM address (MSV_NPM_URL)"
+  fi
+  command -v curl >/dev/null || die "curl is required"
+  # Before anything is set: an address where nothing answers would leave an agent that never reads NPM
+  [[ $(curl -s -o /dev/null -m 8 -w '%{http_code}' "http://$NPM_HOST:$NPM_PORT/api/") != 000 ]] || die "NPM does not answer at http://$NPM_HOST:$NPM_PORT: give the address of its admin (« NPM address » of the command, MSV_NPM_URL)"  # NOSONAR S5332: the NPM admin port, read on this machine or its network
 elif [[ -n "$NPM" ]]; then
   [[ "$NPM" =~ ^/[A-Za-z0-9._/-]+$ && -x "$NPM" ]] || die "MSV_NPM must be the full path of an executable npm-api.sh"
   [[ -z $(find "$NPM" -perm -o+w) ]] || die "MSV_NPM: the script must not be writable by every account"
@@ -156,19 +166,28 @@ if (( NPM_INSTALL )); then
   curl -fsSL "__NPM_SCRIPT_URL__" -o "$TMP" || die "Cannot download npm-api.sh"
   echo "__NPM_SCRIPT_SHA256__  $TMP" | sha256sum -c - >/dev/null 2>&1 || die "npm-api.sh does not match its expected fingerprint: nothing installed"
   install -o "$USER_NAME" -g "$USER_NAME" -m 755 "$TMP" "$DIR/npm/npm-api.sh"
-  if [[ ! -e "$DIR/npm/npm-api.conf" ]]; then
+  NEW_CONF=0
+  if [[ ! -e "$NPM_CONF" ]]; then
+    NEW_CONF=1
     NPM_LOGIN=${MSV_NPM_USER:-}
     NPM_PASS=${MSV_NPM_PASS:-}
     # Asked on the terminal: stdin is this script, and a password in the command would stay in the shell history
     [[ -n "$NPM_LOGIN" ]] || { read -rp "NPM account (e-mail): " NPM_LOGIN </dev/tty || die "NPM account needed: MSV_NPM_USER"; }
     [[ -n "$NPM_PASS" ]] || { read -rsp "NPM password: " NPM_PASS </dev/tty && echo || die "NPM password needed: MSV_NPM_PASS"; }
     quoted() { printf "'%s'" "${1//\'/\'\\\'\'}"; }   # the script sources this file
-    ( umask 077; printf 'NGINX_IP=%s\nNGINX_PORT=%s\nAPI_USER=%s\nAPI_PASS=%s\n' "$(quoted "$NPM_HOST")" "$(quoted "$NPM_PORT")" "$(quoted "$NPM_LOGIN")" "$(quoted "$NPM_PASS")" > "$DIR/npm/npm-api.conf" )
+    ( umask 077; printf 'NGINX_IP=%s\nNGINX_PORT=%s\nAPI_USER=%s\nAPI_PASS=%s\n' "$(quoted "$NPM_HOST")" "$(quoted "$NPM_PORT")" "$(quoted "$NPM_LOGIN")" "$(quoted "$NPM_PASS")" > "$NPM_CONF" )
+  elif [[ -n "${MSV_NPM_URL:-}" ]]; then   # a new address, same account (host and port checked above; npm-api.sh keeps a token per address)
+    sed -i -e "s|^NGINX_IP=.*|NGINX_IP='$NPM_HOST'|" -e "s|^NGINX_PORT=.*|NGINX_PORT='$NPM_PORT'|" "$NPM_CONF"
   fi
   chown -R "$USER_NAME:$USER_NAME" "$DIR/npm"
-  chmod 600 "$DIR/npm/npm-api.conf"
+  chmod 600 "$NPM_CONF"
   NPM="$DIR/npm/npm-api.sh"
-  su -s /bin/bash "$USER_NAME" -c "$NPM --json --access-list" >/dev/null 2>&1 && ok "NPM answers" || echo "! NPM did not answer: check $DIR/npm/npm-api.conf"
+  if su -s /bin/bash "$USER_NAME" -c "$NPM --json --access-list" 2>/dev/null | python3 -c 'import json,sys; sys.exit(not isinstance(json.load(sys.stdin), list))' 2>/dev/null; then
+    ok "NPM answers"
+  else
+    (( NEW_CONF )) && rm -f "$NPM_CONF"   # the next command asks the account again
+    die "NPM answers at http://$NPM_HOST:$NPM_PORT but refused the account, or gave no list: run the command again (the NPM account is asked again)"  # NOSONAR S5332: message only
+  fi
 fi
 
 if (( BACKUPS )); then
