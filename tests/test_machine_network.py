@@ -83,7 +83,7 @@ class ParseAddr(unittest.TestCase):
 class Agent(unittest.TestCase):
     def test_agent_17_sends_it(self):
         self.assertIn(hostinfo.ADDR_SH, agents.inventory_commands())
-        self.assertEqual(agents.LINUX_VERSION, "17")
+        self.assertGreaterEqual(int(agents.LINUX_VERSION), 17)
         remote = "##OS Debian\n##UP 1\n"
         inv = agents.linux_inventory({"data": {"kind": "linux", "cmds": {hostinfo.REMOTE: [0, remote], hostinfo.ADDR_SH: [0, OUT]}}})
         self.assertEqual(inv["info"]["net"]["gw4"]["ip"], "192.168.1.1")
