@@ -737,7 +737,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
         {shown.filter(needed).map(renderField)}
       </FieldGroup>
       {shown.some((f) => !needed(f)) && <FieldGroup title={tx("Facultatif")} stacked={!!inst}>{shown.filter((f) => !needed(f)).map(renderField)}</FieldGroup>}
-      {type.type === "npm" && mode === "script" && <NpmScript conf={conf} setConf={setConf} />}
+      {type.type === "npm" && mode === "script" && <NpmScript conf={conf} setConf={setConf} version={type.script} />}
       {type.tested.length > 0 && <p className="text-xs text-dim">{tx("Versions testées :")} {type.tested.join(", ")}</p>}
   </>;
   const buttons = (
@@ -798,7 +798,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
 const TIP = { ok: ["text-ok", "✓"], warn: ["text-warn", "⚠"], bad: ["text-bad", "✗"] } as const;
 
 /** Mode « script npm-api.sh » : conseils sur le chemin (vu de la machine qui l'exécutera) et installation du script sur cette machine */
-function NpmScript({ conf, setConf }: Readonly<{ conf: Conf; setConf: (c: Conf) => void }>) {
+function NpmScript({ conf, setConf, version }: Readonly<{ conf: Conf; setConf: (c: Conf) => void; version?: string }>) {
   const api = String(conf.api ?? ""), ssh = String(conf.ssh ?? "");
   const [tips, setTips] = useState<ScriptTip[] | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [install, setInstall] = useState(false), [done, setDone] = useState<string[]>([]);
@@ -841,17 +841,18 @@ function NpmScript({ conf, setConf }: Readonly<{ conf: Conf; setConf: (c: Conf) 
       {install && (
         <div className="flex flex-col gap-2 rounded-lg border border-link/40 bg-link/5 p-3">
           <InfoNote>
-            {tx("MyServices va, sur")} <b className="text-txt">{where}</b>{tx(" : télécharger npm-api.sh")} <b className="text-txt">v{"3.6.9"}</b> {tx("(dépôt Erreur32/nginx-proxy-manager-Bash-API, empreinte SHA-256 vérifiée avant installation), l'installer dans le dossier ci-dessous, et écrire à côté un fichier npm-api.conf (droits 600) avec le compte NPM saisi ici. Rien d'autre n'est modifié. Un npm-api.conf déjà présent est conservé. Le mot de passe n'est pas gardé par MyServices.")}
+            {tx("MyServices va, sur")} <b className="text-txt">{where}</b>{tx(" : télécharger npm-api.sh")} <b className="text-txt">v{version ?? "?"}</b> {tx("(dépôt Erreur32/nginx-proxy-manager-Bash-API, empreinte SHA-256 vérifiée avant installation), l'installer dans le dossier ci-dessous, et écrire à côté un fichier npm-api.conf (droits 600) avec le compte NPM saisi ici. Rien d'autre n'est modifié. Un npm-api.conf déjà présent est conservé. Le mot de passe n'est pas gardé par MyServices.")}{" "}
+            {tx("Pour mettre à jour un script déjà installé, laissez le compte et le mot de passe vides : seul le script est remplacé, son npm-api.conf reste.")}
           </InfoNote>
           <div className="grid gap-2 sm:grid-cols-2">
             <Field label={<>{tx("Dossier d'installation")}<b className="ml-0.5 text-bad">*</b></>}><input className={input} value={f.directory} onChange={(e) => setF({ ...f, directory: e.target.value })} /></Field>
             <Field label={<>{tx("Adresse de NPM vue de la machine")}<b className="ml-0.5 text-bad">*</b></>}><input className={input} value={f.ip} onChange={(e) => setF({ ...f, ip: e.target.value })} /></Field>
             <Field label={<>{tx("Port de NPM")}<b className="ml-0.5 text-bad">*</b></>}><input className={input} inputMode="numeric" value={f.port} onChange={(e) => setF({ ...f, port: e.target.value })} /></Field>
-            <Field label={<>{tx("Compte NPM (e-mail)")}<b className="ml-0.5 text-bad">*</b></>}><input className={input} autoComplete="off" value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })} /></Field>
-            <Field label={<>{tx("Mot de passe NPM")}<b className="ml-0.5 text-bad">*</b></>}><SecretInput value={f.password} autoComplete="new-password" onChange={(x) => setF({ ...f, password: x })} /></Field>
+            <Field label={tx("Compte NPM (e-mail)")}><input className={input} autoComplete="off" value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })} /></Field>
+            <Field label={tx("Mot de passe NPM")}><SecretInput value={f.password} autoComplete="new-password" onChange={(x) => setF({ ...f, password: x })} /></Field>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={primary} disabled={busy || !f.directory || !f.ip || !f.user || !f.password} onClick={() => void run()}>
+            <button type="button" className={primary} disabled={busy || !f.directory || !f.ip || !f.user !== !f.password} onClick={() => void run()}>
               {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Check size={14} aria-hidden />}{tx("Installer")}
             </button>
             <button type="button" className={quiet} onClick={() => setInstall(false)}>{tx("Annuler")}</button>
