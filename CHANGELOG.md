@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Changed
+- **Agents page**: the machine name opens the machine settings on its Access tab (agent and SSH), instead of its information page.
+- **README**: how npm-api.sh set up by the agent stays up to date, and where to check it.
+
 ## v0.59.0 (2026-12-13)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
