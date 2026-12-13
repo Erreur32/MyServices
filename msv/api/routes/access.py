@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -297,10 +297,9 @@ def agent_script_py():
 @router.get("/agent/npm-api.sh", tags=["agents"], summary="npm-api.sh figé, pour les agents Linux qui l'ont installé (sans secret, réseau local)")
 def agent_npm_script():
     from msv.remote import npmapi
-    raw = npmapi.served_script()
-    if raw is None:
+    if npmapi.served_script() is None:   # missing, or not the fixed tag
         return deny(404, "npm-api.sh absent de cette image")
-    return Response(raw, media_type=PLAIN)
+    return FileResponse(npmapi.SERVED, media_type=PLAIN)
 
 
 @router.get("/agent/install.sh", tags=["agents"], summary="Installateur de l'agent Linux (sans secret, réseau local)")
