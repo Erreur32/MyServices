@@ -21,16 +21,3 @@ export function NpmScript({ n, path, busy, onRequest }: Readonly<{ n: NpmScriptS
   );
   return <Badge tone="warn" title={tx("Copie posée à la main ({0}) : remplacez-la sur la machine par la v{1}, au même chemin. Son npm-api.conf reste valable.", path ?? name, n.latest)}>⚠ {name} v{n.version} → v{n.latest}</Badge>;
 }
-
-/** In the agent's frame (Access tab of the machine): a npm-api.sh set by hand (MSV_NPM=<path>) that MyServices cannot keep up to date, and the
- *  way out: a new command with the NPM path left empty, so that the agent sets its own copy and updates it */
-export function NpmHandNotice({ n, path }: Readonly<{ n?: NpmScriptState | null; path?: string }>) {
-  if (!n || n.own) return null;
-  return (
-    <div role="alert" className="rounded-lg border border-bad/50 bg-bad/10 px-3 py-2 text-sm text-txt">
-      <b className="text-bad">{tx("npm-api.sh pas tenu à jour par MyServices")}</b>
-      <p className="mt-1 text-muted">{tx("Cet agent lit NPM avec une copie posée à la main ({0}) : MyServices ne la remplace jamais.", path ?? "npm-api.sh")}{" "}
-        {tx("Pour qu'il la tienne à jour : le bouton à clé « Nouvelle commande » ci-dessous, case Nginx Proxy Manager cochée, chemin du script effacé (champ vide), « Mettre à jour npm-api.sh automatiquement » cochée, puis lancez la commande sur la machine (le compte NPM est demandé une fois). Ensuite, l'ancienne copie ne sert plus.")}</p>
-    </div>
-  );
-}
