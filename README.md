@@ -218,7 +218,15 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 
 **Hypervisors.** With the sudo box ticked, the agent reads KVM, Incus and LXD. VirtualBox, Proxmox and ESXi stay read over SSH or their API.
 
-**Nginx Proxy Manager.** On a machine that has [npm-api.sh](https://github.com/Erreur32/nginx-proxy-manager-Bash-API), tick the NPM box when creating the agent and give the path of the script (`MSV_NPM=<path>`), or leave it empty to have it set up (`MSV_NPM=install`, with the NPM account asked on the terminal and kept on the machine) and pick the connector mode **Through the agent of the machine**: the agent reads NPM as the owner of the script (exact sudo rules), MyServices needs neither SSH nor an NPM account, and only the lines of the advanced configs its checks use leave the machine. A script set up this way stays up to date by itself: the agent takes the fixed version of MyServices when it is newer, keeps the old one beside it and puts it back if NPM stops answering (`MSV_NPM_AUTO=0`, or the box unticked, turns it off). A copy you set yourself is never replaced: its page says when it is behind.
+**Nginx Proxy Manager.** On a machine that has [npm-api.sh](https://github.com/Erreur32/nginx-proxy-manager-Bash-API), tick the NPM box when creating the agent and give the path of the script (`MSV_NPM=<path>`), or leave it empty to have it set up (`MSV_NPM=install`, with the NPM account asked on the terminal and kept on the machine) and pick the connector mode **Through the agent of the machine**: the agent reads NPM as the owner of the script (exact sudo rules), MyServices needs neither SSH nor an NPM account, and only the lines of the advanced configs its checks use leave the machine.
+
+**Keeping npm-api.sh up to date** (script set up by the agent, path left empty):
+- Nothing to do: when a new MyServices version carries a newer npm-api.sh, the agent replaces it at its next report (every 15 min by default), as long as the agent itself is updated (automatic update, or « Update now »).
+- The script comes from your MyServices server, not from the Internet, and is checked by its fingerprint twice (when the image is built, then by the agent).
+- The old script stays beside it (`npm-api.sh.bak`) and is put back by itself if NPM stops answering. `npm-api.conf` (the NPM account) is never touched: no password to give again.
+- To keep your script as it is, untick « Update npm-api.sh automatically » when you make the agent's command (`MSV_NPM_AUTO=0`); a button then updates it once when you want.
+- **Check it** in Collection › Agents and SSH › Agents, under the update state of the agent: `npm-api.sh v3.7.2` is up to date, `npm-api.sh v3.6.9 → v3.7.2` is taken at the next report, a button `npm-api.sh v3.7.2` shows when its automatic update is off. Hover the line for the details.
+- A copy you set yourself (`MSV_NPM=<path>`) is never replaced: the Agents page and a banner of the dashboard say when it is behind.
 
 **macOS.** There is no agent for macOS: a Mac is read over SSH.
 
