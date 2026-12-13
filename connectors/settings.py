@@ -50,9 +50,17 @@ def editable() -> dict:
     return {t: c for t, c in TYPES.items() if t not in SSH_TYPES | ALERT_TYPES}
 
 
+def _script_of(type_: str) -> dict:
+    """NPM: the npm-api.sh version MyServices installs, said by its install form."""
+    if type_ != "npm":
+        return {}
+    from msv.remote import npmapi
+    return {"script": npmapi.SCRIPT_VERSION}
+
+
 def schema() -> list[dict]:
     """Types réglables et leurs champs : la page en génère les formulaires."""
-    return [{"type": t, "label": c.label, "category": category(t), "kinds": list(c.kinds), "tested": list(c.tested), "guide": list(getattr(c, "guide", ())), "modes": list(c.modes),
+    return [{"type": t, "label": c.label, "category": category(t), "kinds": list(c.kinds), "tested": list(c.tested), "guide": list(getattr(c, "guide", ())), "modes": list(c.modes), **_script_of(t),
              "fields": [{"name": f.name, "label": f.label, "kind": f.kind, "required": f.required, "secret": f.secret,
                          "default": f.default, "help": f.help, "choices": list(f.choices)} for f in fields(t)]}
             for t, c in editable().items()]
