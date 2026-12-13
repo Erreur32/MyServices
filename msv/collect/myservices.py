@@ -416,6 +416,25 @@ def probe_https(domain):
     return {"code": code, "ms": round((time.monotonic() - t) * 1000), "cert_ok": cert_ok}
 
 
+CF_SIGNED = b"<center>cloudflare</center>"   # the page of an answer Cloudflare makes itself; an origin behind it signs nginx, openresty, Apache…
+
+
+def cloudflare_redirect(domain: str) -> str | None:
+    """Where Cloudflare itself redirects this name (a redirect rule of the zone: the request never reaches the box), None for anything else.
+    One anonymous GET /, the redirection not followed; only a 3xx page signed by Cloudflare counts, never one an origin sent through it."""
+    req = urllib.request.Request(f"https://{domain}/", method="GET", headers={"User-Agent": "myservices-probe"})
+    try:
+        with _opener.open(req, timeout=PROBE_TIMEOUT):
+            return None
+    except urllib.error.HTTPError as e:
+        with contextlib.suppress(OSError):
+            if 300 <= e.code < 400 and (e.headers.get("Server") or "").lower() == "cloudflare" and CF_SIGNED in e.read(4096):
+                return e.headers.get("Location") or None
+        return None
+    except OSError:
+        return None
+
+
 TITLE_RE = re.compile(rb"<title[^>]*>(.*?)</title>", re.I | re.S)
 
 
@@ -727,12 +746,20 @@ def wan_address(state: dict | None = None, devices: list | None = None) -> dict 
     return None
 
 
-def cloudflare_names(services_status: list[dict], machines: set[str], wan: dict | None) -> list[dict]:
-    """The Cloudflare names that lead to a followed machine or to the Internet link (« wan »), matched by the fingerprint of the address."""
+def cloudflare_names(services_status: list[dict], machines: set[str], wan: dict | None, npm_names: set[str]) -> list[dict]:
+    """The Cloudflare names that lead to a followed machine or to the Internet link (« wan »), matched by the fingerprint of the address.
+    A proxied name of the box that no NPM host carries gets « redirect » when Cloudflare itself redirects it: nothing to do behind the box."""
     known = {fp: ip for ip in machines if (fp := address_print.fingerprint(ip, CFG["cache_dir"]))}
     if wan and (fp := address_print.fingerprint(wan["ip"], CFG["cache_dir"])):
         known[fp] = "wan"
-    return exposure.cloudflare_names(exposure.cloudflare_zones(services_status), known)
+    names = exposure.cloudflare_names(exposure.cloudflare_zones(services_status), known)
+    stray = [c for c in names if c["to"] == "wan" and c["proxied"] and not c["name"].startswith("*.") and c["name"] not in npm_names]
+    if stray:
+        with ThreadPoolExecutor(min(8, len(stray))) as ex:
+            for c, where in zip(stray, ex.map(lambda c: cloudflare_redirect(c["name"]), stray)):
+                if where:
+                    c["redirect"] = where
+    return names
 
 
 def rewrites_to_machines(rewrites: list[dict], machines: set[str]) -> dict[str, list[dict]]:
@@ -1597,7 +1624,8 @@ def main():
     services_status, network, security, containers, virtualization = connector_rows(("status", "network", "security", "containers", "virtualization")).values()
     exposure.mark(rows, services_status)   # names Cloudflare points to private addresses only: not reachable from the Internet
     wan = wan_address()
-    cf_names = cloudflare_names(services_status, set(MACHINES), wan)
+    npm_names = {d.lower() for r in rows if r.get("enabled") and r.get("npm") for d in r.get("domains") or []}
+    cf_names = cloudflare_names(services_status, set(MACHINES), wan, npm_names)
     fail2ban.mark_overlap(security)   # LogviewR and BanviewR read the same fail2ban: counted once
     with contextlib.suppress(connectors.ConnectorError):   # the domains BanviewR's banned addresses went after, from the web logs LogviewR reads
         add_log_domains(security, connectors.instances(CFG, kind="security"))
