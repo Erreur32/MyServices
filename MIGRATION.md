@@ -5,6 +5,13 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.58.1 → 0.59.0
+
+**Nothing to do.** No volume or database change. Good to know:
+- **Linux agent 18**: agents with automatic update take it by themselves; else « Update now » on the agent. It says the version of its npm-api.sh and replaces the one it installed itself.
+- **npm-api.sh installed by an agent** (`MSV_NPM=install`) is updated to the fixed version of MyServices at the agent's next report after it reaches 18: the old one stays as `npm-api.sh.bak`, `npm-api.conf` is kept. To keep your script as it is, run a new command of the agent with the box « Update npm-api.sh automatically » unticked (`MSV_NPM_AUTO=0`).
+- **npm-api.sh set by hand** (`MSV_NPM=<path>`) is never replaced: the Agents page and a banner of the dashboard say when it is behind. To let MyServices keep it up to date, run a new command of the agent with the path left empty: the script is then set up for the agent alone (it asks for the NPM account).
+
 ## 0.58.0 → 0.58.1
 
 **Nothing to do.** No volume, agent or database change. Good to know: MyServices now installs **npm-api.sh v3.7.2** (« Install npm-api.sh » on the NPM connector, `MSV_NPM=install` on an agent). A script already installed keeps working as it is; updating it to v3.7.2 is advised (its token and backups are no longer readable by other local users, and passwords no longer show in the process list), not required.
