@@ -2,6 +2,7 @@
 // Machines → Agents (tous les agents avec leurs gestes, agents révoqués). Un agent = un jeton lié à la machine, montré une seule fois avec la commande à coller.
 // Gérés seulement depuis une session admin.
 import { AgentTodo } from "../components/AgentGaps";
+import { NpmScript } from "../components/NpmScript";
 import { ArrowUpCircle, Check, Download, KeyRound, MonitorUp, Plus, Trash2 } from "lucide-react";
 import { Overlay } from "../components/Overlay";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -91,6 +92,7 @@ function AgentUpdate({ a, down, onChanged }: Readonly<{ a: AgentInfo; down?: Dow
     if (auto !== !!a.auto_update) void run(() => send("PATCH", `agents/${a.id}`, { auto_update: auto }), auto ? tx("mise à jour automatique activée") : tx("mise à jour automatique coupée"));
   };
   const request = () => void run(() => send("POST", `agents/${a.id}/update`), tx("demandée : l'agent se mettra à jour à son prochain relevé"));
+  const requestNpm = () => void run(() => send("POST", `agents/${a.id}/update`), tx("demandée : l'agent mettra npm-api.sh à jour à son prochain relevé"));
   return (
     <span className="flex flex-col gap-1">
       <span className="flex flex-wrap items-center gap-1.5">
@@ -105,6 +107,7 @@ function AgentUpdate({ a, down, onChanged }: Readonly<{ a: AgentInfo; down?: Dow
         </span>
         <UpdateState a={a} down={down} busy={busy} onRequest={request} />
       </span>
+      {a.npm && <NpmScript n={a.npm} path={a.options?.npm || undefined} busy={busy} onRequest={requestNpm} />}
       <NoteLine note={note} />
     </span>
   );
