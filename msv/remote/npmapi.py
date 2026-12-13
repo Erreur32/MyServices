@@ -192,11 +192,11 @@ def fetch(inst: dict) -> dict[str, list]:
 
 # ───────────── npm-api.sh : vérification du chemin et installation sur une machine ─────────────
 
-# Version figée du script (dépôt Erreur32/nginx-proxy-manager-Bash-API, tag v3.6.9) : on ne télécharge jamais « main »,
+# Version figée du script (dépôt Erreur32/nginx-proxy-manager-Bash-API, tag v3.7.2) : on ne télécharge jamais « main »,
 # et le fichier reçu est vérifié par son empreinte SHA-256 avant d'être installé.
-SCRIPT_VERSION = "3.6.9"
+SCRIPT_VERSION = "3.7.2"
 SCRIPT_URL = f"https://raw.githubusercontent.com/Erreur32/nginx-proxy-manager-Bash-API/v{SCRIPT_VERSION}/npm-api.sh"
-SCRIPT_SHA256 = "7502d867c2db0b606a360c2e790b5cf4c3be16f5ad8deb2b0ff4fa686322f964"
+SCRIPT_SHA256 = "eae046f219e2141b9cebc8f253c062edc1d25a9f6243117aeda3329d64aa46bc"
 _DIR_RE = re.compile(r"^[A-Za-z0-9._/~-]{1,120}$")
 _USER_RE = re.compile(r"^[^\s'\"\\$`]{1,120}$")
 

@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.58.0 → 0.58.1
+
+**Nothing to do.** No volume, agent or database change. Good to know: MyServices now installs **npm-api.sh v3.7.2** (« Install npm-api.sh » on the NPM connector, `MSV_NPM=install` on an agent). A script already installed keeps working as it is; updating it to v3.7.2 is advised (its token and backups are no longer readable by other local users, and passwords no longer show in the process list), not required.
+
 ## 0.57.0 → 0.58.0
 
 **Nothing to do.** No volume or database change. Good to know:
