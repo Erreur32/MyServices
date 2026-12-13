@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.59.2 → 0.60.0
+
+**Nothing to do.** No volume, agent or database change, and the Cloudflare token needs no new right (DNS Read, as before). Good to know: Cloudflare names show on a machine's Network tab after the connector's next reading (up to an hour after the update). MyServices creates `address.key` in its cache folder, the key of the address fingerprints: a lost key is made again and the names match again at the next reading.
+
 ## 0.59.1 → 0.59.2
 
 **Nothing to do.** No volume, agent or database change. Good to know: the install command of a Linux agent with npm-api.sh set up by the agent now checks the NPM address first. If NPM is not on `127.0.0.1:81`, give its address in the command (« NPM address »). An agent already installed with a wrong address: run a new command with the right one, it now replaces the address in `npm-api.conf` and keeps the account.
