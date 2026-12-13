@@ -210,7 +210,7 @@ class InstallAddress(unittest.TestCase):
             fake = Path(d) / "bin" / "curl"
             fake.write_text(f'#!/bin/bash\necho "$@" > {d}/asked\nprintf {"200" if answers else "000"}\n')
             fake.chmod(0o755)
-            env = {"PATH": f"{d}/bin:/usr/bin:/bin", "DIR": d, **({"MSV_NPM_URL": url} if url else {})}
+            env = {"PATH": f"{d}/bin:{os.environ['PATH']}", "DIR": d, **({"MSV_NPM_URL": url} if url else {})}
             script = 'die() { echo "x $*" >&2; exit 1; }\n' + block + 'echo "$NPM_HOST:$NPM_PORT"\n'
             r = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, timeout=20)
             asked = (Path(d) / "asked").read_text() if (Path(d) / "asked").exists() else ""
@@ -238,6 +238,42 @@ class InstallAddress(unittest.TestCase):
         code, out, _ = self.run_block("NGINX_IP='$(reboot)'\nNGINX_PORT='81'\n")
         self.assertEqual(code, 1)
         self.assertIn("unreadable", out)
+
+    def run_check(self, first: str, then: str, new_conf: int) -> tuple[int, str, bool]:
+        """The end of the install (NPM read once by the agent's account), under the script's own `set -euo pipefail`, with a fake su"""
+        import subprocess
+        text = (Path(__file__).resolve().parent.parent / "agent" / "install.sh").read_text()
+        block = text[text.index("  npm_lists() {"):text.index("\n  fi\n", text.index("  npm_lists() {")) + 6]
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "bin").mkdir()
+            conf = Path(d) / "npm-api.conf"
+            conf.write_text("API_USER=a\n")
+            npm = Path(d) / "npm-api.sh"   # its first run prints `first`, the next ones `then`
+            npm.write_text(f'#!/bin/bash\nif [ -e {d}/ran ]; then printf %s \'{then}\'; else touch {d}/ran; printf %s \'{first}\'; fi\n')
+            npm.chmod(0o755)
+            su = Path(d) / "bin" / "su"
+            su.write_text('#!/bin/bash\nshift 4; bash -c "$1"\n')   # su -s /bin/bash <user> -c <command>
+            su.chmod(0o755)
+            script = ('set -euo pipefail\ndie() { echo "x $*" >&2; exit 1; }\nok() { echo "+ $*"; }\n'
+                      f'USER_NAME=a NPM={npm} NPM_CONF={conf} NPM_HOST=127.0.0.1 NPM_PORT=81 NEW_CONF={new_conf}\n' + block + "echo end\n")
+            r = subprocess.run(["bash", "-c", script], env={"PATH": f"{d}/bin:{os.environ['PATH']}"}, capture_output=True, text=True, timeout=20)
+            return r.returncode, r.stdout + r.stderr, conf.exists()
+
+    def test_first_run_token_line_then_list_passes(self):
+        code, out, kept = self.run_check(" Generating a new API token...\n[]", "[]", 1)
+        self.assertEqual(code, 0, out)
+        self.assertIn("+ NPM answers", out)
+        self.assertIn("end", out)
+        self.assertTrue(kept)
+
+    def test_refused_account_stops_and_drops_the_new_conf(self):
+        code, out, kept = self.run_check("x", "x", 1)
+        self.assertEqual(code, 1)
+        self.assertIn("refused the account", out)
+        self.assertFalse(kept)
+
+    def test_refused_with_a_conf_already_there_keeps_it(self):
+        self.assertEqual(self.run_check("x", "x", 0)[::2], (1, True))
 
     def test_new_address_rewrites_only_host_and_port_and_a_refused_account_is_asked_again(self):
         text = (Path(__file__).resolve().parent.parent / "agent" / "install.sh").read_text()
