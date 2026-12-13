@@ -424,7 +424,7 @@ NPM_PATH = "/myservices/agent/npm-api.sh"   # where an agent downloads the npm-a
 
 
 def _dotted(v: str) -> tuple[int, ...] | None:
-    return tuple(int(x) for x in v.split(".")) if re.fullmatch(r"[0-9]+(\.[0-9]+){1,3}", v or "") else None
+    return tuple(int(x) for x in v.split(".")) if re.fullmatch(r"\d+(\.\d+){1,3}", v or "") else None
 
 
 def npm_state(report: dict | None) -> dict | None:
