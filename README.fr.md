@@ -227,7 +227,7 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 - L'ancien script reste à côté (`npm-api.sh.bak`) et revient tout seul si NPM ne répond plus. `npm-api.conf` (le compte NPM) n'est jamais touché : pas de mot de passe à redonner.
 - Pour garder votre script tel quel, décochez « Mettre à jour npm-api.sh automatiquement » en faisant la commande de l'agent (`MSV_NPM_AUTO=0`) ; un bouton le met alors à jour une fois, quand vous le voulez.
 - **Pour vérifier** : Collecte › Agents et SSH › Agents, sous l'état de mise à jour de l'agent. `npm-api.sh v3.7.2` : à jour ; `npm-api.sh v3.6.9 → v3.7.2` : pris au prochain relevé ; un bouton `npm-api.sh v3.7.2` : sa mise à jour automatique est coupée. Le survol de la ligne donne le détail.
-- Une copie posée par vous (`MSV_NPM=<chemin>`) n'est jamais remplacée : la page Agents et un bandeau de l'accueil disent quand elle est en retard.
+- Une copie posée par vous (`MSV_NPM=<chemin>`) n'est jamais remplacée : la page Agents et un bandeau de l'accueil disent quand elle est en retard, et le cadre de l'agent (onglet Accès de la machine) explique comment passer à la copie de l'agent : une nouvelle commande avec le chemin NPM effacé.
 
 **macOS.** Pas d'agent pour macOS : un Mac est lu par SSH.
 
