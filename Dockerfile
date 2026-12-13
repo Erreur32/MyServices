@@ -44,6 +44,9 @@ COPY --chown=root:root connectors/ /app/connectors/
 # Compiled once here: /app is read-only for the app account and PYTHONDONTWRITEBYTECODE is set, so every task process (collect, watch,
 # health once a minute per agent report...) would otherwise compile all the sources again at each start
 RUN python3 -m compileall -q -j 0 /app/msv /app/connectors
+# npm-api.sh served to the Linux agents that installed it (automatic update): the fixed tag of msv/remote/npmapi.py, fingerprint checked
+COPY deploy/fetch_npm_api.py /tmp/fetch_npm_api.py
+RUN python3 /tmp/fetch_npm_api.py /app/msv/remote/npmapi.py && rm /tmp/fetch_npm_api.py
 COPY --chown=root:root agent/ /app/agent/
 COPY --chown=root:root web/ /app/web/
 COPY --chown=root:root --chmod=755 deploy/entrypoint.sh /app/entrypoint.sh
@@ -59,6 +62,7 @@ ENV MYSERVICES_CONFIG=/config/config.json \
     MYSERVICES_DOCKER=1 \
     MYSERVICES_PORT=8090 \
     MYSERVICES_ARCHIFY=/opt/archify/bin/archify.mjs \
+    MYSERVICES_NPM_API=/opt/npm-api/npm-api.sh \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
