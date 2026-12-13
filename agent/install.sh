@@ -11,6 +11,8 @@
 #   MSV_NPM=/path/npm-api.sh  read this Nginx Proxy Manager through its script, as the owner of the script (exact sudo rules, one per list)
 #   MSV_NPM=install    download npm-api.sh (fixed version, checked) for the agent alone; MSV_NPM_URL (default http://127.0.0.1:81), and the NPM
 #                      account from MSV_NPM_USER and MSV_NPM_PASS or asked on the terminal; it stays in a file only the agent reads
+#   MSV_NPM_AUTO=0     with MSV_NPM=install: never update npm-api.sh by itself (by default the agent replaces it with the fixed version of
+#                      MyServices when it is older, npm-api.conf kept)
 #   MSV_DNS=1          read the local DNS records as root, through one script set here (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND, found on the machine)
 #   MSV_BACKUPS=1      read the backup folders as root, through one script set here; MSV_BACKUP_DIRS=/a,/b adds folders to the list it accepts
 #   MSV_BORGMATIC=1    read the last archive of each Borg repository: a root timer of its own runs borgmatic every 6 h (Borg needs to write its
@@ -203,7 +205,9 @@ fi
 
 # Config: the token is in it, so only the agent account (and root) can read it
 NPM_JSON=""
-[[ -n "$NPM" ]] && NPM_JSON=$(printf ', "npm": {"path": "%s", "user": "%s"}' "$NPM" "$NPM_USER")
+NPM_AUTO=true
+(( NPM_INSTALL )) && [[ "${MSV_NPM_AUTO:-1}" = 0 ]] && NPM_AUTO=false
+[[ -n "$NPM" ]] && NPM_JSON=$(printf ', "npm": {"path": "%s", "user": "%s", "auto": %s}' "$NPM" "$NPM_USER" "$NPM_AUTO")
 (( BACKUPS )) && NPM_JSON+=$(printf ', "backups": {"python": "%s", "script": "%s"}' "$(command -v python3)" "$SCAN")
 (( DNS )) && NPM_JSON+=$(printf ', "dns": {"python": "%s", "script": "%s"}' "$(command -v python3)" "$DNS_SCAN")
 (( PVE )) && NPM_JSON+=$(printf ', "pve": {"python": "%s", "script": "%s"}' "$(command -v bash)" "$PVE_SCAN")
