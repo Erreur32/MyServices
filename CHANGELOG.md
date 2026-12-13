@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Added
+- **Cloudflare names on a machine's Network tab.** The DNS card lists the Cloudflare records that lead to the machine: its own address, or the box for the NPM behind it (CNAME chains followed inside your zones). Each one says whether its address is hidden (proxied) or visible (DNS only); a name NPM already shows gets this note instead of a second line. A name that reaches the box with no enabled NPM host for it is flagged « to check ».
+- **Cloudflare addresses are still never stored.** An A or AAAA record keeps a fingerprint of its address (HMAC-SHA256 with a random key of the install, `address.key` in the cache folder), matched with the followed machines and the Internet link; a CNAME keeps its target only when it is a name of your zones.
+
 ## v0.59.2 (2026-12-13)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
