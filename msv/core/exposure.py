@@ -5,6 +5,8 @@
   reachable from the local network. Nothing is resolved here: only what the connector read (it keeps whether an address is private, never the address).
 - accepted: a point of « to check » the admin said is normal (services-meta.json, under the host's first domain, {check: signature}). It holds
   while the host stays the same (type, target, domains: signature()); when one of them changes, the point shows again.
+- cloudflare_names: the records that lead to a followed machine or to the Internet link, matched by the fingerprint of their address
+  (msv.core.address_print), CNAME chains followed inside the account's zones; for the DNS card of a machine's Network tab.
 """
 from __future__ import annotations
 
@@ -89,3 +91,33 @@ def mark(rows: list[dict], services_status: list[dict] | None) -> None:
         r.pop("dns_lan", None)
         if zones and r.get("type") == "proxy" and (v := dns_lan(r.get("domains"), zones)):
             r["dns_lan"] = v
+
+
+MAX_HOPS = 5   # CNAME after CNAME: a longer chain (or a loop) leads nowhere known
+
+
+def _lead(r: dict, zones: list[dict], known: dict[str, str], hops: int = 0) -> str | None:
+    """What a record leads to among the known addresses (a machine's address, or « wan »): an A or AAAA by its fingerprint, a CNAME by its target."""
+    to = r.get("to")
+    if not isinstance(to, str):
+        return None
+    if r.get("type") != "CNAME":
+        return known.get(to)
+    zone = _zone_of(to, zones)
+    if zone is None or hops >= MAX_HOPS:
+        return None
+    return next((x for x in (_lead(t, zones, known, hops + 1) for t in _records(to, zone)) if x), None)
+
+
+def cloudflare_names(zones: list[dict], known: dict[str, str]) -> list[dict]:
+    """The Cloudflare records that lead to a known address, for a machine's Network tab: {name, type, proxied, to, via (the CNAME target)}.
+    `known` maps the fingerprint of an address (msv.core.address_print) to what it is: a followed machine's address, or « wan » for the
+    Internet link. A record leading elsewhere is left out: its address is not known here, and never kept."""
+    out = []
+    for z in zones:
+        for r in z["dns"]["records"]:
+            name = str(r.get("name") or "").lower()
+            if name and (to := _lead(r, zones, known)):
+                out.append({"name": name, "type": r.get("type"), "proxied": r.get("proxied") is True, "to": to,
+                            **({"via": r["to"]} if r.get("type") == "CNAME" else {})})
+    return out
