@@ -217,14 +217,14 @@ def served_script() -> bytes | None:
 def behind(version: str | None) -> bool:
     """True when a npm-api.sh version (« 3.6.9 ») is older than the fixed one; False when it cannot be read."""
     def num(v: str | None) -> tuple[int, ...] | None:
-        return tuple(int(x) for x in v.split(".")) if v and re.fullmatch(r"[0-9]+(\.[0-9]+){1,3}", v) else None
+        return tuple(int(x) for x in v.split(".")) if v and re.fullmatch(r"\d+(\.\d+){1,3}", v) else None
     mine, want = num(version), num(SCRIPT_VERSION)
     return mine is not None and want is not None and mine < want
 
 
 def script_version(text: str) -> str | None:
     """The version written in a npm-api.sh (its line VERSION="x.y.z"), None when there is none."""
-    m = re.search(r'^VERSION="([0-9]+(?:\.[0-9]+){1,3})"', text or "", re.M)
+    m = re.search(r'^VERSION="(\d+(?:\.\d+){1,3})"', text or "", re.M)
     return m[1] if m else None
 
 
