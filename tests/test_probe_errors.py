@@ -65,3 +65,46 @@ class PageUrl(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _redirect(code=301, server="cloudflare", body=b"<hr><center>cloudflare</center>", location="https://example.test/"):
+    import email.message
+    import io
+    headers = email.message.Message()
+    headers["Server"], headers["Location"] = server, location
+    return urllib.error.HTTPError("https://www.example.test/", code, "Moved", headers, io.BytesIO(body))
+
+
+class CloudflareRedirect(unittest.TestCase):
+    def probe(self, failure):
+        with mock.patch.object(myservices._opener, "open", side_effect=failure):
+            return myservices.cloudflare_redirect("www.example.test")
+
+    def test_a_redirect_cloudflare_makes_itself(self):
+        self.assertEqual(self.probe(_redirect()), "https://example.test/")
+
+    def test_a_redirect_an_origin_sent_through_cloudflare_does_not_count(self):
+        self.assertIsNone(self.probe(_redirect(body=b"<hr><center>openresty</center>")))
+        self.assertIsNone(self.probe(_redirect(server="nginx")))
+
+    def test_an_error_page_or_a_failure_is_no_redirect(self):
+        self.assertIsNone(self.probe(_redirect(code=521)))
+        self.assertIsNone(self.probe(REFUSED))
+        self.assertIsNone(self.probe(TimeoutError()))
+
+    def test_no_cloudflare_connector_no_request(self):
+        with mock.patch.object(myservices, "cloudflare_redirect") as probe:
+            self.assertEqual(myservices.cloudflare_names([], {"10.0.0.2"}, {"ip": "203.0.113.7", "source": "freebox"}, set()), [])
+        probe.assert_not_called()
+
+    def test_only_a_proxied_name_of_the_box_without_npm_host_is_probed(self):
+        names = [{"name": "www.example.test", "type": "CNAME", "proxied": True, "to": "wan"},
+                 {"name": "example.test", "type": "A", "proxied": True, "to": "wan"},
+                 {"name": "ip.example.test", "type": "CNAME", "proxied": False, "to": "wan"},
+                 {"name": "*.lan.example.test", "type": "A", "proxied": True, "to": "wan"},
+                 {"name": "srv.example.test", "type": "A", "proxied": True, "to": "10.0.0.2"}]
+        with mock.patch.object(myservices.exposure, "cloudflare_names", return_value=names), \
+             mock.patch.object(myservices, "cloudflare_redirect", return_value="https://example.test/") as probe:
+            got = myservices.cloudflare_names([], set(), None, {"example.test"})
+        probe.assert_called_once_with("www.example.test")
+        self.assertEqual([c.get("redirect") for c in got], ["https://example.test/", None, None, None, None])
