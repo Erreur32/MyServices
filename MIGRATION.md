@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.60.1 → 0.61.0
+
+**Nothing to do.** No volume, agent or database change. Good to know: a machine's settings window now has one tab per access (SSH, Agent, Connectors) instead of the Access tab; old `#machines/<ip>/access` links open the SSH tab. Settings › Machines › SSH connections can turn SSH off on the machines where the agent reads everything: nothing is turned off unless you click.
+
 ## 0.60.0 → 0.60.1
 
 **Nothing to do.** No volume, agent or database change, and no new right for the Cloudflare token. Good to know: a proxied Cloudflare name of your box with no NPM host is now asked once per collection (anonymous `GET /`), to tell a redirect Cloudflare makes itself; nothing is asked without a Cloudflare connector.
