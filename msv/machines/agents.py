@@ -49,12 +49,21 @@ CREATE TABLE IF NOT EXISTS agents (
   id INTEGER PRIMARY KEY, ip TEXT NOT NULL, name TEXT NOT NULL, hash TEXT UNIQUE NOT NULL, hint TEXT NOT NULL,
   created REAL NOT NULL, created_by TEXT, revoked REAL, last_seen REAL, last_ip TEXT,
   interval INTEGER, version TEXT, os_name TEXT, report TEXT);
+CREATE TABLE IF NOT EXISTS agents_gone (hash TEXT PRIMARY KEY, ip TEXT, name TEXT, gone REAL NOT NULL);
 """
+GONE_KEEP = 30 * 86400   # s: a revoked agent is erased at once, its token's fingerprint kept this long so a retry is « revoked », never a bad guess
 
 
 _bad: dict[str, list[float]] = {}   # IP -> dates of its recent bad tokens
 _bad_lock = threading.Lock()
 
+
+
+def _bury(db: sqlite3.Connection, where: str, args: tuple) -> None:
+    """Erases the agents matching `where`, keeping their tokens' fingerprints in agents_gone (see GONE_KEEP)."""
+    db.execute(f"INSERT OR REPLACE INTO agents_gone (hash, ip, name, gone) SELECT hash, ip, name, COALESCE(revoked, ?) FROM agents WHERE {where}",
+               (time.time(), *args))
+    db.execute(f"DELETE FROM agents WHERE {where}", args)
 
 class AgentError(Exception):
     """Refus lisible."""
@@ -70,6 +79,8 @@ class Agents:
                              ("hostname", "TEXT"), ("host_pending", "TEXT"), ("kind", "TEXT NOT NULL DEFAULT 'windows'"), ("level", "TEXT"), ("reached_url", "TEXT")):   # databases created before these columns
                 if col not in have:
                     db.execute(f"ALTER TABLE agents ADD COLUMN {col} {ddl}")
+            _bury(db, "revoked IS NOT NULL", ())   # agents revoked before revoking meant erasing (0.62)
+            db.execute("DELETE FROM agents_gone WHERE gone < ?", (time.time() - GONE_KEEP,))
 
     @contextmanager
     def _db(self):
@@ -82,7 +93,7 @@ class Agents:
             db.close()
 
     def create(self, ip: str, name: str, by: str, kind: str = "windows") -> tuple[str, dict]:
-        """(jeton en clair, à montrer une seule fois ; fiche). Un seul agent actif par machine : le précédent est révoqué."""
+        """(jeton en clair, à montrer une seule fois ; fiche). Un seul agent actif par machine : le précédent est effacé (empreinte de son jeton gardée, voir GONE_KEEP)."""
         try:
             ip = str(ipaddress.ip_address((ip or "").strip()))
         except ValueError:
@@ -97,10 +108,10 @@ class Agents:
         with self._db() as db:
             # a new token keeps the choice, the last report (the boxes of its next command) and the address it sent through
             old = db.execute("SELECT auto_update, report, level, reached_url FROM agents WHERE ip = ? AND revoked IS NULL", (ip,)).fetchone()
-            db.execute("UPDATE agents SET revoked = ? WHERE ip = ? AND revoked IS NULL", (now, ip))
             kept = (old["auto_update"], old["report"], old["level"], old["reached_url"]) if old else (0, None, None, None)
             aid = db.execute("INSERT INTO agents (ip, name, hash, hint, created, created_by, kind, auto_update, report, level, reached_url) "
                              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (ip, name, _h(raw), raw[-4:], now, by, kind, *kept)).lastrowid
+            _bury(db, "ip = ? AND revoked IS NULL AND id != ?", (ip, aid))   # after the insert: the new agent never takes the old one's number
         return raw, self.get(aid)
 
     def get(self, aid: int) -> dict:
@@ -145,21 +156,19 @@ class Agents:
             db.execute("UPDATE agents SET update_offered = COALESCE(update_offered, ?) WHERE id = ?", (time.time(), aid))
         return {"version": version_of(kind), "path": "/myservices/agent/" + SCRIPT_OF[kind], "sha256": script_sha256(SCRIPT_OF[kind])}
 
-    def revoke(self, aid: int) -> None:
+    def revoke(self, aid: int) -> dict:
+        """Revoking erases the agent from the list at once (its token's fingerprint is kept GONE_KEEP); returns what it was, for the audit log."""
         with self._db() as db:
-            if not db.execute("UPDATE agents SET revoked = ? WHERE id = ? AND revoked IS NULL", (time.time(), aid)).rowcount:
+            r = db.execute("SELECT * FROM agents WHERE id = ? AND revoked IS NULL", (aid,)).fetchone()
+            if r is None:
                 raise AgentError("agent inconnu ou déjà révoqué")
+            _bury(db, "id = ?", (aid,))
+        return _public(r)
 
     def allows_ip(self, ip: str | None) -> bool:
         """True when a live agent was created for this address: outside MYSERVICES_ALLOW, its machine still reaches the agent routes (common.AGENT_PATHS)."""
         with self._db() as db:
             return db.execute("SELECT 1 FROM agents WHERE ip = ? AND revoked IS NULL LIMIT 1", (ip,)).fetchone() is not None
-
-    def purge(self, aid: int) -> None:
-        """Efface un agent déjà révoqué (sa ligne seulement : son jeton ne marchait plus de toute façon). Un agent actif ne s'efface pas."""
-        with self._db() as db:
-            if not db.execute("DELETE FROM agents WHERE id = ? AND revoked IS NOT NULL", (aid,)).rowcount:
-                raise AgentError("agent inconnu ou pas révoqué (révoquez-le d'abord)")
 
     def too_many_bad(self, ip: str) -> bool:
         """True when this IP presented too many bad tokens in the window (in memory: resets on restart)."""
@@ -209,6 +218,9 @@ class Agents:
             raise AgentError("TOKEN_INVALID")
         with self._db() as db:
             r = db.execute("SELECT * FROM agents WHERE hash = ?", (_h(raw),)).fetchone()
+            gone = r is None and db.execute("SELECT 1 FROM agents_gone WHERE hash = ?", (_h(raw),)).fetchone() is not None
+        if gone:
+            raise AgentError("TOKEN_REVOKED")   # an erased agent still sending: known, not a guess (no bad-token count)
         if r is None:
             raise AgentError("TOKEN_INVALID")
         if r["revoked"]:
