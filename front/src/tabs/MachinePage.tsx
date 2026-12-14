@@ -1,6 +1,6 @@
 // The page of one machine (#machines/<ip>): what the Machines tab showed in a window (identity, system, access, software, backups, health,
 // updates, UniFi or Freebox), its availability over 30 days, and, for an administrator, « Settings »: the machine's window (lib/editors),
-// which #machines/<ip>/settings, /access and /agent open over this page. Back to the page it was opened from (lib/returnTo), else the list.
+// which #machines/<ip>/settings, /ssh, /agent and /connecteurs open over this page. Back to the page it was opened from (lib/returnTo), else the list.
 import { ArrowRight, Boxes, EthernetPort, Globe, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { read, type Snapshot } from "../api";
@@ -190,7 +190,7 @@ function GuestsCard({ snap, m }: Readonly<{ snap: Snapshot; m: Machine }>) {
   );
 }
 
-/** The page of one machine: its information (#machines/<ip>), or its settings alone (#machines/<ip>/settings; /access opens them on the Access tab) */
+/** The page of one machine: its information (#machines/<ip>), or its settings alone (#machines/<ip>/settings; /ssh, /agent, /connecteurs on that tab) */
 export function MachinePage({ snap, m, scan, model, state, detail, figures, onMachine, focusTab, back, others }: Readonly<{
   snap: Snapshot; m: Machine; scan?: { os?: string; apps: string[]; ssh?: boolean }; model?: string; state: ReactNode;
   detail: (extra: PageCards) => ReactNode; figures: MachineFigure[];   // detail: the three columns of cards, `extra` the cards of this page
