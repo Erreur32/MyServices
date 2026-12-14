@@ -1162,7 +1162,7 @@ function Detail({ admin = false, m, h, mac, net, from, watch, npmIps, ha, unifi,
           {hw.map(([k, v]) => <Row key={k} k={k}>{v}</Row>)}
           <GpuRows m={m} hosts={hosts} onFilter={onFilter} />
         </SystemSection>
-        <UpdatesSection h={h} windows={!!m.agent || h?.os === "windows"} from={from.health} freebox={freebox} unifi={unifi} unifiSys={unifiSys} ha={ha} />
+        <UpdatesSection h={h} windows={(!!m.agent && m.agent.kind !== "linux") || h?.os === "windows"} from={from.health} freebox={freebox} unifi={unifi} unifiSys={unifiSys} ha={ha} />
         {freebox?.connection && <FreeboxLineSection fb={freebox} from={from.ssh} stamp={stamp ?? ""} />}
         {freebox?.ftth && <FreeboxFibreSection fb={freebox} from={from.ssh} />}
       </>)}
