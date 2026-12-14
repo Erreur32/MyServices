@@ -23,6 +23,7 @@ function accessState(st: ReturnType<typeof mState>): Src[] {
 function sshSource(m: Machine, st: ReturnType<typeof mState>): Src[] {
   if (!m.ssh) return [];
   const who = `${m.ssh.user || "?"}@${m.ip}:${m.ssh.port || 22}`;
+  if (m.info?.via === "agent") return [{ key: "ssh", tone: "off", label: "SSH", tip: tx("SSH en réserve ({0}) : l'agent lit la machine, le SSH ne sert que s'il se tait.", who) }];
   if (m.info) return [{ key: "ssh", tone: "ok", label: "SSH", tip: tx("Lue par SSH ({0}) : santé, Docker, services en écoute.", who) }];
   const why = MSTATE[st === "manual" ? "manual" : "refused"][2];
   return [{ key: "ssh", tone: st === "down" ? "bad" : "warn", label: "SSH", tip: `${why} (${who})` }];

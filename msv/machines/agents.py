@@ -483,9 +483,12 @@ def services_of(report: dict | None) -> list[dict]:
 
 
 def system_of(report: dict | None) -> dict | None:
-    """Système d'un relevé d'agent : {"os", "kernel" (build), "uptime_s"} ou None si le relevé n'en contient pas."""
+    """Système d'un relevé d'agent : {"os", "kernel" (build), "uptime_s", "kind"} ou None si le relevé n'en contient pas.
+    Linux agent: only its system name (the rest is read from its commands into the machine info, like over SSH)."""
     import datetime
     data = (report or {}).get("data") or {}
+    if data.get("kind") == "linux":
+        return {"os": str((report or {}).get("os") or "Linux").strip(), "kernel": None, "uptime_s": None, "boot": None, "kind": "linux"}
     o = data.get("os")
     if not isinstance(o, dict) or not o.get("n"):
         return None
@@ -496,7 +499,7 @@ def system_of(report: dict | None) -> dict | None:
     except (KeyError, ValueError, TypeError):
         pass
     return {"os": windows_name(str(o["n"]).strip(), o.get("b")), "kernel": f"{o.get('v') or ''} (build {o.get('b')})".strip() if o.get("b") else o.get("v"),
-            "uptime_s": up, "boot": boot}
+            "uptime_s": up, "boot": boot, "kind": "windows"}
 
 
 def hardware_of(report: dict | None) -> dict | None:

@@ -13,4 +13,10 @@ describe("reading sources of a machine", () => {
   it("keeps SSH first when there is no agent", () => {
     expect(sourcesOf(base).map((s) => s.key)).toEqual(["ssh"]);
   });
+
+  it("shows the Linux agent first and SSH held in reserve when the agent reads the machine", () => {
+    const m = { ...base, info: { os: "Debian", via: "agent" }, agent: { os: "Debian", via: "agent", kind: "linux" } } as unknown as Machine;
+    const list = sourcesOf(m);
+    expect(list.map((s) => [s.key, s.tone])).toEqual([["agent", "ok"], ["ssh", "off"]]);
+  });
 });
