@@ -143,16 +143,16 @@ def tokens_create(body: NewToken, request: Request):
     return {"token": raw, "info": info}
 
 
-@router.delete(API + "/tokens/{tid}", tags=["jetons"], summary="Révoquer un jeton (session admin)")
+@router.delete(API + "/tokens/{tid}", tags=["jetons"], summary="Révoquer un jeton : il est effacé aussitôt (session admin)")
 def tokens_revoke(tid: int, request: Request):
     from msv.core import tokens
     if denied := session_admin(request):
         return denied
     try:
-        tokens_store().revoke(tid)
+        gone = tokens_store().revoke(tid)
     except tokens.TokenError as e:
         return deny(400, str(e))
-    store().audit("jeton révoqué", request.state.user["username"], ip_of(request), str(tid))
+    store().audit("jeton révoqué et effacé", request.state.user["username"], ip_of(request), f"{gone['kind']} « {gone['name']} » ({gone['level']})")
     return {"ok": True}
 
 
