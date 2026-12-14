@@ -1,4 +1,4 @@
-// Gestion des agents MyServices (petit script en lecture seule, sans SSH) : le bloc d'une machine (sa page, onglet Accès) et la page
+// Gestion des agents MyServices (petit script en lecture seule, sans SSH) : le bloc d'une machine (sa fenêtre, onglet Agent) et la page
 // Machines → Agents (tous les agents avec leurs gestes, agents révoqués). Un agent = un jeton lié à la machine, montré une seule fois avec la commande à coller.
 // Gérés seulement depuis une session admin.
 import { AgentTodo } from "../components/AgentGaps";
@@ -129,7 +129,7 @@ function HostConfirm({ a, reload, setNote }: Readonly<{ a: AgentInfo; reload: ()
 }
 
 
-/** L'agent d'une machine, dans sa fenêtre (onglet Accès) : état, version, dernier relevé et gestes (mise à jour, nouveau jeton, révocation), ou son installation */
+/** L'agent d'une machine, dans sa fenêtre (onglet Agent) : état, version, dernier relevé et gestes (mise à jour, nouveau jeton, révocation), ou son installation */
 /** The boxes of the agent's install, seen without a new command. An agent too old to send them says nothing about them: not shown as unticked */
 function AgentOptionBoxes({ a }: Readonly<{ a: AgentInfo }>) {
   if (a.kind !== "linux" || !a.last_seen) return null;
@@ -218,7 +218,7 @@ export function AccessGuide() {
         <b className="text-txt">SSH</b> {tx(": pour les machines Linux, MyServices s'y connecte avec sa clé (santé, Docker, services en écoute).")}
       </InfoNote>
       <AccessChoice className="mt-3" />
-      <InfoNote className="mt-1">{tx("Chaque machine se règle dans sa fenêtre, onglet Accès.")}</InfoNote>
+      <InfoNote className="mt-1">{tx("Chaque machine se règle dans sa fenêtre, onglet Agent.")}</InfoNote>
     </div>
   );
 }
@@ -249,7 +249,7 @@ function AgentRow({ a, conf, down, onChanged, lit, npm }: Readonly<{ a: AgentInf
 }
 
 /** Machines → Agents: every agent in use with its gestures (the same block as on the machine's page), figures on top, one button to update
- *  the late ones, then the revoked ones. An agent is installed from the page of its machine, Access tab. */
+ *  the late ones, then the revoked ones. An agent is installed from the window of its machine, Agent tab. */
 
 /** The live agents, every column but Options sorts; the order of the server until one is picked */
 function AgentsTable({ live, machines, downOf, reload, open, npm }: Readonly<{ live: AgentInfo[]; machines: Record<string, MachineConf>; downOf: (a: AgentInfo) => Down; reload: () => void; open?: string; npm: Set<string> }>) {
@@ -314,7 +314,7 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
         <HistoryTile n={toAsk.length} label={tx("À mettre à jour")} tone={toAsk.length ? "warn" : undefined} kind="strip" points={hist?.late ?? null} hours={hours} now={now} figure={late} fmt={(p) => tx("{0} à mettre à jour", late(p))} goodHigh={false} />
       </div>
       <FoldPanel id="agents-list" icon={MonitorUp} title={tx("Agents")} count={s.live.length} pinned>
-        <InfoNote>{tx("Un agent s'installe depuis la page d'une machine, onglet Accès. Ses gestes sont sur sa ligne : mise à jour automatique ou immédiate, nouveau jeton, révocation.")}</InfoNote>
+        <InfoNote>{tx("Un agent s'installe depuis la fenêtre de réglages d'une machine, onglet Agent. Ses gestes sont sur sa ligne : mise à jour automatique ou immédiate, nouveau jeton, révocation.")}</InfoNote>
         <NoteLine note={note} />
         {s.live.length === 0 && <p className="mt-2 text-sm text-dim">{tx("Aucun agent installé : le SSH lit déjà vos machines, ou aucun PC n'en a besoin.")}</p>}
         {s.live.length > 0 && (
