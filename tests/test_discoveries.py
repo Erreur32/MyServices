@@ -73,8 +73,9 @@ class Discoveries(unittest.TestCase):
         self.assertEqual((m["hosts"]["state"], m["hosts"]["action"]["href"]), ("suggest", "#settings/machines/devices"))
         self.assertEqual((m["ssh:10.0.0.7"]["state"], m["agent:10.0.0.50"]["state"]), ("todo", "todo"))        # une machine qui n'est plus lue : nécessaire
         self.assertEqual(m["ssh:10.0.0.7"]["title"], "Clé SSH à autoriser sur Serveur")
-        self.assertEqual(m["ssh:10.0.0.7"]["action"]["href"], "#settings/machines/10.0.0.7")
+        self.assertEqual(m["ssh:10.0.0.7"]["action"]["href"], "#machines/10.0.0.7/ssh")      # the window on its SSH tab
         self.assertEqual(m["agent:10.0.0.50"]["title"], "Agent à installer sur Gamer32")
+        self.assertEqual(m["agent:10.0.0.50"]["action"]["href"], "#machines/10.0.0.50/agent")   # the window on its Agent tab
         quiet = by(d.build({"net_has_run": True, "net_last": 5.0, "net_every_h": 6}))
         self.assertFalse([k for k in quiet if k.startswith(("ssh:", "agent:", "hosts"))])        # rien à faire : rien de ces trois notifications
 
