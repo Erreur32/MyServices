@@ -81,13 +81,13 @@ def build(i: dict) -> list[dict]:
     for k in i.get("key_refused") or []:   # accès SSH activé mais la clé de l'app n'est pas autorisée (ou port faux)
         add(f"ssh:{k['ip']}", f"Clé SSH à autoriser sur {k.get('name') or k['ip']}", AUTO,
             "L'accès SSH est activé, mais la connexion échoue : la clé de l'app n'est pas autorisée sur cette machine (ou le port est faux). Ses conteneurs et sa santé ne sont pas lus tant que ce n'est pas fait.",
-            None, None, TODO, "action sur la machine", {"label": "Régler", "href": f"#settings/machines/{k['ip']}"},
+            None, None, TODO, "action sur la machine", {"label": "Régler", "href": f"#machines/{k['ip']}/ssh"},
             machine={"ip": k["ip"], "name": k.get("name") or ""})
     for a in i.get("agents_waiting") or []:   # agent créé mais jamais installé / jamais parlé
         add(f"agent:{a['ip']}", f"Agent à installer sur {a.get('name') or a['ip']}", MANUAL,
             "Un agent a été créé pour ce PC mais il n'a encore envoyé aucun relevé : lancez la commande d'installation (PowerShell, en administrateur) sur le PC. "
             "Le jeton n'est montré qu'à la création : s'il est perdu, « Nouvelle commande » sur la fiche de la machine en crée un autre.",
-            None, None, TODO, "en attente de son premier relevé", {"label": "Ouvrir la machine", "href": f"#machines/{a['ip']}/settings"},
+            None, None, TODO, "en attente de son premier relevé", {"label": "Ouvrir la machine", "href": f"#machines/{a['ip']}/agent"},
             machine={"ip": a["ip"], "name": a.get("name") or ""})
     props = i.get("proposals") or []
     if not props:
