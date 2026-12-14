@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Changed
+- **The agent comes first in the Sources column.** On the Machines list and a machine's page, the reading sources are now listed agent, then SSH, then the connectors (SSH came first). The list shows the first one that works: a machine read by both now shows « agent », as the collection itself reads the agent first.
+
 ## v0.61.1 (2026-12-14)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
