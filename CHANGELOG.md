@@ -11,6 +11,14 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.61.3 (2026-12-14)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Fixed
+- **Machines read by the Linux agent show « agent » in the Sources column.** Only the Windows agent was recognised there: a Linux machine read by its agent showed « SSH », or nothing when SSH was off. It now shows « agent »; when SSH is also set up, it is greyed out as « in reserve » (used only if the agent goes silent).
+- **A Linux machine with an agent is no longer taken for a Windows PC** in the Updates section of its page.
+
 ## v0.61.2 (2026-12-14)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
