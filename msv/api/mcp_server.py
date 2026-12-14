@@ -367,7 +367,6 @@ CONFIG = {
         "update_now": ("POST", "/agents/{aid}/update"),
         "confirm_host": ("POST", "/agents/{aid}/confirm-host"),
         "revoke": ("DELETE", "/agents/{aid}"),
-        "purge": ("DELETE", "/agents/{aid}/purge"),
     },
 }
 
@@ -519,7 +518,7 @@ TOOLS = {
                         "vérification des mises à jour, alertes (canaux, règles, préréglages)." + CONFIG_HELP, config_schema("settings_config"),
                         config_tool("settings_config")),
     "agents_config": ("admin", "Agents de santé : lister, créer (commande d'installation affichée une seule fois), mise à jour "
-                      "automatique, mise à jour immédiate, nom de poste confirmé, révoquer, effacer." + CONFIG_HELP, config_schema("agents_config"),
+                      "automatique, mise à jour immédiate, nom de poste confirmé, révoquer (l'agent est effacé aussitôt)." + CONFIG_HELP, config_schema("agents_config"),
                       config_tool("agents_config")),
     "services_config": ("admin", "Services et sécurité : nouveaux services à suivre ou ignorer, point « À vérifier » d'un hôte dit normal (« public voulu », "
                         "« pas exposé », « c'est normal » ; il revient si l'hôte change), domaines jamais soumis à « public ? », services masqués de "

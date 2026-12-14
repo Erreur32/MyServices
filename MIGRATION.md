@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.61.3 → 0.62.0
+
+**Nothing to do.** No volume or agent change. Good to know: at the first start, the API and MCP tokens already revoked or expired, and the revoked agents, are erased from the database (they no longer worked). From now on, revoking a token or an agent erases it at once; an old agent still sending keeps being told « revoked » for 30 days, so its machine's address is never blocked. Settings › API and MCP now has sub-tabs, and a token is created in a window.
+
 ## 0.61.2 → 0.61.3
 
 **Nothing to do.** No volume, agent or database change. Good to know: machines read by the Linux agent now show « agent » in the Sources column of the Machines list; their SSH, if set up, shows greyed out as « in reserve ».

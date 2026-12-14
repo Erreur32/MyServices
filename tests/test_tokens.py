@@ -71,7 +71,20 @@ class Tokens(unittest.TestCase):
         self.assertEqual(self.get("api/v1/status", mcp_tok).json()["code"], "TOKEN_WRONG_KIND")
         tid = [t for t in self.c.get("/myservices/api/v1/tokens").json()["tokens"] if t["kind"] == "api"][0]["id"]
         self.assertEqual(self.c.delete(f"/myservices/api/v1/tokens/{tid}", headers=self.h).status_code, 200)
-        self.assertEqual(self.get("api/v1/status", api_tok).json()["code"], "TOKEN_REVOKED")
+        self.assertEqual(self.get("api/v1/status", api_tok).json()["code"], "TOKEN_INVALID")   # revoking erases it
+        self.assertNotIn(tid, [t["id"] for t in self.c.get("/myservices/api/v1/tokens").json()["tokens"]])
+        self.assertEqual(self.c.delete(f"/myservices/api/v1/tokens/{tid}", headers=self.h).status_code, 400)
+
+    def test_expired_and_old_revoked_tokens_are_erased(self):
+        self.make("api", days=30)
+        self.make("mcp")
+        import sqlite3
+        db = sqlite3.connect(common.TOKENS.path, isolation_level=None)
+        db.execute("UPDATE tokens SET expires = 1 WHERE kind = 'api'")    # expired
+        db.execute("UPDATE tokens SET revoked = 2 WHERE kind = 'mcp'")    # revoked before 0.62 (row kept then)
+        db.close()
+        self.assertEqual(self.c.get("/myservices/api/v1/tokens").json()["tokens"], [])
+        self.assertEqual(common.TOKENS.purge(), 0)
 
     def test_admin_token_needs_password_and_expiry(self):
         r = self.c.post("/myservices/api/v1/tokens", json={"kind": "api", "name": "adm", "level": "admin", "days": 30, "password": "faux"}, headers=self.h)

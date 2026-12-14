@@ -1,5 +1,5 @@
 // Gestion des agents MyServices (petit script en lecture seule, sans SSH) : le bloc d'une machine (sa fenêtre, onglet Agent) et la page
-// Machines → Agents (tous les agents avec leurs gestes, agents révoqués). Un agent = un jeton lié à la machine, montré une seule fois avec la commande à coller.
+// Machines → Agents (tous les agents avec leurs gestes ; un agent révoqué est effacé aussitôt). Un agent = un jeton lié à la machine, montré une seule fois avec la commande à coller.
 // Gérés seulement depuis une session admin.
 import { AgentTodo } from "../components/AgentGaps";
 import { NpmScript } from "../components/NpmScript";
@@ -150,16 +150,16 @@ function AgentActions({ a, kind, onChanged, onInstall }: Readonly<{ a: AgentInfo
     <div className="flex flex-col items-end gap-1">
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           {confirm === "" && <>
-            <button type="button" aria-label={tx("Nouvelle commande")} title={tx("Crée un nouveau jeton et révoque l'ancien : à refaire sur le PC avec la nouvelle commande")}
+            <button type="button" aria-label={tx("Nouvelle commande")} title={tx("Crée un nouveau jeton et efface l'ancien agent : à refaire sur le PC avec la nouvelle commande")}
               onClick={() => setConfirm("renew")} className={`${iconBtn} border-txt/30 bg-bg2 text-txt hover:border-link hover:bg-link/10`}><KeyRound size={14} aria-hidden /></button>
             <button type="button" aria-label={tx("Révoquer")} title={tx("Révoquer")} onClick={() => setConfirm("revoke")}
               className={`${iconBtn} border-bad/50 text-bad hover:bg-bad/10`}><Trash2 size={14} aria-hidden /></button>
           </>}
           {confirm !== "" && <>
-            <span className="text-xs text-muted">{confirm === "renew" ? tx("L'ancien jeton cessera de marcher.") : tx("La machine n'enverra plus rien.")}</span>
+            <span className="text-xs text-muted">{confirm === "renew" ? tx("L'ancien jeton cessera de marcher.") : tx("L'agent sera effacé ; la machine n'enverra plus rien.")}</span>
             <button type="button" className={danger} onClick={() => {
               if (confirm === "renew") { setConfirm(""); onInstall({ ip: a.ip, name: a.name, kind: a.kind ?? kind, auto: true, sudo: !!a.rights?.length || !!a.gaps?.includes("sudo"), options: a.options, url: a.url ?? undefined }); }
-              else void act(() => send("DELETE", `agents/${a.id}`), tx("révoqué"), setNote).then((ok) => ok && onChanged());
+              else void act(() => send("DELETE", `agents/${a.id}`), tx("révoqué et effacé"), setNote).then((ok) => ok && onChanged());
             }}>{tx("Confirmer")}</button>
             <button type="button" className={quiet} onClick={() => setConfirm("")}>{tx("Annuler")}</button>
           </>}
@@ -249,7 +249,7 @@ function AgentRow({ a, conf, down, onChanged, lit, npm }: Readonly<{ a: AgentInf
 }
 
 /** Machines → Agents: every agent in use with its gestures (the same block as on the machine's page), figures on top, one button to update
- *  the late ones, then the revoked ones. An agent is installed from the window of its machine, Agent tab. */
+ *  the late ones. A revoked agent is erased at once. An agent is installed from the window of its machine, Agent tab. */
 
 /** The live agents, every column but Options sorts; the order of the server until one is picked */
 function AgentsTable({ live, machines, downOf, reload, open, npm }: Readonly<{ live: AgentInfo[]; machines: Record<string, MachineConf>; downOf: (a: AgentInfo) => Down; reload: () => void; open?: string; npm: Set<string> }>) {
@@ -321,35 +321,7 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
           <AgentsTable live={s.live} machines={machines} downOf={downOf} reload={reload} open={open} npm={npm} />
         )}
       </FoldPanel>
-      {s.revoked.length > 0 && <FoldPanel id="agents-revoked" icon={KeyRound} title={tx("Agents révoqués")} count={s.revoked.length} startFolded>
-        <InfoNote className="mb-2">{tx("Leur jeton ne marche plus. « Supprimer » les retire de la liste pour de bon.")}</InfoNote>
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {s.revoked.map((a) => <RevokedCard key={a.id} a={a} conf={machines[a.ip]} ip={a.ip} reload={reload} />)}
-        </ul>
-      </FoldPanel>}
     </div>
   );
 }
 
-/** Carte d'un agent révoqué : qui, quand, et l'effacer de la liste, déjà sans effet : pas de confirmation */
-function RevokedCard({ a, conf, ip, reload }: Readonly<{ a: AgentInfo; conf?: MachineConf; ip: string; reload: () => void }>) {
-  const [note, setNote] = useState<Note>(null);
-  return (
-    <li className="flex flex-col gap-2 rounded-xl border border-dim/50 bg-card/60 p-3 text-sm">
-      <div className="flex items-center gap-3">
-        <MachineIcon m={{ name: conf?.name ?? a.name, os: conf?.os ?? a.kind ?? "windows", osName: a.os }} reserve />
-        <span className="min-w-0 flex-1">
-          <b className="block truncate">{conf?.name ?? a.name}</b>
-          <span className="block truncate text-xs text-dim">{ip}</span>
-        </span>
-        <Badge tone="off">{tx("révoqué")}</Badge>
-      </div>
-      <p className="text-xs text-dim">
-        {tx("révoqué le {0}", dateTime((a.revoked ?? 0) * 1000))}{a.last_seen ? ` · ${tx("dernier relevé {0}", dateTime(a.last_seen * 1000))}` : ""}
-        {" · "}<code className="font-mono">{tx("msv_")}agent_…{a.hint}</code>
-      </p>
-      <button type="button" className={`${danger} ml-auto`} onClick={() => void act(() => send("DELETE", `agents/${a.id}/purge`), tx("supprimé"), setNote).then((ok) => ok && reload())}><Trash2 size={14} />{tx("Supprimer")}</button>
-      <NoteLine note={note} />
-    </li>
-  );
-}

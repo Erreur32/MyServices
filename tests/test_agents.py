@@ -80,15 +80,35 @@ class Agents(unittest.TestCase):
         _, other = self.create("192.168.1.61")
         self.assertFalse(common.AGENTS.get(other["id"])["auto_update"])
 
-    def test_effacer_un_agent_revoque_seulement(self):
-        _, info = self.create()
+    def test_revoquer_efface_l_agent(self):
+        token, info = self.create()
         url = BASE + f"/agents/{info['id']}"
-        self.assertEqual(self.c.delete(url + "/purge", headers=self.h).status_code, 400)  # actif : pas effaçable
-        self.assertEqual(self.c.delete(url, headers=self.h).status_code, 200)             # révoqué
-        self.assertEqual(self.anon.delete(url + "/purge").status_code, 401)
-        self.assertEqual(self.c.delete(url + "/purge", headers=self.h).status_code, 200)
+        self.assertEqual(self.anon.delete(url).status_code, 401)
+        self.assertEqual(self.c.delete(url, headers=self.h).status_code, 200)
+        self.assertEqual(self.c.get(BASE + "/agents").json()["agents"], [])        # erased from the list at once
+        self.assertEqual(self.c.delete(url, headers=self.h).status_code, 400)      # already gone
+        for _ in range(agents.BAD_MAX + 2):                                        # the erased agent keeps sending: known, never a guess
+            self.assertEqual(self.send(token).json()["code"], "TOKEN_REVOKED")
+        self.assertFalse(common.AGENTS.too_many_bad("192.168.1.51"))
+
+    def test_nouvelle_commande_efface_l_ancien_agent(self):
+        old, _ = self.create()
+        new, renewed = self.create()
+        self.assertEqual([a["id"] for a in self.c.get(BASE + "/agents").json()["agents"]], [renewed["id"]])
+        self.assertEqual(self.send(old).json()["code"], "TOKEN_REVOKED")
+        self.assertEqual(self.send(new).status_code, 200)
+
+    def test_anciens_agents_revoques_effaces_au_demarrage(self):
+        token, info = self.create()
+        with common.AGENTS._db() as db:
+            db.execute("UPDATE agents SET revoked = ? WHERE id = ?", (time.time(), info["id"]))   # revoked before 0.62 (row kept then)
+        common.AGENTS = agents.Agents(common.AGENTS.path)
         self.assertEqual(self.c.get(BASE + "/agents").json()["agents"], [])
-        self.assertEqual(self.c.delete(url + "/purge", headers=self.h).status_code, 400)  # déjà parti
+        self.assertEqual(self.send(token).json()["code"], "TOKEN_REVOKED")
+        with common.AGENTS._db() as db:
+            db.execute("UPDATE agents_gone SET gone = 1")                                          # kept 30 days, then forgotten
+        common.AGENTS = agents.Agents(common.AGENTS.path)
+        self.assertEqual(self.send(token).json()["code"], "TOKEN_INVALID")
 
     def test_releve_accepte_puis_etat_actif(self):
         token, info = self.create()
