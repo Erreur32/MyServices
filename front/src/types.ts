@@ -147,7 +147,7 @@ export interface Machine {
   links?: MachineLinks | null;   // matching layer: MAC, other names, one badge per tool that sees it
   api?: { type: string; name: string; label: string; ok: boolean; stale?: boolean; version?: string | null; message?: string; host?: { cpu?: number; mem_pct?: number; temp?: number; boot?: string } | null }[];   // connecteurs API (Home Assistant…) qui lisent cette machine
   os_hint?: string | null;   // system name known only by Wazuh (no SSH, no agent)
-  agent?: { os: string; kernel?: string | null; uptime_s?: number | null; hardware?: AgentHardware | null; docker?: number | null; apps?: { key: string; label: string }[]; via: "agent" } | null;  // système lu par l'agent (PC Windows)
+  agent?: { os: string; kernel?: string | null; uptime_s?: number | null; hardware?: AgentHardware | null; docker?: number | null; apps?: { key: string; label: string }[]; via: "agent"; kind?: "linux" | "windows" } | null;  // system read by the agent (Windows or Linux)
   info?: {
     via?: "agent";   // read by the Linux agent (absent: over SSH)
     units?: { name: string; own: boolean }[] | null;   // running systemd services, own = not from a package; null: agent too old to send them
