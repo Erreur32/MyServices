@@ -3,7 +3,7 @@
 // l'onglet (formulaire, puis le jeton montré une seule fois avec la configuration à copier). Révoqué ou expiré, un jeton est effacé.
 // Trois niveaux (lecture, lecture + passages, admin). Gérés seulement depuis une session admin.
 import { Bot, BookOpen, Copy, KeyRound, Plus, Trash2, Webhook, Wrench, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { LOGIN, LoginRequired, read, ROOT, send } from "../api";
 import { Field, NoteLine, Switch } from "../components/form";
 import { Overlay } from "../components/Overlay";
@@ -157,7 +157,7 @@ function TokenForm({ kind, onCancel, onMade }: Readonly<{ kind: Kind; onCancel: 
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
   const admin = level === "admin";
   const pick = (l: Level) => { setLevel(l); if (l === "admin" && days === null) setDays(90); };
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setBusy(true); setNote(null);
     try {
