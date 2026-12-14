@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.61.0 → 0.61.1
+
+**Nothing to do.** No volume, agent or database change. Good to know: SSH turned off on a machine now leaves the Sources column of the Machines list at once; turned on again, it shows after the next collection, as before.
+
 ## 0.60.1 → 0.61.0
 
 **Nothing to do.** No volume, agent or database change. Good to know: a machine's settings window now has one tab per access (SSH, Agent, Connectors) instead of the Access tab; old `#machines/<ip>/access` links open the SSH tab. Settings › Machines › SSH connections can turn SSH off on the machines where the agent reads everything: nothing is turned off unless you click.

@@ -11,6 +11,13 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.61.1 (2026-12-14)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Fixed
+- **SSH turned off leaves the Machines list at once.** The « SSH » source stayed in the Sources column until the next collection of the machine; it now goes as soon as the switch is turned off. Turned on again, it still shows after the collection, which checks that the access works.
+
 ## v0.61.0 (2026-12-14)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
