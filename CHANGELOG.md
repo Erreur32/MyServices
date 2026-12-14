@@ -11,6 +11,19 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.61.0 (2026-12-14)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **Machine picker on a machine page.** Next to « Back », a button shows the machine and lists the others: a search by name or address, each line with its health dot, icon and address, followed machines first (by address), those no longer followed greyed at the end; keys ↑ ↓ Enter and Escape. Arrows ‹ › go to the previous or next machine. « Back » still leads to the page you came from, however many machines you went through.
+- **An SSH switch on each row of Settings › Machines › SSH connections.** Off at once, with « Undo » for 10 seconds; on again takes back the access already known, else the machine's window opens on its SSH tab to set one. « SSH settings » at the end of the row opens that window on the SSH tab.
+- **SSH doubling the agent, cut in one click.** Rows marked « Optional SSH: the agent is enough » are greyed: while SSH is on, Docker and the listening ports are still read over SSH at every pass, on top of the agent. Their « Turn SSH off » now cuts at once, and a button turns SSH off on all of them (with « Undo »). It never touches the rows where SSH is still needed (ESXi, closed NAS, systems with no agent, backups, Proxmox, NPM, AdGuard, a silent or partial agent). Nothing is cut by itself.
+
+### Changed
+- **One tab per access in a machine's window.** Identity, Options, SSH, Agent and Connectors: the Access tab that held the three folded together is gone. Each access tab shows its state in its label (active, refused, none, 2/2 active). `#machines/<ip>/ssh`, `/agent` and `/connecteurs` open the window on that tab; the former `/access` opens it on SSH.
+- **Links lead to the right tab.** « SSH key to authorize » in the to-do list opens the SSH tab (it opened the machine page with no tab), « Agent to install » the Agent tab (it opened Identity), the Agents list the Agent tab.
+
 ## v0.60.1 (2026-12-13)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
