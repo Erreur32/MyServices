@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.61.1 → 0.61.2
+
+**Nothing to do.** No volume, agent or database change. Good to know: the Sources column of the Machines list now names the agent first; a machine read by both its agent and SSH shows « agent » instead of « SSH ».
+
 ## 0.61.0 → 0.61.1
 
 **Nothing to do.** No volume, agent or database change. Good to know: SSH turned off on a machine now leaves the Sources column of the Machines list at once; turned on again, it shows after the next collection, as before.
