@@ -63,13 +63,13 @@ function connectorSources(m: Machine, extra: Extra[]): Src[] {
 /** Sources de la machine, dans l'ordre : état d'accès si elle est éteinte / injoignable / non suivie, SSH, agent, connecteurs */
 export function sourcesOf(m: Machine, agent?: AgentInfo | null, extra: Extra[] = []): Src[] {
   const st = mState(m);
-  const out = [...accessState(st), ...sshSource(m, st), ...agentSource(m, agent), ...connectorSources(m, extra)];
+  const out = [...accessState(st), ...agentSource(m, agent), ...sshSource(m, st), ...connectorSources(m, extra)];   // the agent first, as the server reads it
   if (out.length > 0) return out;
   const [tone, label, tip] = stateBadge(m);
   return [{ key: "state", tone, label, tip }];
 }
 
-/** Source prioritaire : l'état d'accès s'il y en a un (éteinte, injoignable, non suivie), sinon la première source qui marche (SSH, agent, puis connecteurs),
+/** Source prioritaire : l'état d'accès s'il y en a un (éteinte, injoignable, non suivie), sinon la première source qui marche (agent, SSH, puis connecteurs),
  *  sinon la première tout court (en panne : on voit sa couleur) */
 const primaryOf = (list: Src[]): Src => (list[0].key === "state" ? list[0] : list.find((s) => s.tone === "ok") ?? list[0]);
 
