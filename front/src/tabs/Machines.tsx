@@ -25,6 +25,7 @@ import { chosenIcon } from "../lib/machineIcons";
 import { ViewToggle, useStoredView } from "../components/ViewToggle";
 import { Dot } from "../components/marks";
 import { LEVEL } from "../lib/level";
+import { switchOrder } from "../lib/machineSwitch";
 import { rolesOf } from "../lib/ssh";
 import { tipAction } from "../lib/tip";
 import { isHidden, useServicesHidden, type HiddenMap } from "../lib/servicesHidden";
@@ -1965,6 +1966,10 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
   useEffect(() => { const on = () => setTarget(machineFromHash(location.hash)); addEventListener("hashchange", on); return () => removeEventListener("hashchange", on); }, []);
   useEffect(() => { if (target?.watch) setFocus((f) => ({ kind: target.watch as WatchKind, n: (f?.n ?? 0) + 1 })); }, [target?.ip, target?.watch]);   // a link from the home page: open on that notice's frame
   const pageM = target ? snap.data.machine_list.find((x) => x.ip === target.ip) : undefined;
+  const switchLines = useMemo(() => switchOrder(snap.data.machine_list.map((m) => {   // the picker next to back on a machine page: its health dot
+    const tone: Tone = m.disabled ? "off" : LEVEL[levelKey(hb.get(m.ip))]?.[0] ?? "off";
+    return { m, tone, scan: scanOs[m.ip] };
+  })), [snap.data.machine_list, hb, scanOs]);
   const admin = snap.me.role === "admin";
   const detailOf = (m: Machine, extra?: PageCards) => {
     const h = hb.get(m.ip);
@@ -1999,7 +2004,7 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
     {pageM ? (
       <MachinePage snap={snap} m={pageM} scan={scanOs[pageM.ip]} model={modelOf(pageM, snap.data.network, unifiOf(pageM))} state={st(pageM, true, true)} detail={(extra) => detailOf(pageM, extra)}
         figures={machineFigures(hb.get(pageM.ip), uptimeOf(pageM, unifiOf(pageM), freeboxOf(pageM, snap.data.network), haOf(pageM)) ?? null, watchOf(pageM).find((w) => w.tone !== "info")?.text)}
-        onMachine={onMachine} focusTab={target?.tab} back={returnTo(under(`#machines/${pageM.ip}`), "machines")} />
+        onMachine={onMachine} focusTab={target?.tab} back={returnTo(under(`#machines/${pageM.ip}`), "machines")} others={switchLines} />
     ) : <div className="flex flex-col gap-4 py-1">
       <MachinesHead snap={snap} health={hb} watching={(m) => watchOf(m).some((w) => w.tone !== "info")} sel={f.sel} onSel={(sel) => {
         if (sel.state?.includes("off")) setHideOff(false);
