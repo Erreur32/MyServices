@@ -6,7 +6,7 @@
   Un jeton ne gère jamais les jetons ni les comptes (pas d'escalade) : ces routes demandent une session.
 - Affiché une seule fois à la création ; la base ne garde que son empreinte SHA-256 et ses 4 derniers caractères.
 - Durée de validité au choix (obligatoire pour « admin », qui demande aussi le mot de passe à la création) ;
-  révocation douce (ligne gardée, date de révocation) ; dernier usage et dernière IP.
+  révoquer efface le jeton ; un jeton expiré est effacé aussi (au démarrage et à chaque liste) ; dernier usage et dernière IP.
 - Niveau relu à chaque requête : un jeton révoqué ou expiré tombe aussitôt, y compris pour une session MCP.
 - Outils MCP : interrupteur par outil (désactivé = absent de tools/list et refusé à l'appel).
 """
@@ -47,6 +47,12 @@ class Tokens:
         self.path = str(path)
         with self._db() as db:
             db.executescript(SCHEMA)
+        self.purge()
+
+    def purge(self) -> int:
+        """Erases the expired tokens and those revoked before revoking meant erasing (0.62); how many went."""
+        with self._db() as db:
+            return db.execute("DELETE FROM tokens WHERE revoked IS NOT NULL OR (expires IS NOT NULL AND expires < ?)", (time.time(),)).rowcount
 
     @contextmanager
     def _db(self):
@@ -87,13 +93,19 @@ class Tokens:
         return _public(r)
 
     def listing(self) -> list[dict]:
+        """The live tokens, newest first (the expired ones are erased first)."""
+        self.purge()
         with self._db() as db:
-            return [_public(r) for r in db.execute("SELECT * FROM tokens ORDER BY revoked IS NOT NULL, created DESC")]
+            return [_public(r) for r in db.execute("SELECT * FROM tokens ORDER BY created DESC")]
 
-    def revoke(self, tid: int) -> None:
+    def revoke(self, tid: int) -> dict:
+        """Revoking erases the token at once; returns what it was (for the audit log)."""
         with self._db() as db:
-            if not db.execute("UPDATE tokens SET revoked = ? WHERE id = ? AND revoked IS NULL", (time.time(), tid)).rowcount:
+            r = db.execute("SELECT * FROM tokens WHERE id = ?", (tid,)).fetchone()
+            if r is None:
                 raise TokenError("jeton inconnu ou déjà révoqué")
+            db.execute("DELETE FROM tokens WHERE id = ?", (tid,))
+        return _public(r)
 
     def check(self, raw: str | None, kind: str, ip: str) -> dict:
         """Fiche du jeton s'il est valable pour cette sorte ; TokenError(code) sinon. Note le dernier usage."""
