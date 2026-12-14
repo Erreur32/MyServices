@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { noteAddress, noteScroll, originOf, pageName, resetVisits, returnTo, under } from "./returnTo";
+import { noteAddress, noteScroll, originOf, pageName, resetVisits, returnTo, swapAddress, under } from "./returnTo";
 
 const machine = under("#machines/10.0.0.20");
 
@@ -34,5 +34,16 @@ describe("way back of a page opened from anywhere", () => {
   it("names a page by its menu entry", () => {
     expect(pageName("#backups/all")).toBe("Sauvegardes");
     expect(pageName("#history/events")).toBe("Événements");
+  });
+
+  it("keeps the way back of the page left when another machine is picked in its place", () => {
+    noteAddress("#backups/all");
+    noteScroll(300);
+    noteAddress("#machines/10.0.0.20");
+    swapAddress("#machines/10.0.0.30");
+    noteAddress("#machines/10.0.0.30");
+    expect(originOf(under("#machines/10.0.0.30"))).toEqual({ hash: "#backups/all", y: 300 });
+    noteAddress("#machines/10.0.0.40");   // an ordinary link adds the page after it
+    expect(originOf(under("#machines/10.0.0.40"))?.hash).toBe("#machines/10.0.0.30");
   });
 });
