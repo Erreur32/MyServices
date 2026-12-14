@@ -209,6 +209,7 @@ export const EN: Record<string, string> = {
   "au-dessus de {0} °C depuis {1}": "above {0} °C for {1}",
   "Sources": "Sources",
   "Lue par SSH ({0}) : santé, Docker, services en écoute.": "Read over SSH ({0}): health, Docker, listening services.",
+  "SSH en réserve ({0}) : l'agent lit la machine, le SSH ne sert que s'il se tait.": "SSH in reserve ({0}): the agent reads the machine, SSH is used only if it goes silent.",
   "Agent MyServices v{0} : {1}. Dernier relevé : {2}.": "MyServices agent v{0}: {1}. Last report: {2}.",
   "Agent MyServices : relevé récent, pas de SSH nécessaire.": "MyServices agent: recent report, no SSH needed.",
   "{0} voit cette machine (rapprochée par {1}).": "{0} sees this machine (matched by {1}).",
