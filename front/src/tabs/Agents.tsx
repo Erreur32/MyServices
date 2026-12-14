@@ -232,7 +232,7 @@ function AgentRow({ a, conf, down, onChanged, lit, npm }: Readonly<{ a: AgentInf
   return (
     <>
     <tr className={`border-t border-line/60 align-middle even:bg-bg/50 hover:bg-bg2/40 ${lit ? "ring-2 ring-inset ring-link/60" : ""}`}>
-      <td className="px-3 py-2"><a href={`#machines/${a.ip}/access`} title={tx("Réglages de la machine, onglet Accès (agent et SSH)")} className="flex items-center gap-2 text-txt no-underline hover:text-link"><MachineIcon m={{ name, os: conf?.os ?? a.kind ?? "windows", osName: a.os }} reserve /><b className="truncate">{name}</b></a></td>
+      <td className="px-3 py-2"><a href={`#machines/${a.ip}/agent`} title={tx("Réglages de la machine, onglet Agent")} className="flex items-center gap-2 text-txt no-underline hover:text-link"><MachineIcon m={{ name, os: conf?.os ?? a.kind ?? "windows", osName: a.os }} reserve /><b className="truncate">{name}</b></a></td>
       <td className="px-3 py-2 font-mono text-xs tabular-nums text-dim">{a.ip}</td>
       <td className="px-3 py-2 text-xs">{a.kind === "linux" ? "Linux" : "Windows"}</td>
       <td className="px-3 py-2"><span className="flex flex-wrap gap-1"><Badge tone={tone}>{label}</Badge>{a.host_pending && <Badge tone="warn">{tx("nom à confirmer")}</Badge>}</span></td>
