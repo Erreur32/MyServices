@@ -29,6 +29,14 @@ class Publish(unittest.TestCase):
         machines_admin.publish("10.0.0.2", {"name": "srv"})   # followed again: the flag is gone from the settings
         self.assertIs(json.loads(self.data.read_text(encoding="utf-8"))["machine_list"][0]["disabled"], False)
 
+    def test_ssh_coupe_publie_tout_de_suite(self):
+        ssh = {"alias": "srv", "port": 22, "user": "root"}
+        self.data.write_text(json.dumps({"machine_list": [{"ip": "10.0.0.2", "name": "srv", "ssh": ssh}]}), encoding="utf-8")
+        machines_admin.publish("10.0.0.2", {"name": "srv", "ssh": "srv"})   # still on: the collection keeps the say
+        self.assertEqual(json.loads(self.data.read_text(encoding="utf-8"))["machine_list"][0]["ssh"], ssh)
+        machines_admin.publish("10.0.0.2", {"name": "srv", "ssh": False})   # turned off: gone at once
+        self.assertIsNone(json.loads(self.data.read_text(encoding="utf-8"))["machine_list"][0]["ssh"])
+
     def test_role_et_nom_publies(self):
         self.data.write_text(json.dumps({"machine_list": [{"ip": "10.0.0.2", "name": "srv", "role": "Docker"}, {"ip": "10.0.0.3", "name": "pc", "role": ""}],
                                          "machines": {"10.0.0.2": {"name": "srv", "role": "Docker"}}}), encoding="utf-8")
