@@ -205,10 +205,10 @@ export function SshConnections({ st, snap, reload }: Readonly<{ st: MachinesSett
           </div>
         )}
         {sw.undo.length > 0 && (
-          <div role="status" className="mt-3 flex w-fit flex-wrap items-center gap-3 rounded-lg border border-warn/50 bg-warn/10 px-3 py-2 text-sm">
+          <output className="mt-3 flex w-fit flex-wrap items-center gap-3 rounded-lg border border-warn/50 bg-warn/10 px-3 py-2 text-sm">
             {tx("SSH coupé pour {0}.", sw.undo.map((u) => u.name).join(", "))}
             <button type="button" className="font-semibold text-link hover:underline" onClick={() => void sw.back()}>{tx("Annuler")}</button>
-          </div>
+          </output>
         )}
         <NoteLine note={sw.note} />
       </FoldPanel>
