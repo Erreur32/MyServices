@@ -20,7 +20,7 @@ import { Dot } from "../components/marks";
 import { ChipButton, Count } from "../components/ui";
 import type { Machine } from "../types";
 import { cellColor, pct, pctTone, type Item, type Report } from "./Availability";
-import { openEditor } from "../lib/editors";
+import { openEditor, type MachineTab } from "../lib/editors";
 import { COLOR, StatTile } from "../components/StatTile";
 import { PageExit } from "../components/BackButton";
 import { MachineSwitch } from "../components/MachineSwitch";
@@ -194,14 +194,13 @@ function GuestsCard({ snap, m }: Readonly<{ snap: Snapshot; m: Machine }>) {
 export function MachinePage({ snap, m, scan, model, state, detail, figures, onMachine, focusTab, back, others }: Readonly<{
   snap: Snapshot; m: Machine; scan?: { os?: string; apps: string[]; ssh?: boolean }; model?: string; state: ReactNode;
   detail: (extra: PageCards) => ReactNode; figures: MachineFigure[];   // detail: the three columns of cards, `extra` the cards of this page
-  onMachine: (ip: string) => void; focusTab?: "settings" | "access"; back: { label: string; go: () => void };
+  onMachine: (ip: string) => void; focusTab?: "settings" | MachineTab; back: { label: string; go: () => void };
   others: SwitchLine[];   // every machine, for the picker next to back (lib/machineSwitch switchOrder)
 }>) {
   const admin = snap.me.role === "admin";
-  useEffect(() => {   // #machines/<ip>/settings, /access, /agent: its information, the settings window over it (closed: back on #machines/<ip>)
+  useEffect(() => {   // #machines/<ip>/settings, /ssh, /agent, /connecteurs: its information, the settings window over it (closed: back on #machines/<ip>)
     if (!focusTab || !admin) return;
-    const agent = location.hash.endsWith("/agent");
-    openEditor(focusTab === "access" ? { kind: "machine", ip: m.ip, tab: agent ? "agent" : "access" } : { kind: "machine", ip: m.ip }, `#machines/${m.ip}`);
+    openEditor(focusTab === "settings" ? { kind: "machine", ip: m.ip } : { kind: "machine", ip: m.ip, tab: focusTab }, `#machines/${m.ip}`);
   }, [focusTab, admin, m.ip]);
   const head = (back: ReactNode, right: ReactNode) => (
     <div className="flex flex-wrap items-center gap-3">
