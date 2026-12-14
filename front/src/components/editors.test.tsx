@@ -18,7 +18,7 @@ describe("Editors", () => {
   it("opens the window asked: a connector, a machine, a new SSH connection", () => {
     open({ kind: "connector", type: "npm", name: "proxy" });
     expect(renderToStaticMarkup(<Editors snap={snap("admin")} />)).toContain("Chargement");
-    open({ kind: "machine", ip: "192.0.2.5", tab: "access" });
+    open({ kind: "machine", ip: "192.0.2.5", tab: "ssh" });
     const machine = renderToStaticMarkup(<Editors snap={snap("admin")} />);
     expect(machine).toContain("srv");
     expect(machine).toContain("Page de la machine");
