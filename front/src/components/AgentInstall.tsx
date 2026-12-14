@@ -143,7 +143,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
           ))}
           {kind === "linux" && (onSsh
             ? <button type="button" className="text-xs text-link underline" onClick={onSsh}>{tx("ou régler l'accès SSH de cette machine")}</button>
-            : <button type="button" className="text-xs text-link underline" onClick={() => openEditor({ kind: "machine", ip: target.ip, tab: "access" })}>{tx("ou régler l'accès SSH de cette machine")}</button>)}
+            : <button type="button" className="text-xs text-link underline" onClick={() => openEditor({ kind: "machine", ip: target.ip, tab: "ssh" })}>{tx("ou régler l'accès SSH de cette machine")}</button>)}
         </fieldset>
       )}
       {addressField}
