@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Changed
+- **Settings › API and MCP in sub-tabs.** MCP tokens, API tokens, MCP tools and « Connect » (MCP address, Claude Code line, REST test) each have their tab, with sortable tables. A token is created in a window opened from its own tab, so its kind can no longer be picked wrong; the window then shows the token once, with the lines to copy.
+- **A revoked token is erased at once**, and an expired one is erased too: neither is listed any more. The audit log keeps the kind, name and level of each revoked token. Tokens revoked before this version are erased at the update.
+
 ## v0.61.3 (2026-12-14)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
