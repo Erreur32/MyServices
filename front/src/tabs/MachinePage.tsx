@@ -23,6 +23,8 @@ import { cellColor, pct, pctTone, type Item, type Report } from "./Availability"
 import { openEditor } from "../lib/editors";
 import { COLOR, StatTile } from "../components/StatTile";
 import { PageExit } from "../components/BackButton";
+import { MachineSwitch } from "../components/MachineSwitch";
+import type { SwitchLine } from "../lib/machineSwitch";
 import { WazuhCard } from "../components/WazuhCard";
 import { DnsCard, NetworkCard } from "../components/MachineNetwork";
 import type { MachineFigure } from "../lib/machineFigures";
@@ -189,10 +191,11 @@ function GuestsCard({ snap, m }: Readonly<{ snap: Snapshot; m: Machine }>) {
 }
 
 /** The page of one machine: its information (#machines/<ip>), or its settings alone (#machines/<ip>/settings; /access opens them on the Access tab) */
-export function MachinePage({ snap, m, scan, model, state, detail, figures, onMachine, focusTab, back }: Readonly<{
+export function MachinePage({ snap, m, scan, model, state, detail, figures, onMachine, focusTab, back, others }: Readonly<{
   snap: Snapshot; m: Machine; scan?: { os?: string; apps: string[]; ssh?: boolean }; model?: string; state: ReactNode;
   detail: (extra: PageCards) => ReactNode; figures: MachineFigure[];   // detail: the three columns of cards, `extra` the cards of this page
   onMachine: (ip: string) => void; focusTab?: "settings" | "access"; back: { label: string; go: () => void };
+  others: SwitchLine[];   // every machine, for the picker next to back (lib/machineSwitch switchOrder)
 }>) {
   const admin = snap.me.role === "admin";
   useEffect(() => {   // #machines/<ip>/settings, /access, /agent: its information, the settings window over it (closed: back on #machines/<ip>)
@@ -210,15 +213,16 @@ export function MachinePage({ snap, m, scan, model, state, detail, figures, onMa
       <span className="ml-auto flex flex-wrap gap-2">{right}</span>
     </div>
   );
-  return <MachineInfoPage m={m} snap={snap} detail={detail} figures={figures} admin={admin} onMachine={onMachine} back={back} head={head} />;
+  return <MachineInfoPage m={m} snap={snap} detail={detail} figures={figures} admin={admin} onMachine={onMachine} back={back} head={head} others={others} />;
 }
 
 type Head = (back: ReactNode, right: ReactNode) => ReactNode;
 
 
 /** What MyServices knows of the machine: state, health, software, backups, availability, ports, guests; its settings are one click away */
-function MachineInfoPage({ m, snap, detail, figures, admin, onMachine, back, head }: Readonly<{
+function MachineInfoPage({ m, snap, detail, figures, admin, onMachine, back, head, others }: Readonly<{
   m: Machine; snap: Snapshot; detail: (extra: PageCards) => ReactNode; figures: MachineFigure[]; admin: boolean; onMachine: (ip: string) => void; back: { label: string; go: () => void }; head: Head;
+  others: SwitchLine[];
 }>) {
   const [asking, setAsking] = useState(false);
   const [avail, setAvail] = useState<Item | null | undefined>(undefined);
@@ -241,7 +245,7 @@ function MachineInfoPage({ m, snap, detail, figures, admin, onMachine, back, hea
   </>;
   return (
     <div className="flex flex-col gap-3 py-4">
-      <PageExit label={back.label} onLeave={back.go} />
+      <PageExit label={back.label} onLeave={back.go}><MachineSwitch lines={others} ip={m.ip} /></PageExit>
       <section className="flex flex-col gap-4 rounded-xl border border-link bg-bg2 p-3 ring-2 ring-link sm:p-4" aria-label={m.name}>
       {head(null, right)}
       {asking && <FollowAsk m={m} onClose={() => setAsking(false)} />}
