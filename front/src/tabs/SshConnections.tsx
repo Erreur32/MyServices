@@ -1,12 +1,13 @@
 // Machines → SSH connections: every machine read over SSH, where it connects (account@address:port), whether its last read went through,
 // and whether SSH is still needed there: an agent reads the same health every minute, SSH stays useful only for what the agent does not read
-// (backups, NPM, AdGuard, a hypervisor). Each access is set in the machine's window, on its Access tab (lib/editors; « + » for a new one
-// picks the machine first), over this list. The app's key is the band on top, and each row tells which key the machine signs in with.
+// (backups, NPM, AdGuard, a hypervisor). Each row has its switch: off at once (« Undo » for a while), on again with the access already known,
+// else the machine's window opens on its SSH tab to set one. « SSH settings » opens that window on the SSH tab (lib/editors; « + » for a new
+// one picks the machine first). The app's key is the band on top, and each row tells which key the machine signs in with.
 import { Cpu, Plus, Terminal } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { openEditor } from "../lib/editors";
-import { read, type Snapshot } from "../api";
-import type { Advice, AgentInfo, MachinesSettings, SystemState } from "../types";
+import { read, send, type Snapshot } from "../api";
+import type { Advice, AgentInfo, MachineConf, MachinesSettings, SystemState } from "../types";
 import { AgentGaps } from "../components/AgentGaps";
 import { AppKeyBand, keyOf } from "../components/AppKey";
 import { Badge, Dim, SortTh, type Tone } from "../components/ui";
@@ -16,10 +17,13 @@ import { InfoNote } from "../components/InfoNote";
 import { FoldPanel } from "../components/FoldPanel";
 import { PageHead } from "../components/PageHead";
 import { MachineIcon } from "../components/MachineIcon";
-import { sshNeed, sshRows, type SshNeed, type SshRow, type SshState } from "../lib/accessLists";
+import { sshNeed, sshRows, sshSwitchBody, type SshNeed, type SshRow, type SshState } from "../lib/accessLists";
 import { plural, tx } from "../lib/i18n";
-import { SettingsLink } from "../components/SettingsLink";
-import { primary } from "../lib/forms";
+import { NoteLine, Switch } from "../components/form";
+import { act, primary, quiet, type Note } from "../lib/forms";
+import { pokeScan } from "../lib/scan";
+
+const UNDO_MS = 10_000;   // how long « Undo » stays after a switch turned off
 
 /** What needs SSH on a machine, in words (codes from the server, access_advice.ssh_uses) */
 const USE: Record<string, string> = { backups: tx("sauvegardes"), npm: "NPM", adguard: "AdGuard", borgmatic: "borgmatic", proxmox: "Proxmox", esxi: "ESXi",
@@ -59,7 +63,7 @@ function SshAdvice({ ip, need, uses, canInstall, gaps, npm }: Readonly<{ ip: str
       <span className="flex flex-col items-start gap-0.5 text-xs">
         <Badge tone="info">{tx("SSH facultatif : l'agent suffit")}</Badge>
         <span className="text-muted">{tx("Vous pouvez retirer le SSH de cette machine : « Couper le SSH » le désactive, rien n'est coupé tout seul.")}</span>
-        <span className="flex gap-3">{agentPage}<button type="button" onClick={() => openEditor({ kind: "machine", ip, tab: "access" })} className="whitespace-nowrap text-link hover:underline">{tx("Couper le SSH")}</button></span>
+        <span className="flex gap-3">{agentPage}<button type="button" onClick={() => openEditor({ kind: "machine", ip, tab: "ssh" })} className="whitespace-nowrap text-link hover:underline">{tx("Couper le SSH")}</button></span>
       </span>
     );
   }
@@ -73,7 +77,41 @@ const KEY: Record<ReturnType<typeof keyOf>, [Tone, string]> = {
   none: ["off", tx("aucune (accès manuel)")],
 };
 
-export function SshConnections({ st, snap }: Readonly<{ st: MachinesSettings; snap: Snapshot }>) {
+type Undo = { ip: string; name: string; before: MachineConf };
+
+/** The switch of a row and the « Undo » band: off at once, on with the access already known, else the window on its SSH tab */
+function useSshSwitch(st: MachinesSettings, reload: () => void) {
+  const [busy, setBusy] = useState(""), [undo, setUndo] = useState<Undo | null>(null), [note, setNote] = useState<Note>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const put = async (ip: string, body: object) => {
+    setBusy(ip);
+    const ok = await act(() => send("PUT", `machines/settings/${ip}`, body), "", (n) => setNote(n && !n.ok ? n : null));
+    setBusy("");
+    if (ok) { reload(); void send("POST", `machines/settings/${ip}/refresh`).then(pokeScan, () => undefined); }
+    return ok;
+  };
+  const flip = async (r: SshRow, on: boolean) => {
+    const m = st.machines[r.ip];
+    const body = m && sshSwitchBody(m, on, st.aliases, r.ip, !!st.process_hosts[r.ip]);
+    if (!body) { openEditor({ kind: "machine", ip: r.ip, tab: "ssh" }); return; }   // no access to take back: its window asks for one
+    clearTimeout(timer.current);
+    setUndo(null);
+    if (!(await put(r.ip, body)) || on) return;
+    setUndo({ ip: r.ip, name: r.name, before: m });
+    timer.current = setTimeout(() => setUndo(null), UNDO_MS);
+  };
+  const back = async () => {
+    if (!undo) return;
+    clearTimeout(timer.current);
+    setUndo(null);
+    await put(undo.ip, { machine: undo.before, process: undo.before.os === "windows" ? null : !!st.process_hosts[undo.ip], extra: [] });
+  };
+  return { busy, undo, note, flip, back };
+}
+
+export function SshConnections({ st, snap, reload }: Readonly<{ st: MachinesSettings; snap: Snapshot; reload: () => void }>) {
+  const sw = useSshSwitch(st, reload);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   const [key, setKey] = useState<SystemState["ssh"] | null>(null);
   const [advice, setAdvice] = useState<Record<string, Advice>>({});
@@ -123,7 +161,7 @@ export function SshConnections({ st, snap }: Readonly<{ st: MachinesSettings; sn
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse text-sm">
               <thead><tr className="border-b border-line text-left text-[11px] font-bold uppercase tracking-wider text-dim">
-                {th("name", tx("Machine"))}{th("access", tx("Connexion"))}<th className="px-3 py-2">{tx("Clé")}</th>{th("state", tx("État"))}{th("need", tx("Besoin du SSH"))}<th className="px-3 py-2" />
+                {th("name", tx("Machine"))}{th("access", tx("Connexion"))}<th className="px-3 py-2">{tx("Clé")}</th>{th("state", tx("État"))}{th("need", tx("Besoin du SSH"))}<th className="px-3 py-2">SSH</th><th className="px-3 py-2" />
               </tr></thead>
               <tbody>
                 {sorted.map((r) => {
@@ -131,7 +169,7 @@ export function SshConnections({ st, snap }: Readonly<{ st: MachinesSettings; sn
                   const seen = list.find((x) => x.ip === r.ip);
                   const [keyTone, keyLabel] = KEY[keyOf(key, seen?.ssh?.identity, seen?.ssh?.key_fp)];
                   return (
-                    <tr key={r.ip} className="border-t border-line/60 align-middle even:bg-bg/50 hover:bg-bg2/40">
+                    <tr key={r.ip} className={`border-t border-line/60 align-middle even:bg-bg/50 hover:bg-bg2/40 ${r.state === "off" ? "[&>td:not(:nth-last-child(-n+2))]:opacity-50" : ""}`}>
                       <td className="px-3 py-2">
                         <span className="flex items-center gap-2"><MachineIcon m={{ ...seen, name: r.name, os: st.machines[r.ip]?.os }} reserve /><b className="truncate">{r.name}</b><Dim>{r.ip}</Dim></span>
                       </td>
@@ -139,7 +177,8 @@ export function SshConnections({ st, snap }: Readonly<{ st: MachinesSettings; sn
                       <td className="px-3 py-2">{r.state === "off" || !seen?.ssh ? <Dim>-</Dim> : <Badge tone={keyTone} title={seen.ssh.key_fp ?? undefined}>{keyLabel}</Badge>}</td>
                       <td className="px-3 py-2"><Badge tone={tone} title={r.message || undefined}>{label}</Badge></td>
                       <td className="px-3 py-2"><SshAdvice ip={r.ip} need={needOf(r)} uses={usesOf(r.ip)} gaps={gapsOf(r.ip)} npm={npmOf(r.ip)} canInstall={!withAgent.has(r.ip) && advice[r.ip]?.agent_possible !== false} /></td>
-                      <td className="px-3 py-2 text-right"><SettingsLink onClick={() => openEditor({ kind: "machine", ip: r.ip, tab: "access" })} of={r.name} /></td>
+                      <td className="px-3 py-2"><Switch on={r.state !== "off"} disabled={sw.busy === r.ip} onChange={(on) => void sw.flip(r, on)} label={tx("Lecture par SSH de {0}", r.name)} /></td>
+                      <td className="px-3 py-2 text-right"><button type="button" className={`${quiet} whitespace-nowrap py-1 text-xs`} onClick={() => openEditor({ kind: "machine", ip: r.ip, tab: "ssh" })}>{tx("Réglages SSH")}</button></td>
                     </tr>
                   );
                 })}
@@ -147,6 +186,13 @@ export function SshConnections({ st, snap }: Readonly<{ st: MachinesSettings; sn
             </table>
           </div>
         )}
+        {sw.undo && (
+          <div role="status" className="mt-3 flex w-fit flex-wrap items-center gap-3 rounded-lg border border-warn/50 bg-warn/10 px-3 py-2 text-sm">
+            {tx("SSH coupé pour {0}.", sw.undo.name)}
+            <button type="button" className="font-semibold text-link hover:underline" onClick={() => void sw.back()}>{tx("Annuler")}</button>
+          </div>
+        )}
+        <NoteLine note={sw.note} />
       </FoldPanel>
     </div>
   );
