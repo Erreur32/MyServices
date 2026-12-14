@@ -433,7 +433,7 @@ function MachineRow({ ip, m, st, live, statuses, reload, focusTab, onAgent, scan
   );
 }
 
-/** Connector state shown in the Access tab: answering, answering late, or not answering */
+/** Connector state shown in the Connectors tab: answering, answering late, or not answering */
 function connectorState(a: { ok: boolean; stale?: boolean }): string {
   if (a.ok) return "ok";
   return a.stale ? "stale" : "bad";
@@ -680,7 +680,7 @@ function TabBar({ tab, setTab, marks }: Readonly<{ tab: Tab; setTab: (t: Tab) =>
   );
 }
 
-/* ---- Access tab ---- */
+/* ---- Access tabs: SSH, Agent, Connectors ---- */
 
 function SshSummary({ sshOn, agentMode, refused }: Readonly<{ sshOn: boolean; agentMode: boolean; refused: boolean }>) {
   if (!sshOn || agentMode) return <Badge tone="off">{tx("inactif")}</Badge>;
