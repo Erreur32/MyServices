@@ -4760,4 +4760,8 @@ export const EN: Record<string, string> = {
   "Fermer jusqu'à la prochaine version": "Close until the next version",
   "Pour mettre à jour un script déjà installé, laissez le compte et le mot de passe vides : seul le script est remplacé, son npm-api.conf reste.": "To update a script already installed, leave the account and the password empty: only the script is replaced, its npm-api.conf stays.",
   "Réglages de la machine, onglet Accès (agent et SSH)": "Machine settings, Access tab (agent and SSH)",
+  "Choisir une autre machine": "Pick another machine",
+  "Chercher une machine (nom, IP)": "Search a machine (name, IP)",
+  "Chercher une machine": "Search a machine",
+  "Aucune machine pour « {0} ».": "No machine for “{0}”.",
 };
