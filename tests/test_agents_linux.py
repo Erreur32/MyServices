@@ -113,7 +113,8 @@ class LinuxAgent(unittest.TestCase):
         self.assertFalse(stale["reachable"])
         self.assertEqual(stale["os"], "linux")   # an outdated Linux report is still a Linux machine
         # the other agent helpers must not choke on a Linux report
-        self.assertIsNone(agents.system_of(report))
+        self.assertEqual(agents.system_of(report)["kind"], "linux")   # the machine list shows the agent as its source
+        self.assertEqual(agents.system_of({**report, "os": "Debian GNU/Linux 13 (trixie)"})["os"], "Debian GNU/Linux 13 (trixie)")
         self.assertEqual(agents.ports_of(report), {})
         self.assertIsNone(agents.docker_of(report))
         self.assertEqual(agents.services_of(report), [])
