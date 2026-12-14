@@ -385,29 +385,16 @@ def agents_confirm_host(aid: int, request: Request):
     return {"ok": True}
 
 
-@router.delete(API + "/agents/{aid}", tags=["agents"], summary="Révoquer un agent (admin)")
+@router.delete(API + "/agents/{aid}", tags=["agents"], summary="Révoquer un agent : il est effacé de la liste aussitôt (admin)")
 def agents_revoke(aid: int, request: Request):
     from msv.machines import agents
     if denied := admin_write(request):
         return denied
     try:
-        agents_store().revoke(aid)
+        gone = agents_store().revoke(aid)
     except agents.AgentError as e:
         return deny(400, str(e))
-    store().audit("agent révoqué", request.state.user["username"], ip_of(request), str(aid))
-    return {"ok": True}
-
-
-@router.delete(API + "/agents/{aid}/purge", tags=["agents"], summary="Effacer un agent déjà révoqué de la liste (admin)")
-def agents_purge(aid: int, request: Request):
-    from msv.machines import agents
-    if denied := admin_write(request):
-        return denied
-    try:
-        agents_store().purge(aid)
-    except agents.AgentError as e:
-        return deny(400, str(e))
-    store().audit("agent révoqué effacé", request.state.user["username"], ip_of(request), str(aid))
+    store().audit("agent révoqué et effacé", request.state.user["username"], ip_of(request), f"« {gone['name']} » ({gone['ip']})")
     return {"ok": True}
 
 
