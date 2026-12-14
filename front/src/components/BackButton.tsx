@@ -1,5 +1,6 @@
 // The way back of a page opened from a list (a machine, one SSH access): a round button on the left, the list's name in it.
 import { ArrowLeft, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { danger, quiet } from "../lib/forms";
 import { tx } from "../lib/i18n";
 
@@ -12,10 +13,11 @@ export function BackButton({ label, onClick }: Readonly<{ label: string; onClick
 }
 
 /** Above the frame of a page opened from a list (a connector, a machine, a service): back on the left, close on the right, both leave */
-export function PageExit({ label, onLeave }: Readonly<{ label: string; onLeave: () => void }>) {
+export function PageExit({ label, onLeave, children }: Readonly<{ label: string; onLeave: () => void; children?: ReactNode }>) {   // children: next to back (the machine picker)
   return (
     <div className="flex flex-wrap items-center gap-2">
       <BackButton label={label} onClick={onLeave} />
+      {children}
       <button type="button" className={`${quiet} ml-auto`} onClick={onLeave}><X size={15} aria-hidden />{tx("Fermer")}</button>
     </div>
   );

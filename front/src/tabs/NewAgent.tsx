@@ -1,5 +1,5 @@
 // Machines → Agents → « Agent » button (#settings/machines/agents/new): the known machines that have no agent, the ones where an agent is advised on
-// top; « Installer l'agent » creates it and shows its command on the same page. The advice is the one of the machine's Access tab (GET machines/advice).
+// top; « Installer l'agent » creates it and shows its command on the same page. The advice is the one of the machine's Agent tab (GET machines/advice).
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { read } from "../api";

@@ -7,7 +7,7 @@ import { NetworkSettings } from "./NetworkSettings";
 import { Box, Check, ChevronDown, ChevronRight, IdCard, Info, KeyRound, Loader2, MonitorUp, Plug, Plus, Power, Radar, RefreshCw, Server, Clock, Gauge, ShieldCheck, Thermometer, Trash2 } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type Dispatch, type FormEvent, type KeyboardEvent, type ReactNode, type SetStateAction } from "react";
 import { Overlay } from "../components/Overlay";
-import { agentPointed, askClose, markDirty, openEditor } from "../lib/editors";
+import { askClose, markDirty, openEditor, type MachineTab } from "../lib/editors";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { Copyable, Field, NoteLine, Switch, TagInput } from "../components/form";
 import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
@@ -82,7 +82,7 @@ export function MachinesSettings({ snap, part }: Readonly<{ snap: Snapshot; part
   const open = wanted === "new" ? "new" : Object.keys(st.machines).find((ip) => ip === wanted);
   if (part === "agents") return <AgentsOverview machines={st.machines} list={snap.data.machine_list} open={open} npm={new Set(Object.values(snap.data.dns?.npm_ips ?? {}))} />;
   if (part === "ssh" && open) return <SshAddress open={open} />;
-  if (part === "ssh") return <div className="flex flex-col gap-4"><KeyRefusedAlert snap={snap} /><SshConnections st={st} snap={snap} /></div>;
+  if (part === "ssh") return <div className="flex flex-col gap-4"><KeyRefusedAlert snap={snap} /><SshConnections st={st} snap={snap} reload={reload} /></div>;
   const all = Object.keys(st.machines);
   const nOff = all.filter((ip) => st.machines[ip].disabled).length;
   return (
@@ -113,12 +113,12 @@ export function MachinesSettings({ snap, part }: Readonly<{ snap: Snapshot; part
 function SshAddress({ open }: Readonly<{ open: string }>) {
   useEffect(() => {
     location.replace("#settings/machines/ssh");
-    openEditor(open === "new" ? { kind: "ssh-new" } : { kind: "machine", ip: open, tab: "access" });
+    openEditor(open === "new" ? { kind: "ssh-new" } : { kind: "machine", ip: open, tab: "ssh" });
   }, [open]);
   return null;
 }
 
-/** « + SSH connection »: pick a followed machine that has none, then set its access in the same window (its Access tab) */
+/** « + SSH connection »: pick a followed machine that has none, then set its access in the same window (its SSH tab) */
 export function NewSshEditor({ snap }: Readonly<{ snap: Snapshot }>) {
   const [st] = useMachinesState();
   const [ip, setIp] = useState("");
@@ -134,7 +134,7 @@ export function NewSshEditor({ snap }: Readonly<{ snap: Snapshot }>) {
           {free.map(([at, m]) => <option key={at} value={at}>{m.name} · {at}</option>)}
         </select>
       </label>
-      {ip && <div className="mt-3"><MachineModal key={ip} ip={ip} snap={snap} focusTab="access" /></div>}
+      {ip && <div className="mt-3"><MachineModal key={ip} ip={ip} snap={snap} focusTab="ssh" /></div>}
     </>
   );
   return <Overlay title={<><KeyRound size={18} aria-hidden />{tx("Nouvelle connexion SSH")}</>} onClose={askClose} wide>{body}</Overlay>;
@@ -406,7 +406,7 @@ export function RoleBadges({ roles }: Readonly<{ roles: string[] }>) {
 
 /** The settings of one machine, in its page (#machines/<ip>): the access check, the notices and the form */
 function MachineRow({ ip, m, st, live, statuses, reload, focusTab, onAgent, scan, unfinished, agent, agentKind, only }: Readonly<{
-  focusTab?: "access"; only?: AccessOnly; onAgent: () => void; agent?: AgentInfo; agentKind?: string; unfinished?: Unfinished; scan?: ScanInfo; ip: string; m: MachineConf; st: State; live?: Live; statuses: Statuses; reload: () => void;
+  focusTab?: MachineTab; only?: AccessOnly; onAgent: () => void; agent?: AgentInfo; agentKind?: string; unfinished?: Unfinished; scan?: ScanInfo; ip: string; m: MachineConf; st: State; live?: Live; statuses: Statuses; reload: () => void;
 }>) {
   const [confirm, setConfirm] = useState(false);
   const [note, setNote] = useState<Note>(null);
@@ -433,7 +433,7 @@ function MachineRow({ ip, m, st, live, statuses, reload, focusTab, onAgent, scan
   );
 }
 
-/** Connector state shown in the Access tab: answering, answering late, or not answering */
+/** Connector state shown in the Connectors tab: answering, answering late, or not answering */
 function connectorState(a: { ok: boolean; stale?: boolean }): string {
   if (a.ok) return "ok";
   return a.stale ? "stale" : "bad";
@@ -464,23 +464,11 @@ function OptionGroup({ title, hint, tone, children }: Readonly<{ title: string; 
   );
 }
 
-/** Une catégorie d'accès (SSH, agent, connecteurs) : titre, état à droite, contenu en dessous ; pliable (fold) */
-function AccessCategory({ icon: Icon, title, badge, fold, open, children }: Readonly<{ icon: typeof KeyRound; title: string; badge?: React.ReactNode; fold?: boolean; open?: boolean; children: React.ReactNode }>) {
-  const head = <><Icon size={16} className="text-link" aria-hidden />{title}{badge && <span className="ml-auto">{badge}</span>}</>;
-  const cls = "rounded-2xl border border-dim/50 border-l-2 border-l-link bg-bg2/30 p-4 shadow-sm";
-  if (fold) {
-    return (
-      <details open={open} className={`group ${cls}`}>
-        <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold [&::-webkit-details-marker]:hidden">
-          <ChevronRight size={14} className="text-dim transition-transform group-open:rotate-90" aria-hidden />{head}
-        </summary>
-        <div className="mt-3 flex flex-col gap-3">{children}</div>
-      </details>
-    );
-  }
+/** The reading sources of a machine being added (its SSH): title, content under it */
+function AccessCategory({ icon: Icon, title, children }: Readonly<{ icon: typeof KeyRound; title: string; children: React.ReactNode }>) {
   return (
-    <section className={cls}>
-      <h4 className="mb-3 flex items-center gap-2 text-sm font-bold">{head}</h4>
+    <section className="rounded-2xl border border-dim/50 border-l-2 border-l-link bg-bg2/30 p-4 shadow-sm">
+      <h4 className="mb-3 flex items-center gap-2 text-sm font-bold"><Icon size={16} className="text-link" aria-hidden />{title}</h4>
       <div className="flex flex-col gap-3">{children}</div>
     </section>
   );
@@ -492,7 +480,7 @@ const CONNECTOR_STATE: Record<string, React.ReactNode> = {
   bad: <Badge tone="off" title={tx("Ce connecteur ne répond pas ou est coupé")}>{tx("inactif")}</Badge>,
 };
 
-type Tab = "identity" | "options" | "access";
+type Tab = "identity" | "options" | MachineTab;
 type SaveState = { pending: string; failed: { k: string; text: string } | null; flash: string };
 type AutoSave = (key: string, next: Partial<MachineConf>, nextProc?: boolean, refresh?: boolean) => Promise<void>;
 type Linked = ReturnType<typeof linkedConnectors>;
@@ -675,20 +663,24 @@ function SavedMark({ k, s }: Readonly<{ k: string; s: SaveState }>) {
   return null;
 }
 
-function TabBar({ tab, setTab }: Readonly<{ tab: Tab; setTab: (t: Tab) => void }>) {
+const TABS: readonly (readonly [Tab, string, typeof KeyRound])[] = [["identity", tx("Identité"), IdCard], ["options", tx("Options"), Power], ["ssh", "SSH", KeyRound],
+  ["agent", tx("Agent"), MonitorUp], ["connectors", tx("Connecteurs"), Plug]];
+
+/** The tabs of a machine's window; each access (SSH, agent, connectors) on its own, its state in its label */
+function TabBar({ tab, setTab, marks }: Readonly<{ tab: Tab; setTab: (t: Tab) => void; marks: Partial<Record<Tab, ReactNode>> }>) {
   return (
-    <div role="tablist" className="flex gap-1 border-b border-line">
-      {([["identity", tx("Identité"), IdCard], ["options", tx("Options"), Power], ["access", tx("Accès"), KeyRound]] as const).map(([id, label, Icon]) => (
+    <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-line">
+      {TABS.map(([id, label, Icon]) => (
         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-          className={`flex items-center gap-1.5 rounded-t-lg px-3.5 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-card text-txt shadow-[inset_0_-1.5px_0_rgb(var(--link))]" : "text-muted hover:bg-bg2 hover:text-txt"}`}>
-          <Icon size={15} strokeWidth={1.75} aria-hidden />{label}
+          className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg px-3.5 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-card text-txt shadow-[inset_0_-1.5px_0_rgb(var(--link))]" : "text-muted hover:bg-bg2 hover:text-txt"}`}>
+          <Icon size={15} strokeWidth={1.75} aria-hidden />{label}{marks[id]}
         </button>
       ))}
     </div>
   );
 }
 
-/* ---- Access tab ---- */
+/* ---- Access tabs: SSH, Agent, Connectors ---- */
 
 function SshSummary({ sshOn, agentMode, refused }: Readonly<{ sshOn: boolean; agentMode: boolean; refused: boolean }>) {
   if (!sshOn || agentMode) return <Badge tone="off">{tx("inactif")}</Badge>;
@@ -877,30 +869,18 @@ function OnlyAccess({ only, agentMode, sshBody, agentBody }: Readonly<{ only: Ac
   return agentMode ? <p className="text-sm text-muted">{tx("Cette machine est lue par son agent, sans SSH.")}</p> : <>{sshBody}</>;
 }
 
-/** L'accès d'une machine en trois catégories distinctes : SSH, agent, connecteurs (dans la fenêtre) ; à l'ajout, une seule section comme avant */
-function AccessTab({ tabbed, agentMode, sshBody, agentBody, connectorsBody, sshSummary, agentSummary, connectorSummary, agentActive, connectorsActive }: Readonly<{
-  tabbed?: boolean; agentActive: boolean; connectorsActive: boolean; agentMode: boolean; sshBody: React.ReactNode; agentBody: React.ReactNode; connectorsBody: React.ReactNode;
-  sshSummary: React.ReactNode; agentSummary: React.ReactNode; connectorSummary: React.ReactNode;
+/** The access part of the form: one access alone (its own settings page), the SSH of a machine being added, or the open tab of its window */
+function AccessPanels({ tab, tabbed, only, agentMode, sshBody, agentBody, linked }: Readonly<{
+  tab: Tab; tabbed?: boolean; only?: AccessOnly; agentMode: boolean; sshBody: React.ReactNode; agentBody: React.ReactNode; linked: Linked;
 }>) {
+  if (only) return <OnlyAccess only={only} agentMode={agentMode} sshBody={sshBody} agentBody={agentBody} />;
   if (!tabbed) return <AccessCategory icon={KeyRound} title={tx("Sources de lecture")}>{sshBody}</AccessCategory>;
-  return (
-    <>
-      <section className="grid gap-2 sm:grid-cols-3" aria-label={tx("Accès disponibles")}>
-        {([["SSH", KeyRound, sshSummary], [tx("Agent"), MonitorUp, agentSummary], [tx("Connecteurs"), Plug, connectorSummary]] as const).map(([label, Icon, badge]) => (
-          <div key={label} className="flex items-center gap-2 rounded-xl border border-line/60 bg-bg2/70 px-3 py-2">
-            <Icon size={16} className="shrink-0 text-link" aria-hidden />
-            <b className="text-sm">{label}</b>
-            <span className="ml-auto">{badge}</span>
-          </div>
-        ))}
-      </section>
-      <AccessCategory fold icon={KeyRound} title="SSH" badge={sshSummary}>
-        {agentMode ? <p className="text-sm text-muted">{tx("Cette machine est lue par son agent, sans SSH.")}</p> : sshBody}
-      </AccessCategory>
-      <AccessCategory fold open={agentActive || location.hash.endsWith("/agent") || agentPointed()} icon={MonitorUp} title={tx("Agent")} badge={agentSummary}>{agentBody}</AccessCategory>
-      <AccessCategory fold open={connectorsActive} icon={Plug} title={tx("Connecteurs")} badge={connectorSummary}>{connectorsBody}</AccessCategory>
-    </>
-  );
+  switch (tab) {
+    case "ssh": return agentMode ? <p className="text-sm text-muted">{tx("Cette machine est lue par son agent, sans SSH.")}</p> : <>{sshBody}</>;
+    case "agent": return <>{agentBody}</>;
+    case "connectors": return <ConnectorsBody linked={linked} />;
+    default: return null;
+  }
 }
 
 /* ---- Identity tab ---- */
@@ -1219,9 +1199,9 @@ function OptionsTab({ ctx, menu, agentActive, ip }: Readonly<{ ctx: FlagCtx; men
 }
 
 function MachineForm({ ip, m, st, isNew, process, extra, detected = [], live, scan, actions, windowsGuess, report, onDone, agent, connection, tabbed, focusTab, onAgent, only }: Readonly<{
-  focusTab?: "access"; onAgent?: () => void;
+  focusTab?: MachineTab; onAgent?: () => void;
   only?: AccessOnly;  // a settings page of its own (Machines → SSH connections or Agents): that access alone, no tabs
-  tabbed?: boolean;  // dans la fenêtre d'une machine : Identité, Options et Accès en onglets
+  tabbed?: boolean;  // in a machine's window: Identity, Options, SSH, Agent and Connectors as tabs
   scan?: ScanInfo;  // ce que le dernier scan du réseau a vu : aperçu de l'icône automatique
   connection?: React.ReactNode;  // ce qui a été lu de la connexion (SSH ou agent), montré dans le cadre « Accès »
   agent?: AgentInfo;  // agent actif de la machine : c'est son accès (Windows), ou une deuxième source de santé à ordonner (avec SSH)
@@ -1264,10 +1244,8 @@ function MachineForm({ ip, m, st, isNew, process, extra, detected = [], live, sc
   const agentBody = <AgentBody ip={ip} v={v} windowsGuess={windowsGuess} agent={agent} agentMode={status.agentMode} isNew={isNew} onAgent={onAgent} connection={connection} />;
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      {tabbed && !only && <TabBar tab={tab} setTab={setTab} />}
-      {only && <OnlyAccess only={only} agentMode={status.agentMode} sshBody={sshBody} agentBody={agentBody} />}
-      {show("access") && <AccessTab tabbed={tabbed} agentActive={!!agent && agent.state !== "révoqué"} connectorsActive={linked.length > 0} agentMode={status.agentMode} sshBody={sshBody} agentBody={agentBody} connectorsBody={<ConnectorsBody linked={linked} />}
-        sshSummary={<SshSummary sshOn={status.sshOn} agentMode={status.agentMode} refused={status.refusedSsh} />} agentSummary={<AgentSummary agent={agent} />} connectorSummary={<ConnectorSummary linked={linked} />} />}
+      {tabbed && !only && <TabBar tab={tab} setTab={setTab} marks={{ ssh: <SshSummary sshOn={status.sshOn} agentMode={status.agentMode} refused={status.refusedSsh} />, agent: <AgentSummary agent={agent} />, connectors: <ConnectorSummary linked={linked} /> }} />}
+      <AccessPanels tab={tab} tabbed={tabbed} only={only} agentMode={status.agentMode} sshBody={sshBody} agentBody={agentBody} linked={linked} />
       {show("identity") && <IdentityTab v={v} setV={setV} isNew={isNew} live={live} scan={scan} found={found} ss={ss} autoSave={autoSave} savedProc={savedProc} />}
       {show("options") && <OptionsTab ctx={flagCtx} menu={menu} ip={ip} agentActive={!!agent && agent.state !== "révoqué"} />}
       <div className="flex flex-wrap items-center gap-1.5">
@@ -1279,9 +1257,8 @@ function MachineForm({ ip, m, st, isNew, process, extra, detected = [], live, sc
   );
 }
 
-/** The settings of one machine, in its page (#machines/<ip>) ;
- *  `focusTab`: open on the Access tab (#machines/<ip>/access, /agent with the agent's panel open, old #settings/agents/<ip>) */
-export function MachineModal({ ip, snap, focusTab, only }: Readonly<{ ip: string; snap: Snapshot; focusTab?: "access"; only?: AccessOnly }>) {
+/** The settings of one machine, in its window; `focusTab`: open on that access tab (#machines/<ip>/ssh, /agent, /connecteurs, old #settings/agents/<ip>) */
+export function MachineModal({ ip, snap, focusTab, only }: Readonly<{ ip: string; snap: Snapshot; focusTab?: MachineTab; only?: AccessOnly }>) {
   const [st, setSt] = useState<State | null>(null), [agents, setAgents] = useState<AgentInfo[]>([]), [scan, setScan] = useState<NetHost | undefined>();
   const reload = useCallback(() => { read<State>("machines/settings").then(setSt).catch(() => undefined); }, []);
   const loadAgents = useCallback(() => { read<{ agents: AgentInfo[] }>("agents").then((r) => setAgents(r.agents)).catch(() => undefined); }, []);

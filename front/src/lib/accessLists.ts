@@ -81,3 +81,16 @@ export function agentHealth(a: AgentInfo): { score: number; why: string[] } | nu
   const why = [a.state === "actif" ? "" : tx("relevés en retard : −50"), a.outdated ? tx("script en retard : −30") : "", a.host_pending ? tx("nom de poste à confirmer : −20") : ""].filter(Boolean);
   return { score: 100 - (a.state === "actif" ? 0 : 50) - (a.outdated ? 30 : 0) - (a.host_pending ? 20 : 0), why };
 }
+
+/** The settings sent by the SSH switch of the SSH connections list: off drops the access (never turned on again alone), on takes back the
+ *  known access of the machine; null when there is none to take back (its window then asks for one). Same body as the machine's own switch. */
+export function sshSwitchBody(m: MachineConf, on: boolean, aliases: SshAlias[], ip: string, process: boolean): { machine: MachineConf; process: boolean | null; extra: [] } | null {
+  const windows = m.os === "windows";
+  let machine: MachineConf = { ...m, ssh: false, health: undefined };
+  if (on) {
+    const known = aliases.find((a) => a.ip === ip);
+    if (!known) return null;
+    machine = { ...m, ssh: known.alias, health: undefined };
+  }
+  return { machine, process: windows ? null : process, extra: [] };
+}

@@ -1,5 +1,5 @@
 // Machines et accès : ajout, détection, accès par défaut et la liste des machines (MachinesSettings). Les anciens liens vers une machine
-// (#settings/machines/<ip>, #settings/agents/<ip>) ouvrent sa page (#machines/<ip>, onglet Accès pour « agents »), où ses réglages vivent désormais.
+// (#settings/machines/<ip>, #settings/agents/<ip>) ouvrent sa page (#machines/<ip>, onglet Agent pour « agents »), où ses réglages vivent désormais.
 import { useEffect } from "react";
 import type { Snapshot } from "../api";
 import { machineSettingsRedirect } from "../lib/machineHash";

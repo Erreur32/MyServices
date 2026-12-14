@@ -7,11 +7,20 @@ type Visit = { hash: string; y: number };
 
 const MAX = 50;
 let visits: Visit[] = [];
+let swapping = false;
 
-/** A new address (App, on every change): the one left keeps the height it was read at */
+/** A new address (App, on every change): the one left keeps the height it was read at; after swapAddress, it takes the place of the last one */
 export function noteAddress(hash: string): void {
+  const swap = swapping;
+  swapping = false;
   if (visits.at(-1)?.hash === hash) return;
-  visits = [...visits, { hash, y: 0 }].slice(-MAX);
+  visits = swap && visits.length ? [...visits.slice(0, -1), { hash, y: 0 }] : [...visits, { hash, y: 0 }].slice(-MAX);
+}
+
+/** Goes to a page in place of the current one (the machine picker of a machine page): its way back stays the one of the page left */
+export function swapAddress(hash: string): void {
+  swapping = true;
+  globalThis.location?.replace(hash);   // none in the tests
 }
 
 /** How far the current address is scrolled (App, on scroll) */
@@ -53,4 +62,5 @@ export function returnTo(inPage: (hash: string) => boolean, list: string): { lab
 /** For the tests */
 export function resetVisits(): void {
   visits = [];
+  swapping = false;
 }
