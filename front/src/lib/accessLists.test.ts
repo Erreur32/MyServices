@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentDown, agentHealth, agentNews, agentSummary, sshNeed, sshRows, sshTarget } from "./accessLists";
+import { agentDown, agentHealth, agentNews, agentSummary, sshNeed, sshRows, sshSwitchBody, sshTarget } from "./accessLists";
 import type { AgentInfo, Connector, Machine, MachineConf, SshAlias } from "../types";
 
 const agent = (id: number, name: string, state: AgentInfo["state"], more: Partial<AgentInfo> = {}): AgentInfo => ({
@@ -109,4 +109,22 @@ describe("sshNeed", () => {
     expect(sshNeed(false, ["npm"], true, true, true, true)).toBe("uses");
   });
   it("has nothing to say on an access already cut", () => expect(sshNeed(true, ["npm"], true, true)).toBe("cut"));
+});
+
+describe("sshSwitchBody", () => {
+  const m = { name: "web", ssh: "web", health: "web" } as unknown as MachineConf;
+  const aliases = [{ alias: "web-root", host: "10.0.0.20", ip: "10.0.0.20" }] as SshAlias[];
+
+  it("turns the access off, never on again alone", () => {
+    expect(sshSwitchBody(m, false, aliases, "10.0.0.20", true)).toEqual({ machine: { name: "web", ssh: false, health: undefined }, process: true, extra: [] });
+  });
+
+  it("takes back the known access of the machine, or none to take back", () => {
+    expect(sshSwitchBody({ ...m, ssh: false }, true, aliases, "10.0.0.20", false)?.machine.ssh).toBe("web-root");
+    expect(sshSwitchBody({ ...m, ssh: false }, true, aliases, "10.0.0.99", false)).toBeNull();
+  });
+
+  it("sends no listening ports setting for a Windows PC", () => {
+    expect(sshSwitchBody({ ...m, os: "windows" }, false, aliases, "10.0.0.20", true)?.process).toBeNull();
+  });
 });
