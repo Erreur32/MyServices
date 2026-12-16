@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.62.0 → 0.62.1
+
+**Nothing to do.** No volume, agent or database change. Good to know: the collection no longer sends web requests to mail, DNS and SSH ports, nor to any service that greets first with a banner; those ports still show as « not web ». A mail server's log no longer fills with syntax errors from MyServices.
+
 ## 0.61.3 → 0.62.0
 
 **Nothing to do.** No volume or agent change. Good to know: at the first start, the API and MCP tokens already revoked or expired, and the revoked agents, are erased from the database (they no longer worked). From now on, revoking a token or an agent erases it at once; an old agent still sending keeps being told « revoked » for 30 days, so its machine's address is never blocked. Settings › API and MCP now has sub-tabs, and a token is created in a window.
