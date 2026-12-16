@@ -44,7 +44,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import connectors
-from msv.collect import connector_hosts, dns_zones, readers
+from msv.collect import connector_hosts, dns_zones, netscan, readers
 from msv.core import address_print, docker_state, exposure, fail2ban
 from msv.core.docker_state import allowed_names, intended_stop
 import connectors.base as cbase
@@ -489,6 +489,26 @@ def fingerprint(headers, body: bytes) -> str:
     return "\n".join(lines).lower()
 
 
+# Mail, DNS and SSH: never sent an HTTP request (a mail server logs each one as a syntax error, then the TLS hello as a protocol error)
+NOT_WEB_PORTS = frozenset((*netscan.SSH_PORTS, 25, 53, 110, 143, 465, 587, 993, 995))
+BANNER_WAIT = 0.4   # s: a service that speaks first (SSH, SMTP, FTP, POP, IMAP) sends its banner at once on the LAN
+
+
+def web_probed(r: dict) -> bool:
+    """A row whose port gets the web probe: not a plain TCP row, not a port known to be something else than web."""
+    return r["scheme"] != "tcp" and r["port"] not in NOT_WEB_PORTS
+
+
+def speaks_first(ip, port) -> bool:
+    """True when the server talks before the client: an HTTP server always waits for the request, so a banner means it is not web."""
+    try:
+        with socket.create_connection((ip, port), timeout=PROBE_TIMEOUT) as c:
+            c.settimeout(BANNER_WAIT)
+            return bool(c.recv(1))
+    except OSError:   # refused, unreachable, or quiet until BANNER_WAIT (socket.timeout)
+        return False
+
+
 def probe_web(scheme, ip, port, host=None):
     """Interface web du backend : {"web": ui|api|none, "title", "scheme"}.
 
@@ -496,8 +516,11 @@ def probe_web(scheme, ip, port, host=None):
     api  = répond en HTTP mais sans page HTML (JSON, texte, 404 nu…) ;
     none = port ouvert mais pas du HTTP (SSH, SMB, DNS…) ; None si injoignable.
     Réessaie dans l'autre schéma (http <-> https) si le premier échoue ou si le
-    serveur répond « plain HTTP request sent to HTTPS port ».
+    serveur répond « plain HTTP request sent to HTTPS port ». Un serveur qui parle le premier
+    (bannière SSH, SMTP…) n'est pas du web : aucune requête ne lui est envoyée.
     """
+    if speaks_first(ip, port):
+        return {"web": "none", "title": None, "scheme": None}
     for sch in (scheme, "https" if scheme == "http" else "http"):
         try:
             code, headers, body = _fetch(sch, ip, port, host)
@@ -1489,7 +1512,7 @@ def main():
         backend = {i: ex.submit(probe_tcp, rows[i]["ip"], rows[i]["port"]) for i in direct}
         public = {i: ex.submit(probe_https, rows[i]["domains"][0]) for i in named}
         web = {i: ex.submit(probe_web, rows[i]["scheme"], rows[i]["ip"], rows[i]["port"], rows[i]["domains"][0] if rows[i]["domains"] else None)
-               for i in direct if rows[i]["scheme"] != "tcp"}   # tcp: a port without a web page, the TCP probe says it all
+               for i in direct if web_probed(rows[i])}   # tcp, mail, DNS, SSH: no web page, the TCP probe says it all
         follow = {i: ex.submit(probe_follow, rows[i]["domains"][0]) for i in redir}
         for f in (*backend.values(), *public.values(), *web.values(), *follow.values()):
             f.add_done_callback(tick)

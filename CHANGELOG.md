@@ -11,6 +11,14 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.62.1 (2026-12-16)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Fixed
+- **No more web probe on mail, DNS and SSH ports.** The collection sent an HTTP request, then an HTTPS hello, to every open port it found. A mail server logged each one as a syntax error, then a protocol error: about 400 lines a day on one machine's mail log. Ports 22, 25, 53, 110, 143, 465, 587, 993, 995 and the usual other SSH ports are no longer asked for a page; when they answer, they show as « not web », as before.
+- **A server that speaks first is not asked for a page either.** Before the request, the probe listens a moment: an HTTP server always waits for the client, so a banner (SSH, SMTP, FTP, POP, IMAP on any port) means the port is not web, and no request is sent.
+
 ## v0.62.0 (2026-12-14)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

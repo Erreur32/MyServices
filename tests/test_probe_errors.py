@@ -48,7 +48,8 @@ class ProbeErrors(unittest.TestCase):
                 self.assertEqual(myservices.probe_follow("a.example.test"), {"code": None, "err": name})
 
     def test_web_tries_both_schemes_then_gives_up(self):
-        with mock.patch.object(myservices, "_fetch", side_effect=REFUSED) as fetch:
+        with mock.patch.object(myservices, "speaks_first", return_value=False), \
+                mock.patch.object(myservices, "_fetch", side_effect=REFUSED) as fetch:
             self.assertIsNone(myservices.probe_web("http", "10.0.0.5", 8080))
         self.assertEqual([c.args[0] for c in fetch.call_args_list], ["http", "https"])
 
