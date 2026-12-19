@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Security
+- **A machine may refuse the scripts this server offers** (Linux agent 20, Windows agent 13). A new install refuses them by default: a hacked server cannot install anything there, and an update is made by running a new command on the machine. The box « Accept the new scripts » of the command (`MSV_UPDATES=1`) lets the agent update itself. Agents already installed keep accepting; `MSV_UPDATES=0` makes them refuse. The choice covers npm-api.sh too, and the Agents page shows it.
+
 ## v0.65.0 (2026-12-19)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
