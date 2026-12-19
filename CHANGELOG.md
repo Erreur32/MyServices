@@ -14,6 +14,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 ### Added
 - **MCP tool `get_requests`** (read level): the counters of Application › Requests, per connector and route, with the average per hour since they started. `status` also says which connectors are in reserve, and who reads their data.
 
+### Fixed
+- **Glances and Netdata of a virtual machine can stay in reserve.** The agent had to give a temperature, which a virtual machine does not have; it now only has to give what Glances or Netdata gave.
+
 ## v0.63.0 (2026-12-19)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
