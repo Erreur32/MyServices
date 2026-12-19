@@ -20,6 +20,8 @@ FRESH = 1200   # s, the other source was read in this pass or the previous one
 RECHECK = 24 * 3600   # s, a connector in reserve is read all the same when its last reading is older
 CAMERAS, COVERS = ("NACamera", "NOC", "NDB", "NCS", "NSD"), ("NBR", "NBO", "NBS", "Z3V", "Z3L")
 
+GATEWAYS = ("NBG", "NLG", "NAPlug")   # relays of the shutters, switches and thermostats: no measure of their own, Home Assistant does not list them
+
 
 def _last(entry: object, now: float, max_age: float) -> dict:
     """The last good reading of a connector when it succeeded and is recent, {} otherwise (also after its settings changed: readers.settings_changed)."""
@@ -31,7 +33,7 @@ def _last(entry: object, now: float, max_age: float) -> dict:
 
 def _house(d: dict) -> tuple[int, int, int, int]:
     """(cameras, shutters, other devices, heated rooms) of a Netatmo reading."""
-    types = [m.get("type") for m in d.get("modules") or []]
+    types = [m.get("type") for m in d.get("modules") or [] if m.get("type") not in GATEWAYS]
     cams, covers = sum(t in CAMERAS for t in types), sum(t in COVERS for t in types)
     return cams, covers, len(types) - cams - covers, len(d.get("rooms") or [])
 

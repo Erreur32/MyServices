@@ -59,6 +59,15 @@ class Covered(unittest.TestCase):
         self.assertEqual(self.netatmo(whole), "Home Assistant")
         self.assertEqual(self.netatmo({"modules": ROOMS[:1], "rooms": []}), "")          # a camera is missing
         self.assertEqual(self.netatmo(None), "")
+
+    def test_the_gateway_of_the_shutters_is_not_a_device_to_cover(self):
+        mine = {"modules": [*ROOMS, {"type": "NBG"}, {"type": "NBR"}], "rooms": []}   # Home Assistant shows the shutters, never their gateway
+        read = lambda *types: standby.reader(Fake("netatmo", {}), {"netatmo/x": entry(mine), "home-assistant/h": entry(   # noqa: E731
+            {"netatmo": {"modules": [*ROOMS, *({"type": t} for t in types)], "rooms": []}})}, now=NOW)
+        self.assertEqual((read("NBR"), read()), ("Home Assistant", ""))
+
+    def test_netatmo_settings_keep_it_out(self):
+        whole = {"modules": ROOMS, "rooms": []}
         self.assertEqual(self.netatmo(whole, ha_ok=False), "")                           # the other source fails: read again
         self.assertEqual(self.netatmo(whole, ha_at=NOW - standby.FRESH - 1), "")
         self.assertEqual(self.netatmo(whole, mine_at=NOW - standby.RECHECK - 1), "")     # once a day all the same
