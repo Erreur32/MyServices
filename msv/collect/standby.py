@@ -2,7 +2,7 @@
 reading, and only when the other source covers everything this one gave last time:
   netatmo            Home Assistant reads the same devices (as many sensors, shutters, cameras and heated rooms)
   unifi              MynetworK reads the same equipment (every MAC address) and passes on the waiting updates
-  glances, netdata   the machine is read by its own agent, processor, memory and temperature included
+  glances, netdata   the machine is read by its own agent, processor, memory and any temperature they gave included
 The other source fails, goes quiet or covers less: the connector is read again in the same pass. It is also read once a day (RECHECK), so that
 a device added since is noticed. « Always read » in its settings, or a period of its own, keeps it out of this.
 """
@@ -68,7 +68,8 @@ def _agent_reads(conn: cbase.Connector, mine: dict, hosts: list[dict], fresh: se
     h = next((x for x in hosts if str(x.get("name")).endswith(f" · {ip}")), None) if ip else None   # health names its machines « Name · IP »
     if not h or h.get("source") != "agent" or "ha" in (h.get("sources") or []):
         return False
-    return all((h.get(k) or {}).get("available") for k in ("res", "temp"))
+    wanted = ("res", "temp") if (mine.get("host") or {}).get("temp") is not None else ("res",)   # a virtual machine has no temperature to give
+    return all((h.get(k) or {}).get("available") for k in wanted)
 
 
 def reader(conn: cbase.Connector, state: dict, hosts: list[dict] | None = None, fresh: set[str] | None = None, now: float | None = None) -> str:

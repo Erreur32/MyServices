@@ -78,7 +78,10 @@ class Covered(unittest.TestCase):
         read = lambda host, fresh=(IP,): standby.reader(Fake("glances", {}), state, [host], set(fresh), NOW)   # noqa: E731
         self.assertEqual(read(AGENT), "l'agent")
         self.assertEqual(read(AGENT, ()), "")                                       # silent agent
-        self.assertEqual(read({**AGENT, "temp": {"available": False}}), "")
+        vm = {**AGENT, "temp": {"available": False}}
+        self.assertEqual(read(vm), "l'agent")                                       # a virtual machine: Glances gave no temperature either
+        state["glances/x"]["last"]["host"]["temp"] = 41.0
+        self.assertEqual((read(vm), read(AGENT)), ("", "l'agent"))                  # a temperature only Glances reads
         self.assertEqual(read({**AGENT, "sources": ["agent", "ha"]}), "")           # it still completes the agent
         self.assertEqual(read({**AGENT, "source": "ssh"}), "")
 
