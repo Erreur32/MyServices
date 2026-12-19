@@ -5,7 +5,7 @@ lui-même le rôle PVEAuditor / Audit). Réponses : {"data": …}. Adresse : htt
   PVE  Authorization: PVEAPIToken=utilisateur@royaume!nom=secret
        GET /version, GET /cluster/resources (nœuds, qemu, lxc, stockages), GET /nodes/<nœud>/status (charge, swap, noyau), GET /cluster/tasks (sauvegardes vzdump récentes, facultatif)
   PBS  Authorization: PBSAPIToken=utilisateur@royaume!nom:secret   (deux-points, pas un égal)
-       GET /version, GET /status/datastore-usage, GET /admin/datastore/<magasin>/snapshots
+       GET /version, GET /status/datastore-usage, GET /admin/datastore/<magasin>/groups (pas la liste de toutes les sauvegardes, bien plus lourde)
 Un certificat auto-signé est la règle : « Vérifier le certificat » est décoché par défaut (comme la console). Seuls des GET sont émis.
 """
 from __future__ import annotations
@@ -184,12 +184,9 @@ class ProxmoxBackup(_Base):
         for u in usage:
             if not isinstance(u, dict) or not u.get("store"):
                 continue
-            last, groups = None, set()
-            snaps = self._get(f"/admin/datastore/{u['store']}/snapshots", optional=True)
-            for s in snaps if isinstance(snaps, list) else []:
-                if isinstance(s, dict) and isinstance(s.get("backup-time"), int):
-                    last = max(last or 0, s["backup-time"])
-                    groups.add((s.get("backup-type"), s.get("backup-id")))
+            got = self._get(f"/admin/datastore/{u['store']}/groups", optional=True)
+            groups = [g["last-backup"] for g in got if isinstance(g, dict) and isinstance(g.get("last-backup"), int)] if isinstance(got, list) else []
+            last = max(groups, default=None)
             stores.append({"name": u["store"], "used_pct": _pct(u.get("used"), u.get("total")), "total": u.get("total"),
                            "last_backup": last, "groups": len(groups), "age_h": round((time.time() - last) / 3600, 1) if last else None})
         return {"datastores": stores}
