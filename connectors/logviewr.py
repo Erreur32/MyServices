@@ -45,6 +45,7 @@ WEB_LOGS = ["npm", "apache"]   # the log plugins that know the domain of a reque
 HISTORY_LIMIT = 1000           # the most LogviewR accepts for one call (it refuses more)
 ORIGIN_LOOKUPS = 10   # the most banned addresses whose country and network are asked
 THREAT_LOOKUPS = 6   # addresses of active threats searched for their domains when the statistics do not already know them
+SEARCH_TTL = 6 * 3600   # seconds the domains found for an address are kept: the same banned addresses come back at every collection
 DOMAIN_LOOKUPS = 8   # the most banned addresses whose logs are searched for the domain they went after
 
 
@@ -246,8 +247,15 @@ class LogviewR(Connector):
         return {"log_sources": len(sources), "big_logs": self.big_logs()}
 
     def search_ip(self, ip: str) -> list:
-        """The web log lines of one address (NPM, Apache), for the domain it went after: only the `domain` field is kept (attack_domains)."""
-        return (self._tool("log_search", {"query": ip, "pluginIds": WEB_LOGS, "maxResults": 100}) or {}).get("matches") or []
+        """The web log lines of one address (NPM, Apache), for the domain it went after: only the `domain` field is kept (attack_domains).
+        A search is kept SEARCH_TTL, found or not; one that fails is asked again at the next collection."""
+        key, now = f"logviewr-domains-{self.name}-{self.conf['url']}", time.time()
+        kept = {k: v for k, v in self.ctx.cached(key, float("inf"), dict).items() if now - v["at"] < SEARCH_TTL}
+        if ip not in kept:
+            got = self._tool("log_search", {"query": ip, "pluginIds": WEB_LOGS, "maxResults": 100}) or {}
+            kept[ip] = {"at": now, "domains": attack_domains(got.get("matches") or [])}
+            self.ctx.cached(key, 0, lambda: kept)
+        return [{"domain": d} for d, n in kept[ip]["domains"].items() for _ in range(n)]
 
     def big_logs(self) -> list[dict]:
         """The biggest log files LogviewR reads (size and date only, never the content); empty with a LogviewR that lacks the tool."""
