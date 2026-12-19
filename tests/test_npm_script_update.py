@@ -98,7 +98,7 @@ class AgentSide(unittest.TestCase):
         self.path = str(Path(self.dir, "npm", "npm-api.sh"))
         Path(self.path).write_bytes(OLD)
         self.ns = agent_ns()
-        self.ns.update(DIR=self.dir, log=lambda m: self.logs.append(m))
+        self.ns.update(DIR=self.dir, log=lambda m: self.logs.append(m), SIGN_KEY="")   # fake scripts, not signed: see test_agent_signing
         self.logs = []
         self.cfg = {"url": "http://msv:8090", "token": "msv_agent_x", "npm": {"path": self.path, "user": "", "auto": True}}
 
