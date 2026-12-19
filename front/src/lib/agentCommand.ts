@@ -1,5 +1,5 @@
-// Commande d'installation de l'agent (Windows ou Linux) : recalculée à chaque changement de l'adresse de MyServices (le jeton, montré une seule
-// fois, reste en mémoire de la page). Même règle d'adresse que le serveur (agents.clean_url) : http(s)://hôte[:port], sans chemin.
+// Commande d'installation de l'agent (Windows ou Linux) : recalculée à chaque changement de l'adresse de MyServices (le code à usage
+// unique reste en mémoire de la page). Même règle d'adresse que le serveur (agents.clean_url) : http(s)://hôte[:port], sans chemin.
 import { tx } from "./i18n";
 import { trimEndChar } from "./textScan";
 
@@ -70,11 +70,11 @@ function linuxEnv(o: AgentOptions, http: boolean): string {
 }
 
 /** Texte à coller dans un PowerShell administrateur (Windows) ou un terminal (Linux, sudo) ; null si l'adresse n'est pas valable */
-export function installCommand(url: string, token: string, kind: "windows" | "linux" = "windows", options: AgentOptions = {}): string | null {
+export function installCommand(url: string, code: string, kind: "windows" | "linux" = "windows", options: AgentOptions = {}): string | null {
   const base = cleanAgentUrl(url);
   if (!base) return null;
   const http = !!options.allowHttp && outsideProblem(base) === "clear";   // only for the plain-http address the installer would refuse
-  if (kind === "linux") return `export MSV_URL='${base}'\nexport MSV_TOKEN='${token}'\ncurl -fsSL "$MSV_URL/agent/install.sh" | sudo env ${linuxEnv(options, http)}MSV_URL="$MSV_URL" MSV_TOKEN="$MSV_TOKEN" bash`;
+  if (kind === "linux") return `export MSV_URL='${base}'\nexport MSV_CODE='${code}'\ncurl -fsSL "$MSV_URL/agent/install.sh" | sudo env ${linuxEnv(options, http)}MSV_URL="$MSV_URL" MSV_CODE="$MSV_CODE" bash`;
   const updates = updatesFlag(options), extra = [http && "$env:MSV_ALLOW_HTTP = '1'\n", updates && `$env:MSV_UPDATES = '${updates}'\n`].filter(Boolean).join("");
-  return `Set-ExecutionPolicy Bypass -Scope Process -Force\n${extra}$env:MSV_URL = '${base}'\n$env:MSV_TOKEN = '${token}'\niex (iwr "$env:MSV_URL/agent/install.ps1" -UseBasicParsing).Content`;
+  return `Set-ExecutionPolicy Bypass -Scope Process -Force\n${extra}$env:MSV_URL = '${base}'\n$env:MSV_CODE = '${code}'\niex (iwr "$env:MSV_URL/agent/install.ps1" -UseBasicParsing).Content`;
 }

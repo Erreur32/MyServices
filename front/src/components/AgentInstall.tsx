@@ -52,18 +52,18 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
   const [kind, setKind] = useState<AgentKind>(target.kind);
   // Adresse de MyServices vue de la machine : celle par laquelle l'agent envoie déjà, sinon celle de la page ; le champ ne s'affiche que pour la corriger
   const [url, setUrl] = useState(target.url || location.origin);
-  const [created, setCreated] = useState<{ info: AgentInfo; token: string } | null>(null);   // jeton gardé en mémoire de la page seulement
+  const [created, setCreated] = useState<{ info: AgentInfo; code: string } | null>(null);   // code gardé en mémoire de la page seulement
   // an http address the agent already sends through was accepted at its install: keep that choice
   const [options, setOptions] = useState<AgentOptions>({ ...target.options, updates: !!target.options?.updates, sudo: !!target.sudo || !!target.options?.sudo, allowHttp: !!target.url && outsideProblem(target.url) === "clear" });
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false), [agents, setAgents] = useState<AgentsState | null>(null);
-  const command = created ? installCommand(url, created.token, created.info.kind, options) : null;   // suit le champ « Adresse » même après la création
+  const command = created ? installCommand(url, created.code, created.info.kind, options) : null;   // suit le champ « Adresse » même après la création
   const local = /^https?:\/\/(localhost|127\.|\[::1\])/i.test(url);
   const away = isPublicIp(target.ip), problem = outsideProblem(url);
 
   const create = useCallback(async () => {
     setBusy(true); setNote(null);
     try {
-      setCreated(await send<{ info: AgentInfo; token: string }>("POST", "agents", { ip: target.ip, name: agentName(target.name), url, kind }));
+      setCreated(await send<{ info: AgentInfo; code: string }>("POST", "agents", { ip: target.ip, name: agentName(target.name), url, kind }));
       onChanged?.();
     } catch (err) {
       if (err instanceof LoginRequired) location.replace(LOGIN);
@@ -116,7 +116,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
           <button type="button" className={quiet} onClick={onClose}><X size={14} />{tx("Fermer")}</button>
         </div>
         {!folded && <div className="mt-2">
-          <p className="mb-2 text-sm text-warn">{tx("À copier maintenant : le jeton qu'elle contient ne sera plus jamais affiché.")}</p>
+          <p className="mb-2 text-sm text-warn">{tx("À copier maintenant : son code sert une seule fois, dans les 24 heures.")}</p>
           <InfoNote className="mb-2">{created.info.kind === "linux" ? tx("Sur la machine, ouvrez un terminal en root ou avec un compte qui a sudo, et collez la commande. Elle passe par sudo dans les deux cas : en root aussi, le paquet sudo doit être installé (apt install sudo).") : tx("Sur le PC, ouvrez PowerShell en administrateur (clic droit → Exécuter en tant qu'administrateur) et collez :")}</InfoNote>
           {created.info.kind === "linux" && <AgentLinuxOptions value={options} onChange={setOptions} />}
           <Box on={!!options.updates} onChange={(updates) => setOptions({ ...options, updates })}>{tx("Accepter les nouveaux scripts que ce serveur propose (agent et npm-api.sh). Décoché, plus sûr : un serveur piraté ne peut rien installer sur la machine, et chaque mise à jour se fait en relançant une commande sur place.")}</Box>

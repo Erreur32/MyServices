@@ -9,6 +9,7 @@
   "adresse du broker invalide": "invalid broker address",
   "le sujet de base doit différer du préfixe Discovery": "the base topic must differ from the Discovery prefix",
   "cette machine refuse les mises à jour du serveur : relancer la commande d'installation sur la machine": "this machine refuses the updates of the server: run the install command again on the machine",
+  "code déjà utilisé, expiré ou inconnu : créer une nouvelle commande": "code already used, expired or unknown: make a new command",
   "compte ou mot de passe refusé": "account or password refused",
   "compte ou mot de passe refusé (non autorisé par le broker)": "account or password refused (not authorized by the broker)",
   "réponse inattendue : est-ce bien un broker MQTT ?": "unexpected answer: is it really an MQTT broker?",
