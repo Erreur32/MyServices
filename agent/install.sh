@@ -2,8 +2,10 @@
 # MyServices agent installer for Linux (run as root, systemd required).
 #
 #   export MSV_URL='http://<myservices>:8090'
-#   export MSV_TOKEN='<token shown once by MyServices>'
-#   curl -fsSL "$MSV_URL/agent/install.sh" | sudo env MSV_URL="$MSV_URL" MSV_TOKEN="$MSV_TOKEN" bash
+#   export MSV_CODE='<one-time code made by MyServices>'
+#   curl -fsSL "$MSV_URL/agent/install.sh" | sudo env MSV_URL="$MSV_URL" MSV_CODE="$MSV_CODE" bash
+#
+# The code works once, for 24 hours: it is exchanged for the token of this machine, which is never shown (MSV_TOKEN still gives a token directly).
 #
 # Options (environment variables, add them to the sudo env list):
 #   MSV_MINUTES=5      interval between two reports (1 to 1440)
@@ -23,6 +25,8 @@
 #                      update (needrestart, list mode), Fail2ban bans, and the process names behind the listening ports (ss); virtual machines
 #                      too: KVM, Incus, LXD, and on a Proxmox VE host one script set here that runs pvesh
 #   MSV_ALLOW_HTTP=1   accept plain http beyond the local network or a VPN: the token then crosses the internet unencrypted
+#   MSV_UPDATES=1      accept the new agent and npm-api.sh scripts MyServices offers; 0: refuse them, this command is then the only way to update.
+#                      Not given: a new install refuses them, an agent already there keeps its choice (installed before this option: it accepts)
 #   MSV_UNINSTALL=1    remove the agent (revoke its token in MyServices: Settings -> Agents)
 # Re-running is safe: it downloads the agent again and renews the config and the timer.
 set -euo pipefail
@@ -70,6 +74,7 @@ fi
 
 URL=${MSV_URL:-}
 TOKEN=${MSV_TOKEN:-}
+CODE=${MSV_CODE:-}
 MINUTES=${MSV_MINUTES:-5}
 # Plain http is deliberate for a MyServices on the local network (the token never leaves it); https is used when the server has a certificate
 URL_OK=0
@@ -83,7 +88,11 @@ SERVER=${BASH_REMATCH[1],,}
 if [[ "$URL" == http://* && "${MSV_ALLOW_HTTP:-}" != 1 && ! "$SERVER" =~ $LOCAL_HOST ]]; then  # NOSONAR S5332: this line refuses it
   die "Refused: plain http to $SERVER would send the agent token unencrypted across the internet. Use https or a VPN address, or add MSV_ALLOW_HTTP=1 to the sudo env list."
 fi
-[[ "$TOKEN" =~ ^msv_agent_[A-Za-z0-9_-]+$ ]] || die "Bad token: it must start with msv_agent_"
+if [[ -n "$CODE" ]]; then
+  [[ "$CODE" =~ ^msv_code_[A-Za-z0-9_-]+$ ]] || die "Bad code: it must start with msv_code_"
+else
+  [[ "$TOKEN" =~ ^msv_agent_[A-Za-z0-9_-]+$ ]] || die "Bad token: it must start with msv_agent_"
+fi
 [[ "$MINUTES" =~ ^[0-9]+$ ]] && (( MINUTES >= 1 && MINUTES <= 1440 )) || die "MSV_MINUTES must be between 1 and 1440"
 NPM=${MSV_NPM:-}
 NPM_USER=""
@@ -224,7 +233,25 @@ PVE_EOF
   ok "Proxmox VE scan installed"
 fi
 
+# The one-time code of the command is exchanged here, once everything above went well, for the token of this machine
+if [[ -n "$CODE" ]]; then
+  TOKEN=$(printf '{"code": "%s"}' "$CODE" | curl -fsS -m 30 -H 'Content-Type: application/json' -d @- "$URL/api/v1/agent/enroll" 2>/dev/null \
+    | python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])' 2>/dev/null || true)
+  if [[ -z "$TOKEN" && -f "$DIR/config.json" ]]; then   # the same command run again: the machine already has its token
+    TOKEN=$(python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); print(c["token"] if c["url"] == sys.argv[2] else "")' "$DIR/config.json" "$URL" 2>/dev/null || true)
+    [[ -z "$TOKEN" ]] || ok "Code already used: the token of this machine is kept"
+  fi
+  [[ "$TOKEN" =~ ^msv_agent_[A-Za-z0-9_-]+$ ]] || die "The code of this command was refused (it works once, for 24 hours): make a new command in MyServices, Settings -> Agents"
+fi
+
 # Config: the token is in it, so only the agent account (and root) can read it
+case "${MSV_UPDATES:-}" in
+  1) UPDATES=true ;;
+  0) UPDATES=false ;;
+  "") UPDATES=false
+      if [[ -f "$DIR/config.json" ]] && ! grep -q '"updates": *false' "$DIR/config.json"; then UPDATES=true; fi ;;
+  *) die "MSV_UPDATES must be 0 or 1" ;;
+esac
 NPM_JSON=""
 NPM_AUTO=true
 (( NPM_INSTALL )) && [[ "${MSV_NPM_AUTO:-1}" = 0 ]] && NPM_AUTO=false
@@ -233,7 +260,7 @@ NPM_AUTO=true
 (( DNS )) && NPM_JSON+=$(printf ', "dns": {"python": "%s", "script": "%s"}' "$(command -v python3)" "$DNS_SCAN")
 (( PVE )) && NPM_JSON+=$(printf ', "pve": {"python": "%s", "script": "%s"}' "$(command -v bash)" "$PVE_SCAN")
 [[ -n "$BORG_RUN" ]] && NPM_JSON+=', "borgmatic": true'
-( umask 077; printf '{"url": "%s", "token": "%s", "interval": %d, "install": %d%s}\n' "$URL" "$TOKEN" $((MINUTES * 60)) "$INSTALL_REV" "$NPM_JSON" > "$DIR/config.json" )
+( umask 077; printf '{"url": "%s", "token": "%s", "interval": %d, "install": %d, "updates": %s%s}\n' "$URL" "$TOKEN" $((MINUTES * 60)) "$INSTALL_REV" "$UPDATES" "$NPM_JSON" > "$DIR/config.json" )
 chown "$USER_NAME:$USER_NAME" "$DIR/config.json"
 chmod 600 "$DIR/config.json"
 ok "Agent installed in $DIR"
@@ -298,7 +325,6 @@ CapabilityBoundingSet=~CAP_SYS_MODULE CAP_SYS_BOOT CAP_SYS_TIME CAP_MAC_ADMIN CA
 else
   rm -f "$SUDOERS"
 fi
-rm -f "$DIR/sudo.json"   # what the agent remembers of its rules (6 h): read again at the first report
 
 cat > "/etc/systemd/system/$UNIT.service" <<EOF
 [Unit]

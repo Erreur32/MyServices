@@ -891,6 +891,7 @@ export interface AgentInfo {
   host_pending?: string | null; // autre nom de poste vu : relevés refusés jusqu'à confirmation de l'admin
   auto_update?: boolean;       // mise à jour automatique : l'agent récupère le script du serveur s'il est plus ancien
   update_requested?: boolean;  // « mettre à jour maintenant » demandé, pas encore pris en compte
+  updates?: boolean | null;     // false: the machine refuses the scripts of the server (MSV_UPDATES=0); null: no report yet
   update_stuck?: boolean;      // update offered two reports ago and the agent still in its old version (agents._public)
   latest_version?: string;     // version du script d'agent servi par cette installation
   outdated?: boolean;          // l'agent est plus ancien que le script servi
@@ -921,7 +922,7 @@ export interface Advice {
   agent_state: "actif" | "silencieux" | "en attente" | null;   // état de l'agent installé, s'il y en a un
 }
 /** npm-api.sh of a Linux agent: own = installed by the agent (it may replace it), auto = it does so by itself; version null: unreadable */
-export interface NpmScriptState { version: string | null; latest: string; own: boolean; auto: boolean; outdated: boolean }
+export interface NpmScriptState { version: string | null; latest: string; own: boolean; auto: boolean; outdated: boolean; refused?: boolean }
 
 export interface AgentsState { agents: AgentInfo[]; report_path: string }
 

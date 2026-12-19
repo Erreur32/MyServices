@@ -6,12 +6,17 @@
   (self-update, below), and may ask it to read the programs installed by hand again now rather than at the end of their 6 h ("read again
   now" in MyServices): it then forgets its own last output of that fixed command and sends one more report a little later.
 - MyServices reads the outputs with the same code as an SSH session, so the machine looks the same whichever way it is followed.
+- The machine may refuse any new script from the server ("updates": false in config.json, the default of a new install): nothing is then
+  downloaded, whatever the server answers, and only the install command run again on the machine changes this script.
+- A new script is installed only when it is signed by the author of MyServices (SIGN_KEY below, the public key this agent was installed with):
+  a hacked server cannot run anything here.
 - Slow commands (apt list, the big files of /var/log, SMART) run at most once per hour or every 6 h: their last output is kept in cache.json
   and sent again in between. The report is sent compressed (gzip).
 
 Config: config.json next to this script ({url, token, interval}). Python 3.6 or newer, standard library only.
 Started by a systemd timer (see install.sh).
 """
+import base64
 import gzip
 import hashlib
 import json
@@ -28,6 +33,7 @@ import urllib.request
 
 VERSION = "__VERSION__"
 COMMANDS = __COMMANDS__                  # filled in by the server when it serves this file
+SIGN_KEY = "__SIGN_KEY__"                  # public key of the updates (RSA modulus, hexadecimal); empty: an image built without one
 SMART_LIST = __SMART_LIST__              # lists the disks; one SMART command per disk follows
 SMART_FMT = __SMART_FMT__
 CACHED = __CACHED__                      # {command: seconds}: outputs kept and sent again for that long instead of running the command
@@ -232,9 +238,41 @@ def npm_answers(path):
         return False
 
 
+def signed(name, version, sha, sig):
+    """True when the author's key signed this very script in this version (RSA, PKCS#1 v1.5, SHA-256, see msv/machines/agent_signing.py)."""
+    data = ("myservices-agent\n%s\n%s\n%s" % (name, version, sha)).encode()
+    try:
+        n, raw = int(SIGN_KEY, 16), base64.b64decode(str(sig or ""))
+    except ValueError:
+        return False
+    size = (n.bit_length() + 7) // 8
+    tail = bytes.fromhex("3031300d060960864801650304020105000420") + hashlib.sha256(data).digest()
+    want = b"\x00\x01" + b"\xff" * (size - len(tail) - 3) + b"\x00" + tail
+    return len(raw) == size and pow(int.from_bytes(raw, "big"), 65537, n).to_bytes(size, "big") == want
+
+
+def newer(version, mine):
+    """True for a version above the one in place: a signed old script, with its old faults, is not put back."""
+    numbers = [re.findall(r"\d+", str(v or "")) for v in (version, mine)]
+    return [int(x) for x in numbers[0]] > [int(x) for x in numbers[1]]
+
+
+def check_script(name, upd, new, mine):
+    """Raises ValueError unless the downloaded script is the announced one, signed, and newer than the one in place."""
+    sha = hashlib.sha256(new).hexdigest()
+    if sha != str(upd["sha256"]):
+        raise ValueError("downloaded %s does not match the announced SHA-256" % name)
+    if not SIGN_KEY:
+        return
+    if not signed(name, upd.get("version"), sha, upd.get("sig")):
+        raise ValueError("%s is not signed by the author of MyServices: refused" % name)
+    if not newer(upd.get("version"), mine):
+        raise ValueError("%s %s is not newer than the one in place: refused" % (name, upd.get("version")))
+
+
 def npm_update(cfg, upd):
     """Only for the npm-api.sh this agent installed (MSV_NPM=install), when the server says it is older than its fixed version and the update
-    is automatic (the default) or asked: download it from the server, check its SHA-256 and its syntax, keep the old one as npm-api.sh.bak,
+    is automatic (the default) or asked: download it from the server, check its SHA-256, its signature and its syntax, keep the old one as npm-api.sh.bak,
     replace it, then read NPM once; on failure the old one is put back. npm-api.conf and the login token are never touched."""
     npm = cfg.get("npm") if isinstance(cfg.get("npm"), dict) else {}
     path = str(npm.get("path") or "")
@@ -244,8 +282,7 @@ def npm_update(cfg, upd):
     try:
         with urllib.request.urlopen(cfg["url"].rstrip("/") + upd["path"], timeout=30) as r:  # NOSONAR S5144: same address as post(); fixed path checked above
             new = r.read()
-        if hashlib.sha256(new).hexdigest() != str(upd["sha256"]):
-            raise ValueError("downloaded npm-api.sh does not match the announced SHA-256")
+        check_script("npm-api.sh", upd, new, npm_version(path))
         tmp = path + ".new"
         with open(tmp, "wb") as f:
             f.write(new)
@@ -364,17 +401,21 @@ def post(cfg, body):
         return json.loads(r.read().decode("utf-8"))
 
 
+def accepts_updates(cfg):
+    """False when this machine refuses the scripts of the server (MSV_UPDATES=0); an install older than this choice accepts them."""
+    return cfg.get("updates") is not False
+
+
 def self_update(cfg, upd):
     """Only when the server asks (automatic update on, or "update now" clicked in MyServices): download the script from the server that
-    already receives the reports, check its SHA-256 and its syntax, then replace this very file. The next run uses it."""
+    already receives the reports, check its SHA-256, its signature and its syntax, then replace this very file. The next run uses it."""
     path = str(upd.get("path") or "")
     if not (path.startswith("/myservices/agent/") and path.endswith(".py") and upd.get("sha256")):
         return
     try:
         with urllib.request.urlopen(cfg["url"].rstrip("/") + path, timeout=30) as r:  # NOSONAR S5144: same address as post(); the path is checked above (/myservices/agent/*.py)
             new = r.read()
-        if hashlib.sha256(new).hexdigest() != str(upd["sha256"]):
-            raise ValueError("downloaded script does not match the announced SHA-256")
+        check_script("agent.py", upd, new, VERSION)
         compile(new, "agent.py", "exec")
         tmp = os.path.join(DIR, "agent.py.new")
         with open(tmp, "wb") as f:
@@ -426,6 +467,10 @@ def follow(cfg, answer):
     replaced: the run stops there."""
     if isinstance(answer.get("backups"), dict) and isinstance(cfg.get("backups"), dict):
         keep_backup_request(answer["backups"])
+    if not accepts_updates(cfg):
+        if answer.get("update") or answer.get("npm_update"):
+            log("update refused: this machine takes no script from the server (updates: false in config.json)")
+        return False
     if isinstance(answer.get("npm_update"), dict):
         npm_update(cfg, answer["npm_update"])
     if isinstance(answer.get("update"), dict):
@@ -454,7 +499,8 @@ def main(again=False):
         if scan:
             cmds["backups"] = scan
     cmds["options"] = [0, json.dumps(install_options(cfg, time.time()))]
-    body = pack({"version": VERSION, "os": os_name(), "host": socket.gethostname(), "interval": int(cfg.get("interval") or 900)}, cmds)
+    body = pack({"version": VERSION, "os": os_name(), "host": socket.gethostname(), "interval": int(cfg.get("interval") or 900),
+                 "updates": accepts_updates(cfg)}, cmds)
     answer = send(cfg, body)
     if answer is None:
         return 1

@@ -16,13 +16,13 @@ describe("commande d'installation de l'agent", () => {
     const fake = ["msv", "agent", "factice"].join("_"), a = installCommand("http://192.168.1.10:5180", fake), b = installCommand("http://192.168.1.10:8091/", fake);
     expect(a).toContain("$env:MSV_URL = 'http://192.168.1.10:5180'");
     expect(b).toContain("$env:MSV_URL = 'http://192.168.1.10:8091'");
-    expect(b?.split("\n")[2]).toBe(`$env:MSV_TOKEN = '${fake}'`);   // le jeton figure dans la troisième ligne, tel quel
+    expect(b?.split("\n")[2]).toBe(`$env:MSV_CODE = '${fake}'`);   // le code figure dans la troisième ligne, tel quel
     expect(installCommand("n'importe quoi", "t")).toBeNull();
   });
   it("commande Linux : variables exportées puis installateur sous sudo", () => {
     const fake = ["msv", "agent", "factice"].join("_"), c = installCommand("http://192.168.1.10:8091/", fake, "linux")?.split("\n");
     expect(c?.[0]).toBe("export MSV_URL='http://192.168.1.10:8091'");
-    expect(c?.[1]).toBe(`export MSV_TOKEN='${fake}'`);
+    expect(c?.[1]).toBe(`export MSV_CODE='${fake}'`);
     expect(c?.[2]).toContain("/agent/install.sh");
     expect(c?.[2]).toContain("sudo env");
     expect(installCommand("n'importe quoi", "t", "linux")).toBeNull();
@@ -32,6 +32,14 @@ describe("commande d'installation de l'agent", () => {
     expect(installCommand("http://192.168.1.10:8091", "t", "linux")).not.toContain("MSV_SUDO");
     expect(installCommand("http://192.168.1.10:8091", "t", "linux", { sudo: true })).toContain("sudo env MSV_SUDO=1 MSV_URL=");
     expect(installCommand("http://192.168.1.10:8091", "t", "windows", { sudo: true })).not.toContain("MSV_SUDO");
+  });
+  it("says in both commands whether the machine takes new scripts, and nothing when it was not chosen", () => {
+    const cmd = (kind: "linux" | "windows", updates?: boolean) => installCommand("http://192.168.1.10:8091", "t", kind, { updates });
+    expect(cmd("linux", true)).toContain("sudo env MSV_UPDATES=1 MSV_URL=");
+    expect(cmd("linux", false)).toContain("sudo env MSV_UPDATES=0 MSV_URL=");
+    expect(cmd("windows", true)).toContain("$env:MSV_UPDATES = '1'\n$env:MSV_URL");
+    expect(cmd("windows", false)).toContain("$env:MSV_UPDATES = '0'\n$env:MSV_URL");
+    for (const kind of ["linux", "windows"] as const) expect(cmd(kind)).not.toContain("MSV_UPDATES");
   });
   it("adds the backup and NPM options, and only safe paths", () => {
     const env = (o: AgentOptions) => /sudo env (.*)MSV_URL=/.exec(installCommand("http://192.168.1.10:8091", "t", "linux", o) ?? "")?.[1];

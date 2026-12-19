@@ -11,6 +11,16 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.66.0 (2026-12-19)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Security
+- **A machine may refuse the scripts this server offers** (Linux agent 20, Windows agent 13). A new install refuses them by default: a hacked server cannot install anything there, and an update is made by running a new command on the machine. The box « Accept the new scripts » of the command (`MSV_UPDATES=1`) lets the agent update itself. Agents already installed keep accepting; `MSV_UPDATES=0` makes them refuse. The choice covers npm-api.sh too, and the Agents page shows it.
+- **The scripts of the agents can be signed.** The author signs them when a version is made, with a key that is never on a server. Once a version carries the public key, an agent installs an update only when that key signed this very script, in a version newer than its own. An agent installed before that takes one last update checked by its fingerprint only.
+- **The install command of an agent no longer holds its token.** It holds a code that works once, for 24 hours, exchanged on the machine for the token. A command left in the history of a terminal is worth nothing once used. `MSV_TOKEN` still works.
+- **Vite 6.4.6** (development server only, not in the image's running code): fixes a critical advisory.
+
 ## v0.65.0 (2026-12-19)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

@@ -313,7 +313,8 @@ def agents_points(agents: list[dict], down: frozenset[str] = frozenset()) -> dic
     n = len(live)
     off = [a.get("state") == "silencieux" and a.get("ip") in down for a in live]
     # « late » = what the page's button would ask: manual agents with an old script, not asked yet, whose machine answers
-    late = sum(1 for a, o in zip(live, off) if a.get("outdated") and not a.get("update_requested") and not a.get("auto_update") and not o)
+    late = sum(1 for a, o in zip(live, off) if a.get("outdated") and not a.get("update_requested") and not a.get("auto_update")
+               and a.get("updates") is not False and not o)
     scores = [agent_health(a) or 0 for a, o in zip(live, off) if not o]
     out = {AGENTS_RUNNING: (sum(1 for a in live if a.get("state") == "actif"), n), AGENTS_LATE: (n - late, n)}
     if scores:

@@ -3,6 +3,7 @@
 # PowerShell 5.1 compatible. Config: %ProgramData%\MyServices-Agent\config.json ({url, token, interval}).
 $ErrorActionPreference = 'Stop'
 $Version = '__VERSION__'
+$SignKey = '__SIGN_KEY__'  # public key of the updates (RSA modulus, hexadecimal); empty: an image built without one
 $Dir = $PSScriptRoot  # the folder this script lives in (installed: %ProgramData%\MyServices-Agent), so a copy elsewhere keeps its own config and stays there after a self-update
 $LogPath = Join-Path $Dir 'agent.log'
 $StatePath = Join-Path $Dir 'state.json'
@@ -16,6 +17,19 @@ function Log($msg) {
     if ((Test-Path $LogPath) -and (Get-Item $LogPath).Length -gt 200KB) { Move-Item $LogPath "$LogPath.old" -Force }
     Add-Content -Path $LogPath -Value $line
   } catch { }
+}
+
+# True when the author's key signed this very script in this version (RSA, PKCS#1 v1.5, SHA-256, see msv/machines/agent_signing.py)
+function Signed($version, $sha, $sig) {
+  if (-not $sig) { return $false }
+  $key = New-Object Security.Cryptography.RSAParameters
+  $key.Modulus = [byte[]]@(for ($i = 0; $i -lt $SignKey.Length; $i += 2) { [Convert]::ToByte($SignKey.Substring($i, 2), 16) })
+  $key.Exponent = [byte[]](1, 0, 1)
+  $rsa = New-Object Security.Cryptography.RSACryptoServiceProvider
+  try {
+    $rsa.ImportParameters($key)
+    return $rsa.VerifyData([Text.Encoding]::UTF8.GetBytes("myservices-agent`nagent.ps1`n$version`n$sha"), 'SHA256', [Convert]::FromBase64String([string]$sig))
+  } finally { $rsa.Dispose() }
 }
 
 function Json($v) { ConvertTo-Json -InputObject $v -Compress }
@@ -56,7 +70,9 @@ try {
   $w = if (-not ($o -and $o.os.n -and $o.boot)) { Get-CimInstance Win32_OperatingSystem }   # only when the report lacks them
   $os = if ($w) { $w.Caption } else { [string]$o.os.n }
   $boot = if ($w) { $w.LastBootUpTime } else { [datetime]$o.boot }
-  $body = '{{"version":{0},"os":{1},"host":{2},"interval":{3},"data":{4}}}' -f (Json $Version), (Json $os), (Json ([Environment]::MachineName)), [int]$cfg.interval, $data
+  # "updates": false in config.json (the default of a new install): this PC takes no script from the server, whatever it answers
+  $accepts = -not ($cfg.updates -eq $false)
+  $body = '{{"version":{0},"os":{1},"host":{2},"interval":{3},"updates":{5},"data":{4}}}' -f (Json $Version), (Json $os), (Json ([Environment]::MachineName)), [int]$cfg.interval, $data, (Json $accepts)
   # Right after a boot the network (DNS, DHCP) is often not ready yet: retry instead of waiting for the next scheduled run
   $uptime = ((Get-Date) - $boot).TotalMinutes
   $tries = if ($uptime -lt 15) { 24 } else { 3 }  # just booted: up to ~6 min (24 x 15 s); otherwise 3 tries
@@ -76,13 +92,16 @@ try {
   }
   Log "report sent to $($cfg.url) (agent $Version)"
   # Self-update, only when the server asks for it (automatic update on, or "update now" clicked in MyServices): download the script from the
-  # server that already receives the reports, check its SHA-256 and its syntax, then replace this very file. The next run uses it.
-  if ($r.update -and $r.update.sha256 -and $r.update.path -like '/myservices/agent/*') {
+  # server that already receives the reports, check its SHA-256, its signature and its syntax, then replace this very file. The next run uses it.
+  if ($r.update -and -not $accepts) { Log 'update refused: this PC takes no script from the server (updates: false in config.json)' }
+  if ($accepts -and $r.update -and $r.update.sha256 -and $r.update.path -like '/myservices/agent/*') {
     try {
       $new = (Invoke-WebRequest -Uri ($cfg.url.TrimEnd('/') + $r.update.path) -UseBasicParsing -TimeoutSec 30).Content
       if ($new -is [byte[]]) { $new = [Text.Encoding]::UTF8.GetString($new) }
       $sha = -join ((New-Object Security.Cryptography.SHA256Managed).ComputeHash([Text.Encoding]::UTF8.GetBytes($new)) | ForEach-Object { $_.ToString('x2') })
       if ($sha -ne [string]$r.update.sha256) { throw 'downloaded script does not match the announced SHA-256' }
+      if ($SignKey -and -not (Signed $r.update.version $sha $r.update.sig)) { throw 'the script is not signed by the author of MyServices: refused' }
+      if ($SignKey -and [int]$r.update.version -le [int]$Version) { throw "version $($r.update.version) is not newer than this one: refused" }
       $tmp = "$PSCommandPath.new"
       [IO.File]::WriteAllText($tmp, $new, (New-Object Text.UTF8Encoding($true)))
       $perr = $null; [void][Management.Automation.Language.Parser]::ParseFile($tmp, [ref]$null, [ref]$perr)

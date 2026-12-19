@@ -20,6 +20,7 @@ import argparse
 import datetime as dt
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -130,6 +131,13 @@ def apply(root: Path, new: str, date: dt.date) -> dict[str, str]:
     return files
 
 
+def signatures() -> None:
+    """ReleaseError when an agent script changed since it was signed: the installed agents would refuse it."""
+    done = subprocess.run([sys.executable, str(ROOT / "scripts/sign_agents.py"), "--check"], capture_output=True, text=True, check=False)
+    if done.returncode:
+        raise ReleaseError("signatures des agents : " + (done.stdout or done.stderr).strip()[-300:] + " (python3 scripts/sign_agents.py)")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("target", nargs="?", help="X.Y.Z, patch, minor ou major (rien : seulement vérifier)")
@@ -149,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
         new = bump(old, args.target) if args.target in ("patch", "minor", "major") else args.target
         date = dt.date.fromisoformat(args.date) if args.date else dt.date.today()
         files = apply(ROOT, new, date)
+        signatures()
     except (ReleaseError, ValueError) as e:
         print(f"✗ {e}", file=sys.stderr)
         return 1

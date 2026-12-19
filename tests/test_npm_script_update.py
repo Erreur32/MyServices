@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from msv.machines import agents  # noqa: E402
+from msv.machines import agent_signing, agents  # noqa: E402
 from msv.remote import npmapi  # noqa: E402
 
 OLD = b'#!/bin/bash\nVERSION="3.6.9"\necho old\n'
@@ -33,7 +33,7 @@ def agent_ns() -> dict:
 class ServerState(unittest.TestCase):
     def test_state_of_the_script(self):
         own = agents.npm_state(report({"npm": "", "npmVersion": "3.6.9", "npmAuto": True}))
-        self.assertEqual(own, {"version": "3.6.9", "latest": npmapi.SCRIPT_VERSION, "own": True, "auto": True, "outdated": True})
+        self.assertEqual(own, {"version": "3.6.9", "latest": npmapi.SCRIPT_VERSION, "own": True, "refused": False, "auto": True, "outdated": True})
         self.assertFalse(agents.npm_state(report({"npm": "", "npmVersion": npmapi.SCRIPT_VERSION}))["outdated"])
         self.assertTrue(agents.npm_state(report({"npm": ""}  | {"npmVersion": "3.6.9"}))["auto"])   # said nothing: on, the default
 
@@ -63,7 +63,7 @@ class ServerOffer(unittest.TestCase):
 
     def test_offered_to_its_own_old_script(self):
         got = self.offer({"npm": "", "npmVersion": "3.6.9", "npmAuto": True})
-        self.assertEqual(got, {"version": npmapi.SCRIPT_VERSION, "path": "/myservices/agent/npm-api.sh", "sha256": npmapi.SCRIPT_SHA256})
+        self.assertEqual(got, {"version": npmapi.SCRIPT_VERSION, "path": "/myservices/agent/npm-api.sh", "sha256": npmapi.SCRIPT_SHA256, "sig": agent_signing.signature("npm-api.sh", npmapi.SCRIPT_VERSION, npmapi.SCRIPT_SHA256)})
 
     def test_auto_off_only_when_asked(self):
         options = {"npm": "", "npmVersion": "3.6.9", "npmAuto": False}
@@ -98,7 +98,7 @@ class AgentSide(unittest.TestCase):
         self.path = str(Path(self.dir, "npm", "npm-api.sh"))
         Path(self.path).write_bytes(OLD)
         self.ns = agent_ns()
-        self.ns.update(DIR=self.dir, log=lambda m: self.logs.append(m))
+        self.ns.update(DIR=self.dir, log=lambda m: self.logs.append(m), SIGN_KEY="")   # fake scripts, not signed: see test_agent_signing
         self.logs = []
         self.cfg = {"url": "http://msv:8090", "token": "msv_agent_x", "npm": {"path": self.path, "user": "", "auto": True}}
 

@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from msv.api import server as core
-from msv.api.common import AGENT_REPORT, API, MCP, SECURITY_HEADERS, admin_only, admin_write, agents_store, app, deny, ip_of, session_admin, store, tokens_store
+from msv.api.common import AGENT_ENROLL, AGENT_REPORT, API, MCP, SECURITY_HEADERS, admin_only, admin_write, agents_store, app, deny, ip_of, session_admin, store, tokens_store, too_many_bad
 
 router = APIRouter()
 
@@ -188,6 +188,23 @@ def refresh_after_report(a: dict, report: dict, before, now) -> None:
         core.run_chain(["collect"], f"relevé de l'agent {a['name']} (version {report.get('version')})")
 
 
+class EnrollCode(BaseModel):
+    code: str = Field(max_length=100)
+
+
+@router.post(AGENT_ENROLL, tags=["agents"], summary="Échanger le code à usage unique d'une commande d'installation contre le jeton de l'agent")
+def agent_enroll(body: EnrollCode, request: Request):
+    ip = ip_of(request)
+    if denied := too_many_bad(ip):
+        return denied
+    if (got := agents_store().enroll(body.code)) is None:
+        agents_store().note_bad(ip)
+        return deny(401, "code déjà utilisé, expiré ou inconnu : créer une nouvelle commande")
+    raw, info = got
+    store().audit("agent inscrit", "agent", ip, f"« {info['name']} » ({info['ip']})")
+    return {"token": raw}
+
+
 async def read_body(request: Request, limit: int) -> bytes | None:
     """The body of a request, read piece by piece; None as soon as it goes over `limit` bytes: the rest never reaches the memory."""
     size = request.headers.get("content-length", "")
@@ -348,10 +365,11 @@ def agents_create(body: NewAgent, request: Request):
     try:
         url = agents.clean_url(body.url) if body.url else base_url(request)
         raw, info = agents_store().create(body.ip, body.name, u["username"], body.kind)
+        code = agents_store().issue_code(info["id"])
     except agents.AgentError as e:
         return deny(400, str(e))
     store().audit("agent créé", u["username"], ip, f"« {body.name} » ({info['ip']})")
-    return {"token": raw, "info": info, "url": url, "command": agents.install_command(url, raw, info["kind"])}
+    return {"token": raw, "code": code, "info": info, "url": url, "command": agents.install_command(url, code, info["kind"])}
 
 
 class AgentChange(BaseModel):

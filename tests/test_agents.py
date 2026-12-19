@@ -8,6 +8,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 try:
@@ -449,7 +450,7 @@ class Agents(unittest.TestCase):
                         headers={**self.h, "X-Forwarded-Proto": "https", "X-Forwarded-Host": "ms.lan"})
         cmd = r.json()["command"]
         self.assertIn("$env:MSV_URL = 'https://ms.lan'", cmd)
-        self.assertIn(f"$env:MSV_TOKEN = '{r.json()['token']}'", cmd)
+        self.assertIn(f"$env:MSV_CODE = '{r.json()['code']}'", cmd)
         self.assertIn("$env:MSV_URL/agent/install.ps1", cmd)          # root address; the old /myservices/agent/… one still works (test above)
 
     def test_adresse_corrigee_a_la_main(self):
@@ -577,6 +578,35 @@ class Agents(unittest.TestCase):
         self.assertNotIn("update", self.send(token, {**REPORT, "version": agents.VERSION}).json())
         self.assertTrue(next(a for a in self.c.get(BASE + "/agents", headers=self.h).json()["agents"] if a["id"] == info["id"])["auto_update"])
 
+    def test_machine_that_refuses_updates_is_offered_nothing(self):
+        token, info = self.create()
+        listed = lambda: next(a for a in self.c.get(BASE + "/agents", headers=self.h).json()["agents"] if a["ip"] == info["ip"])  # noqa: E731
+        ask = lambda: self.c.post(BASE + f"/agents/{listed()['id']}/update", headers=self.h)  # noqa: E731
+        self.assertIsNone(listed()["updates"])                                      # nothing said before the first report
+        old = {**REPORT, "version": "1"}
+        self.send(token, old)
+        self.assertTrue(listed()["updates"])                                        # an agent older than this choice accepts
+        self.assertEqual(ask().status_code, 200)
+        self.assertNotIn("update", self.send(token, {**old, "updates": False}).json())   # asked before the machine said no
+        self.assertFalse(listed()["updates"])
+        self.assertEqual(ask().status_code, 400)
+        self.c.patch(BASE + f"/agents/{info['id']}", json={"auto_update": True}, headers=self.h)
+        self.assertNotIn("update", self.send(token, {**old, "updates": False}).json())   # automatic: refused too
+        self.assertFalse(listed()["update_stuck"])
+        self.create()                                                               # a new command keeps what the machine said
+        self.assertFalse(listed()["updates"])
+
+    def test_code_of_the_command_exchanged_without_a_session(self):
+        r = self.c.post(BASE + "/agents", json={"ip": "192.168.1.77", "name": "Coded"}, headers=self.h).json()
+        self.assertNotIn(r["token"], r["command"])
+        got = self.anon.post(BASE + "/agent/enroll", json={"code": r["code"]})
+        self.assertEqual(got.status_code, 200, got.text)
+        self.assertEqual(self.send(r["token"]).status_code, 401)
+        self.assertEqual(self.send(got.json()["token"]).status_code, 200)
+        self.assertEqual(self.anon.post(BASE + "/agent/enroll", json={"code": r["code"]}).status_code, 401)   # once
+        with mock.patch.object(agents, "BAD_MAX", 1):
+            self.assertEqual(self.anon.post(BASE + "/agent/enroll", json={"code": "msv_code_guess"}).status_code, 429)
+
     def test_update_offered_but_not_taken_is_told(self):
         token, info = self.create()
         listed = lambda: next(a for a in self.c.get(BASE + "/agents", headers=self.h).json()["agents"] if a["id"] == info["id"])
@@ -619,7 +649,7 @@ class Agents(unittest.TestCase):
         self.assertEqual(agents.docker_of({"data": {"dk": "seule|ligne|0.0.0.0:80->80/tcp|Up|bridge"}})[0]["ports"], [(80, 80)])   # PowerShell : un seul élément = texte
 
     def test_script_ascii_et_version(self):
-        self.assertEqual(agents.VERSION, "12")
+        self.assertEqual(agents.VERSION, "13")
         agents.script("agent.ps1").encode("ascii")
 
     def test_titres_de_mises_a_jour_au_format_powershell_5_1(self):

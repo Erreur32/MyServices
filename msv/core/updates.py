@@ -36,7 +36,7 @@ def machines(hosts: list[dict]) -> list[dict]:
 def agents(rows: list[dict]) -> list[dict]:
     """MyServices agents (not revoked) older than the script the server hands out."""
     return [{"machine": a.get("name"), "ip": a.get("ip"), "kind": a.get("kind"), "version": a.get("version"), "latest": a.get("latest_version"),
-             "auto_update": bool(a.get("auto_update")), "update_requested": bool(a.get("update_requested")), "stuck": bool(a.get("update_stuck")),
+             "auto_update": bool(a.get("auto_update")), "update_requested": bool(a.get("update_requested")), "stuck": bool(a.get("update_stuck")), "refused": a.get("updates") is False,
              "state": a.get("state")}
             for a in rows if not a.get("revoked") and a.get("outdated")]
 
