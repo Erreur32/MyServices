@@ -35,7 +35,7 @@ class Signatures(unittest.TestCase):
         cls.key, cls.public = rsa_key()
 
     def agent(self, public: str) -> dict:
-        ns: dict = {"__name__": "agent_test", "__file__": "agent.py"}
+        ns: dict = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}   # a full path: coverage would look for a relative one in the repo
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         ns["SIGN_KEY"] = public
         return ns
