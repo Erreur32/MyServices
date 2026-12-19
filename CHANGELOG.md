@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.65.0 (2026-12-19)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **Two more connectors can stay in reserve.** Proxmox Datacenter Manager while the Proxmox VE connectors read all its nodes, guests and storages; the UPnP box while the connector of the box itself reads the same Internet line and gives as much. They take over when the other one fails, and « Always read » keeps them read.
 
