@@ -5,6 +5,14 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.64.1 → 0.65.0
+
+**The server: nothing to do.** No volume or database change.
+
+**Linux agents: run their install command again, when you like.** An agent already installed keeps working as before, and its automatic update only replaces its script. The tighter service and the exact SMART rules are set by the install command: Settings › Agents asks to run it again for the agents that send their install number; run it again for the older ones too. If the machine reads the health of its disks, add `MSV_SMART=1` after `sudo env` as the first time. Start with one machine and check its next report before the others.
+
+Good to know: with the new SMART rules, a disk added to the machine later is read only once the install command is run again. Proxmox Datacenter Manager and the UPnP box may now show « In reserve » when another source already reads the same data; « Always read » in their settings turns it off. A new address of a vCenter VM may show up to 6 h late.
+
 ## 0.64.0 → 0.64.1
 
 **Nothing to do.** No volume, agent or database change. Good to know: Netatmo may now show « In reserve » when Home Assistant reads all its working devices; « Always read » in its settings turns it off.
