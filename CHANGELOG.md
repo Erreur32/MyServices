@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.63.0 (2026-12-19)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **A connector can stay in reserve.** When another source already gives everything a connector read, the service is not asked any more: Netatmo behind Home Assistant, UniFi behind MynetworK, Glances and Netdata behind the agent of the same machine. The card says « In reserve » and which source reads the data. If that source fails or gives less, the connector is read again in the same collection; it is also read once a day, to notice a new device. « Always read » in its settings, or a reading period of its own, turns this off.
 
