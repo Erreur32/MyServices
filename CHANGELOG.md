@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Fixed
+- **A broken Netatmo sensor no longer keeps Netatmo out of reserve.** A sensor that is unreachable and gives no value at all was still expected from Home Assistant, which stops listing it after a restart. A sensor that answers is still required there.
+
 ## v0.64.0 (2026-12-19)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
