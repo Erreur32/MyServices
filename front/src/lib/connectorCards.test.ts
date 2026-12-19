@@ -8,9 +8,15 @@ const inst = (status: Partial<NonNullable<ConnectorInstance["status"]>> | null, 
   type: "x", label: "X", name: "x", config: {}, set: {}, enabled,
   status: status && { type: "x", name: "x", ok: true, message: "OK", version: null, version_tested: null, stale: false, failures: 0, ...status },
 }) as ConnectorInstance;
+const reserve = { ok: true, standby: "Home Assistant", message: "en réserve : déjà lu par Home Assistant" };
 const card = (over: Partial<ServiceStatus>) => over as ServiceStatus;
 
 describe("connector cards", () => {
+  it("a connector in reserve is neither read nor in trouble", () => {
+    const v = cardView(inst(reserve));
+    expect([v.tone, v.state, v.source]).toEqual(["off", "En réserve", ""]);
+  });
+
   it("names what is counted and hides the counters of its own lists", () => {
     const v = cardView(inst({ found: [{ name: "facts", count: 4 }, { name: "problems", count: 0 }, { name: "hosts", count: 110 }, { name: "dead", count: 2 }, { name: "custom", count: 1 }] }));
     expect(v.figures.map((f) => [f.label, f.value, f.tone])).toEqual([["hôtes", "110", undefined], ["morts", "2", "warn"], ["custom", "1", undefined]]);

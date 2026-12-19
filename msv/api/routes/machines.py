@@ -195,12 +195,15 @@ def network_settings_set(body: NetscanEvery, request: Request):
 @router.get(API + "/unifi/cards", tags=["réseau"], summary="Appareils UniFi avec leurs ports, pour les cartes de l'onglet Réseau")
 def unifi_cards():
     from msv.collect import unifi_cards as uc
+    uc.viewed()
     return uc.read(core.CFG)
 
 
 @router.get(API + "/network/stats", tags=["réseau"], summary="Statistiques du scan et volume par client lus par MynetworK (onglet Réseau)")
 def network_stats(traffic: str = "live"):
     from msv.collect import network_stats as ns
+    from msv.collect import unifi_cards as uc
+    uc.viewed()
     return ns.read(core.CFG, traffic)
 
 

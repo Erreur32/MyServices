@@ -598,6 +598,11 @@ def reread_connector(type_: str, name: str, why: str) -> None:
         tmp.replace(f)
     except OSError:
         pass   # no mark: the page shows the old state until the collection, as before
+    from msv.collect import readers
+    try:
+        readers.settings_changed(Path(core.CFG["state_dir"]) / core.CONNECTORS_FILE, type_, name)
+    except OSError:
+        pass   # it is then tried again at the end of its wait
     if core.enabled("collect"):
         core.run_chain(["collect"], why)
 

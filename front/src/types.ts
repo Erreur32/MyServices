@@ -337,6 +337,7 @@ export interface BoxReading {
 export interface NetatmoModule {
   id?: string | null; name: string; type?: string | null; group?: string; room?: string | null; reachable: boolean;
   battery: number | null; low: boolean; last_seen?: number | null; values: Record<string, number | string>;
+  entities?: Record<string, string>;              // read through Home Assistant: its entity of each measure
   source?: { connector: string; name: string };   // where the curves are read from, set by the page
 }
 export interface HouseRead { modules: NetatmoModule[]; rooms: { name: string; temperature: number | null; setpoint: number | null }[]; problems: string[] }
@@ -767,6 +768,7 @@ export interface ConnectorStatus {
   version_tested: boolean | null;
   stale: boolean;
   failures: number;
+  standby?: string;   // in reserve: who already reads the same data
   warning?: string;   // read fine but incomplete (ss without root): orange, not a failure
   found?: { name: string; count: number }[];
   pending?: boolean;   // saved or switched on after the last collection: being read again

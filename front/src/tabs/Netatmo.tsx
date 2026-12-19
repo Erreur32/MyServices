@@ -28,10 +28,10 @@ const CO2_ZONES = "linear-gradient(90deg, rgb(var(--ok)) 0 36.4%, rgb(var(--warn
 
 type Curves = Record<string, HouseCurves>;
 
-/** The 24 hours of every sensor, read once when the page opens (the connector keeps them 10 minutes): none for a device Netatmo itself does not serve */
+/** The 24 hours of every sensor, read once when the page opens (the connector keeps them 10 minutes): through Home Assistant, from its own history */
 function useCurves(sensors: NetatmoModule[]): Curves {
   const [all, setAll] = useState<Curves>({});
-  const wanted = sensors.filter((m) => m.id && m.source?.connector === "netatmo"), key = wanted.map((m) => m.id).join(",");
+  const wanted = sensors.filter((m) => m.id && (m.source?.connector === "netatmo" || Object.keys(m.entities ?? {}).length > 0)), key = wanted.map((m) => m.id).join(",");
   useEffect(() => {
     let live = true;
     for (const m of wanted) {

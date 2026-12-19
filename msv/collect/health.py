@@ -47,7 +47,7 @@ from msv.core.config import CFG, db_path, next_timer_run
 from msv.core import inventory_cache, nosudo
 from msv.machines.winname import windows_name
 from msv.core.docker_state import allowed_names, intended_stop
-from msv.collect import installed, kernel_known, readers, tile_history
+from msv.collect import installed, kernel_known, readers, standby, tile_history
 from msv.remote.sshmux import SSH_MUX, ssh_run
 from msv.core.plural import agree, plural
 
@@ -1534,7 +1534,7 @@ def host_from_api(hc: dict, b: dict) -> dict:
     return h
 
 
-API_REUSE_S = 600   # a service's API read less than 10 minutes ago is not read again for the health
+API_REUSE_S = 1200   # a service's API read by this collection or the previous one is not read again for the health
 
 
 def _api_data(c, state: dict, cached_only: bool) -> dict | None:
@@ -1543,15 +1543,17 @@ def _api_data(c, state: dict, cached_only: bool) -> dict | None:
     data = cbase.recent(c, state, max(API_REUSE_S, readers.max_age(c, CFG["fast_every"])) if readers.on(CFG) else API_REUSE_S)   # read by the server's reader or the collection a moment ago: no second call for the same data
     if data is not None or cached_only:
         return data
+    if readers.on(CFG) and readers.resting(c, state):   # it failed a moment ago: not asked again yet
+        return state[f"{c.type}/{c.name}"].get("last")
     data, st = cbase.run_isolated(c, state, 60)
     cbase.merge_state(CONNECTORS_STATE, state, [f"{c.type}/{c.name}"])
     return data if st.ok or st.stale else None
 
 
-def api_systems(meta: dict, cached_only: bool = False) -> dict:
+def api_systems(meta: dict, cached_only: bool = False, fresh: set[str] | None = None) -> dict:
     """{IP: système au format Beszel} des machines lues par l'API d'un service relié : Glances ou Netdata (sur la machine même), puis
     Home Assistant (capteurs System Monitor / Supervisor de la machine hôte). cached_only: what was read a moment ago, never a new call
-    (the pass of one machine after an agent report)."""
+    (the pass of one machine after an agent report). fresh: the machines whose agent just reported, their Glances or Netdata stays in reserve."""
     import connectors
     import connectors.base as cbase
     from msv.api.api_link import host_ip
@@ -1561,7 +1563,10 @@ def api_systems(meta: dict, cached_only: bool = False) -> dict:
         return {}
     machines, found = meta.get("machines", {}), {}
     state = cbase.load_state(CONNECTORS_STATE)
+    hosts = standby.last_hosts(STATS_JSON) if fresh else []
     for c in conns:
+        if hosts and readers.on(CFG) and standby.reader(c, state, hosts, fresh):
+            continue
         host = (_api_data(c, state, cached_only) or {}).get("host")
         if not host:
             continue
@@ -2397,7 +2402,7 @@ def main() -> None:
     except (OSError, ValueError):
         prev_state = {}
     prev_levels, prev_hot, now = prev_state.get("levels", {}), prev_state.get("hot", {}), time.time()
-    apis = api_systems(meta, cached_only=bool(only))
+    apis = api_systems(meta, cached_only=bool(only), fresh={ip for ip, a in agents.items() if agent_fresh(a)})
     # Beszel is read for a whole pass, or for the one machine asked for (even a « often off » one: Beszel may be telling it is up)
     needs_beszel = any(hc["target"] is None or "beszel" in source_order(hc, agents.get(hc["ip"])) for hc in candidates if not only or hc["ip"] == only)
     besz, besz_status = beszel_systems(meta) if (not only or needs_beszel or only in meta.get("machines", {})) else ({}, [])

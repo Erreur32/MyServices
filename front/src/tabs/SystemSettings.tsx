@@ -291,7 +291,7 @@ const LIVE_FIELDS: { key: LiveKey; label: string; unit: string; hint: string }[]
   { key: "pulse_every", label: tx("Pouls (ping des machines)"), unit: "s", hint: tx("Un ping de chaque machine suivie : l'état en ligne ou hors ligne est vivant. 0 = coupé.") },
   { key: "pulse_confirm", label: tx("Pouls à confirmer"), unit: "×", hint: tx("Nombre de pouls de suite avant d'annoncer qu'une machine est tombée ou revenue (un paquet perdu ne compte pas).") },
   { key: "ports_every", label: tx("Pouls (port des services)"), unit: "s", hint: tx("Une connexion au port de chaque service web : une panne se voit sans attendre deux collectes. Les erreurs 5xx et les sites publics restent vus à la collecte. 0 = coupé.") },
-  { key: "fast_every", label: tx("Lecture des connecteurs"), unit: "s", hint: tx("Le serveur lit chaque connecteur à cette période, sauf ceux qui ont la leur (Collecte › Connecteurs, « Lecture toutes les »). La collecte, la santé et la page réutilisent ce relevé. 0 = coupé : chaque tâche lit elle-même.") },
+  { key: "fast_every", label: tx("Lecture des connecteurs"), unit: "s", hint: tx("Période des connecteurs montrés en direct (MynetworK, Beszel, Proxmox, GPU, box internet), sauf ceux qui ont la leur (Collecte › Connecteurs, « Lecture toutes les »). Les autres sont lus à chaque collecte. 0 = coupé : chaque tâche lit elle-même.") },
 ];
 
 /** Settings of the live checks: the ping of every machine and the light connector reads (PUT system/live-checks, applied at the next pass) */
