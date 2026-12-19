@@ -14,6 +14,7 @@ The session is closed at the end (DELETE). Nothing else is ever written. A self-
 from __future__ import annotations
 
 import base64
+import time
 import urllib.parse
 
 from connectors.base import Connector, ConnectorError, Field, Result
@@ -23,6 +24,9 @@ REST_PREFIX = "/rest"
 
 MAX_VMS = 500
 MAX_IDENTITY = 200   # guest identity is one call per VM: the first ones only on a very big vCenter
+IDENTITY_TTL = 6 * 3600   # s, the name, address and system of a VM are asked again after this
+IDENTITY_RETRY = 3600   # s, the same for a VM that gave no address (no VMware Tools)
+IDENTITY_LOST = 24 * 3600   # s, a VM whose Tools no longer answer keeps its last address this long
 
 
 def _pct(used, total):
@@ -109,11 +113,7 @@ class VCenter(Connector):
                         guests.append({"vmid": v["vm"], "name": v.get("name"), "type": "vm", "node": h.get("name"), "status": "running" if on else "stopped",
                                        "template": False, "cpu_pct": None, "mem_pct": None, "uptime": None, "cpus": v.get("cpu_count"),
                                        "maxmem": mib * 2**20 if isinstance(mib, int) else None, "tags": []})
-            for g in [g for g in guests if g["status"] == "running"][:MAX_IDENTITY]:
-                ident = self._get(token, prefix, f"/vcenter/vm/{urllib.parse.quote(str(g['vmid']))}/guest/identity", optional=True)
-                if isinstance(ident, dict):
-                    g["ip"], g["hostname"] = ident.get("ip_address"), ident.get("host_name")
-                    g["os"] = (ident.get("full_name") or {}).get("default_message") if isinstance(ident.get("full_name"), dict) else None
+            self._identify(token, prefix, [g for g in guests if g["status"] == "running"][:MAX_IDENTITY])
             stores = self._get(token, prefix, "/vcenter/datastore", optional=True) or []
             storage = []
             for d in stores if isinstance(stores, list) else []:
@@ -127,6 +127,28 @@ class VCenter(Connector):
         return {"nodes": nodes, "guests": guests, "storage": storage, "backups": None,
                 "totals": {"vm": len(guests), "lxc": 0, "running": sum(1 for g in guests if g["status"] == "running"),
                            "stopped": sum(1 for g in guests if g["status"] != "running")}}
+
+    def _identify(self, token: str, prefix: str, running: list[dict]) -> None:
+        """Adds the address, host name and system of the running VMs. One call per VM: the answers are kept, a stopped VM is forgotten."""
+        key = f"vcenter-identity-{self._base()}"
+        kept = (self.ctx.kept(key) or {}).get("value") or {}
+        known = {vm: self._identity(token, prefix, vm, kept.get(vm)) for vm in (str(g["vmid"]) for g in running)}
+        for g in running:
+            g.update({k: v for k, v in known[str(g["vmid"])].items() if k != "at"})
+        if known != kept:
+            self.ctx.keep(key, known)
+
+    def _identity(self, token: str, prefix: str, vm: str, old: dict | None) -> dict:
+        """{"at", "ip", "hostname", "os"} of a VM: the kept one while it is recent enough, else a new answer."""
+        now = time.time()
+        has_ip, age = bool(old and old.get("ip")), now - old["at"] if old else 0
+        if old and age < (IDENTITY_TTL if has_ip else IDENTITY_RETRY):
+            return old
+        got = self._get(token, prefix, f"/vcenter/vm/{urllib.parse.quote(vm)}/guest/identity", optional=True)
+        if isinstance(got, dict):
+            name = got.get("full_name")
+            return {"at": now, "ip": got.get("ip_address"), "hostname": got.get("host_name"), "os": name.get("default_message") if isinstance(name, dict) else None}
+        return old if has_ip and age < IDENTITY_LOST else {"at": now}
 
     def version(self) -> str | None:
         """Called before collect() by the runner: its own short session (the version route may need more than Read-only: then None)."""

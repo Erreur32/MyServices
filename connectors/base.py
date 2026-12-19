@@ -148,24 +148,35 @@ class Context:
         """Résultat de fn() (JSON) gardé ttl secondes sous cache_dir : un service lent ou limité n'est pas interrogé à
         chaque passage. Sans cache_dir, ou fichier illisible : fn() est appelée sans rien garder. Écriture atomique ;
         une erreur de fn() n'écrase jamais la valeur gardée."""
-        f = self.cache_dir / ("connectors-" + re.sub(r"[^A-Za-z0-9._-]", "_", key)[:120] + ".json") if self.cache_dir else None
-        if f:
-            try:
-                got = json.loads(f.read_text(encoding="utf-8"))
-                if time.time() - got["at"] < ttl:
-                    return got["value"]
-            except (OSError, ValueError, KeyError, TypeError):
-                pass
+        got = self.kept(key)
+        if got and time.time() - got["at"] < ttl:
+            return got["value"]
         value = fn()
-        if f:
-            try:
-                f.parent.mkdir(parents=True, exist_ok=True)
-                tmp = f.with_suffix(".tmp")
-                tmp.write_text(json.dumps({"at": time.time(), "value": value}, ensure_ascii=False), encoding="utf-8")
-                tmp.replace(f)
-            except (OSError, TypeError, ValueError):
-                pass  # cache indisponible ou valeur non sérialisable : la lecture reste bonne
+        self.keep(key, value)
         return value
+
+    def _cache_file(self, key: str) -> Path | None:
+        return self.cache_dir / ("connectors-" + re.sub(r"[^A-Za-z0-9._-]", "_", key)[:120] + ".json") if self.cache_dir else None
+
+    def kept(self, key: str) -> dict | None:
+        """{"at", "value"} of what keep() wrote, whatever its age; None without any."""
+        f = self._cache_file(key)
+        try:
+            got = json.loads(f.read_text(encoding="utf-8")) if f else None
+        except (OSError, ValueError):
+            return None
+        return got if isinstance(got, dict) and isinstance(got.get("at"), (int, float)) and "value" in got else None
+
+    def keep(self, key: str, value: object) -> None:
+        if not (f := self._cache_file(key)):
+            return
+        try:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            tmp = f.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"at": time.time(), "value": value}, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(f)
+        except (OSError, TypeError, ValueError):
+            pass  # cache indisponible ou valeur non sérialisable : la lecture reste bonne
 
     def http(self, url: str, *, method: str = "GET", body: dict | None = None, headers: dict | None = None,
              verify_tls: bool = True, timeout: float | None = None, binary: bool = False, form: dict | None = None,

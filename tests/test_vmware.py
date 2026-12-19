@@ -6,10 +6,12 @@ server (routes after the vSphere Automation API documentation). Neither a real E
 import base64
 import json
 import sys
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import connectors  # noqa: E402
@@ -138,6 +140,7 @@ TOKEN = "sess-" + "y" * 10
 class FakeVc(BaseHTTPRequestHandler):
     seen: list = []
     old = False   # vCenter 6.7: only /rest
+    no_tools = False
 
     def log_message(self, *a):
         pass
@@ -182,7 +185,7 @@ class FakeVc(BaseHTTPRequestHandler):
             "/vcenter/datastore": [{"datastore": "ds-1", "name": "datastore1", "type": "VMFS", "capacity": 1000, "free_space": 250}],
             "/appliance/system/version": {"version": "8.0.2.00100", "build": "22617221"},
         }
-        r = routes.get(p)
+        r = None if FakeVc.no_tools and p.endswith("/identity") else routes.get(p)
         self._send(200, self._wrap(r)) if r is not None else self._send(404, {})
 
 
@@ -218,6 +221,25 @@ class VCenterTest(unittest.TestCase):
         self.assertEqual(c.version(), "8.0.2.00100")
         self.assertIn(("DELETE", "/api/session"), FakeVc.seen)
         self.assertEqual({m for m, _ in FakeVc.seen}, {"POST", "GET", "DELETE"})   # nothing else than a session and reads
+
+    def test_the_identity_of_a_vm_is_kept(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path, hour = "/api/vcenter/vm/vm-21/guest/identity", 3600
+
+        def read(now, answer=True):
+            FakeVc.seen, FakeVc.no_tools = [], not answer
+            c = self.conn()
+            c.ctx.cache_dir = Path(tmp.name)
+            with mock.patch("connectors.vmware.time.time", return_value=1e6 + now):
+                web = c.collect()["guests"][0]
+            return web.get("ip"), web.get("os", "")[:6], ("GET", path) in FakeVc.seen
+        self.addCleanup(setattr, FakeVc, "no_tools", False)
+        known = ("10.0.0.21", "Debian")
+        self.assertEqual([read(h * hour) for h in (0, 5, 7)], [(*known, True), (*known, False), (*known, True)])
+        self.assertEqual(read(14 * hour, answer=False), (*known, True))         # its Tools do not answer: last address kept, asked again next time
+        self.assertEqual(read(32 * hour, answer=False), (None, "", True))       # a day without an answer: forgotten
+        self.assertEqual([read(h * hour)[2] for h in (32.5, 33.5)], [False, True])
 
     def test_ancien_vcenter_rest(self):
         FakeVc.old = True
