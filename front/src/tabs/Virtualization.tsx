@@ -221,7 +221,7 @@ export function Virtualization({ snap, onMachine }: Readonly<{ snap: Snapshot; o
   const [hideStopped, setHideStopped] = useState(() => { try { return localStorage.getItem(HIDE_KEY) === "1"; } catch { return false; } });
   const toggleHide = () => { setHideStopped(!hideStopped); try { localStorage.setItem(HIDE_KEY, hideStopped ? "0" : "1"); } catch { /* private window: fine */ } };
   const virt = snap.data.virtualization ?? [];
-  const pve = virt.filter((c) => HYPERVISORS.has(c.connector)), pbs = virt.filter((c) => c.connector === "proxmox-backup");
+  const pve = virt.filter((c) => HYPERVISORS.has(c.connector) && !c.standby), pbs = virt.filter((c) => c.connector === "proxmox-backup");
   const [hours, setHours] = usePeriod(), hist = useVirtHistory(hours, snap.data.generated), now = Math.floor(Date.now() / 1000);
   const fig = virtFigures(pve, snap.backups?.sets), common = { hours, now } as const;
   const ratio = (p: TilePoint) => `${p[1]}/${p[2]}`, missing = (p: TilePoint) => p[2] - p[1], level = (p: TilePoint) => `${p[1]} %`, hot = levelTone;

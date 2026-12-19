@@ -1027,6 +1027,7 @@ export interface ContainersConnector extends InfraConnector {
 }
 /** Proxmox VE (nœuds, VM, conteneurs, stockages) et Proxmox Backup Server (magasins) */
 export interface VirtualizationConnector extends InfraConnector {
+  standby?: string;   // in reserve (Datacenter Manager behind Proxmox VE): no figure of its own
   via?: "ssh" | "agent"; ip?: string;   // ssh: read on the host (pvesh, vim-cmd, virsh…), agent: Hyper-V by the Windows agent
   problems?: string[];   // Unraid, Datacenter Manager: what needs a look
   nodes?: { name: string; online: boolean; cpu_pct?: number | null; mem_pct?: number | null; uptime?: number | null; cpus?: number | null; mem?: number | null; maxmem?: number | null; model?: string | null

@@ -343,7 +343,7 @@ def tally(data: object) -> list[dict]:
 
 VERSION_EVERY = 6 * 3600   # s, between two version readings of a service: it changes rarely, one request less per pass
 EVERY_FIELD = Field("every", "Lecture toutes les (min)", "number", help="Période de lecture de ce connecteur par le serveur, en minutes. Vide : réglage conseillé (toutes les 5 min si la page le montre en direct, sinon à chaque collecte).")
-STANDBY_TYPES = ("netatmo", "unifi", "glances", "netdata")   # types that may stay in reserve while another source reads the same data (msv/collect/standby.py)
+STANDBY_TYPES = ("netatmo", "unifi", "pdm", "upnp-box", "glances", "netdata")   # types that may stay in reserve while another source reads the same data (msv/collect/standby.py)
 ALWAYS_FIELD = Field("always", "Toujours lire", "bool", default=False, help="Coché : ce connecteur est lu même si une autre source donne déjà les mêmes données. Décoché : il reste en réserve et prend le relais si l'autre source tombe en panne.")
 EVERY_MIN, EVERY_MAX = 60, 24 * 3600   # s, bounds of a period (one minute to one day)
 

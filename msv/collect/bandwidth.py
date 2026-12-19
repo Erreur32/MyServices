@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from msv.collect import tile_history as th
+from msv.collect.standby import FRESH
 
 GAP_S = 50   # s, two points of a series at least this far apart (read every minute)
 FBX_DOWN, FBX_UP, UNIFI_DOWN, UNIFI_UP, BOX_DOWN, BOX_UP = "bw.fbx.down", "bw.fbx.up", "bw.unifi.down", "bw.unifi.up", "bw.box.down", "bw.box.up"
@@ -47,13 +48,14 @@ def freebox_points(state: dict) -> dict[str, tuple[int, int, int]]:
 
 def box_points(state: dict) -> dict[str, tuple[int, int, int]]:
     """{key: (time, kbit/s, line kbit/s)} of the first Internet box of the shared state that read a rate.
-    shortcut: one box only, a second one needs a key per instance."""
-    for entry in state.values():
-        last = entry.get("last") if isinstance(entry, dict) else None
-        box = last.get("box") if isinstance(last, dict) else None
-        if not isinstance(box, dict) or not isinstance(entry.get("at"), (int, float)):
+    shortcut: one box only, a second one needs a key per instance. A connector in reserve keeps its old reading: left out next to a newer one."""
+    boxes = [(e["at"], e["last"]["box"]) for e in state.values() if isinstance(e, dict) and isinstance(e.get("last"), dict)
+             and isinstance(e["last"].get("box"), dict) and isinstance(e.get("at"), (int, float))]
+    newest = max((at for at, _ in boxes), default=0)
+    for at, box in boxes:
+        if newest - at > FRESH:
             continue
-        out = {key: (int(entry["at"]), round(box[rate] / 1000), round((box.get(cap) or 0) / 1000))
+        out = {key: (int(at), round(box[rate] / 1000), round((box.get(cap) or 0) / 1000))
                for key, rate, cap in ((BOX_DOWN, "down_bps", "line_down_bps"), (BOX_UP, "up_bps", "line_up_bps")) if isinstance(box.get(rate), (int, float))}
         if out:
             return out

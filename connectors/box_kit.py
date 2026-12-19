@@ -31,6 +31,12 @@ class Box:
     temperature: float | None = None   # °C
 
 
+# Every type whose collect() returns box_card()
+BOXES = frozenset({"arris-surfboard", "asus-router", "bbox", "connect-box", "fritzbox", "hitron-coda", "liberty-gateway", "livebox", "mikrotik", "openwrt",
+                   "sagemcom-fast", "sfrbox", "speedport", "swisscom-box", "technicolor-gateway", "tmobile-home-internet", "tplink-router", "upnp-box",
+                   "verizon-fios", "vodafone-station"})
+
+
 def public_address(ip: object) -> str | None:
     """A public address as it stands; None for anything else (0.0.0.0 of a line down, the private address of a box behind another box)."""
     try:

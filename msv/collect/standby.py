@@ -2,6 +2,8 @@
 reading, and only when the other source covers everything this one gave last time:
   netatmo            Home Assistant reads the same devices (as many sensors, shutters, cameras and heated rooms)
   unifi              MynetworK reads the same equipment (every MAC address) and passes on the waiting updates
+  pdm                the Proxmox VE connectors, together, read the same nodes, guests and storages
+  upnp-box           the connector of the box itself reads the same Internet line (same public address) and gives as much
   glances, netdata   the machine is read by its own agent, processor, memory and any temperature they gave included
 The other source fails, goes quiet or covers less: the connector is read again in the same pass. It is also read once a day (RECHECK), so that
 a device added since is noticed. « Always read » in its settings, or a period of its own, keeps it out of this.
@@ -10,9 +12,11 @@ from __future__ import annotations
 
 import json
 import time
+from collections import Counter
 from pathlib import Path
 
 import connectors.base as cbase
+from connectors.box_kit import BOXES
 from msv.api.api_link import host_ip
 from msv.machines.matching import norm_mac
 
@@ -72,7 +76,43 @@ def _unifi(mine: dict, other: dict) -> Gap:
     return None if macs <= {norm_mac(x.get("mac")) for x in gear if x.get("upgradable") is not None} else ["MynetworK ne transmet pas les mises à jour en attente"]
 
 
-COVERED_BY = {"netatmo": ("home-assistant", "Home Assistant", _netatmo), "unifi": ("mynetwork", "MynetworK", _unifi)}
+PVE, BOX = "Proxmox VE", "le connecteur de la box"
+
+
+def _pool(readings: list[dict]) -> dict:
+    """The readings of several Proxmox VE servers as one: Datacenter Manager gives them all at once."""
+    return {k: [x for r in readings for x in r.get(k) or []] for k in ("nodes", "guests", "storage")}
+
+
+def _pdm(mine: dict, other: dict) -> Gap:
+    """Every node, guest and storage is there. Counted, not only named: two servers may both be called « pve »."""
+    if not mine.get("nodes"):
+        return []
+    if mine.get("problems"):
+        return ["Datacenter Manager signale un serveur en erreur"]   # what that server holds is not known
+    for word, rows, fields in (("nœuds", "nodes", ("name",)), ("machines virtuelles", "guests", ("type", "vmid", "name")), ("stockages", "storage", ("node", "name"))):
+        here, there = (Counter(tuple(x.get(f) for f in fields) for x in d.get(rows) or []) for d in (mine, other))
+        if here - there:
+            return [f"{PVE} : {word} {(here & there).total()} sur {here.total()}"]
+    return None
+
+
+def _upnp(mine: dict, other: dict) -> Gap:
+    here, there = mine.get("box") or {}, other.get("box") or {}
+    if not here.get("public_ip") or here["public_ip"] != there.get("public_ip"):
+        return [f"{BOX} ne montre pas la même adresse Internet"]
+    missing = {k for k, v in here.items() if v is not None and there.get(k) is None} - {"model"}
+    if missing & {"down_bps", "up_bps"}:
+        return [f"{BOX} ne donne pas le débit"]
+    return [f"{BOX} donne moins d'informations"] if missing else None
+
+
+COVERED_BY = {   # type: (types that may cover it, who they are for the card, what they lack)
+    "netatmo": ({"home-assistant"}, "Home Assistant", _netatmo),
+    "unifi": ({"mynetwork"}, "MynetworK", _unifi),
+    "pdm": ({"proxmox"}, PVE, _pdm),
+    "upnp-box": (BOXES - {"upnp-box"}, BOX, _upnp),
+}
 
 
 def last_hosts(stats_file: Path) -> list[dict]:
@@ -105,9 +145,12 @@ def _gap(conn: cbase.Connector, state: dict, hosts: list[dict], fresh: set[str],
     if conn.type not in COVERED_BY:
         gap = _agent(conn, mine, hosts, fresh)
         return ("l'agent" if gap is None else ""), gap
-    kind, label, lacks = COVERED_BY[conn.type]
-    entries = [e for k, e in state.items() if k.startswith(f"{kind}/")]
-    gaps = [lacks(mine, o) for e in entries if (o := _last(e, now, FRESH))]
+    kinds, label, lacks = COVERED_BY[conn.type]
+    entries = [e for k, e in state.items() if k.split("/")[0] in kinds]
+    others = [o for e in entries if (o := _last(e, now, FRESH))]
+    if conn.type == "pdm" and others:
+        others = [_pool(others)]
+    gaps = [lacks(mine, o) for o in others]
     if None in gaps:
         return label, None
     if gaps:

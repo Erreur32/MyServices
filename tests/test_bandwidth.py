@@ -27,6 +27,8 @@ class Bandwidth(unittest.TestCase):
         self.assertEqual(bw.box_points(box), {bw.BOX_DOWN: (NOW, 18_400, 40_000), bw.BOX_UP: (NOW, 0, 0)})
         self.assertEqual(bw.box_points({"upnp-box/b": {"at": NOW, "last": {"box": {"down_bps": None, "up_bps": None}}}}), {})
         self.assertEqual(bw.box_points(STATE), {})
+        old = {"upnp-box/a": {"at": NOW - 3000, "last": {"box": {"down_bps": 1_000, "up_bps": 1_000}}}}   # in reserve: its last rate is an old one
+        self.assertEqual(bw.box_points({**old, **box})[bw.BOX_DOWN], (NOW, 18_400, 40_000))
 
     def test_unifi_wan_port_of_the_gateway(self):
         got = bw.unifi_points([{"type": "usw"}, GATEWAY], NOW)

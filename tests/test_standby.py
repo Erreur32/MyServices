@@ -89,6 +89,24 @@ class Covered(unittest.TestCase):
         self.assertEqual(read(gear(), gear(a)), "")
         self.assertEqual(read(gear(a), {"unifi": {"devices": [{"mac": a, "upgradable": None}]}}), "")   # an older MynetworK: the updates would be lost
 
+    def test_datacenter_manager_behind_every_proxmox_together(self):
+        def pve(*vms, node="pve"):
+            return {"nodes": [{"name": node}], "guests": [{"type": "qemu", "vmid": v, "name": f"vm{v}", "node": node} for v in vms], "storage": [{"node": node, "name": "local"}]}
+        a, b = pve(100, 101), pve(200)   # two servers with the same node name
+        pdm = {**standby._pool([a, b]), "problems": []}
+        read = lambda mine, *others: standby.reader(Fake("pdm", {}), {"pdm/x": entry(mine), "proxmox-backup/b": entry(pdm),   # noqa: E731
+                                                                      **{f"proxmox/{i}": entry(o) for i, o in enumerate(others)}}, now=NOW)
+        self.assertEqual((read(pdm, a, b), read(pdm, a), read(pdm)), ("Proxmox VE", "", ""))
+        self.assertEqual(read({**pdm, "problems": ["server down"]}, a, b), "")
+        self.assertEqual(read({"nodes": [], "guests": []}, a), "")
+
+    def test_upnp_behind_the_connector_of_the_box(self):
+        upnp = {"box": {"public_ip": "203.0.113.5", "down_bps": 5, "model": "X", "uptime_s": None}}
+        read = lambda **box: standby.reader(Fake("upnp-box", {}), {"upnp-box/x": entry(upnp), "livebox/b": entry({"box": box})}, now=NOW)   # noqa: E731
+        self.assertEqual(read(public_ip="203.0.113.5", down_bps=0), "le connecteur de la box")
+        self.assertEqual((read(public_ip="203.0.113.6", down_bps=0), read(public_ip="203.0.113.5"), read()), ("", "", ""))
+        self.assertEqual(standby.reader(Fake("upnp-box", {}), {"upnp-box/x": entry(upnp), "upnp-box/y": entry(upnp)}, now=NOW), "")   # not behind itself
+
     def test_glances_behind_the_agent(self):
         state = {"glances/x": entry({"host": {"ips": [IP]}})}
         read = lambda host, fresh=(IP,): standby.reader(Fake("glances", {}), state, [host], set(fresh), NOW)   # noqa: E731
@@ -136,6 +154,23 @@ class Reasons(unittest.TestCase):
         a, b = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"
         read = lambda other: self.why(Fake("unifi", {}), {"unifi/x": gear(a, b), "mynetwork/m": other})   # noqa: E731
         self.assertEqual((read(gear(a)), read(gear(a, b, up=None))), (["MynetworK : appareils UniFi 1 sur 2"], ["MynetworK ne transmet pas les mises à jour en attente"]))
+
+    def test_datacenter_manager(self):
+        mine = {"nodes": [{"name": "a"}, {"name": "b"}], "guests": [{"vmid": 1}], "storage": [{"name": "s"}]}
+        read = lambda other, **more: self.why(Fake("pdm", {}), {"pdm/x": {**mine, **more}, "proxmox/p": other})   # noqa: E731
+        self.assertEqual(read({"nodes": mine["nodes"][:1]}), ["Proxmox VE : nœuds 1 sur 2"])
+        self.assertEqual(read({"nodes": mine["nodes"]}), ["Proxmox VE : machines virtuelles 0 sur 1"])
+        self.assertEqual(read({**mine, "storage": []}), ["Proxmox VE : stockages 0 sur 1"])
+        self.assertEqual(read(mine, problems=["x"]), ["Datacenter Manager signale un serveur en erreur"])
+        self.assertEqual(read(entry({}, ok=False)), ["Proxmox VE ne répond pas"])
+
+    def test_upnp(self):
+        mine = {"box": {"public_ip": "203.0.113.5", "down_bps": 5, "uptime_s": 9}}
+        read = lambda other: self.why(Fake("upnp-box", {}), {"upnp-box/x": mine, "livebox/b": other})   # noqa: E731
+        box = lambda **f: {"box": {"public_ip": "203.0.113.5", **f}}   # noqa: E731
+        self.assertEqual([read(x) for x in (box(public_ip=None), box(uptime_s=1), box(down_bps=1), box(down_bps=1, uptime_s=1), entry({}, ok=False))], [
+            ["le connecteur de la box ne montre pas la même adresse Internet"], ["le connecteur de la box ne donne pas le débit"], ["le connecteur de la box donne moins d'informations"],
+            ["en réserve à la prochaine collecte, déjà lu par le connecteur de la box"], ["le connecteur de la box ne répond pas"]])
 
     def test_the_agent(self):
         read = lambda host, fresh=(IP,): self.why(Fake("glances", {}), {"glances/x": {"host": {"ips": [IP], "temp": 41}}}, [host], set(fresh))   # noqa: E731
@@ -221,6 +256,19 @@ class Rhythm(unittest.TestCase):
         self.assertEqual([due(Fake(t, {})) for t in ("uptime-kuma", "beszel", "livebox", "never")], [False, True, True, True])
         self.assertTrue(due(Fake("uptime-kuma", {}, every=5)))
         self.assertTrue(readers.due(Fake("uptime-kuma", {}), state, NOW, 300))   # a rare collection: the readers keep them
+
+    def test_the_readers_leave_a_connector_in_reserve_alone(self):
+        box = {"box": {"public_ip": "203.0.113.5", "down_bps": 5}}
+        upnp, live, now = Fake("upnp-box", box), Fake("livebox", box), time.time()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(readers, "instances", return_value=[upnp, live]):
+            path = Path(tmp) / "connectors.json"
+            cbase.save_state(path, {"upnp-box/x": entry(box, now - 900), "livebox/x": entry(box, now - 600)})
+            readers.tick({}, path, now, collected=True)
+            self.assertEqual((upnp.calls, live.calls), (0, 1))
+            live.fail = True
+            readers.tick({}, path, now + 400, collected=True)
+            readers.tick({}, path, now + 410, collected=True)
+            self.assertEqual(upnp.calls, 1)   # the box no longer answers: UPnP takes over
 
     def test_every_box_is_live(self):
         boxes = {t for t, c in connectors.TYPES.items() if hasattr(importlib.import_module(c.__module__), "box_card")}
