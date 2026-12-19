@@ -15,6 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from connectors.homelab_more import HTTP_401, HTTP_403
 from connectors import reqstats
 from connectors.base import ConnectorError, Field, Result
 from connectors.status_kit import StatusConnector, container_env, fact, num, post_form, raw_tcp, rows, size, duration
@@ -284,6 +285,11 @@ class Synology(StatusConnector):
 LOGIN_PATH = "/api/login"   # sign-in of the controller's legacy API (local account)
 
 
+# (address, account, password, TLS) -> the opener that holds the session cookie: kept by the server process, in memory only. A changed password
+# signs in again.
+_sessions: dict[tuple, urllib.request.OpenerDirector] = {}
+
+
 class UniFi(StatusConnector):
     """UniFi Network : appareils en ligne ou non, mises à jour, clients (IP / MAC pour le rapprochement). Deux accès :
     - « api_key » : console UniFi OS (UCG, UDM, UX, Cloud Key, UniFi OS Server), API d'intégration officielle, en-tête X-API-KEY ;
@@ -362,11 +368,8 @@ class UniFi(StatusConnector):
             return ConnectorError("pas de connexion par compte ici : console UniFi OS ? choisir l'accès « api_key »")
         return ConnectorError(f"HTTP {code}")
 
-    def _login(self):
-        """Opens a session on a controller with a local account (Network Application, e.g. in Docker); returns the `call(path, body)` function of that session."""
-        jar = http.cookiejar.CookieJar()
-        ctx = None if self.tls() else ssl._create_unverified_context()  # NOSONAR S5527: opt-in per connector for a self-signed LAN certificate
-        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar), urllib.request.HTTPSHandler(context=ctx))
+    def _caller(self, opener: urllib.request.OpenerDirector):
+        """The `call(path, body)` function of a session: the « data » of the answer."""
         base = self.base_url()
 
         def call(path: str, body: dict | None = None):
@@ -380,30 +383,61 @@ class UniFi(StatusConnector):
             except (OSError, ValueError) as e:
                 raise ConnectorError(f"injoignable ({getattr(e, 'reason', e.__class__.__name__)})") from None
             return d.get("data") if isinstance(d, dict) else None
-
-        call(LOGIN_PATH, {"username": str(self.conf.get("user", "")), "password": str(self.conf.get("password", "")), "remember": False})
         return call
 
-    def _account(self) -> tuple:
-        call = self._login()
-        try:
-            sites = rows(call("/api/self/sites"))
-            version, devices, clients = None, [], []
-            for s in sites[:5]:
-                site = urllib.parse.quote(str(s.get("name") or "default"), safe="")
-                info = rows(call(f"/api/s/{site}/stat/sysinfo"))
-                version = version or (info[0].get("version") if info else None)
-                ds = rows(call(f"/api/s/{site}/stat/device"))
-                devices += [{"name": d.get("name"), "model": d.get("model"), "mac": d.get("mac"), "ip": d.get("ip"), "state": d.get("state"),
-                             "online": num(d.get("state"), 1) not in self.DOWN_CODES, "updatable": d.get("upgradable") is True} for d in ds]
-                clients += [{"name": c.get("name") or c.get("hostname"), "mac": c.get("mac"), "ip": c.get("ip"), "wired": c.get("is_wired") is True,
-                             "switch_mac" if c.get("is_wired") else "ap_mac": c.get("sw_mac") if c.get("is_wired") else c.get("ap_mac")}
-                            for c in rows(call(f"/api/s/{site}/stat/sta"))[:self.CLIENT_PAGES * 200]]
-        finally:
+    def _login(self) -> urllib.request.OpenerDirector:
+        """Opens a session on a controller with a local account (Network Application, e.g. in Docker); it lives in the cookies of the opener."""
+        ctx = None if self.tls() else ssl._create_unverified_context()  # NOSONAR S5527: opt-in per connector for a self-signed LAN certificate
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), urllib.request.HTTPSHandler(context=ctx))
+        self._caller(opener)(LOGIN_PATH, {"username": str(self.conf.get("user", "")), "password": str(self.conf.get("password", "")), "remember": False})
+        return opener
+
+    def _in_session(self, read, keep: bool = False):
+        """read(call) in a session of the controller: the one this process kept, else a new one, closed afterwards unless `keep`. A kept session
+        the controller no longer accepts is replaced, once."""
+        key = (self.base_url(), str(self.conf.get("user", "")), str(self.conf.get("password", "")), self.tls())
+        if kept := _sessions.get(key):
             try:
-                call("/api/logout", {})   # session closed: no session left open on the controller
-            except ConnectorError:
-                pass
+                return read(self._caller(kept))
+            except ConnectorError as e:
+                if not str(e).startswith((HTTP_401, HTTP_403)):
+                    raise
+                _sessions.pop(key, None)
+        opener = self._login()
+        call, done = self._caller(opener), False
+        try:
+            got = read(call)
+            done = True
+            return got
+        finally:
+            if keep and done:
+                _sessions[key] = opener
+            else:
+                self._logout(call)
+
+    @staticmethod
+    def _logout(call) -> None:
+        try:
+            call("/api/logout", {})   # no session left open on the controller
+        except ConnectorError:
+            pass
+
+    def _account(self) -> tuple:
+        return self._in_session(self._read_account)
+
+    def _read_account(self, call) -> tuple:
+        sites = rows(call("/api/self/sites"))
+        version, devices, clients = None, [], []
+        for s in sites[:5]:
+            site = urllib.parse.quote(str(s.get("name") or "default"), safe="")
+            info = rows(call(f"/api/s/{site}/stat/sysinfo"))
+            version = version or (info[0].get("version") if info else None)
+            ds = rows(call(f"/api/s/{site}/stat/device"))
+            devices += [{"name": d.get("name"), "model": d.get("model"), "mac": d.get("mac"), "ip": d.get("ip"), "state": d.get("state"),
+                         "online": num(d.get("state"), 1) not in self.DOWN_CODES, "updatable": d.get("upgradable") is True} for d in ds]
+            clients += [{"name": c.get("name") or c.get("hostname"), "mac": c.get("mac"), "ip": c.get("ip"), "wired": c.get("is_wired") is True,
+                         "switch_mac" if c.get("is_wired") else "ap_mac": c.get("sw_mac") if c.get("is_wired") else c.get("ap_mac")}
+                        for c in rows(call(f"/api/s/{site}/stat/sta"))[:self.CLIENT_PAGES * 200]]
         return version, len(sites), devices, clients, len(clients)
 
     def card_devices(self) -> list[dict] | None:
@@ -412,18 +446,14 @@ class UniFi(StatusConnector):
         if self.conf.get("auth") != "account":
             return None
         from connectors.mynetwork import scrub   # the same filter as for the MynetworK rows
-        call = self._login()
-        out: list[dict] = []
-        try:
+
+        def read(call) -> list[dict]:
+            out: list[dict] = []
             for s in rows(call("/api/self/sites"))[:5]:
                 site = urllib.parse.quote(str(s.get("name") or "default"), safe="")
                 out += [scrub(d) for d in rows(call(f"/api/s/{site}/stat/device")) if isinstance(d, dict) and d.get("mac")]
-        finally:
-            try:
-                call("/api/logout", {})
-            except ConnectorError:
-                pass
-        return out[:200]
+            return out[:200]
+        return self._in_session(read, keep=True)   # asked every few minutes by the server: signing in each time would fill its log, or lock the account
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:
