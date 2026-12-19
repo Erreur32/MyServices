@@ -5,6 +5,16 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.65.0 → 0.66.0
+
+**The server: nothing to do.** The database gains three columns by itself at the first start.
+
+**Agents already installed: nothing to do, they keep working and keep accepting updates.** Their next update (Linux 20, Windows 13) is the last one checked by its fingerprint only: from then on, they install an update only when it is signed by the author.
+
+**New installs refuse the scripts of the server by default.** Their updates are then made by running a new command on the machine (Settings › Agents, « New command »). Tick « Accept the new scripts » when making the command to let the agent update itself. To make an agent already there refuse them too, make it a new command with the box unticked.
+
+Good to know: an install command now holds a code that works once, for 24 hours, instead of the token. A command made before this version and not used yet still works. If you build your own image with changed agent scripts, put an empty « key » in `agent/signatures.json` or sign them with your own key (`scripts/sign_agents.py`).
+
 ## 0.64.1 → 0.65.0
 
 **The server: nothing to do.** No volume or database change.
