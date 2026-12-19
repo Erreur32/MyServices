@@ -700,6 +700,9 @@ def collect_ssh_auth(run) -> dict:
 
 
 
+NOT_REPORTED = "commande non relevée par l'agent"
+
+
 def collect_smart(run) -> dict:
     """Santé SMART des disques via `sudo -n /usr/sbin/smartctl -H` (règle NOPASSWD dédiée
     par host, cf /etc/sudoers.d/*-smart-health). Gracieux si absente (host non provisionné).
@@ -714,6 +717,8 @@ def collect_smart(run) -> dict:
     disks = []
     for target in smart_targets(out):
         _, out2 = run(smart_cmd(target), timeout=10)
+        if out2 == NOT_REPORTED:   # a disk its sudo rules do not name (added after the install)
+            continue
         low = out2.lower()
         # Deux formats selon le type de disque : ATA/NVMe ("overall-health ... PASSED/FAILED")
         # vs SCSI/virtio ("Health Status: OK/...") : ex. disque virtuel de VM.
@@ -723,7 +728,7 @@ def collect_smart(run) -> dict:
         healthy = "passed" in low or "health status: ok" in low
         failed = "failed" in low or ("health status" in low and "ok" not in low)
         disks.append({"device": target, "healthy": healthy, "failed": failed})
-    return {"accessible": True, "disks": disks}
+    return {"accessible": bool(disks), "disks": disks}
 
 
 def smart_targets(out: str) -> list[str]:
@@ -1836,7 +1841,7 @@ def replay_runner(recorded):
             r = next((v for k, v in recorded.items() if k.startswith(installed.MARK)), None)
         if isinstance(r, (list, tuple)) and len(r) == 2 and isinstance(r[0], int) and isinstance(r[1], str):
             return r[0], r[1]
-        return 127, "commande non relevée par l'agent"
+        return 127, NOT_REPORTED
     return run
 
 
