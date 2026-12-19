@@ -23,6 +23,8 @@
 #                      update (needrestart, list mode), Fail2ban bans, and the process names behind the listening ports (ss); virtual machines
 #                      too: KVM, Incus, LXD, and on a Proxmox VE host one script set here that runs pvesh
 #   MSV_ALLOW_HTTP=1   accept plain http beyond the local network or a VPN: the token then crosses the internet unencrypted
+#   MSV_UPDATES=1      accept the new agent and npm-api.sh scripts MyServices offers; 0: refuse them, this command is then the only way to update.
+#                      Not given: a new install refuses them, an agent already there keeps its choice (installed before this option: it accepts)
 #   MSV_UNINSTALL=1    remove the agent (revoke its token in MyServices: Settings -> Agents)
 # Re-running is safe: it downloads the agent again and renews the config and the timer.
 set -euo pipefail
@@ -225,6 +227,13 @@ PVE_EOF
 fi
 
 # Config: the token is in it, so only the agent account (and root) can read it
+case "${MSV_UPDATES:-}" in
+  1) UPDATES=true ;;
+  0) UPDATES=false ;;
+  "") UPDATES=false
+      if [[ -f "$DIR/config.json" ]] && ! grep -q '"updates": *false' "$DIR/config.json"; then UPDATES=true; fi ;;
+  *) die "MSV_UPDATES must be 0 or 1" ;;
+esac
 NPM_JSON=""
 NPM_AUTO=true
 (( NPM_INSTALL )) && [[ "${MSV_NPM_AUTO:-1}" = 0 ]] && NPM_AUTO=false
@@ -233,7 +242,7 @@ NPM_AUTO=true
 (( DNS )) && NPM_JSON+=$(printf ', "dns": {"python": "%s", "script": "%s"}' "$(command -v python3)" "$DNS_SCAN")
 (( PVE )) && NPM_JSON+=$(printf ', "pve": {"python": "%s", "script": "%s"}' "$(command -v bash)" "$PVE_SCAN")
 [[ -n "$BORG_RUN" ]] && NPM_JSON+=', "borgmatic": true'
-( umask 077; printf '{"url": "%s", "token": "%s", "interval": %d, "install": %d%s}\n' "$URL" "$TOKEN" $((MINUTES * 60)) "$INSTALL_REV" "$NPM_JSON" > "$DIR/config.json" )
+( umask 077; printf '{"url": "%s", "token": "%s", "interval": %d, "install": %d, "updates": %s%s}\n' "$URL" "$TOKEN" $((MINUTES * 60)) "$INSTALL_REV" "$UPDATES" "$NPM_JSON" > "$DIR/config.json" )
 chown "$USER_NAME:$USER_NAME" "$DIR/config.json"
 chmod 600 "$DIR/config.json"
 ok "Agent installed in $DIR"
@@ -298,7 +307,6 @@ CapabilityBoundingSet=~CAP_SYS_MODULE CAP_SYS_BOOT CAP_SYS_TIME CAP_MAC_ADMIN CA
 else
   rm -f "$SUDOERS"
 fi
-rm -f "$DIR/sudo.json"   # what the agent remembers of its rules (6 h): read again at the first report
 
 cat > "/etc/systemd/system/$UNIT.service" <<EOF
 [Unit]

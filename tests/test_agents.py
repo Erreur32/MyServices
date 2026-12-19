@@ -577,6 +577,24 @@ class Agents(unittest.TestCase):
         self.assertNotIn("update", self.send(token, {**REPORT, "version": agents.VERSION}).json())
         self.assertTrue(next(a for a in self.c.get(BASE + "/agents", headers=self.h).json()["agents"] if a["id"] == info["id"])["auto_update"])
 
+    def test_machine_that_refuses_updates_is_offered_nothing(self):
+        token, info = self.create()
+        listed = lambda: next(a for a in self.c.get(BASE + "/agents", headers=self.h).json()["agents"] if a["ip"] == info["ip"])  # noqa: E731
+        ask = lambda: self.c.post(BASE + f"/agents/{listed()['id']}/update", headers=self.h)  # noqa: E731
+        self.assertIsNone(listed()["updates"])                                      # nothing said before the first report
+        old = {**REPORT, "version": "1"}
+        self.send(token, old)
+        self.assertTrue(listed()["updates"])                                        # an agent older than this choice accepts
+        self.assertEqual(ask().status_code, 200)
+        self.assertNotIn("update", self.send(token, {**old, "updates": False}).json())   # asked before the machine said no
+        self.assertFalse(listed()["updates"])
+        self.assertEqual(ask().status_code, 400)
+        self.c.patch(BASE + f"/agents/{info['id']}", json={"auto_update": True}, headers=self.h)
+        self.assertNotIn("update", self.send(token, {**old, "updates": False}).json())   # automatic: refused too
+        self.assertFalse(listed()["update_stuck"])
+        self.create()                                                               # a new command keeps what the machine said
+        self.assertFalse(listed()["updates"])
+
     def test_update_offered_but_not_taken_is_told(self):
         token, info = self.create()
         listed = lambda: next(a for a in self.c.get(BASE + "/agents", headers=self.h).json()["agents"] if a["id"] == info["id"])
@@ -619,7 +637,7 @@ class Agents(unittest.TestCase):
         self.assertEqual(agents.docker_of({"data": {"dk": "seule|ligne|0.0.0.0:80->80/tcp|Up|bridge"}})[0]["ports"], [(80, 80)])   # PowerShell : un seul élément = texte
 
     def test_script_ascii_et_version(self):
-        self.assertEqual(agents.VERSION, "12")
+        self.assertEqual(agents.VERSION, "13")
         agents.script("agent.ps1").encode("ascii")
 
     def test_titres_de_mises_a_jour_au_format_powershell_5_1(self):

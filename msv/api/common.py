@@ -492,7 +492,7 @@ def refresh_installed(machine: str | None, why: str) -> dict:
 
 
 AGENT_STATES = ("silencieux", "en attente", "actif")   # the order of the answer: the silent ones first
-AGENT_KEEP = ("id", "name", "ip", "hostname", "kind", "os", "version", "latest_version", "outdated", "update_stuck", "auto_update",
+AGENT_KEEP = ("id", "name", "ip", "hostname", "kind", "os", "version", "latest_version", "outdated", "update_stuck", "auto_update", "updates",
               "state", "last_seen", "interval")   # never the token's hint, who created it, the address it last came from or the server's URL
 
 

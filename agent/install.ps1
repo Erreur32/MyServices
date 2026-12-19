@@ -6,6 +6,8 @@
 #   iex (iwr "$env:MSV_URL/agent/install.ps1" -UseBasicParsing).Content
 #
 # Plain http beyond the local network or a VPN is refused, the token would cross the internet unencrypted: $env:MSV_ALLOW_HTTP = '1' accepts it.
+# New scripts offered by MyServices: $env:MSV_UPDATES = '1' accepts them, '0' refuses them (this command is then the only way to update).
+# Not given: a new install refuses them, an agent already there keeps its choice (installed before this option: it accepts).
 # Uninstall: .\install.ps1 -Uninstall   (or set $env:MSV_UNINSTALL = '1' before the iex line)
 # Re-running is safe: it downloads the agent again and renews the config and the scheduled task.
 param(
@@ -41,6 +43,7 @@ if ($Url -like 'http://*' -and $env:MSV_ALLOW_HTTP -ne '1' -and $Server -notmatc
   Die "Refused: plain http to $Server would send the agent token unencrypted across the internet. Use https or a VPN address, or set `$env:MSV_ALLOW_HTTP = '1'."
 }
 if ($Token -notmatch '^msv_agent_[A-Za-z0-9_-]+$') { Die 'Bad token: it must start with msv_agent_' }
+if ($env:MSV_UPDATES -and $env:MSV_UPDATES -notin '0', '1') { Die 'MSV_UPDATES must be 0 or 1' }
 if ($Minutes -lt 1 -or $Minutes -gt 1440) { Die 'Minutes must be between 1 and 1440' }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.ServicePointManager]::SecurityProtocol
 
@@ -56,7 +59,13 @@ if ($script -notmatch 'MyServices agent for Windows' -or ($perr -and $perr.Count
 # Windows PowerShell 5.1 reads a script without BOM as ANSI: write it with a BOM
 [IO.File]::WriteAllText($AgentPath, $script, (New-Object Text.UTF8Encoding($true)))
 
-@{ url = $Url; token = $Token; interval = $Minutes * 60 } | ConvertTo-Json | Set-Content (Join-Path $Dir 'config.json')
+$ConfigPath = Join-Path $Dir 'config.json'
+$updates = $env:MSV_UPDATES -eq '1'
+if (-not $env:MSV_UPDATES -and (Test-Path $ConfigPath)) {
+  $updates = $true
+  try { $updates = -not ((Get-Content $ConfigPath -Raw | ConvertFrom-Json).updates -eq $false) } catch { Write-Verbose "old config.json not read: $_" }
+}
+@{ url = $Url; token = $Token; interval = $Minutes * 60; updates = $updates } | ConvertTo-Json | Set-Content $ConfigPath
 # Only SYSTEM and Administrators may read the folder (the token is in it); SIDs, so any Windows language works
 & icacls.exe $Dir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
 if ($LASTEXITCODE -ne 0) { Die 'Cannot restrict the rights on the agent folder' }

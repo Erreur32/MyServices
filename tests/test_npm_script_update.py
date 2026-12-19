@@ -33,7 +33,7 @@ def agent_ns() -> dict:
 class ServerState(unittest.TestCase):
     def test_state_of_the_script(self):
         own = agents.npm_state(report({"npm": "", "npmVersion": "3.6.9", "npmAuto": True}))
-        self.assertEqual(own, {"version": "3.6.9", "latest": npmapi.SCRIPT_VERSION, "own": True, "auto": True, "outdated": True})
+        self.assertEqual(own, {"version": "3.6.9", "latest": npmapi.SCRIPT_VERSION, "own": True, "refused": False, "auto": True, "outdated": True})
         self.assertFalse(agents.npm_state(report({"npm": "", "npmVersion": npmapi.SCRIPT_VERSION}))["outdated"])
         self.assertTrue(agents.npm_state(report({"npm": ""}  | {"npmVersion": "3.6.9"}))["auto"])   # said nothing: on, the default
 

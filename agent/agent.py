@@ -6,6 +6,8 @@
   (self-update, below), and may ask it to read the programs installed by hand again now rather than at the end of their 6 h ("read again
   now" in MyServices): it then forgets its own last output of that fixed command and sends one more report a little later.
 - MyServices reads the outputs with the same code as an SSH session, so the machine looks the same whichever way it is followed.
+- The machine may refuse any new script from the server ("updates": false in config.json, the default of a new install): nothing is then
+  downloaded, whatever the server answers, and only the install command run again on the machine changes this script.
 - Slow commands (apt list, the big files of /var/log, SMART) run at most once per hour or every 6 h: their last output is kept in cache.json
   and sent again in between. The report is sent compressed (gzip).
 
@@ -364,6 +366,11 @@ def post(cfg, body):
         return json.loads(r.read().decode("utf-8"))
 
 
+def accepts_updates(cfg):
+    """False when this machine refuses the scripts of the server (MSV_UPDATES=0); an install older than this choice accepts them."""
+    return cfg.get("updates") is not False
+
+
 def self_update(cfg, upd):
     """Only when the server asks (automatic update on, or "update now" clicked in MyServices): download the script from the server that
     already receives the reports, check its SHA-256 and its syntax, then replace this very file. The next run uses it."""
@@ -426,6 +433,10 @@ def follow(cfg, answer):
     replaced: the run stops there."""
     if isinstance(answer.get("backups"), dict) and isinstance(cfg.get("backups"), dict):
         keep_backup_request(answer["backups"])
+    if not accepts_updates(cfg):
+        if answer.get("update") or answer.get("npm_update"):
+            log("update refused: this machine takes no script from the server (updates: false in config.json)")
+        return False
     if isinstance(answer.get("npm_update"), dict):
         npm_update(cfg, answer["npm_update"])
     if isinstance(answer.get("update"), dict):
@@ -454,7 +465,8 @@ def main(again=False):
         if scan:
             cmds["backups"] = scan
     cmds["options"] = [0, json.dumps(install_options(cfg, time.time()))]
-    body = pack({"version": VERSION, "os": os_name(), "host": socket.gethostname(), "interval": int(cfg.get("interval") or 900)}, cmds)
+    body = pack({"version": VERSION, "os": os_name(), "host": socket.gethostname(), "interval": int(cfg.get("interval") or 900),
+                 "updates": accepts_updates(cfg)}, cmds)
     answer = send(cfg, body)
     if answer is None:
         return 1

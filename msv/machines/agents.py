@@ -22,8 +22,8 @@ from pathlib import Path
 from msv.machines.agent_reports import DEFAULT_INTERVAL, FRESH_MULT, fresh_reports
 from msv.machines.winname import windows_name
 
-VERSION = "12"               # Windows agent (agent.ps1)
-LINUX_VERSION = "19"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed; 19: SMART asked only for the disks its sudo rules name
+VERSION = "13"               # Windows agent (agent.ps1); 13: says whether the PC takes new scripts
+LINUX_VERSION = "20"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed; 19: SMART asked only for the disks its sudo rules name; 20: the machine may refuse new scripts
 INSTALL_REV = 2               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
 KINDS = ("windows", "linux")
 PS_AGENT = "agent.ps1"       # script de l'agent Windows
@@ -76,7 +76,8 @@ class Agents:
             db.executescript(SCHEMA)
             have = {r["name"] for r in db.execute("PRAGMA table_info(agents)")}
             for col, ddl in (("auto_update", "INTEGER NOT NULL DEFAULT 0"), ("update_requested", "REAL"), ("update_offered", "REAL"),
-                             ("hostname", "TEXT"), ("host_pending", "TEXT"), ("kind", "TEXT NOT NULL DEFAULT 'windows'"), ("level", "TEXT"), ("reached_url", "TEXT")):   # databases created before these columns
+                             ("hostname", "TEXT"), ("host_pending", "TEXT"), ("kind", "TEXT NOT NULL DEFAULT 'windows'"), ("level", "TEXT"), ("reached_url", "TEXT"),
+                             ("accepts_updates", "INTEGER")):   # databases created before these columns
                 if col not in have:
                     db.execute(f"ALTER TABLE agents ADD COLUMN {col} {ddl}")
             _bury(db, "revoked IS NOT NULL", ())   # agents revoked before revoking meant erasing (0.62)
@@ -107,10 +108,10 @@ class Agents:
         now = time.time()
         with self._db() as db:
             # a new token keeps the choice, the last report (the boxes of its next command) and the address it sent through
-            old = db.execute("SELECT auto_update, report, level, reached_url FROM agents WHERE ip = ? AND revoked IS NULL", (ip,)).fetchone()
-            kept = (old["auto_update"], old["report"], old["level"], old["reached_url"]) if old else (0, None, None, None)
-            aid = db.execute("INSERT INTO agents (ip, name, hash, hint, created, created_by, kind, auto_update, report, level, reached_url) "
-                             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (ip, name, _h(raw), raw[-4:], now, by, kind, *kept)).lastrowid
+            old = db.execute("SELECT auto_update, report, level, reached_url, accepts_updates, last_seen FROM agents WHERE ip = ? AND revoked IS NULL", (ip,)).fetchone()
+            kept = (old["auto_update"], old["report"], old["level"], old["reached_url"], _accepts(old)) if old else (0, None, None, None, None)
+            aid = db.execute("INSERT INTO agents (ip, name, hash, hint, created, created_by, kind, auto_update, report, level, reached_url, accepts_updates) "
+                             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (ip, name, _h(raw), raw[-4:], now, by, kind, *kept)).lastrowid
             _bury(db, "ip = ? AND revoked IS NULL AND id != ?", (ip, aid))   # after the insert: the new agent never takes the old one's number
         return raw, self.get(aid)
 
@@ -137,6 +138,8 @@ class Agents:
         a = self.get(aid)
         if a["revoked"]:
             raise AgentError("agent révoqué")
+        if a["updates"] is False:
+            raise AgentError("cette machine refuse les mises à jour du serveur : relancer la commande d'installation sur la machine")
         with self._db() as db:
             db.execute("UPDATE agents SET update_requested = ? WHERE id = ?", (time.time(), aid))
 
@@ -144,12 +147,12 @@ class Agents:
         """Ce que le serveur répond à un relevé de version `version` : la mise à jour (version, chemin, empreinte du script servi) si l'agent est
         plus ancien et que la mise à jour est automatique ou demandée ; None sinon. Une demande dont l'agent est à jour est classée."""
         with self._db() as db:
-            r = db.execute("SELECT auto_update, update_requested, kind FROM agents WHERE id = ? AND revoked IS NULL", (aid,)).fetchone()
+            r = db.execute("SELECT auto_update, update_requested, kind, accepts_updates FROM agents WHERE id = ? AND revoked IS NULL", (aid,)).fetchone()
             if r is None:
                 return None
             kind = r["kind"] or "windows"
             current = not older(version, version_of(kind))
-            if current or not (r["auto_update"] or r["update_requested"]):
+            if current or r["accepts_updates"] == 0 or not (r["auto_update"] or r["update_requested"]):
                 # up to date: the request is done; nothing offered: nothing can be stuck. update_offered = the first report the update was offered to
                 db.execute("UPDATE agents SET update_offered = NULL, update_requested = CASE WHEN ? THEN NULL ELSE update_requested END WHERE id = ?", (current, aid))
                 return None
@@ -249,9 +252,9 @@ class Agents:
             except AgentError:
                 reached = None
             db.execute("UPDATE agents SET last_seen = ?, last_ip = ?, interval = ?, version = ?, os_name = ?, report = ?, level = ?, "
-                       "reached_url = COALESCE(?, reached_url) WHERE id = ? AND revoked IS NULL",
+                       "reached_url = COALESCE(?, reached_url), accepts_updates = ? WHERE id = ? AND revoked IS NULL",
                        (time.time(), ip, interval, str(report.get("version") or "")[:32], os_name[:120],
-                        json.dumps(report, ensure_ascii=False), level, reached, aid))
+                        json.dumps(report, ensure_ascii=False), level, reached, int(report.get("updates") is not False), aid))
         return before, level
 
     def fresh_reports(self) -> dict[str, dict]:
@@ -450,8 +453,8 @@ def npm_state(report: dict | None) -> dict | None:
         return None
     seen, latest = str(raw.get("npmVersion") or ""), npmapi.SCRIPT_VERSION
     mine, want = _dotted(seen), _dotted(latest)
-    own = raw["npm"] == ""
-    return {"version": seen or None, "latest": latest, "own": own, "auto": own and raw.get("npmAuto") is not False,
+    own, refused = raw["npm"] == "", (report or {}).get("updates") is False   # refused: the machine takes no script from the server
+    return {"version": seen or None, "latest": latest, "own": own, "refused": refused, "auto": own and not refused and raw.get("npmAuto") is not False,
             "outdated": mine is not None and want is not None and mine < want}
 
 
@@ -460,7 +463,7 @@ def npm_update(report: dict | None, requested: bool) -> dict | None:
     fixed version, and the update is automatic or asked (« update now »), and this image serves the script; None otherwise."""
     from msv.remote import npmapi
     state = npm_state(report)
-    if not state or not state["own"] or not state["outdated"] or not (state["auto"] or requested):
+    if not state or state["refused"] or not state["own"] or not state["outdated"] or not (state["auto"] or requested):
         return None
     if npmapi.served_script() is None:
         return None
@@ -582,7 +585,7 @@ def windows_backup_card(b: dict, machine: str) -> dict:
 
 
 PUBLIC_COLS = ("id, ip, name, hint, created, created_by, revoked, last_seen, last_ip, interval, version, os_name, auto_update, "
-               "update_requested, update_offered, hostname, host_pending, kind, reached_url")   # what _public reads: the report stays in the database
+               "update_requested, update_offered, hostname, host_pending, kind, reached_url, accepts_updates")   # what _public reads: the report stays in the database
 
 
 def _partial(report: dict) -> bool:
@@ -653,6 +656,15 @@ def script_sha256(name: str = PS_AGENT) -> str:
     return hashlib.sha256(script(name).encode("utf-8")).hexdigest()
 
 
+def _accepts(row: sqlite3.Row) -> bool | None:
+    """Whether the machine takes the new scripts of this server, as its last report said: an agent older than this choice does; None before
+    the first report."""
+    said = row["accepts_updates"]
+    if said is None and not row["last_seen"]:
+        return None
+    return said != 0
+
+
 def _public(row: sqlite3.Row) -> dict:
     r, now = dict(row), time.time()
     interval = r["interval"] or DEFAULT_INTERVAL
@@ -666,7 +678,7 @@ def _public(row: sqlite3.Row) -> dict:
         state = "silencieux"
     kind = r["kind"] or "windows"
     offered = r["update_offered"]   # two reports after the first offer and still the old version: the update does not take on that machine
-    return {"auto_update": bool(r["auto_update"]), "update_requested": bool(r["update_requested"]), "latest_version": version_of(kind),
+    return {"auto_update": bool(r["auto_update"]), "update_requested": bool(r["update_requested"]), "updates": _accepts(row), "latest_version": version_of(kind),
             "update_stuck": bool(offered and r["last_seen"] and r["last_seen"] - offered >= STUCK_AFTER * interval and bool(r["version"]) and older(r["version"], version_of(kind))),
             "kind": kind, "outdated": bool(r["version"]) and older(r["version"], version_of(kind)),
             "id": r["id"], "ip": r["ip"], "name": r["name"], "hint": r["hint"], "created": r["created"],

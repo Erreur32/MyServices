@@ -465,6 +465,44 @@ class LinuxAgentScripts(unittest.TestCase):
         unit = text[text.index("ProtectSystem=strict"):]
         self.assertTrue(unit.startswith("ProtectSystem=strict\nProtectControlGroups=true\nReadWritePaths=$WRITABLE\n$HARDENING\nEOF"))
 
+    def test_machine_that_refuses_updates_downloads_nothing(self):
+        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
+        done = []
+        ns.update(log=lambda *a: None, self_update=lambda *a: done.append("agent"), npm_update=lambda *a: done.append("npm"),
+                  keep_backup_request=lambda *a: done.append("backups"))
+        answer = {"ok": True, "update": {"path": "x"}, "npm_update": {"path": "y"}, "backups": {}}
+        self.assertFalse(ns["follow"]({"updates": False, "backups": {}}, answer))
+        self.assertEqual(done, ["backups"])                                # a reading asked is still followed
+        done.clear()
+        self.assertTrue(ns["follow"]({"backups": {}}, answer))             # installed before this choice: as before
+        self.assertEqual(done, ["backups", "npm", "agent"])
+
+    def test_npm_script_of_a_machine_that_refuses_updates(self):
+        from unittest import mock
+        from msv.remote import npmapi
+        rep = {"data": {"cmds": {"options": [0, json.dumps({"npm": "", "npmVersion": "0.1"})]}}}
+        with mock.patch.object(npmapi, "served_script", return_value="x"):
+            self.assertTrue(agents.npm_update(rep, False))
+            self.assertIsNone(agents.npm_update({**rep, "updates": False}, True))
+        state = agents.npm_state({**rep, "updates": False})
+        self.assertEqual((state["refused"], state["auto"], state["outdated"]), (True, False, True))
+
+    def test_install_sh_updates_choice(self):
+        """The block that decides it, run for real in bash: a new install refuses, an older one keeps accepting, a choice given wins."""
+        text = agents.script("install.sh")
+        block = text[text.index('case "${MSV_UPDATES:-}" in'):]
+        block = block[:block.index("esac") + 4]
+        old, yes, no = '{"url": "u", "token": "t"}', '{"url": "u", "updates": true}', '{"url": "u", "updates": false}'
+        for conf, given, want in ((None, "", "false"), (old, "", "true"), (yes, "", "true"), (no, "", "false"),
+                                  (None, "1", "true"), (no, "1", "true"), (old, "0", "false"), (None, "yes", "")):
+            with tempfile.TemporaryDirectory() as d:
+                if conf:
+                    Path(d, "config.json").write_text(conf)
+                r = subprocess.run(["bash", "-c", f'set -euo pipefail\ndie() {{ exit 1; }}\nDIR={d}\n{block}\necho $UPDATES'],
+                                   env={"PATH": "/usr/bin:/bin", "MSV_UPDATES": given}, capture_output=True, text=True, timeout=20)
+            self.assertEqual(r.stdout.strip(), want, (conf, given, r.stderr))
+
     def test_options_lues_par_le_serveur_sans_chemin_dangereux(self):
         rep = lambda o: {"data": {"cmds": {"options": [0, json.dumps(o)]}}}  # noqa: E731
         self.assertEqual(agents.options_of(rep({"sudo": True, "dns": False, "backups": True, "backupDirs": ["/mnt/nas", "/x; rm", 3], "npm": "/a/npm-api.sh"})),
