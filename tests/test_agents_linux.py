@@ -418,6 +418,53 @@ class LinuxAgentScripts(unittest.TestCase):
                 got = ns["collect"]()
                 self.assertEqual(any("smartctl -H /dev/sda" in c for c in got), asked, rules)
 
+    def test_smart_asks_only_the_disks_its_rules_name(self):
+        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
+        rule = ns["smart_rule"]
+        self.assertEqual(rule("(root) NOPASSWD: /usr/sbin/smartctl -H /dev/sda, /usr/sbin/smartctl\n    -H /dev/nvme0\n"), ["nvme0", "sda"])
+        self.assertEqual(rule("(root) NOPASSWD: /usr/sbin/needrestart -b -r l"), [])
+        self.assertIs(rule("(root) NOPASSWD: /usr/sbin/smartctl -H /dev/*"), True)   # rule of an older install
+        self.assertIs(rule("(ALL) NOPASSWD: ALL"), True)
+        self.assertEqual(ns["smart_disks"]("sda\nsdb\nnvme0n1\n", ["nvme0", "sda"]), ["sda", "nvme0"])   # sdb was added after the install
+        self.assertEqual(ns["smart_disks"]("sda\n", []), [])
+
+    def test_disk_without_its_rule_does_not_hide_the_others(self):
+        good = "SMART overall-health self-assessment test result: PASSED"
+        rec = {health.SMART_LIST_CMD: [0, "sda\nsdb\n"], health.smart_cmd("sda"): [0, good]}
+        self.assertEqual(health.collect_smart(health.replay_runner(rec)),
+                         {"accessible": True, "disks": [{"device": "sda", "healthy": True, "failed": False}]})
+        del rec[health.smart_cmd("sda")]
+        self.assertEqual(health.collect_smart(health.replay_runner(rec)), {"accessible": False, "disks": []})
+
+    def test_install_sh_one_exact_smart_rule_per_disk(self):
+        """The block of MSV_SMART=1, run for real in bash with a fake lsblk."""
+        import os
+        text = agents.script("install.sh")
+        self.assertNotIn('"/usr/sbin/smartctl -H /dev/*"', text)
+        block = text[text.index('if [[ "${MSV_SMART:-}" = 1 ]]'):text.index('if [[ "${MSV_SUDO:-}" = 1 ]]')]
+        for disks, want in (("sda disk\\nsr0 rom\\nnvme0n1 disk\\nnvme0n2 disk\\nsd;x disk\\n", ["nvme0", "sda"]), ("sr0 rom\\n", [])):
+            with tempfile.TemporaryDirectory() as d:
+                Path(d, "lsblk").write_text(f"#!/bin/bash\nprintf '{disks}'\n".replace("\\\\", "\\"))
+                Path(d, "lsblk").chmod(0o755)
+                r = subprocess.run(["bash", "-c", "set -euo pipefail\nRULES=()\n" + block + 'printf "%s\\n" ${RULES[@]+"${RULES[@]}"}'],
+                                   env={"PATH": f"{d}:{os.environ['PATH']}", "MSV_SMART": "1"}, capture_output=True, text=True, timeout=20)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout.split("\n")[:-1], [f"/usr/sbin/smartctl -H /dev/{x}" for x in want] or [""])
+            self.assertEqual("no disk found" in r.stderr, not want)
+
+    def test_install_sh_sandbox_leaves_sudo_working(self):
+        """Settings that turn NoNewPrivileges on by themselves break sudo: none of them may be in the unit that keeps sudo."""
+        import re
+        text = agents.script("install.sh")
+        tight, loose = re.findall(r'HARDENING="([^"]+)"', text)
+        self.assertIn("NoNewPrivileges=true", tight)
+        self.assertIn("CapabilityBoundingSet=\n", tight)
+        keys = [ln.split("=")[0] for ln in loose.splitlines() if not ln.startswith("#")]
+        self.assertEqual(keys, ["CapabilityBoundingSet"])
+        unit = text[text.index("ProtectSystem=strict"):]
+        self.assertTrue(unit.startswith("ProtectSystem=strict\nProtectControlGroups=true\nReadWritePaths=$WRITABLE\n$HARDENING\nEOF"))
+
     def test_options_lues_par_le_serveur_sans_chemin_dangereux(self):
         rep = lambda o: {"data": {"cmds": {"options": [0, json.dumps(o)]}}}  # noqa: E731
         self.assertEqual(agents.options_of(rep({"sudo": True, "dns": False, "backups": True, "backupDirs": ["/mnt/nas", "/x; rm", 3], "npm": "/a/npm-api.sh"})),

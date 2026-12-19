@@ -17,7 +17,8 @@
 #   MSV_BACKUPS=1      read the backup folders as root, through one script set here; MSV_BACKUP_DIRS=/a,/b adds folders to the list it accepts
 #   MSV_BORGMATIC=1    read the last archive of each Borg repository: a root timer of its own runs borgmatic every 6 h (Borg needs to write its
 #                      cache and locks, which the agent's sandbox forbids) and leaves the list in /var/lib/myservices-agent
-#   MSV_SMART=1        allow `sudo -n smartctl -H /dev/*` for the agent user (SMART health of the disks)
+#   MSV_SMART=1        SMART health of the disks: allow `sudo -n smartctl -H /dev/<disk>` for the agent user, one exact rule per disk found now
+#                      (a disk added later is read once this command is run again)
 #   MSV_SUDO=1         allow the three read-only commands that need root, each alone (exact sudo rules): services to restart after an
 #                      update (needrestart, list mode), Fail2ban bans, and the process names behind the listening ports (ss); virtual machines
 #                      too: KVM, Incus, LXD, and on a Proxmox VE host one script set here that runs pvesh
@@ -237,13 +238,28 @@ chown "$USER_NAME:$USER_NAME" "$DIR/config.json"
 chmod 600 "$DIR/config.json"
 ok "Agent installed in $DIR"
 
-NNP="NoNewPrivileges=true"
+# Without any sudo rule, the service can be shut tight. Most of these settings turn NoNewPrivileges on by themselves, which breaks sudo:
+# they are replaced below as soon as there is one rule.
+HARDENING="NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+UMask=0077"
 PROTECT_HOME=true
 [[ "${MSV_DOCKER:-}" = 1 ]] && PROTECT_HOME=read-only   # Docker volumes (the logs of Nginx Proxy Manager) often live under /home
 WRITABLE="$DIR"
 RULES=()
 if [[ "${MSV_SMART:-}" = 1 ]]; then
-  RULES+=("/usr/sbin/smartctl -H /dev/*")
+  # One exact rule per disk: a sudo wildcard would also accept more options after the disk. An NVMe namespace is asked through its controller
+  SMART_DISKS=$(lsblk -dno NAME,TYPE 2>/dev/null | awk '$2=="disk"{print $1}' | sed -E 's/^(nvme[0-9]+)n[0-9]+$/\1/' | grep -E '^[A-Za-z0-9_-]{1,32}$' | sort -u || true)
+  for d in $SMART_DISKS; do RULES+=("/usr/sbin/smartctl -H /dev/$d"); done
+  [[ -n "$SMART_DISKS" ]] || echo "! MSV_SMART=1: no disk found on this machine, no SMART rule set" >&2
 fi
 if [[ "${MSV_SUDO:-}" = 1 ]]; then
   # The exact commands MyServices runs through sudo -n (health.NEEDRESTART_ARGS, health.FAIL2BAN_ARGS, connectors/process.LISTEN_SH)
@@ -272,7 +288,8 @@ if (( ${#RULES[@]} )) || [[ -n "$NPM_USER" ]]; then
   } > "$SUDOERS.tmp"
   visudo -cf "$SUDOERS.tmp" >/dev/null || { rm -f "$SUDOERS.tmp"; die "sudoers rule rejected"; }
   chmod 440 "$SUDOERS.tmp"; mv "$SUDOERS.tmp" "$SUDOERS"
-  NNP="# NoNewPrivileges is left off: sudo needs to gain privileges"
+  HARDENING="# NoNewPrivileges is left off: sudo needs to gain privileges. What no read needs is dropped, for the commands run by sudo too
+CapabilityBoundingSet=~CAP_SYS_MODULE CAP_SYS_BOOT CAP_SYS_TIME CAP_MAC_ADMIN CAP_MAC_OVERRIDE"
   ok "sudo allowed for exact read-only commands: $SUDOERS"
   if [[ -n "$NPM_USER" ]]; then   # sudo stays in the sandbox of the service: the script must see /home and write its login token
     PROTECT_HOME=read-only
@@ -281,6 +298,7 @@ if (( ${#RULES[@]} )) || [[ -n "$NPM_USER" ]]; then
 else
   rm -f "$SUDOERS"
 fi
+rm -f "$DIR/sudo.json"   # what the agent remembers of its rules (6 h): read again at the first report
 
 cat > "/etc/systemd/system/$UNIT.service" <<EOF
 [Unit]
@@ -296,8 +314,9 @@ TimeoutStartSec=300
 PrivateTmp=true
 ProtectHome=$PROTECT_HOME
 ProtectSystem=strict
+ProtectControlGroups=true
 ReadWritePaths=$WRITABLE
-$NNP
+$HARDENING
 EOF
 cat > "/etc/systemd/system/$UNIT.timer" <<EOF
 [Unit]
