@@ -13,6 +13,7 @@ export function NpmScript({ n, path, busy, onRequest }: Readonly<{ n: NpmScriptS
   if (todo === "unknown") return <Quiet title={tx("Version illisible par le compte de l'agent : la copie est dans un dossier qui lui est fermé.")}>{name} ?</Quiet>;
   if (todo === "ok") return <Quiet title={tx("À jour : la version que MyServices installe")}>{name} v{n.version}</Quiet>;
   if (todo === "auto") return <Quiet title={tx("L'agent la remplace à son prochain relevé, garde l'ancienne à côté et la remet si NPM ne répond plus")}>{name} v{n.version} → v{n.latest}</Quiet>;
+  if (todo === "refused") return <Badge tone="warn" title={tx("Cette machine refuse les scripts du serveur : relancez sa commande d'installation pour passer à la v{0}.", n.latest)}>⚠ {name} v{n.version} → v{n.latest}</Badge>;
   if (todo === "ask") return (
     <button type="button" disabled={busy} onClick={onRequest} title={tx("Mise à jour automatique de npm-api.sh coupée à l'installation : un clic la demande une fois, au prochain relevé")}
       className="inline-flex h-7 w-fit items-center gap-1 whitespace-nowrap rounded-lg border border-link/60 bg-link/10 px-2 text-xs font-semibold text-link hover:bg-link/20 disabled:opacity-40">

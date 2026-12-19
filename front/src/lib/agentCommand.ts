@@ -26,8 +26,10 @@ export function outsideProblem(url: string): "private" | "clear" | null {
 }
 
 /** Options of a Linux agent, the variables of agent/install.sh. `npm`: absent = not read, empty = have the script installed, else its path;
+ *  `updates` (Windows too): the machine takes the new scripts of this server; absent: the installer decides (a new install refuses)
  *  `npmAuto`: false = the agent never updates the npm-api.sh it installed (true or absent: it does) */
-export interface AgentOptions { sudo?: boolean; docker?: boolean; dns?: boolean; backups?: boolean; backupDirs?: string; borgmatic?: boolean; allowHttp?: boolean; npm?: string; npmUrl?: string; npmAuto?: boolean }
+export interface AgentOptions { sudo?: boolean; docker?: boolean; dns?: boolean; backups?: boolean; backupDirs?: string; borgmatic?: boolean; allowHttp?: boolean; npm?: string; npmUrl?: string; npmAuto?: boolean;
+  updates?: boolean }
 
 const SAFE_PATH = /^\/[A-Za-z0-9._/-]+$/;   // what the installer accepts; nothing else goes in a command to paste
 const NPM_URL = /^http:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/;
@@ -54,9 +56,15 @@ export function agentBoxes(o: AgentOptions = {}): { label: string; on: boolean; 
   ];
 }
 
+/** The value of MSV_UPDATES, or null when nothing is said */
+function updatesFlag({ updates }: AgentOptions): "0" | "1" | null {
+  if (updates === undefined) return null;
+  return updates ? "1" : "0";
+}
+
 function linuxEnv(o: AgentOptions, http: boolean): string {
-  const dirs = o.backups ? backupDirs(o.backupDirs ?? "") : [], path = o.npm?.trim(), address = (o.npmUrl ?? "").trim();
-  const env = [http && "MSV_ALLOW_HTTP=1", o.sudo && "MSV_SUDO=1", o.docker && "MSV_DOCKER=1", o.dns && "MSV_DNS=1", o.backups && "MSV_BACKUPS=1", dirs.length > 0 && `MSV_BACKUP_DIRS=${dirs.join(",")}`, o.borgmatic && "MSV_BORGMATIC=1"];
+  const dirs = o.backups ? backupDirs(o.backupDirs ?? "") : [], path = o.npm?.trim(), address = (o.npmUrl ?? "").trim(), updates = updatesFlag(o);
+  const env = [http && "MSV_ALLOW_HTTP=1", updates && `MSV_UPDATES=${updates}`, o.sudo && "MSV_SUDO=1", o.docker && "MSV_DOCKER=1", o.dns && "MSV_DNS=1", o.backups && "MSV_BACKUPS=1", dirs.length > 0 && `MSV_BACKUP_DIRS=${dirs.join(",")}`, o.borgmatic && "MSV_BORGMATIC=1"];
   if (o.npm !== undefined && !npmProblem(o)) env.push(`MSV_NPM=${path || "install"}`, !path && address !== "" && `MSV_NPM_URL=${address}`, !path && o.npmAuto === false && "MSV_NPM_AUTO=0");
   return env.filter(Boolean).map((v) => `${v} `).join("");
 }
@@ -67,5 +75,6 @@ export function installCommand(url: string, token: string, kind: "windows" | "li
   if (!base) return null;
   const http = !!options.allowHttp && outsideProblem(base) === "clear";   // only for the plain-http address the installer would refuse
   if (kind === "linux") return `export MSV_URL='${base}'\nexport MSV_TOKEN='${token}'\ncurl -fsSL "$MSV_URL/agent/install.sh" | sudo env ${linuxEnv(options, http)}MSV_URL="$MSV_URL" MSV_TOKEN="$MSV_TOKEN" bash`;
-  return `Set-ExecutionPolicy Bypass -Scope Process -Force\n${http ? "$env:MSV_ALLOW_HTTP = '1'\n" : ""}$env:MSV_URL = '${base}'\n$env:MSV_TOKEN = '${token}'\niex (iwr "$env:MSV_URL/agent/install.ps1" -UseBasicParsing).Content`;
+  const updates = updatesFlag(options), extra = [http && "$env:MSV_ALLOW_HTTP = '1'\n", updates && `$env:MSV_UPDATES = '${updates}'\n`].filter(Boolean).join("");
+  return `Set-ExecutionPolicy Bypass -Scope Process -Force\n${extra}$env:MSV_URL = '${base}'\n$env:MSV_TOKEN = '${token}'\niex (iwr "$env:MSV_URL/agent/install.ps1" -UseBasicParsing).Content`;
 }

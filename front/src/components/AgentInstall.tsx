@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { Copyable, Field, NoteLine } from "./form";
 import { Badge, Card, Dim } from "./ui";
-import { AgentLinuxOptions } from "./AgentLinuxOptions";
+import { AgentLinuxOptions, Box } from "./AgentLinuxOptions";
 import { cleanAgentUrl, installCommand, isPublicIp, outsideProblem, type AgentOptions } from "../lib/agentCommand";
 import { dateTime } from "../lib/format";
 import { input, primary, quiet, type Note } from "../lib/forms";
@@ -54,7 +54,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
   const [url, setUrl] = useState(target.url || location.origin);
   const [created, setCreated] = useState<{ info: AgentInfo; token: string } | null>(null);   // jeton gardé en mémoire de la page seulement
   // an http address the agent already sends through was accepted at its install: keep that choice
-  const [options, setOptions] = useState<AgentOptions>({ ...target.options, sudo: !!target.sudo || !!target.options?.sudo, allowHttp: !!target.url && outsideProblem(target.url) === "clear" });
+  const [options, setOptions] = useState<AgentOptions>({ ...target.options, updates: !!target.options?.updates, sudo: !!target.sudo || !!target.options?.sudo, allowHttp: !!target.url && outsideProblem(target.url) === "clear" });
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false), [agents, setAgents] = useState<AgentsState | null>(null);
   const command = created ? installCommand(url, created.token, created.info.kind, options) : null;   // suit le champ « Adresse » même après la création
   const local = /^https?:\/\/(localhost|127\.|\[::1\])/i.test(url);
@@ -119,6 +119,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
           <p className="mb-2 text-sm text-warn">{tx("À copier maintenant : le jeton qu'elle contient ne sera plus jamais affiché.")}</p>
           <InfoNote className="mb-2">{created.info.kind === "linux" ? tx("Sur la machine, ouvrez un terminal en root ou avec un compte qui a sudo, et collez la commande. Elle passe par sudo dans les deux cas : en root aussi, le paquet sudo doit être installé (apt install sudo).") : tx("Sur le PC, ouvrez PowerShell en administrateur (clic droit → Exécuter en tant qu'administrateur) et collez :")}</InfoNote>
           {created.info.kind === "linux" && <AgentLinuxOptions value={options} onChange={setOptions} />}
+          <Box on={!!options.updates} onChange={(updates) => setOptions({ ...options, updates })}>{tx("Accepter les nouveaux scripts que ce serveur propose (agent et npm-api.sh). Décoché, plus sûr : un serveur piraté ne peut rien installer sur la machine, et chaque mise à jour se fait en relançant une commande sur place.")}</Box>
           {command ? <Copyable key={command} text={command} />
             : <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn">{tx("Adresse de MyServices invalide : http://hôte:port, sans chemin. Corrigez-la ci-dessous, la commande se met à jour.")}</p>}
           {(!command || away || problem === "clear") && addressField}

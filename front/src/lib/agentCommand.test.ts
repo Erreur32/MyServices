@@ -33,6 +33,14 @@ describe("commande d'installation de l'agent", () => {
     expect(installCommand("http://192.168.1.10:8091", "t", "linux", { sudo: true })).toContain("sudo env MSV_SUDO=1 MSV_URL=");
     expect(installCommand("http://192.168.1.10:8091", "t", "windows", { sudo: true })).not.toContain("MSV_SUDO");
   });
+  it("says in both commands whether the machine takes new scripts, and nothing when it was not chosen", () => {
+    const cmd = (kind: "linux" | "windows", updates?: boolean) => installCommand("http://192.168.1.10:8091", "t", kind, { updates });
+    expect(cmd("linux", true)).toContain("sudo env MSV_UPDATES=1 MSV_URL=");
+    expect(cmd("linux", false)).toContain("sudo env MSV_UPDATES=0 MSV_URL=");
+    expect(cmd("windows", true)).toContain("$env:MSV_UPDATES = '1'\n$env:MSV_URL");
+    expect(cmd("windows", false)).toContain("$env:MSV_UPDATES = '0'\n$env:MSV_URL");
+    for (const kind of ["linux", "windows"] as const) expect(cmd(kind)).not.toContain("MSV_UPDATES");
+  });
   it("adds the backup and NPM options, and only safe paths", () => {
     const env = (o: AgentOptions) => /sudo env (.*)MSV_URL=/.exec(installCommand("http://192.168.1.10:8091", "t", "linux", o) ?? "")?.[1];
     expect(env({ backups: true, backupDirs: "/mnt/a, /mnt/b" })).toBe("MSV_BACKUPS=1 MSV_BACKUP_DIRS=/mnt/a,/mnt/b ");

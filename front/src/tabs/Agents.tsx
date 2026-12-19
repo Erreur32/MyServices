@@ -64,6 +64,7 @@ const AgentVersion = ({ a, down }: Readonly<{ a: AgentInfo; down?: Down }>) => {
 const updateRank = (a: AgentInfo) => {
   if (!a.outdated) return 4;
   if (a.update_stuck) return 0;
+  if (a.updates === false) return 1;
   if (a.auto_update) return 3;
   return a.update_requested ? 2 : 1;
 };
@@ -72,6 +73,7 @@ const updateRank = (a: AgentInfo) => {
 function UpdateState({ a, down, busy, onRequest }: Readonly<{ a: AgentInfo; down?: Down; busy: boolean; onRequest: () => void }>): ReactNode {
   if (!a.version) return null;
   if (!a.outdated) return <Badge tone="ok">✓ {tx("à jour")}</Badge>;
+  if (a.updates === false) return <Badge tone="warn" title={tx("La v{0} est disponible : créez une « Nouvelle commande » pour cet agent, puis collez-la sur la machine.", a.latest_version ?? "?")}>{tx("Commande à refaire")}</Badge>;
   if (down) return <Dim>{a.auto_update || a.update_requested ? tx("au rallumage") : tx("v{0} disponible", a.latest_version ?? "?")}</Dim>;
   if (a.update_stuck) return <Badge tone="warn" title={tx("Deux relevés sont passés sans changer de version : regardez agent.log sur la machine (droits du dossier de l'agent, adresse du serveur).")}>⚠ {tx("non appliquée")}</Badge>;
   if (a.update_requested) return <Badge tone="info" title={tx("L'agent prend le nouveau script à son prochain relevé (au plus tard dans {0} min)", Math.round(a.interval / 60))}>⏳ {tx("demandée")}</Badge>;
@@ -96,7 +98,8 @@ function AgentUpdate({ a, down, onChanged }: Readonly<{ a: AgentInfo; down?: Dow
   return (
     <span className="flex flex-col gap-1">
       <span className="flex flex-wrap items-center gap-1.5">
-        <span role="radiogroup" aria-label={tx("Mise à jour de l'agent")} className="inline-flex overflow-hidden rounded-lg border border-line">
+        {a.updates === false ? <Badge tone="off" outline title={tx("Cette machine refuse les scripts du serveur : choix fait dans sa commande d'installation.")}>{tx("Sur place")}</Badge>
+        : <span role="radiogroup" aria-label={tx("Mise à jour de l'agent")} className="inline-flex overflow-hidden rounded-lg border border-line">
           {[true, false].map((auto) => (
             <button key={String(auto)} type="button" role="radio" aria-checked={!!a.auto_update === auto} disabled={busy} onClick={() => pick(auto)}
               title={auto ? tx("L'agent prend le nouveau script dès qu'il est plus ancien") : tx("L'agent ne se met à jour que sur demande")}
@@ -104,7 +107,7 @@ function AgentUpdate({ a, down, onChanged }: Readonly<{ a: AgentInfo; down?: Dow
               {auto ? tx("Auto") : tx("Manuel")}
             </button>
           ))}
-        </span>
+        </span>}
         <UpdateState a={a} down={down} busy={busy} onRequest={request} />
       </span>
       {a.npm && <NpmScript n={a.npm} path={a.options?.npm || undefined} busy={busy} onRequest={requestNpm} />}
@@ -158,7 +161,7 @@ function AgentActions({ a, kind, onChanged, onInstall }: Readonly<{ a: AgentInfo
           {confirm !== "" && <>
             <span className="text-xs text-muted">{confirm === "renew" ? tx("L'ancien jeton cessera de marcher.") : tx("L'agent sera effacé ; la machine n'enverra plus rien.")}</span>
             <button type="button" className={danger} onClick={() => {
-              if (confirm === "renew") { setConfirm(""); onInstall({ ip: a.ip, name: a.name, kind: a.kind ?? kind, auto: true, sudo: !!a.rights?.length || !!a.gaps?.includes("sudo"), options: a.options, url: a.url ?? undefined }); }
+              if (confirm === "renew") { setConfirm(""); onInstall({ ip: a.ip, name: a.name, kind: a.kind ?? kind, auto: true, sudo: !!a.rights?.length || !!a.gaps?.includes("sudo"), options: { ...a.options, updates: a.updates === true }, url: a.url ?? undefined }); }
               else void act(() => send("DELETE", `agents/${a.id}`), tx("révoqué et effacé"), setNote).then((ok) => ok && onChanged());
             }}>{tx("Confirmer")}</button>
             <button type="button" className={quiet} onClick={() => setConfirm("")}>{tx("Annuler")}</button>
@@ -290,7 +293,7 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
   if (!st) return <Loading />;
   const byIp = new Map(list.map((m) => [m.ip, m])), downOf = (a: AgentInfo) => agentDown(a, byIp.get(a.ip)), off = s.live.filter(downOf).length;
   const scores = s.live.filter((a) => !downOf(a)).map((a) => agentHealth(a)?.score ?? 0), avg = scores.length ? Math.round(scores.reduce((t, n) => t + n, 0) / scores.length) : null;
-  const toAsk = s.outdated.filter((a) => !a.auto_update && !downOf(a));   // the automatic ones update alone, a switched-off one cannot
+  const toAsk = s.outdated.filter((a) => a.updates !== false && !a.auto_update && !downOf(a));   // the automatic ones update alone, a switched-off one cannot
   const updateLate = async () => {
     setBusy(true);
     await act(() => Promise.all(toAsk.map((a) => send("POST", `agents/${a.id}/update`))), byCount(toAsk.length, tx("demandée pour {0} agent : il se met à jour à son prochain relevé", toAsk.length), tx("demandée pour {0} agents : chacun se met à jour à son prochain relevé", toAsk.length)), toHeader(setNote));

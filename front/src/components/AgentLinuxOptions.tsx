@@ -5,7 +5,7 @@ import { input } from "../lib/forms";
 import { InfoNote } from "./InfoNote";
 import { tx } from "../lib/i18n";
 
-function Box({ on, onChange, children }: Readonly<{ on: boolean; onChange: (on: boolean) => void; children: ReactNode }>) {
+export function Box({ on, onChange, children }: Readonly<{ on: boolean; onChange: (on: boolean) => void; children: ReactNode }>) {
   return (
     <label className="mb-2 flex items-start gap-2 text-sm text-muted">
       <input type="checkbox" className="mt-1" checked={on} onChange={(e) => onChange(e.target.checked)} />
