@@ -193,7 +193,7 @@ class Context:
         if form is not None:
             data = urllib.parse.urlencode(form).encode()
             h["Content-Type"] = "application/x-www-form-urlencoded"
-        req = urllib.request.Request(url, data=data, headers=h, method=method)
+        req = urllib.request.Request(url, data=data, headers=h, method=method)  # NOSONAR S5144: the address is the connector's own; the one kept in a file (UPnP box) was checked before (upnp_box.location_of)
         ctx = None if verify_tls else ssl._create_unverified_context()  # NOSONAR S5527 ; certificat auto-signé (box, NAS)
         t0 = time.monotonic()
         for attempt in (1, 2):

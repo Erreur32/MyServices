@@ -311,7 +311,9 @@ class UniFi(Base):
         self.route("/api/s/default/stat/device", {"data": [{"name": "USW", "mac": "sw"}]})
         read = lambda pw="p" * 8: self.conn("unifi", auth="account", user="ro", password=pw).card_devices()   # noqa: E731
         count = lambda path: sum(s[1] == path for s in SEEN)   # noqa: E731
-        self.assertEqual((read(), read(), count("/api/login"), count("/api/logout")), ([{"name": "USW", "mac": "sw"}],) * 2 + (1, 0))
+        for _ in range(2):
+            self.assertEqual(read(), [{"name": "USW", "mac": "sw"}])
+        self.assertEqual((count("/api/login"), count("/api/logout")), (1, 0))
         read("q" * 8)
         self.assertEqual(count("/api/login"), 2)   # a changed password signs in again
         self.route("/api/self/sites", {"meta": {"msg": "api.err.LoginRequired"}}, code=401)   # session expired, then still refused: one new try only
