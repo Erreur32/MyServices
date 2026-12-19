@@ -36,6 +36,9 @@ _drain_lock = threading.Lock()
 _rows: dict[tuple[str, str], dict] = {}
 
 
+_since = {"at": time.time()}   # when the counters started: the server's start, or the last reset
+
+
 def route_of(url: str) -> str:
     """The route a URL counts under: path without the query, grouped address, `mode` kept where it matters."""
     u = urlsplit(url)
@@ -180,9 +183,10 @@ def snapshot(now: float | None = None) -> dict:
                 per_owner[owner] = per_owner.get(owner, 0) + row["per_min"]
             if entry:
                 watch.append(entry)
-    return {"rows": rows, "watch": watch + _totals_watch(per_owner), "at": now}
+    return {"rows": rows, "watch": watch + _totals_watch(per_owner), "at": now, "since": _since["at"]}
 
 
 def reset() -> None:
     with _lock:
+        _since["at"] = time.time()
         _rows.clear()

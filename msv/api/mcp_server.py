@@ -49,8 +49,23 @@ def t_status(core, args, ctx):
             "tasks": {name: {"enabled": core.enabled(name), "next": core.next_run(name), "ended": t["end"], "result": t["result"], "running": t["proc"] is not None}
                       for name, t in core.TASKS.items()},
             "machines": len(d.get("machine_list", [])), "services": tile_history.service_count(d.get("hosts", [])),
-            "connectors": [{"type": c["type"], "name": c["name"], "ok": c["ok"], "message": c.get("message")}
+            "connectors": [{"type": c["type"], "name": c["name"], "ok": c["ok"], "message": c.get("message"), **({"standby": c["standby"]} if c.get("standby") else {})}
                            for c in [*d.get("connectors", []), *health_connectors]]}
+
+
+def t_requests(core, args, ctx):
+    """Application › Requests as data: the calls per connector and route since the counters started, the busiest first."""
+    from connectors import reqstats
+    q, limit = str(args.get("query") or "").casefold(), max(1, min(int(args.get("limit") or 200), 1000))
+    snap = reqstats.snapshot()
+    hours = max((snap["at"] - snap["since"]) / 3600, 1 / 60)
+    rows = sorted(({**r, "avg_per_hour": round(r["total"] / hours, 1)} for r in snap["rows"] if q in f"{r['owner']} {r['route']}".casefold()),
+                  key=lambda r: (-r["total"], r["owner"], r["route"]))
+    owners: dict[str, int] = {}
+    for r in rows:
+        owners[r["owner"]] = owners.get(r["owner"], 0) + r["total"]
+    return {"since": snap["since"], "at": snap["at"], "hours": round(hours, 2), "calls": sum(owners.values()), "by_connector": owners,
+            "watch": snap["watch"], "pulses": core.pulse_cost(), "count": len(rows), "rows": rows[:limit]}
 
 
 def _stopped_ok() -> dict:
@@ -433,6 +448,11 @@ CONFIG_HELP = " L'action « help » liste chaque action et ses paramètres (sch�
 TOOLS = {
     "status": ("read", "État général : fraîcheur des données, passage en cours, nombre de machines et services, "
                "état de chaque connecteur.", {**OBJ, "properties": {}}, t_status),
+    "get_requests": ("read", "Application › Requêtes : appels de chaque connecteur vers son service et lectures SSH, route par route, depuis le départ des compteurs "
+                     "(démarrage du serveur ou remise à zéro) : total, moyenne par heure, dernière minute, dernière heure, durée, code HTTP, 429, reprises du "
+                     "cache ; ce qui est à surveiller et le coût des pouls ; les plus demandés d'abord.",
+                     {**OBJ, "properties": {"query": {"type": "string", "description": "texte cherché (connecteur ou route)"},
+                                            "limit": {"type": "integer", "minimum": 1, "maximum": 1000}}}, t_requests),
     "list_machines": ("read", "Machines suivies : nom, IP, rôle, ping, accès SSH, système, conteneurs en marche, services en panne avec leur nom, "
                       "conteneurs autorisés à rester arrêtés.",
                       {**OBJ, "properties": {"query": {"type": "string", "description": "texte cherché (nom, IP, rôle)"}}}, t_machines),
