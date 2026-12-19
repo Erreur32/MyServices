@@ -3642,6 +3642,7 @@ export const EN: Record<string, string> = {
   "disques et mémoire": "disks and memory",
   "tes outils reliés": "your linked tools",
   "Tout ton parc en chiffres": "Your whole fleet in figures",
+  "Parc en chiffres": "Fleet in figures",
   "Clique sur un chiffre pour ouvrir la liste filtrée": "Click a figure to open the filtered list",
   "Tout va bien sur ton réseau.": "All is well on your network.",
   "Régler le jeu": "Set settings",

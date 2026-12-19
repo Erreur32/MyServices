@@ -23,7 +23,7 @@ import { ScheduleCard } from "./ScheduleCard";
 import { Badge as SourceBadge } from "./ui";
 import { FOLD_HEADER, foldHeaderProps } from "../lib/foldHeader";
 import { useStoredFlag } from "../lib/storedFlag";
-import { Counters, KeyFigures } from "./StatsPage";
+import { KeyFigures } from "./StatsPage";
 
 /** Lines shown before « Tout voir » */
 const LIMIT = 8;
@@ -240,7 +240,7 @@ function Welcome() {
 
 export function Home({ snap, items, go, goFilter, now, sub = "overview" }: Readonly<{ snap: Snapshot; items: Attention[]; go: (t: TabId) => void; goFilter: (t: TabId, sel: Selected) => void; now: number; sub?: HomeSub }>) {
   const admin = snap.me.role === "admin";
-  if (sub === "history") return <div className="flex flex-col gap-5 py-5"><History snap={snap} /></div>;
+  if (sub === "history") return <div className="flex flex-col gap-5 py-5"><History snap={snap} nav={{ go, goFilter }} /></div>;
   if (admin && snap.data.machine_list.filter((m) => !m.disabled).length <= 1)
     return <div className="flex flex-col gap-5 py-5"><AssistantBanner snap={snap} /><Welcome /></div>;
   return (
@@ -260,7 +260,6 @@ export function Home({ snap, items, go, goFilter, now, sub = "overview" }: Reado
           {admin && <SentAlerts />}
         </div>
       </div>
-      <Counters snap={snap} go={go} goFilter={goFilter} />
       <Install snap={snap} />
     </div>
   );
