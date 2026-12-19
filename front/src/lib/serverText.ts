@@ -17,7 +17,7 @@ export function serverText(fr: string, lang: string = LANG): string {
   return fr;
 }
 
-interface ServerRow { message?: string; facts?: { label: string; value: string }[]; problems?: string[] }
+interface ServerRow { message?: string; direct?: string[]; facts?: { label: string; value: string }[]; problems?: string[] }
 
 /** The `message`, the figures and the problems of each item of a list read from the server, translated (connector rows keep everything else) */
 export function withServerMessages<T extends ServerRow>(rows: T[] | undefined, lang?: string): T[] | undefined {
@@ -25,6 +25,7 @@ export function withServerMessages<T extends ServerRow>(rows: T[] | undefined, l
     ...r,
     ...(typeof r.message === "string" && { message: serverText(r.message, lang) }),
     ...(r.facts && { facts: r.facts.map((f) => ({ ...f, label: serverText(f.label, lang), value: serverText(f.value, lang) })) }),
+    ...(r.direct && { direct: r.direct.map((x) => serverText(x, lang)) }),
     ...(r.problems && { problems: r.problems.map((x) => serverText(x, lang)) }),
   }));
 }

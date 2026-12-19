@@ -43,11 +43,12 @@ class GetRequests(unittest.TestCase):
 
 class StatusStandby(unittest.TestCase):
     def test_status_names_who_reads_instead(self):
-        rows = [{"type": "netatmo", "name": "n", "ok": True, "standby": "Home Assistant"}, {"type": "tapo", "name": "t", "ok": True, "standby": ""}]
+        rows = [{"type": "netatmo", "name": "n", "ok": True, "standby": "Home Assistant"}, {"type": "tapo", "name": "t", "ok": True, "standby": "", "direct": []},
+                {"type": "unifi", "name": "u", "ok": True, "direct": ["why"]}]
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "data.json").write_text(json.dumps({"connectors": rows}), encoding="utf-8")
             got = mcp_server.t_status(SimpleNamespace(WEB=tmp, status=dict, TASKS={}), {}, {})["connectors"]
-        self.assertEqual((got[0]["standby"], "standby" in got[1]), ("Home Assistant", False))
+        self.assertEqual((got[0]["standby"], {"standby", "direct"} & set(got[1]), got[2]["direct"]), ("Home Assistant", set(), ["why"]))
 
 
 if __name__ == "__main__":

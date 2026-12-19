@@ -1180,6 +1180,7 @@ export const EN: Record<string, string> = {
   "{0} non chargées": "{0} not loaded",
   "En échec": "Failing",
   "En réserve": "In reserve",
+  "Lu en direct : {0}": "Read directly: {0}",
   "Configuration": "Configuration",
   "erreurs : {0}": "errors: {0}",
   "valide": "valid",

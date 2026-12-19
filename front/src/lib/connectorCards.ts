@@ -63,6 +63,13 @@ export function cardNotice(inst: ConnectorInstance, view: CardView): CardNotice 
   return point ? { text: point, tone: "warn" } : null;
 }
 
+/** Why a connector that may stay in reserve is read all the same, for the hover of its state and its open card */
+export function directLine(inst: ConnectorInstance): string | undefined {
+  const s = inst.status;
+  if (!inst.enabled || !s?.ok || s.stale || s.pending || s.standby || !s.direct?.length) return undefined;
+  return tx("Lu en direct : {0}", s.direct.join(" ; "));
+}
+
 export const READ = "*read", TOOL = "*tool";   // chips of « My connectors »: a reading to look at (also ticked by the menu dot), a point the tool reports
 
 /** The sentence above the list */

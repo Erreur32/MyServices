@@ -11,6 +11,16 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.64.1 (2026-12-19)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **A connector that could stay in reserve says why it is read.** On the hover of its state and in its open card (Settings › Connectors): « Read directly: Home Assistant: sensors 5 of 6 », « Always read » ticked, the other source down, and so on. The MCP tool `status` gives it too (`direct`).
+
+### Fixed
+- **A broken Netatmo sensor no longer keeps Netatmo out of reserve.** A sensor that is unreachable and gives no value at all was still expected from Home Assistant, which stops listing it after a restart. A sensor that answers is still required there.
+
 ## v0.64.0 (2026-12-19)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

@@ -20,6 +20,7 @@ import connectors.base as cbase  # noqa: E402
 from connectors import reqstats, settings  # noqa: E402
 from msv.collect import health, network_stats, readers, standby, unifi_cards  # noqa: E402
 from msv.core import config  # noqa: E402
+from tests.test_server_text import FILE, covered  # noqa: E402
 
 with mock.patch.dict(config.CFG, {"meta": str(ROOT / "services-meta.example.json")}):
     from msv.collect import myservices  # noqa: E402
@@ -66,6 +67,12 @@ class Covered(unittest.TestCase):
             {"netatmo": {"modules": [*ROOMS, *({"type": t} for t in types)], "rooms": []}})}, now=NOW)
         self.assertEqual((read("NBR"), read()), ("Home Assistant", ""))
 
+    def test_a_silent_sensor_is_not_a_device_to_cover(self):
+        def read(reachable, values):
+            mine = {"modules": [*ROOMS, {"type": "NAModule2", "reachable": reachable, "values": values}], "rooms": []}   # a wind gauge Home Assistant no longer lists
+            return standby.reader(Fake("netatmo", {}), {"netatmo/x": entry(mine), "home-assistant/h": entry({"netatmo": {"modules": ROOMS, "rooms": []}})}, now=NOW)
+        self.assertEqual((read(False, {}), read(True, {"wind": 12}), read(True, {}), read(False, {"wind": 12})), ("Home Assistant", "", "", ""))
+
     def test_netatmo_settings_keep_it_out(self):
         whole = {"modules": ROOMS, "rooms": []}
         self.assertEqual(self.netatmo(whole, ha_ok=False), "")                           # the other source fails: read again
@@ -97,6 +104,46 @@ class Covered(unittest.TestCase):
     def test_never_read_or_another_type_is_read(self):
         self.assertEqual(standby.reader(Fake("netatmo", {}), {}, now=NOW), "")
         self.assertEqual(standby.reader(Fake("frigate", {}), {"frigate/x": entry({"a": 1})}, now=NOW), "")
+
+
+class Reasons(unittest.TestCase):
+    """Why a connector that may stay in reserve is read all the same, in words the card can translate."""
+    def why(self, conn, state, *machine):
+        got = standby.direct(conn, {k: v if "ok" in v else entry(v) for k, v in state.items()}, *machine, now=NOW)
+        self.assertEqual([x for x in got if FILE.is_file() and not covered(x)], [])
+        return got
+
+    def test_netatmo(self):
+        net, mine = Fake("netatmo", {}), {"modules": [*ROOMS, {"type": "NBR"}], "rooms": [{}]}
+        read = lambda house: self.why(net, {"netatmo/x": mine, "home-assistant/h": {"netatmo": house}})   # noqa: E731
+        self.assertEqual(read({"modules": [], "rooms": []}), [f"Home Assistant : {w} 0 sur 1" for w in ("caméras", "volets", "capteurs", "pièces chauffées")])
+        self.assertEqual(read({**mine, "modules": mine["modules"][1:]}), ["Home Assistant : capteurs 0 sur 1"])
+        self.assertEqual(read(None), ["Home Assistant ne lit pas Netatmo"])
+        self.assertEqual(read(mine), ["en réserve à la prochaine collecte, déjà lu par Home Assistant"])   # read for its daily check
+        self.assertEqual(self.why(net, {"netatmo/x": mine}), [])                                            # no other source at all
+
+    def test_the_other_source_is_down_or_switched_off(self):
+        read = lambda age: self.why(Fake("netatmo", {}), {"netatmo/x": {"modules": ROOMS}, "home-assistant/h": entry({}, NOW - age, ok=False)})   # noqa: E731
+        self.assertEqual((read(60), read(standby.DOWN + 1)), (["Home Assistant ne répond pas"], []))
+
+    def test_settings_and_other_types(self):
+        self.assertEqual(self.why(Fake("netatmo", {}, always=True), {}), ["« Toujours lire » est coché"])
+        self.assertEqual(self.why(Fake("netatmo", {}, every=10), {}), ["période de lecture réglée à la main"])
+        self.assertEqual(self.why(Fake("frigate", {}, every=10), {}), [])
+
+    def test_unifi(self):
+        gear = lambda *macs, up=False: {"unifi": {"devices": [{"mac": m, "upgradable": up} for m in macs]}}   # noqa: E731
+        a, b = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"
+        read = lambda other: self.why(Fake("unifi", {}), {"unifi/x": gear(a, b), "mynetwork/m": other})   # noqa: E731
+        self.assertEqual((read(gear(a)), read(gear(a, b, up=None))), (["MynetworK : appareils UniFi 1 sur 2"], ["MynetworK ne transmet pas les mises à jour en attente"]))
+
+    def test_the_agent(self):
+        read = lambda host, fresh=(IP,): self.why(Fake("glances", {}), {"glances/x": {"host": {"ips": [IP], "temp": 41}}}, [host], set(fresh))   # noqa: E731
+        self.assertEqual(read({**AGENT, "temp": {}, "res": {}}), list(standby.AGENT_WORDS.values()))
+        self.assertEqual(read({**AGENT, "source": "ssh"}), ["la santé de la machine n'est pas lue par son agent"])
+        self.assertEqual(read({**AGENT, "sources": ["agent", "ha"]}), ["un connecteur complète l'agent"])
+        self.assertEqual(read(AGENT), ["en réserve à la prochaine collecte, déjà lu par l'agent"])
+        self.assertEqual(read(AGENT, ()), [])   # no agent there: nothing to explain
 
 
 class Passes(unittest.TestCase):
@@ -134,6 +181,11 @@ class Passes(unittest.TestCase):
         ha.fail = True
         self.assertEqual(self.rows(net, ha)["netatmo"]["modules"], ROOMS)
         self.assertEqual(net.calls, 1)
+
+    def test_a_connector_read_all_the_same_says_why(self):
+        data = {"modules": ROOMS, "rooms": []}
+        self.rows(Fake("home-assistant", {"netatmo": {"modules": ROOMS[:1], "rooms": []}}), Fake("netatmo", data))
+        self.assertEqual([(s.type, s.direct) for s in myservices.CONNECTOR_STATUS], [("home-assistant", []), ("netatmo", ["Home Assistant : caméras 0 sur 1"])])
 
     def test_without_a_readable_health_glances_is_read(self):
         (self.dir / "health" / "stats.json").unlink()

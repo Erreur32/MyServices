@@ -49,7 +49,7 @@ def t_status(core, args, ctx):
             "tasks": {name: {"enabled": core.enabled(name), "next": core.next_run(name), "ended": t["end"], "result": t["result"], "running": t["proc"] is not None}
                       for name, t in core.TASKS.items()},
             "machines": len(d.get("machine_list", [])), "services": tile_history.service_count(d.get("hosts", [])),
-            "connectors": [{"type": c["type"], "name": c["name"], "ok": c["ok"], "message": c.get("message"), **({"standby": c["standby"]} if c.get("standby") else {})}
+            "connectors": [{"type": c["type"], "name": c["name"], "ok": c["ok"], "message": c.get("message"), **{k: c[k] for k in ("standby", "direct") if c.get(k)}}
                            for c in [*d.get("connectors", []), *health_connectors]]}
 
 

@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.64.0 → 0.64.1
+
+**Nothing to do.** No volume, agent or database change. Good to know: Netatmo may now show « In reserve » when Home Assistant reads all its working devices; « Always read » in its settings turns it off.
+
 ## 0.63.0 → 0.64.0
 
 **Nothing to do.** No volume, agent or database change. Good to know: the counters of the dashboard and « Your installation » are now on Home › Fleet in figures. Netatmo, and the Glances or Netdata of a virtual machine, may now show « In reserve » when another source already reads the same data; « Always read » in their settings turns it off.
