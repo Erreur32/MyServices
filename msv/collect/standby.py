@@ -38,9 +38,14 @@ def _house(d: dict) -> tuple[int, int, int, int]:
     return cams, covers, len(types) - cams - covers, len(d.get("rooms") or [])
 
 
+def _silent(m: dict) -> bool:
+    """Unreachable and without a single value: nothing to lose, and Home Assistant drops such a device after a restart."""
+    return m.get("reachable") is False and not m.get("values")
+
+
 def _netatmo(mine: dict, other: dict) -> bool:
-    house = other.get("netatmo")
-    return bool(mine.get("modules")) and isinstance(house, dict) and all(a <= b for a, b in zip(_house(mine), _house(house)))
+    house, modules = other.get("netatmo"), [m for m in mine.get("modules") or [] if not _silent(m)]
+    return bool(modules) and isinstance(house, dict) and all(a <= b for a, b in zip(_house({**mine, "modules": modules}), _house(house)))
 
 
 def _gear(d: dict) -> list[dict]:

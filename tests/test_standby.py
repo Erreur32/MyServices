@@ -66,6 +66,12 @@ class Covered(unittest.TestCase):
             {"netatmo": {"modules": [*ROOMS, *({"type": t} for t in types)], "rooms": []}})}, now=NOW)
         self.assertEqual((read("NBR"), read()), ("Home Assistant", ""))
 
+    def test_a_silent_sensor_is_not_a_device_to_cover(self):
+        def read(reachable, values):
+            mine = {"modules": [*ROOMS, {"type": "NAModule2", "reachable": reachable, "values": values}], "rooms": []}   # a wind gauge Home Assistant no longer lists
+            return standby.reader(Fake("netatmo", {}), {"netatmo/x": entry(mine), "home-assistant/h": entry({"netatmo": {"modules": ROOMS, "rooms": []}})}, now=NOW)
+        self.assertEqual((read(False, {}), read(True, {"wind": 12}), read(True, {}), read(False, {"wind": 12})), ("Home Assistant", "", "", ""))
+
     def test_netatmo_settings_keep_it_out(self):
         whole = {"modules": ROOMS, "rooms": []}
         self.assertEqual(self.netatmo(whole, ha_ok=False), "")                           # the other source fails: read again
