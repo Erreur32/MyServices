@@ -11,6 +11,22 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.64.0 (2026-12-19)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **MCP tool `get_requests`** (read level): the counters of Application › Requests, per connector and route, with the average per hour since they started. `status` also says which connectors are in reserve, and who reads their data.
+
+### Changed
+- **« Your whole fleet in figures » has its own page**, Home › Fleet in figures, next to Availability: the dashboard is shorter, and a click on a figure still opens the filtered list. It gains Home automation (devices online, offline, low batteries, points to look at) and Fail2ban (banned now and over 24 h, threats), and « Your installation » moves there too.
+
+### Fixed
+- **Glances and Netdata of a virtual machine can stay in reserve.** The agent had to give a temperature, which a virtual machine does not have; it now only has to give what Glances or Netdata gave.
+- **Netatmo can stay in reserve in a house with shutters.** Their gateway counted as a device Home Assistant did not read.
+- **LogviewR asked far less.** The domains a banned address went after were searched again at every collection, up to 14 searches each time. They are now kept 6 hours; a failed search is still asked again at the next collection.
+- **Tapo and Nginx Proxy Manager (direct API) reach the request counters.** 0.63.0 said every connector call was counted: these two were not. Tapo counts one row per kind of reading (discovery, power, energy, sensors, picture).
+
 ## v0.63.0 (2026-12-19)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

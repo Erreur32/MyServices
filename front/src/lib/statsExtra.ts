@@ -2,6 +2,10 @@
 // connectors and agents, the virtual machines, and what needs an update.
 import type { Snapshot } from "../api";
 import { advice, cloudflareZones } from "./cloudflare";
+import { deviceRows, house } from "./domotique";
+import { counted } from "./fail2ban";
+import { machineFail2ban, readF2b } from "./machineFail2ban";
+import { tapoSummary } from "./tapo";
 import { toolPrefsNow, toolRows, updatesCount } from "./installedTools";
 
 /** UniFi equipment as MynetworK relays it: "1" is connected */
@@ -54,4 +58,23 @@ export function wazuhCounts(snap: Snapshot): { active: number; total: number; di
   const vulns = Object.values(w.machines ?? {}).map((m) => m.vulns).filter((v) => !!v);
   return { active: w.agents.active, total: w.agents.total, disconnected: w.agents.disconnected, never: w.agents.never,
            serious: w.alerts ? w.alerts.serious : null, critical: vulns.length ? vulns.reduce((n, v) => n + v!.critical, 0) : null };
+}
+
+/** The devices of the house (no camera), as the Domotique overview lists them, and the points it shows */
+export function houseCounts(snap: Snapshot): { devices: number; online: number; offline: number; lowBattery: number; problems: number } {
+  const rows = deviceRows(snap), of = (tone: string) => rows.filter((r) => r.tone === tone).length;
+  return { devices: rows.length, online: rows.length - of("bad"), offline: of("bad"), lowBattery: of("warn"), problems: house(snap).problems.length + (tapoSummary(snap)?.problems.length ?? 0) };
+}
+
+/** Fail2ban: the connectors that read it (BanviewR) give the totals, else the machines' own reading (the same bans: never added up), null without any */
+export function fail2banCounts(snap: Snapshot): { jails: number; banned: number; day: number | null; threats: number; rising: number } | null {
+  const sources = counted(snap.data.security), machines = readF2b(machineFail2ban(snap.health));
+  if (!sources.length && !machines.length) return null;
+  const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0), told = sources.filter((c) => c.banned_now != null);
+  return {
+    jails: sources.length ? sum(sources.map((c) => c.jails?.length ?? 0)) : sum(machines.map((m) => m.jails.length)),
+    banned: told.length ? sum(told.map((c) => c.banned_now ?? 0)) : sum(machines.map((m) => m.total)),
+    day: sources.length ? sum(sources.map((c) => c.bans_24h ?? 0)) : null,
+    threats: sum(sources.map((c) => c.threats?.length ?? 0)), rising: machines.filter((m) => m.state === "rising").length,
+  };
 }

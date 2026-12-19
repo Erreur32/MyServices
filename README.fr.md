@@ -50,7 +50,7 @@
 > - **Les retours sont les bienvenus** : [questions et idées](https://github.com/Erreur32/MyServices/discussions), bugs et demandes de
 >   connecteur (voir plus bas). Les pull requests ne sont pas encore traitées.
 >
-> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.63.0`, `0.63.1`…).
+> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.64.0`, `0.64.1`…).
 > Détail : [CHANGELOG.md](CHANGELOG.md) (en anglais) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (en anglais).
 
 ## Local uniquement, respect de la vie privée
@@ -114,7 +114,7 @@ Ensuite :
 
 > **L'application écoute sur le port `8090`.** C'est un réglage, pas une valeur figée : si le 8090 est déjà pris sur votre machine, mettez **`MYSERVICES_PORT=8095`** (ou un autre port libre) dans un fichier `.env` à côté de `docker-compose.yaml` (exemple : [`deploy/env.example`](deploy/env.example), téléchargé par le second `curl` ci-dessus), puis lancez `docker compose up -d` et ouvrez `http://<IP>:8095/`. Le conteneur utilise le réseau de l'hôte : modifier un `ports:` ne servirait à rien.
 
-Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.63.0` une version précise, `:main` le dernier commit de la branche `main`.
+Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.64.0` une version précise, `:main` le dernier commit de la branche `main`.
 Mise à jour : copiez d'abord `./config` et `./data`, lisez [MIGRATION.md](MIGRATION.md) pour la version visée (la plupart disent « Nothing to do »), puis `docker compose pull && docker compose up -d`. Réglages et données vivent dans ces deux volumes.
 
 ---
@@ -137,7 +137,7 @@ Un menu à gauche réunit toutes les pages, en six groupes ; les vues d'une page
 
 | Groupe | Pages |
 |---|---|
-| **En bref** | **Accueil** : tableau de bord (ce qui demande votre attention, puis des compteurs qui ouvrent la page déjà filtrée), Événements (de 24 h à un an, en points, barres, courbe ou carte de chaleur), Disponibilité (une machine qui a redémarré pendant une coupure, d'après son heure de démarrage, donne un seul événement « Machine redémarrée » et des « redémarrages » en gris, comptés comme disponibles) |
+| **En bref** | **Accueil** : tableau de bord (ce qui demande votre attention), Événements (de 24 h à un an, en points, barres, courbe ou carte de chaleur), Disponibilité (une machine qui a redémarré pendant une coupure, d'après son heure de démarrage, donne un seul événement « Machine redémarrée » et des « redémarrages » en gris, comptés comme disponibles), Parc en chiffres (les compteurs de chaque sujet, qui ouvrent la page déjà filtrée) |
 | **Infrastructure** | **Machines** (toutes les machines, chacune avec sa page et ses réglages ; appareils vus par vos outils mais pas suivis), **Réseau** (UniFi, box internet, scan, équipements et appareils, diagnostic), **DNS** (AdGuard Home : serveurs, détails), **Cloudflare** (vue d'ensemble, trafic, domaines côte à côte, sécurité, serveur et cache, DNS, chaque nom proxifié vérifié face à NPM, Apache ou nginx), **Virtualisation** |
 | **Applications** | **Services** (hôtes NPM et services locaux, chacun avec sa page ; nouveaux services ; binaires système ; en déclarer un par « + Service »), **Vidéo et caméras** (vue d'ensemble, caméras, flux, enregistrements, Frigate), **Domotique** (vue d'ensemble, Netatmo, Tapo ; les caméras sont dans Vidéo et caméras), **IA et agents** (vue d'ensemble, modèles, agents et MCP, GPU), **Schémas** |
 | **Protection** | **Sécurité** (vue d'ensemble, sites exposés, accès SSH, ports du réseau, certificats, Fail2ban, trafic web, Wazuh), **Sauvegardes** (par machine, jeux avec « Chercher les copies », ajouter des sauvegardes) |
@@ -380,6 +380,8 @@ Une API REST (`/api/v1/…`, documentation OpenAPI à `/api/v1/docs`) et un **se
 Fail2ban en un appel : `GET /api/v1/fail2ban` et l'outil MCP `get_fail2ban` (le fail2ban de chaque machine, puis chaque source LogviewR ou BanviewR avec ses statistiques et le pare-feu lu par BanviewR ; `counted` dit quels chiffres comptent quand les deux lisent le même fail2ban).
 
 Réglages des services et de la sécurité pour un assistant : l'outil MCP `services_config` (admin, coupé tant qu'on ne l'allume pas, comme les autres outils `*_config`) : nouveaux services à suivre ou ignorer, point « À vérifier » dit normal, domaines jamais soumis à « public ? », services masqués de « À surveiller », points de sécurité ignorés, choix sur les logiciels installés à la main. Un jeton d'API admin atteint les mêmes routes.
+
+Compteurs de requêtes : l'outil MCP `get_requests` donne les appels de chaque connecteur, route par route, avec la moyenne par heure depuis le démarrage du serveur (ce que montre Application › Requêtes).
 
 Les mises à jour de tout le réseau en un appel : `GET /api/v1/updates` et l'outil MCP `get_updates` (MyServices lui-même, paquets système et redémarrages requis, agents MyServices, images de conteneurs plus récentes, services lus par connecteur, logiciels installés à la main ; un résumé chiffré d'abord, `only=` choisit les sections). Les logiciels installés à la main, machine par machine : `GET /api/v1/tools` et l'outil MCP `list_installed_tools` (chaque agent avec le serveur auquel il se rapporte, et quand chaque machine a été relue) ; `refresh_installed_tools` (jeton **runs**) les relit aussitôt. Les agents MyServices : `GET /api/v1/agents/overview` et `list_agents` (état, silencieux d'abord, version, mise à jour bloquée ; rien de leur jeton). Docker par machine : `GET /api/v1/containers` et `list_containers` (arrêtés avec leur image, malades, qui redémarrent, les plus gourmands). La disponibilité : `GET /api/v1/availability` et `get_availability` (les pires d'abord, filtres `below=` et `kind=`, les cases par jour seulement sur demande). `list_events` filtre aussi par `machine` et `source`. `get_backups` liste aussi les dossiers de sauvegarde trouvés sur les machines et suivis par aucun jeu (`local_dirs`). Tous, sauf `refresh_installed_tools`, sont en lecture seule et ouverts à un jeton **read**.
 

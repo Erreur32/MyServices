@@ -49,7 +49,7 @@
 > - **Feedback is welcome**: [questions and ideas](https://github.com/Erreur32/MyServices/discussions), bug reports and connector requests
 >   (see below). Pull requests are not handled yet.
 >
-> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.63.0`, `0.63.1`…).
+> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.64.0`, `0.64.1`…).
 > Details: [CHANGELOG.md](CHANGELOG.md) (always in English) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (in English).
 
 ## Local only, private by design
@@ -113,7 +113,7 @@ Then:
 
 > **The app listens on port `8090`.** It is a setting, not a fixed value: if 8090 is already taken on your machine, put **`MYSERVICES_PORT=8095`** (or any free port) in a `.env` file next to `docker-compose.yaml` (example: [`deploy/env.example`](deploy/env.example), downloaded by the second `curl` above), then run `docker compose up -d` and open `http://<IP>:8095/`. The container uses the host network, so editing a `ports:` mapping would do nothing.
 
-Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.63.0` pins a version, `:main` tracks the latest commit of the `main` branch.
+Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.64.0` pins a version, `:main` tracks the latest commit of the `main` branch.
 Update: copy `./config` and `./data` first, read [MIGRATION.md](MIGRATION.md) for the version you go to (most say « Nothing to do »), then `docker compose pull && docker compose up -d`. Settings and data live in those two volumes.
 
 ---
@@ -136,7 +136,7 @@ One menu on the left holds every page, in six groups; the views of a page are it
 
 | Group | Pages |
 |---|---|
-| **At a glance** | **Home**: dashboard (what needs your attention, then counters that open the page already filtered), Events (from the last 24 h to one year, as dots, bars, curve or heat map), Availability (a machine that rebooted during an outage, read from its boot time, shows one « Machine restarted » event and grey « restarts », counted as available) |
+| **At a glance** | **Home**: dashboard (what needs your attention), Events (from the last 24 h to one year, as dots, bars, curve or heat map), Availability (a machine that rebooted during an outage, read from its boot time, shows one « Machine restarted » event and grey « restarts », counted as available), Fleet in figures (counters of every subject that open the page already filtered) |
 | **Infrastructure** | **Machines** (all machines, each with its own page and settings; devices seen by your tools but not followed), **Network** (UniFi, Internet box, scan, equipment and devices, diagnostic), **DNS** (AdGuard Home: servers, details), **Cloudflare** (overview, traffic, domains side by side, security, server and cache, DNS, each proxied name checked against NPM, Apache or nginx), **Virtualization** |
 | **Applications** | **Services** (NPM hosts and local services, each with its page; new services; system binaries; declare one with « + Service »), **Video and cameras** (overview, cameras, streams, recordings, Frigate), **Smart home** (overview, Netatmo, Tapo; cameras are on Video and cameras), **AI and agents** (overview, models, agents and MCP, GPU), **Diagrams** |
 | **Protection** | **Security** (overview, exposed sites, SSH access, network ports, certificates, Fail2ban, web traffic, Wazuh), **Backups** (by machine, sets with « Find the copies », add backups) |
@@ -379,6 +379,8 @@ A REST API (`/api/v1/…`, OpenAPI documentation at `/api/v1/docs`) and an **MCP
 Fail2ban in one call: `GET /api/v1/fail2ban` and the MCP tool `get_fail2ban` (each machine's own fail2ban, then each LogviewR or BanviewR source with its statistics and BanviewR's firewall; `counted` says which figures count when both read the same fail2ban).
 
 Services and security settings for an assistant: the MCP tool `services_config` (admin, off until switched on, like the other `*_config` tools): new services to follow or ignore, a « To check » point said normal, domains never « public? », services hidden from « To watch », security points ignored, choices on programs installed by hand. An admin API token reaches the same routes.
+
+Request counters: the MCP tool `get_requests` gives the calls of each connector, route by route, with the average per hour since the server started (what Application › Requests shows).
 
 Updates of the whole network in one call: `GET /api/v1/updates` and the MCP tool `get_updates` (MyServices itself, system packages and restarts required, MyServices agents, newer container images, services read by a connector, programs installed by hand; a summary with counts first, `only=` picks sections). Programs installed by hand, machine by machine: `GET /api/v1/tools` and the MCP tool `list_installed_tools` (each agent with the server it reports to, and when each machine was read); `refresh_installed_tools` (a **runs** token) reads them again now. MyServices agents: `GET /api/v1/agents/overview` and `list_agents` (state, silent ones first, version, update stuck; nothing of their token). Docker per machine: `GET /api/v1/containers` and `list_containers` (stopped with their image, unhealthy, restarting, busiest). Uptime: `GET /api/v1/availability` and `get_availability` (worst first, `below=` and `kind=` filters, the daily cells only on request). `list_events` also filters by `machine` and `source`. `get_backups` also lists the backup folders found on the machines that no set follows yet (`local_dirs`). All of them except `refresh_installed_tools` are read only and open to a **read** token.
 

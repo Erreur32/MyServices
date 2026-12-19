@@ -1,6 +1,6 @@
-// Home page figures: a line of key figures, then the counters of each subject in a compact grid (two to six columns with the width);
+// Figures: the line of key figures of the home page, and the counters of each subject in a compact grid (two to six columns with the width);
 // a click on a group title opens its page, a click on a counter opens it filtered.
-import { Bot, Boxes, Camera, Cloud, HardDrive, HeartPulse, Layers, Monitor, Network, PackageCheck, Plug, ShieldCheck } from "lucide-react";
+import { Ban, Bot, Boxes, Camera, Cloud, HardDrive, HeartPulse, House, Layers, Monitor, Network, PackageCheck, Plug, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { read } from "../api";
 import { StatTile } from "./StatTile";
@@ -13,13 +13,12 @@ import { tx } from "../lib/i18n";
 import { hasNetwork } from "../lib/network";
 import { dnsFigures } from "../lib/dnsState";
 import { aiAlerts, aiCards, aiFigures, aiGpus, hasAi } from "../lib/ai";
-import { cloudflareCounts, connectorCounts, networkCounts, upkeepCounts, virtualCounts, wazuhCounts } from "../lib/statsExtra";
+import { cloudflareCounts, connectorCounts, fail2banCounts, houseCounts, networkCounts, upkeepCounts, virtualCounts, wazuhCounts } from "../lib/statsExtra";
 import { streamCards, streamFigures } from "../lib/video";
 import { NetworkGroup } from "./NetworkGroup";
 import { SecurityGroup } from "./SecurityGroup";
 import { pointConnectors } from "../lib/connectorPrefill";
 import { Group, Mark, type Cell, type Open } from "./StatGroup";
-import type { Selected } from "../lib/filter";
 import { hiddenNow, isHidden } from "../lib/servicesHidden";
 import { keyCounts } from "../lib/homeStory";
 
@@ -99,10 +98,18 @@ function extraGroups(snap: Snapshot, nav: Open): ReactNode[] {
   return out;
 }
 
-/** Cloudflare, cameras and AI: each frame only where the subject exists */
+/** Fail2ban, Cloudflare, cameras, the house and AI: each frame only where the subject exists */
 function serviceGroups(snap: Snapshot, nav: Open): ReactNode[] {
-  const CAMS = "stream/cameras";
-  const out: ReactNode[] = [], cf = cloudflareCounts(snap), cam = streamFigures(streamCards(snap));
+  const CAMS = "stream/cameras", F2B = "security/fail2ban", HOUSE = "domotique/overview";
+  const out: ReactNode[] = [], f2b = fail2banCounts(snap), home = houseCounts(snap), cf = cloudflareCounts(snap), cam = streamFigures(streamCards(snap));
+  if (f2b)
+    out.push(<Group key="f2b" mark={<Mark Icon={Ban} />} title={tx("Fail2ban")} sub={tx("{0} prisons", f2b.jails)} accent="border-l-bad" tab="security" href={F2B} nav={nav} cells={[
+      ["ok", f2b.banned, tx("bannis en ce moment"), undefined, F2B], ...(f2b.day != null ? [["ok", f2b.day, tx("bannis sur 24 h"), undefined, F2B] as Cell] : []),
+      ["warn", f2b.threats, tx("menaces"), undefined, F2B], ["warn", f2b.rising, tx("en hausse"), undefined, F2B]]} />);
+  if (home.devices > 0)
+    out.push(<Group key="house" mark={<Mark Icon={House} />} title={tx("Domotique")} sub={tx("{0} appareils", home.devices)} accent="border-l-apache" tab="domotique" href={HOUSE} nav={nav} cells={[
+      ["ok", home.online, tx("en ligne"), undefined, HOUSE], ["bad", home.offline, tx("hors ligne"), undefined, HOUSE],
+      ["warn", home.lowBattery, tx("piles faibles"), undefined, HOUSE], ["warn", home.problems, tx("à regarder"), undefined, HOUSE]]} />);
   if (cf.domains > 0)
     out.push(<Group key="cf" mark={<Mark app="Cloudflare" Icon={Cloud} />} title="Cloudflare" sub={tx("{0} domaines", cf.domains)} accent="border-l-apache" tab="cloudflare" nav={nav} cells={[
       ["ok", cf.active, tx("actifs"), undefined, "cloudflare/overview"], ["warn", cf.toImprove, tx("à améliorer"), undefined, "cloudflare/overview"], ["warn", cf.threats, tx("menaces"), undefined, "cloudflare/security"], ["ok", cf.visitors, tx("visiteurs"), undefined, "cloudflare/traffic"]]} />);
@@ -152,15 +159,15 @@ export function KeyFigures({ snap, go }: Readonly<{ snap: Snapshot; go: (t: TabI
   );
 }
 
-/** « Tout ton parc en chiffres »: the counters of every subject */
-export function Counters({ snap, go, goFilter }: Readonly<{ snap: Snapshot; go: (t: TabId) => void; goFilter: (t: TabId, sel: Selected) => void }>) {
+/** « Tout ton parc en chiffres » (#history/figures): the counters of every subject */
+export function Counters({ snap, nav }: Readonly<{ snap: Snapshot; nav: Open }>) {
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-card/70 shadow-sm" aria-label={tx("Tout ton parc en chiffres")}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line/60 bg-bg px-4 py-2">
         <h2 className="text-sm font-bold">{tx("Tout ton parc en chiffres")}</h2>
         <span className="text-xs text-dim">{tx("Clique sur un chiffre pour ouvrir la liste filtrée")}</span>
       </div>
-      <div className="grid gap-2 p-2 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-6">{Object.values(statGroups(snap, { go, goFilter })).flat()}</div>
+      <div className="grid gap-2 p-2 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-6">{Object.values(statGroups(snap, nav)).flat()}</div>
     </section>
   );
 }

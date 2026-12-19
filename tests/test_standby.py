@@ -59,6 +59,15 @@ class Covered(unittest.TestCase):
         self.assertEqual(self.netatmo(whole), "Home Assistant")
         self.assertEqual(self.netatmo({"modules": ROOMS[:1], "rooms": []}), "")          # a camera is missing
         self.assertEqual(self.netatmo(None), "")
+
+    def test_the_gateway_of_the_shutters_is_not_a_device_to_cover(self):
+        mine = {"modules": [*ROOMS, {"type": "NBG"}, {"type": "NBR"}], "rooms": []}   # Home Assistant shows the shutters, never their gateway
+        read = lambda *types: standby.reader(Fake("netatmo", {}), {"netatmo/x": entry(mine), "home-assistant/h": entry(   # noqa: E731
+            {"netatmo": {"modules": [*ROOMS, *({"type": t} for t in types)], "rooms": []}})}, now=NOW)
+        self.assertEqual((read("NBR"), read()), ("Home Assistant", ""))
+
+    def test_netatmo_settings_keep_it_out(self):
+        whole = {"modules": ROOMS, "rooms": []}
         self.assertEqual(self.netatmo(whole, ha_ok=False), "")                           # the other source fails: read again
         self.assertEqual(self.netatmo(whole, ha_at=NOW - standby.FRESH - 1), "")
         self.assertEqual(self.netatmo(whole, mine_at=NOW - standby.RECHECK - 1), "")     # once a day all the same
@@ -78,7 +87,10 @@ class Covered(unittest.TestCase):
         read = lambda host, fresh=(IP,): standby.reader(Fake("glances", {}), state, [host], set(fresh), NOW)   # noqa: E731
         self.assertEqual(read(AGENT), "l'agent")
         self.assertEqual(read(AGENT, ()), "")                                       # silent agent
-        self.assertEqual(read({**AGENT, "temp": {"available": False}}), "")
+        vm = {**AGENT, "temp": {"available": False}}
+        self.assertEqual(read(vm), "l'agent")                                       # a virtual machine: Glances gave no temperature either
+        state["glances/x"]["last"]["host"]["temp"] = 41.0
+        self.assertEqual((read(vm), read(AGENT)), ("", "l'agent"))                  # a temperature only Glances reads
         self.assertEqual(read({**AGENT, "sources": ["agent", "ha"]}), "")           # it still completes the agent
         self.assertEqual(read({**AGENT, "source": "ssh"}), "")
 

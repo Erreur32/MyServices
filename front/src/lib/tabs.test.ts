@@ -63,6 +63,7 @@ describe("lib/tabs", () => {
     expect(activeNav("#home", g)).toBe("home-overview");
     expect(activeNav("#stats", g)).toBe("home-overview");   // the old Statistics address opens the home page
     expect(activeNav("#history/availability", g)).toBe("history-availability");
+    expect(activeNav("#history/figures", g)).toBe("history-figures");
     expect(activeNav("#machines/10.0.0.5/access", g)).toBe("machines-list");
     expect(activeNav("#settings/machines", g)).toBe("machines-list");   // the page of its « Add » and « Redetect » buttons
     expect(activeNav("#settings/machines/redetect", g)).toBe("machines-list");

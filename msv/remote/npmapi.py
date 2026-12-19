@@ -118,8 +118,9 @@ def _request(inst: dict, path: str, body: dict | None = None, token: str | None 
         if token:
             headers["Authorization"] = f"Bearer {token}"
         req = urllib.request.Request(url, headers=headers, data=json.dumps(body).encode() if body is not None else None)
+        from connectors import reqstats   # here: the connectors package imports this module
         try:
-            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+            with reqstats.timed(f"npm/{inst['name']}", url), urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
                 raw = resp.read().decode()
         except urllib.error.HTTPError as e:
             raise NPMError(f"{what} : HTTP {e.code} {e.read().decode(errors='replace')[:200]}") from e

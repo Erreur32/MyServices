@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.63.0 → 0.64.0
+
+**Nothing to do.** No volume, agent or database change. Good to know: the counters of the dashboard and « Your installation » are now on Home › Fleet in figures. Netatmo, and the Glances or Netdata of a virtual machine, may now show « In reserve » when another source already reads the same data; « Always read » in their settings turns it off.
+
 ## 0.62.1 → 0.63.0
 
 **Nothing to do.** No volume, agent or database change. Good to know: some connectors may show « In reserve » after the first collections, because another source already reads the same data; tick « Always read » in their settings to read them anyway. Most connectors are now read at each collection instead of every 5 minutes: to keep a shorter pace for one of them, set « Read every (min) » in its settings. The figures of Application › Requests go up for some connectors, since calls that were missing are now counted.
