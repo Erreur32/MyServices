@@ -111,7 +111,7 @@ class Agents:
         with self._db() as db:
             # a new token keeps the choice, the last report (the boxes of its next command) and the address it sent through
             old = db.execute("SELECT auto_update, report, level, reached_url, accepts_updates, last_seen FROM agents WHERE ip = ? AND revoked IS NULL", (ip,)).fetchone()
-            kept = (old["auto_update"], old["report"], old["level"], old["reached_url"], _accepts(old)) if old else (0, None, None, None, None)
+            kept = (old["auto_update"], old["report"], old["level"], old["reached_url"], _accepts(old["accepts_updates"], old["last_seen"])) if old else (0, None, None, None, None)
             aid = db.execute("INSERT INTO agents (ip, name, hash, hint, created, created_by, kind, auto_update, report, level, reached_url, accepts_updates) "
                              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (ip, name, _h(raw), raw[-4:], now, by, kind, *kept)).lastrowid
             _bury(db, "ip = ? AND revoked IS NULL AND id != ?", (ip, aid))   # after the insert: the new agent never takes the old one's number
@@ -675,11 +675,10 @@ def script_sha256(name: str = PS_AGENT) -> str:
     return hashlib.sha256(script(name).encode("utf-8")).hexdigest()
 
 
-def _accepts(row: sqlite3.Row) -> bool | None:
+def _accepts(said: int | None, last_seen: float | None) -> bool | None:
     """Whether the machine takes the new scripts of this server, as its last report said: an agent older than this choice does; None before
     the first report."""
-    said = row["accepts_updates"]
-    if said is None and not row["last_seen"]:
+    if said is None and not last_seen:
         return None
     return said != 0
 
@@ -697,7 +696,7 @@ def _public(row: sqlite3.Row) -> dict:
         state = "silencieux"
     kind = r["kind"] or "windows"
     offered = r["update_offered"]   # two reports after the first offer and still the old version: the update does not take on that machine
-    return {"auto_update": bool(r["auto_update"]), "update_requested": bool(r["update_requested"]), "updates": _accepts(row), "latest_version": version_of(kind),
+    return {"auto_update": bool(r["auto_update"]), "update_requested": bool(r["update_requested"]), "updates": _accepts(r["accepts_updates"], r["last_seen"]), "latest_version": version_of(kind),
             "update_stuck": bool(offered and r["last_seen"] and r["last_seen"] - offered >= STUCK_AFTER * interval and bool(r["version"]) and older(r["version"], version_of(kind))),
             "kind": kind, "outdated": bool(r["version"]) and older(r["version"], version_of(kind)),
             "id": r["id"], "ip": r["ip"], "name": r["name"], "hint": r["hint"], "created": r["created"],
