@@ -24,6 +24,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
+from connectors import reqstats
 from connectors.base import Connector, ConnectorError, Field, Result
 from connectors.ha_mcp import HaMcp
 from connectors.netatmo import CAMERA, CURVE_TTL, from_home_assistant, ha_sensors, stream_of, summary
@@ -217,7 +218,7 @@ class HomeAssistantAPI(Connector):
             raise ConnectorError("adresse : http://<IP>:8123 attendu")
         req = urllib.request.Request(base + path, headers=self._auth())
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:  # certificat vérifié (https) : jamais désactivé
+            with reqstats.timed(self.ctx.owner, req.full_url), urllib.request.urlopen(req, timeout=timeout) as r:  # certificat vérifié (https) : jamais désactivé
                 return json.load(r)
         except (OSError, ValueError) as e:  # HTTPError, URLError, délai, JSON invalide
             raise ConnectorError(f"{explain(e)} [{path}]" if isinstance(e, urllib.error.HTTPError) else explain(e)) from None
@@ -229,7 +230,7 @@ class HomeAssistantAPI(Connector):
         base = str(self.conf.get("url", "")).rstrip("/")
         req = urllib.request.Request(f"{base}/api/hassio/addons/{slug}/icon", headers=self._auth())
         try:
-            with urllib.request.urlopen(req, timeout=10) as r:  # NOSONAR S5144: the address is the connector's own, the slug checked above
+            with reqstats.timed(self.ctx.owner, req.full_url), urllib.request.urlopen(req, timeout=10) as r:  # NOSONAR S5144: the address is the connector's own, the slug checked above
                 return r.read(512 * 1024)
         except OSError as e:
             raise ConnectorError(explain(e)) from None
@@ -278,7 +279,7 @@ class HomeAssistantAPI(Connector):
         if home := home_devices(states):
             out["home"] = home
         if str(self.conf.get("mcp_url") or "").strip():   # mode avancé : un échec de ha-mcp ne gâche pas la lecture par l'API REST
-            out["mcp"] = HaMcp(self.conf["mcp_url"], self.ctx.timeout).collect(
+            out["mcp"] = HaMcp(self.conf["mcp_url"], self.ctx.timeout, self.ctx.owner).collect(
                 cached=lambda key, ttl, fn: self.ctx.cached(f"{self.name}-{key}", ttl, fn))
         return out
 

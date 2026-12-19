@@ -9,11 +9,14 @@ from __future__ import annotations
 import sys
 import threading
 import time
+from pathlib import Path
 
 import connectors
+import connectors.base as cbase
 from connectors import reqstats
 from connectors.base import ConnectorError
 from connectors.mynetwork import TRAFFIC_MODES
+from msv.collect import readers
 
 TTL = 30   # s, the scan figures
 TRAFFIC_TTL = {"live": 20, "today": 60, "alltime": 300}   # s, per mode: the live volume follows the traffic, the totals hardly move
@@ -54,8 +57,20 @@ def _traffic_item(i: dict) -> dict:
             "rx": rx, "tx": tx, "total": total, "unit": "rate" if live else "volume"}
 
 
-def _scan(c) -> dict:
-    devices = c.scan()
+def _shared_devices(c, cfg: dict) -> list[dict] | None:
+    """The inventory the reader of this MynetworK read a few minutes ago; None when there is none (readers off, first start)."""
+    if not readers.on(cfg):
+        return None
+    data, st = readers.recent(c, cbase.load_state(Path(cfg["state_dir"]) / "connectors.json"), cfg)
+    devices = (data or {}).get("devices")
+    return devices if st and st.ok and isinstance(devices, list) else None
+
+
+def _scan(c, devices: list[dict] | None = None) -> dict:
+    if devices is None:
+        devices = c.scan()
+    else:
+        reqstats.hit("cache", "network_stats inventory")
     counted = {"total": len(devices), "online": sum(1 for d in devices if d["status"] == "online"), "offline": sum(1 for d in devices if d["status"] == "offline"),
                "unknown": sum(1 for d in devices if d["status"] not in ("online", "offline"))}
     given = c.scan_stats()
@@ -89,7 +104,7 @@ def _read_scan(cfg: dict) -> tuple[dict | None, str]:
     err = ""
     for c in _instances(cfg):
         try:
-            return _scan(c), err
+            return _scan(c, _shared_devices(c, cfg)), err
         except ConnectorError as e:
             err = _failed(e)
     return None, err

@@ -48,6 +48,8 @@ def machines_history(hours: int = 24):
 def network_history(hours: int = 24):
     from msv.collect import bandwidth
     from msv.collect import tile_history
+    from msv.collect import unifi_cards
+    unifi_cards.viewed()
     h = hours if hours in HISTORY_HOURS else 24
     db = db_path(core.CFG)
     return {"hours": h, **{k.split(".")[1]: tile_history.series(db, k, h) for k in tile_history.NETWORK},

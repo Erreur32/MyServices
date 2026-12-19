@@ -24,6 +24,7 @@ import time
 import urllib.error
 import urllib.request
 
+from connectors import reqstats
 from connectors.base import ConnectorError, Field, RateLimited
 from connectors.box_kit import Box, box_card
 from connectors.status_kit import MAX_FACTS, StatusConnector, fact, num
@@ -251,7 +252,7 @@ class ArrisSurfboard(StatusConnector):
         """One call (POST when a body is given). ConnectorError « HTTP n » for an error status; never the credentials in a message."""
         req = urllib.request.Request(f"{self.base_url()}/{path}", data=None if body is None else body.encode(), headers=headers or {}, method="GET" if body is None else "POST")
         try:
-            with self.opener().open(req, timeout=self.ctx.timeout) as r:
+            with reqstats.timed(self.ctx.owner, req.full_url), self.opener().open(req, timeout=self.ctx.timeout) as r:
                 return r.read(MAX_BYTES)
         except urllib.error.HTTPError as e:
             e.close()

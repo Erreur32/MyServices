@@ -15,6 +15,7 @@ import time
 import urllib.error
 import urllib.request
 
+from connectors import reqstats
 from connectors.base import Connector, ConnectorError, Field, Result
 from msv.core.plural import plural
 
@@ -205,7 +206,7 @@ class LogviewR(Connector):
             import ssl
             ctx = ssl._create_unverified_context()  # NOSONAR S5527: opt-in per connector for a self-signed LAN certificate
         try:
-            with urllib.request.urlopen(req, timeout=self.ctx.timeout, context=ctx) as r:
+            with reqstats.timed(self.ctx.owner, req.full_url), urllib.request.urlopen(req, timeout=self.ctx.timeout, context=ctx) as r:
                 got = _body(r.read(), r.headers.get("Content-Type", ""))
         except urllib.error.HTTPError as e:
             hint = {401: " : jeton refusé", 403: " : accès refusé (réseau, ou transport HTTP distant coupé)", 404: " : /mcp introuvable"}.get(e.code, "")

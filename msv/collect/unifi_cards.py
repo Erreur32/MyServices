@@ -16,9 +16,12 @@ from connectors import reqstats
 from connectors.base import ConnectorError
 
 TTL = 30   # s, one reading shared by every page and every viewer (each one asks the controller behind the source)
+VIEW_KEEP = 180   # s, the Network page counts as open this long after it last asked for something
+QUIET_EVERY = 290   # s, between two readings for the rate curve alone, nobody looking (the loop turns every minute)
 TTL_FAILED = 120   # s, after a failed reading: the source is left alone for a while instead of being asked again at once
 _lock = threading.Lock()
 _cache: dict = {"at": 0.0, "doc": None}
+_view = {"at": 0.0}
 
 
 FAILED = "MynetworK ne répond pas (détail dans les journaux)"
@@ -68,6 +71,19 @@ def _from_controller(cfg: dict) -> tuple[list[dict] | None, str]:
     return None, err
 
 
+def viewed(now: float | None = None) -> None:
+    """Someone is looking at the Network page: the rate curve follows every minute."""
+    _view["at"] = time.time() if now is None else now
+
+
+def for_rate(cfg: dict, now: float | None = None) -> list[dict]:
+    """The devices for the Internet rate curve: read every minute while the page is open, every five minutes otherwise; [] when it is not time yet."""
+    now = time.time() if now is None else now
+    if now - _view["at"] >= VIEW_KEEP and now - _cache["at"] < QUIET_EVERY:
+        return []
+    return read(cfg, now)["devices"]
+
+
 def read(cfg: dict, now: float | None = None) -> dict:
     """{"source": "mynetwork" | None, "devices": [...], "at": reading time, "error": text}; never raises."""
     now = time.time() if now is None else now
@@ -89,3 +105,4 @@ def read(cfg: dict, now: float | None = None) -> dict:
 def reset() -> None:
     """Forgets the kept reading (tests)."""
     _cache.update(at=0.0, doc=None)
+    _view["at"] = 0.0

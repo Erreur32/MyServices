@@ -19,7 +19,7 @@ from pathlib import Path
 
 from msv.core import secrets_store
 from connectors import TYPES
-from connectors.base import EVERY_FIELD, ConnectorError, Context, tally
+from connectors.base import ALWAYS_FIELD, EVERY_FIELD, STANDBY_TYPES, ConnectorError, Context, tally
 
 SSH_TYPES = {"docker", "process"}  # découlent des machines (AdGuard : aussi déclaré par une machine, ou ici par son API ou SSH)
 ALERT_TYPES = {"discord", "telegram"}  # section Alertes
@@ -67,8 +67,8 @@ def schema() -> list[dict]:
 
 
 def fields(type_: str) -> tuple:
-    """The fields of a type plus the common « every » (own reading period of the instance, minutes)."""
-    return (*TYPES[type_].fields, EVERY_FIELD)
+    """The fields of a type plus the common « every » (own reading period of the instance, minutes), and « always » for those that may stay in reserve."""
+    return (*TYPES[type_].fields, EVERY_FIELD, *((ALWAYS_FIELD,) if type_ in STANDBY_TYPES else ()))
 
 
 def _raw() -> dict:

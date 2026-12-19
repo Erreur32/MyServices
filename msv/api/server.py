@@ -518,11 +518,23 @@ def bandwidth_loop() -> None:
     while True:
         t0 = time.time()
         try:
-            devices = unifi_cards.read(CFG)["devices"]
+            devices = unifi_cards.for_rate(CFG)
             bandwidth.sample(db_path(CFG), Path(CFG["state_dir"]) / CONNECTORS_FILE, devices)
         except Exception as e:  # base or source unavailable: only the curves miss a point
             log(f"⚠ débit Internet : {e}")
         time.sleep(max(30.0, BANDWIDTH_EVERY - (time.time() - t0)))
+
+
+COLLECT_OFTEN = 20   # min, a collection at least this often reads the connectors nobody watches live: the readers leave them to it
+
+
+def collect_often() -> bool:
+    """The collection runs every hour of the day, never more than COLLECT_OFTEN minutes apart."""
+    t = TASKS["collect"]
+    marks = sorted(t["minutes"])
+    if t["hours"] is not None or not marks:
+        return False
+    return max(b - a for a, b in zip(marks, [*marks[1:], marks[0] + 60])) <= COLLECT_OFTEN
 
 
 def fast_loop() -> None:
@@ -534,7 +546,7 @@ def fast_loop() -> None:
         t0 = time.time()
         try:
             if readers.on(CFG) and enabled("collect"):
-                last = readers.cycle(CFG, Path(CFG["state_dir"]) / CONNECTORS_FILE, WEB / "live.json", pulse_ips(), last, log)
+                last = readers.cycle(CFG, Path(CFG["state_dir"]) / CONNECTORS_FILE, WEB / "live.json", pulse_ips(), last, log, collect_often())
         except Exception as e:  # a bug here must not stop the loop
             log(f"⚠ lecteurs de connecteurs : {e}")
         time.sleep(max(5.0, READERS_TICK - (time.time() - t0)))

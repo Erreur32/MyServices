@@ -24,6 +24,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from connectors import reqstats
 from connectors.base import ConnectorError, Field, RateLimited
 from connectors.box_kit import Box, box_card, public_address
 from connectors.status_kit import StatusConnector, num
@@ -131,7 +132,7 @@ class VerizonFios(StatusConnector):
         """One call of the session (POST when a body is given). HttpStatus for an error status; never the credentials in a message."""
         req = urllib.request.Request(f"{self.base_url()}/{path}", data=body, headers=headers or {}, method="GET" if body is None else "POST")
         try:
-            with self.opener().open(req, timeout=self.ctx.timeout) as r:
+            with reqstats.timed(self.ctx.owner, req.full_url), self.opener().open(req, timeout=self.ctx.timeout) as r:
                 return r.read(MAX_BYTES)
         except urllib.error.HTTPError as e:
             try:

@@ -44,7 +44,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import connectors
-from msv.collect import connector_hosts, dns_zones, netscan, readers
+from msv.collect import connector_hosts, dns_zones, netscan, readers, standby
 from msv.core import address_print, docker_state, exposure, fail2ban
 from msv.core.docker_state import allowed_names, intended_stop
 import connectors.base as cbase
@@ -1123,6 +1123,22 @@ def uptime_rows(rows):
     cbase.merge_state(CONNECTORS_STATE, state, read)
 
 
+def _read_all(conns: list, state: dict) -> dict:
+    """{« type/name »: its finished reading}, every connector at the same time."""
+    with ThreadPoolExecutor(min(8, len(conns) or 1)) as ex:
+        return {f"{c.type}/{c.name}": ex.submit(cbase.run_isolated, c, state, 60) for c in conns}
+
+
+def _in_reserve(conns: list, state: dict) -> dict:
+    """{« type/name »: (card, status)} of the connectors whose data another source already reads (standby.py): not asked this time."""
+    if not conns or not readers.on(CFG):
+        return {}
+    hosts = standby.last_hosts(Path(CFG["web_dir"]) / "health" / "stats.json")
+    fresh = {ip for ip, a in agent_reports().items() if a["fresh"]} if hosts else set()
+    by = {f"{c.type}/{c.name}": (c, standby.reader(c, state, hosts, fresh)) for c in conns}
+    return {key: (standby.card(who), standby.status(c, who, state)) for key, (c, who) in by.items() if who}
+
+
 def connector_rows(kinds: tuple[str, ...]) -> dict[str, list[dict]]:
     """Connecteurs de plusieurs apports (status : Home Assistant ; network : MynetworK ; security : LogviewR ; containers : Dockhand ;
     virtualization : Proxmox) : état de chaque instance et ses données, pour data.json, par apport ; une instance injoignable garde son
@@ -1137,9 +1153,11 @@ def connector_rows(kinds: tuple[str, ...]) -> dict[str, list[dict]]:
         return out
     state = cbase.load_state(CONNECTORS_STATE)
     shared = {f"{c.type}/{c.name}": readers.recent(c, state, CFG) for _, c in per_kind}   # read by the server's reader a moment ago: no second call
-    direct = [(k, c) for k, c in per_kind if shared[f"{c.type}/{c.name}"][1] is None]
-    with ThreadPoolExecutor(min(8, len(direct) or 1)) as ex:
-        jobs = {f"{c.type}/{c.name}": ex.submit(cbase.run_isolated, c, state, 60) for _, c in direct}
+    direct = [c for _, c in per_kind if shared[f"{c.type}/{c.name}"][1] is None]
+    doubles = [c for c in direct if c.type in cbase.STANDBY_TYPES]   # after the others: what those just read may spare them
+    jobs = _read_all([c for c in direct if c not in doubles], state)
+    shared.update(_in_reserve(doubles, state))
+    jobs.update(_read_all([c for c in doubles if shared[f"{c.type}/{c.name}"][1] is None], state))
     for k, c in per_kind:   # statuses and rows in the declared order, whatever the order the answers came in
         key = f"{c.type}/{c.name}"
         data, st = jobs[key].result() if key in jobs else shared[key]

@@ -185,7 +185,7 @@ class UrBackup(_Backups):
              "MyServices ne fait que lire l'état des clients : il ne lance jamais de sauvegarde.")
 
     def _x(self, action: str, form: dict):
-        d = post_form(self.base_url() + f"/x?a={action}", form, self.tls(), self.ctx.timeout)
+        d = post_form(self.base_url() + f"/x?a={action}", form, self.tls(), self.ctx.timeout, self.ctx.owner)
         if not isinstance(d, dict):
             raise ConnectorError("réponse inattendue : l'adresse ne mène pas à UrBackup")
         return d
@@ -244,7 +244,7 @@ class Veeam365(_Backups):
     def collect(self) -> dict:
         v = str(self.conf.get("api_version") or "v8")
         tok = post_form(self.base_url() + f"/{v}/Token", {"grant_type": "password", "username": self.conf.get("user", ""),
-                                                          "password": self.conf.get("password", "")}, self.tls(), self.ctx.timeout)
+                                                          "password": self.conf.get("password", "")}, self.tls(), self.ctx.timeout, self.ctx.owner)
         if not isinstance(tok, dict) or not tok.get("access_token"):
             raise ConnectorError("accès refusé : compte du serveur Veeam à vérifier")
         h = {"Authorization": f"Bearer {tok['access_token']}"}

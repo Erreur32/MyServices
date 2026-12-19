@@ -32,7 +32,7 @@ type Kind = "gear" | "wifi" | "wired" | "device";
 const KIND: Record<Kind, string> = { gear: tx("Équipement réseau"), wifi: tx("Client wifi"), wired: tx("Client filaire"), device: tx("Appareil trouvé") };
 
 type Gear = { name?: string | null; model?: string | null; type?: string | null; mac?: string | null; ip?: string | null; state?: string | null; version?: string | null;
-  clients?: number | null; uptime?: number | null; online?: boolean; updatable?: boolean };
+  clients?: number | null; uptime?: number | null; online?: boolean; updatable?: boolean; upgradable?: boolean | null };
 type Client = { name?: string | null; ip?: string | null; mac?: string | null; wired?: boolean | null; essid?: string | null; signal_dbm?: number | null;
   ap_mac?: string | null; switch_mac?: string | null; switch_port?: number | null };
 type UnifiLists = { clients?: Client[]; devices?: Gear[] } | null | undefined;
@@ -112,7 +112,7 @@ function buildRows(snap: Snapshot, cards: ServiceStatus[]): Row[] {
     ...cards.filter((c) => c.connector === "unifi").map((c): [string, UnifiLists] => [c.label, (c as ServiceStatus & { unifi?: UnifiLists }).unifi])];
   const gear = new Map<string, Gear & { source: string }>(), clients = new Map<string, Client & { source: string }>();
   for (const [source, u] of lists) {
-    for (const d of u?.devices ?? []) { const k = mac(d.mac) || `${source}/${d.name}`; gear.set(k, { ...gear.get(k), ...d, source }); }
+    for (const d of u?.devices ?? []) { const k = mac(d.mac) || `${source}/${d.name}`; gear.set(k, { ...gear.get(k), ...d, updatable: d.updatable ?? d.upgradable ?? gear.get(k)?.updatable, source }); }
     for (const c of u?.clients ?? []) { const k = mac(c.mac) || `${c.ip}/${c.name}`; clients.set(k, { ...clients.get(k), ...c, source }); }
   }
   const nameOf = (m?: string | null) => (m && gear.get(mac(m))?.name) || "";

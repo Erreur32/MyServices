@@ -13,6 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from connectors import reqstats
 from connectors.base import ConnectorError, Field, RateLimited
 from connectors.box_kit import Box, box_card, public_address
 from connectors.status_kit import StatusConnector, num
@@ -78,7 +79,7 @@ class BouyguesBbox(StatusConnector):
         req = urllib.request.Request(f"{base}/api/v1/{path}", data=urllib.parse.urlencode(form).encode() if form else None, method="POST" if form else "GET",
                                      headers={"Accept": "application/json", "User-Agent": "myservices", "Referer": base, "Origin": base})
         try:
-            with self.opener().open(req, timeout=getattr(self.ctx, "timeout", 15)) as r:
+            with reqstats.timed(self.ctx.owner, req.full_url), self.opener().open(req, timeout=getattr(self.ctx, "timeout", 15)) as r:
                 raw = r.read(MAX_ANSWER)
         except urllib.error.HTTPError as e:
             e.close()

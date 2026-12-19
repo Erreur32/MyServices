@@ -13,6 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from connectors import reqstats
 from connectors.base import Connector, ConnectorError, Result
 from msv.core.plural import plural
 
@@ -136,12 +137,12 @@ def raw_tcp(host: str, port: int, request: bytes, end: bytes, timeout: float = 5
     return buf.decode("utf-8", "replace")
 
 
-def post_form(url: str, fields: dict, verify_tls: bool = True, timeout: float = 15.0):
+def post_form(url: str, fields: dict, verify_tls: bool = True, timeout: float = 15.0, owner: str = ""):
     """POST application/x-www-form-urlencoded, réponse JSON (Synology DSM : les identifiants ne passent jamais dans l'URL)."""
     req = urllib.request.Request(url, data=urllib.parse.urlencode(fields).encode(), headers={"User-Agent": "myservices", "Accept": "application/json"}, method="POST")
     ctx = None if verify_tls else ssl._create_unverified_context()  # NOSONAR S5527: opt-in per connector for a self-signed LAN certificate
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
+        with reqstats.timed(owner, url), urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
             return json.loads(r.read() or b"null")
     except urllib.error.HTTPError as e:
         raise ConnectorError(f"HTTP {e.code}") from None

@@ -15,6 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from connectors import reqstats
 from connectors.base import ConnectorError, Field, Result
 from connectors.status_kit import StatusConnector, container_env, fact, num, post_form, raw_tcp, rows, size, duration
 from msv.core.plural import plural
@@ -150,7 +151,7 @@ class Technitium(StatusConnector):
     guide = ("Dans Technitium : Administration → Sessions → « Create API Token » avec un compte de lecture seule si possible.",)
 
     def collect(self) -> dict:
-        d = post_form(self.base_url() + "/api/dashboard/stats/get", {"token": str(self.conf.get("token", "")), "type": "LastDay"}, self.tls())
+        d = post_form(self.base_url() + "/api/dashboard/stats/get", {"token": str(self.conf.get("token", "")), "type": "LastDay"}, self.tls(), owner=self.ctx.owner)
         if not isinstance(d, dict) or d.get("status") != "ok":
             raise ConnectorError("jeton refusé ou réponse inattendue" if isinstance(d, dict) and d.get("status") == "invalid-token" else f"réponse inattendue ({(d or {}).get('errorMessage', 'pas Technitium ?') if isinstance(d, dict) else 'pas Technitium ?'})")
         s = (d.get("response") or {}).get("stats") or {}
@@ -229,13 +230,13 @@ class Synology(StatusConnector):
              "Droits : lecture sur l'application « Gestionnaire de stockage » ne se règle pas finement ; le compte ne doit rien pouvoir modifier.")
 
     def _call(self, sid: str, api: str, method: str, version: int = 1, extra: dict | None = None):
-        d = post_form(self.base_url() + "/webapi/entry.cgi", {"api": api, "version": version, "method": method, "_sid": sid, **(extra or {})}, self.tls())
+        d = post_form(self.base_url() + "/webapi/entry.cgi", {"api": api, "version": version, "method": method, "_sid": sid, **(extra or {})}, self.tls(), owner=self.ctx.owner)
         return (d or {}).get("data") if isinstance(d, dict) and d.get("success") else None
 
     def login(self) -> str:
         """Session DSM (compte lecture seule) : l'identifiant de session ; à fermer avec logout()."""
         d = post_form(self.base_url() + "/webapi/auth.cgi", {"api": "SYNO.API.Auth", "version": 6, "method": "login", "account": self.conf.get("user", ""),
-                                                            "passwd": self.conf.get("password", ""), "session": "myservices", "format": "sid"}, self.tls())
+                                                            "passwd": self.conf.get("password", ""), "session": "myservices", "format": "sid"}, self.tls(), owner=self.ctx.owner)
         if not isinstance(d, dict):
             raise ConnectorError("réponse inattendue : l'adresse ne mène pas à un DSM")
         if not d.get("success"):
@@ -244,7 +245,7 @@ class Synology(StatusConnector):
         return str((d.get("data") or {}).get("sid", ""))
 
     def logout(self, sid: str) -> None:
-        post_form(self.base_url() + "/webapi/auth.cgi", {"api": "SYNO.API.Auth", "version": 6, "method": "logout", "session": "myservices", "_sid": sid}, self.tls())
+        post_form(self.base_url() + "/webapi/auth.cgi", {"api": "SYNO.API.Auth", "version": 6, "method": "logout", "session": "myservices", "_sid": sid}, self.tls(), owner=self.ctx.owner)
 
     def collect(self) -> dict:
         sid = self.login()
@@ -372,7 +373,7 @@ class UniFi(StatusConnector):
             req = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None, method="POST" if body is not None else "GET",
                                          headers={"Accept": "application/json", "Content-Type": "application/json", "User-Agent": "myservices"})
             try:
-                with opener.open(req, timeout=self.ctx.timeout) as r:
+                with reqstats.timed(self.ctx.owner, req.full_url), opener.open(req, timeout=self.ctx.timeout) as r:
                     d = json.loads(r.read() or b"null")
             except urllib.error.HTTPError as e:
                 raise self._http_error(path, e.code) from None

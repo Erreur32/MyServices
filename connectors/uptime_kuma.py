@@ -16,6 +16,7 @@ import urllib.parse
 import urllib.error
 import urllib.request
 
+from connectors import reqstats
 from connectors.base import Connector, ConnectorError, Field, Result
 from msv.core.plural import plural
 from msv.core import textscan
@@ -77,7 +78,7 @@ class UptimeKuma(Connector):
                                          headers={"Authorization": f"Basic {auth}", "User-Agent": "myservices"})
             try:
                 tls = None if self.conf.get("verify_tls", True) is not False else ssl._create_unverified_context()  # NOSONAR S5527 ; certificat auto-signé
-                with urllib.request.urlopen(req, timeout=self.ctx.timeout, context=tls) as r:
+                with reqstats.timed(self.ctx.owner, req.full_url), urllib.request.urlopen(req, timeout=self.ctx.timeout, context=tls) as r:
                     text = r.read().decode("utf-8", "replace")
             except urllib.error.HTTPError as e:
                 raise ConnectorError(f"HTTP {e.code}" + (" : clé d'API refusée" if e.code == 401 else "")) from None

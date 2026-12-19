@@ -36,6 +36,7 @@ export function cardView(inst: ConnectorInstance, card?: ServiceStatus): CardVie
   if (s.pending) return { ...base, tone: "off", state: tx("Relecture") };
   if (!s.ok) return { ...base, source: "read", tone: "bad", state: tx("En échec") };
   if (s.stale) return { ...base, source: "read", tone: "warn", state: tx("Lecture périmée") };
+  if (s.standby) return { ...base, tone: "off", state: tx("En réserve") };
   if (s.warning) return { ...base, source: "read", tone: "warn", state: tx("Lecture partielle") };
   if (problems.length) return { ...base, source: "tool", tone: "info", state: problems.length > 1 ? tx("Signalé : {0} points", problems.length) : tx("Signalé : 1 point") };
   return { ...base, tone: "ok", state: tx("Lu") };

@@ -25,6 +25,7 @@ import urllib.request
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESCCM
 
+from connectors import reqstats
 from connectors.base import ConnectorError, Field, RateLimited
 from connectors.box_kit import Box, box_card, public_address
 from connectors.status_kit import StatusConnector, num
@@ -139,7 +140,7 @@ class Speedport(StatusConnector):
             headers["Content-Type"] = "application/x-www-form-urlencoded"
         req = urllib.request.Request(f"{self.base_url()}/{path}", data=None if body is None else body.encode(), headers=headers, method="GET" if body is None else "POST")
         try:
-            with self.opener().open(req, timeout=self.ctx.timeout) as r:
+            with reqstats.timed(self.ctx.owner, req.full_url), self.opener().open(req, timeout=self.ctx.timeout) as r:
                 return r.read(MAX_BYTES)
         except urllib.error.HTTPError as e:
             e.close()

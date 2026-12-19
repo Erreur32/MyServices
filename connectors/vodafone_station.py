@@ -26,6 +26,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from connectors import reqstats
 from connectors.base import ConnectorError, Field, RateLimited
 from connectors.box_kit import Box, box_card
 from connectors.status_kit import StatusConnector, num
@@ -139,7 +140,7 @@ class VodafoneStation(StatusConnector):
         url = f"{self.base_url()}/{path}" + (f"?{urllib.parse.urlencode(q)}" if q else "")
         req = urllib.request.Request(url, data=None if form is None else urllib.parse.urlencode(form).encode(), headers=HEADERS, method=method)
         try:
-            with self.opener().open(req, timeout=self.ctx.timeout) as r:
+            with reqstats.timed(self.ctx.owner, req.full_url), self.opener().open(req, timeout=self.ctx.timeout) as r:
                 return r.read(MAX_BYTES)
         except urllib.error.HTTPError as e:
             e.close()
