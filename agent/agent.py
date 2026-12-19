@@ -169,13 +169,19 @@ def keep_backup_request(req):
         save_cache(state, BACKUP_STATE)
 
 
+def smart_rule(rules):
+    disks = set(re.findall(r"smartctl\s+-H\s+/dev/([^\s,]+)", rules))
+    return True if "*" in disks or "NOPASSWD: ALL" in rules else sorted(disks)
+
+
 def sudo_rules(now):
     """What the sudo rules allow, read by `sudo -n -l` (it runs nothing and mails nothing) once every SUDO_EVERY: "on" when the install
-    gave them (MSV_SUDO, needrestart is always one of them), "smart" when smartctl is allowed (MSV_SMART)."""
+    gave them (MSV_SUDO, needrestart is always one of them), "smart" when smartctl is allowed (MSV_SMART): the
+    list of its disks, or True for every disk (a rule with a wildcard, set by an install older than agent 19)."""
     state = load_cache(SUDO_STATE)
     if now - state.get("at", 0) >= SUDO_EVERY or "smart" not in state:
         rules = run("sudo -n -l", 10)[1]
-        state = {"at": now, "on": "needrestart" in rules, "smart": "smartctl" in rules or "NOPASSWD: ALL" in rules}
+        state = {"at": now, "on": "needrestart" in rules, "smart": smart_rule(rules)}
         save_cache(state, SUDO_STATE)
     return state
 
@@ -293,22 +299,28 @@ def npm_lists(npm):
     return out
 
 
+def smart_disks(out, allowed):
+    """Disks to ask SMART about: those of the list that a sudo rule names (allowed: smart_rule). Without its rule, sudo would refuse and
+    mail a security alert at every run: a disk added after the install is not asked."""
+    found = []
+    for dev in out.split() if allowed else []:
+        m = re.match(r"^(nvme\d+)n\d+$", dev)
+        target = m.group(1) if m else dev
+        if target not in found and re.fullmatch(r"[A-Za-z0-9_-]{1,32}", target) and (allowed is True or target in allowed):
+            found.append(target)
+    return found
+
+
 def collect():
     cmds, cache, now = {}, load_cache(), time.time()
     for cmd in COMMANDS:
         cmds[cmd] = list(run_cached(cmd, 40 if any(s in cmd for s in SLOW) else 20, CACHED.get(cmd), cache, now))
     # SMART: one command per disk found (an NVMe namespace is asked through its controller), same rule as the SSH collection
     rc, out = cmds.get(SMART_LIST, [1, ""])
-    seen = set()
-    if rc == 0 and sudo_rules(now).get("smart"):   # without the rule, sudo would refuse and mail a security alert at every run
-        for dev in out.split():
-            m = re.match(r"^(nvme\d+)n\d+$", dev)
-            target = m.group(1) if m else dev
-            if target in seen or not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", target):
-                continue
-            seen.add(target)
-            cmd = SMART_FMT.format(target=target)
-            cmds[cmd] = list(run_cached(cmd, 20, SMART_CACHE, cache, now))
+    allowed = sudo_rules(now).get("smart") if rc == 0 else None
+    for target in smart_disks(out, allowed):
+        cmd = SMART_FMT.format(target=target)
+        cmds[cmd] = list(run_cached(cmd, 20, SMART_CACHE, cache, now))
     save_cache({k: v for k, v in cache.items() if k in cmds})   # a disk or a command gone: its output is dropped
     return cmds
 
