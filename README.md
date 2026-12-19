@@ -210,7 +210,9 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 
 **Updates.** The agent card shows its version. **Update now** or the per-agent **Automatic** switch (off by default) makes the agent fetch the new script from MyServices at its next report; it checks the SHA-256 and the syntax before replacing itself. The script is not signed: MyServices is the only source of trust.
 
-**Updates.** A machine where the agent is newly installed refuses the scripts this server offers: a hacked server could not install anything there. Its updates are then made by running a new command on it (Settings › Agents, « New command »). Tick « Accept the new scripts » when making the command (`MSV_UPDATES=1`) to let the agent update itself. Agents installed before this choice keep accepting them; `MSV_UPDATES=0` makes them refuse.
+**Updates.** A machine where the agent is newly installed refuses the scripts this server offers: a hacked server could not install anything there. Its updates are then made by running a new command on it (Settings › Agents, « New command »). Tick « Accept the new scripts » when making the command (`MSV_UPDATES=1`) to let the agent update itself. Agents installed before this choice keep accepting them; `MSV_UPDATES=0` makes them refuse. Updates are also signed by the author, once a version carries the public key: an agent then refuses a script changed on the server.
+
+**Install command.** It holds a code that works once, for 24 hours, never the token of the agent.
 
 **Backups.** Tick the backups box when creating the agent (`MSV_BACKUPS=1` in the command): a root script set by the installer reads the followed folders (names, sizes, dates, never the content) and refuses any folder outside the list kept on the machine, `/etc/myservices-agent/backup-dirs`. `/home/backup`, `/var/backups`, `/backup` and `/backups` are in it; `MSV_BACKUP_DIRS=/a,/b` adds others. New folders, Proxmox dumps and copies are found the same way, and SSH stays the fallback.
 
