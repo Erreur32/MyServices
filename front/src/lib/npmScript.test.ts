@@ -12,9 +12,10 @@ describe("npm-api.sh d'un agent", () => {
     expect(npmTodo(n({}))).toBe("auto");
     expect(npmTodo(n({ auto: false }))).toBe("ask");
     expect(npmTodo(n({ own: false, auto: false }))).toBe("hand");
+    expect(npmTodo(n({ auto: false, refused: true }))).toBe("refused");
   });
   it("le bandeau ne compte que ce qui attend quelqu'un", () => {
-    const list = [agent(1, n({})), agent(2, n({ auto: false })), agent(3, n({ own: false, auto: false })), agent(4, null), agent(5, n({ own: false }), 1)];
-    expect(npmWaiting(list).map((a) => a.id)).toEqual([2, 3]);
+    const list = [agent(1, n({})), agent(2, n({ auto: false })), agent(3, n({ own: false, auto: false })), agent(4, null), agent(5, n({ own: false }), 1), agent(6, n({ auto: false, refused: true }))];
+    expect(npmWaiting(list).map((a) => a.id)).toEqual([2, 3, 6]);
   });
 });

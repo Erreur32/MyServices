@@ -6,6 +6,7 @@ import base64
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from msv.machines import agent_signing, agents  # noqa: E402
+from scripts import release, sign_agents  # noqa: E402
 
 
 def rsa_key():
@@ -96,6 +98,66 @@ class Signatures(unittest.TestCase):
         state = agent_signing.load()
         for name, got in state["scripts"].items():
             self.assertTrue(agent_signing.valid(state["key"], got["sig"], agent_signing.message(name, got["version"], got["sha256"])), name)
+
+
+@unittest.skipUnless(shutil.which("openssl"), "openssl is on the machine that signs, not in the image")
+class SigningTool(unittest.TestCase):
+    """scripts/sign_agents.py for real, with a key and signatures of its own."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.key, state = Path(tmp.name, "keys", "k.key"), Path(tmp.name, "signatures.json")
+        for p in (mock.patch.object(agent_signing, "FILE", state), mock.patch.object(sign_agents, "KEY", self.key), mock.patch("builtins.print")):
+            p.start()
+            self.addCleanup(p.stop)
+        agent_signing.load.cache_clear()
+        self.addCleanup(agent_signing.load.cache_clear)
+
+    def run_tool(self, *typed: str, check: bool = False) -> int:
+        with mock.patch.object(sys, "argv", ["sign_agents.py", *(["--check"] if check else [])]), mock.patch("getpass.getpass", side_effect=typed):
+            return sign_agents.main()
+
+    def test_creates_the_key_signs_then_only_asks_the_passphrase(self):
+        self.assertEqual(self.run_tool(check=True), 0)   # no key yet: nothing to say
+        word = os.urandom(12).hex()
+        self.assertEqual(self.run_tool(word, word), 0)
+        self.assertEqual((self.key.stat().st_mode & 0o777, self.key.parent.stat().st_mode & 0o777), (0o600, 0o700))
+        self.assertIn("ENCRYPTED", self.key.read_text().splitlines()[0])
+        self.assertEqual(agent_signing.unsigned(), [])
+        signed = agent_signing.FILE.read_text()
+        self.assertEqual(self.run_tool(word), 0)
+        self.assertEqual(agent_signing.FILE.read_text(), signed)
+        self.assertEqual(self.run_tool(word + "x"), 1)   # wrong passphrase: the signatures stay
+        self.assertEqual(agent_signing.FILE.read_text(), signed)
+        with mock.patch.object(agents, "LINUX_VERSION", "999"):
+            self.assertEqual(self.run_tool(check=True), 1)   # changed since it was signed
+        with mock.patch.object(agent_signing, "served", side_effect=OSError), self.assertRaises(OSError):
+            self.run_tool(word)
+        self.assertEqual(agent_signing.FILE.read_text(), signed)   # stopped halfway: the old signatures are put back
+
+    def test_creates_nothing_without_a_good_passphrase(self):
+        self.assertEqual(self.run_tool("short"), 1)
+        self.assertEqual(self.run_tool("long enough 1", "long enough 2"), 1)
+        self.assertFalse(self.key.exists())
+
+    def test_another_key_is_refused(self):
+        word = os.urandom(12).hex()
+        agent_signing.FILE.write_text(json.dumps({"key": "abcdef", "scripts": {}}))
+        self.assertEqual(self.run_tool(word, word), 1)
+        self.assertEqual(json.loads(agent_signing.FILE.read_text())["key"], "abcdef")
+
+    def test_unreadable_signatures_mean_no_key(self):
+        agent_signing.FILE.write_text("not json")
+        self.assertEqual(agent_signing.load(), {"key": "", "scripts": {}})
+
+
+class ReleaseGuard(unittest.TestCase):
+    def test_no_version_while_a_script_is_not_signed(self):
+        for code, want in ((0, 0), (1, 1)):
+            done = subprocess.CompletedProcess([], code, stdout="x to sign again: agent.py", stderr="")
+            with self.subTest(code), mock.patch.object(release.subprocess, "run", return_value=done), mock.patch("builtins.print"):
+                self.assertEqual(release.main(["--dry-run", "9.9.9"]), want)
 
 
 class OneTimeCode(unittest.TestCase):
