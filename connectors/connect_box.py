@@ -18,6 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from connectors import reqstats
 from connectors.base import ConnectorError, Field, RateLimited
 from connectors.box_kit import Box, box_card, public_address
 from connectors.status_kit import StatusConnector, num
@@ -101,7 +102,7 @@ class ConnectBox(StatusConnector):
         base = self.base_url()
         req = urllib.request.Request(f"{base}/{path}", data=None if form is None else form.encode(), headers={**HEADERS, "Referer": f"{base}/index.html"}, method="GET" if form is None else "POST")
         try:
-            with self.opener().open(req, timeout=self.ctx.timeout) as r:
+            with reqstats.timed(self.ctx.owner, req.full_url), self.opener().open(req, timeout=self.ctx.timeout) as r:
                 raw = r.read(MAX_BYTES)
         except urllib.error.HTTPError as e:
             e.close()

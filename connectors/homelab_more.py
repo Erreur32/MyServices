@@ -17,6 +17,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
+from connectors import reqstats
 from connectors.base import ConnectorError, Field, Result
 from connectors.status_kit import StatusConnector, container_env, duration, fact, host_port, num, rows, size
 from msv.core.plural import agree, plural
@@ -950,7 +951,7 @@ class Webmin(StatusConnector):
         req = urllib.request.Request(self.base_url() + "/", headers={"User-Agent": "myservices"}, method="GET")
         ctx = None if self.tls() else ssl._create_unverified_context()  # NOSONAR S5527: opt-in per connector for a self-signed LAN certificate
         try:
-            with urllib.request.urlopen(req, timeout=self.ctx.timeout, context=ctx) as r:
+            with reqstats.timed(self.ctx.owner, req.full_url), urllib.request.urlopen(req, timeout=self.ctx.timeout, context=ctx) as r:
                 server = r.headers.get("Server", "")
         except urllib.error.HTTPError as e:
             server = e.headers.get("Server", "") if e.headers else ""

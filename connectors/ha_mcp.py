@@ -18,6 +18,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
+from connectors import reqstats
 from connectors.base import ConnectorError
 
 PROTOCOL = "2025-06-18"
@@ -168,9 +169,10 @@ def _payload(tool: str, res: dict) -> dict:
 
 
 class HaMcp:
-    def __init__(self, url: str, timeout: float = 30):
+    def __init__(self, url: str, timeout: float = 30, owner: str = ""):
         if urllib.parse.urlsplit(str(url or "")).scheme not in ("http", "https"):
             raise ConnectorError("adresse MCP : http://<IP>:<port>/<chemin> attendu (celle affichée par le module ha-mcp)")
+        self.owner = owner
         self.url, self.timeout, self.sid, self.n, self.ready = str(url).strip(), timeout, None, 0, False
 
     def _rpc(self, method: str, params: dict | None = None, notify: bool = False) -> dict:
@@ -185,7 +187,8 @@ class HaMcp:
             headers["Mcp-Session-Id"] = self.sid
         req = urllib.request.Request(self.url, data=json.dumps(msg).encode(), headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:  # NOSONAR S5144: the address is the connector's own (an admin typed it)
+            # counted as « /ha-mcp »: the path of the address is its secret
+            with reqstats.timed(self.owner, "http://ha-mcp/ha-mcp"), urllib.request.urlopen(req, timeout=self.timeout) as r:  # NOSONAR S5144: the address is the connector's own (an admin typed it)
                 self.sid = r.headers.get("Mcp-Session-Id") or self.sid
                 got = _body(r.read(), r.headers.get("Content-Type", ""))
         except urllib.error.HTTPError as e:

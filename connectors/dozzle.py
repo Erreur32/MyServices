@@ -23,6 +23,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from connectors import reqstats
 from connectors.base import Connector, ConnectorError, Field, Result
 from msv.core.plural import plural
 
@@ -63,7 +64,9 @@ class Dozzle(Connector):
     def _login(self) -> None:
         body = urllib.parse.urlencode({"username": self.conf["user"], "password": self.conf.get("password") or ""}).encode()
         try:
-            self._op.open(urllib.request.Request(self._base() + "/api/token", data=body, method="POST"), timeout=self.ctx.timeout).read()
+            url = self._base() + "/api/token"
+            with reqstats.timed(self.ctx.owner, url):
+                self._op.open(urllib.request.Request(url, data=body, method="POST"), timeout=self.ctx.timeout).read()
         except urllib.error.HTTPError as e:
             self._op = None
             raise ConnectorError("compte ou mot de passe refusé" if e.code == 401
@@ -75,7 +78,9 @@ class Dozzle(Connector):
     def _open(self, path: str, accept: str = "application/json"):
         req = urllib.request.Request(self._base() + path, headers={"Accept": accept, "User-Agent": "myservices"})
         try:
-            return self._opener().open(req, timeout=self.ctx.timeout)
+            opener = self._opener()
+            with reqstats.timed(self.ctx.owner, req.full_url):   # up to the headers: the event stream is read after
+                return opener.open(req, timeout=self.ctx.timeout)
         except urllib.error.HTTPError as e:
             raise ConnectorError(f"HTTP {e.code} sur {path}") from None
         except (OSError, ValueError) as e:

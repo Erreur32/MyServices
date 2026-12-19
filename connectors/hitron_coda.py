@@ -21,6 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from connectors import reqstats
 from connectors.base import ConnectorError, Field, RateLimited
 from connectors.box_kit import Box, box_card, public_address
 from connectors.status_kit import MAX_FACTS, StatusConnector, fact, num, rows
@@ -110,7 +111,7 @@ class HitronCoda(StatusConnector):
         headers = {"Content-Type": "application/x-www-form-urlencoded"} if form is not None else {}
         req = urllib.request.Request(f"{self.base_url()}/{path}", data=data, headers=headers, method="GET" if form is None else "POST")
         try:
-            with self.opener().open(req, timeout=self.ctx.timeout) as r:
+            with reqstats.timed(self.ctx.owner, req.full_url), self.opener().open(req, timeout=self.ctx.timeout) as r:
                 return r.read(MAX_BYTES)
         except urllib.error.HTTPError as e:
             e.close()

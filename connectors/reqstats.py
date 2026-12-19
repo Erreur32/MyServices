@@ -12,7 +12,9 @@ import os
 import re
 import threading
 import time
+import urllib.error
 from collections import deque
+from contextlib import contextmanager
 from urllib.parse import parse_qs, urlsplit
 
 MINUTE, HOUR = 60.0, 3600.0
@@ -75,6 +77,23 @@ def record(owner: str, url: str, ms: float, code: int | None, error: str = "", r
         if code == 429:
             row["n429"] += 1
             row["retry_after"] = retry_after
+
+
+@contextmanager
+def timed(owner: str, url: str):
+    """Counts the call made inside the block, for the connectors that open their URL themselves: put first in the `with` that opens and
+    reads the answer. The error goes through untouched."""
+    t0, code, error = time.monotonic(), 200, ""
+    try:
+        yield
+    except urllib.error.HTTPError as e:
+        code, error = e.code, f"HTTP {e.code}"
+        raise
+    except Exception as e:
+        code, error = None, f"injoignable ({type(e).__name__})"
+        raise
+    finally:
+        record(owner, url, (time.monotonic() - t0) * 1000, code, error)
 
 
 def _to_spool(path: str, call: list) -> None:

@@ -12,6 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from connectors import reqstats
 from connectors.base import ConnectorError, Field
 from connectors.status_kit import StatusConnector, fact, host_port, num, rows
 from msv.core.plural import plural
@@ -132,7 +133,7 @@ class QBittorrent(StatusConnector):
         req = urllib.request.Request(base + path, data=urllib.parse.urlencode(form).encode() if form is not None else None,
                                      headers={"User-Agent": "myservices", "Referer": base, "Origin": base})   # qBittorrent checks them (CSRF)
         try:
-            with op.open(req, timeout=self.ctx.timeout) as r:
+            with reqstats.timed(self.ctx.owner, req.full_url), op.open(req, timeout=self.ctx.timeout) as r:
                 return r.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
@@ -200,7 +201,7 @@ class Transmission(StatusConnector):
             if sid and sid[0]:
                 h["X-Transmission-Session-Id"] = sid[0]
             try:
-                with urllib.request.urlopen(urllib.request.Request(url, data=body, headers=h, method="POST"), timeout=self.ctx.timeout, context=ctx) as r:
+                with reqstats.timed(self.ctx.owner, url), urllib.request.urlopen(urllib.request.Request(url, data=body, headers=h, method="POST"), timeout=self.ctx.timeout, context=ctx) as r:
                     d = json.loads(r.read() or b"null")
                 break
             except urllib.error.HTTPError as e:

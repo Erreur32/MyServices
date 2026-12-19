@@ -19,6 +19,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
+from connectors import reqstats
 from connectors.base import Connector, ConnectorError, Field, Result
 from connectors.status_kit import num, rows
 from connectors.ha_mcp import HaMcp
@@ -162,7 +163,7 @@ class Veeam(Connector):
         hd = {"x-api-version": self.conf.get("api_version") or "1.1-rev0", **({"Authorization": BEARER + token} if token else {})}
         req = urllib.request.Request(self.conf["url"].rstrip("/") + path, data=data, headers=hd)
         ctx = ssl._create_unverified_context()  # NOSONAR S5527 ; certificat auto-signé de Veeam (LAN), comme la console
-        with urllib.request.urlopen(req, context=ctx, timeout=30) as r:
+        with reqstats.timed(self.ctx.owner, req.full_url), urllib.request.urlopen(req, context=ctx, timeout=30) as r:
             return json.load(r)
 
     def _credentials(self) -> tuple[str, str]:
@@ -266,14 +267,14 @@ class HomeAssistant(Connector):
 
     def _states(self, env: dict) -> list:
         req = urllib.request.Request(env["HA_URL"].rstrip("/") + "/api/states", headers={"Authorization": BEARER + env["HA_TOKEN"]})
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with reqstats.timed(self.ctx.owner, req.full_url), urllib.request.urlopen(req, timeout=20) as r:
             return json.load(r)
 
     def version(self) -> str | None:
         env = self._env()
         req = urllib.request.Request(env["HA_URL"].rstrip("/") + "/api/config", headers={"Authorization": BEARER + env["HA_TOKEN"]})
         try:
-            with urllib.request.urlopen(req, timeout=20) as r:
+            with reqstats.timed(self.ctx.owner, req.full_url), urllib.request.urlopen(req, timeout=20) as r:
                 return json.load(r).get("version")
         except (OSError, ValueError):
             return None
@@ -300,7 +301,7 @@ class HomeAssistant(Connector):
         ha_backup = {"last_ok": ok, "last_attempt": tried, "next": nxt}
         if str(self.conf.get("mcp_url") or "").strip():   # mode avancé (module ha-mcp) : la liste réelle des sauvegardes, avec leurs copies ailleurs
             try:
-                ha_backup["list"] = HaMcp(self.conf["mcp_url"], 30).get("backups")
+                ha_backup["list"] = HaMcp(self.conf["mcp_url"], 30, self.ctx.owner).get("backups")
             except ConnectorError as e:
                 ha_backup["mcp_error"] = str(e)
         return {"user": "API REST", "locs": {}, "cron_root": None,

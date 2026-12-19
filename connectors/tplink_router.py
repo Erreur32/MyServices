@@ -34,6 +34,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 
+from connectors import reqstats
 from connectors.base import ConnectorError, Field, RateLimited
 from connectors.box_kit import Box, box_card, public_address
 from connectors.status_kit import StatusConnector, num
@@ -167,7 +168,8 @@ class TplinkRouter(StatusConnector):
         req = urllib.request.Request(f"{self.base_url()}/{LUCI}{path}", data=urllib.parse.urlencode(form).encode(), method="POST",
                                      headers={"Content-Type": "application/x-www-form-urlencoded", "User-Agent": "myservices"})
         try:
-            with self.opener().open(req, timeout=self.ctx.timeout) as r:
+            counted = f"{self.base_url()}/{LUCI}{path.rpartition('/')[2]}"   # without the session token of the path
+            with reqstats.timed(self.ctx.owner, counted), self.opener().open(req, timeout=self.ctx.timeout) as r:
                 return r.read(MAX_BYTES)
         except urllib.error.HTTPError as e:
             e.close()
