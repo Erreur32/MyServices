@@ -17,7 +17,7 @@ import { StatusLine } from "../components/ssh";
 import { useCollectTask } from "../components/ScheduleCard";
 import { useDiscoveries } from "../components/DiscoveryCard";
 import type { AgentInfo, AgentsState, ConnectorField, ConnectorInstance, ConnectorMode, ConnectorsState, ConnectorStatus, ConnectorType, Host, Machine, MachinesSettings, Proposal, ScriptTip, Service, SshAlias, TapoDevice } from "../types";
-import { cardNotice, cardsTitle, cardView, noticeTip, READ, TOOL, type CardNotice, type CardTone, type CardView } from "../lib/connectorCards";
+import { cardNotice, cardsTitle, cardView, directLine, noticeTip, READ, TOOL, type CardNotice, type CardTone, type CardView } from "../lib/connectorCards";
 import { agentSummary } from "../lib/accessLists";
 import { configFor, modeOf, npmAgent } from "../lib/connectorModes";
 import { readConnector, RereadButton } from "../components/Reread";
@@ -433,7 +433,7 @@ function cardRing(active: boolean, tone: CardTone): string {
 
 /** The first line of a card: logo, name, version and state */
 function CardHead({ inst, category, view, notice, open }: Readonly<{ inst: ConnectorInstance; category?: string; view: CardView; notice: CardNotice | null; open: boolean }>) {
-  const s = inst.status, icon = appIcon([inst.label]), tip = noticeTip(notice, view);
+  const s = inst.status, icon = appIcon([inst.label]), tip = noticeTip(notice, view) ?? directLine(inst);
   const sub = [inst.name === inst.type ? "" : inst.name, category ? catName(category) : ""].filter(Boolean).join(" · ");
   return (
     <span className="flex items-center gap-2.5 rounded-t-xl border-b border-line/40 bg-bg px-3 py-2.5">
@@ -478,7 +478,7 @@ function CardFix({ notice, kept }: Readonly<{ notice: CardNotice; kept: boolean 
 
 /** Where a warning comes from, side by side: the reading by MyServices (the connector), and what the tool itself reports */
 function Origin({ inst, view, notice, url }: Readonly<{ inst: ConnectorInstance; view: CardView; notice: CardNotice | null; url?: string }>) {
-  const s = inst.status, reading = view.source === "read" && notice;
+  const s = inst.status, reading = view.source === "read" && notice, direct = directLine(inst);
   const head = (tag: string, title: string, tone: string) => (
     <h4 className="flex items-center gap-2 whitespace-nowrap bg-bg px-3 py-2 text-sm font-bold"><span className={`rounded px-1.5 text-[10px] uppercase tracking-wide ${tone}`}>{tag}</span>{title}</h4>
   );
@@ -491,7 +491,7 @@ function Origin({ inst, view, notice, url }: Readonly<{ inst: ConnectorInstance;
     <div className="grid gap-3 md:grid-cols-2">
       <section className="overflow-hidden rounded-lg border border-line">
         {head(tx("Lecture"), tx("Le connecteur, côté MyServices"), TAG[view.source === "read" ? view.tone : "ok"])}
-        <div className="flex flex-col gap-1.5 px-3 py-2.5 text-sm">{read}</div>
+        <div className="flex flex-col gap-1.5 px-3 py-2.5 text-sm">{read}{direct && <p className="text-muted">{direct}</p>}</div>
       </section>
       <section className="overflow-hidden rounded-lg border border-line">
         {head(tx("Outil"), tx("Signalé par {0}", inst.label), "bg-link/15 text-link")}

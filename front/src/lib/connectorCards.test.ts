@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectorInstance, ServiceStatus } from "../types";
 import { connectorAdvice } from "./connectorAdvice";
-import { cardNotice, cardsTitle, cardView, noticeTip } from "./connectorCards";
+import { cardNotice, cardsTitle, cardView, directLine, noticeTip } from "./connectorCards";
 
 const inst = (status: Partial<NonNullable<ConnectorInstance["status"]>> | null, enabled = true) => ({
   type: "x", label: "X", name: "x", config: {}, set: {}, enabled,
@@ -15,6 +15,12 @@ describe("connector cards", () => {
   it("a connector in reserve is neither read nor in trouble", () => {
     const v = cardView(inst(reserve));
     expect([v.tone, v.state, v.source]).toEqual(["off", "En réserve", ""]);
+  });
+
+  it("a connector read although another source could spare it says why, not when it has trouble or is off", () => {
+    const direct = ["Home Assistant : capteurs 5 sur 6", "Home Assistant : volets 4 sur 5"];
+    expect(directLine(inst({ direct }))).toBe("Lu en direct : Home Assistant : capteurs 5 sur 6 ; Home Assistant : volets 4 sur 5");
+    expect([inst({}), inst({ direct: [] }), inst({ direct, ok: false }), inst({ direct, stale: true }), inst({ direct, pending: true }), inst({ direct }, false), inst(null), inst(reserve)].map(directLine)).toEqual(Array(8).fill(undefined));
   });
 
   it("names what is counted and hides the counters of its own lists", () => {

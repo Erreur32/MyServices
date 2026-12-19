@@ -769,6 +769,7 @@ export interface ConnectorStatus {
   stale: boolean;
   failures: number;
   standby?: string;   // in reserve: who already reads the same data
+  direct?: string[];   // read although it may stay in reserve: why, in short sentences
   warning?: string;   // read fine but incomplete (ss without root): orange, not a failure
   found?: { name: string; count: number }[];
   pending?: boolean;   // saved or switched on after the last collection: being read again
