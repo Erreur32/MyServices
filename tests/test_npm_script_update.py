@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from msv.machines import agents  # noqa: E402
+from msv.machines import agent_signing, agents  # noqa: E402
 from msv.remote import npmapi  # noqa: E402
 
 OLD = b'#!/bin/bash\nVERSION="3.6.9"\necho old\n'
@@ -63,7 +63,7 @@ class ServerOffer(unittest.TestCase):
 
     def test_offered_to_its_own_old_script(self):
         got = self.offer({"npm": "", "npmVersion": "3.6.9", "npmAuto": True})
-        self.assertEqual(got, {"version": npmapi.SCRIPT_VERSION, "path": "/myservices/agent/npm-api.sh", "sha256": npmapi.SCRIPT_SHA256})
+        self.assertEqual(got, {"version": npmapi.SCRIPT_VERSION, "path": "/myservices/agent/npm-api.sh", "sha256": npmapi.SCRIPT_SHA256, "sig": agent_signing.signature("npm-api.sh", npmapi.SCRIPT_VERSION, npmapi.SCRIPT_SHA256)})
 
     def test_auto_off_only_when_asked(self):
         options = {"npm": "", "npmVersion": "3.6.9", "npmAuto": False}

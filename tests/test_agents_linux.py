@@ -710,12 +710,12 @@ class LinuxAgentScripts(unittest.TestCase):
         self.assertTrue(all(len(c) <= agents.MAX_LINUX_CMD for c in ns["COMMANDS"]))   # every command fits the server limit
 
     def test_commande_d_installation(self):
-        win = agents.install_command("http://192.168.1.10:8090", "msv_agent_x")
+        win = agents.install_command("http://192.168.1.10:8090", "msv_code_x")
         self.assertIn("iex (iwr", win)
-        lin = agents.install_command("http://192.168.1.10:8090", "msv_agent_x", "linux")
-        self.assertIn("export MSV_TOKEN='msv_agent_x'", lin)
+        lin = agents.install_command("http://192.168.1.10:8090", "msv_code_x", "linux")
+        self.assertIn("export MSV_CODE='msv_code_x'", lin)
         self.assertIn("/agent/install.sh", lin)
-        self.assertIn('sudo env MSV_URL="$MSV_URL" MSV_TOKEN="$MSV_TOKEN" bash', lin)
+        self.assertIn('sudo env MSV_URL="$MSV_URL" MSV_CODE="$MSV_CODE" bash', lin)
         self.assertNotIn("iex", lin)
 
     def test_versions_et_empreintes_par_type(self):

@@ -8,6 +8,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 try:
@@ -449,7 +450,7 @@ class Agents(unittest.TestCase):
                         headers={**self.h, "X-Forwarded-Proto": "https", "X-Forwarded-Host": "ms.lan"})
         cmd = r.json()["command"]
         self.assertIn("$env:MSV_URL = 'https://ms.lan'", cmd)
-        self.assertIn(f"$env:MSV_TOKEN = '{r.json()['token']}'", cmd)
+        self.assertIn(f"$env:MSV_CODE = '{r.json()['code']}'", cmd)
         self.assertIn("$env:MSV_URL/agent/install.ps1", cmd)          # root address; the old /myservices/agent/… one still works (test above)
 
     def test_adresse_corrigee_a_la_main(self):
@@ -594,6 +595,17 @@ class Agents(unittest.TestCase):
         self.assertFalse(listed()["update_stuck"])
         self.create()                                                               # a new command keeps what the machine said
         self.assertFalse(listed()["updates"])
+
+    def test_code_of_the_command_exchanged_without_a_session(self):
+        r = self.c.post(BASE + "/agents", json={"ip": "192.168.1.77", "name": "Coded"}, headers=self.h).json()
+        self.assertNotIn(r["token"], r["command"])
+        got = self.anon.post(BASE + "/agent/enroll", json={"code": r["code"]})
+        self.assertEqual(got.status_code, 200, got.text)
+        self.assertEqual(self.send(r["token"]).status_code, 401)
+        self.assertEqual(self.send(got.json()["token"]).status_code, 200)
+        self.assertEqual(self.anon.post(BASE + "/agent/enroll", json={"code": r["code"]}).status_code, 401)   # once
+        with mock.patch.object(agents, "BAD_MAX", 1):
+            self.assertEqual(self.anon.post(BASE + "/agent/enroll", json={"code": "msv_code_guess"}).status_code, 429)
 
     def test_update_offered_but_not_taken_is_told(self):
         token, info = self.create()

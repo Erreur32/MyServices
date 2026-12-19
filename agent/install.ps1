@@ -2,9 +2,10 @@
 #
 #   Set-ExecutionPolicy Bypass -Scope Process -Force
 #   $env:MSV_URL   = 'http://<myservices>:8090'
-#   $env:MSV_TOKEN = '<token shown once by MyServices>'
+#   $env:MSV_CODE  = '<one-time code made by MyServices>'
 #   iex (iwr "$env:MSV_URL/agent/install.ps1" -UseBasicParsing).Content
 #
+# The code works once, for 24 hours: it is exchanged for the token of this PC, which is never shown ($env:MSV_TOKEN still gives a token directly).
 # Plain http beyond the local network or a VPN is refused, the token would cross the internet unencrypted: $env:MSV_ALLOW_HTTP = '1' accepts it.
 # New scripts offered by MyServices: $env:MSV_UPDATES = '1' accepts them, '0' refuses them (this command is then the only way to update).
 # Not given: a new install refuses them, an agent already there keeps its choice (installed before this option: it accepts).
@@ -13,6 +14,7 @@
 param(
   [string]$Url = $env:MSV_URL,
   [string]$Token = $env:MSV_TOKEN,
+  [string]$Code = $env:MSV_CODE,
   [int]$Minutes = 5,
   [switch]$Uninstall
 )
@@ -42,7 +44,8 @@ $Server = ([regex]'^https?://(\[[^]]+\]|[^:/]+)').Match($Url).Groups[1].Value
 if ($Url -like 'http://*' -and $env:MSV_ALLOW_HTTP -ne '1' -and $Server -notmatch $LocalHost) {  # NOSONAR S5332: this line refuses it
   Die "Refused: plain http to $Server would send the agent token unencrypted across the internet. Use https or a VPN address, or set `$env:MSV_ALLOW_HTTP = '1'."
 }
-if ($Token -notmatch '^msv_agent_[A-Za-z0-9_-]+$') { Die 'Bad token: it must start with msv_agent_' }
+if ($Code -and $Code -notmatch '^msv_code_[A-Za-z0-9_-]+$') { Die 'Bad code: it must start with msv_code_' }
+if (-not $Code -and $Token -notmatch '^msv_agent_[A-Za-z0-9_-]+$') { Die 'Bad token: it must start with msv_agent_' }
 if ($env:MSV_UPDATES -and $env:MSV_UPDATES -notin '0', '1') { Die 'MSV_UPDATES must be 0 or 1' }
 if ($Minutes -lt 1 -or $Minutes -gt 1440) { Die 'Minutes must be between 1 and 1440' }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.ServicePointManager]::SecurityProtocol
@@ -60,6 +63,15 @@ if ($script -notmatch 'MyServices agent for Windows' -or ($perr -and $perr.Count
 [IO.File]::WriteAllText($AgentPath, $script, (New-Object Text.UTF8Encoding($true)))
 
 $ConfigPath = Join-Path $Dir 'config.json'
+# The one-time code of the command is exchanged here, once everything above went well, for the token of this PC
+if ($Code) {
+  $Token = ''
+  try { $Token = [string](Invoke-RestMethod -Uri "$Url/api/v1/agent/enroll" -Method Post -ContentType 'application/json' -Body (ConvertTo-Json @{ code = $Code }) -TimeoutSec 30).token } catch { Write-Verbose "code refused: $_" }
+  if (-not $Token -and (Test-Path $ConfigPath)) {   # the same command run again: the PC already has its token
+    try { $old = Get-Content $ConfigPath -Raw | ConvertFrom-Json; if ($old.url -eq $Url) { $Token = [string]$old.token; Ok 'Code already used: the token of this PC is kept' } } catch { Write-Verbose "old config.json not read: $_" }
+  }
+  if ($Token -notmatch '^msv_agent_[A-Za-z0-9_-]+$') { Die 'The code of this command was refused (it works once, for 24 hours): make a new command in MyServices, Settings -> Agents' }
+}
 $updates = $env:MSV_UPDATES -eq '1'
 if (-not $env:MSV_UPDATES -and (Test-Path $ConfigPath)) {
   $updates = $true

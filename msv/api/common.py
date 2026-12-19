@@ -143,8 +143,9 @@ def deny(code: int, error: str) -> JSONResponse:
 MCP = "/mcp"
 
 
+AGENT_ENROLL = API + "/agent/enroll"  # one-time code of an install command against the token of the agent: no session, the code is the proof
 AGENT_REPORT = API + "/agent/report"  # seule route d'un agent : jeton msv_agent_, ni session ni CSRF
-AGENT_PATHS = {AGENT_REPORT, *(p for p in PUBLIC if p.startswith("/agent/"))}   # all a machine outside MYSERVICES_ALLOW may reach
+AGENT_PATHS = {AGENT_REPORT, AGENT_ENROLL, *(p for p in PUBLIC if p.startswith("/agent/"))}   # all a machine outside MYSERVICES_ALLOW may reach
 
 
 TOKENS = None
@@ -169,13 +170,21 @@ def agents_store():
     return AGENTS
 
 
+def too_many_bad(ip: str) -> JSONResponse | None:
+    """The refusal of an address that gave too many bad agent tokens or codes."""
+    from msv.machines import agents
+    if not agents_store().too_many_bad(ip):
+        return None
+    return JSONResponse({"error": "trop de jetons refusés : réessayer dans 15 minutes", "code": "TOO_MANY_BAD_TOKENS"},
+                        status_code=429, headers={**SECURITY_HEADERS, "Retry-After": str(agents.BAD_WINDOW)})
+
+
 def agent_guard(request: Request, raw: str) -> JSONResponse | None:
     """Jeton d'agent valable : la fiche est posée dans request.state.agent."""
     from msv.machines import agents
     store_, ip = agents_store(), ip_of(request)
-    if store_.too_many_bad(ip):
-        return JSONResponse({"error": "trop de jetons refusés : réessayer dans 15 minutes", "code": "TOO_MANY_BAD_TOKENS"},
-                            status_code=429, headers={**SECURITY_HEADERS, "Retry-After": str(agents.BAD_WINDOW)})
+    if denied := too_many_bad(ip):
+        return denied
     try:
         request.state.agent = store_.check(raw)
     except agents.AgentError as e:
@@ -228,7 +237,7 @@ async def guard(request: Request, call_next):
             return denied
     elif AUTH and path == MCP:
         return deny(401, "MCP : jeton msv_mcp_ requis (Authorization: Bearer …)")
-    elif AUTH and path not in PUBLIC:
+    elif AUTH and path not in PUBLIC and path != AGENT_ENROLL:
         user = store().session(request.cookies.get(COOKIE))
         if user is None:
             if "/api/" in path:
