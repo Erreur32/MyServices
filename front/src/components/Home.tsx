@@ -1,16 +1,14 @@
 // Home page: a sentence that tells the state of the network with the machines to watch beside it, the key figures, « À traiter maintenant » (every
-// alert with what to do and the buttons that lead there), the last day and the next tasks, then every counter. A first visit has its own welcome.
-import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, CircleCheck, Globe, HardDrive, HeartPulse, Monitor, Plug, Shield, Siren, Sparkles, type LucideIcon } from "lucide-react";
+// alert with what to do and the buttons that lead there), the last day and the next tasks. A first visit has its own welcome.
+import { CheckCircle2, ChevronDown, ChevronUp, CircleCheck, Globe, HardDrive, HeartPulse, Monitor, Plug, Shield, Siren, Sparkles, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { Snapshot } from "../api";
 import { hm, longDay } from "../lib/format";
 import type { Selected } from "../lib/filter";
 import { openEditor } from "../lib/editors";
 import { tx } from "../lib/i18n";
-import { appIcon, appIconByText } from "../lib/appIcons";
-import { pointConnectors } from "../lib/connectorPrefill";
-import { homeStory, installTools, type InstallTool, type Tone } from "../lib/homeStory";
-import { plural, type Attention, type Category, type TabId } from "../lib/summary";
+import { homeStory, type Tone } from "../lib/homeStory";
+import type { Attention, Category, TabId } from "../lib/summary";
 import { History } from "../tabs/History";
 import { SentAlerts } from "./SentAlerts";
 import { AssistantBanner } from "./AssistantBanner";
@@ -39,7 +37,6 @@ const ACT = "inline-flex shrink-0 items-center rounded-lg px-3 py-1.5 text-xs fo
 const QUIET = `${ACT} border border-line bg-bg2 text-txt no-underline hover:border-link hover:text-link`;
 const FILL = `${ACT} bg-accent text-white no-underline hover:brightness-110`;
 const SLOT = "w-full justify-center text-center";   // a button of « À traiter maintenant »: the width of its slot
-const DOT: Record<Tone | "off", string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad", off: "border-2 border-dim" };
 const TITLE_TONE: Record<Tone, string> = { ok: "text-ok", warn: "text-warn", bad: "text-bad" };
 
 /** A line opens its window over the dashboard (a connector), else leads to the exact address it names, else to its tab filtered on what it talks about */
@@ -154,43 +151,6 @@ function Hero({ snap, items, now }: Readonly<{ snap: Snapshot; items: Attention[
   );
 }
 
-/** One tool of « Ton installation »: its logo, its name, how many connectors read it and whether they answer; a click opens its connector */
-function InstallLine({ tool: t, admin }: Readonly<{ tool: InstallTool; admin: boolean }>) {
-  const logo = appIcon([t.label, t.type]) ?? appIconByText(t.label, t.type);
-  const body = (
-    <>
-      {logo ? <img src={logo} alt="" className="h-4 w-4 shrink-0" /> : <Plug size={14} className="shrink-0 text-muted" aria-hidden />}
-      <span className="min-w-0 flex-1 truncate text-sm text-txt">{t.label}</span>
-      {t.count > 1 && <span className="shrink-0 font-mono text-xs text-dim">×{t.count}</span>}
-      <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${DOT[t.failing ? "bad" : "ok"]}`} />
-    </>
-  );
-  const frame = `flex items-center gap-2 rounded-lg border bg-bg2 px-2 py-1 no-underline ${t.failing ? "border-bad/60" : "border-line"}`, title = t.lines.join("\n");
-  return admin
-    ? <a href="#settings/connectors" onClick={() => pointConnectors([t.type])} title={title} className={`${frame} hover:border-link`}>{body}</a>
-    : <div title={title} className={frame}>{body}</div>;
-}
-
-/** « Ton installation »: every tool MyServices brings together */
-function Install({ snap }: Readonly<{ snap: Snapshot }>) {
-  const tools = installTools(snap), failing = tools.reduce((n, t) => n + t.failing, 0), total = tools.reduce((n, t) => n + t.count, 0);
-  return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-card/70 shadow-sm" aria-label={tx("Ton installation")}>
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line/60 bg-bg px-5 py-3">
-        <h2 className="text-base font-bold">{tx("Ton installation")}</h2>
-        <span className="text-xs text-dim">{tx("{0} connecteurs", total)} · <span className={failing ? "font-semibold text-bad" : "text-ok"}>{failing ? tx("{0} en erreur", failing) : tx("tout répond")}</span></span>
-        <a href="#settings/connectors" className="ml-auto inline-flex items-center gap-1 text-xs font-semibold">{tx("Gérer")}<ArrowRight size={13} aria-hidden /></a>
-      </div>
-      <div className="px-5 py-4">
-        <p className="text-sm text-muted">{tx("MyServices relie {0} que tu utilises déjà. Il ne les remplace pas, il les réunit sur une seule page.", plural(tools.length, "outil"))}</p>
-        <ul className="mt-3 grid gap-1.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {tools.map((t) => <li key={t.type} className="min-w-0"><InstallLine tool={t} admin={snap.me.role === "admin"} /></li>)}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
 /** First visit (an administrator, nothing but this machine followed): what MyServices brings and the steps to get there */
 function Welcome() {
   const steps = [
@@ -260,7 +220,6 @@ export function Home({ snap, items, go, goFilter, now, sub = "overview" }: Reado
           {admin && <SentAlerts />}
         </div>
       </div>
-      <Install snap={snap} />
     </div>
   );
 }

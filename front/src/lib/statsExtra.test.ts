@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
-import { cloudflareCounts, connectorCounts, networkCounts, upkeepCounts, virtualCounts, wazuhCounts } from "./statsExtra";
+import { cloudflareCounts, connectorCounts, fail2banCounts, houseCounts, networkCounts, upkeepCounts, virtualCounts, wazuhCounts } from "./statsExtra";
 
 const snap = (data: object, health?: object): Snapshot => ({ data: { hosts: [], machine_list: [], ...data }, health } as unknown as Snapshot);
 
@@ -24,6 +24,22 @@ describe("counters of the home page", () => {
     const full = { connector: "wazuh", ok: true, stale: false, agents, alerts: { serious: 4 }, machines: { a: { vulns: v(3) }, b: { vulns: v(2) }, c: {} } };
     expect(wazuhCounts(snap({ services_status: [full] }))).toMatchObject({ serious: 4, critical: 5 });
   });
+  it("the house: devices without the cameras, offline, low batteries, points of the page", () => {
+    const m = (name: string, type: string, more: object = {}) => ({ id: name, name, type, reachable: true, battery: null, low: false, values: {}, ...more });
+    const netatmo = { connector: "netatmo", modules: [m("Salon", "NAMain"), m("Jardin", "NAModule1", { battery: 10 }), m("Volet", "NBR", { reachable: false }), m("Cam", "NACamera")], problems: ["Volet ne répond plus", "Cam ne répond plus"] };
+    const tapo = { connector: "tapo", devices: [{ id: "p", name: "Prise", kind: "plug", online: true }], problems: [] };
+    expect(houseCounts(snap({ services_status: [netatmo, tapo] }))).toEqual({ devices: 4, online: 3, offline: 1, lowBattery: 1, problems: 1 });
+    expect(houseCounts(snap({})).devices).toBe(0);
+  });
+
+  it("Fail2ban: the connector's totals, else the machines', never both", () => {
+    const health = { hosts: [{ id: "a", name: "a · 10.0.0.2", system: { fail2ban: { available: true, access: true, total: 4, rising: true, jails: [{ name: "sshd", banned: 4 }] } } }, { id: "b", name: "b · 10.0.0.3", system: {} }] };
+    const banviewr = { connector: "banviewr", jails: ["a/sshd", "a/web"], banned_now: 5, bans_24h: 9, threats: [{}, {}] };
+    expect(fail2banCounts(snap({}))).toBeNull();
+    expect(fail2banCounts(snap({}, health))).toEqual({ jails: 1, banned: 4, day: null, threats: 0, rising: 1 });
+    expect(fail2banCounts(snap({ security: [banviewr, { ...banviewr, connector: "logviewr", f2b_shadow: "BanviewR" }] }, health))).toEqual({ jails: 2, banned: 5, day: 9, threats: 2, rising: 1 });
+  });
+
   it("network equipment: connected means state 1", () => {
     const s = snap({ network: [{ unifi: { clients: [], devices: [{ state: "1" }, { state: 1 }, { state: "0" }] } }, { devices: [] }] });
     expect(networkCounts(s)).toEqual({ devices: 3, online: 2 });

@@ -16,6 +16,7 @@ import { Badge, ChipButton, Count, Empty, FilterBar } from "../components/ui";
 import { StatTile } from "../components/StatTile";
 import type { Open } from "../components/StatGroup";
 import { Counters } from "../components/StatsPage";
+import { Install } from "../components/Install";
 import { periodFigures } from "../lib/historyFigures";
 import { Square } from "../components/marks";
 import { plural, tx } from "../lib/i18n";
@@ -53,7 +54,7 @@ const VIEWS = ["events", "availability", "figures"] as const;
 /** The events, the availability over time or the counters of every subject: three sub-pages of the menu (#history/events, #history/availability, #history/figures) */
 export function History({ snap, nav }: Readonly<{ snap: Snapshot; nav: Open }>) {
   const route = useRoute(), view = usePageView(route, "history", VIEWS, "events");
-  if (view === "figures") return <Counters snap={snap} nav={nav} />;
+  if (view === "figures") return <><Counters snap={snap} nav={nav} /><Install snap={snap} /></>;
   return view === "events" ? <Events snap={snap} middle={null} route={route} /> : <Availability snap={snap} />;
 }
 
