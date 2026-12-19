@@ -11,6 +11,20 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Added
+- **A connector can stay in reserve.** When another source already gives everything a connector read, the service is not asked any more: Netatmo behind Home Assistant, UniFi behind MynetworK, Glances and Netdata behind the agent of the same machine. The card says « In reserve » and which source reads the data. If that source fails or gives less, the connector is read again in the same collection; it is also read once a day, to notice a new device. « Always read » in its settings, or a reading period of its own, turns this off.
+
+### Changed
+- **Connectors are read when their data is used.** Every connector was read every 5 minutes, though most are only shown after a collection. Only those shown live keep that pace (MynetworK, Beszel, Proxmox, GpuViewR, the internet boxes), and those with a period of their own; the others are read once per collection. If the collections are more than 20 minutes apart, nothing changes.
+- **A service that fails is left alone longer each time**: 5, 10, 20, then 29 minutes, for every task at once. Before, the collection and the health check each asked it again. « Read now » and a change of its settings still try at once.
+- **UniFi rates**: read every minute while the Network page is open, every 5 minutes otherwise, so the curve has fewer points when nobody looks.
+- **Network statistics** reuse the MynetworK inventory already read instead of asking for it again.
+- **Netatmo curves read through Home Assistant** show on the Netatmo page too, from Home Assistant's own history.
+
+### Fixed
+- **Every connector call is counted** in Application › Requests: about twenty connectors, among them nine internet boxes, Home Assistant and Uptime Kuma, made calls the counters never saw.
+- **UniFi updates passed on by MynetworK** now show on the Network page without the UniFi connector.
+
 ## v0.62.1 (2026-12-16)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
