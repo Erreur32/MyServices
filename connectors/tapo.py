@@ -15,6 +15,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
+from connectors import reqstats
 from connectors.base import Connector, ConnectorError, Field, Result
 from connectors.homelab_stream import camera
 from connectors.status_kit import MAX_FACTS, MAX_PROBLEMS, fact, num
@@ -144,6 +145,10 @@ class Tapo(Connector):
         raw = str(self.conf.get("targets") or "255.255.255.255")
         return [t.strip() for t in raw.split(",") if t.strip()] or ["255.255.255.255"]
 
+    def _timed(self, what: str):
+        """Counts one request of the library, which opens its connections itself: a route per kind of reading, every device together."""
+        return reqstats.timed(getattr(self.ctx, "owner", ""), f"tapo://lan/{what}")
+
     def _accounts(self) -> dict[str, tuple[str, str]]:
         return _accounts_of(self.conf)
 
@@ -157,7 +162,9 @@ class Tapo(Connector):
         """The devices that answer the discovery but refuse the reading: it needs no account, so a camera refused by the account is still listed."""
         client, rows = lib.ApiClient("", "", 10), []
         for target in self._targets():
-            async for maybe in await client.discover_devices_raw(target, DISCOVERY_S):
+            with self._timed("discovery"):
+                answers = [m async for m in await client.discover_devices_raw(target, DISCOVERY_S)]
+            for maybe in answers:
                 try:
                     got = _dict(maybe.get())
                 except Exception:   # noqa: BLE001 : the reason is already in the errors of the reading
@@ -174,7 +181,9 @@ class Tapo(Connector):
         client = lib.ApiClient(self.conf.get("username", ""), self.conf.get("password", ""), 10)
         found, errors, seen = [], [], set()
         for target in self._targets():
-            async for maybe in await client.discover_devices(target, DISCOVERY_S):
+            with self._timed("discovery"):
+                answers = [m async for m in await client.discover_devices(target, DISCOVERY_S)]
+            for maybe in answers:
                 try:
                     d = maybe.get()
                 except Exception as e:   # noqa: BLE001
@@ -188,13 +197,16 @@ class Tapo(Connector):
 
     async def _plug(self, lib, h, row: dict) -> None:
         """Power now, today's and this month's energy (Wh), and the 24 hours of the plug's own history."""
-        row["power_w"] = num(_dict(await h.get_current_power()).get("current_power"))
-        use = _dict(await h.get_energy_usage())
+        with self._timed("power"):
+            row["power_w"] = num(_dict(await h.get_current_power()).get("current_power"))
+        with self._timed("energy"):
+            use = _dict(await h.get_energy_usage())
         row["today_wh"], row["month_wh"] = num(use.get("today_energy")), num(use.get("month_energy"))
         kept = _series.get(row["id"])
         if not kept or time.time() - kept[0] > SERIES_TTL:
             end = datetime.now(timezone.utc)
-            data = _dict(await h.get_power_data(lib.requests.PowerDataInterval.Hourly, end - timedelta(hours=24), end))
+            with self._timed("power-history"):
+                data = _dict(await h.get_power_data(lib.requests.PowerDataInterval.Hourly, end - timedelta(hours=24), end))
             kept = (time.time(), _power_series(data.get("entries") or []))
             _series[row["id"]] = kept
         row["series"] = kept[1]
@@ -202,7 +214,9 @@ class Tapo(Connector):
 
     async def _children(self, h, parent: str) -> list[dict]:
         out = []
-        for c in await h.get_child_device_list():
+        with self._timed("sensors"):
+            children = await h.get_child_device_list()
+        for c in children:
             c = _dict(c)
             row = {"id": c.get("device_id") or c.get("mac"), "name": c.get("nickname") or c.get("model"), "model": c.get("model"), "kind": "sensor", "parent": parent,
                    "mac": c.get("mac"), "fw": c.get("fw_ver"), "rssi": c.get("rssi"), "online": _online(c.get("status")), "battery_low": bool(c.get("at_low_battery"))}
@@ -274,7 +288,8 @@ class Tapo(Connector):
         if ip in _given_tapo_login(self.conf):   # not even tried: failed logins lock the camera
             raise ConnectorError(_TAPO_LOGIN.format(ip))
         if shutil.which("ffmpeg"):
-            return _stream_picture(ip, *account)
+            with self._timed("picture"):
+                return _stream_picture(ip, *account)
         lib = _lib()   # an install without ffmpeg: the library's own RTSP snapshot (it fails on some models, C520WS)
 
         async def run():
@@ -282,7 +297,8 @@ class Tapo(Connector):
             return await handler.get_snapshot(*account)
 
         try:
-            shot = asyncio.run(run())
+            with self._timed("picture"):
+                shot = asyncio.run(run())
             return bytes(getattr(shot, "data", shot))   # tapo 0.12 gives a Snapshot (data, content_type), older ones the bytes
         except Exception as e:   # noqa: BLE001 : the library has no public error type
             raise ConnectorError(_refusal(_reason(str(e)))) from None
