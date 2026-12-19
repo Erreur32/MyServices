@@ -124,6 +124,7 @@ class Status:
     extra: dict = field(default_factory=dict)
     found: list = field(default_factory=list)  # ce que la lecture a rapporté : [{name, count}]
     standby: str = ""  # in reserve: who already reads the same data (standby.py)
+    direct: list = field(default_factory=list)  # read although it may stay in reserve: why, in short sentences (standby.direct)
     warning: str = ""  # lecture réussie mais incomplète (ex. ss sans root) : avertissement orange, pas une panne
 
 

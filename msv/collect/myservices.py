@@ -1129,13 +1129,15 @@ def _read_all(conns: list, state: dict) -> dict:
         return {f"{c.type}/{c.name}": ex.submit(cbase.run_isolated, c, state, 60) for c in conns}
 
 
-def _in_reserve(conns: list, state: dict) -> dict:
-    """{« type/name »: (card, status)} of the connectors whose data another source already reads (standby.py): not asked this time."""
-    if not conns or not readers.on(CFG):
-        return {}
+def _agents_heard() -> tuple[list[dict], set[str]]:
+    """(machines of the last health pass, addresses whose agent just reported), as standby.py wants them."""
     hosts = standby.last_hosts(Path(CFG["web_dir"]) / "health" / "stats.json")
-    fresh = {ip for ip, a in agent_reports().items() if a["fresh"]} if hosts else set()
-    by = {f"{c.type}/{c.name}": (c, standby.reader(c, state, hosts, fresh)) for c in conns}
+    return hosts, {ip for ip, a in agent_reports().items() if a["fresh"]} if hosts else set()
+
+
+def _in_reserve(conns: list, state: dict, heard: tuple[list[dict], set[str]]) -> dict:
+    """{« type/name »: (card, status)} of the connectors whose data another source already reads (standby.py): not asked this time."""
+    by = {f"{c.type}/{c.name}": (c, standby.reader(c, state, *heard)) for c in conns}
     return {key: (standby.card(who), standby.status(c, who, state)) for key, (c, who) in by.items() if who}
 
 
@@ -1155,12 +1157,16 @@ def connector_rows(kinds: tuple[str, ...]) -> dict[str, list[dict]]:
     shared = {f"{c.type}/{c.name}": readers.recent(c, state, CFG) for _, c in per_kind}   # read by the server's reader a moment ago: no second call
     direct = [c for _, c in per_kind if shared[f"{c.type}/{c.name}"][1] is None]
     doubles = [c for c in direct if c.type in cbase.STANDBY_TYPES]   # after the others: what those just read may spare them
+    heard = _agents_heard() if readers.on(CFG) and any(c.type in cbase.STANDBY_TYPES for _, c in per_kind) else None
     jobs = _read_all([c for c in direct if c not in doubles], state)
-    shared.update(_in_reserve(doubles, state))
+    if heard:
+        shared.update(_in_reserve(doubles, state, heard))
     jobs.update(_read_all([c for c in doubles if shared[f"{c.type}/{c.name}"][1] is None], state))
     for k, c in per_kind:   # statuses and rows in the declared order, whatever the order the answers came in
         key = f"{c.type}/{c.name}"
         data, st = jobs[key].result() if key in jobs else shared[key]
+        if heard and st.ok and not st.standby:
+            st.direct = standby.direct(c, state, *heard)
         CONNECTOR_STATUS.append(st)
         out[k].append({"connector": c.type, "name": c.name, "label": c.label, "ok": st.ok, "stale": st.stale, "message": st.message,
                        "version": st.version, "url": c.conf.get("url"), **(data or {}), "instance": c.name})   # instance: data may carry its own « name »
