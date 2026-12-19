@@ -19,6 +19,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 ### Fixed
 - **Glances and Netdata of a virtual machine can stay in reserve.** The agent had to give a temperature, which a virtual machine does not have; it now only has to give what Glances or Netdata gave.
+- **Netatmo can stay in reserve in a house with shutters.** Their gateway counted as a device Home Assistant did not read.
 
 ## v0.63.0 (2026-12-19)
 
