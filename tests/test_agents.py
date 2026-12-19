@@ -131,6 +131,33 @@ class Agents(unittest.TestCase):
         self.assertEqual(self.anon.post(BASE + "/agent/report", content=bomb, headers=hdr).status_code, 413)
         self.assertEqual(self.anon.post(BASE + "/agent/report", content=b"pas du gzip", headers=hdr).status_code, 413)
 
+    def test_body_over_the_limit_is_not_read_to_the_end(self):
+        import asyncio
+        from types import SimpleNamespace
+        from msv.api.routes.access import read_body
+        taken = []
+
+        async def stream():
+            for _ in range(100):
+                taken.append(1)
+                yield b"x" * 10
+
+        def read(headers, limit):
+            taken.clear()
+            return asyncio.run(read_body(SimpleNamespace(headers=headers, stream=stream), limit))
+        self.assertIsNone(read({}, 35))                                  # no announced size (chunked): stopped while reading
+        self.assertEqual(len(taken), 4)
+        self.assertIsNone(read({"content-length": "1000"}, 35))          # announced too big: nothing read
+        self.assertEqual(taken, [])
+        self.assertEqual(read({"content-length": "5"}, 1000), b"x" * 1000)   # exactly the limit
+
+    def test_report_over_the_limit_refused(self):
+        token, _ = self.create()
+        hdr = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+        big = b"x" * (agents.MAX_BODY + 1)
+        for content in (big, iter([big[:1000], big[1000:]])):
+            self.assertEqual(self.anon.post(BASE + "/agent/report", content=content, headers=hdr).status_code, 413)
+
     def test_v3_blocs_lents_windows_repris_du_releve_precedent(self):
         token, info = self.create()
         full = {**REPORT, "data": {**DATA, "hw": {"m": "ASUS"}, "sv": [{"n": "Plex", "d": "Plex"}]}}

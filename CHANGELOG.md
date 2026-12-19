@@ -11,6 +11,24 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.65.0 (2026-12-19)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **Two more connectors can stay in reserve.** Proxmox Datacenter Manager while the Proxmox VE connectors read all its nodes, guests and storages; the UPnP box while the connector of the box itself reads the same Internet line and gives as much. They take over when the other one fails, and « Always read » keeps them read.
+
+### Changed
+- **UniFi with a local account: one session instead of a sign-in at each reading.** The Network page and the Internet rate asked the controller to sign in and out every time.
+- **vCenter: the name, address and system of a VM are kept 6 h** (1 h for a VM that gives no address) instead of one call per running VM at each collection. A new address may show up to 6 h late.
+- **Proxmox Backup Server: the summary of each group is read**, not the whole list of backups.
+
+### Security
+- **Linux agent: one exact sudo rule per disk for SMART** (`MSV_SMART=1`), instead of `smartctl -H /dev/*`, whose wildcard also accepted more options. A disk added later is read once the install command is run again; the other disks stay read meanwhile.
+- **Linux agent: a tighter systemd service.** Without any sudo rule: no capability, no kernel setting, no namespace, only the usual network families. With sudo rules: the capabilities no reading needs are dropped (kernel modules, clock, reboot).
+- The two changes above come with the install command of the agent, not with its automatic update: the page asks to run it again (Settings › Agents).
+- **An agent report that is too big is refused while it is read**, instead of once it is whole in memory.
+
 ## v0.64.1 (2026-12-19)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

@@ -23,8 +23,8 @@ from msv.machines.agent_reports import DEFAULT_INTERVAL, FRESH_MULT, fresh_repor
 from msv.machines.winname import windows_name
 
 VERSION = "12"               # Windows agent (agent.ps1)
-LINUX_VERSION = "18"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed
-INSTALL_REV = 1               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
+LINUX_VERSION = "19"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed; 19: SMART asked only for the disks its sudo rules name
+INSTALL_REV = 2               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
 KINDS = ("windows", "linux")
 PS_AGENT = "agent.ps1"       # script de l'agent Windows
 SCRIPT_OF = {"windows": PS_AGENT, "linux": "agent.py"}

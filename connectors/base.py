@@ -148,24 +148,35 @@ class Context:
         """Résultat de fn() (JSON) gardé ttl secondes sous cache_dir : un service lent ou limité n'est pas interrogé à
         chaque passage. Sans cache_dir, ou fichier illisible : fn() est appelée sans rien garder. Écriture atomique ;
         une erreur de fn() n'écrase jamais la valeur gardée."""
-        f = self.cache_dir / ("connectors-" + re.sub(r"[^A-Za-z0-9._-]", "_", key)[:120] + ".json") if self.cache_dir else None
-        if f:
-            try:
-                got = json.loads(f.read_text(encoding="utf-8"))
-                if time.time() - got["at"] < ttl:
-                    return got["value"]
-            except (OSError, ValueError, KeyError, TypeError):
-                pass
+        got = self.kept(key)
+        if got and time.time() - got["at"] < ttl:
+            return got["value"]
         value = fn()
-        if f:
-            try:
-                f.parent.mkdir(parents=True, exist_ok=True)
-                tmp = f.with_suffix(".tmp")
-                tmp.write_text(json.dumps({"at": time.time(), "value": value}, ensure_ascii=False), encoding="utf-8")
-                tmp.replace(f)
-            except (OSError, TypeError, ValueError):
-                pass  # cache indisponible ou valeur non sérialisable : la lecture reste bonne
+        self.keep(key, value)
         return value
+
+    def _cache_file(self, key: str) -> Path | None:
+        return self.cache_dir / ("connectors-" + re.sub(r"[^A-Za-z0-9._-]", "_", key)[:120] + ".json") if self.cache_dir else None
+
+    def kept(self, key: str) -> dict | None:
+        """{"at", "value"} of what keep() wrote, whatever its age; None without any."""
+        f = self._cache_file(key)
+        try:
+            got = json.loads(f.read_text(encoding="utf-8")) if f else None
+        except (OSError, ValueError):
+            return None
+        return got if isinstance(got, dict) and isinstance(got.get("at"), (int, float)) and "value" in got else None
+
+    def keep(self, key: str, value: object) -> None:
+        if not (f := self._cache_file(key)):
+            return
+        try:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            tmp = f.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"at": time.time(), "value": value}, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(f)
+        except (OSError, TypeError, ValueError):
+            pass  # cache indisponible ou valeur non sérialisable : la lecture reste bonne
 
     def http(self, url: str, *, method: str = "GET", body: dict | None = None, headers: dict | None = None,
              verify_tls: bool = True, timeout: float | None = None, binary: bool = False, form: dict | None = None,
@@ -182,7 +193,7 @@ class Context:
         if form is not None:
             data = urllib.parse.urlencode(form).encode()
             h["Content-Type"] = "application/x-www-form-urlencoded"
-        req = urllib.request.Request(url, data=data, headers=h, method=method)
+        req = urllib.request.Request(url, data=data, headers=h, method=method)  # NOSONAR S5144: the address is the connector's own; the one kept in a file (UPnP box) was checked before (upnp_box.location_of)
         ctx = None if verify_tls else ssl._create_unverified_context()  # NOSONAR S5527 ; certificat auto-signé (box, NAS)
         t0 = time.monotonic()
         for attempt in (1, 2):
@@ -332,7 +343,7 @@ def tally(data: object) -> list[dict]:
 
 VERSION_EVERY = 6 * 3600   # s, between two version readings of a service: it changes rarely, one request less per pass
 EVERY_FIELD = Field("every", "Lecture toutes les (min)", "number", help="Période de lecture de ce connecteur par le serveur, en minutes. Vide : réglage conseillé (toutes les 5 min si la page le montre en direct, sinon à chaque collecte).")
-STANDBY_TYPES = ("netatmo", "unifi", "glances", "netdata")   # types that may stay in reserve while another source reads the same data (msv/collect/standby.py)
+STANDBY_TYPES = ("netatmo", "unifi", "pdm", "upnp-box", "glances", "netdata")   # types that may stay in reserve while another source reads the same data (msv/collect/standby.py)
 ALWAYS_FIELD = Field("always", "Toujours lire", "bool", default=False, help="Coché : ce connecteur est lu même si une autre source donne déjà les mêmes données. Décoché : il reste en réserve et prend le relais si l'autre source tombe en panne.")
 EVERY_MIN, EVERY_MAX = 60, 24 * 3600   # s, bounds of a period (one minute to one day)
 

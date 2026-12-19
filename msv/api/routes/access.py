@@ -188,6 +188,19 @@ def refresh_after_report(a: dict, report: dict, before, now) -> None:
         core.run_chain(["collect"], f"relevé de l'agent {a['name']} (version {report.get('version')})")
 
 
+async def read_body(request: Request, limit: int) -> bytes | None:
+    """The body of a request, read piece by piece; None as soon as it goes over `limit` bytes: the rest never reaches the memory."""
+    size = request.headers.get("content-length", "")
+    if size.isdecimal() and int(size) > limit:
+        return None
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw += chunk
+        if len(raw) > limit:
+            return None
+    return bytes(raw)
+
+
 def unzip_report(raw: bytes, limit: int) -> bytes | None:
     """Corps gzip d'un relevé (agent Linux 3 et plus), décompressé au plus jusqu'à `limit` octets ; None s'il est plus gros ou illisible
     (jamais décompressé en entier : une archive piégée ne remplit pas la mémoire)."""
@@ -205,8 +218,7 @@ async def agent_report(request: Request):
     a = request.state.agent
     if early := too_soon(a):
         return early
-    raw = await request.body()
-    if len(raw) > agents.MAX_BODY:
+    if (raw := await read_body(request, agents.MAX_BODY)) is None:
         return deny(413, "relevé trop gros")
     if request.headers.get("content-encoding", "").lower() == "gzip" and (raw := unzip_report(raw, agents.MAX_UNZIPPED)) is None:
         return deny(413, "relevé compressé illisible ou trop gros une fois décompressé")

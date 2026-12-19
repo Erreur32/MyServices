@@ -18,7 +18,8 @@ from pathlib import Path
 
 import connectors
 import connectors.base as cbase
-from msv.collect import fast
+from connectors.box_kit import BOXES
+from msv.collect import fast, standby
 
 KINDS = ("services", "status", "network", "security", "containers", "logs", "virtualization", "health", "backups", "dns", "inventory")
 SKIP_TYPES = {"npm", "docker", "process"}   # read by the collection itself
@@ -26,9 +27,6 @@ TIMEOUT = 60   # s, one reading
 WORKERS = 8   # readings at the same time: one slow service does not hold the others
 SLACK = 90   # s, a reading older than its period by less than this is still « recent » for the tasks (the reader is about to renew it)
 # Types whose reading is used before the next collection: live.json (fast.py), the GPU tiles (tile_history.py), the Internet rate (bandwidth.py)
-BOXES = frozenset({"arris-surfboard", "asus-router", "bbox", "connect-box", "fritzbox", "hitron-coda", "liberty-gateway", "livebox", "mikrotik", "openwrt",
-                   "sagemcom-fast", "sfrbox", "speedport", "swisscom-box", "technicolor-gateway", "tmobile-home-internet", "tplink-router", "upnp-box",
-                   "verizon-fios", "vodafone-station"})
 LIVE = frozenset({"mynetwork", "beszel", "proxmox", "gpuviewr"}) | BOXES
 RETRY_FIRST, RETRY_MAX = 300, 1740   # s, wait after a first failure, doubled at each one; just under 30 min, so that the second next collection tries again
 READ_GAP = 30   # s, between two « read now » of one connector: some services lock an account after too many calls in a row
@@ -77,10 +75,10 @@ def max_age(conn: cbase.Connector, default: float) -> float:
 
 
 def tick(cfg: dict, state_path: Path, now: float | None = None, default: float = 300, timeout: float = TIMEOUT, collected: bool = False) -> list[tuple[cbase.Connector, cbase.Status]]:
-    """Reads the connectors that are due, in parallel, and merges their entries into the shared state; (instance, status) of each one read."""
+    """Reads the connectors that are due and not in reserve, in parallel, and merges their entries into the shared state; (instance, status) of each one read."""
     now = time.time() if now is None else now
     state = cbase.load_state(state_path)
-    todo = [c for c in instances(cfg) if due(c, state, now, default, collected)]
+    todo = [c for c in instances(cfg) if due(c, state, now, default, collected) and not standby.reader(c, state, now=now)]
     if not todo:
         return []
     # The attempt is noted before reading: a pass that fails before the end (no thread left) must not make every connector due

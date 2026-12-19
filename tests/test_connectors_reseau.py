@@ -354,10 +354,10 @@ class Reseau(unittest.TestCase):
     def test_proxmox_backup(self):
         Fake.routes = {"/api2/json/version": (200, {"data": {"version": "3.2"}}),
                        "/api2/json/status/datastore-usage": (200, {"data": [{"store": "main", "total": 100, "used": 25}]}),
-                       "/api2/json/admin/datastore/main/snapshots": (200, {"data": [{"backup-type": "vm", "backup-id": "100", "backup-time": 1760000000}]})}
+                       "/api2/json/admin/datastore/main/groups": (200, {"data": [{"backup-type": "vm", "backup-id": i, "last-backup": t, "backup-count": 9} for i, t in (("100", 1760000000), ("101", 1750000000))]})}
         c = ProxmoxBackup({"type": "proxmox-backup", "name": "t", "url": self.url, "user": "u@pbs!t", "secret": "s"}, Context(timeout=5))
         d = c.collect()["datastores"][0]
-        self.assertEqual((d["name"], d["used_pct"], d["groups"]), ("main", 25.0, 1))
+        self.assertEqual((d["name"], d["used_pct"], d["groups"], d["last_backup"]), ("main", 25.0, 2, 1760000000))
         self.assertEqual(c._auth(), {"Authorization": "PBSAPIToken=u@pbs!t:s"})  # deux-points chez PBS
 
     def test_mynetwork_fiche_adresse(self):

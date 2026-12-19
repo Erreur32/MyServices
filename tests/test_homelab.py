@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import connectors  # noqa: E402
+from connectors import homelab_infra  # noqa: E402
 from connectors.base import ConnectorError, Context  # noqa: E402
 
 ROUTES: dict = {}     # (méthode, chemin) -> (code, corps)
@@ -271,6 +272,11 @@ class Synology(Base):
 
 
 class UniFi(Base):
+    def setUp(self):
+        super().setUp()
+        homelab_infra._sessions.clear()
+        self.addCleanup(homelab_infra._sessions.clear)
+
     def test_appareils_et_clients(self):
         base = "/proxy/network/integration/v1"
         self.route(f"{base}/info", {"applicationVersion": "9.0.114"})
@@ -298,12 +304,34 @@ class UniFi(Base):
         self.assertEqual(got, [{"name": "USW", "mac": "sw", "type": "usw", "port_table": [{"port_idx": 1, "up": True}]}])   # secrets cut, row without a MAC dropped
         self.assertIsNone(self.conn("unifi", api_key="K").card_devices())   # an API key has no port table
 
+    def test_the_server_keeps_its_session(self):
+        self.route("/api/login", {"data": []}, "POST")
+        self.route("/api/logout", {"data": []}, "POST")
+        self.route("/api/self/sites", {"data": [{"name": "default"}]})
+        self.route("/api/s/default/stat/device", {"data": [{"name": "USW", "mac": "sw"}]})
+        read = lambda pw="p" * 8: self.conn("unifi", auth="account", user="ro", password=pw).card_devices()   # noqa: E731
+        count = lambda path: sum(s[1] == path for s in SEEN)   # noqa: E731
+        for _ in range(2):
+            self.assertEqual(read(), [{"name": "USW", "mac": "sw"}])
+        self.assertEqual((count("/api/login"), count("/api/logout")), (1, 0))
+        read("q" * 8)
+        self.assertEqual(count("/api/login"), 2)   # a changed password signs in again
+        self.route("/api/self/sites", {"meta": {"msg": "api.err.LoginRequired"}}, code=401)   # session expired, then still refused: one new try only
+        with self.assertRaises(ConnectorError):
+            read()
+        self.assertEqual((count("/api/login"), count("/api/logout")), (3, 1))
+        self.route("/api/self/sites", {"data": [{"name": "default"}]})
+        read()
+        self.assertEqual(count("/api/login"), 4)   # the refused one was not kept
+
     def test_cartes_du_controleur_une_deconnexion_qui_echoue_ne_casse_rien(self):
         self.route("/api/login", {"meta": {"rc": "ok"}, "data": []}, "POST")
         self.route("/api/self/sites", {"data": [{"name": "default"}]})
         self.route("/api/s/default/stat/device", {"data": [{"name": "USW", "mac": "sw"}]})   # no /api/logout route: the sign-out fails
+        self.route("/api/s/default/stat/sysinfo", {"data": []})
+        self.route("/api/s/default/stat/sta", {"data": []})
         pw = "p" * 8
-        self.assertEqual(self.conn("unifi", auth="account", user="ro", password=pw).card_devices(), [{"name": "USW", "mac": "sw"}])
+        self.assertEqual([x["mac"] for x in self.conn("unifi", auth="account", user="ro", password=pw).collect()["unifi"]["devices"]], ["sw"])
 
     def test_connexion_refusee_ou_absente_a_un_message_lisible(self):
         from connectors.homelab_infra import UniFi
