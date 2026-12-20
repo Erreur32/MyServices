@@ -215,6 +215,8 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 
 **Commande d'installation.** Elle porte un code qui sert une seule fois, pendant 15 minutes, jamais le jeton de l'agent.
 
+**Relevés chiffrés sans nom de domaine.** Avec un domaine et un certificat devant MyServices, donnez cette adresse https aux agents : rien d'autre à faire. Sans domaine, ouvrez le **port https des agents** en bas de la page Agents (ou `MYSERVICES_AGENT_PORT`) : MyServices fabrique son propre certificat, les commandes d'installation passent alors par ce port et portent son empreinte, et chaque machine n'accepte que ce serveur. Ce port ne répond qu'aux agents, à rien d'autre. Ouvrez-le dans le pare-feu du serveur ; un agent déjà installé en http change avec une « Nouvelle commande ». Le certificat est dans `config/agent-tls.pem` : sauvegardez-le avec `secret.key`, un nouveau couperait ces agents.
+
 **Sauvegardes.** Cochez la case sauvegardes à la création de l'agent (`MSV_BACKUPS=1` dans la commande) : un script root posé par l'installation lit les dossiers suivis (noms, tailles, dates, jamais le contenu) et refuse tout dossier absent de la liste gardée sur la machine, `/etc/myservices-agent/backup-dirs`. `/home/backup`, `/var/backups`, `/backup` et `/backups` y sont ; `MSV_BACKUP_DIRS=/a,/b` en ajoute d'autres. Nouveaux dossiers, sauvegardes Proxmox et copies sont trouvés de la même façon, et le SSH reste le relais.
 
 **Proxmox VE, adguardhome-sync, borgmatic.** Sur un hôte Proxmox, la case sudo (`MSV_SUDO=1`) pose aussi un script root qui lance `pvesh` en lecture seule. adguardhome-sync demande seulement l'accès à Docker. La case borgmatic (`MSV_BORGMATIC=1`) ajoute un minuteur root toutes les 6 h, car Borg ne peut pas tourner dans le bac à sable de l'agent ; choisissez ensuite « Par l'agent de la machine » dans le connecteur borgmatic.
@@ -362,9 +364,10 @@ Presque tout se règle dans la page (Réglages). Fichiers et variables, pour mé
 
 | | |
 |---|---|
-| `./config` | `config.json`, `services-meta.json`, `secret.key`, `ssh/` (clé de l'app, alias, `known_hosts`) |
+| `./config` | `config.json`, `services-meta.json`, `secret.key`, `agent-tls.pem` (certificat du port https des agents, une fois ouvert), `ssh/` (clé de l'app, alias, `known_hosts`) |
 | `./data` | la page produite, caches, état, `myservices.db` (comptes, historique, alertes) |
 | `MYSERVICES_PORT` | port de la page (défaut `8090`) |
+| `MYSERVICES_AGENT_PORT` | port https des agents, avec le certificat que MyServices fabrique lui-même, pour une installation sans nom de domaine (défaut : aucun ; 1024 à 65535). Une fois posé, il ne se change plus dans la page |
 | `MYSERVICES_ALLOW` | réseaux autorisés à ouvrir la page (défaut : réseaux privés et boucle locale) |
 | `MYSERVICES_TRUSTED_PROXIES` | adresse de votre proxy inverse telle que MyServices la voit : celle affichée pour votre propre session dans le Profil (plusieurs : séparées par des virgules ; par défaut : aucune). MyServices lit alors l'adresse du visiteur dans le `X-Forwarded-For` qu'il envoie, et les cookies de session ne partent qu'en HTTPS quand il dit que la page est en HTTPS (`X-Forwarded-Proto`). Une adresse IP ou un réseau, jamais un nom ; un réseau ne doit contenir que des proxys. Sans elle, tous les visiteurs derrière le proxy ont l'adresse du proxy et partagent sa limite de connexion |
 | `MYSERVICES_HOST_USER` | compte SSH de l'alias `hote` (la machine hôte) |

@@ -36,6 +36,9 @@ services:
       # An IP address or a network holding nothing but proxies, never a name. Default: none, the header is ignored.
       # Also in the page (Settings -> Accounts and access -> Sessions and proxy), when left commented here.
       # MYSERVICES_TRUSTED_PROXIES: "192.168.1.10"
+      # No domain? A second port, in HTTPS, for the agents only: MyServices makes its own certificate and the agents trust that one alone.
+      # Also in the page (Settings -> Agents), when left commented here. Not needed when the agents use an https address.
+      # MYSERVICES_AGENT_PORT: "8091"
       # SSH account of the "hote" alias (the host machine); a dedicated non-root account is safer (README)
       # MYSERVICES_HOST_USER: "root"
       # Session cookies over HTTPS only, always: no sign-in over plain http any more. Not needed behind a proxy declared above (automatic
@@ -51,7 +54,7 @@ services:
       # Put the token itself in the .env file (MYSERVICES_GITHUB_TOKEN=...), never here. Without it: anonymous requests, fewer of them.
       # MYSERVICES_GITHUB_TOKEN: "${MYSERVICES_GITHUB_TOKEN:-}"
     volumes:
-      - ./config:/config   # config.json, services-meta.json, secret.key, ssh/ (the app's key, aliases, known_hosts)
+      - ./config:/config   # config.json, services-meta.json, secret.key, agent-tls.pem, ssh/ (the app's key, aliases, known_hosts)
       - ./data:/data       # produced page, caches, state, myservices.db (accounts, history, alerts)
     # Hardening: read-only file system, no privilege escalation, only the capabilities needed at start
     read_only: true

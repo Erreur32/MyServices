@@ -7,6 +7,7 @@
 #
 # The code works once, for 15 minutes: it is exchanged for the token of this PC, which is never shown ($env:MSV_TOKEN still gives a token directly).
 # Plain http beyond the local network or a VPN is refused, the token would cross the internet unencrypted: $env:MSV_ALLOW_HTTP = '1' accepts it.
+# A MyServices without a domain, on its HTTPS port for agents: $env:MSV_CERT = '<SHA-256 of its certificate>', the only one then accepted.
 # New scripts offered by MyServices: $env:MSV_UPDATES = '1' accepts them, '0' refuses them (this command is then the only way to update).
 # Not given: a new install refuses them, an agent already there keeps its choice (installed before this option: it accepts).
 # Uninstall: .\install.ps1 -Uninstall   (or set $env:MSV_UNINSTALL = '1' before the iex line)
@@ -24,6 +25,8 @@ $TaskName = 'MyServices Agent'
 
 function Die($msg) { Write-Host "x $msg" -ForegroundColor Red; exit 1 }
 function Ok($msg) { Write-Host "+ $msg" -ForegroundColor Green }
+
+#__PINNED__
 
 $admin = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $admin.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -46,6 +49,8 @@ if ($Url -like 'http://*' -and $env:MSV_ALLOW_HTTP -ne '1' -and $Server -notmatc
 }
 if ($Code -and $Code -notmatch '^msv_code_[A-Za-z0-9_-]+$') { Die 'Bad code: it must start with msv_code_' }
 if (-not $Code -and $Token -notmatch '^msv_agent_[A-Za-z0-9_-]+$') { Die 'Bad token: it must start with msv_agent_' }
+$Cert = [string]$env:MSV_CERT
+if ($Cert -and ($Cert -notmatch '^[0-9a-f]{64}$' -or $Url -notlike 'https://*')) { Die 'MSV_CERT: 64 hexadecimal digits, with an https address' }
 if ($env:MSV_UPDATES -and $env:MSV_UPDATES -notin '0', '1') { Die 'MSV_UPDATES must be 0 or 1' }
 if ($Minutes -lt 1 -or $Minutes -gt 1440) { Die 'Minutes must be between 1 and 1440' }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.ServicePointManager]::SecurityProtocol
@@ -53,7 +58,7 @@ if ($Minutes -lt 1 -or $Minutes -gt 1440) { Die 'Minutes must be between 1 and 1
 New-Item -ItemType Directory -Path $Dir -Force | Out-Null
 $AgentPath = Join-Path $Dir 'agent.ps1'
 try {
-  $script = (Invoke-WebRequest -Uri "$Url/agent/agent.ps1" -UseBasicParsing -TimeoutSec 30).Content
+  $script = if ($Cert) { Pinned "$Url/agent/agent.ps1" } else { (Invoke-WebRequest -Uri "$Url/agent/agent.ps1" -UseBasicParsing -TimeoutSec 30).Content }
 } catch { Die "Cannot download the agent from $Url : $($_.Exception.Message)" }
 if ($script -is [byte[]]) { $script = [Text.Encoding]::UTF8.GetString($script) }
 # A wrong address can answer with a web page: stop before touching a working agent (its script and its config)
@@ -66,7 +71,11 @@ $ConfigPath = Join-Path $Dir 'config.json'
 # The one-time code of the command is exchanged here, once everything above went well, for the token of this PC
 if ($Code) {
   $Token = ''
-  try { $Token = [string](Invoke-RestMethod -Uri "$Url/api/v1/agent/enroll" -Method Post -MaximumRedirection 0 -ContentType 'application/json' -Body (ConvertTo-Json @{ code = $Code }) -TimeoutSec 30).token } catch { Write-Verbose "code refused: $_" }
+  $ask = ConvertTo-Json @{ code = $Code }
+  try {
+    $got = if ($Cert) { Pinned "$Url/api/v1/agent/enroll" $ask | ConvertFrom-Json } else { Invoke-RestMethod -Uri "$Url/api/v1/agent/enroll" -Method Post -MaximumRedirection 0 -ContentType 'application/json' -Body $ask -TimeoutSec 30 }
+    $Token = [string]$got.token
+  } catch { Write-Verbose "code refused: $_" }
   if (-not $Token -and (Test-Path $ConfigPath)) {   # the same command run again: the PC already has its token
     try { $old = Get-Content $ConfigPath -Raw | ConvertFrom-Json; if ($old.url -eq $Url) { $Token = [string]$old.token; Ok 'Code already used: the token of this PC is kept' } } catch { Write-Verbose "old config.json not read: $_" }
   }
@@ -77,7 +86,9 @@ if (-not $env:MSV_UPDATES -and (Test-Path $ConfigPath)) {
   $updates = $true
   try { $updates = -not ((Get-Content $ConfigPath -Raw | ConvertFrom-Json).updates -eq $false) } catch { Write-Verbose "old config.json not read: $_" }
 }
-@{ url = $Url; token = $Token; interval = $Minutes * 60; updates = $updates } | ConvertTo-Json | Set-Content $ConfigPath
+$conf = @{ url = $Url; token = $Token; interval = $Minutes * 60; updates = $updates }
+if ($Cert) { $conf.cert = $Cert }
+$conf | ConvertTo-Json | Set-Content $ConfigPath
 # Only SYSTEM and Administrators may read the folder (the token is in it); SIDs, so any Windows language works
 & icacls.exe $Dir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
 if ($LASTEXITCODE -ne 0) { Die 'Cannot restrict the rights on the agent folder' }

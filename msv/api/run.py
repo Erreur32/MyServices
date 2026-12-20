@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 import threading
 
-from msv.api import api, common, server
+from msv.api import agent_tls, api, common, server
 from msv.api.routes import v1
 from msv.core import live_events
 
@@ -14,6 +14,7 @@ def main() -> int:
     import uvicorn
 
     server.start()
+    agent_tls.apply()
     threading.Thread(target=live_events.watch, args=(v1.stream_sources(),), daemon=True, name="events").start()   # page event stream
     if common.AUTH and not common.store().has_users():
         server.log(f"aucun compte : ouvrir la page pour créer le compte admin (pendant {common.SETUP_WINDOW // 60} min ; "

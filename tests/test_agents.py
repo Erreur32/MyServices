@@ -450,10 +450,13 @@ class Agents(unittest.TestCase):
         self.assertEqual(self.anon.get("/myservices/agent/autre.ps1").status_code, 404)
 
     def test_windows_never_follows_a_redirect_with_a_secret(self):
-        for name, route in (("agent.ps1", "/api/v1/agent/report"), ("install.ps1", "/api/v1/agent/enroll")):
+        for name in ("agent.ps1", "install.ps1"):
             text = self.anon.get(f"/agent/{name}").text.replace("`\n", " ")
-            call = next(line for line in text.splitlines() if "Invoke-RestMethod" in line and route in line)
-            self.assertIn("-MaximumRedirection 0", call, name)
+            calls = [line for line in text.splitlines() if "Invoke-RestMethod" in line]   # every request that carries the token or the code
+            self.assertTrue(calls, name)
+            for call in calls:
+                self.assertIn("-MaximumRedirection 0", call, name)
+            self.assertIn("$q.AllowAutoRedirect = $false", text, name)                    # the same on the agents' HTTPS port
 
     def test_install_ps1_refuse_ce_qui_n_est_pas_l_agent(self):
         """A wrong address answering a web page must not overwrite a working agent: checked before the script and the config are written."""
@@ -715,7 +718,7 @@ class Agents(unittest.TestCase):
         self.assertEqual(agents.docker_of({"data": {"dk": "seule|ligne|0.0.0.0:80->80/tcp|Up|bridge"}})[0]["ports"], [(80, 80)])   # PowerShell : un seul élément = texte
 
     def test_script_ascii_et_version(self):
-        self.assertEqual(agents.VERSION, "14")
+        self.assertEqual(agents.VERSION, "15")
         agents.script("agent.ps1").encode("ascii")
 
     def test_titres_de_mises_a_jour_au_format_powershell_5_1(self):

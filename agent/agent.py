@@ -13,7 +13,7 @@
 - Slow commands (apt list, the big files of /var/log, SMART) run at most once per hour or every 6 h: their last output is kept in cache.json
   and sent again in between. The report is sent compressed (gzip).
 
-Config: config.json next to this script ({url, token, interval}). Python 3.6 or newer, standard library only.
+Config: config.json next to this script ({url, token, interval}; cert: the certificate MyServices made itself, then the only one trusted). Python 3.6 or newer, standard library only.
 Started by a systemd timer (see install.sh).
 """
 import base64
@@ -25,6 +25,7 @@ import re
 import shlex
 import shutil
 import socket
+import ssl
 import subprocess
 import sys
 import time
@@ -280,7 +281,7 @@ def npm_update(cfg, upd):
         return
     old = path + ".bak"
     try:
-        with urllib.request.urlopen(cfg["url"].rstrip("/") + upd["path"], timeout=30) as r:  # NOSONAR S5144: same address as post(); fixed path checked above
+        with fetch(cfg, cfg["url"].rstrip("/") + upd["path"]) as r:  # NOSONAR S5144: same address as post(); fixed path checked above
             new = r.read()
         check_script("npm-api.sh", upd, new, npm_version(path))
         tmp = path + ".new"
@@ -399,12 +400,24 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def fetch(cfg, req):
+    """Opens a request to MyServices, never redirected. With "cert" in config.json (reached on its HTTPS port for agents), that certificate is
+    the only authority: its key is proved, whatever the address is called."""
+    handlers = [NoRedirect]
+    if cfg.get("cert"):
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False  # NOSONAR S5527: no name to check, this very certificate is the only one trusted (next line)
+        ctx.load_verify_locations(cadata=cfg["cert"])
+        handlers.append(urllib.request.HTTPSHandler(context=ctx))
+    return urllib.request.build_opener(*handlers).open(req, timeout=30)  # NOSONAR S5144: address written by the installer in config.json, checked in load_config()
+
+
 def post(cfg, body):
     """Sends the report; returns the server's answer. Raises HTTPError (3xx/4xx/5xx), URLError or OSError."""
     req = urllib.request.Request(cfg["url"].rstrip("/") + "/myservices/api/v1/agent/report", data=body, method="POST",  # NOSONAR S5144: address written by the installer in config.json, checked in load_config()
                                  headers={"Authorization": "Bearer " + cfg["token"], "Content-Type": "application/json; charset=utf-8",
                                           "Content-Encoding": "gzip"})
-    with urllib.request.build_opener(NoRedirect).open(req, timeout=30) as r:
+    with fetch(cfg, req) as r:
         return json.loads(r.read().decode("utf-8"))
 
 
@@ -420,7 +433,7 @@ def self_update(cfg, upd):
     if not (path.startswith("/myservices/agent/") and path.endswith(".py") and upd.get("sha256")):
         return
     try:
-        with urllib.request.urlopen(cfg["url"].rstrip("/") + path, timeout=30) as r:  # NOSONAR S5144: same address as post(); the path is checked above (/myservices/agent/*.py)
+        with fetch(cfg, cfg["url"].rstrip("/") + path) as r:  # NOSONAR S5144: same address as post(); the path is checked above (/myservices/agent/*.py)
             new = r.read()
         check_script("agent.py", upd, new, VERSION)
         compile(new, "agent.py", "exec")
@@ -441,6 +454,8 @@ def load_config():
             cfg = json.load(f)
         if not re.match(r"^https?://", str(cfg.get("url"))) or not re.match(r"^msv_agent_[A-Za-z0-9_-]+$", str(cfg.get("token"))):
             raise ValueError("config.json: bad url or token")
+        if cfg.get("cert") and not cfg["url"].startswith("https://"):
+            raise ValueError("config.json: a certificate needs an https url")
         return cfg
     except (OSError, ValueError) as e:
         log("FAILED: %s" % e)

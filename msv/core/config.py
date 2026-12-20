@@ -53,6 +53,7 @@ DEFAULTS = {
     "netscan_nets": [],                  # recherche réseau : réseaux en CIDR (chacun /24 au plus) ; vide = celui de l'hôte
     "trusted_proxies": "",               # reverse proxies whose X-Forwarded-For is believed: addresses or networks, commas (Settings → Accounts)
     "cookie_secure": "",                 # "1": session cookies over https only, whatever the request says (Settings → Accounts)
+    "agent_port": 0,                     # HTTPS port of the agents, with the certificate MyServices made itself (api/agent_tls.py); 0 = closed (Settings → Agents)
     "session_days": 14,                  # j, durée d'une session de la page (Réglages → Comptes), 1 à 90
     "netscan_ignored": [],               # recherche réseau : appareils à ne plus proposer, [{"ip": "…", "name": "…"}] (Réglages → Recherche réseau)
     "diagrams_extra": [],                # schémas proposés que l'on a demandé de créer (Schémas → « Créer »), ex. ["reseau", "domaines"]

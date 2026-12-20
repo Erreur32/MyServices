@@ -1,6 +1,7 @@
 // Gestion des agents MyServices (petit script en lecture seule, sans SSH) : le bloc d'une machine (sa fenêtre, onglet Agent) et la page
 // Machines → Agents (tous les agents avec leurs gestes ; un agent révoqué est effacé aussitôt). Un agent = un jeton lié à la machine, montré une seule fois avec la commande à coller.
 // Gérés seulement depuis une session admin.
+import { AgentPort } from "../components/AgentPort";
 import { AgentTodo } from "../components/AgentGaps";
 import { NpmScript } from "../components/NpmScript";
 import { ArrowUpCircle, Check, Download, KeyRound, MonitorUp, Plus, Trash2 } from "lucide-react";
@@ -324,6 +325,7 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
           <AgentsTable live={s.live} machines={machines} downOf={downOf} reload={reload} open={open} npm={npm} />
         )}
       </FoldPanel>
+      <AgentPort />
     </div>
   );
 }

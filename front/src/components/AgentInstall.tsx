@@ -8,7 +8,7 @@ import { LOGIN, LoginRequired, read, send } from "../api";
 import { Copyable, Field, NoteLine } from "./form";
 import { Badge, Card, Dim } from "./ui";
 import { AgentLinuxOptions, Box } from "./AgentLinuxOptions";
-import { betterAddress, cleanAgentUrl, installCommand, isPublicIp, localClear, outsideProblem, type AgentOptions } from "../lib/agentCommand";
+import { betterAddress, cleanAgentUrl, installCommand, isPublicIp, localClear, onTlsPort, outsideProblem, tlsAddress, type AgentOptions, type AgentTls } from "../lib/agentCommand";
 import { dateTime } from "../lib/format";
 import { input, primary, quiet, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
@@ -54,19 +54,21 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
   const proposed = target.url || location.origin;
   const [url, setUrl] = useState(proposed);
   const [before, setBefore] = useState("");   // the clear address replaced by the https one of MyServices, to go back to it
-  const [created, setCreated] = useState<{ info: AgentInfo; code: string } | null>(null);   // code gardé en mémoire de la page seulement
+  const [created, setCreated] = useState<{ info: AgentInfo; code: string; tls?: AgentTls | null } | null>(null);   // code gardé en mémoire de la page seulement
   const [options, setOptions] = useState<AgentOptions>({ ...target.options, updates: !!target.options?.updates, sudo: !!target.sudo || !!target.options?.sudo });
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false), [agents, setAgents] = useState<AgentsState | null>(null);
-  const command = created ? installCommand(url, created.code, created.info.kind, options) : null;   // suit le champ « Adresse » même après la création
+  const command = created ? installCommand(url, created.code, created.info.kind, options, created.tls) : null;   // suit le champ « Adresse » même après la création
   const local = /^https?:\/\/(localhost|127\.|\[::1\])/i.test(url);
+  const pinned = onTlsPort(url, created?.tls);   // the HTTPS port of the agents: the command carries what proves this server
   const away = isPublicIp(target.ip), problem = outsideProblem(url);
 
   const create = useCallback(async () => {
     setBusy(true); setNote(null);
     try {
-      const made = await send<{ info: AgentInfo; code: string; https_url?: string | null }>("POST", "agents", { ip: target.ip, name: agentName(target.name), url, kind });
-      const better = url === proposed ? betterAddress(url, made.https_url, location.origin) : null;   // an address typed by hand is kept
-      if (better) { setBefore(url); setUrl(better); }
+      const made = await send<{ info: AgentInfo; code: string; https_url?: string | null; tls?: AgentTls | null }>("POST", "agents", { ip: target.ip, name: agentName(target.name), url, kind });
+      const better = url === proposed ? betterAddress(url, made.https_url, location.origin) : null;   // an address typed by hand is kept, or moves to the HTTPS port of the same MyServices
+      const next = better ?? (local ? null : tlsAddress(url, made.tls));
+      if (next) { setBefore(url); setUrl(next); }
       setCreated(made);
       onChanged?.();
     } catch (err) {
@@ -74,7 +76,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
       else setNote({ ok: false, text: (err as Error).message });
     }
     setBusy(false);
-  }, [target.ip, target.name, url, proposed, kind, onChanged]);
+  }, [target.ip, target.name, url, proposed, local, kind, onChanged]);
   const started = useRef(false);
   useEffect(() => { if (target.auto && !started.current) { started.current = true; void create(); } }, [target.auto, create]);
 
@@ -89,7 +91,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
     if (created && seen?.last_seen && foldedFor.current !== created.info.id) { foldedFor.current = created.info.id; setFolded(true); onChanged?.(); }
   }, [created, seen?.last_seen, onChanged]);
 
-  const clearNote = !away && !local && localClear(url) && <p className="mt-2 text-sm text-warn">{tx("Adresse en http : à utiliser seulement sur votre réseau local. Le jeton et les relevés n'y sont pas chiffrés.")}</p>;
+  const clearNote = !away && !local && localClear(url) && <p className="mt-2 text-sm text-warn">{tx("Adresse en http : à utiliser seulement sur votre réseau local. Le jeton et les relevés n'y sont pas chiffrés.")}{!created?.tls && <>{" "}{tx("Pour les chiffrer sans nom de domaine, ouvrez d'abord le port https des agents, en bas de la page Agents.")}</>}</p>;
   const addressField = (
     <div className="mt-3">
       <div className="max-w-md">
@@ -123,11 +125,12 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
           <Box on={!!options.updates} onChange={(updates) => setOptions({ ...options, updates })}>{tx("Accepter les nouveaux scripts que ce serveur propose (agent et npm-api.sh). Décoché, plus sûr : un serveur piraté ne peut rien installer sur la machine, et chaque mise à jour se fait en relançant une commande sur place.")}</Box>
           {command ? <Copyable key={command} text={command} />
             : <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn">{tx("Adresse de MyServices invalide : http://hôte:port, sans chemin. Corrigez-la ci-dessous, la commande se met à jour.")}</p>}
-          {before && url !== before && <p className="mt-2 text-sm text-muted">{tx("La commande utilise l'adresse https de MyServices : le jeton et les relevés sont chiffrés. La machine doit pouvoir joindre ce domaine.")}{" "}
+          {before && url !== before && <p className="mt-2 text-sm text-muted">{pinned ? tx("La commande passe par le port https des agents ({0}) : le jeton et les relevés sont chiffrés, et la machine n'accepte que ce serveur. Elle doit pouvoir joindre ce port.", created.tls?.port ?? "")
+            : tx("La commande utilise l'adresse https de MyServices : le jeton et les relevés sont chiffrés. La machine doit pouvoir joindre ce domaine.")}{" "}
             {outsideProblem(before) !== "clear" && <button type="button" className="text-link underline" onClick={() => setUrl(before)}>{tx("Garder {0}", before)}</button>}</p>}
           {(!command || away || before || problem === "clear") && addressField}
           {clearNote}
-          {command && url.startsWith("https:") && <InfoNote className="mt-2">{tx("Si la commande s'arrête sur une erreur de certificat (SSL, TLS), rien n'a été envoyé : cette adresse n'a pas de certificat valable pour la machine. Mettez un certificat reconnu, ou l'adresse IP locale de MyServices en http si la machine est sur votre réseau.")}</InfoNote>}
+          {command && url.startsWith("https:") && !pinned && <InfoNote className="mt-2">{tx("Si la commande s'arrête sur une erreur de certificat (SSL, TLS), rien n'a été envoyé : cette adresse n'a pas de certificat valable pour la machine. Mettez un certificat reconnu, ou l'adresse IP locale de MyServices en http si la machine est sur votre réseau.")}</InfoNote>}
           <InfoNote className="mt-2">{installNote(created.info.kind as AgentKind)}</InfoNote>
           <FirstReport seen={seen} />
         </div>}

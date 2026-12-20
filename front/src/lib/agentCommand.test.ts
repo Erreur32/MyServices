@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentBoxes, betterAddress, cleanAgentUrl, installCommand, isPublicIp, localClear, npmProblem, outsideProblem, type AgentOptions } from "./agentCommand";
+import { agentBoxes, betterAddress, cleanAgentUrl, installCommand, isPublicIp, localClear, npmProblem, onTlsPort, outsideProblem, tlsAddress, type AgentOptions } from "./agentCommand";
 
 describe("commande d'installation de l'agent", () => {
   it("accepte une adresse http(s)://hôte[:port] et retire le « / » final", () => {
@@ -97,5 +97,30 @@ describe("cases d'un agent", () => {
   });
   it("garde le chemin de NPM", () => {
     expect(agentBoxes({ npm: "/a/npm-api.sh" }).at(-1)?.detail).toBe("/a/npm-api.sh");
+  });
+});
+
+describe("the HTTPS port of the agents", () => {
+  const tls = { port: 8091, pin: "sha256//abc=", sha256: "ab12", check: "public static class MsvPin {}" };
+  it("replaces a plain address, never an https one nor a closed port", () => {
+    expect(tlsAddress("http://192.168.1.10:8090", tls)).toBe("https://192.168.1.10:8091");
+    expect(tlsAddress("http://[fd00::1]:8090/", tls)).toBe("https://[fd00::1]:8091");
+    expect(tlsAddress("https://ms.example.org", tls)).toBeNull();
+    expect(tlsAddress("http://192.168.1.10:8090", null)).toBeNull();
+    expect(onTlsPort("https://192.168.1.10:8091", tls)).toBe(true);
+    for (const url of ["https://ms.example.org", "http://192.168.1.10:8091", "https://192.168.1.10:18091"]) expect(onTlsPort(url, tls), url).toBe(false);
+  });
+  it("makes a command that accepts this server only", () => {
+    const linux = installCommand("https://192.168.1.10:8091", "c", "linux", {}, tls), windows = installCommand("https://192.168.1.10:8091", "c", "windows", {}, tls);
+    expect(linux).toContain(`curl -fsSk --pinnedpubkey "$MSV_PIN" "$MSV_URL/agent/install.sh" | sudo env MSV_PIN="$MSV_PIN" MSV_URL=`);
+    expect(linux).toContain("export MSV_PIN='sha256//abc='");
+    expect(windows).toContain("$env:MSV_CERT = 'ab12'");
+    expect(windows?.indexOf("ServerCertificateValidationCallback")).toBeLessThan(windows?.indexOf("DownloadString") ?? 0);
+  });
+  it("changes nothing for another address: no unchecked certificate", () => {
+    for (const kind of ["linux", "windows"] as const) {
+      expect(installCommand("https://ms.example.org", "c", kind, {}, tls)).toBe(installCommand("https://ms.example.org", "c", kind));
+      expect(installCommand("https://ms.example.org", "c", kind)).not.toMatch(/-k |MSV_PIN|MSV_CERT/);
+    }
   });
 });

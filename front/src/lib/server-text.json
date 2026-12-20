@@ -1127,6 +1127,7 @@
     "aucune sauvegarde trouvée": "no backup found",
     "qBittorrent n'est plus connecté au réseau": "qBittorrent is no longer connected to the network",
     "session requise": "sign-in required",
+    "port fixé par le fichier compose (MYSERVICES_AGENT_PORT)": "port set by the compose file (MYSERVICES_AGENT_PORT)",
   "Tapo": "Tapo",
   "raison inconnue": "unknown reason",
   "Windows Admin Center": "Windows Admin Center",
@@ -1743,6 +1744,9 @@
   ["^(.+) VM, (.+) en marche, (\\d+) (?:datastores|datastore)$", "$1 VM, $2 running, $3 datastores"],
   ["^(.+) : seulement pour une copie, dans un dossier sous (.+)$", "$1: only for a copy, in a folder under $2"],
   ["^relecture déjà demandée il y a peu : réessayer dans (\\d+) s$", "reading already asked a moment ago: try again in $1 s"],
+  ["^port des agents : entre (\\d+) et (\\d+)$", "port of the agents: between $1 and $2"],
+  ["^le port (\\d+) est celui de la page : en choisir un autre$", "port $1 is the one of the page: choose another"],
+  ["^le port (\\d+) ne s'ouvre pas : (.+)$", "port $1 does not open: $2"],
   ["^machine inconnue, ou dont les logiciels ne sont pas lus : (.+)$", "unknown machine, or one whose programs are not read: $1"],
   ["^NPM (.+) : ce compte a la double authentification, MyServices ne peut pas s'y connecter\\. .*$", "NPM $1: this account has two-factor authentication, MyServices cannot sign in. Create in NPM an account for MyServices only, without two-factor authentication: Users › Add User (without « Administrator »), then Permissions: Item Visibility « All Items » and « View Only » everywhere; enter its e-mail and password here."]
  ]

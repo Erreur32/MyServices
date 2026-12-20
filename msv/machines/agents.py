@@ -23,8 +23,8 @@ from msv.machines import agent_signing
 from msv.machines.agent_reports import DEFAULT_INTERVAL, FRESH_MULT, fresh_reports
 from msv.machines.winname import windows_name
 
-VERSION = "14"               # Windows agent (agent.ps1); 13: says whether the PC takes new scripts, and checks their signature; 14: never follows a redirect with its token
-LINUX_VERSION = "21"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed; 19: SMART asked only for the disks its sudo rules name; 20: the machine may refuse new scripts, and checks their signature; 21: never follows a redirect with its token
+VERSION = "15"               # Windows agent (agent.ps1); 13: says whether the PC takes new scripts, and checks their signature; 14: never follows a redirect with its token; 15: may trust the certificate of MyServices itself, by its fingerprint
+LINUX_VERSION = "22"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed; 19: SMART asked only for the disks its sudo rules name; 20: the machine may refuse new scripts, and checks their signature; 21: never follows a redirect with its token; 22: may trust the certificate of MyServices itself
 INSTALL_REV = 2               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
 KINDS = ("windows", "linux")
 PS_AGENT = "agent.ps1"       # script de l'agent Windows
@@ -666,6 +666,37 @@ def older(version: str | None, latest: str) -> bool:
         return True
 
 
+# The certificate MyServices made itself (api/agent_tls.py) is accepted by its SHA-256 ($env:MSV_CERT) and by nothing else. Compiled C#: a
+# PowerShell script block cannot answer from the thread that checks the certificate. Also pasted with the install command: one line, no « ' ».
+PIN_CLASS = ('public static class MsvPin { public static bool Ok(object s, System.Security.Cryptography.X509Certificates.X509Certificate c, '
+             'System.Security.Cryptography.X509Certificates.X509Chain n, System.Net.Security.SslPolicyErrors e) { '
+             'using (var h = System.Security.Cryptography.SHA256.Create()) return c != null && '
+             'System.BitConverter.ToString(h.ComputeHash(c.GetRawCertData())).Replace("-", "").ToLower() == System.Environment.GetEnvironmentVariable("MSV_CERT"); } }')
+# HttpWebRequest: the one way to check a certificate that works the same in Windows PowerShell 5.1 and in PowerShell 7
+PS_PINNED = """# A request to a MyServices that has its own certificate: any other certificate, and any redirect, is an error. Returns the text of the answer.
+function Pinned($uri, $body, $headers) {
+  if (-not ('MsvPin' -as [type])) { Add-Type '__PIN_CLASS__' }
+  $q = [Net.HttpWebRequest]::Create($uri)
+  $q.ServerCertificateValidationCallback = [Delegate]::CreateDelegate([Net.Security.RemoteCertificateValidationCallback], [MsvPin].GetMethod('Ok'))
+  $q.AllowAutoRedirect = $false
+  $q.Timeout = 30000
+  if ($headers) { foreach ($k in $headers.Keys) { $q.Headers.Add($k, $headers[$k]) } }
+  if ($body) {
+    $q.Method = 'POST'
+    $q.ContentType = 'application/json; charset=utf-8'
+    $bytes = [Text.Encoding]::UTF8.GetBytes($body)
+    $q.ContentLength = $bytes.Length
+    $out = $q.GetRequestStream()
+    try { $out.Write($bytes, 0, $bytes.Length) } finally { $out.Dispose() }
+  }
+  $r = $q.GetResponse()
+  try {
+    if ([int]$r.StatusCode -ne 200) { throw "HTTP $([int]$r.StatusCode)" }
+    return (New-Object IO.StreamReader($r.GetResponseStream(), [Text.Encoding]::UTF8)).ReadToEnd()
+  } finally { $r.Close() }
+}""".replace("__PIN_CLASS__", PIN_CLASS)
+
+
 def version_of(kind: str) -> str:
     return LINUX_VERSION if kind == "linux" else VERSION
 
@@ -721,6 +752,7 @@ def script(name: str) -> str:
         from msv.backups import backups
         return backups.SCAN_HEAD + backups.AGENT
     text = (SCRIPTS / name).read_text(encoding="utf-8")
+    text = text.replace("#__PINNED__", PS_PINNED)
     if name == "install.sh":
         from msv.remote import npmapi
         from msv.remote.pve_ssh import PVE_CMD
