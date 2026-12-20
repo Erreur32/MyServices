@@ -13,6 +13,8 @@ import { Badge, Dim, Loading } from "./ui";
 
 interface ProxyState { proxies: string; proxies_unread: boolean; proxies_fixed: boolean; cookie_secure: boolean; cookie_fixed: boolean; peer: string; visitor: string; forwarded: boolean; https: boolean }
 
+const EXAMPLE = "192.168.1.10";   // NOSONAR S1313: sample address shown in the empty field
+
 const Fixed = () => <Badge tone="off" outline title={tx("Réglé dans le fichier compose, qui a la priorité : retirer sa ligne pour le régler ici")}>{tx("fixé par le compose")}</Badge>;
 
 function ProxyBadge({ st }: Readonly<{ st: ProxyState }>) {
@@ -39,7 +41,7 @@ export function ProxySettings() {
     <Panel {...head} onSubmit={save} right={<ProxyBadge st={st} />}
       foot={<button type="submit" className={primary} disabled={busy || unchanged}><Save size={14} aria-hidden />{tx("Enregistrer")}</button>}>
       <PanelRow label={tx("Adresse du proxy")} field>
-        <input className={input} value={proxies} maxLength={500} disabled={st.proxies_fixed} placeholder="192.168.1.10" onChange={(e) => setProxies(e.target.value)} />
+        <input className={input} value={proxies} maxLength={500} disabled={st.proxies_fixed} placeholder={EXAMPLE} onChange={(e) => setProxies(e.target.value)} />
         {st.proxies_fixed && <Fixed />}
       </PanelRow>
       <PanelRow label={tx("Cookies en https seul")}>

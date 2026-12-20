@@ -191,7 +191,7 @@ function AddUser({ onClose, onMade }: Readonly<{ onClose: () => void; onMade: (t
     <Overlay form title={<><UserPlus size={16} aria-hidden />{tx("Ajouter un compte")}</>} onClose={onClose}>
       <form onSubmit={submit} className="mt-3 flex flex-col gap-4 text-sm">
         <Field label={tx("Nom (lettres, chiffres, . _ @ -)")}>
-          <input className={input} autoComplete="off" autoFocus required minLength={2} maxLength={64} pattern="[a-zA-Z0-9._@\-]+" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className={input} autoComplete="off" required minLength={2} maxLength={64} pattern="[a-zA-Z0-9._@\-]+" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label={tx("Rôle")}>
           <IconChoice label={tx("Rôle")} value={role} onPick={setRole} options={ROLE_CHOICE} />

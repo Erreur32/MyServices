@@ -514,7 +514,7 @@ class Agents(unittest.TestCase):
     def reread(self, run_task, *ips):
         """Reports of known machines, at the same level as before: nothing urgent. Returns once the last timer has run."""
         sent = [(self.create(ip)[0]) for ip in ips]
-        with mock.patch.object(server, "run_task", lambda *a: True), mock.patch.object(server, "enabled", lambda name: name == "health"):
+        with mock.patch.object(server, "run_task", return_value=True), mock.patch.object(server, "enabled", lambda name: name == "health"):
             for token in sent:
                 self.send(token)
         with mock.patch.object(server, "run_task", run_task), mock.patch.object(server, "enabled", lambda name: name == "health"), \

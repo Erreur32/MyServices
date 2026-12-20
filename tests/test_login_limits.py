@@ -82,11 +82,11 @@ class Limits(Base):
 
     def test_the_block_lasts_fifteen_minutes(self):
         now = auth.time.time()
-        with mock.patch.object(auth.time, "time", lambda: now):
+        with mock.patch.object(auth.time, "time", return_value=now):
             self.fail(5)
-        with mock.patch.object(auth.time, "time", lambda: now + 14 * 60):
+        with mock.patch.object(auth.time, "time", return_value=now + 14 * 60):
             self.assertEqual(self.sign_in(), 429)
-        with mock.patch.object(auth.time, "time", lambda: now + 15 * 60 + 1):
+        with mock.patch.object(auth.time, "time", return_value=now + 15 * 60 + 1):
             self.assertEqual(self.sign_in(), 200)
 
     def test_ipv6_is_counted_by_network(self):
