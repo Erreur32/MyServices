@@ -14,7 +14,14 @@ RUN npm test && npm run build
 FROM python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends tini openssh-client smbclient iputils-ping iproute2 ca-certificates tzdata \
+ && apt-get install -y --no-install-recommends \
+      ca-certificates \
+      iproute2 \
+      iputils-ping \
+      openssh-client \
+      smbclient \
+      tini \
+      tzdata \
  && rm -rf /var/lib/apt/lists/*
 
 # ffmpeg (a Tapo camera picture read from its stream, connectors/tapo.py): one static binary (135 MB, amd64 and arm64),

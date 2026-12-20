@@ -489,8 +489,9 @@ def fingerprint(headers, body: bytes) -> str:
     return "\n".join(lines).lower()
 
 
-# Mail, DNS and SSH: never sent an HTTP request (a mail server logs each one as a syntax error, then the TLS hello as a protocol error)
-NOT_WEB_PORTS = frozenset((*netscan.SSH_PORTS, 25, 53, 110, 143, 465, 587, 993, 995))
+# Mail, DNS, SSH and the agent ports of Wazuh: never sent an HTTP request (a mail server logs each one as a syntax error, then the TLS hello
+# as a protocol error; Wazuh's enrolment port 1515 takes it for a wrong password, 1514 receives the agents' events)
+NOT_WEB_PORTS = frozenset((*netscan.SSH_PORTS, 25, 53, 110, 143, 465, 587, 993, 995, 1514, 1515))
 BANNER_WAIT = 0.4   # s: a service that speaks first (SSH, SMTP, FTP, POP, IMAP) sends its banner at once on the LAN
 
 
@@ -1536,7 +1537,7 @@ def main():
         backend = {i: ex.submit(probe_tcp, rows[i]["ip"], rows[i]["port"]) for i in direct}
         public = {i: ex.submit(probe_https, rows[i]["domains"][0]) for i in named}
         web = {i: ex.submit(probe_web, rows[i]["scheme"], rows[i]["ip"], rows[i]["port"], rows[i]["domains"][0] if rows[i]["domains"] else None)
-               for i in direct if web_probed(rows[i])}   # tcp, mail, DNS, SSH: no web page, the TCP probe says it all
+               for i in direct if web_probed(rows[i])}   # tcp, mail, DNS, SSH, Wazuh agents: no web page, the TCP probe says it all
         follow = {i: ex.submit(probe_follow, rows[i]["domains"][0]) for i in redir}
         for f in (*backend.values(), *public.values(), *web.values(), *follow.values()):
             f.add_done_callback(tick)

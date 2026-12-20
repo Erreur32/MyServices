@@ -5,7 +5,7 @@
 // les appareils vus par les outils et pas suivis, les agents. La clé refusée par une machine est signalée sur la page de la clé SSH.
 import { NetworkSettings } from "./NetworkSettings";
 import { Box, Check, ChevronDown, ChevronRight, IdCard, Info, KeyRound, Loader2, MonitorUp, Plug, Plus, Power, Radar, RefreshCw, Server, Clock, Gauge, ShieldCheck, Thermometer, Trash2 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type Dispatch, type FormEvent, type KeyboardEvent, type ReactNode, type SetStateAction } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type Dispatch, type SubmitEvent, type KeyboardEvent, type ReactNode, type SetStateAction } from "react";
 import { Overlay } from "../components/Overlay";
 import { askClose, markDirty, openEditor, type MachineTab } from "../lib/editors";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
@@ -1227,7 +1227,7 @@ function MachineForm({ ip, m, st, isNew, process, extra, detected = [], live, sc
   const known = (named && st.aliases.find((a) => a.alias === named)) || st.aliases.find((a) => a.ip === ip);   // by name first: an access through another address
   const toggle = useSshToggle(ip, known, autoSave);
   const ctl: SshCtl = { agentMode: status.agentMode, sshOn: status.sshOn, foundSsh: status.foundSsh, offHint: offHintText(v.ssh, status.foundSsh), known, ...toggle };
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent) => {
     e.preventDefault();
     setBusy(true);
     const ok = await act(() => send("PUT", `machines/settings/${ip}`, submitBody(v, proc, extra)), submitMessage(isNew), setNote);

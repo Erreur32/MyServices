@@ -1,9 +1,10 @@
 // Réglages → À propos, sur le modèle de GpuViewR : identité du projet, version installée et dernière version publiée sur GitHub,
 // puis le journal des changements (une version à la fois, choisie par un bouton).
-import { ExternalLink, Github, RefreshCw, ScrollText } from "lucide-react";
+import { ExternalLink, RefreshCw, ScrollText } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LOGIN, LoginRequired, read, type Snapshot } from "../api";
 import { SystemSettings } from "./SystemSettings";
+import { GithubIcon } from "../components/GithubIcon";
 import { Markdown } from "../components/Markdown";
 import { Badge, Card, Dim } from "../components/ui";
 import { parseChangelog } from "../lib/changelog";
@@ -75,7 +76,7 @@ export function AboutSettings({ snap }: Readonly<{ snap: Snapshot }>) {
       <Card>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span className="text-dim">{tx("Auteur")}</span>
-          <a className="inline-flex items-center gap-1 text-link hover:underline" href="https://github.com/Erreur32" target="_blank" rel="noopener noreferrer"><Github size={14} aria-hidden />Erreur32</a>
+          <a className="inline-flex items-center gap-1 text-link hover:underline" href="https://github.com/Erreur32" target="_blank" rel="noopener noreferrer"><GithubIcon size={14} aria-hidden />Erreur32</a>
           <span className="text-dim">·</span>
           <a className="inline-flex items-center gap-1 text-link hover:underline" href={GITHUB} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} aria-hidden />{tx("Dépôt du projet")}</a>
           <span className="text-dim">·</span>
