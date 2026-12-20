@@ -132,11 +132,12 @@ function WhenOn({ st, codes: shownCodes, onCodes, onOff }: Readonly<{ st: OtpSta
   );
 }
 
-export function TwoFactor() {
+/** `onChange`: turning it on signs the other browsers out, the list of sessions is read again */
+export function TwoFactor({ onChange }: Readonly<{ onChange: () => void }>) {
   const [st, setSt] = useState<OtpState | null>(null), [codes, setCodes] = useState<string[]>([]);
   const load = useCallback(() => { read<OtpState>("me/otp").then(setSt).catch(() => undefined); }, []);
   useEffect(load, [load]);
   if (!st) return <Panel {...HEAD(false)} right={null}><PanelNotes><Loading /></PanelNotes></Panel>;
-  const shown = (c: string[]) => { setCodes(c); load(); };
+  const shown = (c: string[]) => { setCodes(c); load(); onChange(); };
   return st.on ? <WhenOn st={st} codes={codes} onCodes={shown} onOff={() => { setCodes([]); load(); }} /> : <TurnOn onDone={shown} />;
 }

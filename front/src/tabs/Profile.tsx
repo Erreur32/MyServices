@@ -49,8 +49,9 @@ export function Profile({ route, username, role, email, mailReady, mailError, av
         </span>} />
       <ViewTabs label={tx("Mon profil")} views={VIEWS} view={view} onPick={(v) => { location.hash = `#profile/${v}`; }}
         dots={!mailReady || mailError ? { account: "warn" } : {}} marks={mine ? { sessions: <Count n={mine.sessions.length} /> } : {}} />
-      {view === "account" && <div className={PAIR}><MyAvatar username={username} role={role} initial={avatar} /><MyEmail initial={email} admin={admin} mailReady={mailReady} mailError={mailError} /></div>}
-      {view === "security" && <div className={PAIR}><MyPassword /><TwoFactor /></div>}
+      {/* hidden, not removed: recovery codes shown once, a QR code being scanned or a saved address outlive a look at another tab */}
+      <div className={view === "account" ? PAIR : "hidden"}><MyAvatar username={username} role={role} initial={avatar} /><MyEmail initial={email} admin={admin} mailReady={mailReady} mailError={mailError} /></div>
+      <div className={view === "security" ? PAIR : "hidden"}><MyPassword /><TwoFactor onChange={load} /></div>
       {view === "sessions" && <Sessions mine={mine} error={error} reload={load} />}
       {view === "look" && <Appearance look={look} />}
     </div>
