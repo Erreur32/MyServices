@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Added
+- **An account blocked by too many wrong passwords is unlocked from the server:** `docker compose exec myservices python3 -m msv.tools.manage unlock <name>`. The addresses that guessed stay refused for 15 minutes.
+
 ## v0.67.0 (2026-12-20)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
