@@ -5,7 +5,7 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
-## 0.66.0 → next version
+## 0.66.0 → 0.67.0
 
 **The server: nothing to do.** The database gains one column by itself at the first start.
 
