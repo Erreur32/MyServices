@@ -28,12 +28,12 @@ describe("DNS in state mode", () => {
   });
   it("two NPM: each domain names its own machine, the sources list both, an unknown machine keeps its address", () => {
     const d = g({ npm_ips: { home: "10.0.0.1", remote: "203.0.113.5" }, servers: { "10.0.0.2": { name: "A", readable: true, rewrites: 1, silent: 0 } } });
-    const machines = [{ ip: "10.0.0.1", name: "Myoueb" }];
-    expect(npmWhere(d, machines, "home")).toBe("Myoueb (10.0.0.1)");
+    const machines = [{ ip: "10.0.0.1", name: "Webhost" }];
+    expect(npmWhere(d, machines, "home")).toBe("Webhost (10.0.0.1)");
     expect(npmWhere(d, machines, "remote")).toBe("203.0.113.5");
     expect(npmWhere(d, machines, "gone")).toBe("gone");
-    expect(npmPlace(d, machines, "home")).toEqual({ name: "Myoueb", ip: "10.0.0.1" });
-    expect(npmList(d, machines)).toBe("Myoueb (10.0.0.1), 203.0.113.5");
+    expect(npmPlace(d, machines, "home")).toEqual({ name: "Webhost", ip: "10.0.0.1" });
+    expect(npmList(d, machines)).toBe("Webhost (10.0.0.1), 203.0.113.5");
     expect(serverList(d)).toBe("A (10.0.0.2)");
   });
 });

@@ -21,11 +21,11 @@ class SecurityIgnore(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_set_keeps_the_rest_of_the_meta_and_publishes_at_once(self):
-        keys = ["ports|Myoueb|139 NetBIOS · 445 SMB", "certs:*", "ports|Myoueb|139 NetBIOS · 445 SMB"]
-        self.assertEqual(security_ignore.set_keys(self.meta, self.d, keys), ["certs:*", "ports|Myoueb|139 NetBIOS · 445 SMB"])
-        self.assertEqual(security_ignore.read(self.meta), ["certs:*", "ports|Myoueb|139 NetBIOS · 445 SMB"])
+        keys = ["ports|Webhost|139 NetBIOS · 445 SMB", "certs:*", "ports|Webhost|139 NetBIOS · 445 SMB"]
+        self.assertEqual(security_ignore.set_keys(self.meta, self.d, keys), ["certs:*", "ports|Webhost|139 NetBIOS · 445 SMB"])
+        self.assertEqual(security_ignore.read(self.meta), ["certs:*", "ports|Webhost|139 NetBIOS · 445 SMB"])
         self.assertEqual(json.loads(self.meta.read_text())["services"], {"a:1": {"description": "kept"}})
-        self.assertEqual(json.loads((self.d / "data.json").read_text())["security_ignore"], ["certs:*", "ports|Myoueb|139 NetBIOS · 445 SMB"])
+        self.assertEqual(json.loads((self.d / "data.json").read_text())["security_ignore"], ["certs:*", "ports|Webhost|139 NetBIOS · 445 SMB"])
 
     def test_an_empty_list_clears_the_key(self):
         security_ignore.set_keys(self.meta, self.d, ["ports:*"])
