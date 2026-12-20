@@ -15,6 +15,7 @@
   "réponse inattendue : est-ce bien un broker MQTT ?": "unexpected answer: is it really an MQTT broker?",
   "connexion fermée par le broker": "connection closed by the broker",
   "code incorrect": "wrong code",
+  "codes de l'application illisibles sur ce serveur (clé config/secret.key absente ou changée) : utiliser un code de secours": "this server cannot read the codes of the app (its key, config/secret.key, is missing or was replaced): use a recovery code",
   "réservé à un compte connecté (pas à un jeton)": "for a signed-in account only (not a token)",
   "code de double authentification requis": "two-factor sign-in code required",
   "compte, mot de passe ou code incorrect": "wrong account, password or code",

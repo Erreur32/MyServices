@@ -13,7 +13,7 @@ from msv.api import common
 from msv.api import server as core
 from msv.core import auth as auth_mod
 from msv.core.auth import AuthError
-from msv.api.common import API, COOKIE, admin_only, admin_write, deny, ip_of, store
+from msv.api.common import API, COOKIE, TOO_MANY_FAILURES, admin_only, admin_write, deny, ip_of, store
 from msv.core.plural import plural
 
 ACCOUNTS_OFF = "comptes désactivés"
@@ -138,7 +138,6 @@ def set_session_days(body: SessionDays, request: Request):
 
 
 SESSION_NEEDED = "session requise"   # account changes (e-mail, avatar): a signed-in person, never an API token
-TOO_MANY_FAILURES = "trop d'échecs : réessayer dans 15 minutes"   # sign-in and account checks blocked for the address
 
 
 class EmailBody(BaseModel):
@@ -151,8 +150,6 @@ def set_my_email(body: EmailBody, request: Request):
     u, ip = request.state.user or {}, ip_of(request)
     if not common.AUTH or not u or u.get("token"):
         return deny(400, ACCOUNTS_OFF if not common.AUTH else SESSION_NEEDED)
-    if store().too_many_failures(ip):  # same limit as the sign-in
-        return deny(429, TOO_MANY_FAILURES)
     if store().verify(u["username"], body.current, ip) is None:  # a failure counted like a missed sign-in
         return deny(401, "mot de passe actuel incorrect")
     old = store().email_of(u["username"])
@@ -302,9 +299,10 @@ def password_forgot(body: Forgot, request: Request):
         return deny(400, ACCOUNTS_OFF)
     if not mailer.ready(core.CFG):
         return deny(503, "envoi d'e-mails non réglé : demander à un administrateur")
-    if store().too_many_failures(ip):
+    try:
+        store().count_failure(ip, "forgot " + body.identity)   # every request counts: no guessing of names or addresses, no flood of e-mails (the space: never the name of an account)
+    except auth_mod.TooManyFailures:
         return deny(429, "trop de demandes : réessayer dans 15 minutes")
-    store().note_failure(ip)   # every request counts: no guessing of names or addresses
     row = store().reset_target(body.identity)
     token = store().create_reset(row["id"], ip) if row else None
     if token:
@@ -339,7 +337,7 @@ def password_reset(body: Reset, request: Request):
         name = store().use_reset(body.token, body.password)
     except AuthError as e:
         if not store().reset_valid(body.token):
-            store().note_failure(ip)   # a wrong or old link counts as a failed sign-in
+            store().count_failure(ip)   # a wrong or old link counts as a failed sign-in
         return deny(400, str(e))
     store().audit("mot de passe réinitialisé (lien e-mail)", name, ip)
     return {"ok": True, "message": "mot de passe changé : se connecter"}
@@ -489,9 +487,7 @@ def change_password(body: PasswordChange, request: Request):
     u, ip = request.state.user or {}, ip_of(request)
     if not common.AUTH or not u:
         return deny(400, ACCOUNTS_OFF)
-    if store().too_many_failures(ip):  # même limite qu'à la connexion : pas d'essais sans fin avec une session volée
-        return deny(429, TOO_MANY_FAILURES)
-    if store().verify(u["username"], body.current, ip) is None:  # échec compté comme une connexion ratée
+    if store().verify(u["username"], body.current, ip) is None:  # même limite qu'à la connexion : pas d'essais sans fin avec une session volée
         return deny(401, "mot de passe actuel incorrect")
     try:
         store().set_password(u["username"], body.new)  # ferme aussi toutes ses sessions
@@ -506,7 +502,7 @@ def _me_only(request: Request) -> tuple[dict, str, JSONResponse | None]:
     u, ip = request.state.user or {}, ip_of(request)
     if not common.AUTH or not u or u.get("token"):
         return u, ip, deny(400, "réservé à un compte connecté (pas à un jeton)")
-    if store().too_many_failures(ip):
+    if store().too_many_failures(ip, u["username"]):
         return u, ip, deny(429, TOO_MANY_FAILURES)
     return u, ip, None
 
@@ -518,8 +514,7 @@ def _password_again(u: dict, body: OtpStep, ip: str) -> JSONResponse | None:
 
 
 def _code_again(u: dict, body: OtpStep, ip: str) -> JSONResponse | None:
-    if not store().otp_check(u["username"], body.code):
-        store().count_failure(ip)   # like a wrong code at the sign-in
+    if not store().otp_check(u["username"], body.code, ip):
         return deny(401, "code incorrect")
     return None
 

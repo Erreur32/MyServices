@@ -2233,7 +2233,7 @@ export const EN: Record<string, string> = {
   "silencieux": "silent",
   "en attente du premier relevé": "waiting for the first report",
   "Agent «": "Agent \"",
-  "À copier maintenant : son code sert une seule fois, dans l'heure.": "Copy it now: its code works only once, within the hour.",
+  "À copier maintenant : son code sert une seule fois, pendant 15 minutes.": "Copy it now: its code works only once, for 15 minutes.",
   "Sur le PC, ouvrez PowerShell en administrateur (clic droit → Exécuter en tant qu'administrateur) et collez :": "On the PC, open PowerShell as administrator (right-click → Run as administrator) and paste:",
   "L'installation crée une tâche planifiée (au démarrage, puis toutes les 5 min) et envoie un premier relevé. Pour retirer l'agent : révoquer ici, puis sur le PC relancer la commande avec MSV_UNINSTALL = '1'.": "The installation creates a scheduled task (at startup, then every 5 min) and sends a first report. To remove the agent: revoke it here, then on the PC run the command again with MSV_UNINSTALL = '1'.",
   "localhost ne marchera pas depuis un autre PC : mettez l'adresse du LAN de MyServices (ex. http://192.168.1.10:8090).": "localhost will not work from another PC: use MyServices' LAN address (e.g. http://192.168.1.10:8090).",

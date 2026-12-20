@@ -184,9 +184,10 @@ class Reset(unittest.TestCase):
             self.assertEqual(self.c.post(BASE + "/system/mail/test", headers=h).status_code, 502)
 
     def test_forgot_limited_and_viewer_denied(self):
-        for _ in range(12):
-            self.c.post(BASE + "/password/forgot", json={"identity": "x"})
+        for _ in range(5):
+            self.assertEqual(self.c.post(BASE + "/password/forgot", json={"identity": "x"}).status_code, 200)
         self.assertEqual(self.c.post(BASE + "/password/forgot", json={"identity": "x"}).status_code, 429)
+        self.assertEqual(self.c.post(BASE + "/password/forgot", json={"identity": "y"}).status_code, 200)
         common.STORE.create_user("viewer1", self.pw, "viewer")
         v = TestClient(api.app, client=("192.168.1.71", 50000))
         v.post(BASE + "/login", json={"username": "viewer1", "password": self.pw})

@@ -13,8 +13,8 @@ from pydantic import BaseModel, Field
 from msv.api import common
 from msv.api import server as core
 from msv.core import auth as auth_mod
-from msv.core.auth import AuthError, OtpNeeded
-from msv.api.common import API, COOKIE, CSRF_COOKIE, LEGACY, SECURITY_HEADERS, SETUP_WINDOW, admin_only, admin_write, deny, ip_of, store
+from msv.core.auth import AuthError, OtpNeeded, OtpUnreadable, TooManyFailures
+from msv.api.common import API, COOKIE, CSRF_COOKIE, LEGACY, SECURITY_HEADERS, SETUP_WINDOW, TOO_MANY_FAILURES, admin_only, admin_write, deny, ip_of, store
 
 router = APIRouter()
 
@@ -31,11 +31,14 @@ def cookie_secure(request: Request) -> bool:
 @router.post(API + "/login", tags=["comptes"], summary="Se connecter (cookie de session)")
 def login(body: Login, request: Request):
     ip = ip_of(request)
-    if store().too_many_failures(ip):
-        store().audit("connexion refusée (trop d'échecs)", body.username, ip)
-        return deny(429, "trop d'échecs : réessayer dans 15 minutes")
     try:
         got = store().login(body.username, body.password, ip, body.otp)
+    except TooManyFailures:
+        store().audit("connexion refusée (trop d'échecs)", body.username, ip)
+        raise
+    except OtpUnreadable:
+        store().audit("connexion échouée (clé de double authentification illisible)", body.username, ip)
+        return deny(401, "codes de l'application illisibles sur ce serveur (clé config/secret.key absente ou changée) : utiliser un code de secours")
     except OtpNeeded:   # right password: the page asks for the code (nothing else is said about the account)
         store().audit("mot de passe bon, code attendu", body.username, ip)   # not followed by a sign-in: someone knows the password
         return JSONResponse({"error": "code de double authentification requis", "otp": True}, status_code=401, headers=SECURITY_HEADERS)
@@ -75,7 +78,7 @@ def setup_state():
 def setup(body: Login, request: Request):
     ip = ip_of(request)
     if store().too_many_failures(ip):
-        return deny(429, "trop d'échecs : réessayer dans 15 minutes")
+        return deny(429, TOO_MANY_FAILURES)
     if store().has_users():
         return deny(409, "un compte existe déjà : se connecter")
     if not setup_left():
@@ -191,7 +194,10 @@ def user_otp_reset(name: str, request: Request):
         was_on = store().otp_off(name)
     except AuthError as e:
         return deny(404, str(e))
-    return account_done(request, "double authentification coupée (admin)", name) if was_on else {"ok": True}
+    if not was_on:
+        return {"ok": True}
+    store().close_sessions(name)
+    return account_done(request, "double authentification coupée (admin)", name)
 
 
 @router.delete(API + "/users/{name}", tags=["comptes"], summary="Supprimer un compte (admin)")

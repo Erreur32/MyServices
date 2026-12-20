@@ -31,6 +31,8 @@ services:
       MYSERVICES_PORT: "${MYSERVICES_PORT:-8090}"
       # Networks allowed to open the page (default: private networks and loopback)
       # MYSERVICES_ALLOW: "192.168.1.0/24,127.0.0.0/8"
+      # Address of your reverse proxy: the visitor's address is then read in its X-Forwarded-For (default: none, the header is ignored)
+      # MYSERVICES_TRUSTED_PROXIES: "192.168.1.10"
       # SSH account of the "hote" alias (the host machine); a dedicated non-root account is safer (README)
       # MYSERVICES_HOST_USER: "root"
       # Behind an HTTPS proxy (NPM, Caddy...): session cookies marked Secure

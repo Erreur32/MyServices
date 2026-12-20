@@ -212,7 +212,7 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 
 **Updates.** A machine where the agent is newly installed refuses the scripts this server offers: a hacked server could not install anything there. Its updates are then made by running a new command on it (Settings › Agents, « New command »). Tick « Accept the new scripts » when making the command (`MSV_UPDATES=1`) to let the agent update itself. Agents installed before this choice keep accepting them; `MSV_UPDATES=0` makes them refuse. Updates are also signed by the author, once a version carries the public key: an agent then refuses a script changed on the server.
 
-**Install command.** It holds a code that works once, for one hour, never the token of the agent.
+**Install command.** It holds a code that works once, for 15 minutes, never the token of the agent.
 
 **Backups.** Tick the backups box when creating the agent (`MSV_BACKUPS=1` in the command): a root script set by the installer reads the followed folders (names, sizes, dates, never the content) and refuses any folder outside the list kept on the machine, `/etc/myservices-agent/backup-dirs`. `/home/backup`, `/var/backups`, `/backup` and `/backups` are in it; `MSV_BACKUP_DIRS=/a,/b` adds others. New folders, Proxmox dumps and copies are found the same way, and SSH stays the fallback.
 
@@ -346,6 +346,7 @@ The **Diagrams** page also proposes ones you create with a click, built from wha
 
 - **Read-only by design**: connectors only read (API calls or read commands over SSH): a POST is used only to sign in or to run a query some APIs require. Passwords and tokens are stored encrypted (`enc:v1`) and never sent back to the page; the private SSH key stays in `config/ssh` (mode 600) and is never shown.
 - **Accounts**: local accounts (admin or read-only), password rules, session list, an audit log (filterable, CSV export).
+- **Wrong passwords and codes**: 5 for one account from one address, 20 from one address, 100 for one account within 30 minutes, then nothing is accepted for 15 minutes. Behind a reverse proxy, declare it in `MYSERVICES_TRUSTED_PROXIES` so that visitors are counted apart; `MYSERVICES_ALLOW` then applies to the visitor as well as to the proxy.
 - **Two-factor sign-in** (optional, per account, in Profile): a 6-digit code from an app (Google Authenticator, Aegis, 2FAS, a password manager) after the password, set up with a QR code; ten one-time recovery codes; an admin can turn it off for another account whose phone is lost, and `python3 -m msv.tools.manage otp-off <name>` in the container does it from the server. The key is stored encrypted, each code is accepted once. API and MCP tokens are not affected.
 - **Network**: the page only answers private networks and the loopback by default (`MYSERVICES_ALLOW` to change). Do not expose it to the Internet; put it behind a VPN or an authenticating proxy if you need remote access (`MYSERVICES_COOKIE_SECURE=1` behind HTTPS).
 - **The container**: the app runs as user `10001` (never root). The container starts as root only to give `./config` and `./data` to that user, then drops to it with no capabilities left; read-only file system, `no-new-privileges`, no Docker socket (the host is read over SSH like the others).
@@ -364,6 +365,7 @@ Almost everything is set in the page (Settings). Files and variables, for refere
 | `./data` | the produced page, caches, state, `myservices.db` (accounts, history, alerts) |
 | `MYSERVICES_PORT` | port of the page (default `8090`) |
 | `MYSERVICES_ALLOW` | networks allowed to open the page (default: private networks and loopback) |
+| `MYSERVICES_TRUSTED_PROXIES` | address of your reverse proxy (or several, separated by commas; default: none). MyServices then reads the visitor's address in the `X-Forwarded-For` it sends; without it, every visitor behind the proxy has the proxy's address and shares its sign-in limit |
 | `MYSERVICES_HOST_USER` | SSH account of the `hote` alias (the host machine) |
 | `MYSERVICES_COLLECT_AT` | schedule of the collection, `minutes hours` (default `0,15,30,45 *`); same with `MYSERVICES_WATCH_AT`, `MYSERVICES_HEALTH_AT` and `MYSERVICES_BACKUPS_AT` |
 | `MYSERVICES_COOKIE_SECURE` | `1` behind a reverse proxy that serves HTTPS (NPM…): session cookies are then sent over HTTPS only (automatic when MyServices itself serves HTTPS) |

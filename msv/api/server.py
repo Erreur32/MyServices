@@ -53,6 +53,17 @@ ALLOW = [ipaddress.ip_network(n.strip(), strict=False) for n in os.environ.get(
     "MYSERVICES_ALLOW", "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,127.0.0.0/8,::1/128").split(",") if n.strip()]
 
 
+def proxies(spec: str) -> list:
+    """The reverse proxies whose X-Forwarded-For is believed (MYSERVICES_TRUSTED_PROXIES: addresses or networks). None by default."""
+    nets = [ipaddress.ip_network(n.strip(), strict=False) for n in spec.split(",") if n.strip()]
+    if any(n.prefixlen == 0 for n in nets):
+        raise ValueError("MYSERVICES_TRUSTED_PROXIES: every address would be trusted, give the address of the proxy")
+    return nets
+
+
+TRUSTED_PROXIES = proxies(os.environ.get("MYSERVICES_TRUSTED_PROXIES", ""))
+
+
 def _hours(spec: str) -> set[int] | None:
     return None if spec in ("", "*") else {int(x) for x in spec.split(",")}
 

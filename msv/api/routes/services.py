@@ -684,8 +684,6 @@ def connector_reveal(type_: str, name: str, body: Reveal, request: Request):
     if denied := session_admin(request):
         return denied
     u, ip = request.state.user, ip_of(request)
-    if store().too_many_failures(ip):
-        return deny(429, "trop d'échecs : réessayer dans 15 minutes")
     if store().verify(u["username"], body.password, ip) is None:
         return deny(403, "mot de passe incorrect")   # pas 401 : la page renverrait vers la connexion
     try:

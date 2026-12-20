@@ -471,8 +471,6 @@ def _confirmed(request: Request, password: str) -> JSONResponse | None:
     if denied := session_admin(request):
         return denied
     u, ip = request.state.user, ip_of(request)
-    if store().too_many_failures(ip):
-        return deny(429, "trop d'échecs : réessayer dans 15 minutes")
     if store().verify(u["username"], password, ip) is None:
         return deny(401, "mot de passe incorrect")
     return None

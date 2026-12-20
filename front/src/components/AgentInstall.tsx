@@ -116,7 +116,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
           <button type="button" className={quiet} onClick={onClose}><X size={14} />{tx("Fermer")}</button>
         </div>
         {!folded && <div className="mt-2">
-          <p className="mb-2 text-sm text-warn">{tx("À copier maintenant : son code sert une seule fois, dans l'heure.")}</p>
+          <p className="mb-2 text-sm text-warn">{tx("À copier maintenant : son code sert une seule fois, pendant 15 minutes.")}</p>
           <InfoNote className="mb-2">{created.info.kind === "linux" ? tx("Sur la machine, ouvrez un terminal en root ou avec un compte qui a sudo, et collez la commande. Elle passe par sudo dans les deux cas : en root aussi, le paquet sudo doit être installé (apt install sudo).") : tx("Sur le PC, ouvrez PowerShell en administrateur (clic droit → Exécuter en tant qu'administrateur) et collez :")}</InfoNote>
           {created.info.kind === "linux" && <AgentLinuxOptions value={options} onChange={setOptions} />}
           <Box on={!!options.updates} onChange={(updates) => setOptions({ ...options, updates })}>{tx("Accepter les nouveaux scripts que ce serveur propose (agent et npm-api.sh). Décoché, plus sûr : un serveur piraté ne peut rien installer sur la machine, et chaque mise à jour se fait en relançant une commande sur place.")}</Box>

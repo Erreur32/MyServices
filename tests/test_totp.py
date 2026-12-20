@@ -126,6 +126,23 @@ class SignIn(unittest.TestCase):
         self.assertEqual(self.sign_in(other, otp=totp.code_at(secret, int(time.time() // 30) + 1)).status_code, 401)   # refused, no crash
         self.assertEqual(self.sign_in(other, otp=recovery[2]).status_code, 200)
 
+    def test_lost_secret_key_is_said_once_the_password_is_right(self):
+        self.turn_on()
+        with mock.patch.object(totp, "readable", return_value=None):
+            r = self.sign_in(self.c, otp="123456")
+            self.assertEqual(r.status_code, 401)
+            self.assertIn("code de secours", r.json()["error"])
+            wrong = self.c.post(BASE + "/login", json={"username": "jo", "password": "faux faux faux", "otp": "123456"}).json()["error"]
+            self.assertNotIn("code de secours", wrong)
+
+    def test_admin_reset_closes_the_sessions(self):
+        self.turn_on()
+        self.assertEqual(self.c.get(BASE + "/me").status_code, 200)
+        admin = TestClient(api.app, client=("192.168.1.64", 50000))
+        self.sign_in(admin, user="max")
+        self.assertEqual(admin.post(BASE + "/users/jo/otp/reset").status_code, 200)
+        self.assertEqual(self.c.get(BASE + "/me").status_code, 401)
+
     def test_turn_off_needs_password_and_code(self):
         _, recovery = self.turn_on()
         self.assertEqual(self.c.post(BASE + "/me/otp/disable", json={"password": PW, "code": "999999"}).status_code, 401)
@@ -138,7 +155,7 @@ class SignIn(unittest.TestCase):
         r = self.c.post(BASE + "/me/otp/recovery", json={"password": PW, "code": recovery[2]})
         self.assertEqual(r.status_code, 200)
         self.assertNotIn(recovery[3], r.json()["recovery"])
-        self.assertFalse(common.STORE.otp_check("jo", recovery[3]))
+        self.assertFalse(common.STORE.otp_check("jo", recovery[3], "192.168.1.50"))
 
     def test_admin_resets_another_account_only(self):
         self.turn_on()

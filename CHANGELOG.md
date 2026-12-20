@@ -14,11 +14,15 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 ### Security
 - **Two-factor sign-in, phone and recovery codes lost:** `docker compose exec myservices python3 -m msv.tools.manage otp-off <name>` turns it off from the server and closes the sessions of the account. Until now an only admin stayed locked out. Changing a password still leaves two-factor sign-in on.
 - **Turning two-factor sign-in on signs out the other browsers** of the account: their sessions were opened with the password alone.
-- **Wrong codes typed in the profile count like wrong passwords** (turning it off, new recovery codes): too many, and the address waits 15 minutes.
+- **Wrong passwords and codes are counted per account and address (5), per address (20) and per account (100)** within 30 minutes, then refused for 15 minutes. Until now only the address counted: one person's mistakes kept out everyone behind the same reverse proxy, guesses sent from several addresses were never stopped, and signing in with any account gave new guesses on another one. Guesses sent together no longer slip through, and an IPv6 visitor is counted by its /64.
+- **`MYSERVICES_TRUSTED_PROXIES`, new and empty by default:** the address of your reverse proxy. MyServices then reads the visitor's real address in `X-Forwarded-For`, for the limits, the journal and the sessions. `MYSERVICES_ALLOW` applies to the visitor as well as to the proxy. Without it, nothing changes: the header is ignored.
+- **An admin who turns off the two-factor sign-in of an account also closes its sessions.**
+- **The sign-in says when the codes of the app cannot be read** (`config/secret.key` missing or replaced): use a recovery code. It only said « wrong code ».
+- **Wrong codes typed in the profile count like wrong passwords** (turning it off, new recovery codes).
 - **The journal says when the password was right and the code is awaited.** Such a line without a sign-in after it means that someone knows the password.
 - **Wrong agent tokens no longer silence the other agents.** Behind a reverse proxy every agent has the same address: ten wrong tokens from one machine had the good ones refused for 15 minutes. A good token, or a good install code, now always passes; guessing is still stopped.
-- **The Linux agent never follows a redirect with its token** (Linux agent 21). An answer that sent it to another server made it show its token there. Give the agent the final address of MyServices.
-- **The code of an install command works for one hour** instead of 24. The API answer that creates an agent (`POST /api/v1/agents`, `agents_config` in MCP) no longer holds its token, only the code and the command.
+- **The agents never follow a redirect with their token** (Linux agent 21, Windows agent 14), nor the Windows installer with its code. An answer that sent it to another server made it show its token there. Give the agent the final address of MyServices.
+- **The code of an install command works for 15 minutes** instead of 24 hours. The API answer that creates an agent (`POST /api/v1/agents`, `agents_config` in MCP) no longer holds its token, only the code and the command.
 
 ### Changed
 - **Agents that report close together have their health read again in one pass**, up to 30 seconds after the first one, instead of one process each. A first report or a new health level is still read at once.

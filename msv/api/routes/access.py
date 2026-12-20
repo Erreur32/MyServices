@@ -131,8 +131,6 @@ def tokens_create(body: NewToken, request: Request):
         return denied
     u, ip = request.state.user, ip_of(request)
     if body.level == "admin":
-        if store().too_many_failures(ip):
-            return deny(429, "trop d'échecs : réessayer dans 15 minutes")
         if store().verify(u["username"], body.password or "", ip) is None:
             return deny(401, "mot de passe incorrect (requis pour un jeton admin)")
     try:
@@ -356,7 +354,7 @@ def agents_list(request: Request):
     return {"agents": rows, "report_path": AGENT_REPORT}
 
 
-@router.post(API + "/agents", tags=["agents"], summary="Créer un agent pour une machine (commande d'installation à code unique, valable 1 h ; jamais le jeton)")
+@router.post(API + "/agents", tags=["agents"], summary="Créer un agent pour une machine (commande d'installation à code unique, valable 15 min ; jamais le jeton)")
 def agents_create(body: NewAgent, request: Request):
     from msv.machines import agents
     if denied := admin_write(request):

@@ -23,7 +23,7 @@ from msv.machines import agent_signing
 from msv.machines.agent_reports import DEFAULT_INTERVAL, FRESH_MULT, fresh_reports
 from msv.machines.winname import windows_name
 
-VERSION = "13"               # Windows agent (agent.ps1); 13: says whether the PC takes new scripts, and checks their signature
+VERSION = "14"               # Windows agent (agent.ps1); 13: says whether the PC takes new scripts, and checks their signature; 14: never follows a redirect with its token
 LINUX_VERSION = "21"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed; 19: SMART asked only for the disks its sudo rules name; 20: the machine may refuse new scripts, and checks their signature; 21: never follows a redirect with its token
 INSTALL_REV = 2               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
 KINDS = ("windows", "linux")
@@ -31,7 +31,7 @@ PS_AGENT = "agent.ps1"       # script de l'agent Windows
 SCRIPT_OF = {"windows": PS_AGENT, "linux": "agent.py"}
 SCRIPTS = Path(__file__).resolve().parents[2] / "agent"
 PREFIX = "msv_agent_"
-CODE_PREFIX, CODE_TTL = "msv_code_", 3600   # the one-time code of an install command (s)
+CODE_PREFIX, CODE_TTL = "msv_code_", 900   # the one-time code of an install command (s)
 STUCK_AFTER = 1.5   # intervals between the first offer of an update and a report still in the old version: the second report after the offer
 SAFE_PATH = re.compile(r"/[A-Za-z0-9._/-]+")   # what install.sh accepts
 NAME_RE = re.compile(r"^[\w .@-]{2,64}$")
