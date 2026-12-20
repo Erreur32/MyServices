@@ -8,8 +8,8 @@
     },
     "agent.py": {
       "version": "22",
-      "sha256": "037d8b089341ce5c881cbe060746b47e48e647d933f5dff9c26107318b0ff367",
-      "sig": "T35a8A1CjmIwSSj3Wl/VTBRXGVqjbof7a92GIv+kKhodmFP7/SaP1eKvOqFiMaBRW0yZrKf36qnCKyXMaJsvJazV875iklbi+aaCu0uOVZLG8mq4y+u607qGQSNWMnaRN9I66pDgViiY5Xa/KlxShu0smoWa0p3mReCsjqhInXhlV/WkwYVlO69QIuK0Lbh5pKGjySKlZ4y8mVBLjkGp1i9NbB3hFqzusFzi8EswZJly5YHsGbSB9KeOBXW7kx/Bjcy54LdMcVYIv9J76TSYkbg9Jc+AusnTpdf0y2StP/nczyFdnNnmvUPJqSEmOWZL7BhVD7FUnH6JIrzMsdoSV0Yyi3mDYlDbejQhwCrCEM7jACJkIqIr3sfa2krcUa+rF/y0+PKekqFzppC1zMpddooEqwkew/aXloZeAGce9eVEdiaIvM71FLZbWCub7q9FdpZrzifC/VYDAqrw3LXsaSm/qLxOEC5t1JFwDzaC5VHzAuT3FPOauSu6rDXvVlRQ"
+      "sha256": "24db3ba92bd2c19a5c3cd2fe3de31286facc0892ba94c87b88dfc025ad463067",
+      "sig": "TJm5Db3feCSrYNXktlAZR9d0fJJfLKXWnBrucJQCDcx6KcOGEd4UHSQUW8qeR8La8i7pooSkZPpU96KDLFLE7/lWb24+iytigaBlpYsUGiuoe2MBvzloCqfgH8SFMFWzZIsUqd189GKhDTRNx+p9+EjFzY8sxSFHwBB1Diq4wabAyLRq3GRd0j5veeU0ure+0qy2BVfl/JCkg6fGGCJCV++Q0LutZHifqsAeVB2RS1wu74+pyp9tYDDT8HtSBol+KJstbMTMbNNusiXc4JsyzAjmvNsdXaEeEnhEgEBpUfwQE7xioeOutYQa0rydGAwSogdOOmwe1frpnAbvs46tW3X+Xlx0X5tOpY548wxOynVFthQ2QqgvLnjC5ja92vitA24BsILgEyGZQEZt0oO/Un6gmUQIygPu+e3FB5LUb7yMQF10tRulTEoR4NOZhsRG2AWZuqIXn9H5nefYayqJESWMbms+V08lzCcBg7VP/jPawudftOnV66+ApKjbZw7N"
     },
     "npm-api.sh": {
       "version": "3.7.2",
