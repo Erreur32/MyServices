@@ -296,6 +296,7 @@ export function FoundFolders({ rows, unlisted, act }: Readonly<{ rows: LocalRow[
       note={<>{rows.length} {tx("trouvés,")} <b className={unlisted ? "text-warn" : "text-txt"}>{unlisted}</b> {tx("non suivis")}</>}
       cols={[{ label: tx("Machine"), className: "w-[13%]", k: "machine" }, { label: tx("Dossier"), className: "w-[26%]", k: "path" }, { label: tx("Taille"), className: "w-20", k: "size" },
         { label: tx("Dernière modification"), className: "w-32", k: "age" }, { label: tx("Suivi"), k: "covered" }]}
+      rowKeys={sort.sorted.map(({ h, x }) => `${h.id}:${x.path}`)}
       rows={sort.sorted.map(({ h, x }) => [
         <b key="h" className="font-semibold">{h.label}</b>,
         <code key="p" className="break-all font-mono text-xs">{x.path}</code>,
