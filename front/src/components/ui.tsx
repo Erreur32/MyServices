@@ -62,8 +62,8 @@ function cardLook(tone: CardTone, vivid: boolean): { frame: string; bubble: "inf
 
 /** Card with a coloured header strip (title, count in a round bubble) over a table with fixed columns and headers. Nothing is shown without a row,
  *  unless `empty` (the "all good" message) is given. `footer` goes under the table. */
-export function TableCard({ title, tone, count, cols, rows, sort, note, empty, footer, className = "", zebra = false, foldable = false, folded = false, vivid = false, tableWidth = "min-w-[420px]" }: Readonly<{
-  title: ReactNode; tone: CardTone; count?: number; cols: { label: string; className?: string; k?: string }[]; rows: ReactNode[][]; sort?: ColumnSort; note?: ReactNode; empty?: ReactNode; footer?: ReactNode; className?: string; zebra?: boolean; foldable?: boolean; folded?: boolean; vivid?: boolean; tableWidth?: string;   // zebra: every other row darker; foldable: the header strip folds the frame, `folded` is its starting state; vivid: blue frame and count, column labels on a dark band
+export function TableCard({ title, tone, count, cols, rows, rowKeys, sort, note, empty, footer, className = "", zebra = false, foldable = false, folded = false, vivid = false, tableWidth = "min-w-[420px]" }: Readonly<{
+  title: ReactNode; tone: CardTone; count?: number; cols: { label: string; className?: string; k?: string }[]; rows: ReactNode[][]; rowKeys?: string[]; sort?: ColumnSort; note?: ReactNode; empty?: ReactNode; footer?: ReactNode; className?: string; zebra?: boolean; foldable?: boolean; folded?: boolean; vivid?: boolean; tableWidth?: string;   // rowKeys: one per row, needed as soon as a cell keeps something typed (it would stay in place when the rows are sorted); zebra: every other row darker; foldable: the header strip folds the frame, `folded` is its starting state; vivid: blue frame and count, column labels on a dark band
 }>) {
   const [shut, setShut] = useState(foldable && folded);
   const n = count ?? rows.length;
@@ -86,7 +86,7 @@ export function TableCard({ title, tone, count, cols, rows, sort, note, empty, f
             </thead>
             <tbody className="divide-y divide-line/60">
               {rows.map((r, i) => (
-                <tr key={i} className={`hover:!bg-bg2/40 ${zebra ? "even:bg-bg/50" : ""}`}>
+                <tr key={rowKeys?.[i] ?? i} className={`hover:!bg-bg2/40 ${zebra ? "even:bg-bg/50" : ""}`}>
                   {r.map((cell, j) => <td key={j} className={`break-words px-4 py-2 align-top ${cols[j]?.className ?? ""}`}>{cell}</td>)}
                 </tr>
               ))}

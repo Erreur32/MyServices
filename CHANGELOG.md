@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Fixed
+- **Backup folders found:** the number of days typed for a folder now follows it when the table is sorted. It stayed in place, in front of another folder, which could then be followed with the wrong delay.
+
 ## v0.70.0 (2026-12-20)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
