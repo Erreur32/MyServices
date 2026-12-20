@@ -15,7 +15,7 @@ NOT_PHYSICAL_RE = re.compile(r"^(zram|ram|loop|nbd|dm-|fd|mmcblk)")   # lsblk ca
 
 # Attributes whose normalised VALUE is the life left (100 new, 0 worn out), best first. Read by name: the same number means something else on another brand
 LIFE_LEFT = ("Percent_Lifetime_Remain", "Percent_Lifetime_Used", "SSD_Life_Left", "Remaining_Lifetime_Perc", "Media_Wearout_Indicator", "Wear_Leveling_Count")
-ATTR_RE = re.compile(r"^\s*(\d{1,3})\s+(\S+)\s+0x[0-9a-f]{4}\s+(\d{1,3})\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+(\d+)", re.I | re.M)
+ATTR_RE = re.compile(r"^\s*(\d{1,3})\s+(\S+)\s+0x[0-9a-f]{4}\s+(\d{1,3})\s+(?:\S+\s+){5}(\d+)", re.I | re.M)   # skipped: worst, threshold, type, updated, when failed
 BAD_SECTORS = {187: "uncorrect", 197: "pending", 198: "uncorrect"}
 REFUSED_RE = re.compile(r"\bsudo:|a password is required|not allowed to execute", re.I)
 
