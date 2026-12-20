@@ -7,6 +7,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 try:
@@ -89,10 +90,12 @@ class Sources(unittest.TestCase):
         self.assertIsNone(health.read_host(hc(off=True, target=None), agent(fresh=False), None))
 
     def test_poste_eteint_garde_sa_fiche_grisee(self):
-        a = health.asleep_entry(hc(off=True), agent(fresh=False))
+        with mock.patch.object(health, "ping", return_value=False):   # no real ping from the tests
+            a = health.asleep_entry(hc(off=True), agent(fresh=False))
+            never = health.asleep_entry(hc(off=True), None)
         self.assertEqual((a["id"], a["ip"], a["os"]), ("pc", "192.168.1.60", "linux"))
         self.assertIsNotNone(a["last_seen"])
-        self.assertIsNone(health.asleep_entry(hc(off=True), None)["last_seen"])
+        self.assertIsNone(never["last_seen"])
 
     def test_machine_sans_aucune_source(self):
         self.assertIsNone(health.read_host(hc(target=None), None, None))

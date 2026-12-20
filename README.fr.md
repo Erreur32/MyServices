@@ -50,7 +50,7 @@
 > - **Les retours sont les bienvenus** : [questions et idées](https://github.com/Erreur32/MyServices/discussions), bugs et demandes de
 >   connecteur (voir plus bas). Les pull requests ne sont pas encore traitées.
 >
-> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.66.0`, `0.66.1`…).
+> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.67.0`, `0.67.1`…).
 > Détail : [CHANGELOG.md](CHANGELOG.md) (en anglais) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (en anglais).
 
 ## Local uniquement, respect de la vie privée
@@ -114,7 +114,7 @@ Ensuite :
 
 > **L'application écoute sur le port `8090`.** C'est un réglage, pas une valeur figée : si le 8090 est déjà pris sur votre machine, mettez **`MYSERVICES_PORT=8095`** (ou un autre port libre) dans un fichier `.env` à côté de `docker-compose.yaml` (exemple : [`deploy/env.example`](deploy/env.example), téléchargé par le second `curl` ci-dessus), puis lancez `docker compose up -d` et ouvrez `http://<IP>:8095/`. Le conteneur utilise le réseau de l'hôte : modifier un `ports:` ne servirait à rien.
 
-Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.66.0` une version précise, `:main` le dernier commit de la branche `main`.
+Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.67.0` une version précise, `:main` le dernier commit de la branche `main`.
 Mise à jour : copiez d'abord `./config` et `./data`, lisez [MIGRATION.md](MIGRATION.md) pour la version visée (la plupart disent « Nothing to do »), puis `docker compose pull && docker compose up -d`. Réglages et données vivent dans ces deux volumes.
 
 ---
@@ -205,7 +205,7 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 
 **Jeton et limites.**
 - Un jeton par machine, montré une seule fois ; seule son empreinte SHA-256 est gardée. Un nouveau jeton pour la même machine révoque l'ancien. Le jeton n'ouvre qu'une route (envoyer son propre relevé) : il est refusé partout ailleurs, et les jetons d'API ou de MCP sont refusés sur cette route.
-- Un relevé par minute et par agent (au-delà : `429`). Une IP qui présente 10 jetons inconnus en 15 minutes est refusée jusqu'à la fin de la fenêtre (les jetons révoqués ne comptent pas).
+- Un relevé par minute et par agent (au-delà : réponse « déjà reçu », relevé ignoré). Après 10 jetons inconnus venus d'une adresse en 15 minutes, ses mauvais jetons sont refusés sans vérification jusqu'à la fin de la fenêtre ; un bon jeton passe toujours (les jetons révoqués ne comptent pas).
 - Le nom du PC vu au premier relevé est retenu. Un relevé sous un autre nom (PC renommé, ou jeton copié sur un autre PC) est refusé tant que vous n'avez pas cliqué sur **Confirmer ce nom** sur la carte de l'agent ; l'événement est écrit au journal d'audit.
 - Comme le reste de MyServices, la page et la route de l'agent ne répondent qu'aux réseaux autorisés par `MYSERVICES_ALLOW`. Une exception : l'adresse publique d'une machine qui a un agent actif joint les routes de l'agent (relevé et scripts d'installation), rien d'autre, jusqu'à la révocation de l'agent. Le HTTP simple convient sur un réseau local de confiance ; derrière un proxy inverse, donnez à l'agent l'adresse HTTPS.
 
@@ -213,7 +213,7 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 
 **Mises à jour.** Une machine où l'agent vient d'être installé refuse les scripts que ce serveur propose : un serveur piraté ne pourrait rien y installer. Ses mises à jour se font alors en lançant une nouvelle commande sur la machine (Réglages › Agents, « Nouvelle commande »). Cochez « Accepter les nouveaux scripts » en faisant la commande (`MSV_UPDATES=1`) pour laisser l'agent se mettre à jour seul. Les agents installés avant ce choix continuent de les accepter ; `MSV_UPDATES=0` les fait refuser. Les mises à jour sont aussi signées par l'auteur, dès qu'une version porte la clé publique : un agent refuse alors un script modifié sur le serveur.
 
-**Commande d'installation.** Elle porte un code qui sert une seule fois, dans les 24 heures, jamais le jeton de l'agent.
+**Commande d'installation.** Elle porte un code qui sert une seule fois, pendant 15 minutes, jamais le jeton de l'agent.
 
 **Sauvegardes.** Cochez la case sauvegardes à la création de l'agent (`MSV_BACKUPS=1` dans la commande) : un script root posé par l'installation lit les dossiers suivis (noms, tailles, dates, jamais le contenu) et refuse tout dossier absent de la liste gardée sur la machine, `/etc/myservices-agent/backup-dirs`. `/home/backup`, `/var/backups`, `/backup` et `/backups` y sont ; `MSV_BACKUP_DIRS=/a,/b` en ajoute d'autres. Nouveaux dossiers, sauvegardes Proxmox et copies sont trouvés de la même façon, et le SSH reste le relais.
 
@@ -347,8 +347,9 @@ La page **Schémas** en propose aussi que vous créez en un clic, construits ave
 
 - **Lecture seule par construction** : les connecteurs ne font que lire (appels d'API ou commandes de lecture par SSH) : un POST sert seulement à se connecter ou à lancer une requête que certaines API imposent. Mots de passe et jetons sont stockés chiffrés (`enc:v1`) et jamais renvoyés à la page ; la clé SSH privée reste dans `config/ssh` (mode 600) et n'est jamais montrée.
 - **Comptes** : comptes locaux (admin ou lecture seule), règles de mot de passe, liste des sessions, journal d'audit (filtrable, export CSV).
-- **Double authentification** (au choix, par compte, dans le Profil) : un code à 6 chiffres donné par une appli (Google Authenticator, Aegis, 2FAS, un gestionnaire de mots de passe) après le mot de passe, réglé avec un QR code ; dix codes de secours à usage unique ; un admin peut la couper pour un autre compte dont le téléphone est perdu. La clé est gardée chiffrée, chaque code ne sert qu'une fois. Les jetons d'API et de MCP ne changent pas.
-- **Réseau** : la page ne répond par défaut qu'aux réseaux privés et à la boucle locale (`MYSERVICES_ALLOW` pour changer). Ne l'exposez pas sur Internet ; passez par un VPN ou un proxy avec authentification pour un accès à distance (`MYSERVICES_COOKIE_SECURE=1` derrière HTTPS).
+- **Mots de passe et codes faux** : 5 pour un compte depuis une adresse, 20 depuis une adresse, 100 pour un compte en 30 minutes, puis plus rien n'est accepté pendant 15 minutes. Derrière un proxy inverse, déclarez-le dans `MYSERVICES_TRUSTED_PROXIES` pour que les visiteurs soient comptés à part ; `MYSERVICES_ALLOW` s'applique alors au visiteur comme au proxy.
+- **Double authentification** (au choix, par compte, dans le Profil) : un code à 6 chiffres donné par une appli (Google Authenticator, Aegis, 2FAS, un gestionnaire de mots de passe) après le mot de passe, réglé avec un QR code ; dix codes de secours à usage unique ; un admin peut la couper pour un autre compte dont le téléphone est perdu, et `python3 -m msv.tools.manage otp-off <nom>` dans le conteneur le fait depuis le serveur. La clé est gardée chiffrée, chaque code ne sert qu'une fois. Les jetons d'API et de MCP ne changent pas.
+- **Réseau** : la page ne répond par défaut qu'aux réseaux privés et à la boucle locale (`MYSERVICES_ALLOW` pour changer). Ne l'exposez pas sur Internet ; passez par un VPN ou un proxy avec authentification pour un accès à distance, et déclarez ce proxy (`MYSERVICES_TRUSTED_PROXIES`).
 - **Le conteneur** : l'app tourne sous l'utilisateur `10001` (jamais root). Le conteneur démarre en root seulement le temps de donner `./config` et `./data` à ce compte, puis passe dessus sans plus aucune capacité noyau ; système de fichiers en lecture seule, `no-new-privileges`, pas de socket Docker (l'hôte est lu par SSH comme les autres).
 - **Garde-fou avant commit et push** : `bash scripts/install-hooks.sh` refuse jetons, mots de passe, clés, `config.json`, `.env`, bases de données et images non relues.
 
@@ -365,14 +366,15 @@ Presque tout se règle dans la page (Réglages). Fichiers et variables, pour mé
 | `./data` | la page produite, caches, état, `myservices.db` (comptes, historique, alertes) |
 | `MYSERVICES_PORT` | port de la page (défaut `8090`) |
 | `MYSERVICES_ALLOW` | réseaux autorisés à ouvrir la page (défaut : réseaux privés et boucle locale) |
+| `MYSERVICES_TRUSTED_PROXIES` | adresse de votre proxy inverse telle que MyServices la voit : celle affichée pour votre propre session dans le Profil (plusieurs : séparées par des virgules ; par défaut : aucune). MyServices lit alors l'adresse du visiteur dans le `X-Forwarded-For` qu'il envoie, et les cookies de session ne partent qu'en HTTPS quand il dit que la page est en HTTPS (`X-Forwarded-Proto`). Une adresse IP ou un réseau, jamais un nom ; un réseau ne doit contenir que des proxys. Sans elle, tous les visiteurs derrière le proxy ont l'adresse du proxy et partagent sa limite de connexion |
 | `MYSERVICES_HOST_USER` | compte SSH de l'alias `hote` (la machine hôte) |
 | `MYSERVICES_COLLECT_AT` | horaire de la collecte, `minutes heures` (défaut `0,15,30,45 *`) ; idem avec `MYSERVICES_WATCH_AT`, `MYSERVICES_HEALTH_AT` et `MYSERVICES_BACKUPS_AT` |
-| `MYSERVICES_COOKIE_SECURE` | `1` derrière un proxy inverse qui sert du HTTPS (NPM…) : les cookies de session ne partent alors qu'en HTTPS (automatique quand MyServices sert lui-même du HTTPS) |
+| `MYSERVICES_COOKIE_SECURE` | `1` : les cookies de session ne partent qu'en HTTPS, toujours ; se connecter par une adresse `http://` ne marche alors plus. Inutile derrière un proxy déclaré (`MYSERVICES_TRUSTED_PROXIES`) ou quand MyServices sert lui-même du HTTPS : c'est alors automatique, et l'adresse simple du réseau local continue de marcher |
 | `MYSERVICES_NETSCAN_EVERY` | heures entre deux recherches automatiques sur le réseau local (`6` par défaut, `0` la coupe) ; une fois posée, elle ne se change plus dans la page |
 | `MYSERVICES_GITHUB_TOKEN` | jeton GitHub facultatif (à grain fin, « Public repositories (read-only) », aucun droit) pour les dernières versions des logiciels installés à la main ; sans lui, requêtes anonymes, peu nombreuses et gardées en cache. Mettre la valeur dans `.env` et décommenter sa ligne sous `environment:` dans le compose |
 | `TZ` | fuseau horaire |
 
-Les horaires se modifient aussi à chaud dans Collecte › Tâches et horaires, sauf ceux fixés par une variable. Un exemple complet : [`deploy/compose.example.yaml`](deploy/compose.example.yaml).
+Le proxy inverse et les cookies en HTTPS seul se règlent aussi dans Réglages › Comptes et accès › Sessions et proxy, aussitôt et sans redémarrage, quand leur variable n'est pas dans le compose (`MYSERVICES_COOKIE_SECURE=0` y coupe le réglage des cookies si vous ne pouvez plus vous connecter). Les horaires se modifient aussi à chaud dans Collecte › Tâches et horaires, sauf ceux fixés par une variable. Un exemple complet : [`deploy/compose.example.yaml`](deploy/compose.example.yaml).
 
 </details>
 

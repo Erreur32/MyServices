@@ -402,6 +402,43 @@ class LinuxAgentScripts(unittest.TestCase):
             self.assertNotIn("secret", json.dumps(got))
             self.assertEqual(ns["install_options"]({"npm": {"path": "/srv/npm-api.sh"}}, 100000 + ns["SUDO_EVERY"])["npm"], "/srv/npm-api.sh")
 
+    def test_token_never_follows_a_redirect(self):
+        """An answer that sends the agent elsewhere must not carry its token there."""
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        seen = []
+
+        class Elsewhere(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(self.headers.get("Authorization"))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"ok": true}')
+
+            def log_message(self, *args):
+                """Quiet."""
+
+        class Redirects(Elsewhere):
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(302)
+                self.send_header("Location", f"http://localhost:{other.server_port}/")
+                self.end_headers()
+
+        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
+        said = []
+        ns["log"] = said.append
+        with HTTPServer(("127.0.0.1", 0), Elsewhere) as other, HTTPServer(("127.0.0.1", 0), Redirects) as first:
+            for s in (other, first):
+                threading.Thread(target=s.serve_forever, daemon=True).start()
+            answer = ns["send"]({"url": f"http://127.0.0.1:{first.server_port}", "token": "msv_agent_test"}, b"{}", tries=1)
+            for s in (other, first):
+                s.shutdown()
+        self.assertEqual(seen, [])
+        self.assertIsNone(answer)
+        self.assertIn("302", said[0])
+
     def test_smart_only_with_its_sudo_rule(self):
         """Without the smartctl rule, sudo refuses and mails a security alert: the agent does not ask at all."""
         import tempfile as tf

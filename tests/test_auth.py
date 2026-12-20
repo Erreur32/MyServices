@@ -69,7 +69,7 @@ class Accounts(unittest.TestCase):
         self.assertEqual(self.login(user="personne").json()["error"], "compte ou mot de passe incorrect")
 
     def test_lockout_after_failures(self):
-        for _ in range(auth.LOGIN_MAX_FAIL):
+        for _ in range(auth.FAIL_ACCOUNT_IP):
             self.login(pw="faux faux faux faux")
         r = self.login()  # même le bon mot de passe est refusé pendant la fenêtre
         self.assertEqual(r.status_code, 429)
@@ -151,7 +151,7 @@ class Accounts(unittest.TestCase):
     def test_password_change_rate_limited(self):
         self.login()
         h = {"X-CSRF-Token": self.c.cookies["ms_csrf"]}
-        for _ in range(auth.LOGIN_MAX_FAIL):
+        for _ in range(auth.FAIL_ACCOUNT_IP):
             self.c.post("/myservices/api/v1/me/password", json={"current": "faux faux faux", "new": "x" * 12}, headers=h)
         r = self.c.post("/myservices/api/v1/me/password", json={"current": PW, "new": "nouveau mot de passe"}, headers=h)
         self.assertEqual(r.status_code, 429)

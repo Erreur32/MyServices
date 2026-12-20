@@ -51,6 +51,8 @@ DEFAULTS = {
     "auto_mode": True,                   # mode automatique (Réglages -> Découverte) : machines trouvées ajoutées et SSH activé tout seuls ; false = tout à la main
     "netscan_every": 6,                  # h, recherche réseau automatique (la première dès le démarrage) ; 0 = coupée
     "netscan_nets": [],                  # recherche réseau : réseaux en CIDR (chacun /24 au plus) ; vide = celui de l'hôte
+    "trusted_proxies": "",               # reverse proxies whose X-Forwarded-For is believed: addresses or networks, commas (Settings → Accounts)
+    "cookie_secure": "",                 # "1": session cookies over https only, whatever the request says (Settings → Accounts)
     "session_days": 14,                  # j, durée d'une session de la page (Réglages → Comptes), 1 à 90
     "netscan_ignored": [],               # recherche réseau : appareils à ne plus proposer, [{"ip": "…", "name": "…"}] (Réglages → Recherche réseau)
     "diagrams_extra": [],                # schémas proposés que l'on a demandé de créer (Schémas → « Créer »), ex. ["reseau", "domaines"]

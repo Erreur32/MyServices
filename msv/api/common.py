@@ -116,17 +116,49 @@ def store() -> Store:
     return STORE
 
 
-def ip_of(request: Request) -> str:
+def peer_of(request: Request) -> str:
+    """The address at the other end of the connection: the visitor, or the reverse proxy in front."""
     return request.client.host if request.client else "?"
 
 
-def client_allowed(host: str | None) -> bool:
+def ip_of(request: Request, proxies: tuple | None = None) -> str:
+    """The visitor's address. X-Forwarded-For is read only when the connection comes from a declared proxy (core.trusted_proxies, or `proxies` to try a list),
+    from the right (each proxy adds what it saw at the end) up to the first address that is not one: what is further left was written by
+    the visitor. « ? » when that part cannot be read: allowed nowhere."""
+    ip, proxies = peer_of(request), core.trusted_proxies() if proxies is None else proxies
+    hops = [h.strip() for h in ",".join(request.headers.getlist("x-forwarded-for")).split(",") if h.strip()]
+    while hops and _in(ip, proxies):
+        ip = hops.pop()
+        if _address(ip) is None:
+            return "?"
+    return ip
+
+
+def _address(host: str | None):
     try:
         ip = ipaddress.ip_address(host or "")
     except ValueError:
-        return False
-    ip = getattr(ip, "ipv4_mapped", None) or ip
-    return any(ip in n for n in core.ALLOW)
+        return None
+    return getattr(ip, "ipv4_mapped", None) or ip
+
+
+def _in(host: str | None, nets) -> bool:
+    ip = _address(host)
+    return ip is not None and any(ip in n for n in nets)
+
+
+def over_https(request: Request) -> bool:
+    """The browser came over https, directly or through a reverse proxy that says so. A header anyone can write: never proof of who asks."""
+    return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+
+
+def behind_proxy(request: Request) -> bool:
+    """The connection comes from a declared reverse proxy."""
+    return _in(peer_of(request), core.trusted_proxies())
+
+
+def client_allowed(host: str | None) -> bool:
+    return _in(host, core.ALLOW)
 
 
 def same_origin(request: Request) -> bool:
@@ -170,6 +202,13 @@ def agents_store():
     return AGENTS
 
 
+def reopen_stores() -> None:
+    """The database was replaced (import): opened again at the next use, which adds the columns an older one lacks."""
+    global STORE, TOKENS, AGENTS
+    STORE = TOKENS = AGENTS = None
+    core._ALERTS = None
+
+
 def too_many_bad(ip: str) -> JSONResponse | None:
     """The refusal of an address that gave too many bad agent tokens or codes."""
     from msv.machines import agents
@@ -183,12 +222,12 @@ def agent_guard(request: Request, raw: str) -> JSONResponse | None:
     """Jeton d'agent valable : la fiche est posée dans request.state.agent."""
     from msv.machines import agents
     store_, ip = agents_store(), ip_of(request)
-    if denied := too_many_bad(ip):
-        return denied
-    try:
+    try:   # the token first: behind a proxy every agent has the same address, the wrong tokens of one must not keep the others out
         request.state.agent = store_.check(raw)
     except agents.AgentError as e:
         if str(e) in ("TOKEN_MISSING", "TOKEN_INVALID"):   # a revoked token is a known agent still retrying, not a guess
+            if denied := too_many_bad(ip):
+                return denied
             store_.note_bad(ip)
         return JSONResponse({"error": str(e), "code": str(e)}, status_code=401, headers=SECURITY_HEADERS)
     return None
@@ -216,10 +255,19 @@ def token_guard(request: Request, path: str, raw: str) -> JSONResponse | None:
     return None
 
 
+TOO_MANY_FAILURES = "trop d'échecs : réessayer dans 15 minutes"   # sign-in and account checks blocked for the account or the address
+
+
+@app.exception_handler(auth_mod.TooManyFailures)
+def too_many_failures(_request: Request, _error: Exception) -> JSONResponse:
+    """Every route that checks a password or a code (store().verify, otp_check): refused the same way."""
+    return deny(429, TOO_MANY_FAILURES)
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
-    host = request.client.host if request.client else None
-    if not client_allowed(host) and not (request.url.path in AGENT_PATHS and agents_store().allows_ip(host)):
+    hosts = {ip_of(request), peer_of(request)}   # behind a declared proxy, both must be allowed: the header never opens more than the connection does
+    if not all(client_allowed(h) or (request.url.path in AGENT_PATHS and agents_store().allows_ip(h)) for h in hosts):
         return deny(403, "réservé au réseau local")
     write = request.method not in ("GET", "HEAD", "OPTIONS")
     if write and not same_origin(request):
@@ -255,7 +303,7 @@ async def guard(request: Request, call_next):
         response.headers.setdefault("Content-Security-Policy", csp)
     # Journal : écritures et refus seulement (la page interroge le statut toutes les 30 s)
     if request.method != "GET" or response.status_code >= 400:
-        core.log(f"{request.client.host if request.client else '?'} {request.method} {request.url.path} {response.status_code}")
+        core.log(f"{ip_of(request)} {request.method} {request.url.path} {response.status_code}")
     return response
 
 

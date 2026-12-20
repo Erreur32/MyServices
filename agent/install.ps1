@@ -5,7 +5,7 @@
 #   $env:MSV_CODE  = '<one-time code made by MyServices>'
 #   iex (iwr "$env:MSV_URL/agent/install.ps1" -UseBasicParsing).Content
 #
-# The code works once, for 24 hours: it is exchanged for the token of this PC, which is never shown ($env:MSV_TOKEN still gives a token directly).
+# The code works once, for 15 minutes: it is exchanged for the token of this PC, which is never shown ($env:MSV_TOKEN still gives a token directly).
 # Plain http beyond the local network or a VPN is refused, the token would cross the internet unencrypted: $env:MSV_ALLOW_HTTP = '1' accepts it.
 # New scripts offered by MyServices: $env:MSV_UPDATES = '1' accepts them, '0' refuses them (this command is then the only way to update).
 # Not given: a new install refuses them, an agent already there keeps its choice (installed before this option: it accepts).
@@ -66,11 +66,11 @@ $ConfigPath = Join-Path $Dir 'config.json'
 # The one-time code of the command is exchanged here, once everything above went well, for the token of this PC
 if ($Code) {
   $Token = ''
-  try { $Token = [string](Invoke-RestMethod -Uri "$Url/api/v1/agent/enroll" -Method Post -ContentType 'application/json' -Body (ConvertTo-Json @{ code = $Code }) -TimeoutSec 30).token } catch { Write-Verbose "code refused: $_" }
+  try { $Token = [string](Invoke-RestMethod -Uri "$Url/api/v1/agent/enroll" -Method Post -MaximumRedirection 0 -ContentType 'application/json' -Body (ConvertTo-Json @{ code = $Code }) -TimeoutSec 30).token } catch { Write-Verbose "code refused: $_" }
   if (-not $Token -and (Test-Path $ConfigPath)) {   # the same command run again: the PC already has its token
     try { $old = Get-Content $ConfigPath -Raw | ConvertFrom-Json; if ($old.url -eq $Url) { $Token = [string]$old.token; Ok 'Code already used: the token of this PC is kept' } } catch { Write-Verbose "old config.json not read: $_" }
   }
-  if ($Token -notmatch '^msv_agent_[A-Za-z0-9_-]+$') { Die 'The code of this command was refused (it works once, for 24 hours): make a new command in MyServices, Settings -> Agents' }
+  if ($Token -notmatch '^msv_agent_[A-Za-z0-9_-]+$') { Die 'The code of this command was refused (it works once, for 15 minutes): make a new command in MyServices, Settings -> Agents' }
 }
 $updates = $env:MSV_UPDATES -eq '1'
 if (-not $env:MSV_UPDATES -and (Test-Path $ConfigPath)) {

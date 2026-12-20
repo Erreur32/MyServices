@@ -11,6 +11,35 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.67.0 (2026-12-20)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Security
+- **Two-factor sign-in, phone and recovery codes lost:** `docker compose exec myservices python3 -m msv.tools.manage otp-off <name>` turns it off from the server and closes the sessions of the account. Until now an only admin stayed locked out. Changing a password still leaves two-factor sign-in on.
+- **Turning two-factor sign-in on signs out the other browsers** of the account: their sessions were opened with the password alone.
+- **Wrong passwords and codes are counted per account and address (5), per address (20) and per account (100)** within 30 minutes, then refused for 15 minutes. Until now only the address counted: one person's mistakes kept out everyone behind the same reverse proxy, guesses sent from several addresses were never stopped, and signing in with any account gave new guesses on another one. Guesses sent together no longer slip through, and an IPv6 visitor is counted by its /64.
+- **`MYSERVICES_TRUSTED_PROXIES`, new and empty by default:** the address of your reverse proxy. MyServices then reads the visitor's real address in `X-Forwarded-For`, for the limits, the journal and the sessions. `MYSERVICES_ALLOW` applies to the visitor as well as to the proxy. Without it, nothing changes: the header is ignored.
+- **The reverse proxy and the https-only cookies are also set in Settings › Accounts and access › Sessions and proxy**, at once and without editing the compose file, which still wins when it names them. The page offers the proxy it came through, and refuses a setting that would lock you out; importing the settings of another installation leaves these two as they are. Through a declared proxy, cookies of an https page are marked Secure by themselves, and signing in over http on the local network keeps working.
+- **An admin who turns off the two-factor sign-in of an account also closes its sessions.**
+- **The sign-in says when the codes of the app cannot be read** (`config/secret.key` missing or replaced): use a recovery code. It only said « wrong code ».
+- **Wrong codes typed in the profile count like wrong passwords** (turning it off, new recovery codes).
+- **The journal says when the password was right and the code is awaited.** Such a line without a sign-in after it means that someone knows the password.
+- **Wrong agent tokens no longer silence the other agents.** Behind a reverse proxy every agent has the same address: ten wrong tokens from one machine had the good ones refused for 15 minutes. A good token, or a good install code, now always passes; guessing is still stopped.
+- **The agents never follow a redirect with their token** (Linux agent 21, Windows agent 14), nor the Windows installer with its code. An answer that sent it to another server made it show its token there. Give the agent the final address of MyServices.
+- **The code of an install command works for 15 minutes** instead of 24 hours. The API answer that creates an agent (`POST /api/v1/agents`, `agents_config` in MCP) no longer holds its token, only the code and the command.
+
+### Changed
+- **Settings › Accounts and access, redone the same way:** the accounts in a sortable table, « Manage » unfolds the actions of a line, a new account is made in a window; session length and reverse proxy in their own sub-tab (`#settings/accounts/signin`).
+- **Profile, redone with sub-tabs:** Account, Security, Sessions and Appearance, each with its own address (`#profile/security`). Aligned frames, labels on the left, buttons at the foot; the sessions are in a table.
+- **The install command of an agent proposes the https address of MyServices** when the agent would send in clear: the address of the page (Settings), else the domain of MyServices behind your reverse proxy. The former address is one click away, for a machine that cannot reach the domain.
+- **The install of an agent says what to do when the command stops on a certificate error** (https address with a self-made or expired certificate).
+- **The « accept this address over plain http » box is gone** from the install of an agent: across the internet, use https or a VPN. The installers still refuse such an address; `MSV_ALLOW_HTTP=1` typed by hand remains. Plain http on the local network still works, now with a warning that nothing is encrypted there, and agents already installed keep working.
+- **Agents that report close together have their health read again in one pass**, up to 30 seconds after the first one, instead of one process each. A first report or a new health level is still read at once.
+
+### Fixed
+- **A report received while a health pass was running is no longer left aside** until the next report of that machine.
+
 ## v0.66.0 (2026-12-19)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

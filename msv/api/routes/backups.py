@@ -10,6 +10,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
+from msv.api import common
 from msv.api import server as core
 from msv.core.auth import db_path
 from msv.api.common import API, admin_only, admin_write, deny, ip_of, session_admin, store
@@ -471,8 +472,6 @@ def _confirmed(request: Request, password: str) -> JSONResponse | None:
     if denied := session_admin(request):
         return denied
     u, ip = request.state.user, ip_of(request)
-    if store().too_many_failures(ip):
-        return deny(429, "trop d'échecs : réessayer dans 15 minutes")
     if store().verify(u["username"], password, ip) is None:
         return deny(401, "mot de passe incorrect")
     return None
@@ -528,6 +527,8 @@ def system_import(body: ImportApplyBody, request: Request):
         out = ct.apply(data, body.parts, _places(), body.replace_app_keys)
     except ct.TransferError as e:
         return deny(400, str(e))
+    if "accounts" in body.parts:
+        common.reopen_stores()
     store().audit("configuration importée", request.state.user["username"], ip_of(request), ",".join(body.parts))
     from msv.collect import system
     return {"ok": True, **out, **system.after_import(core, body.parts)}

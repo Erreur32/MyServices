@@ -15,6 +15,7 @@ Accès : réseaux de MYSERVICES_ALLOW seulement (défaut : réseaux privés, Tai
 """
 from __future__ import annotations
 
+import functools
 import ipaddress
 import json
 import re
@@ -51,6 +52,23 @@ COOLDOWN = int(os.environ.get("MYSERVICES_REFRESH_COOLDOWN", "300"))
 PROGRESS = os.environ.get("MYSERVICES_PROGRESS") or str(Path(CFG["state_dir"]) / "progress.json")
 ALLOW = [ipaddress.ip_network(n.strip(), strict=False) for n in os.environ.get(
     "MYSERVICES_ALLOW", "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,127.0.0.0/8,::1/128").split(",") if n.strip()]
+
+
+@functools.lru_cache(maxsize=8)
+def proxies(spec: str) -> tuple:
+    """The networks of a list of reverse proxies (addresses or networks, separated by commas); ValueError when it cannot be read."""
+    nets = tuple(ipaddress.ip_network(n.strip(), strict=False) for n in spec.split(",") if n.strip())
+    if any(n.prefixlen == 0 for n in nets):
+        raise ValueError("every address would be trusted")
+    return nets
+
+
+def trusted_proxies() -> tuple:
+    """The proxies whose X-Forwarded-For is believed (MYSERVICES_TRUSTED_PROXIES, else the settings); none by default, or when the list is wrong."""
+    try:
+        return proxies(CFG.get("trusted_proxies") or "")
+    except ValueError:
+        return ()
 
 
 def _hours(spec: str) -> set[int] | None:
@@ -155,6 +173,60 @@ def run_chain(names: list[str], why: str, args: tuple = ()) -> None:
             while TASKS[name]["proc"] is not None:
                 time.sleep(1)
     threading.Thread(target=go, daemon=True, name="chain").start()
+
+
+REREAD_WAIT = 30   # s: reports of agents received within it have their health read again in one pass
+REREAD_BUSY = 5    # s before another try when a health pass is already running
+
+
+class AgentReads:
+    """The machines whose agent sent a report, waiting for their health to be read again: one process for those that report close together,
+    and none forgotten when a pass is already running. A first report or a new level (an alert may follow) does not wait."""
+
+    def __init__(self) -> None:
+        self._lock, self._why, self._timer = threading.Lock(), {}, None
+
+    def add(self, ip: str, why: str, at_once: bool) -> None:
+        with self._lock:
+            self._why[ip] = why
+        if at_once or REREAD_WAIT <= 0:
+            self._read()
+        else:
+            self._later(REREAD_WAIT)
+
+    def waiting(self) -> bool:
+        with self._lock:
+            return bool(self._why or self._timer)
+
+    def _later(self, wait: float) -> None:
+        with self._lock:
+            if self._timer is None:
+                self._timer = threading.Timer(wait, self._due)
+                self._timer.daemon = True
+                self._timer.start()
+
+    def _due(self) -> None:
+        with self._lock:
+            self._timer = None
+        self._read()
+
+    def _read(self) -> None:
+        with self._lock:
+            got, self._why = self._why, {}
+        if not got or STOPPING.is_set() or not enabled("health"):
+            return
+        try:
+            started = run_task("health", " ; ".join(got.values()), ("--only", ",".join(got), "--agent"))
+        except OSError as e:   # no process can be started just now
+            log(f"health : {e}")
+            started = False
+        if not started:
+            with self._lock:
+                self._why = {**got, **self._why}
+            self._later(REREAD_BUSY)
+
+
+AGENT_READS = AgentReads()
 
 
 def alerts_on() -> bool:

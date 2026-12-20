@@ -5,13 +5,15 @@
 - Session : jeton aléatoire de 32 octets dans un cookie HttpOnly + SameSite=Strict ; la base ne garde
   que son empreinte SHA-256 (une copie de la base ne permet pas de se connecter). Durée : SESSION_DAYS,
   prolongée à l'usage. Jeton CSRF propre à la session, à renvoyer dans l'en-tête X-CSRF-Token.
-- Limite : LOGIN_MAX_FAIL échecs par IP en LOGIN_WINDOW s, puis refus (429) jusqu'à la fin de la fenêtre.
+- Limite : échecs comptés par compte et adresse, par adresse et par compte (FAIL_*) sur LOGIN_WINDOW s, puis refus (429)
+  pendant LOGIN_BLOCK s ; gardés en base, comptés avant la vérification (des essais envoyés ensemble ne passent pas).
 - Premier compte : créé depuis la page de connexion tant qu'aucun n'existe (create_first_admin, api.py).
 - Audit : connexions (réussies ou non), déconnexions, passages demandés, changements de comptes.
 """
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import re
 import secrets
 import sqlite3
@@ -28,9 +30,10 @@ from msv.core.config import db_path  # noqa: F401  (re-exported: most callers im
 ROLES = ("admin", "viewer")
 SESSION_DAYS = 14                # modifiable (Réglages → Comptes) : set_session_days
 SESSION_DAYS_MAX = 90
-LOGIN_MAX_FAIL = 10
-LOGIN_WINDOW = 15 * 60
-_ADD_FAILURE = "INSERT INTO login_failures (ip, ts) VALUES (?, ?)"
+FAIL_ACCOUNT_IP, FAIL_IP, FAIL_ACCOUNT = 5, 20, 100   # failures allowed for one account from one address, from one address, for one account
+LOGIN_WINDOW = 30 * 60           # s: how long a failure counts
+LOGIN_BLOCK = 15 * 60            # s: how long the refusal lasts after the last failure
+_CLOSE_SESSIONS = "DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)"
 USERNAME_RE = re.compile(r"^[a-zA-Z0-9._@-]{2,64}$")
 PASSWORD_MIN = 12
 
@@ -54,7 +57,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   csrf TEXT NOT NULL, created REAL NOT NULL, expires REAL NOT NULL, ip TEXT);
-CREATE TABLE IF NOT EXISTS login_failures (ip TEXT NOT NULL, ts REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS login_failures (ip TEXT NOT NULL, ts REAL NOT NULL, account TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS resets (
   token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created REAL NOT NULL, expires REAL NOT NULL, ip TEXT);
@@ -74,6 +77,40 @@ class OtpNeeded(Exception):
     """Right password, two-factor sign-in on: the code is asked for (no session yet, no failure counted)."""
 
 
+class OtpUnreadable(Exception):
+    """Right password, but the app's key cannot be read (config/secret.key missing or replaced): only a recovery code works."""
+
+
+class TooManyFailures(Exception):
+    """Too many failures for this account or this address: nothing is checked."""
+
+
+def _network(ip: str) -> str:
+    """What failures are counted by: the address, or its /64 in IPv6 (one visitor has the whole /64)."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    a = getattr(a, "ipv4_mapped", None) or a
+    return str(a) if a.version == 4 else str(ipaddress.ip_network((a, 64), strict=False))
+
+
+def _account(username: str | None) -> str:
+    return (username or "").lower()[:64]
+
+
+def _blocked(db: sqlite3.Connection, account: str, net: str) -> bool:
+    now = time.time()
+    checks = [("ip = ?", (net,), FAIL_IP)]
+    if account:
+        checks += [("account = ? AND ip = ?", (account, net), FAIL_ACCOUNT_IP), ("account = ?", (account,), FAIL_ACCOUNT)]
+    for where, args, limit in checks:
+        n, last = db.execute(f"SELECT COUNT(*), MAX(ts) FROM login_failures WHERE ts > ? AND {where}", (now - LOGIN_WINDOW, *args)).fetchone()
+        if n >= limit and last > now - LOGIN_BLOCK:
+            return True
+    return False
+
+
 class Store:
     def __init__(self, path: str | Path):
         self.path = str(path)
@@ -90,6 +127,8 @@ class Store:
                 db.execute("ALTER TABLE users ADD COLUMN otp_secret TEXT")
                 db.execute("ALTER TABLE users ADD COLUMN otp_pending TEXT")
                 db.execute("ALTER TABLE users ADD COLUMN otp_step INTEGER NOT NULL DEFAULT 0")
+            if "account" not in {r["name"] for r in db.execute("PRAGMA table_info(login_failures)")}:   # counted by address only before 0.67
+                db.execute("ALTER TABLE login_failures ADD COLUMN account TEXT NOT NULL DEFAULT ''")
         try:
             Path(self.path).chmod(0o600)
         except OSError:
@@ -147,7 +186,7 @@ class Store:
         check_password(password)
         with _lock, self._db() as db:
             n = db.execute("UPDATE users SET password = ? WHERE username = ?", (_ph.hash(password), username)).rowcount
-            db.execute("DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)", (username,))
+            db.execute(_CLOSE_SESSIONS, (username,))
         if not n:
             raise AuthError(f"compte « {username} » inconnu")
 
@@ -222,11 +261,6 @@ class Store:
             db.execute("DELETE FROM sessions WHERE user_id = ?", (row["id"],))
         return row["username"]
 
-    def note_failure(self, ip: str) -> None:
-        """Counts a request against the same limit as a failed sign-in (forgotten password asked)."""
-        with self._db() as db:
-            db.execute(_ADD_FAILURE, (ip, time.time()))
-
     def delete_user(self, username: str) -> None:
         with _lock, self._db() as db:
             row = _user_row(db, username)
@@ -251,14 +285,28 @@ class Store:
                     db.execute("DELETE FROM sessions WHERE user_id = ?", (row["id"],))
 
     # ── connexion ──
-    def too_many_failures(self, ip: str) -> bool:
+    def too_many_failures(self, ip: str, username: str = "") -> bool:
         with self._db() as db:
-            db.execute("DELETE FROM login_failures WHERE ts < ?", (time.time() - LOGIN_WINDOW,))
-            return db.execute("SELECT COUNT(*) FROM login_failures WHERE ip = ?", (ip,)).fetchone()[0] >= LOGIN_MAX_FAIL
+            return _blocked(db, _account(username), _network(ip))
+
+    def count_failure(self, ip: str, username: str = "") -> int:
+        """A failure, written before the password or the code is checked (TooManyFailures when the limit is reached) and taken back by
+        forget_failure if it was right. Without an account (reset link): counted for the address only."""
+        account, net, now = _account(username), _network(ip), time.time()
+        with _lock, self._db() as db:
+            db.execute("DELETE FROM login_failures WHERE ts < ?", (now - LOGIN_WINDOW,))
+            if _blocked(db, account, net):
+                raise TooManyFailures()
+            return db.execute("INSERT INTO login_failures (ip, ts, account) VALUES (?, ?, ?)", (net, now, account)).lastrowid
+
+    def forget_failure(self, failure: int) -> None:
+        with self._db() as db:
+            db.execute("DELETE FROM login_failures WHERE rowid = ?", (failure,))
 
     def verify(self, username: str, password: str, ip: str) -> sqlite3.Row | None:
-        """Compte si le mot de passe est bon ; None sinon (échec compté pour l'IP, même durée de calcul
-        pour un compte inconnu)."""
+        """Compte si le mot de passe est bon ; None sinon (échec compté, même durée de calcul pour un compte inconnu).
+        TooManyFailures : trop d'échecs, rien n'est vérifié."""
+        failure = self.count_failure(ip, username)
         with self._db() as db:
             row = db.execute("SELECT * FROM users WHERE username = ? AND disabled = 0", (username or "",)).fetchone()
         try:
@@ -267,23 +315,22 @@ class Store:
         except (VerifyMismatchError, VerificationError, InvalidHashError):
             ok = False
         if not ok:
-            with self._db() as db:
-                db.execute(_ADD_FAILURE, (ip, time.time()))
             return None
+        self.forget_failure(failure)
         return row
 
     def login(self, username: str, password: str, ip: str, otp: str | None = None) -> tuple[str, str, dict] | None:
         """(jeton de session, jeton CSRF, compte) ; None si refus. With two-factor sign-in on: OtpNeeded without a code, None (a failure
-        counted) with a wrong one."""
+        counted) with a wrong one, OtpUnreadable when only a recovery code could work."""
         row = self.verify(username, password, ip)
         if row is None:
             return None
         if row["otp_secret"]:
             if not totp.clean(otp):
                 raise OtpNeeded()
-            if not self._otp_ok(dict(row), otp):
-                with self._db() as db:
-                    db.execute(_ADD_FAILURE, (ip, time.time()))
+            if not self.otp_check(username, otp, ip):
+                if totp.readable(row["otp_secret"]) is None:
+                    raise OtpUnreadable()
                 return None
         token, csrf, now = secrets.token_urlsafe(32), secrets.token_urlsafe(24), time.time()
         with self._db() as db:
@@ -292,7 +339,7 @@ class Store:
             db.execute("INSERT INTO sessions (token_hash, user_id, csrf, created, expires, ip) VALUES (?, ?, ?, ?, ?, ?)",
                        (_h(token), row["id"], csrf, now, now + SESSION_DAYS * 86400, ip))
             db.execute("UPDATE users SET last_login = ? WHERE id = ?", (now, row["id"]))
-            db.execute("DELETE FROM login_failures WHERE ip = ?", (ip,))
+            db.execute("UPDATE login_failures SET account = '' WHERE account = ?", (_account(username),))   # still counted for the address
             db.execute("DELETE FROM sessions WHERE expires < ?", (now,))
         return token, csrf, {"username": row["username"], "role": row["role"]}
 
@@ -341,10 +388,15 @@ class Store:
             db.execute("UPDATE users SET otp_secret = otp_pending, otp_pending = NULL, otp_step = ? WHERE id = ?", (step, row["id"]))
         return self._new_recovery(row["id"])
 
-    def otp_check(self, username: str, code: str | None) -> bool:
-        """For changes made while signed in (turn off, new recovery codes): the app's code or a recovery code."""
+    def otp_check(self, username: str, code: str | None, ip: str) -> bool:
+        """The app's code or a recovery code, at the sign-in and for changes made while signed in (turn off, new recovery codes).
+        A wrong one counts like a wrong password."""
         row = self._otp_row(username)
-        return bool(row["otp_secret"]) and self._otp_ok(row, code) is not None
+        failure = self.count_failure(ip, username)
+        if not row["otp_secret"] or self._otp_ok(row, code) is None:
+            return False
+        self.forget_failure(failure)
+        return True
 
     def otp_new_recovery(self, username: str) -> list[str]:
         return self._new_recovery(self._otp_row(username)["id"])
@@ -395,6 +447,11 @@ class Store:
         with self._db() as db:
             return db.execute("DELETE FROM sessions WHERE token_hash != ? AND user_id = (SELECT id FROM users WHERE username = ?)",
                               (_h(token), username)).rowcount
+
+    def close_sessions(self, username: str) -> None:
+        """Every session of the account (two-factor sign-in turned off by an admin or from the command line)."""
+        with self._db() as db:
+            db.execute(_CLOSE_SESSIONS, (username,))
 
     def logout(self, token: str | None) -> None:
         if token:

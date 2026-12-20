@@ -3,12 +3,15 @@ that asks for the code, the profile routes (password asked again, never an API t
   To run in the image (FastAPI, cryptography): python3 -m unittest discover -s tests
 """
 import base64
+import contextlib
+import io
 import os
 import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from msv.core import totp  # noqa: E402
@@ -16,7 +19,9 @@ from msv.core import totp  # noqa: E402
 try:
     from fastapi.testclient import TestClient
     from msv.api import api, common, server
-    from msv.core import auth, tokens
+    from msv.core import app_user, auth, tokens
+    with mock.patch.object(app_user, "drop_root"):   # it would start the whole test run again as the app's account
+        from msv.tools import manage
 except ImportError:
     api = None
 
@@ -121,6 +126,23 @@ class SignIn(unittest.TestCase):
         self.assertEqual(self.sign_in(other, otp=totp.code_at(secret, int(time.time() // 30) + 1)).status_code, 401)   # refused, no crash
         self.assertEqual(self.sign_in(other, otp=recovery[2]).status_code, 200)
 
+    def test_lost_secret_key_is_said_once_the_password_is_right(self):
+        self.turn_on()
+        with mock.patch.object(totp, "readable", return_value=None):
+            r = self.sign_in(self.c, otp="123456")
+            self.assertEqual(r.status_code, 401)
+            self.assertIn("code de secours", r.json()["error"])
+            wrong = self.c.post(BASE + "/login", json={"username": "jo", "password": "faux faux faux", "otp": "123456"}).json()["error"]
+            self.assertNotIn("code de secours", wrong)
+
+    def test_admin_reset_closes_the_sessions(self):
+        self.turn_on()
+        self.assertEqual(self.c.get(BASE + "/me").status_code, 200)
+        admin = TestClient(api.app, client=("192.168.1.64", 50000))
+        self.sign_in(admin, user="max")
+        self.assertEqual(admin.post(BASE + "/users/jo/otp/reset").status_code, 200)
+        self.assertEqual(self.c.get(BASE + "/me").status_code, 401)
+
     def test_turn_off_needs_password_and_code(self):
         _, recovery = self.turn_on()
         self.assertEqual(self.c.post(BASE + "/me/otp/disable", json={"password": PW, "code": "999999"}).status_code, 401)
@@ -133,7 +155,7 @@ class SignIn(unittest.TestCase):
         r = self.c.post(BASE + "/me/otp/recovery", json={"password": PW, "code": recovery[2]})
         self.assertEqual(r.status_code, 200)
         self.assertNotIn(recovery[3], r.json()["recovery"])
-        self.assertFalse(common.STORE.otp_check("jo", recovery[3]))
+        self.assertFalse(common.STORE.otp_check("jo", recovery[3], "192.168.1.50"))
 
     def test_admin_resets_another_account_only(self):
         self.turn_on()
@@ -148,6 +170,43 @@ class SignIn(unittest.TestCase):
         raw, _ = common.TOKENS.create("api", "script", "admin", 30, "jo")
         r = TestClient(api.app, client=("192.168.1.65", 50000)).get(BASE + "/me/otp", headers={"Authorization": "Bearer " + raw})
         self.assertIn(r.status_code, (400, 401, 403))
+
+    def test_turning_on_signs_out_the_other_browsers(self):
+        other = TestClient(api.app, client=("192.168.1.67", 50000))
+        self.sign_in(other)
+        self.turn_on()
+        self.assertEqual(other.get(BASE + "/me").status_code, 401)   # opened with the password alone
+        self.assertEqual(self.c.get(BASE + "/me").status_code, 200)
+
+    def test_wrong_codes_in_the_profile_lock_like_the_sign_in(self):
+        for path in ("disable", "recovery"):
+            with self.subTest(path):
+                self.c = TestClient(api.app, client=(f"192.168.1.{70 + len(path)}", 50000))
+                common.STORE.otp_off("jo")
+                _, recovery = self.turn_on()
+                for _ in range(10):
+                    self.c.post(f"{BASE}/me/otp/{path}", json={"password": PW, "code": "wrong"})
+                right = self.c.post(f"{BASE}/me/otp/{path}", json={"password": PW, "code": recovery[0]})
+                self.assertEqual(right.status_code, 429)   # even the right code now waits
+
+    def test_right_password_without_the_code_is_in_the_journal(self):
+        self.turn_on()
+        self.sign_in(TestClient(api.app, client=("192.168.1.69", 50000)))
+        journal = self.c.get(BASE + "/audit").json()["audit"]
+        self.assertIn(("mot de passe bon, code attendu", "jo", "192.168.1.69"), [(a["action"], a["username"], a["ip"]) for a in journal])
+
+    def command(self, *args) -> int:
+        """`python3 -m msv.tools.manage <args>` on the database of the test."""
+        with mock.patch.object(manage, "DB", Path(self.tmp.name) / "myservices.db"), mock.patch.object(sys, "argv", ["manage", *args]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            return manage.main()
+
+    def test_command_line_lets_a_locked_out_admin_back_in(self):
+        self.turn_on()
+        self.assertEqual(self.command("otp-off", "jo"), 0)
+        self.assertEqual(self.c.get(BASE + "/me").status_code, 401)   # sessions closed
+        self.assertEqual(self.sign_in(TestClient(api.app, client=("192.168.1.66", 50000))).status_code, 200)   # the password alone
+        self.assertIn(("double authentification coupée", "jo"), [(a["action"], a["detail"]) for a in common.STORE.audit_log(10)])
 
 
 if __name__ == "__main__":

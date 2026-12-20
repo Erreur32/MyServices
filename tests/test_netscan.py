@@ -138,7 +138,7 @@ class GuessOs(unittest.TestCase):
 class Describe(unittest.TestCase):
     def test_ports_indices_et_applis(self):
         d = netscan._describe("10.0.0.9", probe=lambda ip, p: p in (8006, 443, 80), lookup=lambda ip: ("pve.lan", [], []),
-                              banner=lambda ip, p: p == 22, ssh=(22,))
+                              banner=lambda ip, p: p == 22, ssh=(22,), page=lambda ip, p: None)
         self.assertEqual(d["name"], "pve")
         self.assertEqual(sorted(d["ports"]), [22, 80, 443, 8006])
         self.assertEqual(d["hints"], ["SSH", "web :80", "web :443"])  # 8006 : l'appli remplace l'indice de port
@@ -178,7 +178,8 @@ class Describe(unittest.TestCase):
     def test_sans_nom_dns(self):
         def no_name(ip):
             raise OSError
-        d = netscan._describe("10.0.0.9", probe=lambda ip, p: False, lookup=no_name)
+        d = netscan._describe("10.0.0.9", probe=lambda ip, p: False, lookup=no_name,
+                              banner=lambda ip, p: False, ssh=(22,))
         self.assertEqual((d["name"], d["ports"], d["hints"]), ("", [], []))
 
 
@@ -198,7 +199,8 @@ class Describe(unittest.TestCase):
         self.assertEqual((asked, d["pages"], d["title"]), ([], [], None))
 
     def test_appli_reconnue_ne_double_pas_l_indice(self):
-        d = netscan._describe("10.0.0.9", probe=lambda ip, p: p in (8123, 32400, 81, 445), lookup=lambda ip: ("ha", [], []))
+        d = netscan._describe("10.0.0.9", probe=lambda ip, p: p in (8123, 32400, 81, 445), lookup=lambda ip: ("ha", [], []),
+                              banner=lambda ip, p: False, ssh=(22,))
         self.assertEqual(d["hints"], ["partage SMB"])
         self.assertEqual(sorted(d["apps"]), ["Home Assistant", "Nginx Proxy Manager", "Plex"])
 

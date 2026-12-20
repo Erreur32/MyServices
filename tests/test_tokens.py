@@ -121,7 +121,8 @@ class Tokens(unittest.TestCase):
         self.assertEqual(helped["revoke"]["params"]["required"], ["aid"])
         made = tool("agents_config", {"action": "create", "params": {"ip": "10.0.0.7", "name": "pc-test"}})
         self.assertFalse(made.get("isError"), made)
-        self.assertTrue(made["structuredContent"]["token"].startswith("msv_agent_"))
+        self.assertIn(made["structuredContent"]["code"], made["structuredContent"]["command"])
+        self.assertNotIn("msv_agent_", str(made))   # the token is never given, only the one-time code
         listed = tool("agents_config", {"action": "list"})["structuredContent"]["agents"]
         self.assertEqual([a["name"] for a in listed], ["pc-test"])
         self.assertFalse(tool("agents_config", {"action": "revoke", "params": {"aid": listed[0]["id"]}}).get("isError"))
@@ -138,9 +139,10 @@ class Tokens(unittest.TestCase):
         settings = tool("settings_config", {"action": "help"})["structuredContent"]["actions"]
         self.assertIn("mail_set", settings)   # each one a real route: help would fail on a wrong path
         self.assertIn("task_run", settings)
-        for read in ("mail_get", "tasks_list", "live_get", "updates_get", "alerts_list"):
-            self.assertFalse(tool("settings_config", {"action": read}).get("isError"), read)
-        self.assertNotIn("changelog", tool("settings_config", {"action": "updates_get"})["structuredContent"])   # 200 KB of no use here
+        with mock.patch("msv.core.about.fetch_latest", side_effect=OSError("offline")):   # updates_get asks GitHub otherwise
+            for read in ("mail_get", "tasks_list", "live_get", "updates_get", "alerts_list"):
+                self.assertFalse(tool("settings_config", {"action": read}).get("isError"), read)
+            self.assertNotIn("changelog", tool("settings_config", {"action": "updates_get"})["structuredContent"])   # 200 KB of no use here
         self.assertIn("cid", tool("settings_config", {"action": "channel_delete", "params": {}})["content"][0]["text"])
         self.assertIn("jeton", tool("settings_config", {"action": "mail_test"})["content"][0]["text"])   # creator has no address yet
         common.STORE.set_email("admin", "admin@example.test")

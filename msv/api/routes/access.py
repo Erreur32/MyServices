@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from msv.api import server as core
-from msv.api.common import AGENT_ENROLL, AGENT_REPORT, API, MCP, SECURITY_HEADERS, admin_only, admin_write, agents_store, app, deny, ip_of, session_admin, store, tokens_store, too_many_bad
+from msv.api.common import AGENT_ENROLL, AGENT_REPORT, API, MCP, SECURITY_HEADERS, admin_only, admin_write, agents_store, app, deny, ip_of, read_produced, session_admin, store, tokens_store, too_many_bad
 
 router = APIRouter()
 
@@ -131,8 +131,6 @@ def tokens_create(body: NewToken, request: Request):
         return denied
     u, ip = request.state.user, ip_of(request)
     if body.level == "admin":
-        if store().too_many_failures(ip):
-            return deny(429, "trop d'échecs : réessayer dans 15 minutes")
         if store().verify(u["username"], body.password or "", ip) is None:
             return deny(401, "mot de passe incorrect (requis pour un jeton admin)")
     try:
@@ -178,11 +176,11 @@ def too_soon(a: dict) -> dict | None:
 def refresh_after_report(a: dict, report: dict, before, now) -> None:
     """Relit la santé (et, au premier relevé ou après une mise à jour d'agent, la collecte) sans attendre le prochain horaire.
     Only this machine is read again, from its report (--only, --agent: no SSH, no new call to an API), even when its level changed: its events
-    and alerts come from that pass as from a full one."""
+    and alerts come from that pass as from a full one. Machines that report close together share one pass (server.AgentReads)."""
     first, upgraded = not a["last_seen"], str(report.get("version") or "") != (a.get("version") or "")
     if core.enabled("health"):
-        why = f"relevé de l'agent {a['name']}" + (f" : {before or 'premier'} → {now}" if first or before != now else "")
-        core.run_task("health", why, ("--only", a["ip"], "--agent"))
+        news = first or before != now
+        core.AGENT_READS.add(a["ip"], f"relevé de l'agent {a['name']}" + (f" : {before or 'premier'} → {now}" if news else ""), at_once=news)
     # Premier relevé, agent réinstallé dans une autre version ou revenu d'un silence : système, matériel et ports (lus à la collecte) apparaissent sans attendre l'horaire
     if (first or upgraded or a["state"] == "silencieux") and core.enabled("collect"):
         core.run_chain(["collect"], f"relevé de l'agent {a['name']} (version {report.get('version')})")
@@ -195,9 +193,9 @@ class EnrollCode(BaseModel):
 @router.post(AGENT_ENROLL, tags=["agents"], summary="Échanger le code à usage unique d'une commande d'installation contre le jeton de l'agent")
 def agent_enroll(body: EnrollCode, request: Request):
     ip = ip_of(request)
-    if denied := too_many_bad(ip):
-        return denied
-    if (got := agents_store().enroll(body.code)) is None:
+    if (got := agents_store().enroll(body.code)) is None:   # the code first, like the token of a report (agent_guard)
+        if denied := too_many_bad(ip):
+            return denied
         agents_store().note_bad(ip)
         return deny(401, "code déjà utilisé, expiré ou inconnu : créer une nouvelle commande")
     raw, info = got
@@ -356,7 +354,7 @@ def agents_list(request: Request):
     return {"agents": rows, "report_path": AGENT_REPORT}
 
 
-@router.post(API + "/agents", tags=["agents"], summary="Créer un agent pour une machine (jeton affiché une seule fois)")
+@router.post(API + "/agents", tags=["agents"], summary="Créer un agent pour une machine (commande d'installation à code unique, valable 15 min ; jamais le jeton)")
 def agents_create(body: NewAgent, request: Request):
     from msv.machines import agents
     if denied := admin_write(request):
@@ -364,12 +362,13 @@ def agents_create(body: NewAgent, request: Request):
     u, ip = request.state.user, ip_of(request)
     try:
         url = agents.clean_url(body.url) if body.url else base_url(request)
-        raw, info = agents_store().create(body.ip, body.name, u["username"], body.kind)
+        _, info = agents_store().create(body.ip, body.name, u["username"], body.kind)
         code = agents_store().issue_code(info["id"])
     except agents.AgentError as e:
         return deny(400, str(e))
     store().audit("agent créé", u["username"], ip, f"« {body.name} » ({info['ip']})")
-    return {"token": raw, "code": code, "info": info, "url": url, "command": agents.install_command(url, code, info["kind"])}
+    return {"code": code, "info": info, "url": url, "command": agents.install_command(url, code, info["kind"]),
+            "https_url": agents.https_address(core.CFG.get("page_url") or "", (read_produced("data.json") or {}).get("hosts") or [])}
 
 
 class AgentChange(BaseModel):

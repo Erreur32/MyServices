@@ -10,6 +10,7 @@ import json
 import os
 import platform
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -191,6 +192,21 @@ def set_netscan_nets(core, nets: list[str]) -> dict:
     return netscan_settings(core)
 
 
+def set_proxy(core, proxies: str, cookie_secure: bool) -> None:
+    """The reverse proxies believed and the https-only cookies, written in config.json; a value set by the environment is left alone."""
+    values = {"trusted_proxies": proxies, "cookie_secure": "1" if cookie_secure else ""}
+    values = {k: v for k, v in values.items() if f"MYSERVICES_{k.upper()}" not in os.environ}
+
+    def change(raw: dict) -> None:
+        for k, v in values.items():
+            if v:
+                raw[k] = v
+            else:
+                raw.pop(k, None)
+    _update_config(core, change)
+    core.CFG.update(values)
+
+
 def set_session_days(core, days: int) -> int:
     """Durée des sessions (1 à 90 jours), écrite dans config.json et appliquée aux prochaines connexions."""
     from msv.core import auth
@@ -350,7 +366,13 @@ def reload_config(core) -> bool:
 
 def after_import(core, parts: list[str]) -> dict:
     """After an import: the settings are read again (no restart), then the collection, the watch and the health run one after the other.
-    `restart` stays true for the encryption key and for settings that could not be read again."""
+    `restart` stays true for the encryption key and for settings that could not be read again. The reverse proxy and the https-only cookies stay
+    those of this installation: the ones of another could keep everyone out."""
+    if "settings" in parts:
+        try:
+            set_proxy(core, core.CFG.get("trusted_proxies") or "", core.CFG.get("cookie_secure") == "1")
+        except (OSError, ValueError) as e:   # the same unreadable file is told by reload_config
+            print(f"import: {e}", file=sys.stderr)
     reloaded = "settings" in parts and "secrets" not in parts and reload_config(core)
     core.run_chain([n for n in ("collect", "watch", "health") if core.enabled(n)], "après un import")
     return {"reloaded": reloaded, "restart": "secrets" in parts or ("settings" in parts and not reloaded)}
@@ -386,7 +408,7 @@ def info(core, api) -> dict:
     return {"version": os.environ.get("MYSERVICES_VERSION", "dev"), "python": platform.python_version(),
             "started": STARTED, "uptime_s": int(time.time() - STARTED), "port": core.PORT,
             "allow": [str(n) for n in core.ALLOW], "auth": api.AUTH,
-            "cookie_secure": os.environ.get("MYSERVICES_COOKIE_SECURE") == "1",
+            "cookie_secure": core.CFG.get("cookie_secure") == "1",
             "docker": os.environ.get("MYSERVICES_DOCKER") == "1",
             "sizes": {"data": _size(data), "db": _size(Path(db_path(core.CFG))), "config": _size(api_config_dir())},
             "paths": {"config": str(api_config_dir()), "data": str(data)}}

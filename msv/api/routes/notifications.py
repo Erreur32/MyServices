@@ -1,6 +1,7 @@
 """API routes: notifications."""
 from __future__ import annotations
 
+import os
 import threading
 from typing import Literal
 from pathlib import Path
@@ -13,7 +14,7 @@ from msv.api import common
 from msv.api import server as core
 from msv.core import auth as auth_mod
 from msv.core.auth import AuthError
-from msv.api.common import API, COOKIE, admin_only, admin_write, deny, ip_of, store
+from msv.api.common import API, COOKIE, TOO_MANY_FAILURES, admin_only, admin_write, deny, ip_of, store
 from msv.core.plural import plural
 
 ACCOUNTS_OFF = "comptes désactivés"
@@ -137,8 +138,44 @@ def set_session_days(body: SessionDays, request: Request):
     return {"ok": True, "days": body.days}
 
 
+class ProxyConf(BaseModel):
+    proxies: str = Field("", max_length=500)
+    cookie_secure: bool = False
+
+
+@router.get(API + "/security/proxy", tags=["comptes"], summary="Proxy inverse déclaré et cookies en HTTPS seulement, avec ce que MyServices voit de cette requête (admin)")
+def proxy_get(request: Request):
+    spec = core.CFG.get("trusted_proxies") or ""
+    return admin_only(request) or {
+        "proxies": spec, "proxies_unread": bool(spec and not core.trusted_proxies()), "proxies_fixed": "MYSERVICES_TRUSTED_PROXIES" in os.environ,
+        "cookie_secure": core.CFG.get("cookie_secure") == "1", "cookie_fixed": "MYSERVICES_COOKIE_SECURE" in os.environ,
+        "peer": common.peer_of(request), "visitor": ip_of(request), "forwarded": "x-forwarded-for" in request.headers, "https": common.over_https(request)}
+
+
+@router.put(API + "/security/proxy", tags=["comptes"], summary="Déclarer le proxy inverse, cookies en HTTPS seulement (session admin)")
+def proxy_put(body: ProxyConf, request: Request):
+    """Refused when the one who asks would be locked out by it: their address no longer allowed, or cookies over https only from an http page."""
+    from msv.collect import system
+    if denied := admin_write(request):
+        return denied
+    if (request.state.user or {}).get("token"):
+        return deny(403, SESSION_NEEDED)
+    fixed = "MYSERVICES_TRUSTED_PROXIES" in os.environ   # what the page sends back is then the value of the compose file, not a choice
+    spec = "" if fixed else ", ".join(p.strip() for p in body.proxies.split(",") if p.strip())
+    try:
+        nets = core.proxies(spec)
+    except ValueError:
+        return deny(400, "adresse du proxy invalide : une adresse IP ou un réseau (192.168.1.10, 172.18.0.0/16), séparés par des virgules")
+    if not fixed and not common.client_allowed(ip_of(request, nets)):
+        return deny(400, f"réglage refusé, il vous fermerait la page : votre adresse ({ip_of(request, nets)}) n'est pas dans les réseaux autorisés (MYSERVICES_ALLOW)")
+    if body.cookie_secure and core.CFG.get("cookie_secure") != "1" and not common.over_https(request):
+        return deny(400, "ouvrez d'abord MyServices par son adresse https, puis refaites ce réglage : sinon vous ne pourriez plus vous connecter")
+    system.set_proxy(core, spec, body.cookie_secure)
+    store().audit("proxy et cookies réglés", request.state.user["username"], ip_of(request), f"proxy : {core.CFG.get('trusted_proxies') or 'aucun'} ; cookies https seulement : {'oui' if body.cookie_secure else 'non'}")
+    return proxy_get(request)
+
+
 SESSION_NEEDED = "session requise"   # account changes (e-mail, avatar): a signed-in person, never an API token
-TOO_MANY_FAILURES = "trop d'échecs : réessayer dans 15 minutes"   # sign-in and account checks blocked for the address
 
 
 class EmailBody(BaseModel):
@@ -151,8 +188,6 @@ def set_my_email(body: EmailBody, request: Request):
     u, ip = request.state.user or {}, ip_of(request)
     if not common.AUTH or not u or u.get("token"):
         return deny(400, ACCOUNTS_OFF if not common.AUTH else SESSION_NEEDED)
-    if store().too_many_failures(ip):  # same limit as the sign-in
-        return deny(429, TOO_MANY_FAILURES)
     if store().verify(u["username"], body.current, ip) is None:  # a failure counted like a missed sign-in
         return deny(401, "mot de passe actuel incorrect")
     old = store().email_of(u["username"])
@@ -302,9 +337,10 @@ def password_forgot(body: Forgot, request: Request):
         return deny(400, ACCOUNTS_OFF)
     if not mailer.ready(core.CFG):
         return deny(503, "envoi d'e-mails non réglé : demander à un administrateur")
-    if store().too_many_failures(ip):
+    try:
+        store().count_failure(ip, "forgot " + body.identity)   # every request counts: no guessing of names or addresses, no flood of e-mails (the space: never the name of an account)
+    except auth_mod.TooManyFailures:
         return deny(429, "trop de demandes : réessayer dans 15 minutes")
-    store().note_failure(ip)   # every request counts: no guessing of names or addresses
     row = store().reset_target(body.identity)
     token = store().create_reset(row["id"], ip) if row else None
     if token:
@@ -339,7 +375,7 @@ def password_reset(body: Reset, request: Request):
         name = store().use_reset(body.token, body.password)
     except AuthError as e:
         if not store().reset_valid(body.token):
-            store().note_failure(ip)   # a wrong or old link counts as a failed sign-in
+            store().count_failure(ip)   # a wrong or old link counts as a failed sign-in
         return deny(400, str(e))
     store().audit("mot de passe réinitialisé (lien e-mail)", name, ip)
     return {"ok": True, "message": "mot de passe changé : se connecter"}
@@ -489,9 +525,7 @@ def change_password(body: PasswordChange, request: Request):
     u, ip = request.state.user or {}, ip_of(request)
     if not common.AUTH or not u:
         return deny(400, ACCOUNTS_OFF)
-    if store().too_many_failures(ip):  # même limite qu'à la connexion : pas d'essais sans fin avec une session volée
-        return deny(429, TOO_MANY_FAILURES)
-    if store().verify(u["username"], body.current, ip) is None:  # échec compté comme une connexion ratée
+    if store().verify(u["username"], body.current, ip) is None:  # même limite qu'à la connexion : pas d'essais sans fin avec une session volée
         return deny(401, "mot de passe actuel incorrect")
     try:
         store().set_password(u["username"], body.new)  # ferme aussi toutes ses sessions
@@ -506,7 +540,7 @@ def _me_only(request: Request) -> tuple[dict, str, JSONResponse | None]:
     u, ip = request.state.user or {}, ip_of(request)
     if not common.AUTH or not u or u.get("token"):
         return u, ip, deny(400, "réservé à un compte connecté (pas à un jeton)")
-    if store().too_many_failures(ip):
+    if store().too_many_failures(ip, u["username"]):
         return u, ip, deny(429, TOO_MANY_FAILURES)
     return u, ip, None
 
@@ -514,6 +548,12 @@ def _me_only(request: Request) -> tuple[dict, str, JSONResponse | None]:
 def _password_again(u: dict, body: OtpStep, ip: str) -> JSONResponse | None:
     if store().verify(u["username"], body.password or "", ip) is None:   # a failure counted like a sign-in
         return deny(401, "mot de passe incorrect")
+    return None
+
+
+def _code_again(u: dict, body: OtpStep, ip: str) -> JSONResponse | None:
+    if not store().otp_check(u["username"], body.code, ip):
+        return deny(401, "code incorrect")
     return None
 
 
@@ -542,6 +582,7 @@ def otp_enable(body: OtpStep, request: Request):
         codes = store().otp_enable(u["username"], body.code)
     except AuthError as e:
         return deny(400, str(e))
+    store().revoke_others(u["username"], request.cookies.get(COOKIE))   # opened with the password alone
     store().audit("double authentification allumée", u["username"], ip)
     return {"on": True, "recovery": codes}
 
@@ -549,10 +590,8 @@ def otp_enable(body: OtpStep, request: Request):
 @router.post(API + "/me/otp/disable", tags=["comptes"], summary="Couper ma double authentification (mot de passe et code demandés)")
 def otp_disable(body: OtpStep, request: Request):
     u, ip, denied = _me_only(request)
-    if denied or (denied := _password_again(u, body, ip)):
+    if denied or (denied := _password_again(u, body, ip) or _code_again(u, body, ip)):
         return denied
-    if not store().otp_check(u["username"], body.code):
-        return deny(401, "code incorrect")
     store().otp_off(u["username"])
     store().audit("double authentification coupée", u["username"], ip)
     return {"on": False}
@@ -561,10 +600,8 @@ def otp_disable(body: OtpStep, request: Request):
 @router.post(API + "/me/otp/recovery", tags=["comptes"], summary="Nouveaux codes de secours : les anciens ne valent plus (mot de passe et code demandés)")
 def otp_recovery(body: OtpStep, request: Request):
     u, ip, denied = _me_only(request)
-    if denied or (denied := _password_again(u, body, ip)):
+    if denied or (denied := _password_again(u, body, ip) or _code_again(u, body, ip)):
         return denied
-    if not store().otp_check(u["username"], body.code):
-        return deny(401, "code incorrect")
     codes = store().otp_new_recovery(u["username"])
     store().audit("codes de secours renouvelés", u["username"], ip)
     return {"recovery": codes}

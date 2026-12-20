@@ -23,15 +23,15 @@ from msv.machines import agent_signing
 from msv.machines.agent_reports import DEFAULT_INTERVAL, FRESH_MULT, fresh_reports
 from msv.machines.winname import windows_name
 
-VERSION = "13"               # Windows agent (agent.ps1); 13: says whether the PC takes new scripts, and checks their signature
-LINUX_VERSION = "20"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed; 19: SMART asked only for the disks its sudo rules name; 20: the machine may refuse new scripts, and checks their signature
+VERSION = "14"               # Windows agent (agent.ps1); 13: says whether the PC takes new scripts, and checks their signature; 14: never follows a redirect with its token
+LINUX_VERSION = "21"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed; 19: SMART asked only for the disks its sudo rules name; 20: the machine may refuse new scripts, and checks their signature; 21: never follows a redirect with its token
 INSTALL_REV = 2               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
 KINDS = ("windows", "linux")
 PS_AGENT = "agent.ps1"       # script de l'agent Windows
 SCRIPT_OF = {"windows": PS_AGENT, "linux": "agent.py"}
 SCRIPTS = Path(__file__).resolve().parents[2] / "agent"
 PREFIX = "msv_agent_"
-CODE_PREFIX, CODE_TTL = "msv_code_", 24 * 3600   # the one-time code of an install command (s)
+CODE_PREFIX, CODE_TTL = "msv_code_", 900   # the one-time code of an install command (s)
 STUCK_AFTER = 1.5   # intervals between the first offer of an update and a report still in the old version: the second report after the offer
 SAFE_PATH = re.compile(r"/[A-Za-z0-9._/-]+")   # what install.sh accepts
 NAME_RE = re.compile(r"^[\w .@-]{2,64}$")
@@ -42,7 +42,7 @@ MAX_UNZIPPED = 2 * 1024 * 1024   # octets : un relevé gzip une fois décompress
 SLOW_KEYS = ("hw", "pd", "sv")
 MIN_INTERVAL, MAX_INTERVAL = 60, 86400
 MAX_LINUX_CMDS, MAX_LINUX_OUT, MAX_LINUX_CMD = 60, 200_000, 6000   # a Linux report: commands per report, characters per output and per command
-MIN_GAP = 60              # s: an agent sends at most one report per minute (the rest gets 429)
+MIN_GAP = 60              # s: an agent sends at most one report per minute (the rest is ignored)
 LEGACY_HOST = "[Environment]::MachineName"   # what agents up to version 7 sent instead of the real name (script bug): means "unknown"
 BAD_MAX, BAD_WINDOW = 10, 15 * 60   # bad tokens tolerated per IP, then refused until the window ends
 
@@ -744,6 +744,19 @@ def clean_url(url: str) -> str:
     if not re.fullmatch(r"https?://[A-Za-z0-9.-]+(:\d{1,5})?", url) and not re.fullmatch(r"https?://\[[0-9A-Fa-f:]+\](:\d{1,5})?", url):
         raise AgentError("adresse de MyServices : http(s)://hôte[:port], sans chemin")
     return url
+
+
+def https_address(page_url: str, hosts: list[dict]) -> str | None:
+    """The https address of this MyServices, to propose to an agent that would send in clear: the address of the page given in the settings,
+    else the domain of its own service behind the reverse proxy. None when there is none, or several (which one is this server?)."""
+    if page_url.startswith("https://"):
+        try:
+            return clean_url(page_url)
+        except AgentError:
+            pass   # with a path: no use to an agent
+    mine = [h for h in hosts if h.get("enabled") and h.get("ssl") and str((h.get("service") or {}).get("image") or "").startswith("ghcr.io/erreur32/myservices:")]
+    names = [d for d in (mine[0].get("domains") or []) if "*" not in d] if len(mine) == 1 else []
+    return f"https://{names[0]}" if names else None
 
 
 def install_command(base_url: str, code: str, kind: str = "windows") -> str:

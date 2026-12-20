@@ -79,7 +79,7 @@ try {
   $sent = $false
   for ($i = 1; $i -le $tries -and -not $sent; $i++) {
     try {
-      $r = Invoke-RestMethod -Uri ($cfg.url.TrimEnd('/') + '/myservices/api/v1/agent/report') -Method Post `
+      $r = Invoke-RestMethod -Uri ($cfg.url.TrimEnd('/') + '/myservices/api/v1/agent/report') -Method Post -MaximumRedirection 0 `
         -Headers @{ Authorization = "Bearer $($cfg.token)" } -ContentType 'application/json; charset=utf-8' `
         -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30
       if (-not $r.ok) { throw 'server answered without ok' }

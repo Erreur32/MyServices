@@ -18,6 +18,8 @@ services:
       TZ: Europe/Paris
       # Réseaux autorisés à ouvrir la page (défaut : réseaux privés et boucle locale)
       # MYSERVICES_ALLOW: "192.168.1.0/24,127.0.0.0/8"
+      # Derrière un proxy inverse : son adresse, pour lire celle du visiteur dans X-Forwarded-For (défaut : aucune)
+      # MYSERVICES_TRUSTED_PROXIES: "192.168.1.10"
     volumes:
       - ./dev-data/config:/config   # configs, secrets, clés et alias SSH (600, compte 10001)
       - ./dev-data/data:/data       # page générée, état, caches
