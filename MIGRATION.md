@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.68.0 → 0.68.1
+
+**Nothing to do.** No database change, no new setting, and the agents stay the same.
+
 ## 0.67.0 → 0.68.0
 
 **Nothing to do.** No database change, and no new port is opened by itself. Agents that update themselves move to the new version alone; the others keep working.
