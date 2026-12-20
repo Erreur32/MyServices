@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Fixed
+- **Wazuh no longer logs "Invalid password" at each collection:** the web probe leaves ports 1514 and 1515 alone (events and enrolment of the Wazuh agents). They are still checked as open or closed.
+
 ## v0.68.0 (2026-12-20)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

@@ -1,4 +1,4 @@
-"""Ports that are not web (mail, DNS, SSH) never get an HTTP request: the request filled the mail server's log at each pass."""
+"""Ports that are not web (mail, DNS, SSH, Wazuh agents) never get an HTTP request: the request filled the server's log at each pass."""
 import socket
 import sys
 import threading
@@ -47,8 +47,12 @@ class NotWebPorts(unittest.TestCase):
         for port in (22, 25, 53, 110, 143, 465, 587, 993, 995, 22232):
             self.assertFalse(myservices.web_probed(self._row(port)), port)
 
+    def test_the_agent_ports_of_wazuh_are_not_probed(self):
+        for port in (1514, 1515):
+            self.assertFalse(myservices.web_probed(self._row(port)), port)
+
     def test_a_web_port_is_probed(self):
-        for port in (80, 443, 8080, 3000):
+        for port in (80, 443, 8080, 3000, 9200, 55000):   # 9200 and 55000: Wazuh's indexer and API, real HTTPS
             self.assertTrue(myservices.web_probed(self._row(port)), port)
 
     def test_a_tcp_row_is_not_probed(self):
