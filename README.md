@@ -204,7 +204,7 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 
 **Token and limits.**
 - One token per machine, shown once; only its SHA-256 fingerprint is stored. A new token for the same machine revokes the old one. The token opens a single route (sending its own report): it is refused everywhere else, and API or MCP tokens are refused on that route.
-- One report per minute per agent (more gets a `429`). An IP that presents 10 unknown tokens within 15 minutes is refused for the rest of the window (revoked tokens do not count).
+- One report per minute per agent (more are answered « already received » and ignored). After 10 unknown tokens from one address within 15 minutes, its wrong tokens are refused without a check until the window ends; a good token always passes (revoked tokens do not count).
 - The PC name seen in the first report is remembered. A report under another name (PC renamed, or token copied to another PC) is refused until you click **Confirm this name** on the agent's card; the event is written to the audit log.
 - Like the rest of MyServices, the page and the agent route only answer to the networks allowed by `MYSERVICES_ALLOW`. One exception: the public address of a machine with a live agent reaches the agent routes (report and install scripts) and nothing else, until the agent is revoked. Plain HTTP is fine on a trusted LAN; behind a reverse proxy, give the agent the HTTPS address.
 
@@ -348,7 +348,7 @@ The **Diagrams** page also proposes ones you create with a click, built from wha
 - **Accounts**: local accounts (admin or read-only), password rules, session list, an audit log (filterable, CSV export).
 - **Wrong passwords and codes**: 5 for one account from one address, 20 from one address, 100 for one account within 30 minutes, then nothing is accepted for 15 minutes. Behind a reverse proxy, declare it in `MYSERVICES_TRUSTED_PROXIES` so that visitors are counted apart; `MYSERVICES_ALLOW` then applies to the visitor as well as to the proxy.
 - **Two-factor sign-in** (optional, per account, in Profile): a 6-digit code from an app (Google Authenticator, Aegis, 2FAS, a password manager) after the password, set up with a QR code; ten one-time recovery codes; an admin can turn it off for another account whose phone is lost, and `python3 -m msv.tools.manage otp-off <name>` in the container does it from the server. The key is stored encrypted, each code is accepted once. API and MCP tokens are not affected.
-- **Network**: the page only answers private networks and the loopback by default (`MYSERVICES_ALLOW` to change). Do not expose it to the Internet; put it behind a VPN or an authenticating proxy if you need remote access (`MYSERVICES_COOKIE_SECURE=1` behind HTTPS).
+- **Network**: the page only answers private networks and the loopback by default (`MYSERVICES_ALLOW` to change). Do not expose it to the Internet; put it behind a VPN or an authenticating proxy if you need remote access, and declare that proxy (`MYSERVICES_TRUSTED_PROXIES`).
 - **The container**: the app runs as user `10001` (never root). The container starts as root only to give `./config` and `./data` to that user, then drops to it with no capabilities left; read-only file system, `no-new-privileges`, no Docker socket (the host is read over SSH like the others).
 - **Guard before commit and push**: `bash scripts/install-hooks.sh` refuses tokens, passwords, keys, `config.json`, `.env`, databases and unreviewed images.
 
@@ -365,15 +365,15 @@ Almost everything is set in the page (Settings). Files and variables, for refere
 | `./data` | the produced page, caches, state, `myservices.db` (accounts, history, alerts) |
 | `MYSERVICES_PORT` | port of the page (default `8090`) |
 | `MYSERVICES_ALLOW` | networks allowed to open the page (default: private networks and loopback) |
-| `MYSERVICES_TRUSTED_PROXIES` | address of your reverse proxy as MyServices sees it: the one shown for your own session in Profile (several: separated by commas; default: none). MyServices then reads the visitor's address in the `X-Forwarded-For` it sends; without it, every visitor behind the proxy has the proxy's address and shares its sign-in limit |
+| `MYSERVICES_TRUSTED_PROXIES` | address of your reverse proxy as MyServices sees it: the one shown for your own session in Profile (several: separated by commas; default: none). MyServices then reads the visitor's address in the `X-Forwarded-For` it sends, and session cookies go over HTTPS only when it says the page is in HTTPS (`X-Forwarded-Proto`). An IP address or a network, never a name; a network must hold nothing but proxies. Without it, every visitor behind the proxy has the proxy's address and shares its sign-in limit |
 | `MYSERVICES_HOST_USER` | SSH account of the `hote` alias (the host machine) |
 | `MYSERVICES_COLLECT_AT` | schedule of the collection, `minutes hours` (default `0,15,30,45 *`); same with `MYSERVICES_WATCH_AT`, `MYSERVICES_HEALTH_AT` and `MYSERVICES_BACKUPS_AT` |
-| `MYSERVICES_COOKIE_SECURE` | `1` behind a reverse proxy that serves HTTPS (NPM…): session cookies are then sent over HTTPS only (automatic when MyServices itself serves HTTPS) |
+| `MYSERVICES_COOKIE_SECURE` | `1`: session cookies go over HTTPS only, always; signing in over plain `http://` then no longer works. Not needed behind a declared proxy (`MYSERVICES_TRUSTED_PROXIES`) nor when MyServices itself serves HTTPS: it is then automatic, and the plain address of the local network keeps working |
 | `MYSERVICES_NETSCAN_EVERY` | hours between two automatic scans of the local network (default `6`, `0` turns it off); when set, it can no longer be changed in the page |
 | `MYSERVICES_GITHUB_TOKEN` | optional GitHub token (fine-grained, « Public repositories (read-only) », no permission) for the latest releases of the programs installed by hand; without it, anonymous requests, few and cached. Put the value in `.env` and uncomment its line under `environment:` in the compose file |
 | `TZ` | time zone |
 
-The reverse proxy and the https-only cookies can also be set in Settings › Accounts, when their variable is not in the compose file (`MYSERVICES_COOKIE_SECURE=0` there turns the cookies setting off again if you can no longer sign in). Schedules can also be edited live in Collection › Tasks and schedules, except one set by a variable. A full example is in [`deploy/compose.example.yaml`](deploy/compose.example.yaml).
+The reverse proxy and the https-only cookies can also be set in Settings › Accounts and access › Sessions and proxy, at once and without a restart, when their variable is not in the compose file (`MYSERVICES_COOKIE_SECURE=0` there turns the cookies setting off again if you can no longer sign in). Schedules can also be edited live in Collection › Tasks and schedules, except one set by a variable. A full example is in [`deploy/compose.example.yaml`](deploy/compose.example.yaml).
 
 </details>
 

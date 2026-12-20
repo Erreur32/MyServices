@@ -42,7 +42,7 @@ MAX_UNZIPPED = 2 * 1024 * 1024   # octets : un relevé gzip une fois décompress
 SLOW_KEYS = ("hw", "pd", "sv")
 MIN_INTERVAL, MAX_INTERVAL = 60, 86400
 MAX_LINUX_CMDS, MAX_LINUX_OUT, MAX_LINUX_CMD = 60, 200_000, 6000   # a Linux report: commands per report, characters per output and per command
-MIN_GAP = 60              # s: an agent sends at most one report per minute (the rest gets 429)
+MIN_GAP = 60              # s: an agent sends at most one report per minute (the rest is ignored)
 LEGACY_HOST = "[Environment]::MachineName"   # what agents up to version 7 sent instead of the real name (script bug): means "unknown"
 BAD_MAX, BAD_WINDOW = 10, 15 * 60   # bad tokens tolerated per IP, then refused until the window ends
 

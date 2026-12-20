@@ -9,7 +9,9 @@ Keep a copy of `config/` and `data/` before any update.
 
 **The server: nothing to do.** The database gains one column by itself at the first start.
 
-**Behind a reverse proxy (NPM, Caddy...), recommended:** set `MYSERVICES_TRUSTED_PROXIES` to the address MyServices sees the proxy coming from (the address shown for your own session in the Profile page), then restart the container; or, without touching the compose file, declare it in Settings › Accounts, « Behind a reverse proxy ». The sign-in limit then counts each visitor apart. `MYSERVICES_ALLOW` then applies to the visitor too: an outside address that your proxy let in must be added to it, or it gets « réservé au réseau local ».
+**Behind a reverse proxy (NPM, Caddy...), recommended:** set `MYSERVICES_TRUSTED_PROXIES` to the address MyServices sees the proxy coming from (the address shown for your own session in the Profile page), then restart the container; or, without touching the compose file, declare it in Settings › Accounts and access › Sessions and proxy. The sign-in limit then counts each visitor apart. `MYSERVICES_ALLOW` then applies to the visitor too: an outside address that your proxy let in must be added to it, or it gets « réservé au réseau local ».
+
+**No reverse proxy: nothing changes**, leave both settings empty. **`MYSERVICES_COOKIE_SECURE: "1"` already in your compose file:** it keeps working as before. Behind a declared proxy you may remove it: cookies of https pages are then protected by themselves, and the plain address of the local network works again.
 
 **Agents that update themselves: nothing to do.** For the others, run a new command when you like (Settings › Agents). The address given to an agent must be the final one: an address that redirects (http to https) is now refused. An install command now works for 15 minutes.
 
