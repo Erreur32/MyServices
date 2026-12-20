@@ -120,6 +120,17 @@ class Port(Base):
             self.assertTrue(agent_tls.PORT.error)
 
 
+class Enroll(Base):
+    def test_a_huge_request_is_refused_before_it_is_read(self):
+        c = TestClient(api.app, client=(HOME, 50000))
+        endless = (b"x" * 1000 for _ in range(1000))
+        path, kind = BASE + "/agent/enroll", {"Content-Type": "application/json"}
+        self.assertEqual(c.post(path, content=b"x" * 100_000, headers=kind).status_code, 413)
+        self.assertEqual(c.post(path, content=endless, headers=kind).status_code, 413)     # no size announced
+        for wrong in (b"", b"not json", b"[]", b'{"code": 5}', b'{"code": "msv_code_guess"}'):
+            self.assertEqual(c.post(path, content=wrong, headers=kind).status_code, 401, wrong)
+
+
 class Agents(Base):
     def test_linux_agent_trusts_this_certificate_only(self):
         cfg = {"url": self.open(), "cert": agent_tls.PORT.who["cert"]}

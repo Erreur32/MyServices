@@ -188,23 +188,6 @@ def refresh_after_report(a: dict, report: dict, before, now) -> None:
         core.run_chain(["collect"], f"relevé de l'agent {a['name']} (version {report.get('version')})")
 
 
-class EnrollCode(BaseModel):
-    code: str = Field(max_length=100)
-
-
-@router.post(AGENT_ENROLL, tags=["agents"], summary="Échanger le code à usage unique d'une commande d'installation contre le jeton de l'agent")
-def agent_enroll(body: EnrollCode, request: Request):
-    ip = ip_of(request)
-    if (got := agents_store().enroll(body.code)) is None:   # the code first, like the token of a report (agent_guard)
-        if denied := too_many_bad(ip):
-            return denied
-        agents_store().note_bad(ip)
-        return deny(401, "code déjà utilisé, expiré ou inconnu : créer une nouvelle commande")
-    raw, info = got
-    store().audit("agent inscrit", "agent", ip, f"« {info['name']} » ({info['ip']})")
-    return {"token": raw}
-
-
 async def read_body(request: Request, limit: int) -> bytes | None:
     """The body of a request, read piece by piece; None as soon as it goes over `limit` bytes: the rest never reaches the memory."""
     size = request.headers.get("content-length", "")
@@ -216,6 +199,35 @@ async def read_body(request: Request, limit: int) -> bytes | None:
         if len(raw) > limit:
             return None
     return bytes(raw)
+
+
+ENROLL_MAX = 1024   # bytes: a one-time code, nothing more
+
+
+class EnrollCode(BaseModel):
+    code: str = Field(max_length=100)
+
+
+@router.post(AGENT_ENROLL, tags=["agents"], summary="Échanger le code à usage unique d'une commande d'installation contre le jeton de l'agent")
+async def agent_enroll(request: Request):
+    if (raw := await read_body(request, ENROLL_MAX)) is None:
+        return deny(413, "demande trop grosse")
+    try:
+        code = EnrollCode.model_validate_json(raw).code
+    except ValueError:
+        code = ""   # refused and counted like a wrong code
+    return await run_in_threadpool(_enroll, code, ip_of(request))
+
+
+def _enroll(code: str, ip: str):
+    if (got := agents_store().enroll(code)) is None:   # the code first, like the token of a report (agent_guard)
+        if denied := too_many_bad(ip):
+            return denied
+        agents_store().note_bad(ip)
+        return deny(401, "code déjà utilisé, expiré ou inconnu : créer une nouvelle commande")
+    raw, info = got
+    store().audit("agent inscrit", "agent", ip, f"« {info['name']} » ({info['ip']})")
+    return {"token": raw}
 
 
 def unzip_report(raw: bytes, limit: int) -> bytes | None:

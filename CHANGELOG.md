@@ -18,6 +18,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 ### Changed
 - **Agents: Linux 22, Windows 15.** They can trust the certificate of MyServices itself. Nothing changes for an agent already installed.
 
+### Security
+- The address that exchanges the one-time code of an agent reads 1 KB at most: a huge request is refused before it is read.
+
 ## v0.67.0 (2026-12-20)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
