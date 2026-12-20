@@ -517,6 +517,13 @@ def _password_again(u: dict, body: OtpStep, ip: str) -> JSONResponse | None:
     return None
 
 
+def _code_again(u: dict, body: OtpStep, ip: str) -> JSONResponse | None:
+    if not store().otp_check(u["username"], body.code):
+        store().count_failure(ip)   # like a wrong code at the sign-in
+        return deny(401, "code incorrect")
+    return None
+
+
 @router.get(API + "/me/otp", tags=["comptes"], summary="Ma double authentification : allumée, codes de secours restants")
 def otp_state(request: Request):
     u, _, denied = _me_only(request)
@@ -542,6 +549,7 @@ def otp_enable(body: OtpStep, request: Request):
         codes = store().otp_enable(u["username"], body.code)
     except AuthError as e:
         return deny(400, str(e))
+    store().revoke_others(u["username"], request.cookies.get(COOKIE))   # opened with the password alone
     store().audit("double authentification allumée", u["username"], ip)
     return {"on": True, "recovery": codes}
 
@@ -549,10 +557,8 @@ def otp_enable(body: OtpStep, request: Request):
 @router.post(API + "/me/otp/disable", tags=["comptes"], summary="Couper ma double authentification (mot de passe et code demandés)")
 def otp_disable(body: OtpStep, request: Request):
     u, ip, denied = _me_only(request)
-    if denied or (denied := _password_again(u, body, ip)):
+    if denied or (denied := _password_again(u, body, ip) or _code_again(u, body, ip)):
         return denied
-    if not store().otp_check(u["username"], body.code):
-        return deny(401, "code incorrect")
     store().otp_off(u["username"])
     store().audit("double authentification coupée", u["username"], ip)
     return {"on": False}
@@ -561,10 +567,8 @@ def otp_disable(body: OtpStep, request: Request):
 @router.post(API + "/me/otp/recovery", tags=["comptes"], summary="Nouveaux codes de secours : les anciens ne valent plus (mot de passe et code demandés)")
 def otp_recovery(body: OtpStep, request: Request):
     u, ip, denied = _me_only(request)
-    if denied or (denied := _password_again(u, body, ip)):
+    if denied or (denied := _password_again(u, body, ip) or _code_again(u, body, ip)):
         return denied
-    if not store().otp_check(u["username"], body.code):
-        return deny(401, "code incorrect")
     codes = store().otp_new_recovery(u["username"])
     store().audit("codes de secours renouvelés", u["username"], ip)
     return {"recovery": codes}

@@ -37,6 +37,7 @@ def login(body: Login, request: Request):
     try:
         got = store().login(body.username, body.password, ip, body.otp)
     except OtpNeeded:   # right password: the page asks for the code (nothing else is said about the account)
+        store().audit("mot de passe bon, code attendu", body.username, ip)   # not followed by a sign-in: someone knows the password
         return JSONResponse({"error": "code de double authentification requis", "otp": True}, status_code=401, headers=SECURITY_HEADERS)
     if got is None:
         store().audit("connexion échouée", body.username, ip)

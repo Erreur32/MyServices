@@ -11,6 +11,12 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Security
+- **Two-factor sign-in, phone and recovery codes lost:** `docker compose exec myservices python3 -m msv.tools.manage otp-off <name>` turns it off from the server and closes the sessions of the account. Until now an only admin stayed locked out. Changing a password still leaves two-factor sign-in on.
+- **Turning two-factor sign-in on signs out the other browsers** of the account: their sessions were opened with the password alone.
+- **Wrong codes typed in the profile count like wrong passwords** (turning it off, new recovery codes): too many, and the address waits 15 minutes.
+- **The journal says when the password was right and the code is awaited.** Such a line without a sign-in after it means that someone knows the password.
+
 ## v0.66.0 (2026-12-19)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

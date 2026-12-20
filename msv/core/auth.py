@@ -30,6 +30,7 @@ SESSION_DAYS = 14                # modifiable (Réglages → Comptes) : set_sess
 SESSION_DAYS_MAX = 90
 LOGIN_MAX_FAIL = 10
 LOGIN_WINDOW = 15 * 60
+_CLOSE_SESSIONS = "DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)"
 _ADD_FAILURE = "INSERT INTO login_failures (ip, ts) VALUES (?, ?)"
 USERNAME_RE = re.compile(r"^[a-zA-Z0-9._@-]{2,64}$")
 PASSWORD_MIN = 12
@@ -147,7 +148,7 @@ class Store:
         check_password(password)
         with _lock, self._db() as db:
             n = db.execute("UPDATE users SET password = ? WHERE username = ?", (_ph.hash(password), username)).rowcount
-            db.execute("DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)", (username,))
+            db.execute(_CLOSE_SESSIONS, (username,))
         if not n:
             raise AuthError(f"compte « {username} » inconnu")
 
@@ -256,6 +257,10 @@ class Store:
             db.execute("DELETE FROM login_failures WHERE ts < ?", (time.time() - LOGIN_WINDOW,))
             return db.execute("SELECT COUNT(*) FROM login_failures WHERE ip = ?", (ip,)).fetchone()[0] >= LOGIN_MAX_FAIL
 
+    def count_failure(self, ip: str) -> None:
+        with self._db() as db:
+            db.execute(_ADD_FAILURE, (ip, time.time()))
+
     def verify(self, username: str, password: str, ip: str) -> sqlite3.Row | None:
         """Compte si le mot de passe est bon ; None sinon (échec compté pour l'IP, même durée de calcul
         pour un compte inconnu)."""
@@ -267,8 +272,7 @@ class Store:
         except (VerifyMismatchError, VerificationError, InvalidHashError):
             ok = False
         if not ok:
-            with self._db() as db:
-                db.execute(_ADD_FAILURE, (ip, time.time()))
+            self.count_failure(ip)
             return None
         return row
 
@@ -282,8 +286,7 @@ class Store:
             if not totp.clean(otp):
                 raise OtpNeeded()
             if not self._otp_ok(dict(row), otp):
-                with self._db() as db:
-                    db.execute(_ADD_FAILURE, (ip, time.time()))
+                self.count_failure(ip)
                 return None
         token, csrf, now = secrets.token_urlsafe(32), secrets.token_urlsafe(24), time.time()
         with self._db() as db:
@@ -395,6 +398,11 @@ class Store:
         with self._db() as db:
             return db.execute("DELETE FROM sessions WHERE token_hash != ? AND user_id = (SELECT id FROM users WHERE username = ?)",
                               (_h(token), username)).rowcount
+
+    def close_sessions(self, username: str) -> None:
+        """Every session of the account, from the command line (no session to keep)."""
+        with self._db() as db:
+            db.execute(_CLOSE_SESSIONS, (username,))
 
     def logout(self, token: str | None) -> None:
         if token:
