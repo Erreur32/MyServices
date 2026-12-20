@@ -414,6 +414,13 @@ def rights_gaps(report: dict | None) -> list[str]:
     return gaps + ["hypervisors"] if virt_ssh.agent_refused(cmds) or pve_ssh.agent_refused(cmds) else gaps
 
 
+def is_vm(report: dict | None) -> bool:
+    """True when the machine of a Linux agent says it is virtual (systemd-detect-virt): no physical disk there, nothing to offer about them."""
+    from msv.collect import health
+    got = (((report or {}).get("data") or {}).get("cmds") or {}).get(health.VIRT_CMD)
+    return isinstance(got, list) and len(got) == 2 and str(got[1]).strip() not in ("", "none")
+
+
 def _raw_options(report: dict | None) -> dict:
     """The « options » line of a Linux agent report, as sent; {} when missing or unreadable."""
     got = (((report or {}).get("data") or {}).get("cmds") or {}).get("options")

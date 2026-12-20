@@ -230,7 +230,7 @@ class LinuxAgentScripts(unittest.TestCase):
         import subprocess
         linux = re.search(r"LOCAL_HOST='(.+)'", agents.script("install.sh"))[1]
         self.assertEqual(linux, re.search(r"\$LocalHost = '(.+)'", agents.script("install.ps1"))[1])
-        self.assertIn('"${MSV_ALLOW_HTTP:-}" != 1', agents.script("install.sh"))
+        self.assertIn('"$ALLOW_HTTP" != 1', agents.script("install.sh"))
         self.assertIn("$env:MSV_ALLOW_HTTP -ne '1'", agents.script("install.ps1"))
         kept = ("192.168.1.10", "10.0.0.2", "172.16.0.1", "127.0.0.1", "100.100.1.1", "ms.lan", "ms.tail1234.ts.net", "myservices", "localhost", "[fd00::1]", "[::1]")
         refused = ("203.0.113.7", "ms.example.org", "172.32.0.1", "100.128.0.1", "[2001:db8::1]")
@@ -530,6 +530,43 @@ class LinuxAgentScripts(unittest.TestCase):
             self.assertIsNone(agents.npm_update({**rep, "updates": False}, True))
         state = agents.npm_state({**rep, "updates": False})
         self.assertEqual((state["refused"], state["auto"], state["outdated"]), (True, False, True))
+
+    def test_install_sh_add_keeps_what_is_in_place(self):
+        """MSV_ADD=smart, its block run for real: options read again from the files of root, and a config.json rewritten by the agent account gives nothing more."""
+        text = agents.script("install.sh")
+        block = text[text.index("ALLOW_HTTP=${MSV_ALLOW_HTTP:-}"):text.index("\nURL=${MSV_URL:-}")]
+        rules = ("/usr/bin/fail2ban-client banned", "/usr/bin/python3 /scan/backup-scan.py")
+        owner = "myservices-agent ALL=(bob) NOPASSWD: /home/bob/npm-api.sh --json --host-list\n"
+        for npm, want_npm in ((owner, "/home/bob/npm-api.sh"), ("", "")):
+            with tempfile.TemporaryDirectory() as d:
+                d = Path(d)
+                conf = {"url": "http://192.168.1.10:8090", "token": "msv_agent_abc", "interval": 600, "npm": {"path": "/bin/sh", "auto": False}, "dns": {}}
+                (d / "config.json").write_text(json.dumps(conf))
+                (d / "sudoers").write_text("".join(f"myservices-agent ALL=(root) NOPASSWD: {r}\n" for r in rules) + npm)
+                (d / "backup-dirs").write_text("/home/backup\n/var/backups\n/backup\n/backups\n/srv/a\n/srv/b\n")
+                (d / "smartctl").write_text("")
+                (d / "smartctl").chmod(0o755)
+                head = (f"set -euo pipefail\ndie() {{ echo \"x $*\" >&2; exit 1; }}\nok() {{ :; }}\nDIR={d}\nUSER_NAME=myservices-agent\nSUDOERS={d}/sudoers\n"
+                        f"SCAN=/scan/backup-scan.py\nDNS_SCAN=/scan/dns-scan.py\nETC_DIR={d}\nBORG_UNIT=none-such\n")
+                tail = '\nfor v in TOKEN MINUTES SMART SUDO DNS BACKUPS BACKUP_DIRS BORGMATIC NPM CODE; do n=MSV_$v; echo "$v=${!n}"; done; echo "HTTP=$ALLOW_HTTP"'
+                env = {"PATH": "/usr/bin:/bin:/usr/local/bin", "MSV_ADD": "smart", "MSV_URL": "http://192.168.1.10:8090", "MSV_DNS": "1"}
+                run = lambda **more: subprocess.run(["bash", "-c", head + block.replace("/usr/sbin/smartctl", f"{d}/smartctl") + tail], env={**env, **more}, capture_output=True, text=True, timeout=20)  # noqa: E731
+                r = run()
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(dict(ln.split("=", 1) for ln in r.stdout.splitlines()),
+                                 {"TOKEN": "msv_agent_abc", "MINUTES": "10", "SMART": "1", "SUDO": "1", "DNS": "", "BACKUPS": "1", "BACKUP_DIRS": "/srv/a,/srv/b",
+                                  "BORGMATIC": "", "NPM": want_npm, "CODE": "", "HTTP": "1"})
+                self.assertIn("only smart", run(MSV_ADD="docker").stderr)
+                (d / "smartctl").unlink()
+                self.assertIn("smartmontools", run().stderr)
+                (d / "config.json").unlink()
+                self.assertIn("No MyServices agent", run().stderr)
+
+    def test_virtual_machine_told_by_its_agent(self):
+        rep = lambda out: {"data": {"kind": "linux", "cmds": {health.VIRT_CMD: [0, out]}}}   # noqa: E731
+        self.assertTrue(agents.is_vm(rep("kvm\n")))
+        for rep_ in (rep("none\n"), rep(""), {}, None):
+            self.assertFalse(agents.is_vm(rep_))
 
     def test_install_sh_updates_choice(self):
         """The block that decides it, run for real in bash: a new install refuses, an older one keeps accepting, a choice given wins."""

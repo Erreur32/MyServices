@@ -41,8 +41,11 @@ FORBIDDEN = [
     # Test and dev instances: database, state, caches, SSH keys, config (never to be pushed)
     "MyServices-test/*", "*/MyServices-test/*", "*composetest*", "myservices.db*", "*/myservices.db*",
     "data/*", "config/*", "*/data/state/*", "*/data/cache/*", "*/data/web/*", "*/config/ssh/*",
+    # Passwords, VPN and database dumps; private notes; what a local run leaves behind (matched on the file name in any folder too)
+    "*.pass", "*.ppk", "*.kdbx", ".netrc", ".pgpass", ".git-credentials", "*.ovpn", "wg*.conf", "*.dump", "*.sql.gz", "*.log", "*.bak",
+    "CODEMAP.md", "*-archive.md", "compose.local.yaml", "compose.override.yaml", "docker-compose.override.yml",
     # Claude Code: local settings, instructions, memory, session logs and credentials
-    ".claude/*", "*/.claude/*", "CLAUDE.md", "*/CLAUDE.md", "RTK.md", "*/RTK.md", "MEMORY.md", "*/MEMORY.md",
+    ".claude/*", "*/.claude/*", "CLAUDE.md", "*/CLAUDE.md", "CLAUDE.*.md", "AGENTS.md", "RTK.md", "*/RTK.md", "MEMORY.md", "*/MEMORY.md",
     "memory/*", "*.jsonl", ".credentials.json", "*/.credentials.json", "settings.local.json", "*/settings.local.json",
 ]
 # Exceptions : les exemples sont faits pour être versionnés

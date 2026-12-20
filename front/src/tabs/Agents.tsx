@@ -1,12 +1,14 @@
 // Gestion des agents MyServices (petit script en lecture seule, sans SSH) : le bloc d'une machine (sa fenêtre, onglet Agent) et la page
 // Machines → Agents (tous les agents avec leurs gestes ; un agent révoqué est effacé aussitôt). Un agent = un jeton lié à la machine, montré une seule fois avec la commande à coller.
 // Gérés seulement depuis une session admin.
+import { AddBanner, AddWindow, PickBar, PickCell, type Pick } from "../components/AgentAdd";
+import { canAddSmart, hasSmart } from "../lib/agentAdd";
 import { AgentPort } from "../components/AgentPort";
 import { AgentTodo } from "../components/AgentGaps";
 import { NpmScript } from "../components/NpmScript";
 import { ArrowUpCircle, Check, Download, KeyRound, MonitorUp, Plus, Trash2 } from "lucide-react";
 import { Overlay } from "../components/Overlay";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { read, send } from "../api";
 import { NoteLine } from "../components/form";
 import { MachineIcon } from "../components/MachineIcon";
@@ -248,11 +250,12 @@ export function AccessGuide() {
 /** Vue d'ensemble, en bas de Machines : comment choisir entre agent, SSH et connecteur, et les agents révoqués */
 /** One agent in the list of Machines → Agents: its machine, type, state, version, last report and its gestures in the row; a new command
  *  (new token) opens its window */
-function AgentRow({ a, conf, down, onChanged, lit, npm }: Readonly<{ a: AgentInfo; conf?: MachineConf; down: Down; onChanged: () => void; lit: boolean; npm: boolean }>) {
+function AgentRow({ a, conf, down, onChanged, lit, npm, pick }: Readonly<{ pick: Pick; a: AgentInfo; conf?: MachineConf; down: Down; onChanged: () => void; lit: boolean; npm: boolean }>) {
   const [tone, label] = STATE[a.state], name = conf?.name ?? a.name;
   const [install, setInstall] = useState<InstallTarget | null>(null);
   return (
     <tr className={`border-t border-line/60 align-middle even:bg-bg/50 hover:bg-bg2/40 ${lit ? "ring-2 ring-inset ring-link/60" : ""}`}>
+      {pick.todo.size > 0 && <PickCell a={a} name={name} pick={pick} />}
       <td className="px-3 py-2"><a href={`#machines/${a.ip}/agent`} title={tx("Réglages de la machine, onglet Agent")} className="flex items-center gap-2 text-txt no-underline hover:text-link"><MachineIcon m={{ name, os: conf?.os ?? a.kind ?? "windows", osName: a.os }} reserve /><b className="truncate">{name}</b></a></td>
       <td className="px-3 py-2 font-mono text-xs tabular-nums text-dim">{a.ip}</td>
       <td className="px-3 py-2 text-xs">{a.kind === "linux" ? "Linux" : "Windows"}</td>
@@ -272,7 +275,7 @@ function AgentRow({ a, conf, down, onChanged, lit, npm }: Readonly<{ a: AgentInf
  *  the late ones. A revoked agent is erased at once. An agent is installed from the window of its machine, Agent tab. */
 
 /** The live agents, every column but Options sorts; the order of the server until one is picked */
-function AgentsTable({ live, machines, downOf, reload, open, npm }: Readonly<{ live: AgentInfo[]; machines: Record<string, MachineConf>; downOf: (a: AgentInfo) => Down; reload: () => void; open?: string; npm: Set<string> }>) {
+function AgentsTable({ live, machines, downOf, reload, open, npm, pick }: Readonly<{ pick: Pick; live: AgentInfo[]; machines: Record<string, MachineConf>; downOf: (a: AgentInfo) => Down; reload: () => void; open?: string; npm: Set<string> }>) {
   const keyOf = useCallback((a: AgentInfo, k: string): string | number => {
     if (k === "name") return (machines[a.ip]?.name ?? a.name ?? "").toLowerCase();
     if (k === "ip") return ipNum(a.ip);
@@ -290,20 +293,38 @@ function AgentsTable({ live, machines, downOf, reload, open, npm }: Readonly<{ l
     <div className="mt-3 overflow-x-auto">
       <table className="w-full min-w-[900px] border-collapse text-sm">
         <thead><tr className="border-b border-line text-left text-[11px] font-bold uppercase tracking-wider text-dim">
-          {th("name", tx("Machine"))}{th("ip", "IP")}{th("kind", tx("Type"))}{th("state", tx("État"))}
+          {pick.todo.size > 0 && <th className="py-2 pl-3" aria-label={tx("Choisir")} />}{th("name", tx("Machine"))}{th("ip", "IP")}{th("kind", tx("Type"))}{th("state", tx("État"))}
           {th("version", tx("Version"))}{th("update", tx("Mise à jour"))}<th className="px-3 py-2">{tx("Options")}</th>{th("health", tx("Santé"))}{th("seen", tx("Dernier relevé"))}<th className="px-3 py-2" />
         </tr></thead>
         {/* keyed by machine: a new command gives the agent a new id, and the row must keep the window showing that command */}
-        <tbody>{sorted.map((a) => <AgentRow key={a.ip} a={a} conf={machines[a.ip]} down={downOf(a)} onChanged={reload} lit={open === a.ip} npm={npm.has(a.ip) || a.options?.npm !== undefined} />)}</tbody>
+        <tbody>{sorted.map((a) => <AgentRow key={a.ip} a={a} conf={machines[a.ip]} down={downOf(a)} onChanged={reload} lit={open === a.ip} npm={npm.has(a.ip) || a.options?.npm !== undefined} pick={pick} />)}</tbody>
       </table>
     </div>
   );
 }
+
+/** The agents that can take the new option, the ones ticked (all of them until one is unticked) and the ones whose window is open */
+function useAddSmart(st: AgentsState | null, list: Machine[]) {
+  const [unticked, setUnticked] = useState<Set<string>>(() => new Set()), [target, setTarget] = useState<AgentInfo[] | null>(null);
+  const todo = useMemo(() => {
+    const byIp = new Map(list.map((m) => [m.ip, m]));
+    return (st?.agents ?? []).filter((a) => canAddSmart(a, byIp.get(a.ip)));
+  }, [st, list]);
+  const pick = useMemo<Pick>(() => {
+    const ips = todo.map((a) => a.ip);
+    const set = (which: string[], on: boolean) => setUnticked((old) => new Set(on ? [...old].filter((ip) => !which.includes(ip)) : [...old, ...which]));
+    return { todo: new Set(ips), on: new Set(ips.filter((ip) => !unticked.has(ip))), set };
+  }, [todo, unticked]);
+  const waiting = new Set((st?.agents ?? []).filter((a) => !hasSmart(a)).map((a) => a.ip));   // not `todo`: a machine that went silent is not done
+  return { todo, pick, target, open: setTarget, waiting };
+}
+
 export function AgentsOverview({ machines, list, open, npm = new Set() }: Readonly<{ machines: Record<string, MachineConf>; list: Machine[]; open?: string; npm?: Set<string> }>) {
   const [st, setSt] = useState<AgentsState | null>(null);
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
   const reload = useCallback(() => { read<AgentsState>("agents").then(setSt).catch(() => undefined); }, []);
   useEffect(reload, [reload]);
+  const add = useAddSmart(st, list);
   const [hours, setHours] = usePeriod(), s = agentSummary(st?.agents ?? []);
   const hist = useAgentsHistory(hours, `${s.active}.${s.outdated.length}`), now = Math.floor(Date.now() / 1000), ratio = (p: TilePoint) => `${p[1]}/${p[2]}`, late = (p: TilePoint) => p[2] - p[1];
   if (!st) return <Loading />;
@@ -324,6 +345,7 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
           <PeriodSwitch value={hours} onChange={setHours} />
           {toAsk.length > 0 && <button type="button" className={`${primary} nudge`} disabled={busy} onClick={() => void updateLate()} title={tx("Les agents en manuel dont la machine répond : ceux en Auto se mettent à jour seuls")}><ArrowUpCircle size={14} aria-hidden />{tx("Mettre à jour les agents en retard ({0})", toAsk.length)}</button>}
         </>} />
+      <AddBanner todo={add.todo} onAdd={() => add.open(add.todo)} />
       <div className="flex flex-wrap gap-2.5 pb-1">
         <HistoryTile n={s.active} label={tx("Actifs")} tone="ok" kind="curve" points={hist?.running ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={ratio} goodHigh />
         <HistoryTile n={avg ?? "-"} label={tx("Santé des agents")} tone={avg == null ? undefined : healthTone(avg)} fact={off ? tx("moyenne sur 100 · {0}", plural(off, "machine éteinte non comptée", "machines éteintes non comptées")) : tx("moyenne sur 100")} scale={100} kind="curve" points={hist?.health ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]} / 100`} goodHigh />
@@ -336,11 +358,13 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
         <InfoNote>{tx("Un agent s'installe depuis la fenêtre de réglages d'une machine, onglet Agent. Ses gestes sont sur sa ligne : mise à jour automatique ou immédiate, nouveau jeton, révocation.")}</InfoNote>
         <NoteLine note={note} />
         {s.live.length === 0 && <p className="mt-2 text-sm text-dim">{tx("Aucun agent installé : le SSH lit déjà vos machines, ou aucun PC n'en a besoin.")}</p>}
+        <PickBar pick={add.pick} onAdd={() => add.open(add.todo.filter((a) => add.pick.on.has(a.ip)))} />
         {s.live.length > 0 && (
-          <AgentsTable live={s.live} machines={machines} downOf={downOf} reload={reload} open={open} npm={npm} />
+          <AgentsTable pick={add.pick} live={s.live} machines={machines} downOf={downOf} reload={reload} open={open} npm={npm} />
         )}
       </FoldPanel>
       <AgentPort />
+      {add.target && <AddWindow agents={add.target} waiting={add.waiting} nameOf={(a) => machines[a.ip]?.name ?? a.name} page={location.origin} tls={st.tls} reload={reload} onClose={() => add.open(null)} />}
       {open === "new" && <NewAgentWindow machines={machines} onChanged={reload} />}
     </div>
   );

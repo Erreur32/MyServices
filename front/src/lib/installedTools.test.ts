@@ -13,7 +13,7 @@ const H = health(
   { id: "j", name: "Jarvis · 10.0.0.1", reachable: true, tools: { available: true, items: [
     item({}), item({ key: "hawser", label: "Hawser", path: "/usr/local/bin/hawser", kind: "continu", unit: "hawser", unit_state: "failed", state: "ok", latest: "0.2.54", version: "0.2.54" })] } },
   { id: "t", name: "Tower · 10.0.0.2", reachable: true, tools: { available: false, items: [] } },
-  { id: "m", name: "Myoueb · 10.0.0.3", reachable: false, tools: { available: true, items: [item({})] } },
+  { id: "m", name: "Webhost · 10.0.0.3", reachable: false, tools: { available: true, items: [item({})] } },
   { id: "x", name: "Other · 10.0.0.4", reachable: true },
 );
 
