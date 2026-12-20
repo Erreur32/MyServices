@@ -111,6 +111,10 @@ class SigningTool(unittest.TestCase):
         for p in (mock.patch.object(agent_signing, "FILE", state), mock.patch.object(sign_agents, "KEY", self.key), mock.patch("builtins.print")):
             p.start()
             self.addCleanup(p.stop)
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("AGENT_SIGNING_PASS_FILE", None)
         agent_signing.load.cache_clear()
         self.addCleanup(agent_signing.load.cache_clear)
 
@@ -135,6 +139,26 @@ class SigningTool(unittest.TestCase):
         with mock.patch.object(agent_signing, "served", side_effect=OSError), self.assertRaises(OSError):
             self.run_tool(word)
         self.assertEqual(agent_signing.FILE.read_text(), signed)   # stopped halfway: the old signatures are put back
+
+    def test_passphrase_read_from_its_file(self):
+        word, file = os.urandom(12).hex(), self.key.parent.parent / "k.pass"
+        file.write_text(word + "\n")
+        os.environ["AGENT_SIGNING_PASS_FILE"] = str(file)
+        self.assertEqual(self.run_tool(), 1)
+        self.assertFalse(self.key.exists())              # never a new key from a file
+        del os.environ["AGENT_SIGNING_PASS_FILE"]
+        self.assertEqual(self.run_tool(word, word), 0)
+        signed = agent_signing.FILE.read_text()
+        os.environ["AGENT_SIGNING_PASS_FILE"] = str(file)
+        self.assertEqual(self.run_tool(), 0)             # nothing typed: asking would fail here
+        self.assertEqual(agent_signing.unsigned(), [])
+        for bad in (word + "x\n", ""):
+            file.write_text(bad)
+            self.assertEqual(self.run_tool(), 1)
+        self.assertEqual(agent_signing.FILE.read_text(), signed)
+        del os.environ["AGENT_SIGNING_PASS_FILE"]
+        with self.assertRaises(StopIteration):           # without the variable, the passphrase is asked as before
+            self.run_tool()
 
     def test_creates_nothing_without_a_good_passphrase(self):
         self.assertEqual(self.run_tool("short"), 1)

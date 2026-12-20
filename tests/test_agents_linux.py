@@ -387,7 +387,7 @@ class LinuxAgentScripts(unittest.TestCase):
 
     def test_options_de_l_installation_sans_jeton(self):
         import tempfile as tf
-        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         with tf.TemporaryDirectory() as d:
             ns.update(DIR=d, SUDO_STATE=str(Path(d, "sudo.json")), BACKUP_DIRS=str(Path(d, "dirs")))
@@ -426,7 +426,7 @@ class LinuxAgentScripts(unittest.TestCase):
                 self.send_header("Location", f"http://localhost:{other.server_port}/")
                 self.end_headers()
 
-        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         said = []
         ns["log"] = said.append
@@ -445,7 +445,7 @@ class LinuxAgentScripts(unittest.TestCase):
         import tempfile as tf
         for rules, asked in (("    (root) NOPASSWD: /usr/sbin/needrestart -b -r l\n", False),
                              ("    (root) NOPASSWD: /usr/sbin/needrestart -b -r l, /usr/sbin/smartctl -H /dev/*\n", True)):
-            ns = {"__name__": "agent_test", "__file__": "agent.py"}
+            ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
             exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
             with tf.TemporaryDirectory() as d:
                 ns.update(DIR=d, SUDO_STATE=str(Path(d, "sudo.json")), COMMANDS=[ns["SMART_LIST"]], save_cache=lambda *a: None)
@@ -457,7 +457,7 @@ class LinuxAgentScripts(unittest.TestCase):
                 self.assertEqual(any("smartctl -H /dev/sda" in c for c in got), asked, rules)
 
     def test_smart_asks_only_the_disks_its_rules_name(self):
-        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         rule = ns["smart_rule"]
         self.assertEqual(rule("(root) NOPASSWD: /usr/sbin/smartctl -H /dev/sda, /usr/sbin/smartctl\n    -H /dev/nvme0\n"), ["nvme0", "sda"])
@@ -509,7 +509,7 @@ class LinuxAgentScripts(unittest.TestCase):
         self.assertTrue(unit.startswith("ProtectSystem=strict\nProtectControlGroups=true\nReadWritePaths=$WRITABLE\n$HARDENING\nEOF"))
 
     def test_machine_that_refuses_updates_downloads_nothing(self):
-        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         done = []
         ns.update(log=lambda *a: None, self_update=lambda *a: done.append("agent"), npm_update=lambda *a: done.append("npm"),
@@ -561,7 +561,7 @@ class LinuxAgentScripts(unittest.TestCase):
         self.assertNotIn("__INSTALL_REV__", text)
         self.assertIn(f"INSTALL_REV={agents.INSTALL_REV} ", text)
         self.assertIn('"install": %d', text)
-        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         ns["has_sudo"] = lambda now: False
         self.assertEqual(ns["install_options"]({"install": 1}, 0)["install"], 1)
@@ -575,7 +575,7 @@ class LinuxAgentScripts(unittest.TestCase):
         self.assertNotIn("install", agents.options_of(rep({"install": 0, "sudo": True})))   # never put in the next command
 
     def test_npm_stops_at_the_first_list_that_fails(self):
-        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         calls = []
         ns["run"] = lambda cmd, timeout: calls.append(cmd) or (1, "curl: (7) Failed to connect to 127.0.0.1 port 81")
