@@ -127,6 +127,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
             {outsideProblem(before) !== "clear" && <button type="button" className="text-link underline" onClick={() => setUrl(before)}>{tx("Garder {0}", before)}</button>}</p>}
           {(!command || away || before || problem === "clear") && addressField}
           {clearNote}
+          {command && url.startsWith("https:") && <InfoNote className="mt-2">{tx("Si la commande s'arrête sur une erreur de certificat (SSL, TLS), rien n'a été envoyé : cette adresse n'a pas de certificat valable pour la machine. Mettez un certificat reconnu, ou l'adresse IP locale de MyServices en http si la machine est sur votre réseau.")}</InfoNote>}
           <InfoNote className="mt-2">{installNote(created.info.kind as AgentKind)}</InfoNote>
           <FirstReport seen={seen} />
         </div>}

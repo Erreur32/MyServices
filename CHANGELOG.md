@@ -26,6 +26,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 ### Changed
 - **The install command of an agent proposes the https address of MyServices** when the agent would send in clear: the address of the page (Settings), else the domain of MyServices behind your reverse proxy. The former address is one click away, for a machine that cannot reach the domain.
+- **The install of an agent says what to do when the command stops on a certificate error** (https address with a self-made or expired certificate).
 - **The « accept this address over plain http » box is gone** from the install of an agent: across the internet, use https or a VPN. The installers still refuse such an address; `MSV_ALLOW_HTTP=1` typed by hand remains. Plain http on the local network still works, now with a warning that nothing is encrypted there, and agents already installed keep working.
 - **Agents that report close together have their health read again in one pass**, up to 30 seconds after the first one, instead of one process each. A first report or a new health level is still read at once.
 
