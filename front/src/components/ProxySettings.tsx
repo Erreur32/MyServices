@@ -11,9 +11,14 @@ import { InfoNote } from "./InfoNote";
 import { Panel, PanelNotes, PanelRow } from "./Panel";
 import { Badge, Dim, Loading } from "./ui";
 
-interface ProxyState { proxies: string; proxies_fixed: boolean; cookie_secure: boolean; cookie_fixed: boolean; peer: string; visitor: string; forwarded: boolean; https: boolean }
+interface ProxyState { proxies: string; proxies_unread: boolean; proxies_fixed: boolean; cookie_secure: boolean; cookie_fixed: boolean; peer: string; visitor: string; forwarded: boolean; https: boolean }
 
 const Fixed = () => <Badge tone="off" outline title={tx("Réglé dans le fichier compose, qui a la priorité : retirer sa ligne pour le régler ici")}>{tx("fixé par le compose")}</Badge>;
+
+function ProxyBadge({ st }: Readonly<{ st: ProxyState }>) {
+  if (st.proxies_unread) return <Badge tone="warn">{tx("illisible")}</Badge>;
+  return st.proxies ? <Badge tone="ok">{tx("déclaré")}</Badge> : <Badge tone="off">{tx("aucun")}</Badge>;
+}
 
 export function ProxySettings() {
   const [st, setSt] = useState<ProxyState | null>(null), [proxies, setProxies] = useState(""), [secure, setSecure] = useState(false);
@@ -31,7 +36,7 @@ export function ProxySettings() {
   const unchanged = proxies.trim() === st.proxies && secure === st.cookie_secure;
   const found = st.forwarded && st.visitor === st.peer && !st.proxies_fixed && !proxies.includes(st.peer);   // this very page came through a proxy not declared yet
   return (
-    <Panel {...head} onSubmit={save} right={st.proxies ? <Badge tone="ok">{tx("déclaré")}</Badge> : <Badge tone="off">{tx("aucun")}</Badge>}
+    <Panel {...head} onSubmit={save} right={<ProxyBadge st={st} />}
       foot={<button type="submit" className={primary} disabled={busy || unchanged}><Save size={14} aria-hidden />{tx("Enregistrer")}</button>}>
       <PanelRow label={tx("Adresse du proxy")} field>
         <input className={input} value={proxies} maxLength={500} disabled={st.proxies_fixed} placeholder="192.168.1.10" onChange={(e) => setProxies(e.target.value)} />
@@ -46,13 +51,14 @@ export function ProxySettings() {
         <Badge tone={st.https ? "ok" : "off"} outline>{st.https ? "https" : "http"}</Badge>
       </PanelRow>
       <PanelNotes>
+        {st.proxies_unread && <InfoNote tone="warn">{tx("Cette adresse n'est pas comprise, aucun proxy n'est pris en compte : il faut une adresse IP ou un réseau, pas un nom.")}</InfoNote>}
         {found && (
           <div className="flex flex-wrap items-center gap-2">
             <span>{tx("Cette page passe par un proxy non déclaré : {0}.", st.peer)}</span>
             <button type="button" className={quiet} onClick={() => setProxies([proxies.trim(), st.peer].filter(Boolean).join(", "))}>{tx("Utiliser cette adresse")}</button>
           </div>
         )}
-        <InfoNote>{tx("Avec NPM, Caddy ou un autre proxy devant MyServices : déclarez son adresse pour que chaque visiteur soit compté à part quand il se trompe de mot de passe. Sans proxy, laissez vide. Par un proxy déclaré, les cookies sont déjà réservés au https sans cocher la case.")}</InfoNote>
+        <InfoNote>{tx("Avec NPM, Caddy ou un autre proxy devant MyServices : déclarez son adresse pour que chaque visiteur soit compté à part quand il se trompe de mot de passe. Sans proxy, laissez vide. Un réseau entier ne doit contenir que des proxys. Par un proxy déclaré, les cookies sont déjà réservés au https sans cocher la case.")}</InfoNote>
         <NoteLine note={note} />
       </PanelNotes>
     </Panel>

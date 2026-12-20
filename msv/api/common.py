@@ -202,6 +202,13 @@ def agents_store():
     return AGENTS
 
 
+def reopen_stores() -> None:
+    """The database was replaced (import): opened again at the next use, which adds the columns an older one lacks."""
+    global STORE, TOKENS, AGENTS
+    STORE = TOKENS = AGENTS = None
+    core._ALERTS = None
+
+
 def too_many_bad(ip: str) -> JSONResponse | None:
     """The refusal of an address that gave too many bad agent tokens or codes."""
     from msv.machines import agents

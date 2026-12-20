@@ -134,10 +134,11 @@ function WhenOn({ st, codes: shownCodes, onCodes, onOff }: Readonly<{ st: OtpSta
 
 /** `onChange`: turning it on signs the other browsers out, the list of sessions is read again */
 export function TwoFactor({ onChange }: Readonly<{ onChange: () => void }>) {
-  const [st, setSt] = useState<OtpState | null>(null), [codes, setCodes] = useState<string[]>([]);
-  const load = useCallback(() => { read<OtpState>("me/otp").then(setSt).catch(() => undefined); }, []);
+  const [st, setSt] = useState<OtpState | null>(null), [codes, setCodes] = useState<string[]>([]), [error, setError] = useState("");
+  const load = useCallback(() => { read<OtpState>("me/otp").then((s) => { setSt(s); setError(""); }).catch((e) => setError(String(e.message || e))); }, []);
   useEffect(load, [load]);
-  if (!st) return <Panel {...HEAD(false)} right={null}><PanelNotes><Loading /></PanelNotes></Panel>;
-  const shown = (c: string[]) => { setCodes(c); load(); onChange(); };
+  if (!st) return <Panel {...HEAD(false)} right={null}><PanelNotes><Loading error={error} /></PanelNotes></Panel>;
+  // on from now, whatever the read that follows answers: these codes are shown only once
+  const shown = (c: string[]) => { setCodes(c); setSt({ on: true, pending: false, recovery_left: c.length }); load(); onChange(); };
   return st.on ? <WhenOn st={st} codes={codes} onCodes={shown} onOff={() => { setCodes([]); load(); }} /> : <TurnOn onDone={shown} />;
 }

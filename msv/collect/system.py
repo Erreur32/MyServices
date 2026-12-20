@@ -10,6 +10,7 @@ import json
 import os
 import platform
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -365,7 +366,13 @@ def reload_config(core) -> bool:
 
 def after_import(core, parts: list[str]) -> dict:
     """After an import: the settings are read again (no restart), then the collection, the watch and the health run one after the other.
-    `restart` stays true for the encryption key and for settings that could not be read again."""
+    `restart` stays true for the encryption key and for settings that could not be read again. The reverse proxy and the https-only cookies stay
+    those of this installation: the ones of another could keep everyone out."""
+    if "settings" in parts:
+        try:
+            set_proxy(core, core.CFG.get("trusted_proxies") or "", core.CFG.get("cookie_secure") == "1")
+        except (OSError, ValueError) as e:   # the same unreadable file is told by reload_config
+            print(f"import: {e}", file=sys.stderr)
     reloaded = "settings" in parts and "secrets" not in parts and reload_config(core)
     core.run_chain([n for n in ("collect", "watch", "health") if core.enabled(n)], "après un import")
     return {"reloaded": reloaded, "restart": "secrets" in parts or ("settings" in parts and not reloaded)}

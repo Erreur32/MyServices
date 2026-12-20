@@ -2,8 +2,10 @@
 proxy (common.ip_of, MYSERVICES_TRUSTED_PROXIES).
   To run in the image (FastAPI, argon2): python3 -m unittest discover -s tests
 """
+import contextlib
 import ipaddress
 import os
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -15,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 try:
     from fastapi.testclient import TestClient
     from msv.api import api, common, server
+    from msv.collect import system
     from msv.core import auth
 except ImportError:
     api = None
@@ -185,6 +188,16 @@ class RealAddress(Base):
             self.assertTrue(secure("192.168.1.20", {}))
 
 
+class AgentReadsFailure(unittest.TestCase):
+    def test_a_process_that_cannot_start_does_not_lose_the_machines(self):
+        reads = server.AgentReads()
+        with mock.patch.object(server, "enabled", return_value=True), mock.patch.object(reads, "_later") as later, \
+                mock.patch.object(server, "run_task", side_effect=OSError("no memory")):
+            reads.add("192.168.1.20", "why", at_once=True)
+        self.assertTrue(reads.waiting())
+        later.assert_called_once_with(server.REREAD_BUSY)
+
+
 class ProxySettings(Base):
     """Settings › Accounts: the same two settings as the compose file, which wins."""
     PROXY = "192.168.1.150"
@@ -236,6 +249,37 @@ class ProxySettings(Base):
             c = self.client()
             got = c.put(BASE + "/security/proxy", json={"proxies": ""}).json()
         self.assertEqual((got["proxies"], got["proxies_fixed"]), (self.PROXY, True))
+
+    def test_a_name_in_the_compose_file_is_told_and_the_cookies_stay_settable(self):
+        with mock.patch.dict(os.environ, {"MYSERVICES_TRUSTED_PROXIES": "npm"}), mock.patch.dict(server.CFG, {"trusted_proxies": "npm"}):
+            c = self.client(**{"X-Forwarded-Proto": "https"})
+            self.assertTrue(c.get(BASE + "/security/proxy").json()["proxies_unread"])
+            r = c.put(BASE + "/security/proxy", json={"proxies": "npm", "cookie_secure": True})
+            self.assertEqual((r.status_code, r.json()["cookie_secure"]), (200, True))
+
+    def test_an_import_keeps_the_proxy_and_cookies_of_this_installation(self):
+        self.file.write_text('{"trusted_proxies": "10.0.0.0/8", "cookie_secure": "1", "session_days": 30}')
+        server.CFG["trusted_proxies"] = self.PROXY
+        before = dict(server.CFG)
+        self.addCleanup(lambda: (server.CFG.clear(), server.CFG.update(before)))
+        with mock.patch.object(server, "run_chain"):
+            self.assertTrue(system.after_import(server, ["settings"])["reloaded"])
+        self.assertEqual((server.CFG["trusted_proxies"], server.CFG["cookie_secure"], server.CFG["session_days"]), (self.PROXY, "", 30))
+
+    def test_an_older_database_imported_does_not_break_the_sign_in(self):
+        c = self.client()
+
+        def apply(*_args):
+            with contextlib.closing(sqlite3.connect(common.STORE.path)) as db:
+                db.execute("ALTER TABLE login_failures DROP COLUMN account")   # before 0.67
+                db.commit()
+            return {}
+        with mock.patch("msv.core.config_transfer.apply", apply), mock.patch("msv.api.routes.backups._archive_bytes", return_value=b""), \
+                mock.patch("msv.core.auth.db_path", return_value=common.STORE.path), mock.patch.object(common, "db_path", return_value=common.STORE.path), \
+                mock.patch.object(server, "run_chain"):
+            r = c.post(BASE + "/system/import", json={"archive": "", "parts": ["accounts"], "password": PW})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.client()   # signs in
 
     def test_an_admin_session_only(self):
         c = self.client("jo")

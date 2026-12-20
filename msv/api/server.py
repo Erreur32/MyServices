@@ -215,7 +215,12 @@ class AgentReads:
             got, self._why = self._why, {}
         if not got or STOPPING.is_set() or not enabled("health"):
             return
-        if not run_task("health", " ; ".join(got.values()), ("--only", ",".join(got), "--agent")):
+        try:
+            started = run_task("health", " ; ".join(got.values()), ("--only", ",".join(got), "--agent"))
+        except OSError as e:   # no process can be started just now
+            log(f"health : {e}")
+            started = False
+        if not started:
             with self._lock:
                 self._why = {**got, **self._why}
             self._later(REREAD_BUSY)

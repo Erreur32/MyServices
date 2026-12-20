@@ -50,6 +50,7 @@ class Reload(unittest.TestCase):
 
     def test_after_import_runs_the_enabled_tasks_and_tells_when_a_restart_is_needed(self):
         core = fake_core()
+        self.enterContext(mock.patch.object(system, "set_proxy"))   # writes config.json: see test_login_limits
         with mock.patch.object(system, "reload_config", return_value=True):
             out = system.after_import(core, ["settings", "machines"])
         core.run_chain.assert_called_once_with(["collect", "health"], "après un import")   # « watch » is off in this fake core

@@ -145,8 +145,9 @@ class ProxyConf(BaseModel):
 
 @router.get(API + "/security/proxy", tags=["comptes"], summary="Proxy inverse déclaré et cookies en HTTPS seulement, avec ce que MyServices voit de cette requête (admin)")
 def proxy_get(request: Request):
+    spec = core.CFG.get("trusted_proxies") or ""
     return admin_only(request) or {
-        "proxies": core.CFG.get("trusted_proxies") or "", "proxies_fixed": "MYSERVICES_TRUSTED_PROXIES" in os.environ,
+        "proxies": spec, "proxies_unread": bool(spec and not core.trusted_proxies()), "proxies_fixed": "MYSERVICES_TRUSTED_PROXIES" in os.environ,
         "cookie_secure": core.CFG.get("cookie_secure") == "1", "cookie_fixed": "MYSERVICES_COOKIE_SECURE" in os.environ,
         "peer": common.peer_of(request), "visitor": ip_of(request), "forwarded": "x-forwarded-for" in request.headers, "https": common.over_https(request)}
 
@@ -159,17 +160,18 @@ def proxy_put(body: ProxyConf, request: Request):
         return denied
     if (request.state.user or {}).get("token"):
         return deny(403, SESSION_NEEDED)
-    spec = ", ".join(p.strip() for p in body.proxies.split(",") if p.strip())
+    fixed = "MYSERVICES_TRUSTED_PROXIES" in os.environ   # what the page sends back is then the value of the compose file, not a choice
+    spec = "" if fixed else ", ".join(p.strip() for p in body.proxies.split(",") if p.strip())
     try:
         nets = core.proxies(spec)
     except ValueError:
         return deny(400, "adresse du proxy invalide : une adresse IP ou un réseau (192.168.1.10, 172.18.0.0/16), séparés par des virgules")
-    if "MYSERVICES_TRUSTED_PROXIES" not in os.environ and not common.client_allowed(ip_of(request, nets)):
+    if not fixed and not common.client_allowed(ip_of(request, nets)):
         return deny(400, f"réglage refusé, il vous fermerait la page : votre adresse ({ip_of(request, nets)}) n'est pas dans les réseaux autorisés (MYSERVICES_ALLOW)")
     if body.cookie_secure and core.CFG.get("cookie_secure") != "1" and not common.over_https(request):
         return deny(400, "ouvrez d'abord MyServices par son adresse https, puis refaites ce réglage : sinon vous ne pourriez plus vous connecter")
     system.set_proxy(core, spec, body.cookie_secure)
-    store().audit("proxy et cookies réglés", request.state.user["username"], ip_of(request), f"proxy : {spec or 'aucun'} ; cookies https seulement : {'oui' if body.cookie_secure else 'non'}")
+    store().audit("proxy et cookies réglés", request.state.user["username"], ip_of(request), f"proxy : {core.CFG.get('trusted_proxies') or 'aucun'} ; cookies https seulement : {'oui' if body.cookie_secure else 'non'}")
     return proxy_get(request)
 
 
