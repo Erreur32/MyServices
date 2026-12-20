@@ -25,6 +25,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 - **The code of an install command works for 15 minutes** instead of 24 hours. The API answer that creates an agent (`POST /api/v1/agents`, `agents_config` in MCP) no longer holds its token, only the code and the command.
 
 ### Changed
+- **Profile, redone with sub-tabs:** Account, Security, Sessions and Appearance, each with its own address (`#profile/security`). Aligned frames, labels on the left, buttons at the foot; the sessions are in a table.
 - **The install command of an agent proposes the https address of MyServices** when the agent would send in clear: the address of the page (Settings), else the domain of MyServices behind your reverse proxy. The former address is one click away, for a machine that cannot reach the domain.
 - **The install of an agent says what to do when the command stops on a certificate error** (https address with a self-made or expired certificate).
 - **The « accept this address over plain http » box is gone** from the install of an agent: across the internet, use https or a VPN. The installers still refuse such an address; `MSV_ALLOW_HTTP=1` typed by hand remains. Plain http on the local network still works, now with a warning that nothing is encrypted there, and agents already installed keep working.

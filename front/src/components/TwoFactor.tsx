@@ -5,14 +5,19 @@ import { Copy, KeyRound, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react"
 import { useCallback, useEffect, useState } from "react";
 import { encode } from "uqr";
 import { read, send } from "../api";
-import { Field, NoteLine } from "./form";
-import { Badge, Card } from "./ui";
+import { NoteLine } from "./form";
+import { Panel, PanelNotes, PanelRow } from "./Panel";
+import { Badge, Loading } from "./ui";
 import { copyText } from "../lib/clipboard";
 import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
+import { InfoNote } from "./InfoNote";
 
 interface OtpState { on: boolean; pending: boolean; recovery_left: number }
 interface Setup { secret: string; uri: string }
+
+/** The frame of every state, its badge saying whether it is on */
+const HEAD = (on: boolean) => ({ icon: ShieldCheck, title: tx("Double authentification"), right: <Badge tone={on ? "ok" : "off"}>{on ? tx("allumée") : tx("coupée")}</Badge> });
 
 /** The QR code of an otpauth:// link, one SVG path of dark modules on a white square (scanners need the contrast) */
 function QrCode({ text }: Readonly<{ text: string }>) {
@@ -69,36 +74,30 @@ function TurnOn({ onDone }: Readonly<{ onDone: (codes: string[]) => void }>) {
   };
   if (!setup) {
     return (
-      <form onSubmit={start} className="flex flex-col gap-3">
-        <p className="text-sm text-muted">{tx("Après le mot de passe, la connexion demandera un code à 6 chiffres donné par une appli : Google Authenticator, Aegis, 2FAS ou un gestionnaire de mots de passe.")}</p>
-        <Field label={tx("Mot de passe actuel")}>
+      <Panel {...HEAD(false)} onSubmit={start} foot={<button type="submit" className={primary} disabled={busy || !pw}><ShieldCheck size={14} aria-hidden />{tx("Activer")}</button>}>
+        <PanelRow label={tx("Mot de passe actuel")} field>
           <input className={input} type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} />
-        </Field>
-        <div><button type="submit" className={primary} disabled={busy || !pw}><ShieldCheck size={14} aria-hidden />{tx("Activer")}</button></div>
-        <NoteLine note={note} />
-      </form>
+        </PanelRow>
+        <PanelNotes>
+          <InfoNote>{tx("Après le mot de passe, la connexion demandera un code à 6 chiffres donné par une appli : Google Authenticator, Aegis, 2FAS ou un gestionnaire de mots de passe.")}</InfoNote>
+          <NoteLine note={note} />
+        </PanelNotes>
+      </Panel>
     );
   }
   return (
-    <form onSubmit={confirm} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-start gap-4">
-        <QrCode text={setup.uri} />
-        <div className="flex min-w-0 flex-1 flex-col gap-2 text-sm">
-          <p className="text-muted">{tx("1. Dans l'appli, ajoute un compte en scannant ce QR code, ou en saisissant la clé :")}</p>
-          <code className="break-all font-mono text-txt">{grouped(setup.secret)}</code>
-          <div><CopyButton text={setup.secret} /></div>
-          <p className="text-muted">{tx("2. Saisis le code à 6 chiffres qu'elle affiche :")}</p>
-          <input className={`${input} !w-40 font-mono tracking-widest`} inputMode="numeric" autoComplete="one-time-code" maxLength={8} required
-            aria-label={tx("Code à 6 chiffres")} value={code} onChange={(e) => setCode(e.target.value)} />
-        </div>
-      </div>
-      <div><button type="submit" className={primary} disabled={busy || code.replace(/\D/g, "").length !== 6}><KeyRound size={14} aria-hidden />{tx("Confirmer")}</button></div>
-      <NoteLine note={note} />
-    </form>
+    <Panel {...HEAD(false)} onSubmit={confirm} foot={<button type="submit" className={primary} disabled={busy || code.replace(/\D/g, "").length !== 6}><KeyRound size={14} aria-hidden />{tx("Confirmer")}</button>}>
+      <PanelRow label={tx("1. Scanner")}><QrCode text={setup.uri} /></PanelRow>
+      <PanelRow label={tx("ou saisir la clé")}><code className="break-all font-mono">{grouped(setup.secret)}</code><CopyButton text={setup.secret} /></PanelRow>
+      <PanelRow label={tx("2. Code à 6 chiffres")} field>
+        <input className={`${input} !w-40 font-mono tracking-widest`} inputMode="numeric" autoComplete="one-time-code" maxLength={8} required value={code} onChange={(e) => setCode(e.target.value)} />
+      </PanelRow>
+      <PanelNotes><NoteLine note={note} /></PanelNotes>
+    </Panel>
   );
 }
 
-function WhenOn({ st, onCodes, onOff }: Readonly<{ st: OtpState; onCodes: (codes: string[]) => void; onOff: () => void }>) {
+function WhenOn({ st, codes: shownCodes, onCodes, onOff }: Readonly<{ st: OtpState; codes: string[]; onCodes: (codes: string[]) => void; onOff: () => void }>) {
   const [pw, setPw] = useState(""), [code, setCode] = useState(""), [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
   const run = async (path: "recovery" | "disable", done: string) => {
     setBusy(true);
@@ -112,23 +111,24 @@ function WhenOn({ st, onCodes, onOff }: Readonly<{ st: OtpState; onCodes: (codes
   };
   const ready = !!pw && !!code && !busy;
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted">{plural(st.recovery_left, "code de secours restant", "codes de secours restants")}</p>
-      {st.recovery_left < 3 && <p className="text-sm text-warn">{tx("Il reste peu de codes de secours : en créer de nouveaux.")}</p>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={tx("Mot de passe actuel")}>
-          <input className={input} type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
-        </Field>
-        <Field label={tx("Code de l'appli ou de secours")}>
-          <input className={`${input} font-mono`} autoComplete="one-time-code" maxLength={16} value={code} onChange={(e) => setCode(e.target.value)} />
-        </Field>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={quiet} disabled={!ready} onClick={() => void run("recovery", tx("nouveaux codes de secours"))}><RefreshCw size={14} aria-hidden />{tx("Nouveaux codes de secours")}</button>
-        <button type="button" className={danger} disabled={!ready} onClick={() => void run("disable", tx("double authentification coupée"))}><ShieldOff size={14} aria-hidden />{tx("Couper")}</button>
-      </div>
-      <NoteLine note={note} />
-    </div>
+    <Panel {...HEAD(true)} foot={<>
+      <button type="button" className={quiet} disabled={!ready} onClick={() => void run("recovery", tx("nouveaux codes de secours"))}><RefreshCw size={14} aria-hidden />{tx("Nouveaux codes de secours")}</button>
+      <button type="button" className={danger} disabled={!ready} onClick={() => void run("disable", tx("double authentification coupée"))}><ShieldOff size={14} aria-hidden />{tx("Couper")}</button>
+    </>}>
+      <PanelRow label={tx("Codes de secours")}><Badge tone={st.recovery_left < 3 ? "warn" : "off"}>{plural(st.recovery_left, "code de secours restant", "codes de secours restants")}</Badge></PanelRow>
+      <PanelRow label={tx("Mot de passe actuel")} field>
+        <input className={input} type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+      </PanelRow>
+      <PanelRow label={tx("Code (appli ou secours)")} field>
+        <input className={`${input} font-mono`} autoComplete="one-time-code" maxLength={16} value={code} onChange={(e) => setCode(e.target.value)} />
+      </PanelRow>
+      <PanelNotes>
+        {shownCodes.length > 0 && <RecoveryCodes codes={shownCodes} />}
+        {st.recovery_left < 3 && <p className="text-warn">{tx("Il reste peu de codes de secours : en créer de nouveaux.")}</p>}
+        <InfoNote>{tx("Le mot de passe et un code sont demandés pour renouveler les codes de secours ou couper la double authentification.")}</InfoNote>
+        <NoteLine note={note} />
+      </PanelNotes>
+    </Panel>
   );
 }
 
@@ -136,16 +136,7 @@ export function TwoFactor() {
   const [st, setSt] = useState<OtpState | null>(null), [codes, setCodes] = useState<string[]>([]);
   const load = useCallback(() => { read<OtpState>("me/otp").then(setSt).catch(() => undefined); }, []);
   useEffect(load, [load]);
-  if (!st) return null;
+  if (!st) return <Panel {...HEAD(false)} right={null}><PanelNotes><Loading /></PanelNotes></Panel>;
   const shown = (c: string[]) => { setCodes(c); load(); };
-  return (
-    <Card>
-      <h2 className="mb-3 flex items-center gap-2 font-bold">
-        <ShieldCheck size={16} aria-hidden />{tx("Double authentification")}
-        <Badge tone={st.on ? "ok" : "off"}>{st.on ? tx("allumée") : tx("coupée")}</Badge>
-      </h2>
-      {codes.length > 0 && <RecoveryCodes codes={codes} />}
-      {st.on ? <WhenOn st={st} onCodes={shown} onOff={() => { setCodes([]); load(); }} /> : <TurnOn onDone={shown} />}
-    </Card>
-  );
+  return st.on ? <WhenOn st={st} codes={codes} onCodes={shown} onOff={() => { setCodes([]); load(); }} /> : <TurnOn onDone={shown} />;
 }

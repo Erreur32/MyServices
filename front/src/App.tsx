@@ -134,7 +134,7 @@ export default function App() {
   const side = sideId && (!SIDE_PAGES[sideId].admin || snap.me.role === "admin") ? SIDE_PAGES[sideId] : null; // a non-admin typing an admin-only page comes back to home
 
   let top: React.ReactNode = null;   // a page apart (Profile, Help, About) with its « Back » link
-  if (profile) top = <SidePage><Profile username={snap.me.username} role={snap.me.role} email={snap.me.email ?? ""} mailReady={snap.me.mail_ready !== false} mailError={snap.me.mail_error ?? ""} avatar={snap.me.avatar ?? null} look={{ theme, setTheme }} /></SidePage>;
+  if (profile) top = <SidePage><Profile route={hash} username={snap.me.username} role={snap.me.role} email={snap.me.email ?? ""} mailReady={snap.me.mail_ready !== false} mailError={snap.me.mail_error ?? ""} avatar={snap.me.avatar ?? null} look={{ theme, setTheme }} /></SidePage>;
   else if (side) top = <SidePage>{side.render(snap)}</SidePage>;
   const homeSub = hash.startsWith("#history") ? "history" : "overview";
 

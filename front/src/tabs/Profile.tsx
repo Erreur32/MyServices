@@ -1,13 +1,17 @@
-// Profil (tout compte, admin ou lecture seule) : apparence de la page, changer son mot de passe, voir ses sessions ouvertes, fermer celles des autres appareils.
+// Profil (tout compte, admin ou lecture seule), en sous-onglets : Compte (avatar, e-mail), Sécurité (mot de passe, double authentification),
+// Sessions (appareils connectés), Apparence. Le sous-onglet est dans l'adresse (#profile/security) : il survit à un rechargement.
 // Affiché par #profile (menu du compte), hors des onglets et des Réglages : un compte en lecture seule n'a pas accès aux Réglages.
-import { ImagePlus, KeyRound, LogOut, Mail, MonitorSmartphone, Send, Trash2, UserRound } from "lucide-react";
+import { IdCard, ImagePlus, KeyRound, LogOut, Mail, MonitorSmartphone, Palette, Send, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { Avatar, setAvatarVersion } from "../components/Avatar";
 import { useCallback, useEffect, useState } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
-import { Badge, Card, Count, Dim } from "../components/ui";
+import { Badge, Count, Loading, Td, Th } from "../components/ui";
 import { Appearance, type Look } from "../components/Appearance";
-import { Field, NoteLine } from "../components/form";
+import { NoteLine } from "../components/form";
+import { PageHead } from "../components/PageHead";
+import { Panel, PanelNotes, PanelRow } from "../components/Panel";
 import { PasswordRules } from "../components/PasswordRules";
+import { ViewTabs, type TabDef } from "../components/ViewTabs";
 import { dateTime } from "../lib/format";
 import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
@@ -16,59 +20,74 @@ import { InfoNote } from "../components/InfoNote";
 import { TwoFactor } from "../components/TwoFactor";
 
 interface MySession { created: number; expires: number; ip: string | null; current: boolean }
+interface MySessions { sessions: MySession[]; days: number }
+type View = "account" | "security" | "sessions" | "look";
 
-export function Profile({ username, role, email, mailReady, mailError, avatar, look }: Readonly<{ username: string; role: "admin" | "viewer"; email: string; mailReady: boolean; mailError: string; avatar: string | null; look: Look }>) {
+const VIEWS: readonly TabDef<View>[] = [
+  ["account", tx("Compte"), IdCard], ["security", tx("Sécurité"), ShieldCheck], ["sessions", tx("Sessions"), MonitorSmartphone], ["look", tx("Apparence"), Palette],
+];
+const PAIR = "grid gap-4 xl:grid-cols-2";   // two frames side by side, the same height
+
+/** The sub-tab of an address: #profile/security; the first one for #profile or an unknown name */
+export const profileView = (route: string): View => VIEWS.find(([id]) => route === `#profile/${id}`)?.[0] ?? "account";
+
+export function Profile({ route, username, role, email, mailReady, mailError, avatar, look }: Readonly<{ route: string; username: string; role: "admin" | "viewer"; email: string; mailReady: boolean; mailError: string; avatar: string | null; look: Look }>) {
+  const view = profileView(route), admin = role === "admin";
+  const [mine, setMine] = useState<MySessions | null>(null), [error, setError] = useState("");
+  const load = useCallback(() => {
+    read<MySessions>("me/sessions")
+      .then((r) => { setMine(r); setError(""); })
+      .catch((e) => (e instanceof LoginRequired ? location.replace(LOGIN) : setError(String(e.message || e))));
+  }, []);
+  useEffect(load, [load]);
   return (
     <div className="flex flex-col gap-4 py-4">{/* full width, the title line of every page */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <h1 className="flex items-center gap-2 text-xl font-bold"><UserRound size={18} aria-hidden />{tx("Mon profil")}</h1>
+      <PageHead icon={UserRound} title={tx("Mon profil")} tags={
         <span className="flex min-w-0 items-center gap-2 text-sm text-muted">
           <Avatar username={username} version={avatar} size={24} /><b className="truncate text-txt">{username}</b>
-          <Badge tone="off">{role === "admin" ? "admin" : tx("lecture seule")}</Badge>
-        </span>
-      </div>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
-        <div className="flex flex-col gap-4"><MyAvatar username={username} initial={avatar} /><MyEmail initial={email} admin={role === "admin"} mailReady={mailReady} mailError={mailError} /><MyPassword /><TwoFactor /><Sessions /></div>
-        <section aria-label={tx("Apparence")}><h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-widest text-dim">{tx("Apparence")}</h2><Appearance look={look} /></section>
-      </div>
+          <Badge tone="off">{admin ? "admin" : tx("lecture seule")}</Badge>
+        </span>} />
+      <ViewTabs label={tx("Mon profil")} views={VIEWS} view={view} onPick={(v) => { location.hash = `#profile/${v}`; }}
+        dots={!mailReady || mailError ? { account: "warn" } : {}} marks={mine ? { sessions: <Count n={mine.sessions.length} /> } : {}} />
+      {view === "account" && <div className={PAIR}><MyAvatar username={username} role={role} initial={avatar} /><MyEmail initial={email} admin={admin} mailReady={mailReady} mailError={mailError} /></div>}
+      {view === "security" && <div className={PAIR}><MyPassword /><TwoFactor /></div>}
+      {view === "sessions" && <Sessions mine={mine} error={error} reload={load} />}
+      {view === "look" && <Appearance look={look} />}
     </div>
   );
 }
 
-function Sessions() {
-  const [list, setList] = useState<MySession[] | null>(null), [days, setDays] = useState(0);
-  const [note, setNote] = useState<Note>(null), [error, setError] = useState("");
-  const load = useCallback(() => {
-    read<{ sessions: MySession[]; days: number }>("me/sessions")
-      .then((r) => { setList(r.sessions); setDays(r.days); setError(""); })
-      .catch((e) => (e instanceof LoginRequired ? location.replace(LOGIN) : setError(String(e.message || e))));
-  }, []);
-  useEffect(load, [load]);
-  const others = (list ?? []).filter((x) => !x.current).length;
+function Sessions({ mine, error, reload }: Readonly<{ mine: MySessions | null; error: string; reload: () => void }>) {
+  const [note, setNote] = useState<Note>(null);
+  if (!mine) return <Loading error={error} />;
+  const others = mine.sessions.filter((x) => !x.current).length;
   return (
-    <Card>
-      <h2 className="mb-1 flex items-center gap-2 font-bold"><MonitorSmartphone size={16} />{tx("Mes sessions")} {list && <Count n={list.length} />}</h2>
-      {days > 0 && <InfoNote className="mb-3">{tx("Navigateurs et appareils connectés à ce compte. Une session dure {0} jours et se prolonge à l'usage.", days)}</InfoNote>}
-      {error && <p className="text-sm text-bad">⚠ {error}</p>}
-      {list === null ? !error && <p className="text-sm text-muted">{tx("Chargement…")}</p> : (
-        <ul className="flex flex-col divide-y divide-line/60">
-          {list.map((x, i) => (
-            <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
-              <span className="font-mono text-xs">{x.ip || "?"}</span>
-              {x.current && <Badge tone="ok">{tx("cette session")}</Badge>}
-              <Dim>{tx("ouverte le {0}", dateTime(x.created * 1000))} · {tx("valable jusqu'au {0}", dateTime(x.expires * 1000))}</Dim>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="mt-3">
-        <button type="button" className={quiet} disabled={others === 0}
-          onClick={() => void act(() => send("POST", "me/sessions/revoke-others"), tx("autres sessions fermées"), setNote).then(() => load())}>
-          <LogOut size={14} />{tx("Fermer les autres sessions")}
-        </button>
-      </div>
-      <NoteLine note={note} />
-    </Card>
+    <Panel icon={MonitorSmartphone} title={tx("Mes sessions")} right={<Count n={mine.sessions.length} />} foot={
+      <button type="button" className={quiet} disabled={others === 0}
+        onClick={() => void act(() => send("POST", "me/sessions/revoke-others"), tx("autres sessions fermées"), setNote).then(() => reload())}>
+        <LogOut size={14} aria-hidden />{tx("Fermer les autres sessions")}
+      </button>}>
+      <PanelNotes>
+        <InfoNote>{tx("Navigateurs et appareils connectés à ce compte. Une session dure {0} jours et se prolonge à l'usage.", mine.days)}</InfoNote>
+        <div className="overflow-x-auto rounded-xl border border-line">
+          <table className="w-full border-collapse">
+            <thead><tr><Th>{tx("Adresse")}</Th><Th>{tx("État")}</Th><Th>{tx("Ouverte le")}</Th><Th>{tx("Valable jusqu'au")}</Th></tr></thead>
+            <tbody className="[&>tr]:border-b [&>tr]:border-line/60">
+              {mine.sessions.map((x) => (
+                <tr key={`${x.created}-${x.ip}`} className="even:bg-bg/50">
+                  <Td className="whitespace-nowrap font-mono">{x.ip || "?"}</Td>
+                  <Td className="whitespace-nowrap"><Badge tone={x.current ? "ok" : "off"} outline>{x.current ? tx("cette session") : tx("autre appareil")}</Badge></Td>
+                  <Td className="whitespace-nowrap text-muted">{dateTime(x.created * 1000)}</Td>
+                  <Td className="whitespace-nowrap text-muted">{dateTime(x.expires * 1000)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {error && <p className="text-bad">⚠ {error}</p>}
+        <NoteLine note={note} />
+      </PanelNotes>
+    </Panel>
   );
 }
 
@@ -94,7 +113,7 @@ async function avatarData(file: File): Promise<string> {
 }
 
 /** Picture shown in the header and the menu: PNG, JPEG, WebP, GIF or SVG */
-function MyAvatar({ username, initial }: Readonly<{ username: string; initial: string | null }>) {
+function MyAvatar({ username, role, initial }: Readonly<{ username: string; role: "admin" | "viewer"; initial: string | null }>) {
   const [version, setVersion] = useState(initial), [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
   const pick = async (file?: File) => {
     if (!file) return;
@@ -121,21 +140,21 @@ function MyAvatar({ username, initial }: Readonly<{ username: string; initial: s
     setBusy(false);
   };
   return (
-    <Card>
-      <h2 className="mb-3 flex items-center gap-2 font-bold"><ImagePlus size={16} aria-hidden />{tx("Mon avatar")}</h2>
-      <div className="flex flex-wrap items-center gap-4">
-        <Avatar username={username} version={version} size={64} />
-        <div className="flex flex-wrap gap-2">
-          <label className={`${primary} cursor-pointer ${busy ? "pointer-events-none opacity-50" : ""}`}>
-            <ImagePlus size={14} />{version ? tx("Changer") : tx("Ajouter une image")}
-            <input type="file" accept={AVATAR_TYPES} className="sr-only" disabled={busy} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
-          </label>
-          {version && <button type="button" className={danger} disabled={busy} onClick={() => void remove()}><Trash2 size={14} />{tx("Retirer")}</button>}
-        </div>
-      </div>
-      <InfoNote className="mt-3">{tx("PNG, JPEG, WebP, GIF ou SVG, 512 Ko au plus. Une photo est recadrée en carré ; un SVG doit être un simple dessin (sans script ni lien vers l'extérieur).")}</InfoNote>
-      <NoteLine note={note} />
-    </Card>
+    <Panel icon={IdCard} title={tx("Mon compte")} foot={<>
+      <label className={`${primary} cursor-pointer ${busy ? "pointer-events-none opacity-50" : ""}`}>
+        <ImagePlus size={14} aria-hidden />{version ? tx("Changer d'image") : tx("Ajouter une image")}
+        <input type="file" accept={AVATAR_TYPES} className="sr-only" disabled={busy} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+      </label>
+      {version && <button type="button" className={danger} disabled={busy} onClick={() => void remove()}><Trash2 size={14} aria-hidden />{tx("Retirer")}</button>}
+    </>}>
+      <PanelRow label={tx("Nom du compte")}><b>{username}</b></PanelRow>
+      <PanelRow label={tx("Rôle")}><Badge tone="off">{role === "admin" ? "admin" : tx("lecture seule")}</Badge></PanelRow>
+      <PanelRow label={tx("Avatar")}><Avatar username={username} version={version} size={64} /></PanelRow>
+      <PanelNotes>
+        <InfoNote>{tx("PNG, JPEG, WebP, GIF ou SVG, 512 Ko au plus. Une photo est recadrée en carré ; un SVG doit être un simple dessin (sans script ni lien vers l'extérieur).")}</InfoNote>
+        <NoteLine note={note} />
+      </PanelNotes>
+    </Panel>
   );
 }
 
@@ -171,28 +190,24 @@ function MyEmail({ initial, admin, mailReady, mailError }: Readonly<{ initial: s
     setBusy(false);
   };
   return (
-    <Card>
-      <h2 className="mb-3 flex items-center gap-2 font-bold"><Mail size={16} aria-hidden />{tx("Mon adresse e-mail")}</h2>
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <Field label={tx("Adresse e-mail")}>
-          <input className={input} type="email" autoComplete="email" maxLength={254} value={email} placeholder="nom@exemple.fr" onChange={(e) => setEmail(e.target.value)} />
-        </Field>
-        {email.trim() !== saved && (
-          <Field label={tx("Mot de passe actuel")}>
-            <input className={input} type="password" autoComplete="current-password" maxLength={256} value={cur} onChange={(e) => setCur(e.target.value)} />
-          </Field>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <button type="submit" className={primary} disabled={busy || email.trim() === saved || !cur}><Mail size={14} aria-hidden />{tx("Enregistrer")}</button>
-          {admin && saved !== "" && (
-            <button type="button" className={quiet} disabled={busy} onClick={() => void test()} title={tx("Envoie un message à cette adresse pour vérifier que l'envoi fonctionne")}><Send size={14} aria-hidden />{tx("Envoyer un e-mail de test")}</button>
-          )}
-        </div>
+    <Panel icon={Mail} title={tx("Mon adresse e-mail")} onSubmit={submit} foot={<>
+      <button type="submit" className={primary} disabled={busy || email.trim() === saved || !cur}><Mail size={14} aria-hidden />{tx("Enregistrer")}</button>
+      {admin && saved !== "" && (
+        <button type="button" className={quiet} disabled={busy} onClick={() => void test()} title={tx("Envoie un message à cette adresse pour vérifier que l'envoi fonctionne")}><Send size={14} aria-hidden />{tx("Envoyer un e-mail de test")}</button>
+      )}
+    </>}>
+      <PanelRow label={tx("Adresse e-mail")} field>
+        <input className={input} type="email" autoComplete="email" maxLength={254} value={email} placeholder="nom@exemple.fr" onChange={(e) => setEmail(e.target.value)} />
+      </PanelRow>
+      <PanelRow label={tx("Mot de passe actuel")} field>
+        <input className={input} type="password" autoComplete="current-password" maxLength={256} disabled={email.trim() === saved} placeholder={email.trim() === saved ? tx("demandé pour changer l'adresse") : ""} value={cur} onChange={(e) => setCur(e.target.value)} />
+      </PanelRow>
+      <PanelNotes>
         <MailWarning email={saved} admin={admin} ready={mailReady} error={mailError} />
         <InfoNote>{tx("Sert seulement à recevoir un lien si vous oubliez votre mot de passe (« Mot de passe oublié ? » sur la page de connexion).")}</InfoNote>
-      </form>
-      <NoteLine note={note} />
-    </Card>
+        <NoteLine note={note} />
+      </PanelNotes>
+    </Panel>
   );
 }
 
@@ -208,25 +223,22 @@ function MyPassword() {
     if (ok) setTimeout(() => location.replace(LOGIN), 1500); // toutes ses sessions sont fermées par le serveur
   };
   return (
-    <Card>
-      <h2 className="mb-3 flex items-center gap-2 font-bold"><KeyRound size={16} aria-hidden />{tx("Mon mot de passe")}</h2>
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <Field label={tx("Mot de passe actuel")}>
-          <input className={input} type="password" autoComplete="current-password" required value={cur} onChange={(e) => setCur(e.target.value)} />
-        </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={tx("Nouveau ({0} caractères min.)", PASSWORD_MIN)}>
-            <input className={`${input} ${okField(pw)}`} type="password" autoComplete="new-password" required minLength={PASSWORD_MIN} value={pw} onChange={(e) => setPw(e.target.value)} />
-          </Field>
-          <Field label={tx("Validation du mot de passe")}>
-            <input className={`${input} ${pw2 && pw2 === pw ? "!border-ok/70" : ""}`} type="password" autoComplete="new-password" required minLength={PASSWORD_MIN} value={pw2} onChange={(e) => setPw2(e.target.value)} />
-          </Field>
-        </div>
+    <Panel icon={KeyRound} title={tx("Mon mot de passe")} onSubmit={submit}
+      foot={<button type="submit" className={primary} disabled={busy || !cur || !checkPassword(pw, pw2).ok}><KeyRound size={14} aria-hidden />{tx("Changer le mot de passe")}</button>}>
+      <PanelRow label={tx("Mot de passe actuel")} field>
+        <input className={input} type="password" autoComplete="current-password" required value={cur} onChange={(e) => setCur(e.target.value)} />
+      </PanelRow>
+      <PanelRow label={tx("Nouveau mot de passe")} field>
+        <input className={`${input} ${okField(pw)}`} type="password" autoComplete="new-password" required minLength={PASSWORD_MIN} value={pw} onChange={(e) => setPw(e.target.value)} />
+      </PanelRow>
+      <PanelRow label={tx("Confirmation")} field>
+        <input className={`${input} ${pw2 && pw2 === pw ? "!border-ok/70" : ""}`} type="password" autoComplete="new-password" required minLength={PASSWORD_MIN} value={pw2} onChange={(e) => setPw2(e.target.value)} />
+      </PanelRow>
+      <PanelNotes>
         <PasswordRules pw={pw} again={pw2} />
-        <div><button type="submit" className={primary} disabled={busy || !checkPassword(pw, pw2).ok}><KeyRound size={14} />{tx("Changer")}</button></div>
         <InfoNote tone="warn">{tx("Toutes tes sessions (autres navigateurs compris) seront fermées.")}</InfoNote>
-      </form>
-      <NoteLine note={note} />
-    </Card>
+        <NoteLine note={note} />
+      </PanelNotes>
+    </Panel>
   );
 }

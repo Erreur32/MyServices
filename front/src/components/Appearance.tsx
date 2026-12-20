@@ -4,7 +4,7 @@ import { Check, Image, Info, Languages, Moon, MousePointer2, MousePointerClick, 
 import { setFlyout, setHeaderLogo, useFlyout, useHeaderLogo, type FlyoutMode, type HeaderLogo, type Theme } from "../theme";
 import { byCount, LANG, setLang, tx, type Lang } from "../lib/i18n";
 import { Flag } from "./Flag";
-import { Card } from "./ui";
+import { Panel, PanelNotes } from "./Panel";
 import { IconChoice, type IconOption } from "./IconChoice";
 import { InfoNote } from "./InfoNote";
 import { showAllHints, useHints } from "../lib/hints";
@@ -61,46 +61,50 @@ function ThemeCard({ id, label, light, on, pick }: Readonly<{ id: Theme; label: 
 function HintsCard() {
   const { count } = useHints("");
   return (
-    <Card>
-      <h2 className="mb-1 flex items-center gap-2 font-bold"><Info size={16} aria-hidden />{tx("Cadres d'information")}</h2>
-      <p className="mb-3 text-sm text-muted">{count ? byCount(count, tx("{0} cadre masqué avec sa croix. Les avertissements en orange ne se masquent pas.", count), tx("{0} cadres masqués avec leur croix. Les avertissements en orange ne se masquent pas.", count)) : tx("Aucun cadre masqué. Chaque cadre d'information a une croix pour le masquer ; les avertissements en orange restent affichés.")}</p>
-      <button type="button" className={quiet} disabled={!count} onClick={showAllHints}>{tx("Réafficher les cadres masqués")}</button>
-    </Card>
+    <Panel icon={Info} title={tx("Cadres d'information")} foot={<button type="button" className={quiet} disabled={!count} onClick={showAllHints}>{tx("Réafficher les cadres masqués")}</button>}>
+      <PanelNotes><p className="text-muted">{count ? byCount(count, tx("{0} cadre masqué avec sa croix. Les avertissements en orange ne se masquent pas.", count), tx("{0} cadres masqués avec leur croix. Les avertissements en orange ne se masquent pas.", count)) : tx("Aucun cadre masqué. Chaque cadre d'information a une croix pour le masquer ; les avertissements en orange restent affichés.")}</p></PanelNotes>
+    </Panel>
   );
 }
 
 export function Appearance({ look }: Readonly<{ look: Look }>) {
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <h2 className="mb-3 flex items-center gap-2 font-bold"><Palette size={16} aria-hidden />{tx("Thème")}</h2>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {THEME_CHOICES.map((t) => <ThemeCard key={t.id} {...t} on={look.theme === t.id} pick={() => look.setTheme(t.id)} />)}
-        </div>
-      </Card>
-      <Card>
-        <h2 className="mb-1 flex items-center gap-2 font-bold"><Image size={16} aria-hidden />{tx("Logo de l'en-tête")}</h2>
-        <InfoNote className="mb-3">{tx("L'icône affichée avant le titre. Le changement est immédiat. Le favicon de l'onglet du navigateur ne change pas.")}</InfoNote>
-        <IconChoice label={tx("Logo de l'en-tête")} value={useHeaderLogo()} onPick={setHeaderLogo} options={LOGO_OPTIONS} />
-      </Card>
-      <HintsCard />
-      <Card>
-        <h2 className="mb-3 flex items-center gap-2 font-bold"><Languages size={16} aria-hidden />{tx("Langue")}</h2>
-        <div className="flex flex-wrap gap-2">
-          {([["fr", "Français"], ["en", "English"]] as [Lang, string][]).map(([l, label]) => (
-            <button key={l} type="button" onClick={() => l !== LANG && setLang(l)} aria-pressed={LANG === l}
-              className={`flex w-44 items-center gap-3 rounded-xl border p-3 text-left text-sm font-semibold ${LANG === l ? "border-link bg-link/10 text-txt" : "border-line text-muted hover:border-link hover:text-txt"}`}>
-              <Flag lang={l} className="h-6 w-9" />{label}
-            </button>
-          ))}
-        </div>
-      </Card>
-      <Card>
-        <h2 className="mb-1 flex items-center gap-2 font-bold"><PanelLeft size={16} aria-hidden />{tx("Menu replié")}</h2>
-        <InfoNote className="mb-3">{tx("Quand le menu de gauche est réduit en icônes, ses sous-pages s'ouvrent dans un petit panneau à côté de l'icône.")}</InfoNote>
-        <IconChoice label={tx("Menu replié")} value={useFlyout()} onPick={setFlyout} options={FLYOUT_OPTIONS} />
-      </Card>
       <InfoNote>{tx("Retenus par ce navigateur seulement.")}</InfoNote>
+      <Panel icon={Palette} title={tx("Thème")}>
+        <PanelNotes>
+          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 2xl:grid-cols-8">
+            {THEME_CHOICES.map((t) => <ThemeCard key={t.id} {...t} on={look.theme === t.id} pick={() => look.setTheme(t.id)} />)}
+          </div>
+        </PanelNotes>
+      </Panel>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Panel icon={Image} title={tx("Logo de l'en-tête")}>
+          <PanelNotes>
+            <IconChoice label={tx("Logo de l'en-tête")} value={useHeaderLogo()} onPick={setHeaderLogo} options={LOGO_OPTIONS} />
+            <InfoNote>{tx("L'icône affichée avant le titre. Le changement est immédiat. Le favicon de l'onglet du navigateur ne change pas.")}</InfoNote>
+          </PanelNotes>
+        </Panel>
+        <Panel icon={PanelLeft} title={tx("Menu replié")}>
+          <PanelNotes>
+            <IconChoice label={tx("Menu replié")} value={useFlyout()} onPick={setFlyout} options={FLYOUT_OPTIONS} />
+            <InfoNote>{tx("Quand le menu de gauche est réduit en icônes, ses sous-pages s'ouvrent dans un petit panneau à côté de l'icône.")}</InfoNote>
+          </PanelNotes>
+        </Panel>
+        <Panel icon={Languages} title={tx("Langue")}>
+          <PanelNotes>
+            <div className="flex flex-wrap gap-2">
+              {([["fr", "Français"], ["en", "English"]] as [Lang, string][]).map(([l, label]) => (
+                <button key={l} type="button" onClick={() => l !== LANG && setLang(l)} aria-pressed={LANG === l}
+                  className={`flex w-44 items-center gap-3 rounded-xl border p-3 text-left text-sm font-semibold ${LANG === l ? "border-link bg-link/10 text-txt" : "border-line text-muted hover:border-link hover:text-txt"}`}>
+                  <Flag lang={l} className="h-6 w-9" />{label}
+                </button>
+              ))}
+            </div>
+          </PanelNotes>
+        </Panel>
+        <HintsCard />
+      </div>
     </div>
   );
 }
