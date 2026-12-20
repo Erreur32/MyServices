@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.69.0 (2026-12-20)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **Disks that wear out are said before they fail:** MyServices now reads the wear and the bad sectors of each disk, not only its "PASSED", which a worn SSD gives until its last days. A disk becomes "to watch" at 80 % of its life, from 50 % when it has less than 18 months left at its pace, or with unreadable sectors. Each disk is shown on the page of its machine.
 - **Linux agent 23, "Disk health" box** in its install command (it was an option to type by hand).

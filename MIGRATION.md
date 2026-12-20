@@ -5,11 +5,11 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
-## 0.68.1 → next version
+## 0.68.1 → 0.69.0
 
 **The server: nothing to do.**
 
-**Linux agents on physical machines: run their install command again, to read the disks.** Settings › Agents › « New command », tick « Disk health », and install the package `smartmontools` on the machine. An agent installed before keeps working; without the new right it reads only the verdict of the disks, or nothing.
+**Linux agents on physical machines: run their install command again, to read the disks.** Machines › Agents, the key of the agent (« New command »), tick « Disk health », and install the package `smartmontools` on the machine. An agent installed before keeps working; without the new right it reads only the verdict of the disks, or nothing. The other agents may show « Command to run again »: it is for this option only, nothing else changes.
 
 **Machines read over SSH: change their sudo rule, when you like.** Put `/usr/sbin/smartctl -H -A /dev/sda` (one per disk) in place of `/usr/sbin/smartctl -H /dev/sda`. The old rule still gives the verdict, without the wear.
 
