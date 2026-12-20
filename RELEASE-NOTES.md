@@ -1,30 +1,25 @@
-# Release notes: MyServices 0.70.0
+# Release notes: MyServices 0.70.1
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.70.0** (20 December 2026) adds a new agent option to all your machines with one command.
+**0.70.1** (20 December 2026) fixes one table of the Backups page.
 
 ## For everyone
 
-**Agents**
-- When the agents gain an option, the Agents page says it, with the number of machines that can take it. The first one is « Disk health ».
-- Each machine concerned has a box, and « Select all » ticks them together. Virtual machines and Windows PCs are left out: they have nothing to add.
-- One command, the same for every machine. It keeps the token and the options already there, holds no secret and does not expire.
-- The window shows each machine turn from « Waiting » to « Done » at its next report. With root SSH access, it also gives a loop that does them all at once.
+**Backups**
+- In « Backup folders found », the number of days typed for a folder now follows it when the table is sorted. Before, it stayed in place, in front of another folder, which could then be followed with the wrong delay.
 
 ## To do after the update
 
-- If the Agents page shows « New option: Disk health »: install the package `smartmontools` on the machines listed, then paste the command on each one.
+- Nothing. If you followed folders from this table after sorting it, check their number of days on the Backups page.
 
-## Good to know
+## Since 0.70.0
 
-- The command still has to be run as root on each machine. An agent never gives itself rights, so a hacked MyServices cannot either.
-- If `smartmontools` is missing, the command stops and changes nothing.
-- « Later » hides the banner. It comes back when another machine is concerned.
+- The Agents page says when a new option exists, and gives one command to add it to all the machines concerned. See [CHANGELOG.md](CHANGELOG.md).
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.70.0` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
+- **Image**: `ghcr.io/erreur32/myservices:0.70.1` (amd64 and arm64). `:latest` follows the latest tag, `:main` the latest commit.
 - **Agents**: Linux v23, Windows v15 (unchanged).
 - **Updating**: `docker compose pull`, then `docker compose up -d`. See [MIGRATION.md](MIGRATION.md).
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).
