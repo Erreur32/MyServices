@@ -37,6 +37,20 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def open_port() -> str:
+    """The agents' port, open on a free one: its address."""
+    port = free_port()
+    agent_tls.PORT.open(port)
+    return f"https://127.0.0.1:{port}"
+
+
+def linux_agent(folder: Path) -> dict:
+    """The namespace of the Linux agent, as it is served."""
+    ns = {"__name__": "agent", "__file__": str(folder / "agent.py")}
+    exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
+    return ns
+
+
 @unittest.skipIf(api is None, "FastAPI absent: run in the image")
 class Base(unittest.TestCase):
     def setUp(self):
@@ -55,21 +69,10 @@ class Base(unittest.TestCase):
         common.STORE.create_user("admin", PW, "admin")
         common.STORE.create_user("jo", PW, "viewer")
 
-    def open(self) -> str:
-        port = free_port()
-        agent_tls.PORT.open(port)
-        return f"https://127.0.0.1:{port}"
-
     def signed_in(self, user: str = "admin"):
         c = TestClient(api.app, client=(HOME, 50000))
         c.headers["X-CSRF-Token"] = c.post(BASE + "/login", json={"username": user, "password": PW}).cookies["ms_csrf"]
         return c
-
-    def agent(self) -> dict:
-        """The namespace of the Linux agent, as it is served."""
-        ns = {"__name__": "agent", "__file__": str(self.dir / "agent.py")}
-        exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
-        return ns
 
 
 class Port(Base):
@@ -84,7 +87,7 @@ class Port(Base):
             return e.code
 
     def test_only_the_addresses_of_the_agents(self):
-        url = self.open()
+        url = open_port()
         for path in ("/agent/install.sh", "/agent/agent.py", "/myservices/agent/agent.py", "/agent/cert.pem"):
             self.assertEqual(self.ask(url + path), 200, path)
         for path in ("/", "/login.html", "/healthz", BASE + "/me", BASE + "/agents", "/mcp", "/agent/../login.html"):
@@ -93,29 +96,30 @@ class Port(Base):
         self.assertEqual(self.ask(url + BASE + "/agent/report", data=b"{}", method="POST"), 401)   # the app's own guard
 
     def test_no_forwarded_address_is_believed_there(self):
-        url = self.open()
+        url = open_port()
         with mock.patch.dict(core.CFG, {"trusted_proxies": "127.0.0.1"}):
             self.assertEqual(self.ask(url + "/agent/agent.py", headers={"X-Forwarded-For": "203.0.113.9"}), 200)
 
     def test_the_certificate_is_made_once_and_kept_private(self):
-        url, first = self.open(), agent_tls.PORT.who["sha256"]
+        url, first = open_port(), agent_tls.PORT.who["sha256"]
         self.assertEqual(agent_tls.pem_file().stat().st_mode & 0o777, 0o600)
         self.assertEqual(agent_tls.pem_file().parent, self.dir)
-        moved = self.open()
+        moved = open_port()
         self.assertNotEqual(url, moved)
         self.assertEqual(agent_tls.PORT.who["sha256"], first)
         with self.assertRaises(urllib.error.URLError):      # the old port is closed
             self.ask(url + "/agent/agent.py")
 
     def test_a_taken_port_leaves_the_open_one(self):
-        url = self.open()
+        url = open_port()
         with socket.socket() as busy:
             busy.bind(("0.0.0.0", 0))
             busy.listen()
+            taken = busy.getsockname()[1]
             with self.assertRaises(OSError):
-                agent_tls.PORT.open(busy.getsockname()[1])
+                agent_tls.PORT.open(taken)
             self.assertEqual(self.ask(url + "/agent/agent.py"), 200)
-            with mock.patch.dict(core.CFG, {"agent_port": busy.getsockname()[1]}), mock.patch.object(core, "log"):
+            with mock.patch.dict(core.CFG, {"agent_port": taken}), mock.patch.object(core, "log"):
                 agent_tls.apply()                           # at start: told, never fatal
             self.assertTrue(agent_tls.PORT.error)
 
@@ -133,11 +137,11 @@ class Enroll(Base):
 
 class Agents(Base):
     def test_linux_agent_trusts_this_certificate_only(self):
-        cfg = {"url": self.open(), "cert": agent_tls.PORT.who["cert"]}
+        cfg = {"url": open_port(), "cert": agent_tls.PORT.who["cert"]}
         self.assertEqual(agent_tls.PORT.who["cert"].count("BEGIN"), 1)      # never the key
         common.AGENTS.create("127.0.0.1", "pc", "admin", "linux")
         code = common.AGENTS.issue_code(common.AGENTS.listing()[0]["id"])
-        ns = self.agent()
+        ns = linux_agent(self.dir)
         req = urllib.request.Request(cfg["url"] + BASE + "/agent/enroll", data=json.dumps({"code": code}).encode(), headers={"Content-Type": "application/json"})
         cfg["token"] = json.load(ns["fetch"](cfg, req))["token"]
         with self.assertRaises(urllib.error.HTTPError) as e:                 # reached, its token known, its empty report refused
@@ -150,7 +154,7 @@ class Agents(Base):
             self.assertIn("CERTIFICATE_VERIFY_FAILED", str(e.exception))
 
     def test_linux_agent_refuses_a_certificate_without_https(self):
-        ns = self.agent()
+        ns = linux_agent(self.dir)
         ns["log"], conf = mock.Mock(), {"url": "http://192.168.1.10:8090", "token": "msv_agent_" + "x" * 8, "cert": "PEM"}
         (self.dir / "config.json").write_text(json.dumps(conf))
         ns["DIR"] = str(self.dir)
@@ -158,7 +162,7 @@ class Agents(Base):
 
     @unittest.skipUnless(shutil.which("curl"), "curl absent")
     def test_install_command_checks_the_key(self):
-        url = self.open()
+        url = open_port()
         ask = lambda pin: subprocess.run(["curl", "-fsSk", "--proto", "=https", "--pinnedpubkey", pin, url + "/agent/cert.pem"], capture_output=True, text=True, timeout=20, check=False)  # noqa: E731
         self.assertEqual(ask(agent_tls.PORT.who["pin"]).stdout, agent_tls.PORT.who["cert"])
         refused = ask(agent_tls.identity(agent_tls.make_pem())["pin"])

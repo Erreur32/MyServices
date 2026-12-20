@@ -405,8 +405,8 @@ def fetch(cfg, req):
     the only authority: its key is proved, whatever the address is called."""
     handlers = [NoRedirect]
     if cfg.get("cert"):
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        ctx.check_hostname = False  # NOSONAR S5527: no name to check, this very certificate is the only one trusted (next line)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)  # NOSONAR S5527: no name to check, the certificate loaded below is the only one trusted
+        ctx.check_hostname = False
         ctx.load_verify_locations(cadata=cfg["cert"])
         handlers.append(urllib.request.HTTPSHandler(context=ctx))
     return urllib.request.build_opener(*handlers).open(req, timeout=30)  # NOSONAR S5144: address written by the installer in config.json, checked in load_config()
