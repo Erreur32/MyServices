@@ -366,7 +366,7 @@ Presque tout se règle dans la page (Réglages). Fichiers et variables, pour mé
 | `./data` | la page produite, caches, état, `myservices.db` (comptes, historique, alertes) |
 | `MYSERVICES_PORT` | port de la page (défaut `8090`) |
 | `MYSERVICES_ALLOW` | réseaux autorisés à ouvrir la page (défaut : réseaux privés et boucle locale) |
-| `MYSERVICES_TRUSTED_PROXIES` | adresse de votre proxy inverse (ou plusieurs, séparées par des virgules ; par défaut : aucune). MyServices lit alors l'adresse du visiteur dans le `X-Forwarded-For` qu'il envoie ; sans elle, tous les visiteurs derrière le proxy ont l'adresse du proxy et partagent sa limite de connexion |
+| `MYSERVICES_TRUSTED_PROXIES` | adresse de votre proxy inverse telle que MyServices la voit : celle affichée pour votre propre session dans le Profil (plusieurs : séparées par des virgules ; par défaut : aucune). MyServices lit alors l'adresse du visiteur dans le `X-Forwarded-For` qu'il envoie ; sans elle, tous les visiteurs derrière le proxy ont l'adresse du proxy et partagent sa limite de connexion |
 | `MYSERVICES_HOST_USER` | compte SSH de l'alias `hote` (la machine hôte) |
 | `MYSERVICES_COLLECT_AT` | horaire de la collecte, `minutes heures` (défaut `0,15,30,45 *`) ; idem avec `MYSERVICES_WATCH_AT`, `MYSERVICES_HEALTH_AT` et `MYSERVICES_BACKUPS_AT` |
 | `MYSERVICES_COOKIE_SECURE` | `1` derrière un proxy inverse qui sert du HTTPS (NPM…) : les cookies de session ne partent alors qu'en HTTPS (automatique quand MyServices sert lui-même du HTTPS) |

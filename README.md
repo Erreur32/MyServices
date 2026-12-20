@@ -365,7 +365,7 @@ Almost everything is set in the page (Settings). Files and variables, for refere
 | `./data` | the produced page, caches, state, `myservices.db` (accounts, history, alerts) |
 | `MYSERVICES_PORT` | port of the page (default `8090`) |
 | `MYSERVICES_ALLOW` | networks allowed to open the page (default: private networks and loopback) |
-| `MYSERVICES_TRUSTED_PROXIES` | address of your reverse proxy (or several, separated by commas; default: none). MyServices then reads the visitor's address in the `X-Forwarded-For` it sends; without it, every visitor behind the proxy has the proxy's address and shares its sign-in limit |
+| `MYSERVICES_TRUSTED_PROXIES` | address of your reverse proxy as MyServices sees it: the one shown for your own session in Profile (several: separated by commas; default: none). MyServices then reads the visitor's address in the `X-Forwarded-For` it sends; without it, every visitor behind the proxy has the proxy's address and shares its sign-in limit |
 | `MYSERVICES_HOST_USER` | SSH account of the `hote` alias (the host machine) |
 | `MYSERVICES_COLLECT_AT` | schedule of the collection, `minutes hours` (default `0,15,30,45 *`); same with `MYSERVICES_WATCH_AT`, `MYSERVICES_HEALTH_AT` and `MYSERVICES_BACKUPS_AT` |
 | `MYSERVICES_COOKIE_SECURE` | `1` behind a reverse proxy that serves HTTPS (NPM…): session cookies are then sent over HTTPS only (automatic when MyServices itself serves HTTPS) |

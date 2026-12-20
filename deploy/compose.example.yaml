@@ -31,15 +31,18 @@ services:
       MYSERVICES_PORT: "${MYSERVICES_PORT:-8090}"
       # Networks allowed to open the page (default: private networks and loopback)
       # MYSERVICES_ALLOW: "192.168.1.0/24,127.0.0.0/8"
-      # Address of your reverse proxy: the visitor's address is then read in its X-Forwarded-For (default: none, the header is ignored)
+      # Behind a reverse proxy (NPM, Caddy...): its address, as MyServices sees it (the one shown for your own session in Profile; several:
+      # separated by commas). The visitor's real address is then read in X-Forwarded-For, and MYSERVICES_ALLOW applies to it too.
+      # Default: none, the header is ignored.
       # MYSERVICES_TRUSTED_PROXIES: "192.168.1.10"
       # SSH account of the "hote" alias (the host machine); a dedicated non-root account is safer (README)
       # MYSERVICES_HOST_USER: "root"
       # Behind an HTTPS proxy (NPM, Caddy...): session cookies marked Secure
       # MYSERVICES_COOKIE_SECURE: "1"
-      # Task schedules, "minutes hours" (defaults: collect "10,40 *", watch "15,45 *", health "0 0,6,12,18", backups "5 7,19").
+      # Task schedules, "minutes hours" (defaults: collect "0,15,30,45 *", watch "5,20,35,50 *",
+      # health "0 0,2,4,6,8,10,12,14,16,18,20,22", backups "5 1,7,13,19"); also MYSERVICES_WATCH_AT, _HEALTH_AT, _BACKUPS_AT.
       # Set here, they can no longer be changed in the page (Settings -> Tasks and schedules).
-      # MYSERVICES_COLLECT_AT: "10,40 *"
+      # MYSERVICES_COLLECT_AT: "0,15,30,45 *"
       # Automatic network search, every N hours (default 6, 0 = off)
       # MYSERVICES_NETSCAN_EVERY: "6"
       # GitHub token for the latest releases of the programs installed by hand (Services -> Installed by hand); no permission needed.
