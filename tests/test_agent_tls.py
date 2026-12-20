@@ -14,7 +14,6 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from msv.core import auth
 from msv.core import config_transfer as transfer
 from msv.machines import agents
 
@@ -23,6 +22,7 @@ try:
 
     from msv.api import agent_tls, api, common
     from msv.api import server as core
+    from msv.core import auth
 except ImportError:
     api = None
 
