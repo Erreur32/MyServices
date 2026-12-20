@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Changed
+- **Adding an option to the agents, the wait is explained:** each machine still waiting shows the time of its next report, and the window says not to paste the command again. « Waiting » alone looked like a failure.
+
 ## v0.70.1 (2026-12-20)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

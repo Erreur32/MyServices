@@ -1,10 +1,11 @@
 // Machines → Agents: a new option for agents already installed. The banner says it and how many machines can take it, the bar above the table
 // picks them, the window gives one command for all and follows each machine until its report shows the option.
-import { HardDrive, Plus, X } from "lucide-react";
+import { HardDrive, Loader2, Plus, X } from "lucide-react";
 import { useState } from "react";
-import { addGroups, hiddenFor, hideFor, sshLoop, type AddGroup } from "../lib/agentAdd";
+import { addGroups, hiddenFor, hideFor, nextReport, sshLoop, type AddGroup } from "../lib/agentAdd";
 import type { AgentTls } from "../lib/agentCommand";
 import { primary, quiet } from "../lib/forms";
+import { hm } from "../lib/format";
 import { byCount, tx } from "../lib/i18n";
 import { usePoll } from "../lib/polling";
 import type { AgentInfo } from "../types";
@@ -58,6 +59,17 @@ export function PickCell({ a, name, pick }: Readonly<{ a: AgentInfo; name: strin
   );
 }
 
+/** A machine whose report does not show the option yet: when the next one comes, so that the wait does not read as a failure */
+function Waiting({ a }: Readonly<{ a: AgentInfo }>) {
+  const r = nextReport(a, Date.now());
+  return (
+    <span className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+      {r && <span className="text-xs text-muted" title={tx("Dernier relevé à {0}, sans l'option", hm(r.last))}>{r.late ? tx("relevé attendu depuis {0}", hm(r.next)) : tx("prochain relevé vers {0}", hm(r.next))}</span>}
+      <Badge tone={r?.late ? "warn" : "info"}><Loader2 size={12} className="animate-spin motion-reduce:animate-none" aria-hidden />{tx("En attente")}</Badge>
+    </span>
+  );
+}
+
 function Group({ g, waiting, nameOf }: Readonly<{ g: AddGroup; waiting: Set<string>; nameOf: (a: AgentInfo) => string }>) {
   return (
     <div className="mt-3">
@@ -66,7 +78,7 @@ function Group({ g, waiting, nameOf }: Readonly<{ g: AddGroup; waiting: Set<stri
         {g.agents.map((a) => (
           <li key={a.ip} className="flex items-center gap-3 border-t border-line/60 px-3 py-2 text-sm first:border-t-0">
             <b className="truncate">{nameOf(a)}</b><span className="font-mono text-xs text-dim">{a.ip}</span>
-            <span className="ml-auto">{waiting.has(a.ip) ? <Badge tone="warn">⏳ {tx("En attente")}</Badge> : <Badge tone="ok">✓ {tx("Fait")}</Badge>}</span>
+            <span className="ml-auto">{waiting.has(a.ip) ? <Waiting a={a} /> : <Badge tone="ok">✓ {tx("Fait")}</Badge>}</span>
           </li>
         ))}
       </ul>
@@ -80,7 +92,7 @@ function Group({ g, waiting, nameOf }: Readonly<{ g: AddGroup; waiting: Set<stri
   );
 }
 
-/** `agents`: the machines picked when the window opened; `waiting`: the ones whose last report does not show the option yet; `page`: the address of this page, for an agent whose own is not known */
+/** `agents`: the machines picked when the window opened, as last read; `waiting`: the ones whose last report does not show the option yet; `page`: the address of this page, for an agent whose own is not known */
 export function AddWindow({ agents, waiting, nameOf, page, tls, reload, onClose }: Readonly<{
   agents: AgentInfo[]; waiting: Set<string>; nameOf: (a: AgentInfo) => string; page: string; tls?: AgentTls | null; reload: () => void; onClose: () => void;
 }>) {
@@ -91,7 +103,8 @@ export function AddWindow({ agents, waiting, nameOf, page, tls, reload, onClose 
       <p className="mt-3 text-sm">{tx("Collez cette commande sur chaque machine de la liste, en root ou avec un compte qui a sudo.")} <b>{tx("C'est la même partout.")}</b></p>
       <InfoNote className="mt-2">{tx("Elle garde le jeton et les options déjà en place. Elle ne contient aucun secret et n'expire pas : vous pouvez fermer cette fenêtre et revenir. Le paquet smartmontools doit être installé (apt install smartmontools).")}</InfoNote>
       {addGroups(agents, page, tls).map((g) => <Group key={g.url} g={g} waiting={waiting} nameOf={nameOf} />)}
-      <p className={`mt-3 text-sm ${left ? "text-muted" : "font-semibold text-ok"}`}>{left ? tx("Chaque ligne passe à « Fait » toute seule, au relevé qui suit la commande (5 min au plus en général).") : tx("C'est fait sur toutes ces machines.")}</p>
+      {left > 0 && <p className="mt-3 rounded-lg border border-link/40 bg-link/10 px-3 py-2 text-sm">{tx("Commande déjà collée ? Ne la recollez pas : une ligne « En attente » n'est pas une erreur. Elle passe à « Fait » toute seule au relevé suivant de la machine, dont l'heure est indiquée.")}</p>}
+      {left === 0 && <p className="mt-3 text-sm font-semibold text-ok">{tx("C'est fait sur toutes ces machines.")}</p>}
     </Overlay>
   );
 }
