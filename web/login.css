@@ -20,7 +20,7 @@ button:disabled { color: #8a93a8; background: #222838; border: 1px dashed #4a557
 #msg.info { color: #cfe7ff; background: #142a42; }
 .hint { margin: 18px 0 0; font-size: 12px; color: #8b93a7; }
 code { font-size: 11px; color: #9aa3b8; }
-.setup { margin: 4px 0 0; padding: 12px 14px; font-size: 14px; color: #c7cddc; background: rgba(36, 150, 237, .1);
+.setup { margin: 4px 0 0; padding: 12px 14px; font-size: 14px; color: #c7cddc; background: #17263a;
   border: 1px solid rgba(36, 150, 237, .35); border-radius: 8px; }
 .setup.late { color: #e8a33d; background: rgba(232, 163, 61, .1); border-color: rgba(232, 163, 61, .35); }
 form.setup-mode { width: min(820px, 94vw); }
