@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.70.0 (2026-12-20)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **A new option of the agents is announced, and added to many machines at once:** the Agents page says which machines can take « Disk health », with a box per agent and « Select all ». One command, the same for every machine, adds it and keeps the token and the options in place; it holds no secret and does not expire. The window follows each machine until its next report. Virtual and Windows machines are left out.
 - **`MSV_ADD=smart` in the Linux installer:** what that command uses. The rights in place are read again from files only root can write, never from the agent's own folder.
