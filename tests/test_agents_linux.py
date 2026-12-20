@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -561,6 +562,26 @@ class LinuxAgentScripts(unittest.TestCase):
                 self.assertIn("smartmontools", run().stderr)
                 (d / "config.json").unlink()
                 self.assertIn("No MyServices agent", run().stderr)
+
+    def test_install_sh_first_report_waits_for_the_end_of_the_minute(self):
+        """One report a minute is taken (MIN_GAP): the wait is run for real in bash, with a false sleep, from the log of the agent."""
+        text = agents.script("install.sh")
+        block = text[text.index("seconds_to_wait() {"):text.index('echo "  First report..."')]
+        self.assertLessEqual(agents.MIN_GAP, 61)
+        now = time.time()
+        stamp = lambda age: time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(now - age))   # noqa: E731
+        for same, log, waits in (("1", f"{stamp(400)} report sent to x\n{stamp(20)} report sent to x\n{stamp(1)} other line\n", True), ("1", f"{stamp(200)} report sent to x\n", False),
+                                 ("1", "x[$(id)] report sent\n", False), ("1", None, False), ("", f"{stamp(20)} report sent to x\n", False)):
+            with self.subTest(same=same, log=log), tempfile.TemporaryDirectory() as d:
+                if log is not None:
+                    Path(d, "agent.log").write_text(log)
+                r = subprocess.run(["bash", "-c", f"set -euo pipefail\nDIR={d}\nUNIT=u\nSAME_TOKEN={same}\nsystemctl() {{ :; }}\nsleep() {{ echo SLEEP $1; }}\n" + block],
+                                   capture_output=True, text=True, timeout=20)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                slept = [int(ln.split()[1]) for ln in r.stdout.splitlines() if ln.startswith("SLEEP")]
+                self.assertEqual(bool(slept), waits, r.stdout)
+                if waits:
+                    self.assertTrue(30 <= slept[0] <= 41, slept)
 
     def test_virtual_machine_told_by_its_agent(self):
         rep = lambda out: {"data": {"kind": "linux", "cmds": {health.VIRT_CMD: [0, out]}}}   # noqa: E731

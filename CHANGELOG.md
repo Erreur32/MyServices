@@ -13,6 +13,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 ### Changed
 - **Adding an option to the agents, the wait is explained:** each machine still waiting shows the time of its next report, and the window says not to paste the command again. « Waiting » alone looked like a failure.
+- **Linux installer, on a machine that already has the agent:** it waits for the end of the minute before its first report, and says so. Sent right after a regular one, that report was ignored and the page went on waiting.
 
 ## v0.70.1 (2026-12-20)
 
