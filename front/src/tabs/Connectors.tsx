@@ -26,6 +26,7 @@ import { tx } from "../lib/i18n";
 import { searchHit, useSort } from "../lib/filter";
 import { savedFor } from "../lib/savedFor";
 import { runningTip, stoppedTip } from "../lib/runState";
+import { fieldFrames } from "../lib/connectorGroups";
 import { serviceAt, setupCommand } from "../lib/connectorSetup";
 import { detectedValue, type DetectedValue } from "../lib/detectedValue";
 import { appIcon } from "../lib/appIcons";
@@ -707,6 +708,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
   };
   const submit = (e: SubmitEvent) => { e.preventDefault(); void save(true); };
   const needed = (f: ConnectorField) => (modeDef ? modeDef.required.includes(f.name) : f.required);
+  const alone = shown.filter((f) => !f.group);   // the others are in the frame of their access
   const renderField = (f: ConnectorField) => {
     const kept = inst && f.secret && inst.set[f.name];
     const v = conf[f.name];
@@ -734,9 +736,10 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
         <Field label={<Required text={tx("Nom de l'instance (unique pour ce type)")} />}>
           <input className={fieldBox(true, !name)} required maxLength={64} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        {shown.filter(needed).map(renderField)}
+        {alone.filter(needed).map(renderField)}
       </FieldGroup>
-      {shown.some((f) => !needed(f)) && <FieldGroup title={tx("Facultatif")} stacked={!!inst}>{shown.filter((f) => !needed(f)).map(renderField)}</FieldGroup>}
+      {fieldFrames(shown).map((g) => <FieldGroup key={g.title} title={g.title} stacked={!!inst}>{g.fields.map(renderField)}</FieldGroup>)}
+      {alone.some((f) => !needed(f)) && <FieldGroup title={tx("Facultatif")} stacked={!!inst}>{alone.filter((f) => !needed(f)).map(renderField)}</FieldGroup>}
       {type.type === "npm" && mode === "script" && <NpmScript conf={conf} setConf={setConf} version={type.script} />}
       {type.tested.length > 0 && <p className="text-xs text-dim">{tx("Versions testées :")} {type.tested.join(", ")}</p>}
   </>;

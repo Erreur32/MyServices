@@ -742,6 +742,7 @@ export interface ConnectorField {
   default: unknown;
   help: string;
   choices: string[];
+  group?: string;   // title of the frame that holds the field (Wazuh: its API, its indexer); empty: « required » or « optional »
 }
 /** Façon de relier un service quand elle demande d'autres champs (NPM : API directe, API par SSH, script) */
 export interface ConnectorMode { id: string; label: string; help: string; fields: string[]; required: string[] }

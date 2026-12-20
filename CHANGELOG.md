@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Changed
+- **Wazuh connector, easier to set up:** the form has one frame for the API and one for the indexer, and the help follows the same steps with the same words.
+
 ## v0.68.1 (2026-12-20)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
