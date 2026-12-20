@@ -5,7 +5,7 @@
 #   export MSV_CODE='<one-time code made by MyServices>'
 #   curl -fsSL "$MSV_URL/agent/install.sh" | sudo env MSV_URL="$MSV_URL" MSV_CODE="$MSV_CODE" bash
 #
-# The code works once, for 24 hours: it is exchanged for the token of this machine, which is never shown (MSV_TOKEN still gives a token directly).
+# The code works once, for one hour: it is exchanged for the token of this machine, which is never shown (MSV_TOKEN still gives a token directly).
 #
 # Options (environment variables, add them to the sudo env list):
 #   MSV_MINUTES=5      interval between two reports (1 to 1440)
@@ -241,7 +241,7 @@ if [[ -n "$CODE" ]]; then
     TOKEN=$(python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); print(c["token"] if c["url"] == sys.argv[2] else "")' "$DIR/config.json" "$URL" 2>/dev/null || true)
     [[ -z "$TOKEN" ]] || ok "Code already used: the token of this machine is kept"
   fi
-  [[ "$TOKEN" =~ ^msv_agent_[A-Za-z0-9_-]+$ ]] || die "The code of this command was refused (it works once, for 24 hours): make a new command in MyServices, Settings -> Agents"
+  [[ "$TOKEN" =~ ^msv_agent_[A-Za-z0-9_-]+$ ]] || die "The code of this command was refused (it works once, for one hour): make a new command in MyServices, Settings -> Agents"
 fi
 
 # Config: the token is in it, so only the agent account (and root) can read it

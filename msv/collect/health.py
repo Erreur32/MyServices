@@ -2355,12 +2355,12 @@ def awake_ips(besz: dict) -> set[str]:
     return {ip for ip, s in besz.items() if isinstance(s, dict) and s.get("status") == "up"}
 
 
-def merge_only(previous: list[dict], previous_asleep: list[dict], hosts: list[dict], asleep: list[dict], only: str) -> tuple[list[dict], list[dict]]:
-    """Result of « --only <ip> »: the machine read replaces its old row, the others keep theirs. A machine no longer read at all (switched
+def merge_only(previous: list[dict], previous_asleep: list[dict], hosts: list[dict], asleep: list[dict], only: set[str]) -> tuple[list[dict], list[dict]]:
+    """Result of « --only <ip>[,<ip>...] »: each machine read replaces its old row, the others keep theirs. A machine no longer read at all (switched
     off in Settings, « often off » without an agent report...) loses its old row instead of keeping a stale « unreachable » for ever."""
     fresh = {h["id"] for h in hosts} | {a["id"] for a in asleep}
-    return ([h for h in previous if h["id"] not in fresh and not str(h.get("name", "")).endswith(f" · {only}")] + hosts,
-            asleep + [a for a in previous_asleep if a["id"] not in fresh and a.get("ip") != only])
+    return ([h for h in previous if h["id"] not in fresh and str(h.get("name", "")).rpartition(" · ")[2] not in only] + hosts,
+            asleep + [a for a in previous_asleep if a["id"] not in fresh and a.get("ip") not in only])
 
 
 def add_trends(hosts: list[dict], now: float) -> None:
@@ -2379,6 +2379,17 @@ def add_trends(hosts: list[dict], now: float) -> None:
         print(f"  ⚠ tendances Fail2ban et web : {e}")
 
 
+def ssh_first(candidates: list[dict], agents: dict, only: set[str], ts: str) -> set[str]:
+    """Those of these machines read over SSH first: their agent's report only gives a point to their curves."""
+    found = set()
+    for hc in candidates:
+        ip = hc["ip"]
+        if ip in only and hc["target"] and source_order(hc, agents.get(ip))[0] == "ssh":
+            found.add(ip)
+            print(f"= relevé d'agent de {ip} : machine lue en SSH, rien à relire" + (" (un point pour les courbes)" if agent_figures(hc, agents.get(ip), ts) else ""))
+    return found
+
+
 def main() -> None:
     dry = "--dry-run" in sys.argv
     ts = datetime.now(timezone.utc).isoformat()
@@ -2388,12 +2399,13 @@ def main() -> None:
     hosts = []
     agents = agent_reports()
     candidates, meta = load_hosts(set(agents))
-    only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv[:-1] else None  # une seule machine (IP) : les autres gardent leur dernier relevé
+    # --only <ip>[,<ip>...]: these machines alone, the others keep their last reading
+    only = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv[:-1] else set()
     # After an agent report (--agent): a machine read over SSH first keeps its SSH reading until the next pass (the report only complements it)
-    ssh_first = [hc for hc in candidates if hc["ip"] == only and hc["target"] and source_order(hc, agents.get(only))[0] == "ssh"] if only and "--agent" in sys.argv else []
-    if ssh_first:
-        print(f"= relevé d'agent de {only} : machine lue en SSH, rien à relire" + (" (un point pour les courbes)" if agent_figures(ssh_first[0], agents.get(only), ts) else ""))
-        return
+    if only and "--agent" in sys.argv:
+        only -= ssh_first(candidates, agents, only, ts)
+        if not only:
+            return
     previous, previous_asleep, previous_connectors = [], [], []
     if only:
         try:
@@ -2409,13 +2421,13 @@ def main() -> None:
     prev_levels, prev_hot, now = prev_state.get("levels", {}), prev_state.get("hot", {}), time.time()
     apis = api_systems(meta, cached_only=bool(only), fresh={ip for ip, a in agents.items() if agent_fresh(a)})
     # Beszel is read for a whole pass, or for the one machine asked for (even a « often off » one: Beszel may be telling it is up)
-    needs_beszel = any(hc["target"] is None or "beszel" in source_order(hc, agents.get(hc["ip"])) for hc in candidates if not only or hc["ip"] == only)
-    besz, besz_status = beszel_systems(meta) if (not only or needs_beszel or only in meta.get("machines", {})) else ({}, [])
+    needs_beszel = any(hc["target"] is None or "beszel" in source_order(hc, agents.get(hc["ip"])) for hc in candidates if not only or hc["ip"] in only)
+    besz, besz_status = beszel_systems(meta) if (not only or needs_beszel or only & set(meta.get("machines", {}))) else ({}, [])
     awake = awake_ips(besz)
     if awake - set(agents):   # a « often off » machine that Beszel sees up is read like the others, from Beszel
         candidates, meta = load_hosts(set(agents) | awake)
     if only:
-        candidates = [hc for hc in candidates if hc["ip"] == only]
+        candidates = [hc for hc in candidates if hc["ip"] in only]
     nosudo.FORCE = bool(only)   # « Relire » of one machine asks its refused sudo reads again at once
     for hc in candidates:
         print(f"▸ {hc['name']}...")

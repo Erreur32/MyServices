@@ -16,6 +16,15 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 - **Turning two-factor sign-in on signs out the other browsers** of the account: their sessions were opened with the password alone.
 - **Wrong codes typed in the profile count like wrong passwords** (turning it off, new recovery codes): too many, and the address waits 15 minutes.
 - **The journal says when the password was right and the code is awaited.** Such a line without a sign-in after it means that someone knows the password.
+- **Wrong agent tokens no longer silence the other agents.** Behind a reverse proxy every agent has the same address: ten wrong tokens from one machine had the good ones refused for 15 minutes. A good token, or a good install code, now always passes; guessing is still stopped.
+- **The Linux agent never follows a redirect with its token** (Linux agent 21). An answer that sent it to another server made it show its token there. Give the agent the final address of MyServices.
+- **The code of an install command works for one hour** instead of 24. The API answer that creates an agent (`POST /api/v1/agents`, `agents_config` in MCP) no longer holds its token, only the code and the command.
+
+### Changed
+- **Agents that report close together have their health read again in one pass**, up to 30 seconds after the first one, instead of one process each. A first report or a new health level is still read at once.
+
+### Fixed
+- **A report received while a health pass was running is no longer left aside** until the next report of that machine.
 
 ## v0.66.0 (2026-12-19)
 

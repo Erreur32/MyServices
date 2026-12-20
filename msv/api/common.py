@@ -183,12 +183,12 @@ def agent_guard(request: Request, raw: str) -> JSONResponse | None:
     """Jeton d'agent valable : la fiche est posée dans request.state.agent."""
     from msv.machines import agents
     store_, ip = agents_store(), ip_of(request)
-    if denied := too_many_bad(ip):
-        return denied
-    try:
+    try:   # the token first: behind a proxy every agent has the same address, the wrong tokens of one must not keep the others out
         request.state.agent = store_.check(raw)
     except agents.AgentError as e:
         if str(e) in ("TOKEN_MISSING", "TOKEN_INVALID"):   # a revoked token is a known agent still retrying, not a guess
+            if denied := too_many_bad(ip):
+                return denied
             store_.note_bad(ip)
         return JSONResponse({"error": str(e), "code": str(e)}, status_code=401, headers=SECURITY_HEADERS)
     return None

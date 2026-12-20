@@ -392,12 +392,19 @@ def os_name():
     return "Linux"
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is an error (HTTPError 3xx): urllib would show the token to the address it is sent to."""
+
+    def redirect_request(self, *args):
+        return None
+
+
 def post(cfg, body):
-    """Sends the report; returns the server's answer. Raises HTTPError (4xx/5xx), URLError or OSError."""
+    """Sends the report; returns the server's answer. Raises HTTPError (3xx/4xx/5xx), URLError or OSError."""
     req = urllib.request.Request(cfg["url"].rstrip("/") + "/myservices/api/v1/agent/report", data=body, method="POST",  # NOSONAR S5144: address written by the installer in config.json, checked in load_config()
                                  headers={"Authorization": "Bearer " + cfg["token"], "Content-Type": "application/json; charset=utf-8",
                                           "Content-Encoding": "gzip"})
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.build_opener(NoRedirect).open(req, timeout=30) as r:
         return json.loads(r.read().decode("utf-8"))
 
 
@@ -449,7 +456,7 @@ def send(cfg, body, tries=3):
                 raise ValueError("server answered without ok")
             return answer
         except urllib.error.HTTPError as e:
-            if e.code in (401, 403, 404, 409, 413) or i == tries:   # revoked token, host name to confirm, ...: waiting will not help
+            if e.code < 400 or e.code in (401, 403, 404, 409, 413) or i == tries:   # redirect, revoked token, host name to confirm, ...: waiting will not help
                 log("FAILED: HTTP %d %s" % (e.code, e.read().decode("utf-8", "replace")[:200]))
                 return None
             log("try %d/%d failed (HTTP %d), new try in 15 s" % (i, tries, e.code))

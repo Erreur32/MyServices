@@ -16,19 +16,25 @@ B = {"id": "b", "name": "B · 10.0.0.3", "reachable": False}
 class MergeOnly(unittest.TestCase):
     def test_the_machine_read_replaces_its_row(self):
         new = {"id": "b", "name": "B · 10.0.0.3", "reachable": True}
-        hosts, asleep = health.merge_only([A, B], [], [new], [], "10.0.0.3")
+        hosts, asleep = health.merge_only([A, B], [], [new], [], {"10.0.0.3"})
         self.assertEqual([h["id"] for h in hosts], ["a", "b"])
         self.assertTrue(hosts[1]["reachable"])
         self.assertEqual(asleep, [])
 
     def test_a_machine_no_longer_read_loses_its_stale_row(self):
-        hosts, _ = health.merge_only([A, B], [], [], [], "10.0.0.3")
+        hosts, _ = health.merge_only([A, B], [], [], [], {"10.0.0.3"})
         self.assertEqual([h["id"] for h in hosts], ["a"])
+
+    def test_several_machines_read_at_once(self):
+        c = {"id": "c", "name": "C · 10.0.0.4", "reachable": False}
+        new = [{"id": i, "name": n, "reachable": True} for i, n in (("b", "B · 10.0.0.3"), ("c", "C · 10.0.0.4"))]
+        hosts, _ = health.merge_only([A, B, c], [], new, [], {"10.0.0.3", "10.0.0.4"})
+        self.assertEqual([(h["id"], h["reachable"]) for h in hosts], [("a", True), ("b", True), ("c", True)])
 
     def test_the_others_and_their_sleepers_are_kept(self):
         sleeper = {"id": "c", "name": "C", "ip": "10.0.0.4"}
         gone = {"id": "d", "name": "D", "ip": "10.0.0.3"}
-        hosts, asleep = health.merge_only([A], [sleeper, gone], [], [], "10.0.0.3")
+        hosts, asleep = health.merge_only([A], [sleeper, gone], [], [], {"10.0.0.3"})
         self.assertEqual(([h["id"] for h in hosts], [a["id"] for a in asleep]), (["a"], ["c"]))
 
 

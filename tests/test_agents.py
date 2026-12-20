@@ -49,6 +49,9 @@ class Agents(unittest.TestCase):
         self.h = {"X-CSRF-Token": self.c.cookies["ms_csrf"]}
         self.anon = TestClient(api.app, client=("192.168.1.51", 50000))
         self.gap, agents.MIN_GAP = agents.MIN_GAP, 0   # most tests send several reports in a row
+        wait = mock.patch.object(server, "REREAD_WAIT", 0, create=True)   # the health of a machine read again at once, not grouped with the next ones
+        wait.start()
+        self.addCleanup(wait.stop)
         agents._bad.clear()
 
     def tearDown(self):
@@ -59,7 +62,11 @@ class Agents(unittest.TestCase):
     def create(self, ip="192.168.1.60"):
         r = self.c.post(BASE + "/agents", json={"ip": ip, "name": "Gamer32"}, headers=self.h)
         self.assertEqual(r.status_code, 200, r.text)
-        return r.json()["token"], r.json()["info"]
+        return self.enrolled(r), r.json()["info"]
+
+    def enrolled(self, made) -> str:
+        """The token, as the machine gets it: the code of the install command exchanged for it."""
+        return self.anon.post(BASE + "/agent/enroll", json={"code": made.json()["code"]}).json()["token"]
 
     def send(self, token, body=REPORT):
         return self.anon.post(BASE + "/agent/report", json=body, headers={"Authorization": f"Bearer {token}"})
@@ -121,7 +128,7 @@ class Agents(unittest.TestCase):
         import gzip
         import json
         r = self.c.post(BASE + "/agents", json={"ip": "192.168.1.61", "name": "Box", "kind": "linux"}, headers=self.h)
-        token = r.json()["token"]
+        token = self.enrolled(r)
         body = {"version": "3", "os": "Debian 12", "host": "box", "interval": 900, "data": {"kind": "linux", "cmds": {health.REBOOT_CMD: [0, "yes\n"]}}}
         hdr = {"Authorization": f"Bearer {token}", "Content-Type": "application/json", "Content-Encoding": "gzip"}
         ok = self.anon.post(BASE + "/agent/report", content=gzip.compress(json.dumps(body).encode()), headers=hdr)
@@ -264,7 +271,7 @@ class Agents(unittest.TestCase):
 
     def test_releve_linux_accepte_et_range_comme_une_lecture_ssh(self):
         r = self.c.post(BASE + "/agents", json={"ip": "192.168.1.61", "name": "Box", "kind": "linux"}, headers=self.h)
-        token = r.json()["token"]
+        token = self.enrolled(r)
         body = {"version": "1", "os": "Debian 12", "host": "box", "interval": 900,
                 "data": {"kind": "linux", "cmds": {health.REBOOT_CMD: [0, "yes\n"], health.LOAD_CMD: [0, "0.5 0.4 0.3 1/200 1\n4\n"]}}}
         self.assertEqual(self.send(token, body).status_code, 200)
@@ -283,7 +290,7 @@ class Agents(unittest.TestCase):
         host = {"id": "box", "name": "Box · 192.168.1.61", "reachable": True, "source": "agent", "tools": {"available": True, "items": [], "read_at": 1}}
         (d / "health" / "stats.json").write_text(json_.dumps({"timestamp": "t", "hosts": [host]}), encoding="utf-8")
         r = self.c.post(BASE + "/agents", json={"ip": "192.168.1.61", "name": "Box", "kind": "linux"}, headers=self.h)
-        token = r.json()["token"]
+        token = self.enrolled(r)
         body = lambda v: {"version": v, "os": "Debian 13", "host": "box", "interval": 900, "data": {"kind": "linux", "cmds": {health.REBOOT_CMD: [0, ""]}}}   # noqa: E731
         with mock.patch.dict(server.CFG, {"state_dir": str(d)}):
             self.assertNotIn("tools_refresh", self.send(token, body(agents.LINUX_VERSION)).json())   # nothing asked
@@ -306,7 +313,7 @@ class Agents(unittest.TestCase):
     def test_agent_linux_creation_scripts_et_type(self):
         r = self.c.post(BASE + "/agents", json={"ip": "192.168.1.62", "name": "Box", "kind": "linux"}, headers=self.h)
         self.assertEqual(r.status_code, 200, r.text)
-        info, token = r.json()["info"], r.json()["token"]
+        info, token = r.json()["info"], self.enrolled(r)
         self.assertEqual(info["kind"], "linux")
         self.assertEqual(info["latest_version"], agents.LINUX_VERSION)
         self.assertIn("/agent/install.sh", r.json()["command"])
@@ -323,7 +330,7 @@ class Agents(unittest.TestCase):
 
     def test_mise_a_jour_d_un_agent_linux(self):
         r = self.c.post(BASE + "/agents", json={"ip": "192.168.1.62", "name": "Box", "kind": "linux"}, headers=self.h)
-        token, info = r.json()["token"], r.json()["info"]
+        token, info = self.enrolled(r), r.json()["info"]
         old = {"version": "0", "os": "Debian", "host": "box", "interval": 900, "data": {"kind": "linux", "cmds": {health.REBOOT_CMD: [0, "no\n"]}}}
         self.assertNotIn("update", self.send(token, old).json())                   # not requested, not automatic
         self.c.post(BASE + f"/agents/{info['id']}/update", headers=self.h)
@@ -343,14 +350,22 @@ class Agents(unittest.TestCase):
         self.assertEqual(self.send(token).status_code, 200)
 
     def test_faux_jetons_bloquent_l_ip(self):
-        token, _ = self.create()
         for _ in range(agents.BAD_MAX):
             self.assertEqual(self.send("msv_agent_faux").status_code, 401)
         r = self.send("msv_agent_faux")
         self.assertEqual((r.status_code, r.json()["code"]), (429, "TOO_MANY_BAD_TOKENS"))
-        self.assertEqual(self.send(token).status_code, 429)   # same IP: even the good token waits
         other = TestClient(api.app, client=("192.168.1.52", 50000))
-        self.assertEqual(other.post(BASE + "/agent/report", json=REPORT, headers={"Authorization": f"Bearer {token}"}).status_code, 200)
+        self.assertEqual(other.post(BASE + "/agent/report", json=REPORT, headers={"Authorization": "Bearer msv_agent_faux"}).status_code, 401)   # its own count
+
+    def test_good_token_passes_whatever_bad_ones_came_from_its_address(self):
+        """Behind a proxy every agent has the same address: one machine with a wrong token must not silence the others."""
+        token, _ = self.create()
+        for _ in range(12):
+            last = self.send("msv_agent_wrong")
+        self.assertEqual(last.status_code, 429)   # guessing is still stopped
+        self.assertEqual(self.send(token).status_code, 200)
+        made = self.c.post(BASE + "/agents", json={"ip": "192.168.1.78", "name": "New"}, headers=self.h).json()
+        self.assertEqual(self.anon.post(BASE + "/agent/enroll", json={"code": made["code"]}).status_code, 200)   # a good code too
 
     def test_jeton_revoque_ne_compte_pas_comme_faux_jeton(self):
         token, info = self.create()
@@ -475,6 +490,30 @@ class Agents(unittest.TestCase):
         self.assertEqual([c for c in calls if c[0] == "health"], [("health", ("--only", "192.168.1.60", "--agent"))] * 2)
         self.assertEqual(chains, [["collect"]])   # le premier relevé lance aussi la collecte (système, matériel, ports), une seule fois
 
+    def reread(self, run_task, *ips):
+        """Reports of known machines, at the same level as before: nothing urgent. Returns once the last timer has run."""
+        sent = [(self.create(ip)[0]) for ip in ips]
+        with mock.patch.object(server, "run_task", lambda *a: True), mock.patch.object(server, "enabled", lambda name: name == "health"):
+            for token in sent:
+                self.send(token)
+        with mock.patch.object(server, "run_task", run_task), mock.patch.object(server, "enabled", lambda name: name == "health"), \
+                mock.patch.object(server, "REREAD_WAIT", 0.3), mock.patch.object(server, "REREAD_BUSY", 0.05):
+            for token in sent:
+                self.send(token)
+            end = time.time() + 5
+            while server.AGENT_READS.waiting() and time.time() < end:
+                time.sleep(0.02)
+
+    def test_reports_close_together_are_read_in_one_pass(self):
+        calls = []
+        self.reread(lambda name, why, args=(): calls.append(args) or True, "192.168.1.61", "192.168.1.62", "192.168.1.63")
+        self.assertEqual(calls, [("--only", "192.168.1.61,192.168.1.62,192.168.1.63", "--agent")])
+
+    def test_report_received_during_a_reading_is_not_lost(self):
+        calls = []
+        self.reread(lambda name, why, args=(): calls.append(args) or len(calls) > 2, "192.168.1.61")   # busy twice, then free
+        self.assertEqual(calls, [("--only", "192.168.1.61", "--agent")] * 3)
+
     def test_verifier_une_machine_lue_par_son_agent(self):
         from msv.machines import machines_admin
         token, info = self.create()
@@ -598,14 +637,20 @@ class Agents(unittest.TestCase):
 
     def test_code_of_the_command_exchanged_without_a_session(self):
         r = self.c.post(BASE + "/agents", json={"ip": "192.168.1.77", "name": "Coded"}, headers=self.h).json()
-        self.assertNotIn(r["token"], r["command"])
+        self.assertNotIn("token", r)   # the code is all the page needs: the token is made on the machine's request, and shown to nobody
         got = self.anon.post(BASE + "/agent/enroll", json={"code": r["code"]})
         self.assertEqual(got.status_code, 200, got.text)
-        self.assertEqual(self.send(r["token"]).status_code, 401)
         self.assertEqual(self.send(got.json()["token"]).status_code, 200)
         self.assertEqual(self.anon.post(BASE + "/agent/enroll", json={"code": r["code"]}).status_code, 401)   # once
         with mock.patch.object(agents, "BAD_MAX", 1):
             self.assertEqual(self.anon.post(BASE + "/agent/enroll", json={"code": "msv_code_guess"}).status_code, 429)
+
+    def test_code_of_the_command_is_worth_nothing_after_an_hour(self):
+        made = self.c.post(BASE + "/agents", json={"ip": "192.168.1.79", "name": "Late"}, headers=self.h).json()
+        now = time.time()
+        with mock.patch.object(agents.time, "time", return_value=now + 3700):
+            self.assertEqual(self.anon.post(BASE + "/agent/enroll", json={"code": made["code"]}).status_code, 401)
+        self.assertEqual(self.anon.post(BASE + "/agent/enroll", json={"code": made["code"]}).status_code, 200)
 
     def test_update_offered_but_not_taken_is_told(self):
         token, info = self.create()

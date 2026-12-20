@@ -121,7 +121,8 @@ class Tokens(unittest.TestCase):
         self.assertEqual(helped["revoke"]["params"]["required"], ["aid"])
         made = tool("agents_config", {"action": "create", "params": {"ip": "10.0.0.7", "name": "pc-test"}})
         self.assertFalse(made.get("isError"), made)
-        self.assertTrue(made["structuredContent"]["token"].startswith("msv_agent_"))
+        self.assertIn(made["structuredContent"]["code"], made["structuredContent"]["command"])
+        self.assertNotIn("msv_agent_", str(made))   # the token is never given, only the one-time code
         listed = tool("agents_config", {"action": "list"})["structuredContent"]["agents"]
         self.assertEqual([a["name"] for a in listed], ["pc-test"])
         self.assertFalse(tool("agents_config", {"action": "revoke", "params": {"aid": listed[0]["id"]}}).get("isError"))

@@ -213,7 +213,7 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 
 **Mises à jour.** Une machine où l'agent vient d'être installé refuse les scripts que ce serveur propose : un serveur piraté ne pourrait rien y installer. Ses mises à jour se font alors en lançant une nouvelle commande sur la machine (Réglages › Agents, « Nouvelle commande »). Cochez « Accepter les nouveaux scripts » en faisant la commande (`MSV_UPDATES=1`) pour laisser l'agent se mettre à jour seul. Les agents installés avant ce choix continuent de les accepter ; `MSV_UPDATES=0` les fait refuser. Les mises à jour sont aussi signées par l'auteur, dès qu'une version porte la clé publique : un agent refuse alors un script modifié sur le serveur.
 
-**Commande d'installation.** Elle porte un code qui sert une seule fois, dans les 24 heures, jamais le jeton de l'agent.
+**Commande d'installation.** Elle porte un code qui sert une seule fois, dans l'heure, jamais le jeton de l'agent.
 
 **Sauvegardes.** Cochez la case sauvegardes à la création de l'agent (`MSV_BACKUPS=1` dans la commande) : un script root posé par l'installation lit les dossiers suivis (noms, tailles, dates, jamais le contenu) et refuse tout dossier absent de la liste gardée sur la machine, `/etc/myservices-agent/backup-dirs`. `/home/backup`, `/var/backups`, `/backup` et `/backups` y sont ; `MSV_BACKUP_DIRS=/a,/b` en ajoute d'autres. Nouveaux dossiers, sauvegardes Proxmox et copies sont trouvés de la même façon, et le SSH reste le relais.
 

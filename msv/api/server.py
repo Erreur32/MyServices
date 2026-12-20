@@ -157,6 +157,55 @@ def run_chain(names: list[str], why: str, args: tuple = ()) -> None:
     threading.Thread(target=go, daemon=True, name="chain").start()
 
 
+REREAD_WAIT = 30   # s: reports of agents received within it have their health read again in one pass
+REREAD_BUSY = 5    # s before another try when a health pass is already running
+
+
+class AgentReads:
+    """The machines whose agent sent a report, waiting for their health to be read again: one process for those that report close together,
+    and none forgotten when a pass is already running. A first report or a new level (an alert may follow) does not wait."""
+
+    def __init__(self) -> None:
+        self._lock, self._why, self._timer = threading.Lock(), {}, None
+
+    def add(self, ip: str, why: str, at_once: bool) -> None:
+        with self._lock:
+            self._why[ip] = why
+        if at_once or REREAD_WAIT <= 0:
+            self._read()
+        else:
+            self._later(REREAD_WAIT)
+
+    def waiting(self) -> bool:
+        with self._lock:
+            return bool(self._why or self._timer)
+
+    def _later(self, wait: float) -> None:
+        with self._lock:
+            if self._timer is None:
+                self._timer = threading.Timer(wait, self._due)
+                self._timer.daemon = True
+                self._timer.start()
+
+    def _due(self) -> None:
+        with self._lock:
+            self._timer = None
+        self._read()
+
+    def _read(self) -> None:
+        with self._lock:
+            got, self._why = self._why, {}
+        if not got or STOPPING.is_set() or not enabled("health"):
+            return
+        if not run_task("health", " ; ".join(got.values()), ("--only", ",".join(got), "--agent")):
+            with self._lock:
+                self._why = {**got, **self._why}
+            self._later(REREAD_BUSY)
+
+
+AGENT_READS = AgentReads()
+
+
 def alerts_on() -> bool:
     try:
         return alerts_store().active()
