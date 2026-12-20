@@ -188,6 +188,7 @@ class RealAddress(Base):
             self.assertTrue(secure("192.168.1.20", {}))
 
 
+@unittest.skipIf(api is None, "FastAPI absent: run in the image")
 class AgentReadsFailure(unittest.TestCase):
     def test_a_process_that_cannot_start_does_not_lose_the_machines(self):
         reads = server.AgentReads()
