@@ -21,7 +21,7 @@ describe("new option of the agents", () => {
 
   it("gives one command for all and follows each machine", () => {
     const html = renderToStaticMarkup(<AddWindow agents={A} waiting={new Set([A[1].ip])} nameOf={(a) => a.name} page="http://192.168.1.10:8090" reload={nop} onClose={nop} />);
-    expect(html.split("MSV_ADD=smart").length).toBe(3);   // the command, then the same one in the SSH loop
+    expect(html.split("MSV_ADD=smart")).toHaveLength(3);   // the command, then the same one in the SSH loop
     expect(html).toContain("✓ Fait");
     expect(html).toContain("⏳ En attente");
   });

@@ -305,7 +305,7 @@ function AgentsTable({ live, machines, downOf, reload, open, npm, pick }: Readon
 
 /** The agents that can take the new option, the ones ticked (all of them until one is unticked) and the ones whose window is open */
 function useAddSmart(st: AgentsState | null, list: Machine[]) {
-  const [unticked, setUnticked] = useState<Set<string>>(() => new Set()), [target, open] = useState<AgentInfo[] | null>(null);
+  const [unticked, setUnticked] = useState<Set<string>>(() => new Set()), [target, setTarget] = useState<AgentInfo[] | null>(null);
   const todo = useMemo(() => {
     const byIp = new Map(list.map((m) => [m.ip, m]));
     return (st?.agents ?? []).filter((a) => canAddSmart(a, byIp.get(a.ip)));
@@ -316,7 +316,7 @@ function useAddSmart(st: AgentsState | null, list: Machine[]) {
     return { todo: new Set(ips), on: new Set(ips.filter((ip) => !unticked.has(ip))), set };
   }, [todo, unticked]);
   const waiting = new Set((st?.agents ?? []).filter((a) => !hasSmart(a)).map((a) => a.ip));   // not `todo`: a machine that went silent is not done
-  return { todo, pick, target, open, waiting };
+  return { todo, pick, target, open: setTarget, waiting };
 }
 
 export function AgentsOverview({ machines, list, open, npm = new Set() }: Readonly<{ machines: Record<string, MachineConf>; list: Machine[]; open?: string; npm?: Set<string> }>) {
