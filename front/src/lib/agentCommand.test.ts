@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentBoxes, cleanAgentUrl, installCommand, isPublicIp, npmProblem, outsideProblem, type AgentOptions } from "./agentCommand";
+import { agentBoxes, betterAddress, cleanAgentUrl, installCommand, isPublicIp, localClear, npmProblem, outsideProblem, type AgentOptions } from "./agentCommand";
 
 describe("commande d'installation de l'agent", () => {
   it("accepte une adresse http(s)://hôte[:port] et retire le « / » final", () => {
@@ -11,6 +11,13 @@ describe("commande d'installation de l'agent", () => {
     for (const bad of ["", "ftp://x", "http://x/chemin", "http://a b", "javascript:alert(1)", "http://x'; calc; '", "192.168.1.10:8091"]) {
       expect(cleanAgentUrl(bad), bad).toBeNull();
     }
+  });
+  it("proposes the https address of MyServices instead of a clear one", () => {
+    const clear = "http://192.168.1.10:8090";
+    expect(betterAddress(clear, "https://ms.lan", clear)).toBe("https://ms.lan");
+    expect(betterAddress(clear, null, "https://page.lan")).toBe("https://page.lan");
+    expect(betterAddress(clear, null, clear)).toBeNull();
+    expect(betterAddress("https://autre.lan", "https://ms.lan", clear)).toBeNull();
   });
   it("la commande suit l'adresse saisie", () => {
     const fake = ["msv", "agent", "factice"].join("_"), a = installCommand("http://192.168.1.10:5180", fake), b = installCommand("http://192.168.1.10:8091/", fake);
@@ -60,15 +67,12 @@ describe("commande d'installation de l'agent", () => {
     expect(npmProblem({})).toBe(false);
   });
 
-  it("adds the plain-http choice only for an address the installer would refuse", () => {
-    const cmd = (url: string, kind: "linux" | "windows", allowHttp = true) => installCommand(url, "msv_agent_x", kind, { allowHttp, sudo: true });
-    expect(cmd("http://203.0.113.7:8032", "linux")).toContain("sudo env MSV_ALLOW_HTTP=1 MSV_SUDO=1 MSV_URL=");
-    expect(cmd("http://203.0.113.7:8032", "windows")).toContain("$env:MSV_ALLOW_HTTP = '1'\n$env:MSV_URL");
-    expect(cmd("http://203.0.113.7:8032", "linux", false)).not.toContain("ALLOW_HTTP");
-    for (const url of ["https://ms.example.org", "http://192.168.1.10:8090", "http://100.100.1.1:8090"]) {
-      expect(cmd(url, "linux"), url).not.toContain("ALLOW_HTTP");
-      expect(cmd(url, "windows"), url).not.toContain("ALLOW_HTTP");
-    }
+  it("warns about plain http on the local network only", () => {
+    for (const url of ["http://192.168.1.10:8090", "http://ms.lan", "http://nas:8090"]) expect(localClear(url), url).toBe(true);
+    for (const url of ["https://192.168.1.10", "http://100.100.1.1:8090", "http://203.0.113.7:8032", "http://ms.example.org"]) expect(localClear(url), url).toBe(false);
+  });
+  it("never asks the installer to accept plain http across the internet", () => {
+    for (const kind of ["linux", "windows"] as const) expect(installCommand("http://203.0.113.7:8032", "t", kind, { sudo: true })).not.toContain("ALLOW_HTTP");
   });
 
   it("tells a machine outside the network from one inside", () => {

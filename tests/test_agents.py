@@ -17,6 +17,7 @@ try:
     from msv.machines import agents
     from msv.api import api
     from msv.api import common
+    from msv.api.routes import access
     from msv.core import auth
     from msv.collect import health
     from msv.api import server
@@ -473,6 +474,20 @@ class Agents(unittest.TestCase):
         self.assertIn("$env:MSV_URL = 'https://ms.lan'", cmd)
         self.assertIn(f"$env:MSV_CODE = '{r.json()['code']}'", cmd)
         self.assertIn("$env:MSV_URL/agent/install.ps1", cmd)          # root address; the old /myservices/agent/… one still works (test above)
+
+    def test_https_address_of_myservices_is_proposed(self):
+        """From the address of the page (settings), else from its own service behind the reverse proxy; nothing when it is not certain."""
+        row = {"domains": ["*.lan", "ms.lan"], "enabled": True, "ssl": True, "service": {"kind": "docker", "image": "ghcr.io/erreur32/myservices:latest"}}
+        dev = {**row, "domains": ["dev.lan"], "service": {"kind": "docker", "image": "myservices:dev"}}
+        other = {**row, "domains": ["ms2.lan"]}
+        self.assertEqual(agents.https_address("", [dev, row]), "https://ms.lan")
+        self.assertEqual(agents.https_address("https://page.lan/", [row]), "https://page.lan")
+        self.assertEqual(agents.https_address("http://192.168.1.10:8090", [row]), "https://ms.lan")
+        for hosts in ([], [dev], [row, other], [{**row, "ssl": False}], [{**row, "enabled": False}], [{**row, "domains": ["*.lan"]}], [{**row, "service": None}]):
+            self.assertIsNone(agents.https_address("", hosts), hosts)
+        with mock.patch.object(access, "read_produced", return_value={"hosts": [row]}):
+            r = self.c.post(BASE + "/agents", json={"ip": "192.168.1.60", "name": "Gamer32", "url": "http://192.168.1.10:8090"}, headers=self.h).json()
+        self.assertEqual((r["url"], r["https_url"]), ("http://192.168.1.10:8090", "https://ms.lan"))   # proposed, the address asked is not replaced here
 
     def test_adresse_corrigee_a_la_main(self):
         ok = self.c.post(BASE + "/agents", json={"ip": "192.168.1.60", "name": "Gamer32", "url": "http://192.168.1.10:8090/"}, headers=self.h)

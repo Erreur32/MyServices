@@ -746,6 +746,19 @@ def clean_url(url: str) -> str:
     return url
 
 
+def https_address(page_url: str, hosts: list[dict]) -> str | None:
+    """The https address of this MyServices, to propose to an agent that would send in clear: the address of the page given in the settings,
+    else the domain of its own service behind the reverse proxy. None when there is none, or several (which one is this server?)."""
+    if page_url.startswith("https://"):
+        try:
+            return clean_url(page_url)
+        except AgentError:
+            pass   # with a path: no use to an agent
+    mine = [h for h in hosts if h.get("enabled") and h.get("ssl") and str((h.get("service") or {}).get("image") or "").startswith("ghcr.io/erreur32/myservices:")]
+    names = [d for d in (mine[0].get("domains") or []) if "*" not in d] if len(mine) == 1 else []
+    return f"https://{names[0]}" if names else None
+
+
 def install_command(base_url: str, code: str, kind: str = "windows") -> str:
     """Commande à coller sur la machine : PowerShell administrateur (Windows) ou terminal (Linux, sudo). Elle porte le code à usage unique, jamais le jeton."""
     if kind == "linux":

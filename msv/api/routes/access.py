@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from msv.api import server as core
-from msv.api.common import AGENT_ENROLL, AGENT_REPORT, API, MCP, SECURITY_HEADERS, admin_only, admin_write, agents_store, app, deny, ip_of, session_admin, store, tokens_store, too_many_bad
+from msv.api.common import AGENT_ENROLL, AGENT_REPORT, API, MCP, SECURITY_HEADERS, admin_only, admin_write, agents_store, app, deny, ip_of, read_produced, session_admin, store, tokens_store, too_many_bad
 
 router = APIRouter()
 
@@ -367,7 +367,8 @@ def agents_create(body: NewAgent, request: Request):
     except agents.AgentError as e:
         return deny(400, str(e))
     store().audit("agent créé", u["username"], ip, f"« {body.name} » ({info['ip']})")
-    return {"code": code, "info": info, "url": url, "command": agents.install_command(url, code, info["kind"])}
+    return {"code": code, "info": info, "url": url, "command": agents.install_command(url, code, info["kind"]),
+            "https_url": agents.https_address(core.CFG.get("page_url") or "", (read_produced("data.json") or {}).get("hosts") or [])}
 
 
 class AgentChange(BaseModel):

@@ -8,7 +8,7 @@ import { LOGIN, LoginRequired, read, send } from "../api";
 import { Copyable, Field, NoteLine } from "./form";
 import { Badge, Card, Dim } from "./ui";
 import { AgentLinuxOptions, Box } from "./AgentLinuxOptions";
-import { cleanAgentUrl, installCommand, isPublicIp, outsideProblem, type AgentOptions } from "../lib/agentCommand";
+import { betterAddress, cleanAgentUrl, installCommand, isPublicIp, localClear, outsideProblem, type AgentOptions } from "../lib/agentCommand";
 import { dateTime } from "../lib/format";
 import { input, primary, quiet, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
@@ -51,10 +51,11 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
 }>) {
   const [kind, setKind] = useState<AgentKind>(target.kind);
   // Adresse de MyServices vue de la machine : celle par laquelle l'agent envoie déjà, sinon celle de la page ; le champ ne s'affiche que pour la corriger
-  const [url, setUrl] = useState(target.url || location.origin);
+  const proposed = target.url || location.origin;
+  const [url, setUrl] = useState(proposed);
+  const [before, setBefore] = useState("");   // the clear address replaced by the https one of MyServices, to go back to it
   const [created, setCreated] = useState<{ info: AgentInfo; code: string } | null>(null);   // code gardé en mémoire de la page seulement
-  // an http address the agent already sends through was accepted at its install: keep that choice
-  const [options, setOptions] = useState<AgentOptions>({ ...target.options, updates: !!target.options?.updates, sudo: !!target.sudo || !!target.options?.sudo, allowHttp: !!target.url && outsideProblem(target.url) === "clear" });
+  const [options, setOptions] = useState<AgentOptions>({ ...target.options, updates: !!target.options?.updates, sudo: !!target.sudo || !!target.options?.sudo });
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false), [agents, setAgents] = useState<AgentsState | null>(null);
   const command = created ? installCommand(url, created.code, created.info.kind, options) : null;   // suit le champ « Adresse » même après la création
   const local = /^https?:\/\/(localhost|127\.|\[::1\])/i.test(url);
@@ -63,14 +64,17 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
   const create = useCallback(async () => {
     setBusy(true); setNote(null);
     try {
-      setCreated(await send<{ info: AgentInfo; code: string }>("POST", "agents", { ip: target.ip, name: agentName(target.name), url, kind }));
+      const made = await send<{ info: AgentInfo; code: string; https_url?: string | null }>("POST", "agents", { ip: target.ip, name: agentName(target.name), url, kind });
+      const better = url === proposed ? betterAddress(url, made.https_url, location.origin) : null;   // an address typed by hand is kept
+      if (better) { setBefore(url); setUrl(better); }
+      setCreated(made);
       onChanged?.();
     } catch (err) {
       if (err instanceof LoginRequired) location.replace(LOGIN);
       else setNote({ ok: false, text: (err as Error).message });
     }
     setBusy(false);
-  }, [target.ip, target.name, url, kind, onChanged]);
+  }, [target.ip, target.name, url, proposed, kind, onChanged]);
   const started = useRef(false);
   useEffect(() => { if (target.auto && !started.current) { started.current = true; void create(); } }, [target.auto, create]);
 
@@ -85,6 +89,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
     if (created && seen?.last_seen && foldedFor.current !== created.info.id) { foldedFor.current = created.info.id; setFolded(true); onChanged?.(); }
   }, [created, seen?.last_seen, onChanged]);
 
+  const clearNote = !away && !local && localClear(url) && <p className="mt-2 text-sm text-warn">{tx("Adresse en http : à utiliser seulement sur votre réseau local. Le jeton et les relevés n'y sont pas chiffrés.")}</p>;
   const addressField = (
     <div className="mt-3">
       <div className="max-w-md">
@@ -97,10 +102,6 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
       {away && problem === "private" && <p className="mt-2 text-sm text-warn">{tx("Cette machine est hors de votre réseau : elle ne joindra pas cette adresse. Mettez une adresse qu'elle peut joindre, par exemple celle d'un VPN (Tailscale, WireGuard). Sans cela, gardez l'accès SSH.")}</p>}
       {away && <p className="mt-2 text-sm text-muted">{tx("Machine hors de votre réseau : une fois l'agent créé, MyServices accepte cette adresse pour l'envoi des relevés et l'installation, rien d'autre (ni la page, ni l'API). Ouvrez le port sur votre box pour cette seule adresse : il lui faut une IP fixe, sinon passez par un VPN. Révoquer l'agent retire cet accès.")}</p>}
       {problem === "clear" && <p className="mt-2 text-sm text-warn">{tx("Cette adresse passe par internet en clair : le jeton de l'agent serait lisible, et l'installation la refusera. Utilisez https ou un VPN.")}</p>}
-      {problem === "clear" && <label className="mt-2 flex items-start gap-2 text-sm text-muted">
-        <input type="checkbox" className="mt-1" checked={!!options.allowHttp} onChange={(e) => setOptions({ ...options, allowHttp: e.target.checked })} />
-        <span>{tx("Accepter quand même cette adresse en http : l'adresse et le port sont directs et filtrés sur ma box. Le jeton et les relevés restent lisibles sur le trajet.")}</span>
-      </label>}
     </div>
   );
 
@@ -122,7 +123,10 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
           <Box on={!!options.updates} onChange={(updates) => setOptions({ ...options, updates })}>{tx("Accepter les nouveaux scripts que ce serveur propose (agent et npm-api.sh). Décoché, plus sûr : un serveur piraté ne peut rien installer sur la machine, et chaque mise à jour se fait en relançant une commande sur place.")}</Box>
           {command ? <Copyable key={command} text={command} />
             : <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn">{tx("Adresse de MyServices invalide : http://hôte:port, sans chemin. Corrigez-la ci-dessous, la commande se met à jour.")}</p>}
-          {(!command || away || problem === "clear") && addressField}
+          {before && url !== before && <p className="mt-2 text-sm text-muted">{tx("La commande utilise l'adresse https de MyServices : le jeton et les relevés sont chiffrés. La machine doit pouvoir joindre ce domaine.")}{" "}
+            {outsideProblem(before) !== "clear" && <button type="button" className="text-link underline" onClick={() => setUrl(before)}>{tx("Garder {0}", before)}</button>}</p>}
+          {(!command || away || before || problem === "clear") && addressField}
+          {clearNote}
           <InfoNote className="mt-2">{installNote(created.info.kind as AgentKind)}</InfoNote>
           <FirstReport seen={seen} />
         </div>}
@@ -148,6 +152,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
         </fieldset>
       )}
       {addressField}
+      {clearNote}
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={primary} disabled={busy || !url} onClick={() => void create()}><Plus size={14} />{tx("Créer l'agent")}</button>
         <button type="button" className={quiet} onClick={onClose}>{tx("Annuler")}</button>
