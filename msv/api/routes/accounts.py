@@ -25,7 +25,8 @@ class Login(BaseModel):
 
 
 def cookie_secure(request: Request) -> bool:
-    return request.url.scheme == "https" or os.environ.get("MYSERVICES_COOKIE_SECURE") == "1"
+    """Cookies sent back over https only: when the browser came over https (directly, or a declared proxy says so), or always if so set."""
+    return core.CFG.get("cookie_secure") == "1" or request.url.scheme == "https" or (common.behind_proxy(request) and common.over_https(request))
 
 
 @router.post(API + "/login", tags=["comptes"], summary="Se connecter (cookie de session)")

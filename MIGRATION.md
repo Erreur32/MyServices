@@ -9,7 +9,7 @@ Keep a copy of `config/` and `data/` before any update.
 
 **The server: nothing to do.** The database gains one column by itself at the first start.
 
-**Behind a reverse proxy (NPM, Caddy...), recommended:** set `MYSERVICES_TRUSTED_PROXIES` to the address MyServices sees the proxy coming from (the address shown for your own session in the Profile page), then restart the container. The sign-in limit then counts each visitor apart. `MYSERVICES_ALLOW` then applies to the visitor too: an outside address that your proxy let in must be added to it, or it gets « réservé au réseau local ».
+**Behind a reverse proxy (NPM, Caddy...), recommended:** set `MYSERVICES_TRUSTED_PROXIES` to the address MyServices sees the proxy coming from (the address shown for your own session in the Profile page), then restart the container; or, without touching the compose file, declare it in Settings › Accounts, « Behind a reverse proxy ». The sign-in limit then counts each visitor apart. `MYSERVICES_ALLOW` then applies to the visitor too: an outside address that your proxy let in must be added to it, or it gets « réservé au réseau local ».
 
 **Agents that update themselves: nothing to do.** For the others, run a new command when you like (Settings › Agents). The address given to an agent must be the final one: an address that redirects (http to https) is now refused. An install command now works for 15 minutes.
 

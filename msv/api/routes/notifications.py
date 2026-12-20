@@ -1,6 +1,7 @@
 """API routes: notifications."""
 from __future__ import annotations
 
+import os
 import threading
 from typing import Literal
 from pathlib import Path
@@ -135,6 +136,41 @@ def set_session_days(body: SessionDays, request: Request):
         return deny(400, str(e))
     store().audit("durée des sessions changée", request.state.user["username"], ip_of(request), f"{body.days} jours")
     return {"ok": True, "days": body.days}
+
+
+class ProxyConf(BaseModel):
+    proxies: str = Field("", max_length=500)
+    cookie_secure: bool = False
+
+
+@router.get(API + "/security/proxy", tags=["comptes"], summary="Proxy inverse déclaré et cookies en HTTPS seulement, avec ce que MyServices voit de cette requête (admin)")
+def proxy_get(request: Request):
+    return admin_only(request) or {
+        "proxies": core.CFG.get("trusted_proxies") or "", "proxies_fixed": "MYSERVICES_TRUSTED_PROXIES" in os.environ,
+        "cookie_secure": core.CFG.get("cookie_secure") == "1", "cookie_fixed": "MYSERVICES_COOKIE_SECURE" in os.environ,
+        "peer": common.peer_of(request), "visitor": ip_of(request), "forwarded": "x-forwarded-for" in request.headers, "https": common.over_https(request)}
+
+
+@router.put(API + "/security/proxy", tags=["comptes"], summary="Déclarer le proxy inverse, cookies en HTTPS seulement (session admin)")
+def proxy_put(body: ProxyConf, request: Request):
+    """Refused when the one who asks would be locked out by it: their address no longer allowed, or cookies over https only from an http page."""
+    from msv.collect import system
+    if denied := admin_write(request):
+        return denied
+    if (request.state.user or {}).get("token"):
+        return deny(403, SESSION_NEEDED)
+    spec = ", ".join(p.strip() for p in body.proxies.split(",") if p.strip())
+    try:
+        nets = core.proxies(spec)
+    except ValueError:
+        return deny(400, "adresse du proxy invalide : une adresse IP ou un réseau (192.168.1.10, 172.18.0.0/16), séparés par des virgules")
+    if "MYSERVICES_TRUSTED_PROXIES" not in os.environ and not common.client_allowed(ip_of(request, nets)):
+        return deny(400, f"réglage refusé, il vous fermerait la page : votre adresse ({ip_of(request, nets)}) n'est pas dans les réseaux autorisés (MYSERVICES_ALLOW)")
+    if body.cookie_secure and core.CFG.get("cookie_secure") != "1" and not common.over_https(request):
+        return deny(400, "ouvrez d'abord MyServices par son adresse https, puis refaites ce réglage : sinon vous ne pourriez plus vous connecter")
+    system.set_proxy(core, spec, body.cookie_secure)
+    store().audit("proxy et cookies réglés", request.state.user["username"], ip_of(request), f"proxy : {spec or 'aucun'} ; cookies https seulement : {'oui' if body.cookie_secure else 'non'}")
+    return proxy_get(request)
 
 
 SESSION_NEEDED = "session requise"   # account changes (e-mail, avatar): a signed-in person, never an API token

@@ -125,7 +125,7 @@ class RealAddress(Base):
 
     def setUp(self):
         super().setUp()
-        self.enterContext(mock.patch.object(server, "TRUSTED_PROXIES", [ipaddress.ip_network(self.PROXY)]))
+        self.enterContext(mock.patch.dict(server.CFG, {"trusted_proxies": self.PROXY}))
 
     def seen(self, forwarded: str | None, peer: str | None = None) -> str | None:
         """The address written in the journal for a sign-in; None when it was refused."""
@@ -140,7 +140,7 @@ class RealAddress(Base):
 
     def test_never_read_from_an_undeclared_address(self):
         self.assertEqual(self.seen("10.9.9.9", peer="192.168.1.20"), "192.168.1.20")
-        with mock.patch.object(server, "TRUSTED_PROXIES", []):
+        with mock.patch.dict(server.CFG, {"trusted_proxies": ""}):
             self.assertEqual(self.seen("10.9.9.9"), self.PROXY)
 
     def test_other_headers_are_ignored(self):
@@ -151,7 +151,7 @@ class RealAddress(Base):
         self.assertEqual(self.sign_in(ip=self.PROXY, headers={"X-Forwarded-For": "8.8.8.8"}), 403)               # an outside visitor
         self.assertEqual(self.sign_in(ip=self.PROXY, headers={"X-Forwarded-For": "192.168.1.20, 8.8.8.8"}), 403)  # who pretends
         self.assertEqual(self.sign_in(ip=self.PROXY, headers={"X-Forwarded-For": "not an address"}), 403)
-        with mock.patch.object(server, "TRUSTED_PROXIES", [ipaddress.ip_network("8.8.8.8")]):
+        with mock.patch.dict(server.CFG, {"trusted_proxies": "8.8.8.8"}):
             self.assertEqual(self.sign_in(ip="8.8.8.8", headers={"X-Forwarded-For": "192.168.1.20"}), 403)        # a proxy that is not allowed itself
 
     def test_visitors_behind_the_proxy_are_counted_apart(self):
@@ -162,10 +162,85 @@ class RealAddress(Base):
 
     def test_a_list_that_trusts_everyone_is_refused(self):
         self.assertEqual([str(n) for n in server.proxies(" 192.168.1.150 , 172.18.0.0/16,")], ["192.168.1.150/32", "172.18.0.0/16"])
-        self.assertEqual(server.proxies(""), [])
+        self.assertEqual(server.proxies(""), ())
         for everyone in ("0.0.0.0/0", "::/0"):
             with self.assertRaises(ValueError):
                 server.proxies(everyone)
+
+    def test_a_wrong_list_trusts_nobody(self):
+        for wrong in ("0.0.0.0/0", "pas une adresse"):
+            with mock.patch.dict(server.CFG, {"trusted_proxies": wrong}):
+                self.assertEqual(self.seen("10.9.9.9"), self.PROXY)
+
+    def test_cookies_are_secure_when_a_declared_proxy_says_https(self):
+        def secure(ip, headers):
+            r = TestClient(api.app, client=(ip, 50000)).post(BASE + "/login", json={"username": "jo", "password": PW}, headers=headers)
+            return all("secure" in c.lower() for c in r.headers.get_list("set-cookie"))
+        https = {"X-Forwarded-For": "192.168.1.20", "X-Forwarded-Proto": "https"}
+        self.assertTrue(secure(self.PROXY, https))
+        self.assertFalse(secure(self.PROXY, {**https, "X-Forwarded-Proto": "http"}))
+        self.assertFalse(secure("192.168.1.20", https))                       # not a declared proxy
+        self.assertFalse(secure("192.168.1.20", {}))                          # plain http on the local network still signs in
+        with mock.patch.dict(server.CFG, {"cookie_secure": "1"}):
+            self.assertTrue(secure("192.168.1.20", {}))
+
+
+class ProxySettings(Base):
+    """Settings › Accounts: the same two settings as the compose file, which wins."""
+    PROXY = "192.168.1.150"
+
+    def setUp(self):
+        super().setUp()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.file = Path(tmp.name) / "config.json"
+        self.enterContext(mock.patch.dict(server.CFG, {"trusted_proxies": "", "cookie_secure": ""}))
+        self.enterContext(mock.patch.dict(os.environ, {"MYSERVICES_CONFIG": str(self.file)}))
+        for name in ("MYSERVICES_TRUSTED_PROXIES", "MYSERVICES_COOKIE_SECURE"):
+            os.environ.pop(name, None)
+
+    def client(self, user="admin", **headers):
+        """Signed in through the proxy; the session goes on over http in this test, so the cookies are given back by hand."""
+        c = TestClient(api.app, client=(self.PROXY, 50000), headers={"X-Forwarded-For": "192.168.1.20", **headers})
+        r = c.post(BASE + "/login", json={"username": user, "password": PW})
+        self.assertEqual(r.status_code, 200)
+        c.headers["X-CSRF-Token"] = r.cookies["ms_csrf"]
+        return c
+
+    def test_saved_applied_and_shown(self):
+        c = self.client()
+        got = c.get(BASE + "/security/proxy").json()
+        self.assertEqual((got["peer"], got["visitor"], got["forwarded"], got["proxies"]), (self.PROXY, self.PROXY, True, ""))
+        got = c.put(BASE + "/security/proxy", json={"proxies": f" {self.PROXY} ,172.18.0.0/16,"}).json()
+        self.assertEqual((got["proxies"], got["visitor"]), (f"{self.PROXY}, 172.18.0.0/16", "192.168.1.20"))   # at once, no restart
+        self.assertIn(self.PROXY, self.file.read_text())
+        self.assertEqual(c.put(BASE + "/security/proxy", json={"proxies": ""}).json()["visitor"], self.PROXY)
+
+    def test_refused_when_it_would_lock_out(self):
+        c = self.client()
+        r = c.put(BASE + "/security/proxy", json={"cookie_secure": True})
+        self.assertEqual(r.status_code, 400)                                                                # an http page
+        self.assertIn("https", r.json()["error"])
+        c.headers["X-Forwarded-For"] = "8.8.8.8"
+        self.assertEqual(c.put(BASE + "/security/proxy", json={"proxies": self.PROXY}).status_code, 400)    # their own address is not allowed
+        for wrong in ("0.0.0.0/0", "ms.lan"):
+            self.assertEqual(c.put(BASE + "/security/proxy", json={"proxies": wrong}).status_code, 400)
+        self.assertFalse(self.file.exists())
+
+    def test_cookies_over_https_only_from_an_https_page(self):
+        c = self.client(**{"X-Forwarded-Proto": "https"})
+        self.assertTrue(c.put(BASE + "/security/proxy", json={"cookie_secure": True}).json()["cookie_secure"])
+
+    def test_the_compose_file_wins(self):
+        with mock.patch.dict(os.environ, {"MYSERVICES_TRUSTED_PROXIES": self.PROXY}), mock.patch.dict(server.CFG, {"trusted_proxies": self.PROXY}):
+            c = self.client()
+            got = c.put(BASE + "/security/proxy", json={"proxies": ""}).json()
+        self.assertEqual((got["proxies"], got["proxies_fixed"]), (self.PROXY, True))
+
+    def test_an_admin_session_only(self):
+        c = self.client("jo")
+        self.assertEqual(c.get(BASE + "/security/proxy").status_code, 403)
+        self.assertEqual(c.put(BASE + "/security/proxy", json={"proxies": self.PROXY}).status_code, 403)
 
 
 if __name__ == "__main__":

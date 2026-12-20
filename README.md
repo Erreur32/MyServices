@@ -373,7 +373,7 @@ Almost everything is set in the page (Settings). Files and variables, for refere
 | `MYSERVICES_GITHUB_TOKEN` | optional GitHub token (fine-grained, « Public repositories (read-only) », no permission) for the latest releases of the programs installed by hand; without it, anonymous requests, few and cached. Put the value in `.env` and uncomment its line under `environment:` in the compose file |
 | `TZ` | time zone |
 
-Schedules can also be edited live in Collection › Tasks and schedules, except one set by a variable. A full example is in [`deploy/compose.example.yaml`](deploy/compose.example.yaml).
+The reverse proxy and the https-only cookies can also be set in Settings › Accounts, when their variable is not in the compose file (`MYSERVICES_COOKIE_SECURE=0` there turns the cookies setting off again if you can no longer sign in). Schedules can also be edited live in Collection › Tasks and schedules, except one set by a variable. A full example is in [`deploy/compose.example.yaml`](deploy/compose.example.yaml).
 
 </details>
 

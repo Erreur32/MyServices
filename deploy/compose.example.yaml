@@ -33,11 +33,11 @@ services:
       # MYSERVICES_ALLOW: "192.168.1.0/24,127.0.0.0/8"
       # Behind a reverse proxy (NPM, Caddy...): its address, as MyServices sees it (the one shown for your own session in Profile; several:
       # separated by commas). The visitor's real address is then read in X-Forwarded-For, and MYSERVICES_ALLOW applies to it too.
-      # Default: none, the header is ignored.
+      # Default: none, the header is ignored. Also in the page (Settings -> Accounts) when left commented here.
       # MYSERVICES_TRUSTED_PROXIES: "192.168.1.10"
       # SSH account of the "hote" alias (the host machine); a dedicated non-root account is safer (README)
       # MYSERVICES_HOST_USER: "root"
-      # Behind an HTTPS proxy (NPM, Caddy...): session cookies marked Secure
+      # Session cookies over HTTPS only (then no sign-in over plain http). Also in the page (Settings -> Accounts) when left commented here
       # MYSERVICES_COOKIE_SECURE: "1"
       # Task schedules, "minutes hours" (defaults: collect "0,15,30,45 *", watch "5,20,35,50 *",
       # health "0 0,2,4,6,8,10,12,14,16,18,20,22", backups "5 1,7,13,19"); also MYSERVICES_WATCH_AT, _HEALTH_AT, _BACKUPS_AT.

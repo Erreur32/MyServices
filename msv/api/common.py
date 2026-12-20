@@ -121,13 +121,13 @@ def peer_of(request: Request) -> str:
     return request.client.host if request.client else "?"
 
 
-def ip_of(request: Request) -> str:
-    """The visitor's address. X-Forwarded-For is read only when the connection comes from a declared proxy (MYSERVICES_TRUSTED_PROXIES),
+def ip_of(request: Request, proxies: tuple | None = None) -> str:
+    """The visitor's address. X-Forwarded-For is read only when the connection comes from a declared proxy (core.trusted_proxies, or `proxies` to try a list),
     from the right (each proxy adds what it saw at the end) up to the first address that is not one: what is further left was written by
     the visitor. « ? » when that part cannot be read: allowed nowhere."""
-    ip = peer_of(request)
+    ip, proxies = peer_of(request), core.trusted_proxies() if proxies is None else proxies
     hops = [h.strip() for h in ",".join(request.headers.getlist("x-forwarded-for")).split(",") if h.strip()]
-    while hops and _in(ip, core.TRUSTED_PROXIES):
+    while hops and _in(ip, proxies):
         ip = hops.pop()
         if _address(ip) is None:
             return "?"
@@ -142,9 +142,19 @@ def _address(host: str | None):
     return getattr(ip, "ipv4_mapped", None) or ip
 
 
-def _in(host: str | None, nets: list) -> bool:
+def _in(host: str | None, nets) -> bool:
     ip = _address(host)
     return ip is not None and any(ip in n for n in nets)
+
+
+def over_https(request: Request) -> bool:
+    """The browser came over https, directly or through a reverse proxy that says so. A header anyone can write: never proof of who asks."""
+    return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+
+
+def behind_proxy(request: Request) -> bool:
+    """The connection comes from a declared reverse proxy."""
+    return _in(peer_of(request), core.trusted_proxies())
 
 
 def client_allowed(host: str | None) -> bool:

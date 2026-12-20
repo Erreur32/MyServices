@@ -26,6 +26,7 @@ import { navTrail } from "../lib/tabs";
 import { checkPassword, okField, PASSWORD_MIN } from "../lib/password";
 import { PasswordRules } from "../components/PasswordRules";
 import { InfoNote } from "../components/InfoNote";
+import { ProxySettings } from "../components/ProxySettings";
 
 /** The sections, reached from the side menu (#settings/<section>[/<part>]); their place in the menu: lib/tabs.ts (NAV) */
 const SECTIONS = new Set(["machines", "connectors", "discovery", "backups", "alerts", "accounts", "api", "tasks", "updates", "requests", "mail", "export", "mqtt"]);
@@ -124,7 +125,7 @@ function Accounts({ me }: Readonly<{ me: string }>) {
       </a>
       <div className="grid gap-4 xl:grid-cols-2">
         <AddUser onDone={reload} />
-        <SessionDays />
+        <div className="flex flex-col gap-4"><SessionDays /><ProxySettings /></div>
       </div>
       <Card>
         <h2 className="mb-1 flex items-center gap-2 font-bold"><Users size={16} aria-hidden />{tx("Comptes")} {users && <Count n={users.length} />}</h2>
