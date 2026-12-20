@@ -1,0 +1,53 @@
+// A new option on agents already installed: which machines can take it, and the one command they share (MSV_ADD of agent/install.sh, which
+// keeps the token and the options in place). Only the health of the disks is announced today.
+import { cleanAgentUrl, onTlsPort, type AgentTls } from "./agentCommand";
+import type { AgentInfo, Machine } from "../types";
+
+type Seen = Pick<Machine, "links" | "detected">;
+
+const isVm = (a: AgentInfo, m?: Seen) => !!(a.vm || m?.links?.guest || m?.detected?.includes("vm"));
+
+/** Its last report shows the full right: wear and bad sectors too, not the verdict alone */
+export const hasSmart = (a: AgentInfo) => !!a.options?.smart && !a.redo;
+
+/** The disks of this machine are there to read, and its install does not give the full right yet: a physical Linux machine that answers */
+export function canAddSmart(a: AgentInfo, m?: Seen): boolean {
+  return a.kind === "linux" && a.state === "actif" && !a.host_pending && !isVm(a, m) && !hasSmart(a);
+}
+
+/** The command to paste, the same for every machine that reaches MyServices through this address; no code and no token in it */
+export function addCommand(url: string, tls?: AgentTls | null): string | null {
+  const base = cleanAgentUrl(url);
+  if (!base) return null;
+  const pin = onTlsPort(base, tls) ? tls?.pin : undefined;
+  const get = pin ? `curl -fsSk --pinnedpubkey ${pin}` : "curl -fsSL", keep = pin ? ` MSV_PIN=${pin}` : "";
+  return `${get} ${base}/agent/install.sh | sudo env MSV_URL=${base}${keep} MSV_ADD=smart bash`;
+}
+
+export interface AddGroup { url: string; command: string | null; agents: AgentInfo[] }
+
+/** One group per address: usually a single one, a machine outside the network may come through another */
+export function addGroups(agents: AgentInfo[], page: string, tls?: AgentTls | null): AddGroup[] {
+  const byUrl = new Map<string, AgentInfo[]>();
+  for (const a of agents) {
+    const url = a.url || page;
+    byUrl.set(url, [...byUrl.get(url) ?? [], a]);
+  }
+  return [...byUrl].map(([url, list]) => ({ url, command: addCommand(url, tls), agents: list }));
+}
+
+/** The same command on each machine in turn, for who has a root SSH access to them */
+export const sshLoop = (g: AddGroup) => `for m in ${g.agents.map((a) => a.ip).join(" ")}; do\n  ssh root@$m '${g.command}'\ndone`;
+
+const HIDDEN = "msv_agent_smart_later";
+
+/** The banner was closed for these machines: it comes back for another one */
+export function hiddenFor(ips: string[]): boolean {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(HIDDEN) || "[]");
+    return Array.isArray(kept) && ips.every((ip) => kept.includes(ip));
+  } catch { return false; }
+}
+export function hideFor(ips: string[]): void {
+  try { localStorage.setItem(HIDDEN, JSON.stringify(ips)); } catch { /* private browsing: the banner stays */ }
+}

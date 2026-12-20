@@ -5,6 +5,12 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.69.0 → 0.70.0
+
+**The server: nothing to do.** No database change, no new setting, and the agents stay the same.
+
+**Disk health not added yet on your Linux agents:** the Agents page now gives one command for all the machines it concerns. Install the package `smartmontools` on each one first, then paste the command there.
+
 ## 0.68.1 → 0.69.0
 
 **The server: nothing to do.**

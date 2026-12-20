@@ -28,6 +28,8 @@
 #   MSV_PIN=sha256//...  a MyServices without a domain, on its HTTPS port for agents: the key of its own certificate, the only one then accepted
 #   MSV_UPDATES=1      accept the new agent and npm-api.sh scripts MyServices offers; 0: refuse them, this command is then the only way to update.
 #                      Not given: a new install refuses them, an agent already there keeps its choice (installed before this option: it accepts)
+#   MSV_ADD=smart      on a machine that already has the agent, with MSV_URL only (no code): add this option, and keep the token, the interval and every
+#                      option already set. The same command then serves for every machine; only smart (MSV_SMART) can be added this way
 #   MSV_UNINSTALL=1    remove the agent (revoke its token in MyServices: Settings -> Agents)
 # Re-running is safe: it downloads the agent again and renews the config and the timer.
 set -euo pipefail
@@ -73,6 +75,35 @@ if [[ "${MSV_UNINSTALL:-}" = 1 ]]; then
   exit 0
 fi
 
+# MSV_ADD: the options in place are read again, then the install below runs as usual. What gives a right is read from files only root can write (the
+# sudo rules, the units): config.json belongs to the agent account, so only its token, interval and own npm-api.sh are taken from it, never an address or a path
+ALLOW_HTTP=${MSV_ALLOW_HTTP:-}
+if [[ -n "${MSV_ADD:-}" ]]; then
+  [[ "$MSV_ADD" = smart ]] || die "MSV_ADD: only smart can be added this way"
+  [[ -f "$DIR/config.json" ]] || die "No MyServices agent on this machine: make its command in MyServices, Settings -> Agents"
+  command -v python3 >/dev/null || die "python3 is required"
+  [[ -x /usr/sbin/smartctl ]] || die "smartctl is missing: install the package smartmontools, then run this command again (nothing was changed)"
+  has_rule() { local rule=$1; grep -qF -- "$rule" "$SUDOERS" 2>/dev/null; }
+  KEPT=$(python3 -I -c 'import json, sys
+c = json.load(open(sys.argv[1]))
+n = c.get("npm") or {}
+print(c["token"], int(c.get("interval") or 300) // 60, int(n.get("path") == sys.argv[2]), int(n.get("auto") is not False), int(c.get("url") == sys.argv[3]))' "$DIR/config.json" "$DIR/npm/npm-api.sh" "${MSV_URL:-}" 2>/dev/null) || die "$DIR/config.json is unreadable: make a new command in MyServices, Settings -> Agents"
+  read -r MSV_TOKEN MSV_MINUTES OWN_NPM MSV_NPM_AUTO SAME_URL <<<"$KEPT"
+  MSV_CODE="" MSV_UPDATES="" MSV_SMART=1 MSV_SUDO="" MSV_DOCKER="" MSV_DNS="" MSV_BACKUPS="" MSV_BACKUP_DIRS="" MSV_BORGMATIC="" MSV_NPM="" MSV_NPM_URL=""
+  [[ "$SAME_URL" = 1 ]] && ALLOW_HTTP=1   # already accepted when this agent was installed
+  has_rule "/usr/bin/fail2ban-client banned" && MSV_SUDO=1
+  has_rule " $DNS_SCAN" && MSV_DNS=1
+  if has_rule " $SCAN"; then
+    MSV_BACKUPS=1
+    MSV_BACKUP_DIRS=$(grep -vxE '/home/backup|/var/backups|/backup|/backups' "$ETC_DIR/backup-dirs" 2>/dev/null | paste -sd, - || true)
+  fi
+  id -nG "$USER_NAME" 2>/dev/null | grep -qw docker && MSV_DOCKER=1
+  [[ -f "/etc/systemd/system/$BORG_UNIT.timer" ]] && MSV_BORGMATIC=1
+  MSV_NPM=$(sed -nE "s|^$USER_NAME ALL=\([^)]+\) NOPASSWD: (/[A-Za-z0-9._/-]+) --json --host-list\$|\1|p" "$SUDOERS" 2>/dev/null | head -1 || true)
+  [[ -z "$MSV_NPM" && "$OWN_NPM" = 1 && -f "$DIR/npm/npm-api.conf" ]] && MSV_NPM=install
+  ok "Agent found: its token and its options are kept, « disk health » is added"
+fi
+
 URL=${MSV_URL:-}
 TOKEN=${MSV_TOKEN:-}
 CODE=${MSV_CODE:-}
@@ -86,7 +117,7 @@ URL_OK=0
 LOCAL_HOST='^(localhost|[^.\[]+|.*\.(lan|local|home|internal|ts\.net)|10\.[0-9.]+|127\.[0-9.]+|192\.168\.[0-9.]+|169\.254\.[0-9.]+|172\.(1[6-9]|2[0-9]|3[01])\.[0-9.]+|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9.]+|\[(fc|fd|fe[89ab])[^]]*\]|\[::1\])$'
 [[ "$URL" =~ ^https?://(\[[^]]+\]|[^:/]+) ]]
 SERVER=${BASH_REMATCH[1],,}
-if [[ "$URL" == http://* && "${MSV_ALLOW_HTTP:-}" != 1 && ! "$SERVER" =~ $LOCAL_HOST ]]; then  # NOSONAR S5332: this line refuses it
+if [[ "$URL" == http://* && "$ALLOW_HTTP" != 1 && ! "$SERVER" =~ $LOCAL_HOST ]]; then  # NOSONAR S5332: this line refuses it
   die "Refused: plain http to $SERVER would send the agent token unencrypted across the internet. Use https or a VPN address, or add MSV_ALLOW_HTTP=1 to the sudo env list."
 fi
 # How MyServices is asked: with MSV_PIN, only the server that holds the key of its own certificate is accepted (-k: no authority signed it)

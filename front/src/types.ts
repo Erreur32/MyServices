@@ -905,6 +905,7 @@ export interface AgentInfo {
   options?: AgentOptions;      // what its install reads (agents.options_of): ticks the boxes of its next command
   npm?: NpmScriptState | null; // the npm-api.sh it reads NPM with (agents.npm_state, agent 18+); null: no NPM or older agent
   redo?: boolean;              // its install is older than install.sh (agents.install_behind): run the command again
+  vm?: boolean;                // the machine says it is virtual (agents.is_vm): no disk health to add
   url?: string | null;         // MyServices address its last report came through: a new command starts from it
   id: number;
   ip: string;
@@ -929,7 +930,7 @@ export interface Advice {
 /** npm-api.sh of a Linux agent: own = installed by the agent (it may replace it), auto = it does so by itself; version null: unreadable */
 export interface NpmScriptState { version: string | null; latest: string; own: boolean; auto: boolean; outdated: boolean; refused?: boolean }
 
-export interface AgentsState { agents: AgentInfo[]; report_path: string }
+export interface AgentsState { agents: AgentInfo[]; report_path: string; tls?: import("./lib/agentCommand").AgentTls | null }   // tls: the HTTPS port of the agents, while it is open
 
 /** Tasks and schedules, Application and the app's SSH key (api/v1/system) */
 export interface SystemTask {
