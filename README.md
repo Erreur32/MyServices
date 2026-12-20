@@ -49,7 +49,7 @@
 > - **Feedback is welcome**: [questions and ideas](https://github.com/Erreur32/MyServices/discussions), bug reports and connector requests
 >   (see below). Pull requests are not handled yet.
 >
-> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.68.1`, `0.68.2`…).
+> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.69.0`, `0.69.1`…).
 > Details: [CHANGELOG.md](CHANGELOG.md) (always in English) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (in English).
 
 ## Local only, private by design
@@ -113,7 +113,7 @@ Then:
 
 > **The app listens on port `8090`.** It is a setting, not a fixed value: if 8090 is already taken on your machine, put **`MYSERVICES_PORT=8095`** (or any free port) in a `.env` file next to `docker-compose.yaml` (example: [`deploy/env.example`](deploy/env.example), downloaded by the second `curl` above), then run `docker compose up -d` and open `http://<IP>:8095/`. The container uses the host network, so editing a `ports:` mapping would do nothing.
 
-Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.68.1` pins a version, `:main` tracks the latest commit of the `main` branch.
+Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.69.0` pins a version, `:main` tracks the latest commit of the `main` branch.
 Update: copy `./config` and `./data` first, read [MIGRATION.md](MIGRATION.md) for the version you go to (most say « Nothing to do »), then `docker compose pull && docker compose up -d`. Settings and data live in those two volumes.
 
 ---
@@ -250,7 +250,7 @@ Each followed machine gets a level (OK, to watch, critical) and, on its page, a 
 
 | Checked | Becomes « to watch » or « critical » when |
 |---|---|
-| Disks | a disk passes its threshold (80 % and 90 % used by default); a SMART failure |
+| Disks | a disk passes its threshold (80 % and 90 % used by default); a SMART failure, an SSD at 80 % of its life (or 50 % with less than 18 months left at its pace), unreadable sectors |
 | Memory, load, temperature | memory past 90 % / 97 %; load past 1.5× / 3× the cores; a processor that stays hot more than ten minutes (a short peak does not count) |
 | Services | failed systemd units and timers; PM2 apps stopped; Docker containers stopped, unhealthy or restarting in a loop |
 | Kernel | errors in the kernel journal (`journalctl -k`, errors only). Lines that only come from a Samba share whose server does not answer are named « Samba share unreachable », not kernel errors |

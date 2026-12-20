@@ -62,7 +62,7 @@ def schema() -> list[dict]:
     """Types réglables et leurs champs : la page en génère les formulaires."""
     return [{"type": t, "label": c.label, "category": category(t), "kinds": list(c.kinds), "tested": list(c.tested), "guide": list(getattr(c, "guide", ())), "modes": list(c.modes), **_script_of(t),
              "fields": [{"name": f.name, "label": f.label, "kind": f.kind, "required": f.required, "secret": f.secret,
-                         "default": f.default, "help": f.help, "choices": list(f.choices)} for f in fields(t)]}
+                         "default": f.default, "help": f.help, "choices": list(f.choices), "group": f.group} for f in fields(t)]}
             for t, c in editable().items()]
 
 

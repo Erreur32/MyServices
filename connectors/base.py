@@ -99,6 +99,7 @@ class Field:
     default: object = None
     help: str = ""
     choices: tuple = ()
+    group: str = ""  # title of the frame that holds the field on the form (an app with two accesses); empty: « required » or « optional »
 
 
 @dataclass

@@ -900,11 +900,11 @@ def check_health(alias: str, label: str, m: dict) -> None:
         return
     user, *disks = after_mark(r.stdout).split()
     devs = sorted({"/dev/" + re.sub(r"^(nvme\d+)n\d+$", r"\1", d) for d in disks})
-    if all((x := run(alias, f"sudo -n -l /usr/sbin/smartctl -H {d}")) and x.returncode == 0 for d in devs):
+    if all((x := run(alias, f"sudo -n -l /usr/sbin/smartctl -H -A {d}")) and x.returncode == 0 for d in devs):
         return
     # Disques un par un, jamais /dev/* : dans sudoers, * peut aussi couvrir des options (-s off…)
-    rule = f"{user} ALL=(root) NOPASSWD: " + ", ".join(f"/usr/sbin/smartctl -H {d}" for d in devs)
-    warn(f"{label} : SMART refusé. Sur la machine :\n      echo '{rule}' | sudo tee /etc/sudoers.d/myservices-smart-health"
+    rule = f"{user} ALL=(root) NOPASSWD: " + ", ".join(f"/usr/sbin/smartctl -H -A {d}" for d in devs)
+    warn(f"{label} : SMART refusé ou sans l'usure des disques. Sur la machine :\n      echo '{rule}' | sudo tee /etc/sudoers.d/myservices-smart-health"
          " && sudo chmod 440 /etc/sudoers.d/myservices-smart-health && sudo visudo -cf /etc/sudoers.d/myservices-smart-health")
 
 

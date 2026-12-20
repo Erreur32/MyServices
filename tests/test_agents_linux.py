@@ -42,8 +42,8 @@ OUTPUTS = {
                            "U pm2-root.service active\n@@md\n@@zfs\n@@mnt\n@@ntp\nC none\nNTP=yes\nNTPSynchronized=yes\n@@tim\n@@uu\n@@snap\n@@who\n@@dkr\n"),
     installed.TOOLS_CMD: (0, "T\tc\tcroc\t/usr/local/bin/croc\t1\tcroc version v10.4.3 \t-\t\t\n"
                              "T\tc\thawser\t/usr/local/bin/hawser\t1\thawser version 0.2.29 \thawser\tLoadState=loaded ActiveState=active UnitFileState=enabled \t\n"),
-    health.smart_cmd("sda"): (0, "SMART overall-health self-assessment test result: PASSED\n"),
-    health.smart_cmd("nvme0"): (0, "SMART overall-health self-assessment test result: PASSED\n"),
+    health.smart_full_cmd("sda"): (0, "SMART overall-health self-assessment test result: PASSED\n"),
+    health.smart_full_cmd("nvme0"): (0, "SMART overall-health self-assessment test result: PASSED\n"),
 }
 
 
@@ -60,7 +60,7 @@ class LinuxAgent(unittest.TestCase):
         direct = health.collect_linux(HOST, direct_runner(asked))
         # the agent records the fixed commands, plus one smart command per disk it finds: nothing else may be needed
         recorded = {c: list(OUTPUTS[c]) for c in health.LINUX_AGENT_COMMANDS}
-        recorded.update({health.smart_cmd(t): list(OUTPUTS[health.smart_cmd(t)]) for t in ("sda", "nvme0")})
+        recorded.update({health.smart_full_cmd(t): list(OUTPUTS[health.smart_full_cmd(t)]) for t in ("sda", "nvme0")})
         missing = set(asked) - set(recorded)
         self.assertEqual(missing, set(), "a collector runs a command the agent does not record")
         replayed = health.collect_linux(HOST, health.replay_runner(recorded))
@@ -143,6 +143,7 @@ class LinuxAgentScripts(unittest.TestCase):
         ns["run"] = lambda cmd, timeout: (asked.append(cmd) or (0, "sda\nnvme0n1\nnvme0n1\n" if cmd == health.SMART_LIST_CMD else "x"))
         ns["sudo_rules"] = lambda now: {"on": True, "smart": True}   # the smartctl rule is there (MSV_SMART)
         cmds = ns["collect"]()
+        self.assertEqual(ns["SMART_FULL_FMT"].format(target="sda"), health.smart_full_cmd("sda"))
         self.assertEqual(asked, health.LINUX_AGENT_COMMANDS + agents.inventory_commands()
                          + [health.smart_cmd("sda"), health.smart_cmd("nvme0")])   # one per disk, deduplicated
         self.assertEqual(set(cmds), set(asked))
@@ -386,7 +387,7 @@ class LinuxAgentScripts(unittest.TestCase):
 
     def test_options_de_l_installation_sans_jeton(self):
         import tempfile as tf
-        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         with tf.TemporaryDirectory() as d:
             ns.update(DIR=d, SUDO_STATE=str(Path(d, "sudo.json")), BACKUP_DIRS=str(Path(d, "dirs")))
@@ -397,7 +398,7 @@ class LinuxAgentScripts(unittest.TestCase):
             got = ns["install_options"](cfg, 100000)
             ns["install_options"](cfg, 101000)
             self.assertEqual(len(calls), 1)    # one line in the system log, not one per report
-            self.assertEqual(got, {"sudo": True, "dns": True, "borgmatic": True, "backups": True, "backupDirs": ["/mnt/nas"], "npm": "",
+            self.assertEqual(got, {"sudo": True, "smart": False, "dns": True, "borgmatic": True, "backups": True, "backupDirs": ["/mnt/nas"], "npm": "",
                                    "npmVersion": None, "npmAuto": True})   # no script in this folder: version unknown
             self.assertNotIn("secret", json.dumps(got))
             self.assertEqual(ns["install_options"]({"npm": {"path": "/srv/npm-api.sh"}}, 100000 + ns["SUDO_EVERY"])["npm"], "/srv/npm-api.sh")
@@ -425,7 +426,7 @@ class LinuxAgentScripts(unittest.TestCase):
                 self.send_header("Location", f"http://localhost:{other.server_port}/")
                 self.end_headers()
 
-        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         said = []
         ns["log"] = said.append
@@ -444,7 +445,7 @@ class LinuxAgentScripts(unittest.TestCase):
         import tempfile as tf
         for rules, asked in (("    (root) NOPASSWD: /usr/sbin/needrestart -b -r l\n", False),
                              ("    (root) NOPASSWD: /usr/sbin/needrestart -b -r l, /usr/sbin/smartctl -H /dev/*\n", True)):
-            ns = {"__name__": "agent_test", "__file__": "agent.py"}
+            ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
             exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
             with tf.TemporaryDirectory() as d:
                 ns.update(DIR=d, SUDO_STATE=str(Path(d, "sudo.json")), COMMANDS=[ns["SMART_LIST"]], save_cache=lambda *a: None)
@@ -456,7 +457,7 @@ class LinuxAgentScripts(unittest.TestCase):
                 self.assertEqual(any("smartctl -H /dev/sda" in c for c in got), asked, rules)
 
     def test_smart_asks_only_the_disks_its_rules_name(self):
-        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         rule = ns["smart_rule"]
         self.assertEqual(rule("(root) NOPASSWD: /usr/sbin/smartctl -H /dev/sda, /usr/sbin/smartctl\n    -H /dev/nvme0\n"), ["nvme0", "sda"])
@@ -465,14 +466,19 @@ class LinuxAgentScripts(unittest.TestCase):
         self.assertIs(rule("(ALL) NOPASSWD: ALL"), True)
         self.assertEqual(ns["smart_disks"]("sda\nsdb\nnvme0n1\n", ["nvme0", "sda"]), ["sda", "nvme0"])   # sdb was added after the install
         self.assertEqual(ns["smart_disks"]("sda\n", []), [])
+        both = "(root) NOPASSWD: /usr/sbin/smartctl -H -A /dev/sda, /usr/sbin/smartctl -H /dev/sdb"
+        self.assertEqual((rule(both, "-H -A"), rule(both)), (["sda"], ["sdb"]))
+        ns["sudo_rules"] = lambda now: {"on": False, "smart": ["sdb"], "smartFull": ["sda"]}
+        ns["run"] = lambda cmd, timeout: (0, "sda\nsdb\n" if cmd == health.SMART_LIST_CMD else "x")
+        self.assertEqual([c for c in ns["collect"]() if "smartctl -H" in c], [health.smart_full_cmd("sda"), health.smart_cmd("sdb")])
 
     def test_disk_without_its_rule_does_not_hide_the_others(self):
         good = "SMART overall-health self-assessment test result: PASSED"
         rec = {health.SMART_LIST_CMD: [0, "sda\nsdb\n"], health.smart_cmd("sda"): [0, good]}
         self.assertEqual(health.collect_smart(health.replay_runner(rec)),
-                         {"accessible": True, "disks": [{"device": "sda", "healthy": True, "failed": False}]})
+                         {"accessible": True, "disks": [{"device": "sda", "healthy": True, "failed": False, "level": "ok"}], "unread": ["sdb"]})
         del rec[health.smart_cmd("sda")]
-        self.assertEqual(health.collect_smart(health.replay_runner(rec)), {"accessible": False, "disks": []})
+        self.assertEqual(health.collect_smart(health.replay_runner(rec)), {"accessible": False, "disks": [], "unread": ["sda", "sdb"], "reason": "right"})
 
     def test_install_sh_one_exact_smart_rule_per_disk(self):
         """The block of MSV_SMART=1, run for real in bash with a fake lsblk."""
@@ -480,14 +486,14 @@ class LinuxAgentScripts(unittest.TestCase):
         text = agents.script("install.sh")
         self.assertNotIn('"/usr/sbin/smartctl -H /dev/*"', text)
         block = text[text.index('if [[ "${MSV_SMART:-}" = 1 ]]'):text.index('if [[ "${MSV_SUDO:-}" = 1 ]]')]
-        for disks, want in (("sda disk\\nsr0 rom\\nnvme0n1 disk\\nnvme0n2 disk\\nsd;x disk\\n", ["nvme0", "sda"]), ("sr0 rom\\n", [])):
+        for disks, want in (("sda disk\\nsr0 rom\\nnvme0n1 disk\\nnvme0n2 disk\\nzram0 disk\\nsd;x disk\\n", ["nvme0", "sda"]), ("sr0 rom\\n", [])):
             with tempfile.TemporaryDirectory() as d:
                 Path(d, "lsblk").write_text(f"#!/bin/bash\nprintf '{disks}'\n".replace("\\\\", "\\"))
                 Path(d, "lsblk").chmod(0o755)
                 r = subprocess.run(["bash", "-c", "set -euo pipefail\nRULES=()\n" + block + 'printf "%s\\n" ${RULES[@]+"${RULES[@]}"}'],
                                    env={"PATH": f"{d}:{os.environ['PATH']}", "MSV_SMART": "1"}, capture_output=True, text=True, timeout=20)
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(r.stdout.split("\n")[:-1], [f"/usr/sbin/smartctl -H /dev/{x}" for x in want] or [""])
+            self.assertEqual(r.stdout.split("\n")[:-1], [f"/usr/sbin/smartctl -H -A /dev/{x}" for x in want] or [""])
             self.assertEqual("no disk found" in r.stderr, not want)
 
     def test_install_sh_sandbox_leaves_sudo_working(self):
@@ -503,7 +509,7 @@ class LinuxAgentScripts(unittest.TestCase):
         self.assertTrue(unit.startswith("ProtectSystem=strict\nProtectControlGroups=true\nReadWritePaths=$WRITABLE\n$HARDENING\nEOF"))
 
     def test_machine_that_refuses_updates_downloads_nothing(self):
-        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         done = []
         ns.update(log=lambda *a: None, self_update=lambda *a: done.append("agent"), npm_update=lambda *a: done.append("npm"),
@@ -555,7 +561,7 @@ class LinuxAgentScripts(unittest.TestCase):
         self.assertNotIn("__INSTALL_REV__", text)
         self.assertIn(f"INSTALL_REV={agents.INSTALL_REV} ", text)
         self.assertIn('"install": %d', text)
-        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         ns["has_sudo"] = lambda now: False
         self.assertEqual(ns["install_options"]({"install": 1}, 0)["install"], 1)
@@ -569,7 +575,7 @@ class LinuxAgentScripts(unittest.TestCase):
         self.assertNotIn("install", agents.options_of(rep({"install": 0, "sudo": True})))   # never put in the next command
 
     def test_npm_stops_at_the_first_list_that_fails(self):
-        ns = {"__name__": "agent_test", "__file__": "agent.py"}
+        ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
         exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
         calls = []
         ns["run"] = lambda cmd, timeout: calls.append(cmd) or (1, "curl: (7) Failed to connect to 127.0.0.1 port 81")

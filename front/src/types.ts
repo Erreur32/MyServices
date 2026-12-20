@@ -497,15 +497,19 @@ export interface HealthHost {
     level?: "ok" | "warn" | "crit" | "na"; warn_c?: number; crit_c?: number; hot_since?: number; hot_s?: number };  // processor temperature (machine sensor or Beszel); level by health.py: the machine's thresholds, and only once it stays hot
   ssh_auth?: { failed_24h: number; available: boolean };
   logs?: { available: boolean; files: { path: string; mb: number }[]; journal_mb: number | null };   // biggest files of /var/log and the systemd journal
-  smart?: { accessible: boolean; disks: { device: string; healthy: boolean; failed?: boolean }[]; vm?: boolean };
+  smart?: { accessible: boolean; disks: SmartDisk[]; vm?: boolean; reason?: "tool" | "right"; unread?: string[] };   // reason: why no disk was read (smartctl missing, no sudo rule); unread: the disks without their rule
   source?: "ssh" | "agent" | "beszel" | "ha";  // source retenue pour la santé de la machine
   sources?: string[];                    // toutes celles qui ont servi (la retenue, puis celles qui ont complété)
   vmem?: { used_mb: number; total_mb: number; pct: number };
-  drives?: { model: string | null; state: string | null; temperature: number | null; smart_ok: boolean | null }[];   // Freebox: its internal disks (the partitions are in `disks`)
+  drives?: { model: string | null; state: string | null; temperature: number | null; smart_ok: boolean | null; wear?: number; level?: string }[];   // Freebox: its internal disks (the partitions are in `disks`)
   fans?: { name: string; rpm: number }[];       // Freebox: its fans
   vms?: { running: number; total: number };   // Freebox: its virtual machines, how many run   // Freebox: memory given to its virtual machines (the box itself reports no load)
   api_name?: string;                     // source « ha » : the service whose API was read (Glances, Home Assistant)
 }
+
+/** One physical disk (msv/collect/smart.py): its verdict, and when its attributes could be read its wear (% of its life used), its unreadable and
+ *  replaced sectors; days_left only when it wears fast. Beszel and Windows give the verdict alone */
+export interface SmartDisk { device: string; healthy: boolean; failed?: boolean; level?: "ok" | "warn" | "crit"; wear_pct?: number; days_left?: number; bad_sectors?: number; replaced?: number; hours?: number; temp?: number | null }
 
 /** A container that is stopped, restarting or unhealthy (health.py collect_docker): its name, status and image */
 export interface DockerIssue { name: string; status: string; image?: string }
@@ -742,6 +746,7 @@ export interface ConnectorField {
   default: unknown;
   help: string;
   choices: string[];
+  group?: string;   // title of the frame that holds the field (Wazuh: its API, its indexer); empty: « required » or « optional »
 }
 /** Façon de relier un service quand elle demande d'autres champs (NPM : API directe, API par SSH, script) */
 export interface ConnectorMode { id: string; label: string; help: string; fields: string[]; required: string[] }

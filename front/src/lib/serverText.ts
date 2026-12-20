@@ -36,7 +36,7 @@ export function translateConnectorTypes<T extends { types: ConnectorType[] }>(st
   const t = (s: string) => serverText(s, lang);
   return { ...state, types: state.types.map((c) => ({
     ...c, label: t(c.label), guide: c.guide?.map(t),
-    fields: c.fields.map((f) => ({ ...f, label: t(f.label), help: t(f.help) })),
+    fields: c.fields.map((f) => ({ ...f, label: t(f.label), help: t(f.help), ...(f.group && { group: t(f.group) }) })),
     modes: c.modes?.map((m) => ({ ...m, label: t(m.label), help: t(m.help) })),
   })) };
 }

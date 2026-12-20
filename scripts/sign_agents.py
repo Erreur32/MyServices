@@ -6,6 +6,8 @@
 
 The private key stays on this machine, outside any repository, encrypted with the passphrase: ~/.config/agent-signing/myservices.key (or
 MSV_SIGN_KEY). Keep a copy of the file and the passphrase offline: without them, the agents must be installed again with a new key.
+AGENT_SIGNING_PASS_FILE=<path> gives a file that holds the passphrase (first line), read by openssl itself: nothing is asked. Whoever reads that
+file and the key can sign, so it is the author's choice, off by default; it never creates a key.
 agent/signatures.json (public key and signatures) is committed: the image serves it. openssl does the work (RSA 3072, SHA-256).
 """
 from __future__ import annotations
@@ -31,18 +33,24 @@ class SignError(Exception):
     pass
 
 
-def openssl(args: list[str], passphrase: str, option: str, data: bytes | None = None) -> bytes:
-    """Runs openssl with the passphrase on a pipe: never in the arguments nor in the environment, which other programs may read."""
+def run_openssl(args: list[str], data: bytes | None, fds: tuple[int, ...] = ()) -> bytes:
+    out = subprocess.run(["openssl", *args], input=data, capture_output=True, pass_fds=fds, check=False)
+    if out.returncode:
+        raise SignError("openssl refused: wrong passphrase, or unreadable key")
+    return out.stdout
+
+
+def openssl(args: list[str], passphrase: str | Path, option: str, data: bytes | None = None) -> bytes:
+    """Runs openssl with the passphrase on a pipe, or the path of its file: never in the arguments nor in the environment, which other programs may read."""
+    if isinstance(passphrase, Path):
+        return run_openssl([*args, option, f"file:{passphrase}"], data)
     r, w = os.pipe()
     try:
         os.write(w, passphrase.encode() + b"\n")
         os.close(w)
-        out = subprocess.run(["openssl", *args, option, f"fd:{r}"], input=data, capture_output=True, pass_fds=(r,), check=False)
+        return run_openssl([*args, option, f"fd:{r}"], data, (r,))
     finally:
         os.close(r)
-    if out.returncode:
-        raise SignError("openssl refused: wrong passphrase, or unreadable key")
-    return out.stdout
 
 
 def create_key(key: Path) -> str:
@@ -66,8 +74,18 @@ def write(state: dict) -> None:
     agent_signing.load.cache_clear()
 
 
+def passphrase_of(key: Path) -> str | Path:
+    """The file of AGENT_SIGNING_PASS_FILE, else what is typed."""
+    file = os.environ.get("AGENT_SIGNING_PASS_FILE")
+    if file:
+        if not key.exists():
+            raise SignError(f"no signing key at {key}: none is created from a passphrase file")
+        return Path(file)
+    return getpass.getpass("Passphrase of the signing key: ") if key.exists() else create_key(key)
+
+
 def sign(key: Path) -> None:
-    passphrase = getpass.getpass("Passphrase of the signing key: ") if key.exists() else create_key(key)
+    passphrase = passphrase_of(key)
     modulus = openssl(["rsa", "-in", str(key), "-noout", "-modulus"], passphrase, "-passin").decode().strip().partition("=")[2].lower()
     old = agent_signing.load()
     if old["key"] and old["key"] != modulus:

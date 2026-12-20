@@ -30,7 +30,7 @@ class ServerText(unittest.TestCase):
         texts = set()
         for c in connectors.TYPES.values():
             texts |= {c.label, *(c.guide if hasattr(c, "guide") else ()), *(m.get(k) for m in c.modes for k in ("label", "help"))}
-            texts |= {x for f in c.fields for x in (f.label, f.help)}
+            texts |= {x for f in c.fields for x in (f.label, f.help, f.group)}
         self.assertEqual(sorted(t for t in texts if t and not covered(t)), [], "add these to front/src/lib/server-text.json")
 
     def test_problem_lists_are_translated(self):

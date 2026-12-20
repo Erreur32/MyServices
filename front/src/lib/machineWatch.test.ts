@@ -16,6 +16,19 @@ describe("à surveiller", () => {
     expect(watchItems(machine(), health({ smart })).map((i) => i.text)).toEqual(["SMART : sdb en défaut"]);
   });
 
+  it("disque usé mais « PASSED », secteurs illisibles, disque non lu : dits en clair", () => {
+    const ok = { healthy: true, failed: false }, texts = (smart: HealthHost["smart"]) => healthItems(health({ smart, checks: { smart: "warn" }, check_s: { smart: 7200 } })).map((i) => [i.tone, i.text]);
+    expect(texts({ accessible: true, disks: [{ device: "sda", ...ok, level: "ok", wear_pct: 5 }, { device: "sdb", ...ok, level: "warn", wear_pct: 62, days_left: 367 }] }))
+      .toEqual([["warn", "disque sdb : usé à 62 %, environ 12 mois restants à ce rythme"]]);
+    expect(texts({ accessible: true, disks: [{ device: "sda", ...ok, level: "crit", wear_pct: 96 }, { device: "sdb", ...ok, level: "warn", bad_sectors: 8, replaced: 40 }] }))
+      .toEqual([["bad", "disque sda : usé à 96 %"], ["warn", "disque sdb : 8 secteurs illisibles, 40 secteurs remplacés"]]);
+    const unread = (smart: HealthHost["smart"]) => healthItems(health({ smart })).map((i) => `${i.tone} ${i.text}`).join();
+    expect(unread({ accessible: false, disks: [], reason: "right", unread: ["sda"] })).toMatch(/^info santé des disques non lue : le droit sudo manque/);
+    expect(unread({ accessible: false, disks: [], reason: "tool" })).toContain("smartmontools");
+    expect(unread({ accessible: true, disks: [{ device: "sda", ...ok }], unread: ["sdb"] })).toContain("santé non lue pour sdb");
+    expect(unread({ accessible: false, disks: [], vm: true })).toBe("");
+  });
+
   it("le plus grave d'abord, avec une icône par sujet", () => {
     const h = health({ disks: [{ mount: "/", used_pct: 97, critical: true, warning: true }], reboot_required: true, apt: { upgradable: 4 } });
     const items = watchItems(machine({ down: 2 }), h);

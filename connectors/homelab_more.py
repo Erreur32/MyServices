@@ -614,6 +614,9 @@ def _os_name(os: object) -> str | None:
     return windows_name(str(os["name"]).strip(), build[0] if build else None)
 
 
+WAZUH_API, WAZUH_INDEXER = "API Wazuh", "Indexeur Wazuh (facultatif)"   # the two accesses of Wazuh, each with its own users
+
+
 class Wazuh(StatusConnector):
     """Wazuh (server API, 55000): version, agents active / disconnected / never connected. Read-only API user (Basic, then a JWT).
     Routes: POST /security/user/authenticate, GET /, /agents/summary/status, /agents?status=disconnected.
@@ -627,23 +630,26 @@ class Wazuh(StatusConnector):
     label = "Wazuh"
     images = ("wazuh/wazuh-manager",)
     fields = (
-        Field("url", "Adresse de l'API Wazuh", "url", required=True, help="https://<IP>:55000"),
-        Field("username", "Utilisateur d'API", required=True, help="un utilisateur avec le rôle « readonly »"),
-        Field("password", PASSWORD_LABEL, "password", required=True, secret=True),
-        Field("verify_tls", VERIFY_TLS_LABEL, "bool", default=False, help="certificat auto-signé par défaut chez Wazuh"),
-        Field("indexer_url", "Adresse de l'indexeur (alertes)", "url", help="https://<IP>:9200 ; vide : pas d'alertes"),
-        Field("indexer_username", "Utilisateur de l'indexeur", help="un utilisateur avec le rôle « readall »"),
-        Field("indexer_password", "Mot de passe de l'indexeur", "password", secret=True),
+        Field("url", "Adresse de l'API Wazuh", "url", required=True, group=WAZUH_API, help="https://<IP>:55000, pas l'adresse du tableau de bord"),
+        Field("username", "Utilisateur de l'API", required=True, group=WAZUH_API, help="créé dans Server management → Security → Users, rôle « readonly »"),
+        Field("password", "Mot de passe de l'API", "password", required=True, secret=True, group=WAZUH_API),
+        Field("indexer_url", "Adresse de l'indexeur", "url", group=WAZUH_INDEXER, help="https://<IP>:9200 ; vide : ni alertes ni failles"),
+        Field("indexer_username", "Utilisateur de l'indexeur", group=WAZUH_INDEXER,
+              help="créé dans Indexer management → Security → Internal users, « Backend roles » : readall"),
+        Field("indexer_password", "Mot de passe de l'indexeur", "password", secret=True, group=WAZUH_INDEXER),
+        Field("verify_tls", VERIFY_TLS_LABEL, "bool", default=False, help="à laisser décoché : certificat auto-signé par défaut chez Wazuh"),
     )
     setup_fields = ("url", "username", "password")
-    guide = ("Wazuh a deux listes d'utilisateurs séparées : celle de l'API du serveur (port 55000) et celle de l'indexeur (port 9200). "
-             "Un utilisateur de l'une n'existe pas dans l'autre : il en faut un dans chacune (le même nom convient).",
-             "1. API (agents, conformité, matériel, paquets, ports) : tableau de bord → Server management → Security → Users → nouvel utilisateur "
-             "« myservices », rôle « readonly ». Adresse : https://<IP>:55000 (pas celle du tableau de bord ni celle publiée par un proxy).",
-             "2. Indexeur, facultatif (alertes 24 h, vulnérabilités) : Indexer management → Security → Internal users → nouvel utilisateur "
-             "« myservices », et dans son champ « Backend roles » : readall. (Ajouter l'utilisateur au rôle « readall » par Roles → Mapped users "
-             "échoue : cette association est réservée.) Adresse de l'indexeur : https://<IP>:9200.",
-             "MyServices ne fait que lire : des nombres, le nom des règles graves et des CVE, jamais le détail d'une alerte.")
+    guide = ("Utilisateur de l'API (agents, conformité, inventaire) : dans le tableau de bord Wazuh, menu ☰ → Server management → Security → Users → "
+             "créer l'utilisateur « myservices », avec un mot de passe et le rôle « readonly ».",
+             "Ici, cadre « API Wazuh » : l'adresse https://<IP>:55000, puis cet utilisateur et son mot de passe.",
+             "Utilisateur de l'indexeur (facultatif : alertes des dernières 24 h et failles) : menu ☰ → Indexer management → Security → Internal users → "
+             "créer l'utilisateur « myservices », avec un mot de passe, et écrire readall dans son champ « Backend roles ». "
+             "Ne pas passer par Roles → Mapped users : Wazuh le refuse.",
+             "Ici, cadre « Indexeur Wazuh » : l'adresse https://<IP>:9200, puis cet utilisateur et son mot de passe.",
+             "Cliquer sur « Tester », puis enregistrer. La page Sécurité › Wazuh apparaît après la collecte.",
+             "Bon à savoir : Wazuh a deux listes d'utilisateurs séparées, il en faut donc un dans chacune (le même nom convient). MyServices ne fait que lire : "
+             "des nombres, le nom des règles graves et des CVE, jamais le détail d'une alerte.")
     SERIOUS = 13   # rule level from which an alert counts as serious (12 holds routine ones, « System user successfully logged »)
     MAX_AGENTS = 50   # per-agent reads (SCA, inventory) beyond: left out, a big fleet is not what MyServices is for
     INVENTORY_TTL, VULNS_TTL = 3600, 1800

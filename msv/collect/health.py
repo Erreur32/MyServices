@@ -47,7 +47,7 @@ from msv.core.config import CFG, db_path, next_timer_run
 from msv.core import inventory_cache, nosudo
 from msv.machines.winname import windows_name
 from msv.core.docker_state import allowed_names, intended_stop
-from msv.collect import installed, kernel_known, readers, standby, tile_history
+from msv.collect import installed, kernel_known, readers, smart, standby, tile_history
 from msv.remote.sshmux import SSH_MUX, ssh_run
 from msv.core.plural import agree, plural
 
@@ -200,6 +200,15 @@ SMART_LIST_CMD = "test -x /usr/sbin/smartctl && lsblk -dno NAME,TYPE 2>/dev/null
 
 def smart_cmd(target: str) -> str:
     return f"sudo -n /usr/sbin/smartctl -H /dev/{target} 2>&1"
+
+
+def smart_full_cmd(target: str) -> str:
+    """The verdict and the attributes (wear, bad sectors): asked only where a sudo rule allows it, sudo mails every refusal."""
+    return f"sudo -n /usr/sbin/smartctl -H -A /dev/{target} 2>&1"
+
+
+# The sudo rules of the account, over SSH: they say which of the two commands above may be asked
+SUDO_RULES_CMD = "if [ \"$(id -u)\" = 0 ]; then echo 'NOPASSWD: ALL'; else sudo -n -l 2>/dev/null; fi; true"
 
 
 def collect_disks(run) -> list[dict]:
@@ -704,42 +713,25 @@ NOT_REPORTED = "commande non relevée par l'agent"
 
 
 def collect_smart(run) -> dict:
-    """Santé SMART des disques via `sudo -n /usr/sbin/smartctl -H` (règle NOPASSWD dédiée
-    par host, cf /etc/sudoers.d/*-smart-health). Gracieux si absente (host non provisionné).
-
-    Chemin absolu obligatoire : un SSH non-interactif n'a pas /usr/sbin dans le PATH, et la
-    règle sudoers cible elle-même le chemin absolu. Device NVMe : la règle sudoers vise le
-    contrôleur (/dev/nvme0), pas le namespace bloc listé par lsblk (nvme0n1) → on convertit.
-    """
+    """Health of the physical disks (smartctl as root, through exact sudo rules): the verdict, and the wear and bad sectors when the rules allow
+    the attributes. What could not be read is said, never taken for good health: `reason` « tool » (smartctl is not installed) or « right »
+    (no sudo rule), `unread` the disks without their rule. A disk that has no SMART (USB adapter) is left out."""
     rc, out = run(SMART_LIST_CMD, timeout=8)
-    if rc != 0 or not out.strip():
-        return {"accessible": False, "disks": []}
-    disks = []
-    for target in smart_targets(out):
-        _, out2 = run(smart_cmd(target), timeout=10)
-        if out2 == NOT_REPORTED:   # a disk its sudo rules do not name (added after the install)
-            continue
-        low = out2.lower()
-        # Deux formats selon le type de disque : ATA/NVMe ("overall-health ... PASSED/FAILED")
-        # vs SCSI/virtio ("Health Status: OK/...") : ex. disque virtuel de VM.
-        if "overall-health" not in low and "health status" not in low:
-            # sudo -n refusé (pas de règle NOPASSWD sur ce host) ou device non supporté
-            return {"accessible": False, "disks": []}
-        healthy = "passed" in low or "health status: ok" in low
-        failed = "failed" in low or ("health status" in low and "ok" not in low)
-        disks.append({"device": target, "healthy": healthy, "failed": failed})
-    return {"accessible": bool(disks), "disks": disks}
+    if rc != 0:
+        return {"accessible": False, "disks": [], **({} if out == NOT_REPORTED else {"reason": "tool"})}
+    disks, unread = [], []
+    for target in smart.targets(out):
+        _, text = run(smart_full_cmd(target), timeout=10)
+        if text == NOT_REPORTED:   # an account or an agent that may only ask for the verdict
+            _, text = run(smart_cmd(target), timeout=10)
+        disk = smart.read_disk(target, text)
+        if disk:
+            disks.append(disk)
+        elif text == NOT_REPORTED or smart.refused(text):
+            unread.append(target)
+    return {"accessible": bool(disks), "disks": disks, **({"unread": unread} if unread else {}),
+            **({"reason": "right"} if unread and not disks else {})}
 
-
-def smart_targets(out: str) -> list[str]:
-    """Disks to ask SMART about, from SMART_LIST_CMD's output: an NVMe namespace (nvme0n1) is asked through its controller (nvme0)."""
-    seen = []
-    for dev in out.split():
-        m = re.match(r"^(nvme\d+)n\d+$", dev)
-        target = m.group(1) if m else dev
-        if target not in seen and re.fullmatch(r"[A-Za-z0-9_-]{1,32}", target):
-            seen.append(target)
-    return seen
 
 # ───────────── Services and storage (PM2, RAID, ZFS, network shares, clock, timers, automatic updates, Snap, sessions) ─────────────
 
@@ -1701,7 +1693,7 @@ def ssh_auth_level(ssh_auth: dict) -> str:
 def smart_level(smart: dict) -> str:
     if not smart.get("accessible"):
         return "na"
-    return "crit" if any(d["failed"] for d in smart["disks"]) else "ok"
+    return worst("ok", *("crit" if d["failed"] else d.get("level", "ok") for d in smart["disks"]))
 
 
 def host_checks(h: dict) -> dict[str, str]:
@@ -1747,7 +1739,8 @@ def read_linux(run, host: dict) -> dict:
     alias = None if host.get("mode") == "local" else host.get("target")
     skip = tuple(k for k in ("nr", "f2b") if nosudo.skipped(alias, k))
     cmds = [system_cmd(skip) if c == SYSTEM_CMD else c for c in LINUX_AGENT_COMMANDS] if skip else LINUX_AGENT_COMMANDS
-    recorded = _with_tools(run, cmds, alias, host.get("ip"))
+    recorded = _with_tools(run, [*cmds, SUDO_RULES_CMD], alias, host.get("ip"))
+    rules = recorded.pop(SUDO_RULES_CMD, [1, ""])[1]
     if skip:   # the collectors read the output under the usual command
         recorded[SYSTEM_CMD] = recorded.pop(system_cmd(skip), [127, ""])
     sec = _sections(recorded.get(SYSTEM_CMD, [1, ""])[1])
@@ -1756,10 +1749,10 @@ def read_linux(run, host: dict) -> dict:
             nosudo.record(alias, k, "NOSUDO" in sec[k])
     rc, out = recorded.get(SMART_LIST_CMD, [1, ""])
     if rc == 0 and not host.get("vm") and not nosudo.skipped(alias, "smart"):
-        smart = run_batch(run, [smart_cmd(t) for t in smart_targets(out)])
-        if smart:
-            nosudo.record(alias, "smart", any("sudo" in str(o) for _, o in smart.values()))   # smartctl never prints « sudo »
-        recorded.update(smart)
+        answers = run_batch(run, [smart_full_cmd(t) if smart.full_allowed(rules, t) else smart_cmd(t) for t in smart.targets(out)])
+        if answers:
+            nosudo.record(alias, "smart", any("sudo" in str(o) for _, o in answers.values()))   # smartctl never prints « sudo »
+        recorded.update(answers)
     return recorded
 
 
@@ -1861,7 +1854,9 @@ def collect_linux(host: dict, run) -> dict:
     logs = collect_big_logs(run)
     web = collect_web(run)
     # SMART non pertinent sur une VM (disque virtualisé, pas de hardware physique dédié)
-    smart = {"accessible": False, "disks": [], "vm": True} if host.get("vm") else collect_smart(run)
+    disk_health = {"accessible": False, "disks": [], "vm": True} if host.get("vm") else collect_smart(run)
+    if disk_health.get("reason") and run(VIRT_CMD, timeout=6)[1].strip() not in ("", "none"):
+        disk_health = {"accessible": False, "disks": []}   # a virtual machine nobody declared: no physical disk to read, nothing to say
     system = collect_system(run)
     if docker.get("accessible") and system.get("docker_loops"):
         docker["loops"] = system["docker_loops"]
@@ -1869,7 +1864,7 @@ def collect_linux(host: dict, run) -> dict:
     tools = installed.parse(*run(installed.TOOLS_CMD, timeout=40))
     h = {"id": host["id"], "name": host["name"], "reachable": True,
          "disks": disks, "systemd": systemd, "docker": docker, "apt": apt, "kernel": kernel,
-         "reboot_required": reboot_required, "load": load, "ssh_auth": ssh_auth, "smart": smart, "temp": temp, "gpu": gpu, "res": res, "logs": logs,
+         "reboot_required": reboot_required, "load": load, "ssh_auth": ssh_auth, "smart": disk_health, "temp": temp, "gpu": gpu, "res": res, "logs": logs,
          "system": system, "tools": tools}
     if web:
         h["web"] = web
@@ -1906,7 +1901,9 @@ def build_discord_payload(stats: dict) -> dict:
         if ssh_auth_level(h["ssh_auth"]) != "ok":
             bits.append(f"{h['ssh_auth']['failed_24h']} échecs SSH (24h)")
         if smart_level(h["smart"]) == "crit":
-            bits.append("disque SMART en échec")
+            bits.append("disque SMART en échec ou en fin de vie")
+        elif smart_level(h["smart"]) == "warn":
+            bits.append("disque à surveiller (SMART)")
         if temp_level(h.get("temp")) in ("warn", "crit"):
             bits.append(f"CPU {h['temp']['celsius']:.0f} °C")
         if resources_level(h.get("res")) in ("warn", "crit"):
@@ -2242,7 +2239,8 @@ def compute_host_blocks(h: dict) -> dict:
     else:
         sitems = "".join(
             f"<li>Disk {html_lib.escape(d['device'])}: "
-            f"<span class='badge {'crit' if d['failed'] else 'ok'}'>{'FAILED' if d['failed'] else 'PASSED'}</span></li>"
+            f"<span class='badge {'crit' if d['failed'] else d.get('level', 'ok')}'>{'FAILED' if d['failed'] else 'PASSED'}</span>"
+            + (f" usé à {d['wear_pct']} %" if d.get("wear_pct") is not None else "") + "</li>"
             for d in smart["disks"]
         )
         smart_block = f"<ul class='top-list'>{sitems}</ul>" if sitems else "<div class='muted'>Aucun disque détecté</div>"

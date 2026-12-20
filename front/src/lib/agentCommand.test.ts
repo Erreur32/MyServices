@@ -54,6 +54,7 @@ describe("commande d'installation de l'agent", () => {
     expect(env({ backups: true, backupDirs: "/mnt/a;rm -rf /" })).toBe("MSV_BACKUPS=1 ");
     expect(env({ backups: false, backupDirs: "/mnt/a" })).toBe("");
     expect(env({ dns: true })).toBe("MSV_DNS=1 ");
+    expect(env({ smart: true })).toBe("MSV_SMART=1 ");
     expect(env({ borgmatic: true })).toBe("MSV_BORGMATIC=1 ");
     expect(env({ npm: "" })).toBe("MSV_NPM=install ");
     expect(env({ npm: " ", npmUrl: "http://127.0.0.1:8081" })).toBe("MSV_NPM=install MSV_NPM_URL=http://127.0.0.1:8081 ");
@@ -90,7 +91,7 @@ describe("commande d'installation de l'agent", () => {
 describe("cases d'un agent", () => {
   const on = (o?: AgentOptions) => agentBoxes(o).filter((b) => b.on).map((b) => b.label);
   it("montre toutes les cases, cochées ou non", () => {
-    expect(agentBoxes()).toHaveLength(6);
+    expect(agentBoxes()).toHaveLength(7);
     expect(on()).toEqual([]);
     expect(on({ sudo: true, npm: "/a/npm-api.sh" })).toEqual(["sudo", "NPM"]);
     expect(on({ npm: "" })).toEqual(["NPM"]);   // empty: the script was set by the install, still read

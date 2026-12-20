@@ -19,8 +19,8 @@ import { FOLD_HEADER, foldHeaderProps } from "../lib/foldHeader";
 
 export type AgentKind = "windows" | "linux";
 
-/** Machine pour laquelle on installe : `choose` laisse changer le type, `auto` crée l'agent tout de suite (nouvelle commande) */
-export interface InstallTarget { ip: string; name: string; kind: AgentKind; choose?: boolean; auto?: boolean; sudo?: boolean; options?: AgentOptions; url?: string }
+/** Machine pour laquelle on installe : `choose` laisse changer le type, `auto` crée l'agent tout de suite, `renew` : il en remplace un, confirmé d'abord dans la fenêtre (AgentWindow) */
+export interface InstallTarget { ip: string; name: string; kind: AgentKind; choose?: boolean; auto?: boolean; renew?: boolean; sudo?: boolean; options?: AgentOptions; url?: string }
 
 // Exemple d'adresse du LAN : en local il n'y a pas de TLS, http est voulu
 const EXAMPLE_URL = "http://192.168.1.10:8090"; // NOSONAR
@@ -137,7 +137,10 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
       </Card>
     );
   }
-  if (target.auto) return <NoteLine note={note} />;   // création automatique en cours (ou en erreur : le message s'affiche)
+  if (target.auto) return <>   {/* being created, or refused: the reason, and a way out of the window */}
+    <NoteLine note={note} />
+    {note && <button type="button" className={`${quiet} mt-2`} onClick={onClose}><X size={14} />{tx("Fermer")}</button>}
+  </>;
   return (
     <Card className="border-link/60">
       <h2 className="mb-1 flex items-center gap-2 font-bold"><Download size={16} aria-hidden />{tx("Installer l'agent sur")} {target.name} <Dim>· {target.ip}</Dim></h2>
