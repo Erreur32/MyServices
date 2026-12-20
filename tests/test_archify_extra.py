@@ -65,7 +65,7 @@ class Extra(unittest.TestCase):
         self.assertIn("pc", under("Switch"))
         self.assertIn("tel", under("AP"))
         self.assertIn("box", under("Sur la passerelle"))
-        self.assertEqual({"nas", "old"}, under("Autres appareils vus"))   # vus par le scanner, ni client UniFi ni appareil UniFi
+        self.assertEqual(under("Autres appareils vus"), {"nas", "old"})   # vus par le scanner, ni client UniFi ni appareil UniFi
 
     def test_services_par_machine_sans_doublon(self):
         spec = ax.build_services(DATA)

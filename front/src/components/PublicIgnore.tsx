@@ -1,7 +1,7 @@
 // Services page, in the page's title: the domains (or « *.domain » patterns) that are never asked « public? ». A host whose every name matches is left out of the
 // « ⚠ public ? » check; its probes, certificate and DNS checks go on as before. The list is kept on the server (services/public-ignore).
 import { ChevronDown, EyeOff, Plus, X } from "lucide-react";
-import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useState, type SubmitEvent, type MouseEvent } from "react";
 import { read, send } from "../api";
 import { act, input, primary, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
@@ -25,7 +25,7 @@ export function PublicIgnore() {
     const ok = await act(async () => { const d = await send<{ domains: string[] }>("PUT", "services/public-ignore", { domains: next }); setList(d.domains); }, tx("liste enregistrée"), setNote);
     if (ok) setText("");
   };
-  const add = (e: FormEvent) => { e.preventDefault(); if (list && text.trim()) void save([...list, ...text.split(/[\s,;]+/)]); };
+  const add = (e: SubmitEvent) => { e.preventDefault(); if (list && text.trim()) void save([...list, ...text.split(/[\s,;]+/)]); };
   return (
     <>
       <div ref={box} className="relative">

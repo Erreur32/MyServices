@@ -2,7 +2,7 @@
 // 1 target and detection, 2 what was found and the access (SSH, agent or none), 3 identity and options. Nothing is written
 // before the final button, except the SSH alias prepared for the test, which is removed again if the add is cancelled.
 import { Ban, Check, KeyRound, MonitorUp, Pencil, Radar } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type SubmitEvent, type ReactNode } from "react";
 import { LOGIN, LoginRequired, send } from "../api";
 import { Field, NoteLine, Switch, TagInput } from "./form";
 import { act, input, primary, quiet, type Note } from "../lib/forms";
@@ -73,7 +73,7 @@ export function AddMachine({ st, onDone, onCancel }: Readonly<{ st: State; onDon
     if (created && d && !added) await send("DELETE", `machines/ssh-alias/${d.ip}`).catch(() => undefined);
     onCancel();
   };
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent) => {
     e.preventDefault();
     if (!d) return;
     setBusy(true);

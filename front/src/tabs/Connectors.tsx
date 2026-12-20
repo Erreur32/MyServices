@@ -2,7 +2,7 @@
 // lecture seule. Formulaire généré depuis les champs déclarés par chaque connecteur, bouton Tester (sans
 // enregistrer), état au dernier passage. Ce qui est lu par SSH (Docker, process, AdGuard) : section Machines.
 import { AlertTriangle, Check, ChevronDown, ExternalLink, EyeOff, HelpCircle, Loader2, Package, Plug, Plus, RotateCcw, ScanSearch, Search, ShieldCheck, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type SubmitEvent, type ReactNode } from "react";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { Overlay } from "../components/Overlay";
 import { askClose, closeEditor, edited, markDirty, onEdited, openEditor } from "../lib/editors";
@@ -705,7 +705,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
     if (ok && off) { setNote({ ok: !collect, text: off }); setTimeout(onDone, 4000); }
     else if (ok) quietSave ? onDone() : setTimeout(onDone, 900);
   };
-  const submit = (e: FormEvent) => { e.preventDefault(); void save(true); };
+  const submit = (e: SubmitEvent) => { e.preventDefault(); void save(true); };
   const needed = (f: ConnectorField) => (modeDef ? modeDef.required.includes(f.name) : f.required);
   const renderField = (f: ConnectorField) => {
     const kept = inst && f.secret && inst.set[f.name];

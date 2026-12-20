@@ -1,7 +1,7 @@
 // Réglages → Notifications : des messages que l'on compose soi-même (rapports de machines à heure fixe, événements en direct filtrés),
 // envoyés sur les mêmes canaux que les alertes. Des exemples fonctionnels s'ajoutent d'un clic ; « Envoyer maintenant » envoie un vrai message.
 import { BarChart3, Bell, CalendarClock, History, Pencil, Plus, Radio, Send, Sparkles, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type SubmitEvent } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { Overlay } from "../components/Overlay";
 import { Field, NoteLine, Switch } from "../components/form";
@@ -146,7 +146,7 @@ function Form({ st, item, onDone, onCancel }: Readonly<{ st: NotificationsState;
   const [resolved, setResolved] = useState(c0?.resolved ?? true), [cooldown, setCooldown] = useState(c0?.cooldown_min ?? 0);
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
   const config = kind === "report" ? { machines, sensors, at: at.filter(Boolean), days } : { kinds, machine, match, resolved, cooldown_min: cooldown };
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent) => {
     e.preventDefault(); setBusy(true);
     const body = { name, kind, channels, config };
     const ok = await act(() => (item ? send("PATCH", `notifications/${item.id}`, body) : send("POST", "notifications", { ...body, enabled: true })), item ? tx("notification enregistrée") : tx("notification ajoutée : « Envoyer maintenant » pour l'essayer"), setNote);

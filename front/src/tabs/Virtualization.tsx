@@ -71,7 +71,7 @@ function NodeStats({ n, list }: Readonly<{ n: NonNullable<VirtualizationConnecto
 function backupOf(g: Guest, sets: BackupSet[], hostIds: Set<string>) {
   const key = `${g.type}/${g.vmid}`;
   const mine = sets.filter((s) => !s.archived && hostIds.has(s.origin) && s.locations[0]?.vzdump === key);
-  return mine.sort((a, b) => (a.locations[0].age ?? 1e9) - (b.locations[0].age ?? 1e9))[0];
+  return mine.toSorted((a, b) => (a.locations[0].age ?? 1e9) - (b.locations[0].age ?? 1e9))[0];
 }
 
 const guestKey = (g: Guest, k: string): string | number => {

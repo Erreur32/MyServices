@@ -10,30 +10,28 @@ input { width: 100%; padding: 10px 12px; font: inherit; color: inherit; backgrou
 input:focus { outline: 2px solid #2496ed; outline-offset: 1px; }
 #otp { font-family: ui-monospace, monospace; letter-spacing: .2em; }
 .otp-help { margin: 6px 0 0; font-size: 12px; color: #8b93a7; }
-button { width: 100%; margin-top: 20px; padding: 11px; font: inherit; font-weight: 600; font-size: 15px; line-height: 1; color: #fff; background: #2496ed;
-  border: 0; border-radius: 8px; cursor: pointer; }
-button { box-shadow: 0 1px 0 rgba(255, 255, 255, .15) inset, 0 4px 14px rgba(36, 150, 237, .25); transition: background .15s, box-shadow .15s; }
-button:hover:not(:disabled) { background: #3aa4f2; }
+button { width: 100%; margin-top: 20px; padding: 11px; font: inherit; font-weight: 600; font-size: 15px; line-height: 1; color: #fff; background: #1c78c4;
+  border: 0; border-radius: 8px; cursor: pointer; box-shadow: 0 1px 0 rgba(255, 255, 255, .15) inset, 0 4px 14px rgba(36, 150, 237, .25); transition: background .15s, box-shadow .15s; }
+button:hover:not(:disabled) { background: #17659f; }
 /* A disabled button must clearly look unavailable: flat grey, dashed edge, no shadow, "not allowed" cursor */
 button:disabled { color: #8a93a8; background: #222838; border: 1px dashed #4a5574; box-shadow: none; cursor: not-allowed; }
 .why-off { margin: 8px 0 0; font-size: 12.5px; text-align: center; color: #e8a33d; }
 #msg { margin: 14px 0 0; padding: 9px 12px; color: #f06a6a; background: rgba(240, 106, 106, .1); border-radius: 8px; }
 #msg.info { color: #cfe7ff; background: #142a42; }
-.hint { margin: 18px 0 0; font-size: 12px; color: #6b7488; }
+.hint { margin: 18px 0 0; font-size: 12px; color: #8b93a7; }
 code { font-size: 11px; color: #9aa3b8; }
-.setup { margin: 0 0 6px; padding: 10px 12px; font-size: 13px; color: #c7cddc; background: rgba(36, 150, 237, .1);
+.setup { margin: 4px 0 0; padding: 12px 14px; font-size: 14px; color: #c7cddc; background: rgba(36, 150, 237, .1);
   border: 1px solid rgba(36, 150, 237, .35); border-radius: 8px; }
 .setup.late { color: #e8a33d; background: rgba(232, 163, 61, .1); border-color: rgba(232, 163, 61, .35); }
 form.setup-mode { width: min(820px, 94vw); }
 .cols { display: grid; gap: 0 32px; }
 form.setup-mode .cols { grid-template-columns: 1fr 1fr; }
 @media (max-width: 720px) { form.setup-mode .cols { grid-template-columns: 1fr; } }
-.setup { margin: 4px 0 0; padding: 12px 14px; font-size: 14px; }
 .setup p { margin: 0; }
 .setup .why { margin-top: 8px; font-size: 12.5px; color: #9aa3b8; }
 .setup code { color: #c7cddc; }
-input.ok { border-color: #4cd07f; }
-.rules { margin: 14px 0 0; padding: 0; list-style: none; font-size: 13px; color: #6b7488; }
+input.ok { border-color: #4cd07f; box-shadow: 0 0 0 3px rgba(76, 208, 127, .18); }
+.rules { margin: 14px 0 0; padding: 0; list-style: none; font-size: 13px; color: #8b93a7; }
 .rules li { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
 .rules li::before { content: "○"; flex: none; width: 1em; text-align: center; }
 .rules li.ok { color: #4cd07f; }
@@ -58,7 +56,6 @@ input.bad:focus { outline-color: #f06a6a; }
 .field-err { margin: 6px 0 0; font-size: 12.5px; font-weight: 600; color: #f06a6a; }
 .rules li.bad { color: #f06a6a; font-weight: 600; }
 .rules li.bad::before { content: "✗"; }
-input.ok { box-shadow: 0 0 0 3px rgba(76, 208, 127, .18); }
 
 /* « Forgot your password? » and « back »: a clear link under the button */
 .links { margin: 14px 0 0; text-align: center; font-size: 14px; }

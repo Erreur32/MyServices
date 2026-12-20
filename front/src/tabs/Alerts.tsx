@@ -2,7 +2,7 @@
 // règles (genres d'événements, machine, texte, canaux, délai, retours à la normale), préréglages ajoutés
 // désactivés, et les derniers envois. Les secrets ne reviennent jamais du serveur : champ vide = inchangé.
 import { Bell, ChevronDown, ChevronUp, Eye, EyeOff, History, ListChecks, Pencil, Plus, Radio, Send, Trash2, Webhook } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type SubmitEvent } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { Field, NoteLine } from "../components/form";
 import { IconChoice } from "../components/IconChoice";
@@ -162,7 +162,7 @@ export function ChannelForm({ channel, onDone, onCancel }: Readonly<{ channel?: 
   const [format, setFormat] = useState(channel?.format ?? FORMAT_DEFAULT);
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
   const styled = type !== "webhook";   // the webhook keeps its JSON body
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent) => {
     e.preventDefault();
     setBusy(true);
     const ok = await act(() => channel
@@ -288,7 +288,7 @@ function RuleForm({ st, rule, onDone, onCancel }: Readonly<{ st: AlertsState; ru
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
   const toggle = <K extends "kinds" | "channels">(k: K, v: AlertRule[K][number]) =>
     setR({ ...r, [k]: (r[k] as unknown[]).includes(v) ? (r[k] as unknown[]).filter((x) => x !== v) : [...r[k], v] });
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent) => {
     e.preventDefault();
     setBusy(true);
     const ok = await act(() => rule ? send("PATCH", `alerts/rules/${rule.id}`, r) : send("POST", "alerts/rules", r),
