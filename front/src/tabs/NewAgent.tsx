@@ -1,13 +1,13 @@
 // Machines → Agents → « Agent » button (#settings/machines/agents/new): the known machines that have no agent, the ones where an agent is advised on
-// top; « Installer l'agent » creates it and shows its command on the same page. The advice is the one of the machine's Agent tab (GET machines/advice).
-import { Plus } from "lucide-react";
+// top; « Installer l'agent » creates it and shows its command in the same window. The advice is the one of the machine's Agent tab (GET machines/advice).
+import { ArrowLeft, MonitorUp, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { read } from "../api";
 import { AgentInstall, type InstallTarget } from "../components/AgentInstall";
-import { BackButton } from "../components/BackButton";
 import { InfoNote } from "../components/InfoNote";
 import { MachineIcon } from "../components/MachineIcon";
-import { Badge, Card, Dim, Loading } from "../components/ui";
+import { Overlay } from "../components/Overlay";
+import { Badge, Dim, Loading } from "../components/ui";
 import { agentCandidates, type AgentCandidate } from "../lib/agentCandidates";
 import { describeAdvice } from "../lib/access";
 import { primary, quiet } from "../lib/forms";
@@ -43,7 +43,8 @@ function Group({ title, hint, list, machines, onInstall }: Readonly<{ title: str
   );
 }
 
-export function NewAgentPage({ machines }: Readonly<{ machines: Record<string, MachineConf> }>) {
+/** A window over the list of agents. Once an agent is created it only closes by its buttons: its command shows once, no click beside may lose it */
+export function NewAgentWindow({ machines, onChanged }: Readonly<{ machines: Record<string, MachineConf>; onChanged: () => void }>) {
   const [advice, setAdvice] = useState<Record<string, Advice> | null>(null), [agents, setAgents] = useState<AgentsState["agents"] | null>(null);
   const [install, setInstall] = useState<InstallTarget | null>(null);
   const reload = useCallback(() => { read<AgentsState>("agents").then((r) => setAgents(r.agents)).catch(() => setAgents([])); }, []);
@@ -51,25 +52,25 @@ export function NewAgentPage({ machines }: Readonly<{ machines: Record<string, M
     reload();
     read<{ advice: Record<string, Advice> }>("machines/advice").then((r) => setAdvice(r.advice)).catch(() => setAdvice({}));
   }, [reload]);
+  const changed = useCallback(() => { reload(); onChanged(); }, [reload, onChanged]);
   const list = advice && agents ? agentCandidates(machines, advice, agents) : null;
   const tier = (t: AgentCandidate["tier"]) => (list ?? []).filter((c) => c.tier === t);
   return (
-    <Card>
-      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <BackButton label={tx("Agents")} onClick={toAgents} />
-        <h2 className="text-lg font-bold">{tx("Nouvel agent")}</h2>
+    <Overlay medium form={!!install} onClose={toAgents} title={<><MonitorUp size={18} aria-hidden />{install ? tx("Agent de {0}", install.name) : tx("Nouvel agent")}</>}
+      actions={install && <button type="button" className={quiet} onClick={() => setInstall(null)}><ArrowLeft size={14} aria-hidden />{tx("Retour")}</button>}>
+      <div className="mt-3">
+        {install && <AgentInstall key={install.ip} target={install} onChanged={changed} onClose={toAgents} />}
+        {!install && !list && <Loading />}
+        {!install && list && (
+          <>
+            <InfoNote>{tx("Les machines que MyServices connaît déjà et qui n'ont pas encore d'agent. L'agent lit leur santé chaque minute, sans clé SSH ; « conseillé » veut dire que c'est la meilleure façon de la lire. Une machine absente de la liste s'ajoute d'abord dans Machines, « Ajouter une machine ».")}</InfoNote>
+            {list.length === 0 && <p className="mt-3 text-sm text-dim">{tx("Toutes les machines suivies ont déjà un agent, ou n'en acceptent pas.")}</p>}
+            <Group title={tx("Conseillés")} list={tier("advised")} machines={machines} onInstall={setInstall} />
+            <Group title={tx("Possibles")} hint={tx("Déjà lues autrement (SSH, connecteur) : un agent donnerait une lecture régulière sans clé SSH.")} list={tier("possible")} machines={machines} onInstall={setInstall} />
+            <Group title={tx("Pas d'agent possible")} list={tier("impossible")} machines={machines} onInstall={setInstall} />
+          </>
+        )}
       </div>
-      {install && <AgentInstall key={install.ip} target={install} onChanged={reload} onClose={() => { setInstall(null); toAgents(); }} />}
-      {!install && !list && <Loading />}
-      {!install && list && (
-        <>
-          <InfoNote>{tx("Les machines que MyServices connaît déjà et qui n'ont pas encore d'agent. L'agent lit leur santé chaque minute, sans clé SSH ; « conseillé » veut dire que c'est la meilleure façon de la lire. Une machine absente de la liste s'ajoute d'abord dans Machines, « Ajouter une machine ».")}</InfoNote>
-          {list.length === 0 && <p className="mt-3 text-sm text-dim">{tx("Toutes les machines suivies ont déjà un agent, ou n'en acceptent pas.")}</p>}
-          <Group title={tx("Conseillés")} list={tier("advised")} machines={machines} onInstall={setInstall} />
-          <Group title={tx("Possibles")} hint={tx("Déjà lues autrement (SSH, connecteur) : un agent donnerait une lecture régulière sans clé SSH.")} list={tier("possible")} machines={machines} onInstall={setInstall} />
-          <Group title={tx("Pas d'agent possible")} list={tier("impossible")} machines={machines} onInstall={setInstall} />
-        </>
-      )}
-    </Card>
+    </Overlay>
   );
 }

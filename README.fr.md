@@ -251,7 +251,7 @@ Chaque machine suivie reçoit un niveau (OK, à surveiller, critique) et, sur sa
 
 | Contrôlé | Passe « à surveiller » ou « critique » quand |
 |---|---|
-| Disques | un disque dépasse son seuil (80 % et 90 % utilisés par défaut) ; un défaut SMART |
+| Disques | un disque dépasse son seuil (80 % et 90 % utilisés par défaut) ; un défaut SMART, un SSD à 80 % de sa vie (ou 50 % avec moins de 18 mois restants à ce rythme), des secteurs illisibles |
 | Mémoire, charge, température | mémoire au-delà de 90 % / 97 % ; charge au-delà de 1,5 / 3 fois le nombre de cœurs ; un processeur qui reste chaud plus de dix minutes (un pic bref ne compte pas) |
 | Services | unités et minuteries systemd en échec ; applis PM2 arrêtées ; conteneurs Docker arrêtés, en défaut ou qui redémarrent en boucle |
 | Noyau | erreurs du journal du noyau (`journalctl -k`, erreurs seulement). Les lignes qui ne viennent que d'un partage Samba dont le serveur ne répond pas sont nommées « partage Samba injoignable », pas erreurs du noyau |

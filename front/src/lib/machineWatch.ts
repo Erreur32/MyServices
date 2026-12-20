@@ -1,6 +1,6 @@
 // « À surveiller » : tout ce qui demande un coup d'œil sur une machine, avec sa gravité et une icône. Sert à la colonne de l'onglet Machines et,
 // pour la partie santé, à la liste de problèmes de l'onglet Machines (mêmes phrases aux deux endroits).
-import type { Connector, HealthHost, HostSystem, Machine } from "../types";
+import type { Connector, HealthHost, HostSystem, Machine, SmartDisk } from "../types";
 import { bytes, dur } from "./format";
 import { sinceTag } from "./richText";
 import { shortProbe } from "./machineFigures";
@@ -27,13 +27,14 @@ export const RANK: Record<WatchTone, number> = { bad: 3, warn: 2, info: 1 };
 export const UU_STALE_DAYS = 3;   // health.py UU_STALE_DAYS
 export const ZFS_BAD = ["FAULTED", "UNAVAIL", "SUSPENDED"];
 const MB = 1048576, GB = 1073741824;
+const WEAR_WARN_PCT = 80, REPLACED_WARN_N = 10;   // msv/collect/smart.py WEAR_WARN, REALLOC_WARN
 const LOAD_WARN_MULT = 1.5, LOAD_CRIT_MULT = 3, CPU_WARN_PCT = 90, SYSTEMD_CRIT_N = 3, DOCKER_CRIT_N = 3, SSH_AUTH_WARN_N = 20, SSH_AUTH_CRIT_N = 100;
 const CHECK_KIND: Record<string, WatchKind> = { disk: "disk", systemd: "systemd", docker: "docker", kernel: "kernel", load: "load", ssh_auth: "ssh_auth", smart: "smart", temp: "temp", res: "mem",
   pm2: "pm2", raid: "raid", zfs: "zfs", mounts: "mounts", ntp: "ntp", timers: "timers", auto_upd: "auto_upd" };
 const CHECK_TEXT: Record<string, () => string> = {
   disk: () => tx("un disque se remplit"), systemd: () => tx("des services systemd sont en échec"), docker: () => tx("des conteneurs Docker sont arrêtés ou en défaut"),
   kernel: () => tx("erreurs noyau récentes"), load: () => tx("processeur très sollicité"), ssh_auth: () => tx("beaucoup de connexions SSH refusées"),
-  smart: () => tx("un disque est en défaut (SMART)"), temp: () => tx("processeur très chaud"), res: () => tx("mémoire presque pleine"),
+  smart: () => tx("un disque est en défaut ou usé (SMART)"), temp: () => tx("processeur très chaud"), res: () => tx("mémoire presque pleine"),
   pm2: () => tx("PM2 arrêté ou une appli PM2 arrêtée"), raid: () => tx("une grappe RAID est dégradée"), zfs: () => tx("un pool ZFS n'est pas en bon état"),
   mounts: () => tx("un partage réseau ne répond pas"), ntp: () => tx("l'heure n'est pas synchronisée"), timers: () => tx("une tâche planifiée a échoué"),
   auto_upd: () => tx("les mises à jour automatiques ne passent plus"),
@@ -119,7 +120,7 @@ function heatDetail(h: HealthHost): string[] {
 function withSince(items: WatchItem[], h: HealthHost): WatchItem[] {
   const since = new Map(Object.entries(h.check_s ?? {}).map(([check, s]) => [CHECK_KIND[check], s]));
   return items.map((i) => {
-    const s = i.kind === "temp" ? 0 : since.get(i.kind) ?? 0;
+    const s = i.kind === "temp" || i.kind === "smart" ? 0 : since.get(i.kind) ?? 0;
     return s >= 60 ? { ...i, text: tx("{0}, depuis {1}", i.text, dur(s)), lead: i.text, since: dur(s) } : i;
   });
 }
@@ -128,6 +129,32 @@ function withSince(items: WatchItem[], h: HealthHost): WatchItem[] {
 function failedText(h: HealthHost, n: number, units: string): string {
   if (h.os === "windows") return byCount(n, tx("{0} service Windows en échec : {1}", n, units), tx("{0} services Windows en échec : {1}", n, units));
   return byCount(n, tx("{0} service systemd en échec : {1}", n, units), tx("{0} services systemd en échec : {1}", n, units));
+}
+
+/** What a disk that still says « PASSED » lets see: its wear (and the time left at this pace), unreadable sectors, replaced sectors */
+function diskWear(d: SmartDisk): string[] {
+  const out: string[] = [], months = Math.round((d.days_left ?? 0) / 30);
+  if (d.days_left != null) out.push(tx("usé à {0} %, environ {1} mois restants à ce rythme", d.wear_pct ?? 0, months));
+  else if ((d.wear_pct ?? 0) >= WEAR_WARN_PCT) out.push(tx("usé à {0} %", d.wear_pct ?? 0));
+  if (d.bad_sectors) out.push(byCount(d.bad_sectors, tx("{0} secteur illisible", d.bad_sectors), tx("{0} secteurs illisibles", d.bad_sectors)));
+  if ((d.replaced ?? 0) >= REPLACED_WARN_N) out.push(tx("{0} secteurs remplacés", d.replaced ?? 0));
+  return out;
+}
+
+const UNREAD_TEXT: Record<"tool" | "right", () => string> = {
+  tool: () => tx("santé des disques non lue : le paquet smartmontools manque sur la machine"),
+  right: () => tx("santé des disques non lue : le droit sudo manque (agent : refaire sa commande avec « Santé des disques »)"),
+};
+
+/** The physical disks: failing, wearing out, or not read at all (said, so that silence is never taken for good health) */
+function smartItems(h: HealthHost, add: AddItem) {
+  for (const d of h.smart?.disks ?? []) {
+    if (d.failed) add("bad", "smart", tx("SMART : {0} en défaut", d.device));
+    else if (d.level === "warn" || d.level === "crit") add(d.level === "crit" ? "bad" : "warn", "smart", tx("disque {0} : {1}", d.device, diskWear(d).join(", ")));
+  }
+  const why = h.smart?.reason, unread = h.smart?.unread ?? [];
+  if (why) add("info", "smart", UNREAD_TEXT[why](), unread);
+  else if (unread.length) add("info", "smart", tx("santé non lue pour {0} : refaire la commande de l'agent", unread.join(", ")));
 }
 
 export function healthItems(h: HealthHost): WatchItem[] {
@@ -146,7 +173,7 @@ export function healthItems(h: HealthHost): WatchItem[] {
     const at = /(\d{2}:\d{2}):\d{2}/.exec(s.at(-1) ?? "")?.[1] ?? "?";   // the latest report, short enough for the home line
     add("warn", "kernel", hung ? byCount(s.length, tx("{0} processus bloqué sur le disque à {1} (copie, sauvegarde ?)", s.length, at), tx("{0} processus bloqués sur le disque à {1} (copie, sauvegarde ?)", s.length, at)) : kernelText(h), s);
   }
-  for (const d of h.smart?.disks || []) if (d.failed) add("bad", "smart", tx("SMART : {0} en défaut", d.device));
+  smartItems(h, add);
   if (h.load?.available) {
     if (h.load.cpu_pct != null) { if (h.load.cpu_pct >= CPU_WARN_PCT) add("warn", "load", tx("processeur à {0} %", Math.round(h.load.cpu_pct))); }   // Windows: instant CPU
     else if (h.load.load_1 >= LOAD_WARN_MULT * h.load.ncpu) add(h.load.load_1 >= LOAD_CRIT_MULT * h.load.ncpu ? "bad" : "warn", "load", tx("charge {0} pour {1} CPU", h.load.load_1, h.load.ncpu));

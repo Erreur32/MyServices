@@ -24,8 +24,8 @@ from msv.machines.agent_reports import DEFAULT_INTERVAL, FRESH_MULT, fresh_repor
 from msv.machines.winname import windows_name
 
 VERSION = "15"               # Windows agent (agent.ps1); 13: says whether the PC takes new scripts, and checks their signature; 14: never follows a redirect with its token; 15: may trust the certificate of MyServices itself, by its fingerprint
-LINUX_VERSION = "22"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed; 19: SMART asked only for the disks its sudo rules name; 20: the machine may refuse new scripts, and checks their signature; 21: never follows a redirect with its token; 22: may trust the certificate of MyServices itself
-INSTALL_REV = 2               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
+LINUX_VERSION = "23"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed; 19: SMART asked only for the disks its sudo rules name; 20: the machine may refuse new scripts, and checks their signature; 21: never follows a redirect with its token; 22: may trust the certificate of MyServices itself; 23: wear and bad sectors of the disks (smartctl -A)
+INSTALL_REV = 3               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
 KINDS = ("windows", "linux")
 PS_AGENT = "agent.ps1"       # script de l'agent Windows
 SCRIPT_OF = {"windows": PS_AGENT, "linux": "agent.py"}
@@ -437,9 +437,11 @@ def options_of(report: dict | None) -> dict:
     raw = _raw_options(report)
     if not raw:
         return {}
-    out: dict = {k: True for k in ("sudo", "dns", "backups", "borgmatic") if raw.get(k) is True}
+    out: dict = {k: True for k in ("sudo", "smart", "dns", "backups", "borgmatic") if raw.get(k) is True}
     if (linux_inventory(report) or {}).get("containers"):   # its account reads Docker now: a new command keeps the box ticked
         out["docker"] = True
+    if any("smartctl -H" in c for c in ((report or {}).get("data") or {}).get("cmds") or {}):   # an agent older than 23 reads the disks without saying so
+        out["smart"] = True
     found = raw.get("backupDirs")
     dirs = [d for d in found if isinstance(d, str) and SAFE_PATH.fullmatch(d)] if isinstance(found, list) else []
     if dirs:
@@ -764,7 +766,7 @@ def script(name: str) -> str:
         from msv.collect import health
         from msv.remote import npmapi
         text = (text.replace("__VERSION__", LINUX_VERSION).replace("__SIGN_KEY__", agent_signing.load()["key"]).replace("__COMMANDS__", json.dumps(health.LINUX_AGENT_COMMANDS + inventory_commands()))
-                .replace("__SMART_LIST__", json.dumps(health.SMART_LIST_CMD)).replace("__SMART_FMT__", json.dumps(health.smart_cmd("{target}")))
+                .replace("__SMART_LIST__", json.dumps(health.SMART_LIST_CMD)).replace("__SMART_FMT__", json.dumps(health.smart_cmd("{target}"))).replace("__SMART_FULL_FMT__", json.dumps(health.smart_full_cmd("{target}")))
                 .replace("__CACHED__", json.dumps({**health.LINUX_AGENT_CACHE, **inventory_cache()})).replace("__SMART_CACHE__", str(health.SMART_CACHE))
                 .replace("__NPM_LISTS__", json.dumps([opt for _, opt in npmapi.LISTS.values()])))
     return text

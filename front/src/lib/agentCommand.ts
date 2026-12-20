@@ -49,7 +49,7 @@ export const onTlsPort = (url: string, tls: AgentTls | null | undefined) => !!tl
 /** Options of a Linux agent, the variables of agent/install.sh. `npm`: absent = not read, empty = have the script installed, else its path;
  *  `updates` (Windows too): the machine takes the new scripts of this server; absent: the installer decides (a new install refuses)
  *  `npmAuto`: false = the agent never updates the npm-api.sh it installed (true or absent: it does) */
-export interface AgentOptions { sudo?: boolean; docker?: boolean; dns?: boolean; backups?: boolean; backupDirs?: string; borgmatic?: boolean; npm?: string; npmUrl?: string; npmAuto?: boolean;
+export interface AgentOptions { sudo?: boolean; smart?: boolean; docker?: boolean; dns?: boolean; backups?: boolean; backupDirs?: string; borgmatic?: boolean; npm?: string; npmUrl?: string; npmAuto?: boolean;
   updates?: boolean }
 
 const SAFE_PATH = /^\/[A-Za-z0-9._/-]+$/;   // what the installer accepts; nothing else goes in a command to paste
@@ -69,6 +69,7 @@ export function npmProblem({ npm, npmUrl }: AgentOptions): boolean {
 export function agentBoxes(o: AgentOptions = {}): { label: string; on: boolean; detail?: string }[] {
   return [
     { label: "sudo", on: !!o.sudo },
+    { label: tx("disques"), on: !!o.smart },
     { label: "Docker", on: !!o.docker },
     { label: tx("DNS local"), on: !!o.dns },
     { label: tx("sauvegardes"), on: !!o.backups, detail: o.backupDirs },
@@ -85,7 +86,7 @@ function updatesFlag({ updates }: AgentOptions): "0" | "1" | null {
 
 function linuxEnv(o: AgentOptions): string {
   const dirs = o.backups ? backupDirs(o.backupDirs ?? "") : [], path = o.npm?.trim(), address = (o.npmUrl ?? "").trim(), updates = updatesFlag(o);
-  const env = [updates && `MSV_UPDATES=${updates}`, o.sudo && "MSV_SUDO=1", o.docker && "MSV_DOCKER=1", o.dns && "MSV_DNS=1", o.backups && "MSV_BACKUPS=1", dirs.length > 0 && `MSV_BACKUP_DIRS=${dirs.join(",")}`, o.borgmatic && "MSV_BORGMATIC=1"];
+  const env = [updates && `MSV_UPDATES=${updates}`, o.sudo && "MSV_SUDO=1", o.smart && "MSV_SMART=1", o.docker && "MSV_DOCKER=1", o.dns && "MSV_DNS=1", o.backups && "MSV_BACKUPS=1", dirs.length > 0 && `MSV_BACKUP_DIRS=${dirs.join(",")}`, o.borgmatic && "MSV_BORGMATIC=1"];
   if (o.npm !== undefined && !npmProblem(o)) env.push(`MSV_NPM=${path || "install"}`, !path && address !== "" && `MSV_NPM_URL=${address}`, !path && o.npmAuto === false && "MSV_NPM_AUTO=0");
   return env.filter(Boolean).map((v) => `${v} `).join("");
 }

@@ -691,6 +691,8 @@ function heatClass(c: number): string {
 
 const DRIVE_STATE: Record<string, string> = { enabled: tx("actif"), disabled: tx("désactivé") };
 
+const WEAR_TONE: Record<string, "off" | "warn" | "bad"> = { ok: "off", warn: "warn", crit: "bad" };
+
 /** One internal disk: its model, then its state, temperature and SMART as separate marks; only a problem is coloured */
 export function DriveStatus({ d }: Readonly<{ d: NonNullable<HealthHost["drives"]>[number] }>) {
   const state = d.state ? DRIVE_STATE[d.state] ?? d.state : null;
@@ -704,6 +706,7 @@ export function DriveStatus({ d }: Readonly<{ d: NonNullable<HealthHost["drives"
       {state && <Badge tone={fine ? "off" : "warn"}>{state}</Badge>}
       {d.temperature != null && <Badge tone={d.temperature >= 85 ? "bad" : d.temperature >= 75 ? "warn" : "off"}>{Math.round(d.temperature)} °C</Badge>}
       <Badge tone={d.smart_ok === false ? "bad" : "off"}>{smart}</Badge>
+      {d.wear != null && <Badge tone={WEAR_TONE[d.level ?? "ok"] ?? "off"}>{tx("usé à {0} %", d.wear)}</Badge>}
     </span>
   );
 }
@@ -947,6 +950,11 @@ function ResourceRows({ h }: Readonly<{ h: HealthHost }>) {
       <TemperatureRow h={h} />
       {(h.drives ?? []).map((d) => (
         <DetailRow key={d.model ?? "disk"} k={tx("État du disque")} title={tx("État du disque")}><DriveStatus d={d} /></DetailRow>
+      ))}
+      {(h.smart?.disks ?? []).map((d, i) => (   // two disks of the same model have the same name on Windows
+        <DetailRow key={`${d.device}-${i}`} k={tx("État du disque")} title={tx("État du disque")}>
+          <DriveStatus d={{ model: d.device, state: null, temperature: d.temp || null, smart_ok: !d.failed, wear: d.wear_pct, level: d.level }} />
+        </DetailRow>
       ))}
       {h.vmem && bar(tx("Mémoire VM"), h.vmem.pct, `${(h.vmem.used_mb / 1024).toFixed(1)} / ${(h.vmem.total_mb / 1024).toFixed(1)} ${tx("Go")}`)}
       {h.vms && (

@@ -19,7 +19,7 @@
 #   MSV_BACKUPS=1      read the backup folders as root, through one script set here; MSV_BACKUP_DIRS=/a,/b adds folders to the list it accepts
 #   MSV_BORGMATIC=1    read the last archive of each Borg repository: a root timer of its own runs borgmatic every 6 h (Borg needs to write its
 #                      cache and locks, which the agent's sandbox forbids) and leaves the list in /var/lib/myservices-agent
-#   MSV_SMART=1        SMART health of the disks: allow `sudo -n smartctl -H /dev/<disk>` for the agent user, one exact rule per disk found now
+#   MSV_SMART=1        health of the disks (verdict, wear, bad sectors): allow `sudo -n smartctl -H -A /dev/<disk>` for the agent user, one exact rule per disk found now
 #                      (a disk added later is read once this command is run again)
 #   MSV_SUDO=1         allow the three read-only commands that need root, each alone (exact sudo rules): services to restart after an
 #                      update (needrestart, list mode), Fail2ban bans, and the process names behind the listening ports (ss); virtual machines
@@ -296,9 +296,10 @@ WRITABLE="$DIR"
 RULES=()
 if [[ "${MSV_SMART:-}" = 1 ]]; then
   # One exact rule per disk: a sudo wildcard would also accept more options after the disk. An NVMe namespace is asked through its controller
-  SMART_DISKS=$(lsblk -dno NAME,TYPE 2>/dev/null | awk '$2=="disk"{print $1}' | sed -E 's/^(nvme[0-9]+)n[0-9]+$/\1/' | grep -E '^[A-Za-z0-9_-]{1,32}$' | sort -u || true)
-  for d in $SMART_DISKS; do RULES+=("/usr/sbin/smartctl -H /dev/$d"); done
+  SMART_DISKS=$(lsblk -dno NAME,TYPE 2>/dev/null | awk '$2=="disk"{print $1}' | sed -E 's/^(nvme[0-9]+)n[0-9]+$/\1/' | grep -E '^[A-Za-z0-9_-]{1,32}$' | grep -vE '^(zram|ram|loop|nbd|dm-|fd|mmcblk)' | sort -u || true)
+  for d in $SMART_DISKS; do RULES+=("/usr/sbin/smartctl -H -A /dev/$d"); done
   [[ -n "$SMART_DISKS" ]] || echo "! MSV_SMART=1: no disk found on this machine, no SMART rule set" >&2
+  [[ -x /usr/sbin/smartctl ]] || echo "! MSV_SMART=1: smartctl is missing, install the package smartmontools to read the disks" >&2
 fi
 if [[ "${MSV_SUDO:-}" = 1 ]]; then
   # The exact commands MyServices runs through sudo -n (health.NEEDRESTART_ARGS, health.FAIL2BAN_ARGS, connectors/process.LISTEN_SH)

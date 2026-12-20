@@ -37,6 +37,7 @@ COMMANDS = __COMMANDS__                  # filled in by the server when it serve
 SIGN_KEY = "__SIGN_KEY__"                  # public key of the updates (RSA modulus, hexadecimal); empty: an image built without one
 SMART_LIST = __SMART_LIST__              # lists the disks; one SMART command per disk follows
 SMART_FMT = __SMART_FMT__
+SMART_FULL_FMT = __SMART_FULL_FMT__    # with the attributes (wear, bad sectors)
 CACHED = __CACHED__                      # {command: seconds}: outputs kept and sent again for that long instead of running the command
 SMART_CACHE = __SMART_CACHE__            # seconds: SMART of each disk
 NPM_LISTS = __NPM_LISTS__                # options of npm-api.sh, read when the install gave its path (MSV_NPM)
@@ -176,19 +177,19 @@ def keep_backup_request(req):
         save_cache(state, BACKUP_STATE)
 
 
-def smart_rule(rules):
-    disks = set(re.findall(r"smartctl\s+-H\s+/dev/([^\s,]+)", rules))
+def smart_rule(rules, options="-H"):
+    disks = set(re.findall(r"smartctl\s+%s\s+/dev/([^\s,]+)" % options.replace(" ", r"\s+"), rules))
     return True if "*" in disks or "NOPASSWD: ALL" in rules else sorted(disks)
 
 
 def sudo_rules(now):
     """What the sudo rules allow, read by `sudo -n -l` (it runs nothing and mails nothing) once every SUDO_EVERY: "on" when the install
-    gave them (MSV_SUDO, needrestart is always one of them), "smart" when smartctl is allowed (MSV_SMART): the
+    gave them (MSV_SUDO, needrestart is always one of them), "smart" (verdict only) and "smartFull" when smartctl is allowed (MSV_SMART): the
     list of its disks, or True for every disk (a rule with a wildcard, set by an install older than agent 19)."""
     state = load_cache(SUDO_STATE)
-    if now - state.get("at", 0) >= SUDO_EVERY or "smart" not in state:
+    if now - state.get("at", 0) >= SUDO_EVERY or "smartFull" not in state:
         rules = run("sudo -n -l", 10)[1]
-        state = {"at": now, "on": "needrestart" in rules, "smart": smart_rule(rules)}
+        state = {"at": now, "on": "needrestart" in rules, "smart": smart_rule(rules), "smartFull": smart_rule(rules, "-H -A")}
         save_cache(state, SUDO_STATE)
     return state
 
@@ -207,7 +208,8 @@ def extra_backup_dirs():
 
 def install_options(cfg, now):
     """What this install reads, so that the page ticks the same boxes for its next command. Options and paths only, never the token."""
-    out = {"sudo": has_sudo(now), "dns": isinstance(cfg.get("dns"), dict), "borgmatic": bool(cfg.get("borgmatic")), "backups": isinstance(cfg.get("backups"), dict)}
+    rights = sudo_rules(now)
+    out = {"sudo": has_sudo(now), "smart": bool(rights.get("smart") or rights.get("smartFull")), "dns": isinstance(cfg.get("dns"), dict), "borgmatic": bool(cfg.get("borgmatic")), "backups": isinstance(cfg.get("backups"), dict)}
     if out["backups"]:
         out["backupDirs"] = extra_backup_dirs()
     if isinstance(cfg.get("install"), int):
@@ -355,9 +357,10 @@ def collect():
         cmds[cmd] = list(run_cached(cmd, 40 if any(s in cmd for s in SLOW) else 20, CACHED.get(cmd), cache, now))
     # SMART: one command per disk found (an NVMe namespace is asked through its controller), same rule as the SSH collection
     rc, out = cmds.get(SMART_LIST, [1, ""])
-    allowed = sudo_rules(now).get("smart") if rc == 0 else None
-    for target in smart_disks(out, allowed):
-        cmd = SMART_FMT.format(target=target)
+    rights = sudo_rules(now) if rc == 0 else {}
+    full = smart_disks(out, rights.get("smartFull"))
+    for target in full + [t for t in smart_disks(out, rights.get("smart")) if t not in full]:
+        cmd = (SMART_FULL_FMT if target in full else SMART_FMT).format(target=target)
         cmds[cmd] = list(run_cached(cmd, 20, SMART_CACHE, cache, now))
     save_cache({k: v for k, v in cache.items() if k in cmds})   # a disk or a command gone: its output is dropped
     return cmds

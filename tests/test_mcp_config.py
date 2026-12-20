@@ -229,7 +229,7 @@ class McpRead(unittest.TestCase):
             one = mcp_server.t_health(fake_core(web), {"query": "jarvis"}, Ctx())["hosts"]
         j, vm = out
         self.assertEqual((j["source"], j["sources"]), ("agent", ["agent", "beszel"]))
-        self.assertEqual(j["smart"], {"accessible": True, "source": "beszel", "disks": [{"device": "/dev/sda", "healthy": True, "failed": False}]})
+        self.assertEqual(j["smart"], {"accessible": True, "source": "beszel", "disks": [{"device": "/dev/sda", "healthy": True, "failed": False, "temp": 40}]})
         self.assertEqual(j["docker"]["stopped_on_purpose"], ["koboldcpp"])
         self.assertEqual((j["docker"]["exited"], j["docker"]["issues"]), (1, ["crashy (Exited (1) 1 h ago)"]))
         self.assertEqual((j["temperature_c"], j["updates"]), (77.5, 3))

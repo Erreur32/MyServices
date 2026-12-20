@@ -123,6 +123,7 @@ describe("état d'un disque interne", () => {
     expect(bad).toContain("SMART en défaut");
     expect(bad).toContain("error");
     expect(renderToStaticMarkup(<DriveStatus d={{ model: "SSD", state: "enabled", temperature: null, smart_ok: null }} />)).toContain("SMART inconnu");
+    expect(renderToStaticMarkup(<DriveStatus d={{ model: "sdb", state: null, temperature: 26, smart_ok: true, wear: 62, level: "warn" }} />)).toContain("usé à 62 %");
   });
 });
 

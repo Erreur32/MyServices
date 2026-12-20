@@ -12,7 +12,7 @@ import { NoteLine } from "../components/form";
 import { MachineIcon } from "../components/MachineIcon";
 import { AgentInstall, type AgentKind, type InstallTarget } from "../components/AgentInstall";
 import { agentBoxes } from "../lib/agentCommand";
-import { NewAgentPage } from "./NewAgent";
+import { NewAgentWindow } from "./NewAgent";
 import { act, danger, primary, quiet, type Note } from "../lib/forms";
 import { Badge, Dim, Loading, SortTh } from "../components/ui";
 import { useSort } from "../lib/filter";
@@ -146,26 +146,43 @@ function AgentOptionBoxes({ a }: Readonly<{ a: AgentInfo }>) {
   );
 }
 
+/** The install of an agent, or its new command, in a window: a form, the command shows once and no click beside may lose it. A new command
+ *  (`renew`) is confirmed here first: the old token stops working as soon as the new one is made */
+export function AgentWindow({ target, name, onChanged, onClose }: Readonly<{ target: InstallTarget; name: string; onChanged: () => void; onClose: () => void }>) {
+  const [sure, setSure] = useState(!target.renew);
+  return (
+    <Overlay medium form title={<>{target.renew ? <KeyRound size={18} aria-hidden /> : <Download size={18} aria-hidden />}{tx("Agent de {0}", name)}</>} onClose={onClose}>
+      <div className="mt-3">
+        {sure && <AgentInstall target={target} onChanged={onChanged} onClose={onClose} />}
+        {!sure && <>
+          <p className="text-sm">{tx("Crée un nouveau jeton et efface l'ancien agent : à refaire sur le PC avec la nouvelle commande")}. {tx("L'ancien jeton cessera de marcher.")}</p>
+          <div className="mt-3 flex justify-end gap-2 border-t border-line pt-3">
+            <button type="button" className={quiet} onClick={onClose}>{tx("Annuler")}</button>
+            <button type="button" className={danger} onClick={() => setSure(true)}>{tx("Confirmer")}</button>
+          </div>
+        </>}
+      </div>
+    </Overlay>
+  );
+}
+
 /** The gestures of an agent, as buttons: new command (a new token), revoke (with a confirmation); its update is AgentUpdate. On the machine's
  *  page (its Access block) and on its row of Machines → Agents; the new command is shown by the caller (onInstall) */
 function AgentActions({ a, kind, onChanged, onInstall }: Readonly<{ a: AgentInfo; kind: AgentKind; onChanged: () => void; onInstall: (t: InstallTarget) => void }>) {
-  const [confirm, setConfirm] = useState<"" | "renew" | "revoke">(""), [note, setNote] = useState<Note>(null);
+  const [confirm, setConfirm] = useState(false), [note, setNote] = useState<Note>(null);
   return (
     <div className="flex flex-col items-end gap-1">
         <div className="flex flex-wrap items-center justify-end gap-1.5">
-          {confirm === "" && <>
+          {!confirm && <>
             <button type="button" aria-label={tx("Nouvelle commande")} title={tx("Crée un nouveau jeton et efface l'ancien agent : à refaire sur le PC avec la nouvelle commande")}
-              onClick={() => setConfirm("renew")} className={`${iconBtn} border-txt/30 bg-bg2 text-txt hover:border-link hover:bg-link/10`}><KeyRound size={14} aria-hidden /></button>
-            <button type="button" aria-label={tx("Révoquer")} title={tx("Révoquer")} onClick={() => setConfirm("revoke")}
+              onClick={() => onInstall({ ip: a.ip, name: a.name, kind: a.kind ?? kind, auto: true, renew: true, sudo: !!a.rights?.length || !!a.gaps?.includes("sudo"), options: { ...a.options, updates: a.updates === true }, url: a.url ?? undefined })} className={`${iconBtn} border-txt/30 bg-bg2 text-txt hover:border-link hover:bg-link/10`}><KeyRound size={14} aria-hidden /></button>
+            <button type="button" aria-label={tx("Révoquer")} title={tx("Révoquer")} onClick={() => setConfirm(true)}
               className={`${iconBtn} border-bad/50 text-bad hover:bg-bad/10`}><Trash2 size={14} aria-hidden /></button>
           </>}
-          {confirm !== "" && <>
-            <span className="text-xs text-muted">{confirm === "renew" ? tx("L'ancien jeton cessera de marcher.") : tx("L'agent sera effacé ; la machine n'enverra plus rien.")}</span>
-            <button type="button" className={danger} onClick={() => {
-              if (confirm === "renew") { setConfirm(""); onInstall({ ip: a.ip, name: a.name, kind: a.kind ?? kind, auto: true, sudo: !!a.rights?.length || !!a.gaps?.includes("sudo"), options: { ...a.options, updates: a.updates === true }, url: a.url ?? undefined }); }
-              else void act(() => send("DELETE", `agents/${a.id}`), tx("révoqué et effacé"), setNote).then((ok) => ok && onChanged());
-            }}>{tx("Confirmer")}</button>
-            <button type="button" className={quiet} onClick={() => setConfirm("")}>{tx("Annuler")}</button>
+          {confirm && <>
+            <span className="text-xs text-muted">{tx("L'agent sera effacé ; la machine n'enverra plus rien.")}</span>
+            <button type="button" className={danger} onClick={() => void act(() => send("DELETE", `agents/${a.id}`), tx("révoqué et effacé"), setNote).then((ok) => ok && onChanged())}>{tx("Confirmer")}</button>
+            <button type="button" className={quiet} onClick={() => setConfirm(false)}>{tx("Annuler")}</button>
           </>}
         </div>
       <NoteLine note={note} />
@@ -180,8 +197,9 @@ export function AgentBlock({ ip, name, kind, agent, create, onChanged }: Readonl
   useEffect(() => { if (pointed && create) box.current?.scrollIntoView({ block: "center" }); }, [pointed, create]);
   const frame = install ?? (pointed && !agent ? { ip, name, kind, choose: true } : null);
   if (frame) {   // the add-machine wizard keeps it in its flow; anywhere else it is a form window (the token shows once: no click beside may lose it)
-    const body = <AgentInstall key={frame.auto ? "renew" : "new"} target={frame} onChanged={onChanged} onClose={() => { setInstall(null); setPointed(false); }} />;
-    return create ? <div ref={box}>{body}</div> : <Overlay medium form title={<><Download size={18} aria-hidden />{tx("Agent de {0}", name)}</>} onClose={() => { setInstall(null); setPointed(false); }}>{body}</Overlay>;
+    const close = () => { setInstall(null); setPointed(false); };
+    if (create && !frame.renew) return <div ref={box}><AgentInstall target={frame} onChanged={onChanged} onClose={close} /></div>;
+    return <AgentWindow target={frame} name={name} onChanged={onChanged} onClose={close} />;
   }
   if (!agent) {
     return (
@@ -229,12 +247,11 @@ export function AccessGuide() {
 
 /** Vue d'ensemble, en bas de Machines : comment choisir entre agent, SSH et connecteur, et les agents révoqués */
 /** One agent in the list of Machines → Agents: its machine, type, state, version, last report and its gestures in the row; a new command
- *  (new token) is shown under the row */
+ *  (new token) opens its window */
 function AgentRow({ a, conf, down, onChanged, lit, npm }: Readonly<{ a: AgentInfo; conf?: MachineConf; down: Down; onChanged: () => void; lit: boolean; npm: boolean }>) {
   const [tone, label] = STATE[a.state], name = conf?.name ?? a.name;
   const [install, setInstall] = useState<InstallTarget | null>(null);
   return (
-    <>
     <tr className={`border-t border-line/60 align-middle even:bg-bg/50 hover:bg-bg2/40 ${lit ? "ring-2 ring-inset ring-link/60" : ""}`}>
       <td className="px-3 py-2"><a href={`#machines/${a.ip}/agent`} title={tx("Réglages de la machine, onglet Agent")} className="flex items-center gap-2 text-txt no-underline hover:text-link"><MachineIcon m={{ name, os: conf?.os ?? a.kind ?? "windows", osName: a.os }} reserve /><b className="truncate">{name}</b></a></td>
       <td className="px-3 py-2 font-mono text-xs tabular-nums text-dim">{a.ip}</td>
@@ -245,10 +262,9 @@ function AgentRow({ a, conf, down, onChanged, lit, npm }: Readonly<{ a: AgentInf
       <td className="px-3 py-2"><AgentOptionBoxes a={a} /></td>
       <td className="px-3 py-2"><HealthBadge a={a} down={down} /></td>
       <td className="px-3 py-2 text-xs text-dim">{a.last_seen ? dateTime(a.last_seen * 1000) : tx("en attente du premier relevé")}</td>
-      <td className="px-3 py-2"><AgentActions a={a} kind={a.kind ?? "windows"} onChanged={onChanged} onInstall={setInstall} /></td>
+      <td className="px-3 py-2"><AgentActions a={a} kind={a.kind ?? "windows"} onChanged={onChanged} onInstall={setInstall} />
+        {install && <AgentWindow target={install} name={name} onChanged={onChanged} onClose={() => setInstall(null)} />}</td>
     </tr>
-    {install && <tr><td colSpan={10} className="border-t border-line/60 bg-bg/40 px-3 py-3"><AgentInstall target={install} onChanged={onChanged} onClose={() => setInstall(null)} /></td></tr>}
-    </>
   );
 }
 
@@ -277,7 +293,7 @@ function AgentsTable({ live, machines, downOf, reload, open, npm }: Readonly<{ l
           {th("name", tx("Machine"))}{th("ip", "IP")}{th("kind", tx("Type"))}{th("state", tx("État"))}
           {th("version", tx("Version"))}{th("update", tx("Mise à jour"))}<th className="px-3 py-2">{tx("Options")}</th>{th("health", tx("Santé"))}{th("seen", tx("Dernier relevé"))}<th className="px-3 py-2" />
         </tr></thead>
-        {/* keyed by machine: a new command gives the agent a new id, and the row must keep the frame showing that command */}
+        {/* keyed by machine: a new command gives the agent a new id, and the row must keep the window showing that command */}
         <tbody>{sorted.map((a) => <AgentRow key={a.ip} a={a} conf={machines[a.ip]} down={downOf(a)} onChanged={reload} lit={open === a.ip} npm={npm.has(a.ip) || a.options?.npm !== undefined} />)}</tbody>
       </table>
     </div>
@@ -290,7 +306,6 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
   useEffect(reload, [reload]);
   const [hours, setHours] = usePeriod(), s = agentSummary(st?.agents ?? []);
   const hist = useAgentsHistory(hours, `${s.active}.${s.outdated.length}`), now = Math.floor(Date.now() / 1000), ratio = (p: TilePoint) => `${p[1]}/${p[2]}`, late = (p: TilePoint) => p[2] - p[1];
-  if (open === "new") return <NewAgentPage machines={machines} />;
   if (!st) return <Loading />;
   const byIp = new Map(list.map((m) => [m.ip, m])), downOf = (a: AgentInfo) => agentDown(a, byIp.get(a.ip)), off = s.live.filter(downOf).length;
   const scores = s.live.filter((a) => !downOf(a)).map((a) => agentHealth(a)?.score ?? 0), avg = scores.length ? Math.round(scores.reduce((t, n) => t + n, 0) / scores.length) : null;
@@ -326,6 +341,7 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
         )}
       </FoldPanel>
       <AgentPort />
+      {open === "new" && <NewAgentWindow machines={machines} onChanged={reload} />}
     </div>
   );
 }

@@ -132,8 +132,12 @@ def _host_health(x: dict) -> dict:
            "disks": [{"mount": d.get("mount"), "used_pct": d.get("used_pct")} for d in x.get("disks") or []]}
     sm = x.get("smart") or {}
     out["smart"] = ({"accessible": True, "source": sm.get("source") or x.get("source"),
-                     "disks": [{"device": d.get("device"), "healthy": d.get("healthy"), "failed": d.get("failed")} for d in sm.get("disks") or []]}
-                    if sm.get("accessible") else {"accessible": False, **({"vm": True} if sm.get("vm") else {})})
+                     "disks": [{"device": d.get("device"), "healthy": d.get("healthy"), "failed": d.get("failed"),
+                                **{k: d[k] for k in ("level", "wear_pct", "days_left", "bad_sectors", "replaced", "hours", "temp") if d.get(k) is not None}}
+                               for d in sm.get("disks") or []]}
+                    if sm.get("accessible") else {"accessible": False, **{k: sm[k] for k in ("vm", "reason") if sm.get(k)}})   # reason: why, no tool or no right
+    if sm.get("unread"):
+        out["smart"]["unread"] = sm["unread"]
     dk = x.get("docker") or {}
     if dk.get("accessible"):
         out["docker"] = {"total": dk.get("total"), "stopped_on_purpose": [c.get("name") for c in dk.get("stopped_list") or []],

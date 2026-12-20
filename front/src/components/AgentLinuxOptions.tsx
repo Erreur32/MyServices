@@ -20,13 +20,13 @@ export function AgentLinuxOptions({ value, onChange }: Readonly<{ value: AgentOp
   return (
     <div className="mb-2">
       <InfoNote className="mb-2">
-        <p>{tx("Dans le doute, cochez seulement sudo : relancer plus tard la commande avec d'autres cases remplace l'installation, sans rien casser.")}</p>
+        <p>{tx("Dans le doute, cochez seulement sudo et, sur une machine physique, la santé des disques : relancer plus tard la commande avec d'autres cases remplace l'installation, sans rien casser.")}</p>
         <p>{tx("DNS local et sauvegardes : seulement là où ils existent. Ailleurs rien n'est trouvé, mais un droit root inutile est donné.")}</p>
         <p>{tx("borgmatic et Nginx Proxy Manager : seulement sur la machine qui les fait tourner, sinon l'installation s'arrête.")}</p>
         <p>{tx("La mise à jour automatique ne change que le script de l'agent, jamais ces cases ni leurs droits : pour en ajouter ou en retirer, faites une nouvelle commande et relancez-la sur la machine.")}</p>
-        <p>{tx("La santé des disques n'est pas une case : ajoutez MSV_SMART=1 après « sudo env ».")}</p>
       </InfoNote>
       <Box on={!!value.sudo} onChange={(sudo) => set({ sudo })}>{tx("Autoriser des lectures avec sudo : le programme derrière chaque port, les services à relancer, les adresses bloquées par fail2ban, les machines virtuelles (Proxmox, KVM, Incus, LXD). Chacune est une règle exacte, en lecture seule.")}</Box>
+      <Box on={!!value.smart} onChange={(smart) => set({ smart })}>{tx("Santé des disques : état SMART, usure et secteurs abîmés de chaque disque, par une règle sudo exacte et en lecture seule. Machine physique seulement, avec le paquet smartmontools.")}</Box>
       <Box on={!!value.docker} onChange={(docker) => set({ docker })}>{tx("Lire Docker : les conteneurs par l'agent et le trafic web de Nginx Proxy Manager. Le compte de l'agent entre dans le groupe docker, qui donne les droits de root : seulement là où Docker tourne et si vous l'acceptez.")}</Box>
       <Box on={!!value.dns} onChange={(dns) => set({ dns })}>{tx("Lire le DNS local : AdGuard Home, Pi-hole, dnsmasq, Unbound et BIND sont trouvés sur la machine. Seuls leurs enregistrements et règles sont envoyés, jamais un compte.")}</Box>
       <Box on={!!value.backups} onChange={(backups) => set({ backups })}>{tx("Lire les dossiers de sauvegarde : noms, tailles et dates, jamais le contenu. Seuls /home/backup, /var/backups, /backup, /backups et les dossiers ajoutés ici sont acceptés.")}</Box>
