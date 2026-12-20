@@ -25,3 +25,12 @@ front/node_modules
 front/dist
 **/__pycache__
 **/*.pyc
+# Never in the image, in any folder (last, so that no « ! » line above brings them back)
+**/CLAUDE.md
+**/.claude
+**/.env
+**/.env.*
+**/*.key
+**/*.pem
+**/*.pass
+**/*.db

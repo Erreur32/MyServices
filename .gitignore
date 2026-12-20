@@ -14,6 +14,8 @@ TODO.md
 PLAN.md
 TESTS.md
 BRIEF-*.md
+CODEMAP.md
+*-archive.md
 .notes.git/
 # v2 Docker : volumes de test locaux (/config, /data) ; jamais versionnés (secrets, clés SSH)
 dev-data/
@@ -56,11 +58,21 @@ id_ecdsa*
 authorized_keys
 known_hosts
 *.htpasswd
+*.pass
+*.ppk
+*.kdbx
+.netrc
+.pgpass
+.git-credentials
+*.ovpn
+wg*.conf
 npm-api.conf
 .credentials.json
 
 # Claude Code: instructions, memory, session logs, local settings
 CLAUDE.md
+CLAUDE.*.md
+AGENTS.md
 RTK.md
 MEMORY.md
 /memory/
@@ -71,3 +83,18 @@ settings.local.json
 scripts/dev-panes.sh
 scripts/dev-reload.py
 scripts/dev-stop.sh
+
+# What a local run leaves behind: logs, copies, dumps, the files of an agent run from the folder
+*.log
+*.bak
+*.orig
+*.dump
+*.sql.gz
+/cache.json
+/sudo.json
+/agent/config.json
+/agent/cache.json
+/agent/sudo.json
+compose.local.yaml
+compose.override.yaml
+docker-compose.override.yml

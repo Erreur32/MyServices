@@ -18,6 +18,18 @@ def load_safety():
     return mod
 
 
+class ForbiddenFiles(unittest.TestCase):
+    """Private notes, keys and what a local run leaves behind never leave this machine, whatever their folder."""
+
+    def test_private_files_are_refused_in_any_folder(self):
+        forbidden = load_safety().forbidden
+        for path in ("CLAUDE.md", "front/CLAUDE.md", "claude.md", "CLAUDE.local.md", "docs/AGENTS.md", ".claude/settings.json", "CODEMAP.md", "TODO-archive.md",
+                     "compose.local.yaml", "a/b/key.pass", "x.ovpn", "dump.sql.gz", "agent/agent.log"):
+            self.assertTrue(forbidden(path), path)
+        for path in ("README.md", "agent/agent.py", "deploy/compose.example.yaml", "compose.yaml", "front/src/tabs/Agents.tsx"):
+            self.assertFalse(forbidden(path), path)
+
+
 class QmCrontab(unittest.TestCase):
     def test_vm_id_and_alias_are_checked_before_ssh(self):
         with unittest.mock.patch("subprocess.run") as run:
