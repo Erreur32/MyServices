@@ -5,6 +5,12 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.67.0 → 0.68.0
+
+**Nothing to do.** No database change, and no new port is opened by itself. Agents that update themselves move to the new version alone; the others keep working.
+
+**No domain name, agents in http on your network: optional, recommended.** Open the HTTPS port of the agents at the bottom of the Agents page (or set `MYSERVICES_AGENT_PORT`, for example `"8091"`, in the compose file), allow it in the firewall of the server, then make a « New command » for each agent. Add `config/agent-tls.pem` to your backups: these agents trust that certificate only.
+
 ## 0.66.0 → 0.67.0
 
 **The server: nothing to do.** The database gains one column by itself at the first start.

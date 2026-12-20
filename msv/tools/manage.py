@@ -5,6 +5,7 @@
   docker compose exec myservices python3 -m msv.tools.manage add <nom> [admin|viewer]   crée (mot de passe demandé)
   docker compose exec myservices python3 -m msv.tools.manage password <nom>             change le mot de passe
   docker compose exec myservices python3 -m msv.tools.manage otp-off <nom>              coupe la double authentification (téléphone et codes perdus)
+  docker compose exec myservices python3 -m msv.tools.manage unlock <nom>               débloque un compte refusé pour trop d'échecs
   docker compose exec myservices python3 -m msv.tools.manage delete <nom>               supprime
   docker compose exec myservices python3 -m msv.tools.manage audit [N]                  N dernières actions
   docker compose exec myservices python3 -m msv.tools.manage encrypt-secrets            chiffre les secrets de config.json
@@ -67,6 +68,10 @@ def main() -> int:
                 print(f"double authentification de « {args[1]} » coupée, ses sessions fermées : le mot de passe suffit")
             else:
                 print(f"« {args[1]} » n'a pas de double authentification : rien à couper")
+        elif cmd == "unlock" and len(args) == 2:
+            store.unlock(args[1])
+            store.audit("compte débloqué", TOOL, None, args[1])
+            print(f"compte « {args[1]} » débloqué ; une adresse qui a fait 20 échecs reste refusée 15 minutes")
         elif cmd == "delete" and len(args) == 2:
             store.delete_user(args[1])
             store.audit("compte supprimé", TOOL, None, args[1])

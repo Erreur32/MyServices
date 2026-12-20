@@ -3,6 +3,7 @@ proxy (common.ip_of, MYSERVICES_TRUSTED_PROXIES).
   To run in the image (FastAPI, argon2): python3 -m unittest discover -s tests
 """
 import contextlib
+import io
 import ipaddress
 import os
 import sqlite3
@@ -64,6 +65,24 @@ class Limits(Base):
             self.fail(4, ip=f"192.168.2.{i + 1}")
         self.assertEqual(self.sign_in(ip="192.168.3.1"), 429)
         self.assertEqual(self.sign_in("jo", ip="192.168.3.1"), 200)
+
+    def test_the_server_unlocks_an_account_not_the_addresses(self):
+        for i in range(25):
+            self.fail(4, ip=f"192.168.2.{i + 1}")
+        for i in range(5):
+            self.fail(4, f"nom{i}", "192.168.3.2")
+        self.assertEqual(self.manage("unlock", "Admin"), 0)                  # however it is written
+        self.assertEqual(self.sign_in(ip="192.168.3.1"), 200)
+        self.assertEqual(self.sign_in(ip="192.168.3.2"), 429)                # an address that guesses stays out
+        self.assertIn("compte débloqué", [a["action"] for a in self.store.audit_log(200)])
+        with self.assertRaises(SystemExit):
+            self.manage("unlock", "nobody")
+
+    def manage(self, *args) -> int:
+        """`python3 -m msv.tools.manage <args>` on the database of the test."""
+        from msv.tools import manage
+        with mock.patch.object(manage, "DB", self.store.path), mock.patch.object(sys, "argv", ["manage", *args]), contextlib.redirect_stdout(io.StringIO()):
+            return manage.main()
 
     def test_signing_in_elsewhere_gives_no_new_guesses(self):
         """A viewer who signs in between two series of guesses on the admin account."""

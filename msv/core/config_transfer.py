@@ -26,10 +26,11 @@ FORMAT = 1
 MANIFEST = "MANIFEST.json"
 CONFIG_FILE = "config.json"
 KEY_FILE = "secret.key"
+TLS_FILE = "agent-tls.pem"   # key and certificate of the agents' HTTPS port: its agents trust this one only
 DB_REL = "data/myservices.db"
 DECISIONS = tuple(f"state/{n}.json" for n in ("services-decided", "diagnostic-accepted", "services-watch-hidden", "assistant", "auto-mode", "connectors-saved"))
 FILES = {"settings": (CONFIG_FILE,), "machines": ("services-meta.json",), "backups": ("backups-meta.json",), "decisions": DECISIONS,
-         "accounts": (DB_REL,), "secrets": (KEY_FILE,)}
+         "accounts": (DB_REL,), "secrets": (KEY_FILE, TLS_FILE)}
 PARTS = (*FILES, "ssh")
 APP_KEYS = tuple(f"ssh/{n}" for n in ("myservices", "myservices.pub", "myservices_ecdsa", "myservices_ecdsa.pub"))   # this installation's own key: the machines authorized it
 SENSITIVE = ("accounts", "secrets", "ssh")   # the parts the page warns about
@@ -252,6 +253,17 @@ def _key_problem(body: bytes) -> str | None:
     return None
 
 
+def _tls_problem(body: bytes) -> str | None:
+    from cryptography import x509
+    from cryptography.hazmat.primitives.serialization import load_pem_private_key
+    try:
+        if load_pem_private_key(body, None).public_key() == x509.load_pem_x509_certificate(body).public_key():
+            return None
+    except (ValueError, TypeError):
+        pass
+    return f"{TLS_FILE} : certificat invalide"
+
+
 def _encrypted_values(node) -> list[str]:
     from msv.core import secrets_store
     if isinstance(node, str):
@@ -319,6 +331,8 @@ def problems(files: dict[str, bytes]) -> dict[str, str]:
             reason = db_facts(body)[0]
         elif rel == KEY_FILE:
             reason = _key_problem(body)
+        elif rel == TLS_FILE:
+            reason = _tls_problem(body)
         elif rel.endswith(".json"):
             reason = _json_problem(rel, body)
         if reason:

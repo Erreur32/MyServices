@@ -110,7 +110,7 @@ class AgentSide(unittest.TestCase):
         body = mock.MagicMock()
         body.__enter__.return_value.read.return_value = served
         self.ns["run"] = lambda cmd, timeout: (0, "") if cmd.startswith("bash -n") else npm_answer
-        with mock.patch("urllib.request.urlopen", return_value=body) as got:
+        with mock.patch("urllib.request.OpenerDirector.open", return_value=body) as got:
             self.ns["npm_update"](self.cfg, upd)
         return got
 
@@ -141,7 +141,7 @@ class AgentSide(unittest.TestCase):
         self.ns["run"] = lambda cmd, timeout: (0, "") if cmd.startswith("bash -n") else next(answers)
         body = mock.MagicMock()
         body.__enter__.return_value.read.return_value = NEW
-        with mock.patch("urllib.request.urlopen", return_value=body):
+        with mock.patch("urllib.request.OpenerDirector.open", return_value=body):
             self.ns["npm_update"](self.cfg, {"version": "3.7.2", "path": "/myservices/agent/npm-api.sh", "sha256": hashlib.sha256(NEW).hexdigest()})
         self.assertEqual(Path(self.path).read_bytes(), NEW)
 

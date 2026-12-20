@@ -33,6 +33,7 @@ SESSION_DAYS_MAX = 90
 FAIL_ACCOUNT_IP, FAIL_IP, FAIL_ACCOUNT = 5, 20, 100   # failures allowed for one account from one address, from one address, for one account
 LOGIN_WINDOW = 30 * 60           # s: how long a failure counts
 LOGIN_BLOCK = 15 * 60            # s: how long the refusal lasts after the last failure
+_FREE_ACCOUNT = "UPDATE login_failures SET account = '' WHERE account = ?"
 _CLOSE_SESSIONS = "DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)"
 USERNAME_RE = re.compile(r"^[a-zA-Z0-9._@-]{2,64}$")
 PASSWORD_MIN = 12
@@ -303,6 +304,12 @@ class Store:
         with self._db() as db:
             db.execute("DELETE FROM login_failures WHERE rowid = ?", (failure,))
 
+    def unlock(self, username: str) -> None:
+        """The failures of this account no longer count for it; they still do for the addresses they came from."""
+        with self._db() as db:
+            _user_row(db, username)
+            db.execute(_FREE_ACCOUNT, (_account(username),))
+
     def verify(self, username: str, password: str, ip: str) -> sqlite3.Row | None:
         """Compte si le mot de passe est bon ; None sinon (échec compté, même durée de calcul pour un compte inconnu).
         TooManyFailures : trop d'échecs, rien n'est vérifié."""
@@ -339,7 +346,7 @@ class Store:
             db.execute("INSERT INTO sessions (token_hash, user_id, csrf, created, expires, ip) VALUES (?, ?, ?, ?, ?, ?)",
                        (_h(token), row["id"], csrf, now, now + SESSION_DAYS * 86400, ip))
             db.execute("UPDATE users SET last_login = ? WHERE id = ?", (now, row["id"]))
-            db.execute("UPDATE login_failures SET account = '' WHERE account = ?", (_account(username),))   # still counted for the address
+            db.execute(_FREE_ACCOUNT, (_account(username),))   # still counted for the address
             db.execute("DELETE FROM sessions WHERE expires < ?", (now,))
         return token, csrf, {"username": row["username"], "role": row["role"]}
 

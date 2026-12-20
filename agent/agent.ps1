@@ -1,6 +1,6 @@
 # MyServices agent for Windows: reads the health of this PC and sends it to the MyServices server.
 # Run by a SYSTEM scheduled task (see install.ps1). Read-only: it changes nothing on the machine.
-# PowerShell 5.1 compatible. Config: %ProgramData%\MyServices-Agent\config.json ({url, token, interval}).
+# PowerShell 5.1 compatible. Config: %ProgramData%\MyServices-Agent\config.json ({url, token, interval}, and cert: see below).
 $ErrorActionPreference = 'Stop'
 $Version = '__VERSION__'
 $SignKey = '__SIGN_KEY__'  # public key of the updates (RSA modulus, hexadecimal); empty: an image built without one
@@ -32,11 +32,17 @@ function Signed($version, $sha, $sig) {
   } finally { $rsa.Dispose() }
 }
 
+#__PINNED__
+
 function Json($v) { ConvertTo-Json -InputObject $v -Compress }
 
 try {
   $cfg = Get-Content (Join-Path $Dir 'config.json') -Raw | ConvertFrom-Json
   if ($cfg.url -notmatch '^https?://' -or $cfg.token -notmatch '^msv_agent_[A-Za-z0-9_-]+$') { throw 'config.json: bad url or token' }
+  if ($cfg.cert) {  # reached on the agents' HTTPS port of MyServices: its own certificate is the only one accepted
+    if ($cfg.cert -notmatch '^[0-9a-f]{64}$' -or $cfg.url -notmatch '^https://') { throw 'config.json: bad cert, or url not in https' }
+    $env:MSV_CERT = $cfg.cert
+  }
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.ServicePointManager]::SecurityProtocol
 
   # Windows Update titles: reuse the last search while it is recent
@@ -79,9 +85,11 @@ try {
   $sent = $false
   for ($i = 1; $i -le $tries -and -not $sent; $i++) {
     try {
-      $r = Invoke-RestMethod -Uri ($cfg.url.TrimEnd('/') + '/myservices/api/v1/agent/report') -Method Post -MaximumRedirection 0 `
-        -Headers @{ Authorization = "Bearer $($cfg.token)" } -ContentType 'application/json; charset=utf-8' `
-        -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30
+      $report = $cfg.url.TrimEnd('/') + '/myservices/api/v1/agent/report'
+      $auth = @{ Authorization = "Bearer $($cfg.token)" }
+      $r = if ($cfg.cert) { Pinned $report $body $auth | ConvertFrom-Json } else { Invoke-RestMethod -Uri $report -Method Post -MaximumRedirection 0 `
+        -Headers $auth -ContentType 'application/json; charset=utf-8' `
+        -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30 }
       if (-not $r.ok) { throw 'server answered without ok' }
       $sent = $true
     } catch {
@@ -96,7 +104,8 @@ try {
   if ($r.update -and -not $accepts) { Log 'update refused: this PC takes no script from the server (updates: false in config.json)' }
   if ($accepts -and $r.update -and $r.update.sha256 -and $r.update.path -like '/myservices/agent/*') {
     try {
-      $new = (Invoke-WebRequest -Uri ($cfg.url.TrimEnd('/') + $r.update.path) -UseBasicParsing -TimeoutSec 30).Content
+      $from = $cfg.url.TrimEnd('/') + $r.update.path
+      $new = if ($cfg.cert) { Pinned $from } else { (Invoke-WebRequest -Uri $from -UseBasicParsing -TimeoutSec 30).Content }
       if ($new -is [byte[]]) { $new = [Text.Encoding]::UTF8.GetString($new) }
       $sha = -join ((New-Object Security.Cryptography.SHA256Managed).ComputeHash([Text.Encoding]::UTF8.GetBytes($new)) | ForEach-Object { $_.ToString('x2') })
       if ($sha -ne [string]$r.update.sha256) { throw 'downloaded script does not match the announced SHA-256' }

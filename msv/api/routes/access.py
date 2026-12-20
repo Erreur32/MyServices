@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 import zlib
 from pathlib import Path
@@ -12,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from msv.api import agent_tls
 from msv.api import server as core
 from msv.api.common import AGENT_ENROLL, AGENT_REPORT, API, MCP, SECURITY_HEADERS, admin_only, admin_write, agents_store, app, deny, ip_of, read_produced, session_admin, store, tokens_store, too_many_bad
 
@@ -186,23 +188,6 @@ def refresh_after_report(a: dict, report: dict, before, now) -> None:
         core.run_chain(["collect"], f"relevé de l'agent {a['name']} (version {report.get('version')})")
 
 
-class EnrollCode(BaseModel):
-    code: str = Field(max_length=100)
-
-
-@router.post(AGENT_ENROLL, tags=["agents"], summary="Échanger le code à usage unique d'une commande d'installation contre le jeton de l'agent")
-def agent_enroll(body: EnrollCode, request: Request):
-    ip = ip_of(request)
-    if (got := agents_store().enroll(body.code)) is None:   # the code first, like the token of a report (agent_guard)
-        if denied := too_many_bad(ip):
-            return denied
-        agents_store().note_bad(ip)
-        return deny(401, "code déjà utilisé, expiré ou inconnu : créer une nouvelle commande")
-    raw, info = got
-    store().audit("agent inscrit", "agent", ip, f"« {info['name']} » ({info['ip']})")
-    return {"token": raw}
-
-
 async def read_body(request: Request, limit: int) -> bytes | None:
     """The body of a request, read piece by piece; None as soon as it goes over `limit` bytes: the rest never reaches the memory."""
     size = request.headers.get("content-length", "")
@@ -214,6 +199,35 @@ async def read_body(request: Request, limit: int) -> bytes | None:
         if len(raw) > limit:
             return None
     return bytes(raw)
+
+
+ENROLL_MAX = 1024   # bytes: a one-time code, nothing more
+
+
+class EnrollCode(BaseModel):
+    code: str = Field(max_length=100)
+
+
+@router.post(AGENT_ENROLL, tags=["agents"], summary="Échanger le code à usage unique d'une commande d'installation contre le jeton de l'agent")
+async def agent_enroll(request: Request):
+    if (raw := await read_body(request, ENROLL_MAX)) is None:
+        return deny(413, "demande trop grosse")
+    try:
+        code = EnrollCode.model_validate_json(raw).code
+    except ValueError:
+        code = ""   # refused and counted like a wrong code
+    return await run_in_threadpool(_enroll, code, ip_of(request))
+
+
+def _enroll(code: str, ip: str):
+    if (got := agents_store().enroll(code)) is None:   # the code first, like the token of a report (agent_guard)
+        if denied := too_many_bad(ip):
+            return denied
+        agents_store().note_bad(ip)
+        return deny(401, "code déjà utilisé, expiré ou inconnu : créer une nouvelle commande")
+    raw, info = got
+    store().audit("agent inscrit", "agent", ip, f"« {info['name']} » ({info['ip']})")
+    return {"token": raw}
 
 
 def unzip_report(raw: bytes, limit: int) -> bytes | None:
@@ -354,6 +368,40 @@ def agents_list(request: Request):
     return {"agents": rows, "report_path": AGENT_REPORT}
 
 
+class AgentPortConf(BaseModel):
+    port: int = Field(0, ge=0, le=65535)   # 0: closed
+
+
+@router.get(API + "/agents/https", tags=["agents"], summary="Port https des agents, avec le certificat propre à MyServices (admin)")
+def agents_https(request: Request):
+    if denied := admin_write(request):
+        return denied
+    port = agent_tls.PORT
+    return {"port": agent_tls.wanted(), "open": bool(port.port), "error": port.error, "fixed": agent_tls.ENV in os.environ,
+            "sha256": port.who.get("sha256"), "page_port": core.PORT}
+
+
+@router.put(API + "/agents/https", tags=["agents"], summary="Ouvrir, changer ou fermer le port https des agents (session admin)")
+def agents_https_set(body: AgentPortConf, request: Request):
+    from msv.collect import system
+    if denied := admin_write(request):
+        return denied
+    if (request.state.user or {}).get("token"):
+        return deny(403, "session requise")
+    if agent_tls.ENV in os.environ:
+        return deny(409, "port fixé par le fichier compose (MYSERVICES_AGENT_PORT)")
+    try:
+        agent_tls.check(body.port)
+        agent_tls.PORT.open(body.port)
+    except ValueError as e:
+        return deny(400, str(e))
+    except OSError as e:
+        return deny(409, f"le port {body.port} ne s'ouvre pas : {e.strerror or e}")
+    system.set_agent_port(core, body.port)
+    store().audit("port https des agents réglé", request.state.user["username"], ip_of(request), str(body.port) if body.port else "fermé")
+    return agents_https(request)
+
+
 @router.post(API + "/agents", tags=["agents"], summary="Créer un agent pour une machine (commande d'installation à code unique, valable 15 min ; jamais le jeton)")
 def agents_create(body: NewAgent, request: Request):
     from msv.machines import agents
@@ -367,7 +415,7 @@ def agents_create(body: NewAgent, request: Request):
     except agents.AgentError as e:
         return deny(400, str(e))
     store().audit("agent créé", u["username"], ip, f"« {body.name} » ({info['ip']})")
-    return {"code": code, "info": info, "url": url, "command": agents.install_command(url, code, info["kind"]),
+    return {"code": code, "info": info, "url": url, "tls": agent_tls.offer(), "command": agents.install_command(url, code, info["kind"]),
             "https_url": agents.https_address(core.CFG.get("page_url") or "", (read_produced("data.json") or {}).get("hosts") or [])}
 
 

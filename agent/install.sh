@@ -25,6 +25,7 @@
 #                      update (needrestart, list mode), Fail2ban bans, and the process names behind the listening ports (ss); virtual machines
 #                      too: KVM, Incus, LXD, and on a Proxmox VE host one script set here that runs pvesh
 #   MSV_ALLOW_HTTP=1   accept plain http beyond the local network or a VPN: the token then crosses the internet unencrypted
+#   MSV_PIN=sha256//...  a MyServices without a domain, on its HTTPS port for agents: the key of its own certificate, the only one then accepted
 #   MSV_UPDATES=1      accept the new agent and npm-api.sh scripts MyServices offers; 0: refuse them, this command is then the only way to update.
 #                      Not given: a new install refuses them, an agent already there keeps its choice (installed before this option: it accepts)
 #   MSV_UNINSTALL=1    remove the agent (revoke its token in MyServices: Settings -> Agents)
@@ -87,6 +88,13 @@ LOCAL_HOST='^(localhost|[^.\[]+|.*\.(lan|local|home|internal|ts\.net)|10\.[0-9.]
 SERVER=${BASH_REMATCH[1],,}
 if [[ "$URL" == http://* && "${MSV_ALLOW_HTTP:-}" != 1 && ! "$SERVER" =~ $LOCAL_HOST ]]; then  # NOSONAR S5332: this line refuses it
   die "Refused: plain http to $SERVER would send the agent token unencrypted across the internet. Use https or a VPN address, or add MSV_ALLOW_HTTP=1 to the sudo env list."
+fi
+# How MyServices is asked: with MSV_PIN, only the server that holds the key of its own certificate is accepted (-k: no authority signed it)
+ASK=(curl -fsS)
+PIN=${MSV_PIN:-}
+if [[ -n "$PIN" ]]; then
+  [[ "$PIN" =~ ^sha256//[A-Za-z0-9+/]{43}=$ && "$URL" == https://* ]] || die "MSV_PIN: sha256//..., with an https address"
+  ASK+=(-k --proto '=https' --pinnedpubkey "$PIN")
 fi
 if [[ -n "$CODE" ]]; then
   [[ "$CODE" =~ ^msv_code_[A-Za-z0-9_-]+$ ]] || die "Bad code: it must start with msv_code_"
@@ -167,7 +175,7 @@ rm -f "$DIR/cache.json" "$DIR/sudo.json"   # read with the rights of the previou
 
 TMP=$(mktemp)
 trap 'rm -f "$TMP"' EXIT
-curl -fsSL "$URL/agent/agent.py" -o "$TMP" || die "Cannot download the agent from $URL"
+"${ASK[@]}" -L "$URL/agent/agent.py" -o "$TMP" || die "Cannot download the agent from $URL"
 python3 -m py_compile "$TMP" || die "The downloaded agent has syntax errors"
 install -o "$USER_NAME" -g "$USER_NAME" -m 644 "$TMP" "$DIR/agent.py"
 
@@ -203,7 +211,7 @@ fi
 
 if (( BACKUPS )); then
   mkdir -p "$SCAN_DIR" "$ETC_DIR"
-  curl -fsSL "$URL/agent/backup-scan.py" -o "$TMP" || die "Cannot download the backup scan from $URL"
+  "${ASK[@]}" -L "$URL/agent/backup-scan.py" -o "$TMP" || die "Cannot download the backup scan from $URL"
   python3 -m py_compile "$TMP" || die "The downloaded backup scan has syntax errors"
   install -o root -g root -m 644 "$TMP" "$SCAN"
   # The folders it accepts: changed here only, as root; the server can only pick among them
@@ -214,7 +222,7 @@ fi
 
 if (( DNS )); then
   mkdir -p "$SCAN_DIR"
-  curl -fsSL "$URL/agent/dns-scan.py" -o "$TMP" || die "Cannot download the DNS scan from $URL"
+  "${ASK[@]}" -L "$URL/agent/dns-scan.py" -o "$TMP" || die "Cannot download the DNS scan from $URL"
   python3 -m py_compile "$TMP" || die "The downloaded DNS scan has syntax errors"
   install -o root -g root -m 644 "$TMP" "$DNS_SCAN"
   ok "DNS scan installed"
@@ -235,7 +243,7 @@ fi
 
 # The one-time code of the command is exchanged here, once everything above went well, for the token of this machine
 if [[ -n "$CODE" ]]; then
-  TOKEN=$(printf '{"code": "%s"}' "$CODE" | curl -fsS -m 30 -H 'Content-Type: application/json' -d @- "$URL/api/v1/agent/enroll" 2>/dev/null \
+  TOKEN=$(printf '{"code": "%s"}' "$CODE" | "${ASK[@]}" -m 30 -H 'Content-Type: application/json' -d @- "$URL/api/v1/agent/enroll" 2>/dev/null \
     | python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])' 2>/dev/null || true)
   if [[ -z "$TOKEN" && -f "$DIR/config.json" ]]; then   # the same command run again: the machine already has its token
     TOKEN=$(python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); print(c["token"] if c["url"] == sys.argv[2] else "")' "$DIR/config.json" "$URL" 2>/dev/null || true)
@@ -253,9 +261,13 @@ case "${MSV_UPDATES:-}" in
   *) die "MSV_UPDATES must be 0 or 1" ;;
 esac
 NPM_JSON=""
+if [[ -n "$PIN" ]]; then   # the certificate itself, over the connection whose key was just checked: the only one the agent will trust
+  "${ASK[@]}" "$URL/agent/cert.pem" -o "$TMP" || die "Cannot read the certificate of MyServices"
+  NPM_JSON=$(python3 -c 'import json, ssl, sys; t = open(sys.argv[1]).read(); ssl.PEM_cert_to_DER_cert(t); print(", \"cert\": " + json.dumps(t), end="")' "$TMP") || die "MyServices did not send its certificate"
+fi
 NPM_AUTO=true
 (( NPM_INSTALL )) && [[ "${MSV_NPM_AUTO:-1}" = 0 ]] && NPM_AUTO=false
-[[ -n "$NPM" ]] && NPM_JSON=$(printf ', "npm": {"path": "%s", "user": "%s", "auto": %s}' "$NPM" "$NPM_USER" "$NPM_AUTO")
+[[ -n "$NPM" ]] && NPM_JSON+=$(printf ', "npm": {"path": "%s", "user": "%s", "auto": %s}' "$NPM" "$NPM_USER" "$NPM_AUTO")
 (( BACKUPS )) && NPM_JSON+=$(printf ', "backups": {"python": "%s", "script": "%s"}' "$(command -v python3)" "$SCAN")
 (( DNS )) && NPM_JSON+=$(printf ', "dns": {"python": "%s", "script": "%s"}' "$(command -v python3)" "$DNS_SCAN")
 (( PVE )) && NPM_JSON+=$(printf ', "pve": {"python": "%s", "script": "%s"}' "$(command -v bash)" "$PVE_SCAN")

@@ -34,6 +34,18 @@ export function betterAddress(url: string, own: string | null | undefined, page:
   return [own, page].map((a) => cleanAgentUrl(a ?? "")).find((a) => a?.startsWith("https:")) ?? null;
 }
 
+/** The HTTPS port of the agents, while it is open: `pin` proves the key of the certificate MyServices made itself (curl), `sha256` the certificate (PowerShell, with the class `check`) */
+export interface AgentTls { port: number; pin: string; sha256: string; check: string }
+
+/** The same MyServices on that port, instead of a plain http address; null when the port is closed, or when nothing needs replacing */
+export function tlsAddress(url: string, tls: AgentTls | null | undefined): string | null {
+  const base = cleanAgentUrl(url);
+  return tls && base?.startsWith("http:") ? `https://${new URL(base).hostname}:${tls.port}` : null;
+}
+
+/** This address is that port: the machine must be told which certificate to accept */
+export const onTlsPort = (url: string, tls: AgentTls | null | undefined) => !!tls && url.startsWith("https:") && cleanAgentUrl(url)?.endsWith(`:${tls.port}`) === true;
+
 /** Options of a Linux agent, the variables of agent/install.sh. `npm`: absent = not read, empty = have the script installed, else its path;
  *  `updates` (Windows too): the machine takes the new scripts of this server; absent: the installer decides (a new install refuses)
  *  `npmAuto`: false = the agent never updates the npm-api.sh it installed (true or absent: it does) */
@@ -79,10 +91,18 @@ function linuxEnv(o: AgentOptions): string {
 }
 
 /** Texte à coller dans un PowerShell administrateur (Windows) ou un terminal (Linux, sudo) ; null si l'adresse n'est pas valable */
-export function installCommand(url: string, code: string, kind: "windows" | "linux" = "windows", options: AgentOptions = {}): string | null {
+export function installCommand(url: string, code: string, kind: "windows" | "linux" = "windows", options: AgentOptions = {}, tls: AgentTls | null = null): string | null {
   const base = cleanAgentUrl(url);
   if (!base) return null;
-  if (kind === "linux") return `export MSV_URL='${base}'\nexport MSV_CODE='${code}'\ncurl -fsSL "$MSV_URL/agent/install.sh" | sudo env ${linuxEnv(options)}MSV_URL="$MSV_URL" MSV_CODE="$MSV_CODE" bash`;
+  const pinned = onTlsPort(base, tls) ? tls : null;
+  if (kind === "linux") {
+    const pin = pinned ? `export MSV_PIN='${pinned.pin}'\n` : "", get = pinned ? `curl -fsSk --pinnedpubkey "$MSV_PIN"` : "curl -fsSL", keep = pinned ? `MSV_PIN="$MSV_PIN" ` : "";
+    return `export MSV_URL='${base}'\nexport MSV_CODE='${code}'\n${pin}${get} "$MSV_URL/agent/install.sh" | sudo env ${linuxEnv(options)}${keep}MSV_URL="$MSV_URL" MSV_CODE="$MSV_CODE" bash`;
+  }
   const updates = updatesFlag(options), extra = updates ? `$env:MSV_UPDATES = '${updates}'\n` : "";
-  return `Set-ExecutionPolicy Bypass -Scope Process -Force\n${extra}$env:MSV_URL = '${base}'\n$env:MSV_CODE = '${code}'\niex (iwr "$env:MSV_URL/agent/install.ps1" -UseBasicParsing).Content`;
+  const head = `Set-ExecutionPolicy Bypass -Scope Process -Force\n${extra}$env:MSV_URL = '${base}'\n$env:MSV_CODE = '${code}'\n`;
+  if (!pinned) return `${head}iex (iwr "$env:MSV_URL/agent/install.ps1" -UseBasicParsing).Content`;
+  return `${head}$env:MSV_CERT = '${pinned.sha256}'\nif (-not ('MsvPin' -as [type])) { Add-Type '${pinned.check}' }\n`
+    + "[Net.ServicePointManager]::ServerCertificateValidationCallback = [Delegate]::CreateDelegate([Net.Security.RemoteCertificateValidationCallback], [MsvPin].GetMethod('Ok'))\n"
+    + 'iex (New-Object Net.WebClient).DownloadString("$env:MSV_URL/agent/install.ps1")';
 }

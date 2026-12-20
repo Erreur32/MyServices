@@ -11,6 +11,20 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.68.0 (2026-12-20)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **An account blocked by too many wrong passwords is unlocked from the server:** `docker compose exec myservices python3 -m msv.tools.manage unlock <name>`. The addresses that guessed stay refused for 15 minutes.
+- **Encrypted agents without a domain:** an HTTPS port for the agents only, off by default, opened at the bottom of the Agents page or with `MYSERVICES_AGENT_PORT`. MyServices makes its own certificate, each install command carries its fingerprint, and the machine then accepts this server only.
+
+### Changed
+- **Agents: Linux 22, Windows 15.** They can trust the certificate of MyServices itself. Nothing changes for an agent already installed.
+
+### Security
+- The address that exchanges the one-time code of an agent reads 1 KB at most: a huge request is refused before it is read.
+
 ## v0.67.0 (2026-12-20)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

@@ -531,4 +531,8 @@ def system_import(body: ImportApplyBody, request: Request):
         common.reopen_stores()
     store().audit("configuration importée", request.state.user["username"], ip_of(request), ",".join(body.parts))
     from msv.collect import system
-    return {"ok": True, **out, **system.after_import(core, body.parts)}
+    done = system.after_import(core, body.parts)
+    if done["reloaded"]:
+        from msv.api import agent_tls
+        agent_tls.apply()   # the agents' HTTPS port of the imported settings
+    return {"ok": True, **out, **done}

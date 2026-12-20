@@ -207,6 +207,17 @@ def set_proxy(core, proxies: str, cookie_secure: bool) -> None:
     core.CFG.update(values)
 
 
+def set_agent_port(core, port: int) -> None:
+    """The HTTPS port of the agents, written in config.json (0: removed)."""
+    def change(raw: dict) -> None:
+        if port:
+            raw["agent_port"] = port
+        else:
+            raw.pop("agent_port", None)
+    _update_config(core, change)
+    core.CFG["agent_port"] = port
+
+
 def set_session_days(core, days: int) -> int:
     """Durée des sessions (1 à 90 jours), écrite dans config.json et appliquée aux prochaines connexions."""
     from msv.core import auth

@@ -196,7 +196,7 @@ class OneTimeCode(unittest.TestCase):
                 Path(d, "curl").chmod(0o755)
                 if conf:
                     Path(d, "config.json").write_text(conf)
-                r = subprocess.run(["bash", "-c", f"set -euo pipefail\ndie() {{ exit 1; }}\nok() {{ :; }}\nURL=http://h CODE=msv_code_x DIR={d}\n{block}\necho $TOKEN"],
+                r = subprocess.run(["bash", "-c", f"set -euo pipefail\ndie() {{ exit 1; }}\nok() {{ :; }}\nASK=(curl)\nURL=http://h CODE=msv_code_x DIR={d}\n{block}\necho $TOKEN"],
                                    env={"PATH": f"{d}:{os.environ['PATH']}"}, capture_output=True, text=True, timeout=20)
                 self.assertEqual(r.stdout.strip(), want, r.stderr)
                 self.assertEqual(json.loads(Path(d, "sent").read_text()), {"code": "msv_code_x"})
