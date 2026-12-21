@@ -58,8 +58,8 @@ export function AgentWindowsOptions({ value, onChange }: Readonly<{ value: Agent
       <Box on={!!value.smart} onChange={(smart) => set({ smart })}>{tx("Santé des disques : usure, erreurs de lecture, température et heures de marche de chaque disque physique, lues par Windows (compteurs de fiabilité). Sur une machine virtuelle, rien n'est trouvé.")}</Box>
       <Box on={!!value.backups} onChange={(backups) => set({ backups })}>{tx("Lire des dossiers de sauvegarde : noms, tailles et dates des fichiers, jamais leur contenu, toutes les 6 h. Seuls les dossiers écrits ici sont lus : MyServices ne peut pas en demander d'autres.")}</Box>
       {value.backups && <div className="mb-2 ml-6">
-        <input className={input} aria-label={tx("Dossiers de sauvegarde du PC")} placeholder={tx("Dossiers complets, séparés par des virgules (ex. D:\\Backups, E:\\Save)")} value={dirs} onChange={(e) => set({ backupDirs: e.target.value })} />
-        {kept < typed && <p className="mt-1 text-sm text-warn">{tx("Dossiers complets seulement (D:\\Backups), sans apostrophe, virgule ni « .. » : les autres sont ignorés.")}</p>}
+        <input className={input} aria-label={tx("Dossiers de sauvegarde du PC")} placeholder={tx("Dossiers complets, séparés par des virgules") + String.raw` (D:\Backups, E:\Save)`} value={dirs} onChange={(e) => set({ backupDirs: e.target.value })} />
+        {kept < typed && <p className="mt-1 text-sm text-warn">{tx("Dossiers complets seulement, sans apostrophe, virgule ni « .. » : les autres sont ignorés.")}</p>}
         {typed === 0 && <p className="mt-1 text-sm text-muted">{tx("Aucun dossier : l'installation garde ceux déjà donnés à ce PC.")}</p>}
       </div>}
     </div>
