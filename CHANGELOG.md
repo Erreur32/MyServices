@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.73.0 (2026-12-21)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **« Detect » for a new Linux agent** (`MSV_AUTO=1`, ticked by default): the install turns on sudo, disk health, local DNS and backups only if the machine has them, so no root right is given for nothing. A Nginx Proxy Manager running in Docker is offered on the terminal (its account is asked there); without jq, a published admin port or a terminal, it is skipped and the install goes on.
 - **Tooltips on the option badges** of every agent (Linux and Windows): installed or not, what the option reads, and what happens on a machine without it. The install form uses the same plain sentences.
