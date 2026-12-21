@@ -59,9 +59,9 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 
 **Updates.** The agent card shows its version. **Update now** or the per-agent **Automatic** switch (off by default) makes the agent fetch the new script from MyServices at its next report. Before replacing itself, the agent checks the SHA-256, the signature of the author (the public key is in the script it was installed with) and that the version is newer: a script changed on the server, even a hacked one, is refused.
 
-**Who accepts updates.** A newly installed agent refuses the scripts the server offers, unless « Accept the new scripts » was ticked when making its command (`MSV_UPDATES=1`). Otherwise its updates are made by running a new command on it (Settings › Agents, « Regenerate the token », round arrows). Agents installed before this choice keep accepting them; `MSV_UPDATES=0` makes them refuse.
+**Who accepts updates.** « Automatic updates » is ticked by default in the page (`MSV_UPDATES=1`): the agent takes the new scripts, signed by the author, and refuses an unsigned one. Unticked, or in a command written by hand without it, a newly installed agent refuses them. Otherwise its updates are made by running a new command on it (Settings › Agents, « Regenerate the token », round arrows). Agents installed before this choice keep accepting them; `MSV_UPDATES=0` makes them refuse.
 
-**Windows boxes.** « Disks » (`$env:MSV_SMART = '1'`) adds the reliability counters of each physical disk. « Backups » (`$env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save'`) lists those folders every 6 h (names, sizes, dates, never the content); the Backups page then offers them, and applies the pattern and depth of each followed location itself: MyServices can never ask the PC for another folder. `$env:MSV_BACKUPS = '0'` stops it. Running the installer again without them keeps the choices already made.
+**Windows boxes.** « Disks » (`$env:MSV_SMART = '1'`, ticked by default for a new agent) adds the reliability counters of each physical disk. « Backups » (`$env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save'`) lists those folders every 6 h (names, sizes, dates, never the content); the Backups page then offers them, and applies the pattern and depth of each followed location itself: MyServices can never ask the PC for another folder. `$env:MSV_BACKUPS = '0'` stops it. Running the installer again without them keeps the choices already made.
 
 **Install command.** It holds a code that works once, for 15 minutes, never the token of the agent.
 
@@ -95,10 +95,10 @@ Ticked in the page when making the command (Settings › Agents), or set by hand
 |---|---|
 | `MSV_MINUTES` | minutes between two reports (default 5; Windows: `-Minutes`) |
 | `MSV_UPDATES=1` | accept the new scripts offered by the server (signed by the author) |
-| `MSV_AUTO=1` | ticked by default: turns on sudo, disk health, local DNS and backups only if the machine has them (no root right given for nothing); Docker, borgmatic and NPM stay ticked by hand |
+| `MSV_AUTO=1` | ticked by default: turns on sudo, disk health, local DNS and backups only if the machine has them (no root right given for nothing); a Nginx Proxy Manager running in Docker is offered on the terminal (its account is needed); Docker stays ticked by hand |
 | `MSV_DOCKER=1` | add the agent's account to the `docker` group, to read the containers |
 | `MSV_SMART=1` | disk health with `smartctl` (exact sudo rule per disk); `MSV_ADD=smart` adds it to an agent already installed |
-| `MSV_SUDO=1` | read-only root reads: Proxmox (`pvesh`), KVM, Incus, LXD |
+| `MSV_SUDO=1` | read-only root reads, each rule only when its tool is there: ports (`ss`), needrestart, fail2ban, Proxmox (`pvesh`), KVM, Incus, LXD |
 | `MSV_BACKUPS=1`, `MSV_BACKUP_DIRS` | backup folders, from the list kept on the machine |
 | `MSV_BORGMATIC=1` | borgmatic, through a root timer every 6 h (by hand only, no longer a box of the page) |
 | `MSV_DNS=1` | local DNS servers (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND) |
