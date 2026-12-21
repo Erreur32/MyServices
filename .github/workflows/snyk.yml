@@ -73,6 +73,10 @@ jobs:
         run: |
           # a pasted secret may end with a line break, which makes the header invalid
           SNYK_TOKEN="$(printf '%s' "$SNYK_TOKEN" | tr -d '[:space:]')" snyk container test myservices:scan --file=Dockerfile --severity-threshold=high --sarif-file-output=snyk-container.sarif
+      - name: Drop the « fixes » field, which Snyk Container writes in a form GitHub refuses
+        if: always() && hashFiles('snyk-container.sarif') != ''
+        run: |
+          jq 'del(.runs[].results[].fixes)' snyk-container.sarif > fixed.sarif && mv fixed.sarif snyk-container.sarif
       - name: Upload the image results
         if: always() && hashFiles('snyk-container.sarif') != ''
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
