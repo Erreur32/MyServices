@@ -11,7 +11,6 @@ import { dateTime, hm, longDay } from "../lib/format";
 import { LANG, plural, tx } from "../lib/i18n";
 import { ChipButton, Empty } from "../components/ui";
 import { Dot } from "../components/marks";
-import { InfoNote } from "../components/InfoNote";
 import { PageHead } from "../components/PageHead";
 import type { ReactNode } from "react";
 
@@ -132,7 +131,6 @@ export function Availability({ snap }: Readonly<{ snap: Snapshot }>) {
             {([[100, tx("répond")], [85, tx("coupure courte")], [50, tx("en panne")], [null, tx("pas de relevé")]] as const).map(([v, l]) => <span key={l} className="inline-flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-[2px] ${cellColor(v)}`} aria-hidden />{l}</span>)}
             <span className="inline-flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-[2px] ${BOOT_COLOR}`} aria-hidden />{tx("redémarrage")}</span>
           </p>
-          <InfoNote>{tx("Les machines et les services dont le port est suivi sont relevés à la minute (le pouls, sans requête de plus) ; le reste à chaque collecte (toutes les 15 minutes par défaut), où une coupure plus courte peut passer inaperçue.")}</InfoNote>
         </>)}
     </div>
   );
