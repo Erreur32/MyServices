@@ -774,9 +774,6 @@ function SshBody({ ctl, ip, v, setV, live, scan, windowsGuess, hasAdguard, conne
   };
   return (
     <>
-        <InfoNote>
-          {ctl.agentMode ? tx("Un petit script PowerShell sur le PC envoie sa santé à MyServices : système, disques, services, processeur, mémoire, mises à jour, journal, ports en écoute.") : tx("Lecture seule par SSH avec la clé de l'app : Docker, santé, système, Apache. Sans accès : ping et services web seulement.")}
-        </InfoNote>
         <SshSwitchRow ctl={ctl} live={live} ss={ss} proc={proc} autoSave={autoSave} />
         <NoteLine note={ctl.reuse} />
         {!ctl.agentMode && (ctl.sshOn || setup) && (
@@ -930,7 +927,6 @@ function QuickSettings({ ctx }: Readonly<{ ctx: FlagCtx }>) {
   return (
     <section className="rounded-2xl border border-dim/50 border-l-2 border-l-warn bg-bg2/30 p-4" aria-label={tx("Réglages courants")}>
       <h4 className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-dim"><Power size={13} className="text-warn" aria-hidden />{tx("Réglages courants")}</h4>
-      <InfoNote className="mb-3">{tx("Suivre une machine, c'est la pinger et la lire avec ses sources (SSH, agent, connecteurs) pour la santé et les alertes. Une machine souvent éteinte (PC, portable) ne déclenche pas d'alerte quand elle ne répond pas.")}</InfoNote>
       <div className="grid gap-2 lg:grid-cols-2">
         <label className="flex items-start gap-2 rounded-lg border border-line/60 bg-bg2/70 p-3">
           <Switch on={!v.disabled} disabled={ss.pending === "disabled"} onChange={(on) => void autoSave("disabled", { disabled: !on })} label={tx("Machine suivie")} />
@@ -1035,7 +1031,6 @@ function AgentPortsSetting({ ctx }: Readonly<{ ctx: FlagCtx }>) {
   return (
     <section className="rounded-2xl border border-dim/50 border-l-2 border-l-link bg-bg2/30 p-4" aria-label={tx("Ports de l'agent → services")}>
       <h4 className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-dim"><Radar size={13} className="text-link" aria-hidden />{tx("Ports de l'agent → services")}</h4>
-      <InfoNote className="mb-3">{tx("Les ports que l'agent voit ouverts sur cette machine (brave, un service Windows…) peuvent devenir des services suivis.")}</InfoNote>
       <IconChoice label={tx("Ports de l'agent → services")} value={mode} onPick={(x) => void autoSave("agent_ports", { agent_ports: x === "reachable" ? undefined : x })} options={AGENT_PORTS_MODES} />
       <SavedMark k="agent_ports" s={ss} />
       <div className="mt-3">
@@ -1121,7 +1116,6 @@ function LimitsSetting({ ctx }: Readonly<{ ctx: FlagCtx }>) {
   return (
     <section className="rounded-2xl border border-dim/50 border-l-2 border-l-link bg-bg2/30 p-4" aria-label={tx("Seuils d'alerte")}>
       <h4 className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-dim"><Gauge size={13} className="text-link" aria-hidden />{tx("Seuils d'alerte")}</h4>
-      <InfoNote className="mb-3">{tx("Pourcentage utilisé à partir duquel la machine passe « à surveiller », puis « critique ». Un champ vidé revient à la valeur par défaut. Le seuil critique doit rester au-dessus de l'autre.")}</InfoNote>
       <div className="flex flex-col gap-2">
         {LIMITS.map((l) => (
           <div key={l.kind} className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -1156,7 +1150,6 @@ function KernelKnownSetting({ ctx, ip }: Readonly<{ ctx: FlagCtx; ip: string }>)
   return (
     <section className="rounded-2xl border border-dim/50 border-l-2 border-l-link bg-bg2/30 p-4" aria-label={tx("Messages noyau connus")}>
       <h4 className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-dim"><ShieldCheck size={13} className="text-link" aria-hidden />{tx("Messages noyau connus")}</h4>
-      <InfoNote className="mb-3">{tx("Ces messages du noyau ne déclenchent plus d'avertissement : heures et numéros ne comptent pas. Retiré, un message compte de nouveau au prochain relevé.")}</InfoNote>
       <ul className="flex flex-col gap-1.5">
         {own.map((p) => row(p, tx("cette machine"), dropOwn))}
         {all.map((p) => row(p, tx("toutes les machines"), dropAll))}
