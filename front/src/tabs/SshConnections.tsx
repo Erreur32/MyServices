@@ -13,7 +13,6 @@ import { AppKeyBand, keyOf } from "../components/AppKey";
 import { Badge, Dim, SortTh, type Tone } from "../components/ui";
 import { useSort } from "../lib/filter";
 import { StatTile } from "../components/StatTile";
-import { InfoNote } from "../components/InfoNote";
 import { FoldPanel } from "../components/FoldPanel";
 import { PageHead } from "../components/PageHead";
 import { MachineIcon } from "../components/MachineIcon";
@@ -167,7 +166,6 @@ export function SshConnections({ st, snap, reload }: Readonly<{ st: MachinesSett
       </div>
       {key && <AppKeyBand ssh={key} />}
       <FoldPanel id="ssh-list" icon={Terminal} title={tx("Connexions SSH")} count={rows.length} pinned>
-        <InfoNote>{tx("L'agent MyServices fait les mêmes relevés de santé et d'inventaire, sans clé SSH sur la machine. Gardez le SSH pour ce qu'il ne lit pas : sauvegardes, Proxmox ou ESXi, NPM, AdGuard. « SSH à garder » signale aussi un système sans agent possible et un agent qui n'envoie plus de relevé. Une ligne grisée « SSH facultatif » relit en double ce que l'agent envoie déjà : coupez-la d'un clic, ou toutes avec le bouton ci-dessous. Rien n'est coupé tout seul.")}</InfoNote>
         {spare.length > 0 && (
           <button type="button" className={`${quiet} mt-3 py-1`} disabled={!!sw.busy} onClick={() => void sw.cut(spare)}
             title={tx("Seulement les machines dont l'agent lit tout : jamais celles où le SSH reste nécessaire (ESXi, NAS, sauvegardes, Proxmox, NPM, AdGuard, agent muet)")}>
