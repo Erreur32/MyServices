@@ -54,9 +54,6 @@ export function BackupsSynology({ state, reload }: Readonly<{ state: SynologySta
         </InfoNote>
       ) : (
         <>
-          <InfoNote className="mb-3">
-            {tx("MyServices lit les tâches Hyper Backup du NAS avec le compte du connecteur, en lecture seule : la date et le résultat du dernier passage de chaque tâche sont surveillés (un échec ou un retard déclenche une alerte).")}
-          </InfoNote>
           <div className="flex flex-wrap items-end gap-3">
             {state.connectors.length > 1 && (
               <Field label={tx("Connecteur")}>
