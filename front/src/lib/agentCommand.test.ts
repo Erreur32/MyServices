@@ -57,6 +57,14 @@ describe("commande d'installation de l'agent", () => {
     expect(saves(true, "")).not.toContain("MSV_BACKUP");                // no folder: the installer keeps its own
     expect(saves()).not.toContain("MSV_BACKUP");
   });
+  it("lets the installer detect sudo, disks, DNS and backups (MSV_AUTO), and keeps the boxes it never ticks", () => {
+    const c = installCommand("http://10.0.0.5:8090", "msv_code_x", "linux", { auto: true, sudo: true, dns: true, smart: true, docker: true, backupDirs: "/srv/save" }) ?? "";
+    expect(c).toContain("MSV_AUTO=1");
+    expect(c).toContain("MSV_DOCKER=1");
+    expect(c).toContain("MSV_BACKUP_DIRS=/srv/save");
+    for (const flag of ["MSV_SUDO", "MSV_DNS", "MSV_SMART", "MSV_BACKUPS="]) expect(c).not.toContain(flag);
+  });
+
   it("adds the backup and NPM options, and only safe paths", () => {
     const env = (o: AgentOptions) => /sudo env (.*)MSV_URL=/.exec(installCommand("http://192.168.1.10:8091", "t", "linux", o) ?? "")?.[1];
     expect(env({ backups: true, backupDirs: "/mnt/a, /mnt/b" })).toBe("MSV_BACKUPS=1 MSV_BACKUP_DIRS=/mnt/a,/mnt/b ");
