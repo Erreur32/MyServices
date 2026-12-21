@@ -1176,7 +1176,9 @@ def system_levels(sys_: dict) -> dict[str, str]:
 # gpu=[{n=nom, r=résolution}], net=[{n=carte, ip=IPv4}] (jamais d'adresse MAC), dom=domaine ou groupe de travail, wu=dernière mise à jour installée.
 # MSV_SMART (agent installed with the « disks » box): pd also carries the reliability counters, w=wear %, tp=°C, re=uncorrected read errors,
 # ph=power-on hours; opt says the box to the page. ev: errors of disks, NTFS, hardware, every critical event (41: power lost), 6008 (unexpected
-# shutdown) and the blue screens (SystemErrorReporting 1001). tk: scheduled tasks outside \Microsoft\, c=count, f=those whose last result is not 0.
+# shutdown) and the blue screens (SystemErrorReporting 1001). MSV_BK (agent, « backups » box): the folders the install allows, read every 6 h
+# into bk: p=folder, n=files, s=bytes, f=the 200 newest (r=path inside it, m=epoch, s=bytes), x=missing, u=unreadable; null once the box is off.
+# tk: scheduled tasks outside \Microsoft\, c=count, f=those whose last result is not 0.
 WIN_PS = r"""
 $ErrorActionPreference='SilentlyContinue';$ProgressPreference='SilentlyContinue';$o=@{};$t=(Get-Date).AddHours(-24)
 $o.disks=@(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3'|%{@{m=$_.DeviceID;s=[double]$_.Size;f=[double]$_.FreeSpace}})
@@ -1190,7 +1192,8 @@ $o.ports=@($seen.Keys|%{$f=$_ -split '\|';@{p=[int]$f[0];a=$f[1];n=$pm[[int]$f[2
 $k='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion';$o.reboot=(Test-Path "$k\WindowsUpdate\Auto Update\RebootRequired") -or (Test-Path "$k\Component Based Servicing\RebootPending")
 $slow=-not $env:MSV_SKIP
 if($slow){$o.pd=@(Get-PhysicalDisk|%{$d=@{n=$_.FriendlyName;h=[string]$_.HealthStatus};if($env:MSV_SMART -eq '1'){try{$c=$_|Get-StorageReliabilityCounter -ErrorAction Stop;$d.w=$c.Wear;$d.tp=$c.Temperature;$d.re=$c.ReadErrorsUncorrected;$d.ph=$c.PowerOnHours}catch{}};$d})}
-if($env:MSV_SMART){$o.opt=@{smart=($env:MSV_SMART -eq '1')}}
+if($env:MSV_SMART){$bd=@();if($env:MSV_BK){$bd=@($env:MSV_BK|ConvertFrom-Json|%{[string]$_})};$o.opt=@{smart=($env:MSV_SMART -eq '1');backups=($bd.Count -gt 0);backupDirs=$bd}
+if($slow){$o.bk=$null;if($bd.Count){$o.bk=@($bd|Select-Object -First 20|%{$p=$_;$e=@{p=$p};if(Test-Path -LiteralPath $p -PathType Container){try{$fs=@(Get-ChildItem -LiteralPath $p -File -Recurse -Depth 4 -ErrorAction Stop);$e.n=$fs.Count;$e.s=[double](($fs|Measure-Object Length -Sum).Sum);$e.f=@($fs|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 200|%{@{r=$_.FullName.Substring($p.TrimEnd('\').Length+1);m=[int64](($_.LastWriteTimeUtc-[datetime]'1970-01-01').TotalSeconds);s=[double]$_.Length}})}catch{$e.u=1}}else{$e.x=1};$e})}}}
 $o.ev=@(Get-WinEvent -FilterHashtable @{LogName='System';Level=1,2;StartTime=$t} -MaxEvents 300|?{$_.Level -eq 1 -or $_.ProviderName -match 'disk|Ntfs|volmgr|stor|WHEA|SystemErrorReporting' -or $_.Id -eq 6008}|Select-Object -First 20|%{'{0} {1} {2}' -f $_.TimeCreated.ToString('dd/MM HH:mm'),$_.ProviderName,(($_.Message -split "`n")[0]).Trim()})
 try{$o.fail=@(Get-WinEvent -FilterHashtable @{LogName='Security';Id=4625;StartTime=$t} -MaxEvents 1000 -ErrorAction Stop).Count}catch{$o.fail=$(if($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*'){0}else{-1})}
 if($env:MSV_UPD){$o.upd=@($env:MSV_UPD|ConvertFrom-Json)}else{try{$r=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0 and Type='Software'");$o.upd=@($r.Updates|%{$_.Title})}catch{$o.upd=$null}}
