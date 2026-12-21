@@ -7,7 +7,7 @@ import { Logs } from "./Logs";
 
 type Part = "requests" | "audit" | "logs";
 const PARTS: readonly Part[] = ["requests", "audit", "logs"];
-const isPart = (v: string | null | undefined): v is Part => PARTS.some((id) => id === v);
+const isPart = (v: string | null | undefined): v is Part => (PARTS as readonly string[]).includes(v ?? "");
 
 export function ActivityHub() {
   const inUrl = useRoute().split("/")[2];   // each part is a sub-page of the menu: #settings/requests, …/audit, …/logs; followed on every click
