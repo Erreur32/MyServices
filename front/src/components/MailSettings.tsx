@@ -109,10 +109,8 @@ export function MailSettings() {
     setBusy(false);
   };
   const title = (
-    <>
       <h2 className="mb-1 flex items-center gap-2 font-bold"><Mail size={16} aria-hidden />{tx("E-mail")}
         {st.ready ? <Badge tone="ok">{tx("prêt")}</Badge> : <Badge tone="off">{tx("non réglé")}</Badge>}</h2>
-    </>
   );
   const actions = (
     <div className="flex flex-wrap gap-2">
