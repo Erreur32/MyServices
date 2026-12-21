@@ -11,7 +11,16 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.70.2 (2026-12-21)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Changed
+- **Services, tiles at the top:** online, down and warning now count every service followed, hidden ones included, and say « including N hidden ». They left the hidden services out while the bars and the health tile counted them, so « 0 down » could sit next to red bars.
+- **Virtualization:** no more badge saying how a host was read (SSH, agent or API). It said « read by the Windows agent » for any host read by an agent, a Proxmox host read by the Linux agent included.
+- **New services:** the row under the pointer is highlighted.
+- **Documentation:** the README is much shorter; each topic (menu, machines and agents, health checks, connectors, backups, alerts, security, configuration, API and MCP, Home Assistant, development) has its own page under `docs/`, in English and in French. Facts checked against the code: agent updates are signed, npm-api.sh follows the 5-minute report, the alert-chain diagram is gone, e-mail is not an alert channel; the agent's options and every MCP tool are listed.
+- **CI:** Snyk now checks the Python and front-end dependencies and the Docker image (severity high and above, results in Security > Code scanning).
 - **Adding an option to the agents, the wait is explained:** each machine still waiting shows the time of its next report, and the window says not to paste the command again. « Waiting » alone looked like a failure.
 - **Linux installer, on a machine that already has the agent:** it waits for the end of the minute before its first report, and says so. Sent right after a regular one, that report was ignored and the page went on waiting.
 
