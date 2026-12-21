@@ -37,7 +37,6 @@ export function AgentLinuxOptions({ value, onChange }: Readonly<{ value: AgentOp
       </div>}
       <p className="mb-1 text-sm font-bold">{tx("À cocher seulement si la machine les a :")}</p>
       <Box on={!!value.docker} onChange={(docker) => set({ docker })}>{h.docker}</Box>
-      <Box on={!!value.borgmatic} onChange={(borgmatic) => set({ borgmatic })}>{h.borgmatic}</Box>
       <Box on={value.npm !== undefined} onChange={(on) => set({ npm: on ? "" : undefined })}>{h.npm}</Box>
       {value.npm !== undefined && <div className="mb-2 ml-6 flex flex-col gap-1">
         <input className={input} aria-label={tx("Chemin de npm-api.sh")} placeholder={tx("Chemin de npm-api.sh, vide pour l'installer")} value={value.npm} onChange={(e) => set({ npm: e.target.value })} />
