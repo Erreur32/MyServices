@@ -37,7 +37,7 @@ BAD_IP = "IP invalide"
 FLAGS = ("off", "gateway", "npm", "npm_only", "vm", "disabled")
 TEXT = ("name", "role", "ssh", "adguard", "adguard_sync", "health", "os", "icon")
 PAGE = TEXT + FLAGS + ("health_sources", "stopped_ok", "temp_warn_c", "disk_warn_pct", "disk_crit_pct", "mem_warn_pct", "mem_crit_pct",
-                       "agent_ports", "agent_ignore", "kernel_ignore", "kernel_hours")   # every field the Machines page (and machines_config) may set
+                       "agent_ports", "agent_ignore", "kernel_ignore", "kernel_hours", "task_ignore")   # every field the Machines page (and machines_config) may set
 AGENT_PORTS_MODES = ("all", "reachable", "none")   # ports its agent reports -> services: every one, only those the collector reaches, or none
 LIMIT_LABELS = {"disk_warn_pct": "seuil disque (à surveiller)", "disk_crit_pct": "seuil disque (critique)",
                 "mem_warn_pct": "seuil mémoire (à surveiller)", "mem_crit_pct": "seuil mémoire (critique)"}
@@ -294,6 +294,8 @@ def _clean(m: dict) -> dict:
         if not isinstance(ai, list) or len(ai) > STOPPED_OK_MAX or any(not isinstance(x, str) or not re.fullmatch(r"[\w][\w.-]{0,127}", x.strip()) for x in ai):
             raise MachineError(f"programmes ignorés : {STOPPED_OK_MAX} noms au plus (lettres, chiffres, _ . -)")
         out["agent_ignore"] = list(dict.fromkeys(x.strip() for x in ai))
+    if m.get("task_ignore"):
+        out["task_ignore"] = task_names(m["task_ignore"])
     ki = m.get("kernel_ignore")
     if ki:
         try:
@@ -328,6 +330,38 @@ def _clean(m: dict) -> dict:
             raise MachineError(f"alias SSH « {out[k]} » absent de {setup.SSH_CONF}")
     out.setdefault("ssh", False if m.get("ssh") is False else None)   # False : coupé à la main, jamais réactivé seul (adopt_ssh)
     return out
+
+
+TASK_IGNORE_MAX = 50
+TASK_NAME_RE = re.compile(r"[^\x00-\x1f\x7f]{1,160}")   # a task path or a systemd unit, printable
+
+
+def task_names(names) -> list[str]:
+    """The scheduled tasks (Windows) or timers (Linux) of a machine whose failure is not said: printable names, 160 characters at most."""
+    if not isinstance(names, list) or len(names) > TASK_IGNORE_MAX or any(not isinstance(x, str) or not TASK_NAME_RE.fullmatch(x.strip()) for x in names):
+        raise MachineError(f"tâches ignorées : {TASK_IGNORE_MAX} noms au plus, de 160 caractères au plus")
+    return list(dict.fromkeys(x.strip() for x in names))
+
+
+def set_task_ignored(ip: str, name: str, ignored: bool) -> list[str]:
+    """Ignores (or counts again) the failure of one scheduled task or timer of the machine `ip`; returns its list."""
+    try:
+        ip = str(ipaddress.ip_address(ip))
+    except ValueError:
+        raise MachineError(BAD_IP) from None
+    meta = _meta()
+    m = meta.get("machines", {}).get(ip)
+    if m is None:
+        raise MachineError("machine non déclarée : l'enregistrer d'abord")
+    have = m.get("task_ignore") if isinstance(m.get("task_ignore"), list) else []
+    new = task_names([*have, name] if ignored else [x for x in have if x != name.strip()])
+    if new:
+        m["task_ignore"] = new
+    else:
+        m.pop("task_ignore", None)
+    with contextlib.redirect_stdout(io.StringIO()):
+        setup.save(setup.META, meta)
+    return new
 
 
 def kernel_known_lists() -> dict:
