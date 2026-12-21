@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.71.0 (2026-12-21)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **Windows agent 16, « disks » box:** the reliability counters of each physical disk (wear, uncorrected read errors, temperature, power-on hours), judged with the same thresholds as `smartctl` on Linux. A counter Windows leaves at 0 is shown as not read, never as « 0 % worn ».
 - **Windows agent 16, « backups » box:** the folders given at install (`$env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save'`) are listed every 6 hours (names, sizes, dates, never the content). The Backups page offers them, accepts `D:\…` folders, and applies the pattern and depth of each followed location itself: the server can never ask the PC for another folder. `$env:MSV_BACKUPS = '0'` stops it; running the installer again without these keeps the choice already made.
