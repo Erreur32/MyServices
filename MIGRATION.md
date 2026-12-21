@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.70.2 → 0.70.3
+
+**Nothing to do.** No database change, no new setting, and the agents stay the same.
+
 ## 0.70.1 → 0.70.2
 
 **Nothing to do.** No database change, no new setting, and the agents stay the same.

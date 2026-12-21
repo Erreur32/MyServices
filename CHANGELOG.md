@@ -11,6 +11,14 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.70.3 (2026-12-21)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Security
+- **Server dependencies updated:** fastapi 0.143.0 → 0.168.3, starlette 1.7.0 → 1.11.2 and httpx 0.28.1 → 0.29.0 (httpx is used by the tests only). Snyk reported four high-severity issues in the versions used until now (excessive resource use on crafted requests).
+- **Image:** the Debian security fixes published since the base image are applied at build (`shadow`, from Snyk Container). Three other Debian issues (`acl`, `attr`, `cyrus-sasl2`) have no fix from Debian yet.
+
 ## v0.70.2 (2026-12-21)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
