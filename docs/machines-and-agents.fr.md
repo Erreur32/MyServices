@@ -59,9 +59,9 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 
 **Mises à jour.** La carte de l'agent affiche sa version. **Mettre à jour maintenant** ou l'interrupteur **Automatique** par agent (coupé par défaut) fait récupérer le nouveau script à MyServices au prochain relevé. Avant de se remplacer, l'agent contrôle le SHA-256, la signature de l'auteur (la clé publique est dans le script avec lequel il a été installé) et que la version est plus récente : un script modifié sur le serveur, même piraté, est refusé.
 
-**Qui accepte les mises à jour.** Un agent nouvellement installé refuse les scripts que le serveur propose, sauf si « Accepter les nouveaux scripts » a été coché en faisant sa commande (`MSV_UPDATES=1`). Sinon, ses mises à jour se font en lançant une nouvelle commande sur la machine (Réglages › Agents, « Régénérer le jeton », flèches en rond). Les agents installés avant ce choix continuent de les accepter ; `MSV_UPDATES=0` les fait refuser.
+**Qui accepte les mises à jour.** « Mises à jour automatiques » est cochée par défaut dans la page (`MSV_UPDATES=1`) : l'agent prend les nouveaux scripts, signés par l'auteur, et refuse un script non signé. Décochée, ou dans une commande écrite à la main sans elle, un agent nouvellement installé les refuse. Sinon, ses mises à jour se font en lançant une nouvelle commande sur la machine (Réglages › Agents, « Régénérer le jeton », flèches en rond). Les agents installés avant ce choix continuent de les accepter ; `MSV_UPDATES=0` les fait refuser.
 
-**Cases de Windows.** « Disques » (`$env:MSV_SMART = '1'`) ajoute les compteurs de fiabilité de chaque disque physique. « Sauvegardes » (`$env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save'`) liste ces dossiers toutes les 6 h (noms, tailles, dates, jamais le contenu) ; la page Sauvegardes les propose ensuite et applique elle-même le motif et la profondeur de chaque emplacement suivi : MyServices ne peut jamais demander un autre dossier au PC. `$env:MSV_BACKUPS = '0'` l'arrête. Relancer l'installateur sans elles garde les choix déjà faits.
+**Cases de Windows.** « Disques » (`$env:MSV_SMART = '1'`, cochée par défaut pour un nouvel agent) ajoute les compteurs de fiabilité de chaque disque physique. « Sauvegardes » (`$env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save'`) liste ces dossiers toutes les 6 h (noms, tailles, dates, jamais le contenu) ; la page Sauvegardes les propose ensuite et applique elle-même le motif et la profondeur de chaque emplacement suivi : MyServices ne peut jamais demander un autre dossier au PC. `$env:MSV_BACKUPS = '0'` l'arrête. Relancer l'installateur sans elles garde les choix déjà faits.
 
 **Commande d'installation.** Elle porte un code qui sert une seule fois, pendant 15 minutes, jamais le jeton de l'agent.
 
@@ -95,10 +95,10 @@ Cochées dans la page en faisant la commande (Réglages › Agents), ou posées 
 |---|---|
 | `MSV_MINUTES` | minutes entre deux relevés (5 par défaut ; Windows : `-Minutes`) |
 | `MSV_UPDATES=1` | accepter les nouveaux scripts proposés par le serveur (signés par l'auteur) |
-| `MSV_AUTO=1` | coché par défaut : active sudo, santé des disques, DNS local et sauvegardes seulement si la machine les a (aucun droit root donné pour rien) ; Docker, borgmatic et NPM restent à cocher à la main |
+| `MSV_AUTO=1` | coché par défaut : active sudo, santé des disques, DNS local et sauvegardes seulement si la machine les a (aucun droit root donné pour rien) ; un Nginx Proxy Manager qui tourne dans Docker est proposé dans le terminal (son compte est demandé) ; Docker reste à cocher à la main |
 | `MSV_DOCKER=1` | ajouter le compte de l'agent au groupe `docker`, pour lire les conteneurs |
 | `MSV_SMART=1` | santé des disques par `smartctl` (règle sudo exacte par disque) ; `MSV_ADD=smart` l'ajoute à un agent déjà installé |
-| `MSV_SUDO=1` | lectures root en lecture seule : Proxmox (`pvesh`), KVM, Incus, LXD |
+| `MSV_SUDO=1` | lectures root en lecture seule, chaque règle seulement si l'outil est là : ports (`ss`), needrestart, fail2ban, Proxmox (`pvesh`), KVM, Incus, LXD |
 | `MSV_BACKUPS=1`, `MSV_BACKUP_DIRS` | dossiers de sauvegarde, d'après la liste gardée sur la machine |
 | `MSV_BORGMATIC=1` | borgmatic, par un minuteur root toutes les 6 h (à la main seulement, plus de case dans la page) |
 | `MSV_DNS=1` | serveurs DNS locaux (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND) |
