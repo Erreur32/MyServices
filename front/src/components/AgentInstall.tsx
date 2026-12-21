@@ -45,6 +45,13 @@ function FirstReport({ seen }: Readonly<{ seen?: AgentInfo }>) {
   );
 }
 
+/** The boxes a command starts with: a new agent detects (Linux), reads its disks (Windows) and takes the signed updates; a new command for an
+ *  agent in place keeps what its install reads */
+function firstOptions(target: InstallTarget): AgentOptions {
+  const fresh = !target.renew && !target.options;
+  return { auto: fresh, smart: fresh, ...target.options, updates: fresh || !!target.options?.updates, sudo: !!target.sudo || !!target.options?.sudo };
+}
+
 export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
   target: InstallTarget; onChanged?: () => void; onClose: () => void;
   onSsh?: () => void;   // dans l'assistant : ouvre le réglage SSH dans une fenêtre ; sans cela, lien vers la page de la machine
@@ -55,7 +62,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
   const [url, setUrl] = useState(proposed);
   const [before, setBefore] = useState("");   // the clear address replaced by the https one of MyServices, to go back to it
   const [created, setCreated] = useState<{ info: AgentInfo; code: string; tls?: AgentTls | null } | null>(null);   // code gardé en mémoire de la page seulement
-  const [options, setOptions] = useState<AgentOptions>({ ...target.options, updates: !!target.options?.updates, sudo: !!target.sudo || !!target.options?.sudo });
+  const [options, setOptions] = useState<AgentOptions>(() => firstOptions(target));
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false), [agents, setAgents] = useState<AgentsState | null>(null);
   const command = created ? installCommand(url, created.code, created.info.kind, options, created.tls) : null;   // suit le champ « Adresse » même après la création
   const local = /^https?:\/\/(localhost|127\.|\[::1\])/i.test(url);
@@ -122,7 +129,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
           <p className="mb-2 text-sm text-warn">{tx("À copier maintenant : son code sert une seule fois, pendant 15 minutes.")}</p>
           <InfoNote className="mb-2">{created.info.kind === "linux" ? tx("Sur la machine, ouvrez un terminal en root ou avec un compte qui a sudo, et collez la commande. Elle passe par sudo dans les deux cas : en root aussi, le paquet sudo doit être installé (apt install sudo).") : tx("Sur le PC, ouvrez PowerShell en administrateur (clic droit → Exécuter en tant qu'administrateur) et collez :")}</InfoNote>
           {created.info.kind === "linux" ? <AgentLinuxOptions value={options} onChange={setOptions} /> : <AgentWindowsOptions value={options} onChange={setOptions} />}
-          <Box on={!!options.updates} onChange={(updates) => setOptions({ ...options, updates })}>{tx("Accepter les nouveaux scripts que ce serveur propose (agent et npm-api.sh). Décoché, plus sûr : un serveur piraté ne peut rien installer sur la machine, et chaque mise à jour se fait en relançant une commande sur place.")}</Box>
+          <Box on={!!options.updates} onChange={(updates) => setOptions({ ...options, updates })}>{tx("Mises à jour automatiques (recommandé) : l'agent prend les nouveaux scripts de MyServices, signés par l'auteur ; un script non signé est refusé. Décoché : chaque mise à jour demande de relancer une commande sur la machine.")}</Box>
           {command ? <Copyable key={command} text={command} />
             : <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn">{tx("Adresse de MyServices invalide : http://hôte:port, sans chemin. Corrigez-la ci-dessous, la commande se met à jour.")}</p>}
           {before && url !== before && <p className="mt-2 text-sm text-muted">{pinned ? tx("La commande passe par le port https des agents ({0}) : le jeton et les relevés sont chiffrés, et la machine n'accepte que ce serveur. Elle doit pouvoir joindre ce port.", created.tls?.port ?? "")

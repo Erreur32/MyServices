@@ -718,7 +718,7 @@ class Agents(unittest.TestCase):
         self.assertEqual(agents.docker_of({"data": {"dk": "seule|ligne|0.0.0.0:80->80/tcp|Up|bridge"}})[0]["ports"], [(80, 80)])   # PowerShell : un seul élément = texte
 
     def test_script_ascii_et_version(self):
-        self.assertEqual(agents.VERSION, "23")
+        self.assertEqual(agents.VERSION, "24")
         self.assertEqual(agents.VERSION, agents.LINUX_VERSION)   # one number for both agents: never ask the user which is newer
         agents.script("agent.ps1").encode("ascii")
 

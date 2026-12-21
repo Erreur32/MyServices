@@ -5,6 +5,14 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.72.0 → 0.73.0
+
+**Nothing to do.** No database change and no new setting.
+
+**Agents:** the agents that accept updates go from 23 to 24 by themselves (signed); the others stay at 23 and keep working. No agent needs a new command: the sudo rules already in place are still recognised. A new command now starts with « Detect » and automatic updates ticked; « Regenerate the token » (round arrows) is the button for it.
+
+**borgmatic:** its box is gone from the install page. An agent that reads borgmatic keeps it, and `MSV_BORGMATIC=1` still works in a command written by hand.
+
 ## 0.71.0 → 0.72.0
 
 **Nothing to do.** No database change and no new setting.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentBoxes, betterAddress, cleanAgentUrl, installCommand, isPublicIp, localClear, npmProblem, onTlsPort, outsideProblem, tlsAddress, type AgentOptions } from "./agentCommand";
+import { agentBoxes, betterAddress, boxTitle, cleanAgentUrl, installCommand, isPublicIp, localClear, npmProblem, onTlsPort, outsideProblem, tlsAddress, type AgentOptions } from "./agentCommand";
 
 describe("commande d'installation de l'agent", () => {
   it("accepte une adresse http(s)://hôte[:port] et retire le « / » final", () => {
@@ -57,6 +57,14 @@ describe("commande d'installation de l'agent", () => {
     expect(saves(true, "")).not.toContain("MSV_BACKUP");                // no folder: the installer keeps its own
     expect(saves()).not.toContain("MSV_BACKUP");
   });
+  it("lets the installer detect sudo, disks, DNS and backups (MSV_AUTO), and keeps the boxes it never ticks", () => {
+    const c = installCommand("http://10.0.0.5:8090", "msv_code_x", "linux", { auto: true, sudo: true, dns: true, smart: true, docker: true, backupDirs: "/srv/save" }) ?? "";
+    expect(c).toContain("MSV_AUTO=1");
+    expect(c).toContain("MSV_DOCKER=1");
+    expect(c).toContain("MSV_BACKUP_DIRS=/srv/save");
+    for (const flag of ["MSV_SUDO", "MSV_DNS", "MSV_SMART", "MSV_BACKUPS="]) expect(c).not.toContain(flag);
+  });
+
   it("adds the backup and NPM options, and only safe paths", () => {
     const env = (o: AgentOptions) => /sudo env (.*)MSV_URL=/.exec(installCommand("http://192.168.1.10:8091", "t", "linux", o) ?? "")?.[1];
     expect(env({ backups: true, backupDirs: "/mnt/a, /mnt/b" })).toBe("MSV_BACKUPS=1 MSV_BACKUP_DIRS=/mnt/a,/mnt/b ");
@@ -100,17 +108,21 @@ describe("commande d'installation de l'agent", () => {
 describe("cases d'un agent", () => {
   const on = (o?: AgentOptions) => agentBoxes(o).filter((b) => b.on).map((b) => b.label);
   it("montre toutes les cases, cochées ou non", () => {
-    expect(agentBoxes()).toHaveLength(7);
+    expect(agentBoxes()).toHaveLength(6);
+    expect(agentBoxes({ borgmatic: true }).at(-1)).toMatchObject({ label: "borgmatic", on: true });
     expect(on()).toEqual([]);
     expect(on({ sudo: true, npm: "/a/npm-api.sh" })).toEqual(["sudo", "NPM"]);
     expect(on({ npm: "" })).toEqual(["NPM"]);   // empty: the script was set by the install, still read
   });
   it("Windows a les cases des disques et des sauvegardes", () => {
     expect(agentBoxes({ smart: true, sudo: true }, "windows").map((b) => [b.label, b.on])).toEqual([["disques", true], ["sauvegardes", false]]);
-    expect(agentBoxes({ backups: true, backupDirs: "D:\\Backups" }, "windows")[1]).toEqual({ label: "sauvegardes", on: true, detail: "D:\\Backups" });
+    expect(agentBoxes({ backups: true, backupDirs: "D:\\Backups" }, "windows")[1]).toMatchObject({ label: "sauvegardes", on: true, detail: "D:\\Backups" });
   });
   it("garde le chemin de NPM", () => {
     expect(agentBoxes({ npm: "/a/npm-api.sh" }).at(-1)?.detail).toBe("/a/npm-api.sh");
+    expect(agentBoxes().every((b) => b.help.length > 0)).toBe(true);
+    expect(boxTitle({ on: true, detail: "/x", help: "aide" })).toBe("installé (/x). aide");
+    expect(boxTitle({ on: false, help: "aide" })).toBe("non installé. aide");
   });
 });
 

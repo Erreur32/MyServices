@@ -6,14 +6,14 @@ import { canAddSmart, hasSmart } from "../lib/agentAdd";
 import { AgentPort } from "../components/AgentPort";
 import { AgentTodo } from "../components/AgentGaps";
 import { NpmScript } from "../components/NpmScript";
-import { ArrowUpCircle, Check, Download, KeyRound, MonitorUp, Plus, Trash2 } from "lucide-react";
+import { ArrowUpCircle, Check, Download, MonitorUp, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Overlay } from "../components/Overlay";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { read, send } from "../api";
 import { NoteLine } from "../components/form";
 import { MachineIcon } from "../components/MachineIcon";
 import { AgentInstall, type AgentKind, type InstallTarget } from "../components/AgentInstall";
-import { agentBoxes } from "../lib/agentCommand";
+import { agentBoxes, boxTitle } from "../lib/agentCommand";
 import { NewAgentWindow } from "./NewAgent";
 import { act, danger, primary, quiet, type Note } from "../lib/forms";
 import { Badge, Dim, Loading, SortTh } from "../components/ui";
@@ -143,7 +143,7 @@ function AgentOptionBoxes({ a }: Readonly<{ a: AgentInfo }>) {
   return (
     <span className="flex flex-wrap gap-1">
       {a.redo && <Badge tone="warn" title={tx("La mise à jour automatique ne remplace que l'agent : une nouvelle installation pose en plus des scripts ou des droits. Créer une « Nouvelle commande » pour cet agent, puis la coller en root sur la machine.")}>{tx("Commande à refaire")}</Badge>}
-      {agentBoxes(a.options, a.kind === "linux" ? "linux" : "windows").map((b) => <Badge key={b.label} tone={b.on ? "ok" : "off"} outline title={b.on ? b.detail : tx("non installé")}>{b.label}</Badge>)}
+      {agentBoxes(a.options, a.kind === "linux" ? "linux" : "windows").map((b) => <Badge key={b.label} tone={b.on ? "ok" : "off"} outline title={boxTitle(b)}>{b.label}</Badge>)}
     </span>
   );
 }
@@ -153,7 +153,7 @@ function AgentOptionBoxes({ a }: Readonly<{ a: AgentInfo }>) {
 export function AgentWindow({ target, name, onChanged, onClose }: Readonly<{ target: InstallTarget; name: string; onChanged: () => void; onClose: () => void }>) {
   const [sure, setSure] = useState(!target.renew);
   return (
-    <Overlay medium form title={<>{target.renew ? <KeyRound size={18} aria-hidden /> : <Download size={18} aria-hidden />}{tx("Agent de {0}", name)}</>} onClose={onClose}>
+    <Overlay medium form title={<>{target.renew ? <RefreshCw size={18} aria-hidden /> : <Download size={18} aria-hidden />}{tx("Agent de {0}", name)}</>} onClose={onClose}>
       <div className="mt-3">
         {sure && <AgentInstall target={target} onChanged={onChanged} onClose={onClose} />}
         {!sure && <>
@@ -176,8 +176,8 @@ function AgentActions({ a, kind, onChanged, onInstall }: Readonly<{ a: AgentInfo
     <div className="flex flex-col items-end gap-1">
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           {!confirm && <>
-            <button type="button" aria-label={tx("Nouvelle commande")} title={tx("Crée un nouveau jeton et efface l'ancien agent : à refaire sur le PC avec la nouvelle commande")}
-              onClick={() => onInstall({ ip: a.ip, name: a.name, kind: a.kind ?? kind, auto: true, renew: true, sudo: !!a.rights?.length || !!a.gaps?.includes("sudo"), options: { ...a.options, updates: a.updates === true }, url: a.url ?? undefined })} className={`${iconBtn} border-txt/30 bg-bg2 text-txt hover:border-link hover:bg-link/10`}><KeyRound size={14} aria-hidden /></button>
+            <button type="button" aria-label={tx("Régénérer le jeton")} title={tx("Régénérer le jeton : une nouvelle commande à relancer sur la machine, l'ancien jeton cesse de marcher. Sert aussi à changer les options de l'agent.")}
+              onClick={() => onInstall({ ip: a.ip, name: a.name, kind: a.kind ?? kind, auto: true, renew: true, sudo: !!a.rights?.length || !!a.gaps?.includes("sudo"), options: { ...a.options, updates: a.updates === true }, url: a.url ?? undefined })} className={`${iconBtn} border-txt/30 bg-bg2 text-txt hover:border-link hover:bg-link/10`}><RefreshCw size={14} aria-hidden /></button>
             <button type="button" aria-label={tx("Révoquer")} title={tx("Révoquer")} onClick={() => setConfirm(true)}
               className={`${iconBtn} border-bad/50 text-bad hover:bg-bad/10`}><Trash2 size={14} aria-hidden /></button>
           </>}

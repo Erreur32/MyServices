@@ -49,7 +49,7 @@ export const onTlsPort = (url: string, tls: AgentTls | null | undefined) => !!tl
 /** Options of a Linux agent, the variables of agent/install.sh. `npm`: absent = not read, empty = have the script installed, else its path;
  *  `updates` (Windows too): the machine takes the new scripts of this server; absent: the installer decides (a new install refuses)
  *  `npmAuto`: false = the agent never updates the npm-api.sh it installed (true or absent: it does) */
-export interface AgentOptions { sudo?: boolean; smart?: boolean; docker?: boolean; dns?: boolean; backups?: boolean; backupDirs?: string; borgmatic?: boolean; npm?: string; npmUrl?: string; npmAuto?: boolean;
+export interface AgentOptions { auto?: boolean; sudo?: boolean; smart?: boolean; docker?: boolean; dns?: boolean; backups?: boolean; backupDirs?: string; borgmatic?: boolean; npm?: string; npmUrl?: string; npmAuto?: boolean;
   updates?: boolean }
 
 const SAFE_PATH = /^\/[A-Za-z0-9._/-]+$/;   // what the installer accepts; nothing else goes in a command to paste
@@ -79,18 +79,43 @@ export function npmProblem({ npm, npmUrl }: AgentOptions): boolean {
   return path ? !SAFE_PATH.test(path) : address !== "" && !NPM_URL.test(address);
 }
 
-/** Every box of an agent's install, ticked or not, to tell at a glance whether a new command is needed (Windows has only the disks) */
-export function agentBoxes(o: AgentOptions = {}, kind: "windows" | "linux" = "linux"): { label: string; on: boolean; detail?: string }[] {
-  if (kind === "windows") return [{ label: tx("disques"), on: !!o.smart }, { label: tx("sauvegardes"), on: !!o.backups, detail: o.backupDirs }];
-  return [
-    { label: "sudo", on: !!o.sudo },
-    { label: tx("disques"), on: !!o.smart },
-    { label: "Docker", on: !!o.docker },
-    { label: tx("DNS local"), on: !!o.dns },
-    { label: tx("sauvegardes"), on: !!o.backups, detail: o.backupDirs },
-    { label: "borgmatic", on: !!o.borgmatic },
-    { label: "NPM", on: o.npm !== undefined, detail: o.npm || (o.npmAuto === false ? tx("posé par l'installation, sans mise à jour automatique") : tx("posé par l'installation, mis à jour automatiquement")) },
+/** One plain sentence per box: what it reads, then what happens on a machine without it. Shared by the install form and the badge tooltips */
+export const boxHelp = () => ({
+  auto: tx("Détecter tout seul (recommandé) : sudo, santé des disques, DNS local et dossiers de sauvegarde sont activés seulement s'ils existent sur la machine. Aucun droit n'est donné pour rien."),
+  sudo: tx("sudo : voir le programme derrière chaque port, les services à relancer, les adresses bannies par fail2ban et les machines virtuelles. Sans ces outils : rien n'est lu, sans risque."),
+  smart: tx("Santé des disques (SMART) : usure et secteurs abîmés. Machine physique avec smartmontools. Sur une machine virtuelle : rien n'est lu, sans risque."),
+  docker: tx("Docker : la liste des conteneurs et le trafic web de Nginx Proxy Manager. Attention, ce droit vaut root. Sans Docker : la case est ignorée."),
+  dns: tx("DNS local : AdGuard Home, Pi-hole, dnsmasq, Unbound ou BIND. Sans eux : rien n'est trouvé, mais l'agent garde un droit root pour rien."),
+  backups: tx("Dossiers de sauvegarde : noms, tailles et dates, jamais le contenu (/home/backup, /backup, /backups et ceux ajoutés). Sans eux : rien n'est trouvé, mais l'agent garde un droit root pour rien."),
+  borgmatic: tx("borgmatic : la dernière archive de chaque dépôt, lue toutes les 6 h. Sans borgmatic : l'installation s'arrête et ne change rien."),
+  npm: tx("Nginx Proxy Manager : ses hôtes et ses listes, sans compte NPM dans MyServices. Sans NPM qui répond : l'installation s'arrête et ne change rien."),
+  winSmart: tx("Santé des disques : usure, erreurs et température, lues par Windows. Sur une machine virtuelle : rien n'est trouvé, sans risque."),
+  winBackups: tx("Dossiers de sauvegarde : noms, tailles et dates des fichiers, jamais le contenu, toutes les 6 h. Seuls les dossiers écrits ici sont lus. Un dossier absent ne donne rien, sans risque."),
+});
+
+/** Every box of an agent's install, ticked or not, to tell at a glance whether a new command is needed; `help` says what it reads */
+export function agentBoxes(o: AgentOptions = {}, kind: "windows" | "linux" = "linux"): { label: string; on: boolean; detail?: string; help: string }[] {
+  const h = boxHelp();
+  if (kind === "windows") return [
+    { label: tx("disques"), on: !!o.smart, help: h.winSmart },
+    { label: tx("sauvegardes"), on: !!o.backups, detail: o.backupDirs, help: h.winBackups },
   ];
+  // borgmatic is out of the install page (the backups of MyServices are not settled): its badge stays only where an install set it
+  return [
+    { label: "sudo", on: !!o.sudo, help: h.sudo },
+    { label: tx("disques"), on: !!o.smart, help: h.smart },
+    { label: "Docker", on: !!o.docker, help: h.docker },
+    { label: tx("DNS local"), on: !!o.dns, help: h.dns },
+    { label: tx("sauvegardes"), on: !!o.backups, detail: o.backupDirs, help: h.backups },
+    { label: "NPM", on: o.npm !== undefined, detail: o.npm || (o.npmAuto === false ? tx("posé par l'installation, sans mise à jour automatique") : tx("posé par l'installation, mis à jour automatiquement")), help: h.npm },
+    ...(o.borgmatic ? [{ label: "borgmatic", on: true, help: h.borgmatic }] : []),
+  ];
+}
+
+/** The tooltip of a box badge: installed or not, its detail, then what it reads */
+export function boxTitle(b: { on: boolean; detail?: string; help: string }): string {
+  const state = b.on ? tx("installé") : tx("non installé");
+  return [b.detail ? `${state} (${b.detail})` : state, b.help].join(". ");
 }
 
 /** The value of MSV_UPDATES, or null when nothing is said */
@@ -113,8 +138,10 @@ function windowsBackups(o: AgentOptions): string {
 }
 
 function linuxEnv(o: AgentOptions): string {
-  const dirs = o.backups ? backupDirs(o.backupDirs ?? "") : [], path = o.npm?.trim(), address = (o.npmUrl ?? "").trim(), updates = updatesFlag(o);
-  const env = [updates && `MSV_UPDATES=${updates}`, o.sudo && "MSV_SUDO=1", o.smart && "MSV_SMART=1", o.docker && "MSV_DOCKER=1", o.dns && "MSV_DNS=1", o.backups && "MSV_BACKUPS=1", dirs.length > 0 && `MSV_BACKUP_DIRS=${dirs.join(",")}`, o.borgmatic && "MSV_BORGMATIC=1"];
+  const dirs = o.backups || o.auto ? backupDirs(o.backupDirs ?? "") : [], path = o.npm?.trim(), address = (o.npmUrl ?? "").trim(), updates = updatesFlag(o);
+  const own = !o.auto;   // MSV_AUTO: the installer ticks sudo, disks, DNS and backups by what the machine has; extra backup folders still go in
+  const env = [updates && `MSV_UPDATES=${updates}`, o.auto && "MSV_AUTO=1", own && o.sudo && "MSV_SUDO=1", own && o.smart && "MSV_SMART=1", o.docker && "MSV_DOCKER=1", own && o.dns && "MSV_DNS=1",
+    own && o.backups && "MSV_BACKUPS=1", dirs.length > 0 && `MSV_BACKUP_DIRS=${dirs.join(",")}`, o.borgmatic && "MSV_BORGMATIC=1"];
   if (o.npm !== undefined && !npmProblem(o)) env.push(`MSV_NPM=${path || "install"}`, !path && address !== "" && `MSV_NPM_URL=${address}`, !path && o.npmAuto === false && "MSV_NPM_AUTO=0");
   return env.filter(Boolean).map((v) => `${v} `).join("");
 }

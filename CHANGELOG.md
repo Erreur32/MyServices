@@ -11,6 +11,22 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.73.0 (2026-12-21)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **« Detect » for a new Linux agent** (`MSV_AUTO=1`, ticked by default): the install turns on sudo, disk health, local DNS and backups only if the machine has them, so no root right is given for nothing. A Nginx Proxy Manager running in Docker is offered on the terminal (its account is asked there); without jq, a published admin port or a terminal, it is skipped and the install goes on.
+- **Tooltips on the option badges** of every agent (Linux and Windows): installed or not, what the option reads, and what happens on a machine without it. The install form uses the same plain sentences.
+
+### Changed
+- **Least rights for `MSV_SUDO`**: each sudo rule (needrestart, fail2ban, ss) is set only when its tool is on the machine. Agent 24 recognises its sudo by any of these rules.
+- **Automatic updates ticked by default** for a new agent, Linux and Windows: the scripts are signed by the author and an unsigned one is refused. **Disk health ticked by default** for a new Windows agent.
+- The key button of an agent is now **« Regenerate the token »** (round arrows); its tooltip says it is also how the options of an agent are changed.
+
+### Removed
+- The **borgmatic box** of the install page: `MSV_BORGMATIC=1` still works by hand, and an agent that has it keeps its badge and its option.
+
 ## v0.72.0 (2026-12-21)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

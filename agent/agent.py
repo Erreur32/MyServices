@@ -182,14 +182,17 @@ def smart_rule(rules, options="-H"):
     return True if "*" in disks or "NOPASSWD: ALL" in rules else sorted(disks)
 
 
+SUDO_MARKS = ("needrestart -b -r l", "fail2ban-client banned", " -tlnpH")   # the rules of MSV_SUDO (install.sh)
+
+
 def sudo_rules(now):
     """What the sudo rules allow, read by `sudo -n -l` (it runs nothing and mails nothing) once every SUDO_EVERY: "on" when the install
-    gave them (MSV_SUDO, needrestart is always one of them), "smart" (verdict only) and "smartFull" when smartctl is allowed (MSV_SMART): the
+    gave them (MSV_SUDO: one of SUDO_MARKS, each set only when its tool is there), "smart" (verdict only) and "smartFull" when smartctl is allowed (MSV_SMART): the
     list of its disks, or True for every disk (a rule with a wildcard, set by an install older than agent 19)."""
     state = load_cache(SUDO_STATE)
     if now - state.get("at", 0) >= SUDO_EVERY or "smartFull" not in state:
         rules = run("sudo -n -l", 10)[1]
-        state = {"at": now, "on": "needrestart" in rules, "smart": smart_rule(rules), "smartFull": smart_rule(rules, "-H -A")}
+        state = {"at": now, "on": any(r in rules for r in SUDO_MARKS), "smart": smart_rule(rules), "smartFull": smart_rule(rules, "-H -A")}
         save_cache(state, SUDO_STATE)
     return state
 
