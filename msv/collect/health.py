@@ -1291,16 +1291,18 @@ def windows_smart(pd) -> dict:
         status = d.get("h")
         facts = {k: int(d[w]) for k, w in (("wear_pct", "w"), ("temp", "tp"), ("bad_sectors", "re"), ("hours", "ph"))
                  if isinstance(d.get(w), (int, float)) and not isinstance(d.get(w), bool) and d[w] >= 0}
-        if facts.get("wear_pct", 0) > 100:
-            facts.pop("wear_pct")
+        for k, top in (("wear_pct", 100), ("temp", 150)):   # 0: a counter the disk does not fill (seen on Gamer32: 0 % on a 29 000 h SSD, 0 °C)
+            if not 0 < facts.get(k, 0) <= top:
+                facts.pop(k, None)
         disks.append(smart.judge({"device": str(d.get("n") or "?")[:80], "healthy": status == "Healthy",
                                   "failed": status not in ("Healthy", "", None), **facts}))
     return {"accessible": bool(disks), "disks": disks}
 
 
 # Last results of a scheduled task that are no failure: running (0x41301), never run yet (0x41303), stopped by the user (0x41306), queued
-# (0x41325), already running (0x8004131F), not started because its conditions were not met, on battery for instance (0x800710E0)
-WIN_TASK_NOT_FAILED = {0x41301, 0x41303, 0x41306, 0x41325, 0x8004131F, 0x800710E0}
+# (0x41325), already running (0x8004131F), not started because its conditions were not met, on battery for instance (0x800710E0), ended
+# because the user logged off (0x40010004, CreateExplorerShellUnelevatedTask), blocked by a group policy (0x800704EC); seen on Gamer32
+WIN_TASK_NOT_FAILED = {0x41301, 0x41303, 0x41306, 0x41325, 0x8004131F, 0x800710E0, 0x40010004, 0x800704EC}
 WIN_TASK_DAYS = 35   # a task that failed longer ago and never ran since (a monthly one, at most) is not said any more
 
 
