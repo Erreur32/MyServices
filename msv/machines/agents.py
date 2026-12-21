@@ -23,7 +23,7 @@ from msv.machines import agent_signing
 from msv.machines.agent_reports import DEFAULT_INTERVAL, FRESH_MULT, fresh_reports
 from msv.machines.winname import windows_name
 
-VERSION = "15"               # Windows agent (agent.ps1); 13: says whether the PC takes new scripts, and checks their signature; 14: never follows a redirect with its token; 15: may trust the certificate of MyServices itself, by its fingerprint
+VERSION = "16"               # Windows agent (agent.ps1); 13: says whether the PC takes new scripts, and checks their signature; 14: never follows a redirect with its token; 15: may trust the certificate of MyServices itself, by its fingerprint; 16: « disks » box (reliability counters), scheduled tasks, unexpected shutdowns and blue screens
 LINUX_VERSION = "23"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed; 19: SMART asked only for the disks its sudo rules name; 20: the machine may refuse new scripts, and checks their signature; 21: never follows a redirect with its token; 22: may trust the certificate of MyServices itself; 23: wear and bad sectors of the disks (smartctl -A)
 INSTALL_REV = 3               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
 KINDS = ("windows", "linux")
@@ -39,7 +39,7 @@ MAX_BODY = 256 * 1024     # octets : un relevé fait quelques ko (compressé en 
 MAX_UNZIPPED = 2 * 1024 * 1024   # octets : un relevé gzip une fois décompressé (au-delà : refusé, jamais décompressé en entier)
 # Windows report blocks the agent reads only every 6 h (hardware, physical disks, running services): absent from a report, they are kept
 # from the previous one, so the machine does not lose them between two full reads
-SLOW_KEYS = ("hw", "pd", "sv")
+SLOW_KEYS = ("hw", "pd", "sv", "bk")   # bk: the backup folders (agent 16), null once its box is off
 MIN_INTERVAL, MAX_INTERVAL = 60, 86400
 MAX_LINUX_CMDS, MAX_LINUX_OUT, MAX_LINUX_CMD = 60, 200_000, 6000   # a Linux report: commands per report, characters per output and per command
 MIN_GAP = 60              # s: an agent sends at most one report per minute (the rest is ignored)
@@ -422,8 +422,11 @@ def is_vm(report: dict | None) -> bool:
 
 
 def _raw_options(report: dict | None) -> dict:
-    """The « options » line of a Linux agent report, as sent; {} when missing or unreadable."""
-    got = (((report or {}).get("data") or {}).get("cmds") or {}).get("options")
+    """The « options » line of a Linux agent report, or the « opt » key of a Windows one (agent 16), as sent; {} when missing or unreadable."""
+    data = (report or {}).get("data") or {}
+    if isinstance(data.get("opt"), dict):
+        return data["opt"]
+    got = (data.get("cmds") or {}).get("options")
     try:
         raw = json.loads(got[1]) if isinstance(got, list) and len(got) == 2 else {}
     except (TypeError, ValueError):
@@ -438,6 +441,18 @@ def install_behind(report: dict | None) -> bool:
     return isinstance(rev, int) and not isinstance(rev, bool) and rev < INSTALL_REV
 
 
+def win_folder(path: str) -> bool:
+    """A Windows folder that may go in a pasted PowerShell command: a full one (backups.WIN_PATH_RE), no quote that would end its text, no comma
+    (the separator of MSV_BACKUP_DIRS), no « .. »."""
+    from msv.backups.backups import WIN_PATH_RE
+    return bool(WIN_PATH_RE.match(path)) and not any(c in path for c in "',") and ".." not in path.split("\\")
+
+
+def safe_dirs(found) -> list[str]:
+    """The backup folders an agent says it reads that may go in a pasted command: Linux (SAFE_PATH) or Windows (win_folder)."""
+    return [d for d in found if isinstance(d, str) and (SAFE_PATH.fullmatch(d) or win_folder(d))] if isinstance(found, list) else []
+
+
 def options_of(report: dict | None) -> dict:
     """What a Linux agent says its install reads, in the words of the install page (AgentOptions): only what is set, and only safe paths,
     because these values go in a command the admin pastes as root."""
@@ -449,8 +464,7 @@ def options_of(report: dict | None) -> dict:
         out["docker"] = True
     if any("smartctl -H" in c for c in ((report or {}).get("data") or {}).get("cmds") or {}):   # an agent older than 23 reads the disks without saying so
         out["smart"] = True
-    found = raw.get("backupDirs")
-    dirs = [d for d in found if isinstance(d, str) and SAFE_PATH.fullmatch(d)] if isinstance(found, list) else []
+    dirs = safe_dirs(raw.get("backupDirs"))
     if dirs:
         out["backupDirs"] = ",".join(dirs)
     npm = raw.get("npm")

@@ -82,6 +82,7 @@ DOCKER_MEM_CRIT_PCT = 80
 APT_CRIT_N = 20  # paquets en attente : au-dela, systeme visiblement pas maintenu
 UPDATES_LISTED = 30  # packages (apt) or Windows updates named in the list; the count stays exact beyond
 CPU_WARN_PCT = 90   # Windows : % CPU instantané (pas de load average)
+CPU_SUSTAIN_S = 600   # Windows: busy for less than this (a game, a build): no alert yet, the processor must stay busy (track_busy)
 LOAD_WARN_MULT = 1.5   # load avg 1min > mult × ncpu
 LOAD_CRIT_MULT = 3.0
 SSH_AUTH_WARN_N = 20    # tentatives échouées / 24h
@@ -104,6 +105,13 @@ KERNEL_IGNORE_RE = re.compile(
     r"|kernel:$"   # a kernel line with no text (printed at boot, seen on Tower 2026-11-06): nothing to report
 )
 # ───────────── Machines surveillées ─────────────
+
+def as_list(v) -> list:
+    """A value of a PowerShell report as a list: PowerShell sends a lone item as itself rather than in a list; nothing gives []."""
+    if isinstance(v, list):
+        return v
+    return [v] if v else []
+
 
 def _list_of(m: dict, key: str) -> list:
     """Réglage de machine attendu sous forme de liste (sinon vide)."""
@@ -333,6 +341,16 @@ def collect_docker(run, stopped_ok=()) -> dict:
     }
 
 
+def windows_docker(dk, stopped_ok=()) -> dict:
+    """`docker ps -a` of a Windows report (WIN_PS key dk: name|image|ports|status|networks) as the Docker control of Linux, with the
+    containers left stopped on purpose (stopped_ok). No dk: docker.exe absent, or not reachable by the account that reads."""
+    if dk is None:
+        return {"accessible": False, "reason": "windows"}
+    rows = [(str(ln).split("|") + [""] * 4)[:4] for ln in (dk if isinstance(dk, list) else [dk])][:200]
+    text = "\n".join(f"{f[0].strip()}|{f[3].strip()}|{f[1].strip()}" for f in rows if f[0].strip())
+    return collect_docker(lambda cmd, timeout=0: (0, text) if cmd == DOCKER_PS_CMD else (1, ""), stopped_ok)
+
+
 def collect_apt(run) -> dict:
     """Compte + échantillon des paquets upgradable en un seul appel `apt list`.
 
@@ -383,6 +401,44 @@ def journal_age_s(line: str, now: datetime) -> float | None:
     if day != now.day or at > now + timedelta(minutes=10):   # a few minutes ahead: the clocks differ a little, still today
         at -= timedelta(days=1)
     return max((now - at).total_seconds(), 0.0)
+
+
+_WIN_EVENT_TIME_RE = re.compile(r"^(\d{2})/(\d{2}) (\d{2}):(\d{2})\s")   # « 21/12 14:05 Ntfs … » (WIN_PS): day/month and time, local time of the PC
+
+
+def win_event_age_s(line: str, now: datetime) -> float | None:
+    """Seconds since a Windows event line (WIN_PS key ev) was written, None when it has no readable time. No year in the line: a date
+    still to come is from last year (the agent reads 24 h)."""
+    m = _WIN_EVENT_TIME_RE.match(line)
+    if not m:
+        return None
+    day, month, hh, mm = (int(x) for x in m.groups())
+    try:
+        at = now.replace(month=month, day=day, hour=hh, minute=mm, second=0, microsecond=0)
+        if at > now + timedelta(minutes=10):   # a few minutes ahead: the clocks differ a little
+            at = at.replace(year=at.year - 1)
+    except ValueError:
+        return None
+    return max((now - at).total_seconds(), 0.0)
+
+
+def windows_events(ev, hc: dict | None = None, now: datetime | None = None) -> dict:
+    """The System log errors of a Windows report (WIN_PS key ev, newest first) as the kernel control. With the machine (hc), its window
+    (kernel_hours, 6 h by default) and the messages marked as known (kernel_ignore) apply as on Linux; without it, every line read (24 h)."""
+    lines = [str(e)[:200] for e in as_list(ev)]
+    if hc is None:
+        return {"has_errors": bool(lines), "samples": lines[:8]}
+    limit, now = kernel_hours(hc.get("kernel_hours")) * 3600, now or datetime.now()
+    kept, hidden, is_known = [], 0, kernel_known.matcher(hc.get("kernel_ignore"))
+    for ln in lines:
+        age = win_event_age_s(ln, now)
+        if age is not None and age > limit:
+            continue
+        if is_known(ln):
+            hidden += 1
+            continue
+        kept.append(ln)
+    return {"has_errors": bool(kept), "samples": kept[:8], "hours": limit // 3600, **({"known": hidden} if hidden else {})}
 
 
 def kernel_hours(value) -> int:
@@ -669,6 +725,26 @@ def track_heat(h: dict, warn_c, prev_since, now: float) -> None:
     temp["level"] = temp_level(temp)
 
 
+def track_busy(h: dict, prev_since, now: float) -> None:
+    """Writes on a Windows machine's load since when its processor is above CPU_WARN_PCT (`busy_since`, kept from the previous pass
+    through health.json, and `busy_s` the seconds so far), for load_level(). Back under the threshold, it forgets."""
+    load = h.get("load")
+    if not isinstance(load, dict):
+        return
+    cpu = load.get("cpu_pct")
+    if isinstance(cpu, (int, float)) and cpu >= CPU_WARN_PCT:
+        load["busy_since"] = prev_since if isinstance(prev_since, (int, float)) else now
+        load["busy_s"] = max(0, round(now - load["busy_since"]))
+    else:
+        load.pop("busy_since", None)
+        load.pop("busy_s", None)
+
+
+def busy_since_of(hosts: list[dict]) -> dict:
+    """{host id: epoch since when its processor is busy}, kept in health.json like hot_since_of."""
+    return {h["id"]: h["load"]["busy_since"] for h in hosts if isinstance(h.get("load"), dict) and h["load"].get("busy_since") is not None}
+
+
 def track_checks(hosts: list[dict], prev: dict, now: float) -> dict:
     """Since when each control has been in warn or crit: writes `check_s` (control -> seconds) on each machine and returns {host id: {control: epoch}},
     kept in health.json for the next pass. A control back to ok forgets its date; a machine not read this pass keeps its dates, and the seconds
@@ -678,6 +754,9 @@ def track_checks(hosts: list[dict], prev: dict, now: float) -> dict:
         old, temp = prev.get(h["id"]) or {}, h.get("temp")
         if isinstance(temp, dict) and isinstance(temp.get("hot_since"), (int, float)):
             temp["hot_s"] = max(0, round(now - temp["hot_since"]))
+        load = h.get("load")
+        if isinstance(load, dict) and isinstance(load.get("busy_since"), (int, float)):
+            load["busy_s"] = max(0, round(now - load["busy_since"]))
         if "checks" not in h:
             since[h["id"]] = old
             continue
@@ -1102,6 +1181,11 @@ def system_levels(sys_: dict) -> dict[str, str]:
 # serveur garde ceux du relevé précédent (agents.SLOW_KEYS). Une seule requête Win32_Service pour les services arrêtés et en marche.
 # Matériel (lecture seule, sans droits particuliers) : m=fabricant, mo=modèle, bios, cpu, cc/cl=cœurs physiques/logiques, ram=Go,
 # gpu=[{n=nom, r=résolution}], net=[{n=carte, ip=IPv4}] (jamais d'adresse MAC), dom=domaine ou groupe de travail, wu=dernière mise à jour installée.
+# MSV_SMART (agent installed with the « disks » box): pd also carries the reliability counters, w=wear %, tp=°C, re=uncorrected read errors,
+# ph=power-on hours; opt says the box to the page. ev: errors of disks, NTFS, hardware, every critical event (41: power lost), 6008 (unexpected
+# shutdown) and the blue screens (SystemErrorReporting 1001). MSV_BK (agent, « backups » box): the folders the install allows, read every 6 h
+# into bk: p=folder, n=files, s=bytes, f=the 200 newest (r=path inside it, m=epoch, s=bytes), x=missing, u=unreadable; null once the box is off.
+# tk: scheduled tasks outside \Microsoft\, c=count, f=those whose last result is not 0.
 WIN_PS = r"""
 $ErrorActionPreference='SilentlyContinue';$ProgressPreference='SilentlyContinue';$o=@{};$t=(Get-Date).AddHours(-24)
 $o.disks=@(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3'|%{@{m=$_.DeviceID;s=[double]$_.Size;f=[double]$_.FreeSpace}})
@@ -1114,8 +1198,10 @@ $seen=@{};$quiet=0;for($i=0;$i -lt 20 -and $quiet -lt 6;$i++){if($i){Start-Sleep
 $o.ports=@($seen.Keys|%{$f=$_ -split '\|';@{p=[int]$f[0];a=$f[1];n=$pm[[int]$f[2]]}}|Sort-Object {$_.p},{$_.a}|Select-Object -First 400)
 $k='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion';$o.reboot=(Test-Path "$k\WindowsUpdate\Auto Update\RebootRequired") -or (Test-Path "$k\Component Based Servicing\RebootPending")
 $slow=-not $env:MSV_SKIP
-if($slow){$o.pd=@(Get-PhysicalDisk|%{@{n=$_.FriendlyName;h=[string]$_.HealthStatus}})}
-$o.ev=@(Get-WinEvent -FilterHashtable @{LogName='System';Level=1,2;StartTime=$t} -MaxEvents 300|?{$_.Level -eq 1 -or $_.ProviderName -match 'disk|Ntfs|volmgr|stor|WHEA'}|Select-Object -First 8|%{'{0} {1} {2}' -f $_.TimeCreated.ToString('dd/MM HH:mm'),$_.ProviderName,(($_.Message -split "`n")[0]).Trim()})
+if($slow){$o.pd=@(Get-PhysicalDisk|%{$d=@{n=$_.FriendlyName;h=[string]$_.HealthStatus};if($env:MSV_SMART -eq '1'){try{$c=$_|Get-StorageReliabilityCounter -ErrorAction Stop;$d.w=$c.Wear;$d.tp=$c.Temperature;$d.re=$c.ReadErrorsUncorrected;$d.ph=$c.PowerOnHours}catch{}};$d})}
+if($env:MSV_SMART){$bd=@();if($env:MSV_BK){$bd=@($env:MSV_BK|ConvertFrom-Json|%{[string]$_})};$o.opt=@{smart=($env:MSV_SMART -eq '1');backups=($bd.Count -gt 0);backupDirs=$bd}
+if($slow){$o.bk=$null;if($bd.Count){$o.bk=@($bd|Select-Object -First 20|%{$p=$_;$e=@{p=$p};if(Test-Path -LiteralPath $p -PathType Container){try{$fs=@(Get-ChildItem -LiteralPath $p -File -Recurse -Depth 4 -ErrorAction Stop);$e.n=$fs.Count;$e.s=[double](($fs|Measure-Object Length -Sum).Sum);$e.f=@($fs|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 200|%{@{r=$_.FullName.Substring($p.TrimEnd('\').Length+1);m=[int64](($_.LastWriteTimeUtc-[datetime]'1970-01-01').TotalSeconds);s=[double]$_.Length}})}catch{$e.u=1}}else{$e.x=1};$e})}}}
+$o.ev=@(Get-WinEvent -FilterHashtable @{LogName='System';Level=1,2;StartTime=$t} -MaxEvents 300|?{$_.Level -eq 1 -or $_.ProviderName -match 'disk|Ntfs|volmgr|stor|WHEA|SystemErrorReporting' -or $_.Id -eq 6008}|Select-Object -First 20|%{'{0} {1} {2}' -f $_.TimeCreated.ToString('dd/MM HH:mm'),$_.ProviderName,(($_.Message -split "`n")[0]).Trim()})
 try{$o.fail=@(Get-WinEvent -FilterHashtable @{LogName='Security';Id=4625;StartTime=$t} -MaxEvents 1000 -ErrorAction Stop).Count}catch{$o.fail=$(if($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*'){0}else{-1})}
 if($env:MSV_UPD){$o.upd=@($env:MSV_UPD|ConvertFrom-Json)}else{try{$r=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0 and Type='Software'");$o.upd=@($r.Updates|%{$_.Title})}catch{$o.upd=$null}}
 $h=@{};if($slow){try{$cs=Get-CimInstance Win32_ComputerSystem;$h.m=[string]$cs.Manufacturer;$h.mo=[string]$cs.Model;$h.ram=[math]::Round($cs.TotalPhysicalMemory/1GB,1);$h.dom=$(if($cs.PartOfDomain){[string]$cs.Domain}else{'WORKGROUP: '+$cs.Workgroup})}catch{}
@@ -1129,6 +1215,7 @@ $o.sv=@($sa|?{$_.State -eq 'Running'}|Select-Object -First 300|%{@{n=[string]$_.
 try{if(Get-Command docker.exe -ErrorAction Stop){$l=@(& docker.exe ps -a --format '{{.Names}}|{{.Image}}|{{.Ports}}|{{.Status}}|{{.Networks}}' 2>$null);if($LASTEXITCODE -eq 0){$o.dk=@($l|Select-Object -First 200|%{[string]$_})}}}catch{}
 try{if(Get-Command Get-VM -ErrorAction Stop){$o.hv=@(Get-VM|Select-Object -First 200|%{@{n=[string]$_.Name;s=[string]$_.State;c=[int]$_.ProcessorCount;m=[double]$_.MemoryAssigned;x=[double]$_.MemoryStartup;u=[int]$_.Uptime.TotalSeconds}})}}catch{}
 $ev={param($l,$f)try{Get-WinEvent -FilterHashtable @{LogName=$l} -MaxEvents 50 -ErrorAction Stop|?{& $f $_}|Select-Object -First 1|%{@{t=$_.TimeCreated.ToUniversalTime().ToString('o');i=$_.Id;l=$_.Level;m=(($_.Message -split "`n")[0]).Trim()}}}catch{}}
+try{$tk=@(Get-ScheduledTask -ErrorAction Stop|?{$_.TaskPath -notlike '\Microsoft\*' -and $_.State -ne 'Disabled'}|Select-Object -First 200);$o.tk=@{c=$tk.Count;f=@($tk|%{$i=$_|Get-ScheduledTaskInfo;if($i.LastTaskResult){@{n=$_.TaskPath.TrimStart('\')+$_.TaskName;r=[int64]$i.LastTaskResult;t=$(if($i.LastRunTime){$i.LastRunTime.ToUniversalTime().ToString('o')}else{''})}}}|Select-Object -First 20)}}catch{}
 $o.va=& $ev 'Veeam Agent' {param($e)$e.Id -eq 190}
 $o.wb=& $ev 'Microsoft-Windows-Backup' {param($e)$e.Id -eq 4 -or $e.Level -le 2}
 if($slow){$o.hw=$h}
@@ -1201,6 +1288,64 @@ def _titles(upd) -> list[str] | None:
     return out
 
 
+def windows_smart(pd) -> dict:
+    """Physical disks of a Windows report (WIN_PS key pd) as the SMART control: Windows' own verdict (HealthStatus), and with the « disks » box
+    of the agent its reliability counters, judged like smartctl (smart.judge): wear, uncorrected read errors, hours, temperature."""
+    disks = []
+    for d in as_list(pd):
+        if not isinstance(d, dict):
+            continue
+        status = d.get("h")
+        facts = {k: int(d[w]) for k, w in (("wear_pct", "w"), ("temp", "tp"), ("bad_sectors", "re"), ("hours", "ph"))
+                 if isinstance(d.get(w), (int, float)) and not isinstance(d.get(w), bool) and d[w] >= 0}
+        for k, top in (("wear_pct", 100), ("temp", 150)):   # 0: a counter the disk does not fill (seen on Gamer32: 0 % on a 29 000 h SSD, 0 °C)
+            if not 0 < facts.get(k, 0) <= top:
+                facts.pop(k, None)
+        disks.append(smart.judge({"device": str(d.get("n") or "?")[:80], "healthy": status == "Healthy",
+                                  "failed": status not in ("Healthy", "", None), **facts}))
+    return {"accessible": bool(disks), "disks": disks}
+
+
+# Last results of a scheduled task that are no failure: running (0x41301), never run yet (0x41303), stopped by the user (0x41306), queued
+# (0x41325), already running (0x8004131F), not started because its conditions were not met, on battery for instance (0x800710E0), ended
+# because the user logged off (0x40010004, CreateExplorerShellUnelevatedTask), blocked by a group policy (0x800704EC); seen on Gamer32
+WIN_TASK_NOT_FAILED = {0x41301, 0x41303, 0x41306, 0x41325, 0x8004131F, 0x800710E0, 0x40010004, 0x800704EC}
+WIN_TASK_DAYS = 35   # a task that failed longer ago and never ran since (a monthly one, at most) is not said any more
+
+
+def _task_failure(f, now: float) -> str | None:
+    """« name (0xCODE) » of a scheduled task whose last run failed in the last WIN_TASK_DAYS; None for a result that is no failure, or older."""
+    code = f.get("r") if isinstance(f, dict) else None
+    if not isinstance(code, int) or isinstance(code, bool) or (code & 0xFFFFFFFF) in WIN_TASK_NOT_FAILED:
+        return None
+    try:
+        age = now - datetime.fromisoformat(str(f.get("t") or "").replace("Z", "+00:00")[:32]).timestamp()
+    except ValueError:
+        age = 0   # no date: said
+    return f"{str(f.get('n') or '?')[:120]} (0x{code & 0xFFFFFFFF:X})" if age <= WIN_TASK_DAYS * 86400 else None
+
+
+def windows_tasks(tk, now: float | None = None) -> dict | None:
+    """Scheduled tasks of a Windows report (WIN_PS key tk) as the timers control of Linux: those outside \\Microsoft\\ whose last run failed
+    in the last WIN_TASK_DAYS. None: an agent too old to read them."""
+    if not isinstance(tk, dict):
+        return None
+    now = now or time.time()
+    failed = [x for x in (_task_failure(f, now) for f in as_list(tk.get("f"))) if x]
+    count = tk.get("c")
+    return {"available": True, "total": count if isinstance(count, int) and not isinstance(count, bool) else len(failed), "failed": failed[:20]}
+
+
+def windows_system(raw: dict) -> dict | None:
+    """The system part of a Windows report: name, version, build and boot, and its scheduled tasks (the timers check)."""
+    os_ = raw.get("os") if isinstance(raw.get("os"), dict) else None
+    out = {"os": windows_name(os_.get("n"), os_.get("b")), "version": os_.get("v"), "build": os_.get("b"), "boot": raw.get("boot")} if os_ else {}
+    tasks = windows_tasks(raw.get("tk"))
+    if tasks:
+        out["timers"] = tasks
+    return out or None
+
+
 # Automatic services that stop with a non-zero code and are not broken: 1077 (ERROR_SERVICE_NEVER_STARTED, never started since boot)
 # and the trigger-start services (t: a TriggerInfo key), which Windows starts on an event and stops again when idle.
 WIN_SVC_NOT_FAILED = {1077}
@@ -1211,8 +1356,9 @@ def _windows_service_failed(s) -> bool:
     return isinstance(s, dict) and s.get("e") not in WIN_SVC_NOT_FAILED and not s.get("t")
 
 
-def parse_windows(raw: dict) -> dict:
-    """Relevé PowerShell -> mêmes champs que la collecte Linux (rendu, niveaux et alertes communs)."""
+def parse_windows(raw: dict, hc: dict | None = None) -> dict:
+    """Relevé PowerShell -> mêmes champs que la collecte Linux (rendu, niveaux et alertes communs). With the machine (hc), its own settings
+    apply as on Linux: containers left stopped on purpose, window and known messages of the system log."""
     gb = 1024 ** 3
     disks = []
     for d in raw.get("disks") or []:
@@ -1227,24 +1373,21 @@ def parse_windows(raw: dict) -> dict:
     disks.sort(key=lambda d: d["used_pct"], reverse=True)
     upd = _titles(raw.get("upd"))
     fail = raw.get("fail")
-    pd = raw.get("pd") or []
     return {
         "disks": disks,
         "systemd": {"failed": [{"unit": s.get("n", "?"), "active": "arrêté", "sub": f"code {s.get('e')}",
                                 "desc": s.get("d", "")} for s in raw.get("svc") or [] if _windows_service_failed(s)]},
-        "docker": {"accessible": False, "reason": "windows"},
+        "docker": windows_docker(raw.get("dk"), (hc or {}).get("stopped_ok")),
         "apt": {"upgradable": len(upd), "sample": upd[:8], "available": True} if isinstance(upd, list)
                else {"upgradable": 0, "sample": [], "available": False},
-        "kernel": {"has_errors": bool(raw.get("ev")), "samples": [str(e)[:200] for e in raw.get("ev") or []]},
+        "kernel": windows_events(raw.get("ev"), hc),
         "reboot_required": bool(raw.get("reboot")),
         "load": {"load_1": 0.0, "ncpu": raw.get("ncpu") or 1, "available": raw.get("cpu") is not None,
                  "cpu_pct": raw.get("cpu"), "boot": raw.get("boot")},
         "ssh_auth": {"failed_24h": fail, "available": True} if isinstance(fail, int) and fail >= 0
                     else {"failed_24h": 0, "available": False, "reason": "journal Sécurité réservé aux administrateurs"},
-        "smart": {"accessible": bool(pd), "disks": [{"device": d.get("n", "?"), "healthy": d.get("h") == "Healthy",
-                                                     "failed": d.get("h") not in ("Healthy", "", None)} for d in pd]},
-        "system": {"os": windows_name((raw.get("os") or {}).get("n"), (raw.get("os") or {}).get("b")), "version": (raw.get("os") or {}).get("v"), "build": (raw.get("os") or {}).get("b"),
-                   "boot": raw.get("boot")} if isinstance(raw.get("os"), dict) else None,
+        "smart": windows_smart(raw.get("pd")),
+        "system": windows_system(raw),
         "hardware": hardware_of_raw(raw.get("hw")),
         "res": ({"available": True, "cpu_pct": round(raw["cpu"], 1), "mem_pct": round(raw["mem"], 1)}
                 if isinstance(raw.get("cpu"), (int, float)) and isinstance(raw.get("mem"), (int, float)) else {"available": False}),
@@ -1304,7 +1447,7 @@ def collect_windows(host: dict) -> dict:
         return {**base, "reachable": False, "disks": [], "systemd": {"failed": []},
                 "docker": {"accessible": False, "reason": "windows"}, "level": "down", **_EMPTY_HOST_EXTRAS,
                 "error": (out or "")[-200:]}
-    h = {**base, "reachable": True, **parse_windows(raw)}
+    h = {**base, "reachable": True, **parse_windows(raw, host)}
     h["level"] = host_level(h)
     return h
 
@@ -1335,8 +1478,7 @@ def host_from_agent(hc: dict, a: dict) -> dict:
         h = {**collect_linux(hc, replay_runner(data.get("cmds"))), **base, "source": "agent", "agent_seen": a["seen"]}
         h["level"] = host_level(h)
         return h
-    h = {**base, "reachable": True, **parse_windows(data), "source": "agent", "agent_seen": a["seen"]}
-    h["docker"] = {"accessible": False, "reason": "agent"}
+    h = {**base, "reachable": True, **parse_windows(data, hc), "source": "agent", "agent_seen": a["seen"]}
     h["level"] = host_level(h)
     return h
 
@@ -1361,7 +1503,7 @@ def parse_agent_data(hc: dict, data: dict) -> dict:
     """Champs de santé lus dans le relevé d'un agent, Linux (sorties rejouées) ou Windows (PowerShell)."""
     if data.get("kind") == "linux":
         return collect_linux(hc, replay_runner(data.get("cmds")))
-    return parse_windows(data)
+    return parse_windows(data, hc)
 
 
 # ───────────── Fusion des sources (SSH, agent, Beszel) ─────────────
@@ -1668,8 +1810,10 @@ def kernel_name(kernel: dict) -> str:
 def load_level(load: dict) -> str:
     if not load.get("available"):
         return "na"
-    if load.get("cpu_pct") is not None:  # Windows : % CPU instantané
-        return "warn" if load["cpu_pct"] >= CPU_WARN_PCT else "ok"
+    if load.get("cpu_pct") is not None:  # Windows: instant % CPU, an alert once busy for CPU_SUSTAIN_S (busy_s, counted by track_busy)
+        busy_s = load.get("busy_s")
+        short = isinstance(busy_s, (int, float)) and busy_s < CPU_SUSTAIN_S
+        return "warn" if load["cpu_pct"] >= CPU_WARN_PCT and not short else "ok"
     ratio = load["load_1"] / load["ncpu"]
     if ratio >= LOAD_CRIT_MULT:
         return "crit"
@@ -2417,6 +2561,7 @@ def main() -> None:
     except (OSError, ValueError):
         prev_state = {}
     prev_levels, prev_hot, now = prev_state.get("levels", {}), prev_state.get("hot", {}), time.time()
+    prev_busy = prev_state.get("busy", {})
     apis = api_systems(meta, cached_only=bool(only), fresh={ip for ip, a in agents.items() if agent_fresh(a)})
     # Beszel is read for a whole pass, or for the one machine asked for (even a « often off » one: Beszel may be telling it is up)
     needs_beszel = any(hc["target"] is None or "beszel" in source_order(hc, agents.get(hc["ip"])) for hc in candidates if not only or hc["ip"] in only)
@@ -2435,6 +2580,7 @@ def main() -> None:
                 asleep.append(asleep_entry(hc, agents.get(hc["ip"])))
             continue
         track_heat(h, hc.get("temp_warn_c"), prev_hot.get(h["id"]), now)
+        track_busy(h, prev_busy.get(h["id"]), now)
         apply_limits(h, hc)
         if not dry and isinstance(h.get("docker"), dict) and h["docker"].get("states"):   # fresh `docker ps -a`: the services keep the real container states between two inventories
             inventory_cache.update_states(DOCKER_CACHE, hc["ip"], h["docker"]["states"])
@@ -2500,7 +2646,7 @@ def main() -> None:
 
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps({"last_run": ts, "overall_level": overall,
-                                      "levels": {h["id"]: h["level"] for h in hosts}, "hot": hot_since_of(hosts), "since": check_since}, indent=2), encoding="utf-8")
+                                      "levels": {h["id"]: h["level"] for h in hosts}, "hot": hot_since_of(hosts), "busy": busy_since_of(hosts), "since": check_since}, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

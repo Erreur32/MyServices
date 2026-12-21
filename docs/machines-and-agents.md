@@ -25,18 +25,20 @@ The Windows agent is one small script. The table lists what it reads on a PC and
 |---|---|---|
 | CPU load and memory | Yes | Beszel, windows_exporter (Prometheus), Netdata |
 | Disk usage, per drive | Yes | Beszel, windows_exporter, Netdata |
-| Physical disk health | Yes | Beszel (SMART), windows_exporter |
+| Physical disk health; wear, read errors, temperature and hours with the « disks » box (`MSV_SMART`) | Yes | Beszel (SMART), windows_exporter |
 | Uptime and last boot | Yes | Beszel, windows_exporter |
 | Listening TCP ports and their program | Yes | Little by default; TCPView by hand |
 | Automatic services stopped in error | Yes | windows_exporter, Zabbix agent |
-| Critical system errors (disk, NTFS, WHEA), last 24 h | Yes | Graylog, Loki with Alloy, Wazuh |
+| Critical system errors (disk, NTFS, WHEA), unexpected shutdowns and blue screens, last 24 h | Yes | Graylog, Loki with Alloy, Wazuh |
+| Scheduled tasks whose last run failed (outside Microsoft's) | Yes | Zabbix agent, PRTG |
+| Backup folders: names, sizes, dates, with the « backups » box (`MSV_BACKUP_DIRS`) | Yes | Veeam ONE, Backup Radar |
 | Failed logons (count, last 24 h) | Yes (administrator account) | Wazuh, Graylog, Windows event forwarding |
 | Pending Windows updates | Yes | WSUS, Intune, PDQ Deploy, Lansweeper |
 | Reboot required | Yes | Patch managers |
 | Hardware: maker, model, BIOS, CPU, cores, RAM, GPU | Yes | GLPI with FusionInventory, Lansweeper, Snipe-IT |
 | Network cards and IPv4 address | Yes (no MAC address) | GLPI, Lansweeper; MynetworK for the MAC and vendor |
 | Running services | Yes (up to 300) | windows_exporter, Zabbix agent |
-| Docker containers on the PC: name, image, ports, state | Yes | Dockhand or Portainer (Docker API exposed), Dozzle |
+| Docker containers on the PC: name, image, ports, state, alert when one stops or is unhealthy | Yes | Dockhand or Portainer (Docker API exposed), Dozzle |
 | Presence: on, asleep or silent | Yes (the agent reports itself) | Uptime Kuma (ping or port), MynetworK |
 | Installation | One script, one scheduled task, one outgoing connection to MyServices | One service per tool, its own account or key, a port to open on the network |
 
@@ -58,6 +60,8 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 **Updates.** The agent card shows its version. **Update now** or the per-agent **Automatic** switch (off by default) makes the agent fetch the new script from MyServices at its next report. Before replacing itself, the agent checks the SHA-256, the signature of the author (the public key is in the script it was installed with) and that the version is newer: a script changed on the server, even a hacked one, is refused.
 
 **Who accepts updates.** A newly installed agent refuses the scripts the server offers, unless « Accept the new scripts » was ticked when making its command (`MSV_UPDATES=1`). Otherwise its updates are made by running a new command on it (Settings › Agents, « New command »). Agents installed before this choice keep accepting them; `MSV_UPDATES=0` makes them refuse.
+
+**Windows boxes.** « Disks » (`$env:MSV_SMART = '1'`) adds the reliability counters of each physical disk. « Backups » (`$env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save'`) lists those folders every 6 h (names, sizes, dates, never the content); the Backups page then offers them, and applies the pattern and depth of each followed location itself: MyServices can never ask the PC for another folder. `$env:MSV_BACKUPS = '0'` stops it. Running the installer again without them keeps the choices already made.
 
 **Install command.** It holds a code that works once, for 15 minutes, never the token of the agent.
 

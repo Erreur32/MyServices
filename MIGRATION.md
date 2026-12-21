@@ -5,6 +5,14 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.70.3 → 0.71.0
+
+**The server: nothing to do.** No database change and no new setting.
+
+**Windows agents:** version 16 is offered to the agents that accept updates (it is signed). The new « disks » and « backups » boxes are not set by an update: to use them, make a new command for the PC (Settings › Agents, « New command »), tick them, and paste it in an administrator PowerShell on the PC. The PC keeps its token and its other choices.
+
+**Windows system log:** its errors now stay « to watch » for 6 hours by default, like on Linux, instead of 24. Each machine can change it (its page › Settings › Options).
+
 ## 0.70.2 → 0.70.3
 
 **Nothing to do.** No database change, no new setting, and the agents stay the same.

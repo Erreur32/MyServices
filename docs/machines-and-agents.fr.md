@@ -25,18 +25,20 @@ L'agent Windows est un seul petit script. Le tableau montre ce qu'il lit sur un 
 |---|---|---|
 | Charge CPU et mémoire | Oui | Beszel, windows_exporter (Prometheus), Netdata |
 | Occupation des disques, par lecteur | Oui | Beszel, windows_exporter, Netdata |
-| Santé des disques physiques | Oui | Beszel (SMART), windows_exporter |
+| Santé des disques physiques ; usure, erreurs de lecture, température et heures avec la case « disques » (`MSV_SMART`) | Oui | Beszel (SMART), windows_exporter |
 | Durée de fonctionnement et dernier démarrage | Oui | Beszel, windows_exporter |
 | Ports TCP en écoute et leur programme | Oui | Peu par défaut ; TCPView à la main |
 | Services automatiques arrêtés en erreur | Oui | windows_exporter, agent Zabbix |
-| Erreurs système graves (disque, NTFS, WHEA), 24 h | Oui | Graylog, Loki avec Alloy, Wazuh |
+| Erreurs système graves (disque, NTFS, WHEA), arrêts brutaux et écrans bleus, 24 h | Oui | Graylog, Loki avec Alloy, Wazuh |
+| Tâches planifiées dont le dernier passage a échoué (hors Microsoft) | Oui | agent Zabbix, PRTG |
+| Dossiers de sauvegarde : noms, tailles, dates, avec la case « sauvegardes » (`MSV_BACKUP_DIRS`) | Oui | Veeam ONE, Backup Radar |
 | Échecs de connexion (nombre, 24 h) | Oui (compte administrateur) | Wazuh, Graylog, transfert des journaux Windows |
 | Mises à jour Windows en attente | Oui | WSUS, Intune, PDQ Deploy, Lansweeper |
 | Redémarrage nécessaire | Oui | Gestionnaires de correctifs |
 | Matériel : fabricant, modèle, BIOS, CPU, cœurs, RAM, GPU | Oui | GLPI avec FusionInventory, Lansweeper, Snipe-IT |
 | Cartes réseau et adresse IPv4 | Oui (pas d'adresse MAC) | GLPI, Lansweeper ; MynetworK pour la MAC et le fabricant |
 | Services en cours | Oui (jusqu'à 300) | windows_exporter, agent Zabbix |
-| Conteneurs Docker du PC : nom, image, ports, état | Oui | Dockhand ou Portainer (API Docker exposée), Dozzle |
+| Conteneurs Docker du PC : nom, image, ports, état, alerte quand l'un s'arrête ou est en mauvaise santé | Oui | Dockhand ou Portainer (API Docker exposée), Dozzle |
 | Présence : allumé, en veille ou muet | Oui (l'agent se signale lui-même) | Uptime Kuma (ping ou port), MynetworK |
 | Installation | Un script, une tâche planifiée, une seule connexion sortante vers MyServices | Un service par outil, son propre compte ou sa clé, un port à ouvrir sur le réseau |
 
@@ -58,6 +60,8 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 **Mises à jour.** La carte de l'agent affiche sa version. **Mettre à jour maintenant** ou l'interrupteur **Automatique** par agent (coupé par défaut) fait récupérer le nouveau script à MyServices au prochain relevé. Avant de se remplacer, l'agent contrôle le SHA-256, la signature de l'auteur (la clé publique est dans le script avec lequel il a été installé) et que la version est plus récente : un script modifié sur le serveur, même piraté, est refusé.
 
 **Qui accepte les mises à jour.** Un agent nouvellement installé refuse les scripts que le serveur propose, sauf si « Accepter les nouveaux scripts » a été coché en faisant sa commande (`MSV_UPDATES=1`). Sinon, ses mises à jour se font en lançant une nouvelle commande sur la machine (Réglages › Agents, « Nouvelle commande »). Les agents installés avant ce choix continuent de les accepter ; `MSV_UPDATES=0` les fait refuser.
+
+**Cases de Windows.** « Disques » (`$env:MSV_SMART = '1'`) ajoute les compteurs de fiabilité de chaque disque physique. « Sauvegardes » (`$env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save'`) liste ces dossiers toutes les 6 h (noms, tailles, dates, jamais le contenu) ; la page Sauvegardes les propose ensuite et applique elle-même le motif et la profondeur de chaque emplacement suivi : MyServices ne peut jamais demander un autre dossier au PC. `$env:MSV_BACKUPS = '0'` l'arrête. Relancer l'installateur sans elles garde les choix déjà faits.
 
 **Commande d'installation.** Elle porte un code qui sert une seule fois, pendant 15 minutes, jamais le jeton de l'agent.
 

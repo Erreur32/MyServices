@@ -11,6 +11,20 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.71.0 (2026-12-21)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **Windows agent 16, « disks » box:** the reliability counters of each physical disk (wear, uncorrected read errors, temperature, power-on hours), judged with the same thresholds as `smartctl` on Linux. A counter Windows leaves at 0 is shown as not read, never as « 0 % worn ».
+- **Windows agent 16, « backups » box:** the folders given at install (`$env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save'`) are listed every 6 hours (names, sizes, dates, never the content). The Backups page offers them, accepts `D:\…` folders, and applies the pattern and depth of each followed location itself: the server can never ask the PC for another folder. `$env:MSV_BACKUPS = '0'` stops it; running the installer again without these keeps the choice already made.
+- **Windows agent 16, scheduled tasks:** the tasks outside Microsoft's whose last run failed in the last 35 days count in the same check as the failed systemd timers on Linux. Results that are no failure (running, never run, on battery, user logged off, blocked by a policy) are ignored.
+- **Windows agent 16, crashes:** unexpected shutdowns (event 6008) and blue screens (Windows Error Reporting 1001) join the system log errors.
+
+### Changed
+- **Windows health follows the Linux settings:** Docker containers on a PC (`docker.exe`) are now checked (stopped, unhealthy, restarting), with the containers allowed to stay stopped; system log errors use the machine's window (6 h by default instead of a fixed 24 h) and its known messages.
+- **Windows processor:** the instant CPU reading warns only after ten minutes above 90 %, like the temperature: a game or a build no longer raises an alert.
+
 ## v0.70.3 (2026-12-21)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

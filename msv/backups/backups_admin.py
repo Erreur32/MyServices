@@ -275,9 +275,19 @@ def auto_default(state_file: Path) -> list[dict]:
     return added
 
 
+def folder_ok(path: str) -> bool:
+    """An absolute folder, Linux (/srv/backup) or Windows (D:\\Backups, read by its agent), no « .. », one line, at most 300 characters"""
+    from msv.backups.backups import WIN_PATH_RE
+    if len(path) > 300 or any(c in path for c in "\n\r\0"):
+        return False
+    if WIN_PATH_RE.match(path):
+        return ".." not in path.rstrip("\\").split("\\")
+    return path.startswith("/") and ".." not in path.split("/")
+
+
 def _check_path(path: str) -> None:
-    """An absolute folder, no « .. », one line, not the root"""
-    if not path.startswith("/") or ".." in path.split("/") or len(path) > 300 or "\n" in path or path == "/":
+    """An absolute folder (folder_ok), not the root"""
+    if not folder_ok(path) or path == "/":
         raise BackupError(f"dossier invalide : {path or '?'}")
 
 
@@ -317,7 +327,7 @@ IGNORE_MAX = 200
 def _ignore_folder(meta: dict, host_id: str, path: str, on: bool) -> None:
     if host_id not in {h["id"] for h in meta.get("hosts", [])}:
         raise BackupError("machine inconnue de l'inventaire des sauvegardes")
-    if not path.startswith("/") or len(path) > 300 or ".." in path.split("/"):
+    if not folder_ok(path):
         raise BackupError("dossier invalide")
     lists = meta.setdefault("discover_ignore", {})
     cur = [p for p in lists.get(host_id, []) if p != path] + ([path] if on else [])
