@@ -1313,22 +1313,25 @@ WIN_TASK_NOT_FAILED = {0x41301, 0x41303, 0x41306, 0x41325, 0x8004131F, 0x800710E
 WIN_TASK_DAYS = 35   # a task that failed longer ago and never ran since (a monthly one, at most) is not said any more
 
 
+def _task_failure(f, now: float) -> str | None:
+    """« name (0xCODE) » of a scheduled task whose last run failed in the last WIN_TASK_DAYS; None for a result that is no failure, or older."""
+    code = f.get("r") if isinstance(f, dict) else None
+    if not isinstance(code, int) or isinstance(code, bool) or (code & 0xFFFFFFFF) in WIN_TASK_NOT_FAILED:
+        return None
+    try:
+        age = now - datetime.fromisoformat(str(f.get("t") or "").replace("Z", "+00:00")[:32]).timestamp()
+    except ValueError:
+        age = 0   # no date: said
+    return f"{str(f.get('n') or '?')[:120]} (0x{code & 0xFFFFFFFF:X})" if age <= WIN_TASK_DAYS * 86400 else None
+
+
 def windows_tasks(tk, now: float | None = None) -> dict | None:
     """Scheduled tasks of a Windows report (WIN_PS key tk) as the timers control of Linux: those outside \\Microsoft\\ whose last run failed
     in the last WIN_TASK_DAYS. None: an agent too old to read them."""
     if not isinstance(tk, dict):
         return None
-    now, failed = now or time.time(), []
-    for f in as_list(tk.get("f")):
-        code = f.get("r") if isinstance(f, dict) else None
-        if not isinstance(code, int) or isinstance(code, bool) or (code & 0xFFFFFFFF) in WIN_TASK_NOT_FAILED:
-            continue
-        try:
-            age = now - datetime.fromisoformat(str(f.get("t") or "").replace("Z", "+00:00")[:32]).timestamp()
-        except ValueError:
-            age = 0   # no date: said
-        if age <= WIN_TASK_DAYS * 86400:
-            failed.append(f"{str(f.get('n') or '?')[:120]} (0x{code & 0xFFFFFFFF:X})")
+    now = now or time.time()
+    failed = [x for x in (_task_failure(f, now) for f in as_list(tk.get("f"))) if x]
     count = tk.get("c")
     return {"available": True, "total": count if isinstance(count, int) and not isinstance(count, bool) else len(failed), "failed": failed[:20]}
 
