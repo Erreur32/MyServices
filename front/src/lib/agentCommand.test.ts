@@ -47,6 +47,10 @@ describe("commande d'installation de l'agent", () => {
     expect(cmd("windows", true)).toContain("$env:MSV_UPDATES = '1'\n$env:MSV_URL");
     expect(cmd("windows", false)).toContain("$env:MSV_UPDATES = '0'\n$env:MSV_URL");
     for (const kind of ["linux", "windows"] as const) expect(cmd(kind)).not.toContain("MSV_UPDATES");
+    const disks = (smart?: boolean) => installCommand("http://192.168.1.10:8091", "t", "windows", { smart, updates: true });
+    expect(disks(true)).toContain("$env:MSV_UPDATES = '1'\n$env:MSV_SMART = '1'\n$env:MSV_URL");
+    expect(disks(false)).toContain("$env:MSV_SMART = '0'\n");   // unticked on purpose: the installer stops reading them
+    expect(disks()).not.toContain("MSV_SMART");                 // nothing said: the installer keeps its choice
   });
   it("adds the backup and NPM options, and only safe paths", () => {
     const env = (o: AgentOptions) => /sudo env (.*)MSV_URL=/.exec(installCommand("http://192.168.1.10:8091", "t", "linux", o) ?? "")?.[1];
@@ -95,6 +99,10 @@ describe("cases d'un agent", () => {
     expect(on()).toEqual([]);
     expect(on({ sudo: true, npm: "/a/npm-api.sh" })).toEqual(["sudo", "NPM"]);
     expect(on({ npm: "" })).toEqual(["NPM"]);   // empty: the script was set by the install, still read
+  });
+  it("Windows n'a que la case des disques", () => {
+    expect(agentBoxes({ smart: true, sudo: true }, "windows")).toEqual([{ label: "disques", on: true }]);
+    expect(agentBoxes({}, "windows")).toEqual([{ label: "disques", on: false }]);
   });
   it("garde le chemin de NPM", () => {
     expect(agentBoxes({ npm: "/a/npm-api.sh" }).at(-1)?.detail).toBe("/a/npm-api.sh");

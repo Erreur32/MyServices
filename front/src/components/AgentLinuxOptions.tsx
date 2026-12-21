@@ -48,3 +48,8 @@ export function AgentLinuxOptions({ value, onChange }: Readonly<{ value: AgentOp
     </div>
   );
 }
+
+/** What a Windows agent may read beyond the basics: the health of its physical disks (MSV_SMART of agent/install.ps1) */
+export function AgentWindowsOptions({ value, onChange }: Readonly<{ value: AgentOptions; onChange: (v: AgentOptions) => void }>) {
+  return <Box on={!!value.smart} onChange={(smart) => onChange({ ...value, smart })}>{tx("Santé des disques : usure, erreurs de lecture, température et heures de marche de chaque disque physique, lues par Windows (compteurs de fiabilité). Sur une machine virtuelle, rien n'est trouvé.")}</Box>;
+}

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { Copyable, Field, NoteLine } from "./form";
 import { Badge, Card, Dim } from "./ui";
-import { AgentLinuxOptions, Box } from "./AgentLinuxOptions";
+import { AgentLinuxOptions, AgentWindowsOptions, Box } from "./AgentLinuxOptions";
 import { betterAddress, cleanAgentUrl, installCommand, isPublicIp, localClear, onTlsPort, outsideProblem, tlsAddress, type AgentOptions, type AgentTls } from "../lib/agentCommand";
 import { dateTime } from "../lib/format";
 import { input, primary, quiet, type Note } from "../lib/forms";
@@ -121,7 +121,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
         {!folded && <div className="mt-2">
           <p className="mb-2 text-sm text-warn">{tx("À copier maintenant : son code sert une seule fois, pendant 15 minutes.")}</p>
           <InfoNote className="mb-2">{created.info.kind === "linux" ? tx("Sur la machine, ouvrez un terminal en root ou avec un compte qui a sudo, et collez la commande. Elle passe par sudo dans les deux cas : en root aussi, le paquet sudo doit être installé (apt install sudo).") : tx("Sur le PC, ouvrez PowerShell en administrateur (clic droit → Exécuter en tant qu'administrateur) et collez :")}</InfoNote>
-          {created.info.kind === "linux" && <AgentLinuxOptions value={options} onChange={setOptions} />}
+          {created.info.kind === "linux" ? <AgentLinuxOptions value={options} onChange={setOptions} /> : <AgentWindowsOptions value={options} onChange={setOptions} />}
           <Box on={!!options.updates} onChange={(updates) => setOptions({ ...options, updates })}>{tx("Accepter les nouveaux scripts que ce serveur propose (agent et npm-api.sh). Décoché, plus sûr : un serveur piraté ne peut rien installer sur la machine, et chaque mise à jour se fait en relançant une commande sur place.")}</Box>
           {command ? <Copyable key={command} text={command} />
             : <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn">{tx("Adresse de MyServices invalide : http://hôte:port, sans chemin. Corrigez-la ci-dessous, la commande se met à jour.")}</p>}

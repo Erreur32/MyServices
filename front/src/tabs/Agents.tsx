@@ -138,12 +138,12 @@ function HostConfirm({ a, reload, setNote }: Readonly<{ a: AgentInfo; reload: ()
 /** L'agent d'une machine, dans sa fenêtre (onglet Agent) : état, version, dernier relevé et gestes (mise à jour, nouveau jeton, révocation), ou son installation */
 /** The boxes of the agent's install, seen without a new command. An agent too old to send them says nothing about them: not shown as unticked */
 function AgentOptionBoxes({ a }: Readonly<{ a: AgentInfo }>) {
-  if (a.kind !== "linux" || !a.last_seen) return null;
+  if (!a.last_seen) return null;
   if (a.outdated && Object.keys(a.options ?? {}).length === 0) return <Dim>{tx("connues après sa mise à jour")}</Dim>;
   return (
     <span className="flex flex-wrap gap-1">
       {a.redo && <Badge tone="warn" title={tx("La mise à jour automatique ne remplace que l'agent : une nouvelle installation pose en plus des scripts ou des droits. Créer une « Nouvelle commande » pour cet agent, puis la coller en root sur la machine.")}>{tx("Commande à refaire")}</Badge>}
-      {agentBoxes(a.options).map((b) => <Badge key={b.label} tone={b.on ? "ok" : "off"} outline title={b.on ? b.detail : tx("non installé")}>{b.label}</Badge>)}
+      {agentBoxes(a.options, a.kind === "linux" ? "linux" : "windows").map((b) => <Badge key={b.label} tone={b.on ? "ok" : "off"} outline title={b.on ? b.detail : tx("non installé")}>{b.label}</Badge>)}
     </span>
   );
 }

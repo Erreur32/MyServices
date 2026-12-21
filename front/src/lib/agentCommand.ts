@@ -65,8 +65,9 @@ export function npmProblem({ npm, npmUrl }: AgentOptions): boolean {
   return path ? !SAFE_PATH.test(path) : address !== "" && !NPM_URL.test(address);
 }
 
-/** Every box of a Linux agent's install, ticked or not, to tell at a glance whether a new command is needed */
-export function agentBoxes(o: AgentOptions = {}): { label: string; on: boolean; detail?: string }[] {
+/** Every box of an agent's install, ticked or not, to tell at a glance whether a new command is needed (Windows has only the disks) */
+export function agentBoxes(o: AgentOptions = {}, kind: "windows" | "linux" = "linux"): { label: string; on: boolean; detail?: string }[] {
+  if (kind === "windows") return [{ label: tx("disques"), on: !!o.smart }];
   return [
     { label: "sudo", on: !!o.sudo },
     { label: tx("disques"), on: !!o.smart },
@@ -82,6 +83,12 @@ export function agentBoxes(o: AgentOptions = {}): { label: string; on: boolean; 
 function updatesFlag({ updates }: AgentOptions): "0" | "1" | null {
   if (updates === undefined) return null;
   return updates ? "1" : "0";
+}
+
+/** MSV_SMART of a Windows command: "1" ticked, "0" unticked on purpose (a new command for an agent that had it), null when nothing is said */
+function smartFlag({ smart }: AgentOptions): "0" | "1" | null {
+  if (smart === undefined) return null;
+  return smart ? "1" : "0";
 }
 
 function linuxEnv(o: AgentOptions): string {
@@ -100,7 +107,8 @@ export function installCommand(url: string, code: string, kind: "windows" | "lin
     const pin = pinned ? `export MSV_PIN='${pinned.pin}'\n` : "", get = pinned ? `curl -fsSk --pinnedpubkey "$MSV_PIN"` : "curl -fsSL", keep = pinned ? `MSV_PIN="$MSV_PIN" ` : "";
     return `export MSV_URL='${base}'\nexport MSV_CODE='${code}'\n${pin}${get} "$MSV_URL/agent/install.sh" | sudo env ${linuxEnv(options)}${keep}MSV_URL="$MSV_URL" MSV_CODE="$MSV_CODE" bash`;
   }
-  const updates = updatesFlag(options), extra = updates ? `$env:MSV_UPDATES = '${updates}'\n` : "";
+  const updates = updatesFlag(options), smart = smartFlag(options);
+  const extra = (updates ? `$env:MSV_UPDATES = '${updates}'\n` : "") + (smart ? `$env:MSV_SMART = '${smart}'\n` : "");
   const head = `Set-ExecutionPolicy Bypass -Scope Process -Force\n${extra}$env:MSV_URL = '${base}'\n$env:MSV_CODE = '${code}'\n`;
   if (!pinned) return `${head}iex (iwr "$env:MSV_URL/agent/install.ps1" -UseBasicParsing).Content`;
   return `${head}$env:MSV_CERT = '${pinned.sha256}'\nif (-not ('MsvPin' -as [type])) { Add-Type '${pinned.check}' }\n`
