@@ -69,7 +69,6 @@ function Sessions({ mine, error, reload }: Readonly<{ mine: MySessions | null; e
         <LogOut size={14} aria-hidden />{tx("Fermer les autres sessions")}
       </button>}>
       <PanelNotes>
-        <InfoNote>{tx("Navigateurs et appareils connectés à ce compte. Une session dure {0} jours et se prolonge à l'usage.", mine.days)}</InfoNote>
         <div className="overflow-x-auto rounded-xl border border-line">
           <table className="w-full border-collapse">
             <thead><tr><Th>{tx("Adresse")}</Th><Th>{tx("État")}</Th><Th>{tx("Ouverte le")}</Th><Th>{tx("Valable jusqu'au")}</Th></tr></thead>
@@ -205,7 +204,6 @@ function MyEmail({ initial, admin, mailReady, mailError }: Readonly<{ initial: s
       </PanelRow>
       <PanelNotes>
         <MailWarning email={saved} admin={admin} ready={mailReady} error={mailError} />
-        <InfoNote>{tx("Sert seulement à recevoir un lien si vous oubliez votre mot de passe (« Mot de passe oublié ? » sur la page de connexion).")}</InfoNote>
         <NoteLine note={note} />
       </PanelNotes>
     </Panel>
