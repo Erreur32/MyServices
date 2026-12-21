@@ -522,7 +522,7 @@ export interface HostSystem {
   zfs?: { available: boolean; pools?: { name: string; health: string }[] };
   mounts?: { available: boolean; shares?: { path: string; ok: boolean; state: "ok" | "hang" | "error" | "missing" }[] };
   ntp?: { available: boolean; synced?: boolean; service?: boolean };
-  timers?: { available: boolean; total?: number; failed?: string[] };
+  timers?: { available: boolean; total?: number; failed?: string[]; ignored?: string[] };   // ignored: failures the user chose not to hear about (task_ignore)
   auto_upd?: { available: boolean; enabled?: boolean; days?: number | null; errors?: string[] };
   snap?: { available: boolean; pending?: number; names?: string[] };
   sessions?: { available: boolean; sessions?: { user: string; tty: string; from: string }[] };
@@ -823,6 +823,7 @@ export interface MachineConf {
   agent_ports?: "all" | "reachable" | "none";   // its agent's open ports -> services: all, only those the collector reaches (default), or none
   agent_ignore?: string[];       // program names (agent's report) that never become a service, whatever agent_ports says
   kernel_ignore?: string[];      // known, harmless kernel messages of this machine (patterns: no time, numbers as #)
+  task_ignore?: string[];        // scheduled tasks (Windows) or timers (Linux) whose failure is not said
   kernel_hours?: number;         // kernel errors kept for this many hours (1 to 12); absent: health.py's KERNEL_HOURS (6)
   [k: string]: unknown;
 }
