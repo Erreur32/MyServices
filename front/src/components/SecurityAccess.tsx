@@ -8,7 +8,6 @@ import { dateTime } from "../lib/format";
 import { tx } from "../lib/i18n";
 import type { AgentInfo, ApiToken, TokensState, User } from "../types";
 import { FoldPanel } from "./FoldPanel";
-import { InfoNote } from "./InfoNote";
 import { Badge, Dim } from "./ui";
 
 /** Reads the three lists once the admin opens the Security page (each route is admin only; a failure leaves its list empty) */
@@ -41,7 +40,6 @@ export function SecurityAccess({ data, now }: Readonly<{ data: AccessData | null
   const tokens = data.tokens.filter((t) => !t.revoked), agents = data.agents.filter((a) => a.state !== "révoqué");
   return (
     <div className="flex flex-col gap-4">
-      <InfoNote>{tx("Qui peut entrer dans MyServices lui-même : comptes, jetons d'API et de MCP, agents. Ce qui n'est plus utilisé est signalé dans « À traiter d'abord ».")}</InfoNote>
       <FoldPanel id="security.members.users" icon={Users} title={tx("Comptes")} count={data.users.length}>
         <div className={HEAD} aria-hidden><span>{tx("Compte")}</span><span>{tx("Rôle")}</span><span>{tx("Dernière connexion")}</span><span>{tx("État")}</span></div>
         <ul className={LIST}>{data.users.map((u) => (
