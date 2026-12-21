@@ -255,7 +255,6 @@ function Tools({ st, reload }: Readonly<{ st: TokensState; reload: () => void }>
   const cs = { key: sort.key, asc: sort.asc, by: sort.by };
   return (
     <Card>
-      <InfoNote className="mb-3">{tx("Ce qu'un assistant peut faire avec un jeton MCP. Un outil coupé n'est plus proposé ni accepté, quel que soit le jeton.")}</InfoNote>
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full border-collapse text-sm">
           <thead><tr><Th k="on" sort={cs}>{tx("Actif")}</Th><Th k="name" sort={cs}>{tx("Outil")}</Th><Th k="level" sort={cs}>{tx("Niveau")}</Th><Th>{tx("Ce qu'il fait")}</Th></tr></thead>
