@@ -123,7 +123,6 @@ function Welcome({ snap }: Readonly<{ snap: Snapshot }>) {
   return (
     <div>
       <h2 className="flex items-center gap-2 text-xl font-bold"><Sparkles size={20} className="text-link" aria-hidden />{tx("Bienvenue sur MyServices")}</h2>
-      <InfoNote className="mt-2">{tx("En quelques étapes, MyServices apprend à connaître votre réseau. Voici comment il travaille.")}</InfoNote>
       <ul className="mt-4 flex flex-col gap-3">
         {items.map(({ Icon, title, text }) => (
           <li key={title} className="flex gap-3 rounded-xl border border-line/60 bg-bg2/60 p-3">
@@ -154,7 +153,6 @@ function ThisMachine({ snap, chosen, onChoose, report }: Readonly<{ snap: Snapsh
   return (
     <div>
       <h2 className="text-xl font-bold">{tx("Cette machine")}</h2>
-      <InfoNote className="mt-2">{tx("MyServices commence par se regarder lui-même, sans rien configurer : voici ce qu'il voit déjà de la machine où il tourne.")}</InfoNote>
       {host ? (
         <div className="mt-4 rounded-xl border border-line/60 bg-bg2/60 p-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -174,7 +172,6 @@ function ThisMachine({ snap, chosen, onChoose, report }: Readonly<{ snap: Snapsh
         </div>
       ) : <HostChoice list={list} onChoose={onChoose} />}
       {host?.ip === chosen && <p className="mt-2 text-xs text-dim">{tx("Désignée par vous.")} <button type="button" className="text-link hover:underline" onClick={() => onChoose("")}>{tx("Changer")}</button></p>}
-      <InfoNote className="mt-3">{tx("Ce que MyServices lit d'une autre machine dépend de la méthode choisie (SSH, agent ou outil déjà en place) : c'est l'objet des étapes suivantes.")}</InfoNote>
     </div>
   );
 }
@@ -239,7 +236,6 @@ function Access({ snap, report, open, rev, accepted, onAccept }: Readonly<{ snap
   return (
     <div>
       <h2 className="text-xl font-bold">{tx("Lire chaque machine")}</h2>
-      <InfoNote className="mt-2">{tx("Pour chaque machine, MyServices vous recommande la méthode la plus simple. Rien ne change tant que vous ne lancez pas l'action proposée.")}</InfoNote>
       <AccessChoice className="mt-2" />
       <p className="mt-2 text-xs text-dim">{tx("{0} machines suivies, {1} déjà lues par la méthode recommandée. Les machines à finir ou à optimiser passent en premier.", sum.total, sum.read)}
         {asleep > 0 && <> {tx("{0} éteintes ou hors ligne ne sont pas proposées : à régler quand elles seront allumées.", asleep)}</>}</p>
