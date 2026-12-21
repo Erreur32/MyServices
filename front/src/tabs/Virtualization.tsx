@@ -22,8 +22,6 @@ import { levelTone, shareTone } from "../lib/figureTones";
 import type { TilePoint } from "../lib/tileHistory";
 
 const HYPERVISORS = new Set(["proxmox", "pulse", "esxi", "vcenter", "pdm", "unraid", "libvirt", "incus", "lxd", "virtualbox", "hyperv"]);
-/** How a host was read, shown as a badge */
-const VIA: Record<string, string> = { esxi: "vim-cmd", proxmox: "pvesh", libvirt: "virsh", incus: "incus", lxd: "lxc", virtualbox: "VBoxManage" };
 type Guest = NonNullable<VirtualizationConnector["guests"]>[number];
 const LEVEL_TONE: Record<string, "ok" | "warn" | "bad" | "off"> = { ok: "ok", warn: "warn", crit: "bad", down: "bad" };
 
@@ -149,7 +147,6 @@ function Host({ c, snap, onMachine, hideStopped }: Readonly<{ c: VirtualizationC
   const hostIds = new Set((snap.backups?.hosts ?? []).filter((h) => h.ip === c.ip).map((h) => h.id));
   const envs = (snap.data.containers ?? []).flatMap((x) => x.environments ?? []);
   const machineOf = (g: Guest) => machines.find((m) => m.links?.guest?.vmid === g.vmid && m.links.guest.node === g.node && m.links.guest.instance === c.name);
-  const via = c.via === "ssh" ? tx("lu par SSH ({0})", VIA[c.connector] ?? "ssh") : c.via === "agent" ? tx("lu par l'agent Windows") : tx("lu par l'API");
   const logo = appIcon([c.connector, c.label]);
   const vmware = !["proxmox", "pdm", "pulse"].includes(c.connector);   // vzdump backups and « node » wording are Proxmox's only (Pulse reads Proxmox)
   // One section per node with its own guests and storage; a host without nodes (or guests on an unknown node) gets a section of its own
@@ -164,7 +161,7 @@ function Host({ c, snap, onMachine, hideStopped }: Readonly<{ c: VirtualizationC
       <h2 className="-mx-4 -mt-4 flex flex-wrap items-center gap-2 rounded-t-2xl border-b border-line/60 bg-bg px-4 py-3 font-bold">{logo ? <img src={logo} alt="" className="size-5" /> : <Server size={16} aria-hidden />}{c.name}
         <Badge tone={c.ok ? "ok" : "bad"}>{c.ok ? tx("en ligne") : tx("illisible")}</Badge>
         {c.version && <span className="font-mono text-xs text-dim">{c.label} {c.version}</span>}
-        <Badge tone="info">{via}</Badge>{c.stale && <Badge tone="warn">{tx("relevé périmé")}</Badge>}
+        {c.stale && <Badge tone="warn">{tx("relevé périmé")}</Badge>}
         {c.totals && <span className="ml-auto text-sm font-normal text-muted">{c.totals.vm} {tx("VM")}{c.totals.lxc > 0 || c.connector === "proxmox" || c.connector === "pulse" ? <> · {c.totals.lxc} {tx("LXC")}</> : null} · <b className="text-ok">{c.totals.running} {tx("en marche")}</b>{c.totals.stopped > 0 && <> · {c.totals.stopped} {tx("arrêtés")}</>}</span>}</h2>
       {!c.ok && !c.stale ? <p className="mt-3 rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">{c.message}</p> : (
         <>
