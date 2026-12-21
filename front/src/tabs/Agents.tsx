@@ -13,7 +13,7 @@ import { read, send } from "../api";
 import { NoteLine } from "../components/form";
 import { MachineIcon } from "../components/MachineIcon";
 import { AgentInstall, type AgentKind, type InstallTarget } from "../components/AgentInstall";
-import { agentBoxes } from "../lib/agentCommand";
+import { agentBoxes, boxTitle } from "../lib/agentCommand";
 import { NewAgentWindow } from "./NewAgent";
 import { act, danger, primary, quiet, type Note } from "../lib/forms";
 import { Badge, Dim, Loading, SortTh } from "../components/ui";
@@ -143,7 +143,7 @@ function AgentOptionBoxes({ a }: Readonly<{ a: AgentInfo }>) {
   return (
     <span className="flex flex-wrap gap-1">
       {a.redo && <Badge tone="warn" title={tx("La mise à jour automatique ne remplace que l'agent : une nouvelle installation pose en plus des scripts ou des droits. Créer une « Nouvelle commande » pour cet agent, puis la coller en root sur la machine.")}>{tx("Commande à refaire")}</Badge>}
-      {agentBoxes(a.options, a.kind === "linux" ? "linux" : "windows").map((b) => <Badge key={b.label} tone={b.on ? "ok" : "off"} outline title={b.on ? b.detail : tx("non installé")}>{b.label}</Badge>)}
+      {agentBoxes(a.options, a.kind === "linux" ? "linux" : "windows").map((b) => <Badge key={b.label} tone={b.on ? "ok" : "off"} outline title={boxTitle(b)}>{b.label}</Badge>)}
     </span>
   );
 }
