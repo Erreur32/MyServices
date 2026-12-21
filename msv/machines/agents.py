@@ -39,7 +39,7 @@ MAX_BODY = 256 * 1024     # octets : un relevé fait quelques ko (compressé en 
 MAX_UNZIPPED = 2 * 1024 * 1024   # octets : un relevé gzip une fois décompressé (au-delà : refusé, jamais décompressé en entier)
 # Windows report blocks the agent reads only every 6 h (hardware, physical disks, running services): absent from a report, they are kept
 # from the previous one, so the machine does not lose them between two full reads
-SLOW_KEYS = ("hw", "pd", "sv")
+SLOW_KEYS = ("hw", "pd", "sv", "bk")   # bk: the backup folders (agent 16), null once its box is off
 MIN_INTERVAL, MAX_INTERVAL = 60, 86400
 MAX_LINUX_CMDS, MAX_LINUX_OUT, MAX_LINUX_CMD = 60, 200_000, 6000   # a Linux report: commands per report, characters per output and per command
 MIN_GAP = 60              # s: an agent sends at most one report per minute (the rest is ignored)
@@ -441,6 +441,13 @@ def install_behind(report: dict | None) -> bool:
     return isinstance(rev, int) and not isinstance(rev, bool) and rev < INSTALL_REV
 
 
+def win_folder(path: str) -> bool:
+    """A Windows folder that may go in a pasted PowerShell command: a full one (backups.WIN_PATH_RE), no quote that would end its text, no comma
+    (the separator of MSV_BACKUP_DIRS), no « .. »."""
+    from msv.backups.backups import WIN_PATH_RE
+    return bool(WIN_PATH_RE.match(path)) and not any(c in path for c in "',") and ".." not in path.split("\\")
+
+
 def options_of(report: dict | None) -> dict:
     """What a Linux agent says its install reads, in the words of the install page (AgentOptions): only what is set, and only safe paths,
     because these values go in a command the admin pastes as root."""
@@ -453,7 +460,7 @@ def options_of(report: dict | None) -> dict:
     if any("smartctl -H" in c for c in ((report or {}).get("data") or {}).get("cmds") or {}):   # an agent older than 23 reads the disks without saying so
         out["smart"] = True
     found = raw.get("backupDirs")
-    dirs = [d for d in found if isinstance(d, str) and SAFE_PATH.fullmatch(d)] if isinstance(found, list) else []
+    dirs = [d for d in found if isinstance(d, str) and (SAFE_PATH.fullmatch(d) or win_folder(d))] if isinstance(found, list) else []
     if dirs:
         out["backupDirs"] = ",".join(dirs)
     npm = raw.get("npm")
