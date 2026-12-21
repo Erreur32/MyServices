@@ -2,7 +2,7 @@
 // connectors. No probe and no form of its own: the state is the one of Services, and every card and row leads to the page of its service.
 // The picture of a camera is shown with its tile (read at that moment, never kept); its live feed starts on a click. Five sub-pages of the side menu:
 // #stream/overview, cameras, flows, recordings, frigate.
-import { BarChart3, Camera, Clock, Cpu, Film, HardDrive, ImageOff, Play, Radio, RefreshCw, ScanEye, Square, Video as VideoIcon, type LucideIcon } from "lucide-react";
+import { BarChart3, Camera, Clock, Cpu, HardDrive, ImageOff, Play, Radio, RefreshCw, ScanEye, Square, Video as VideoIcon, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ROOT, type Snapshot } from "../api";
 import { useSort } from "../lib/filter";
@@ -19,7 +19,6 @@ import { FamilyCard, WatchPanel } from "../components/FamilyCards";
 import { HeadTags } from "../components/HeadTags";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { appIcon } from "../lib/appIcons";
-import { InfoNote } from "../components/InfoNote";
 import { StatTile } from "../components/StatTile";
 import { FrigateStats } from "./FrigateStats";
 
@@ -380,7 +379,6 @@ function Cameras({ cams, cards }: Readonly<{ cams: CameraRow[]; cards: StreamCar
         })}
         {unread.length > 0 && <span className="ml-auto text-xs text-dim">{tx("{0} : non lus, absents de la liste", unread.join(", "))}</span>}
       </div>
-      <InfoNote>{tx("L'image est celle du moment, lue à l'enregistreur : elle n'est jamais gardée. Le bouton lecture ouvre le flux en direct pour 5 minutes au plus ; son ouverture est notée au journal d'audit.")}</InfoNote>
       {layout === "tiles" ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {sort.sorted.map((c) => <CameraTile key={c.key} c={c} now={now} />)}
@@ -458,7 +456,6 @@ function Flows({ cards }: Readonly<{ cards: StreamCard[] }>) {
           </tbody>
         </table>
       </div>
-      <InfoNote>{tx("Les adresses des sources (souvent avec identifiant et mot de passe dans l'adresse rtsp) ne sont jamais gardées ni affichées : seul le nom du flux reste. La source est la caméra du même nom chez un enregistreur.")}</InfoNote>
     </>
   );
 }
@@ -496,7 +493,6 @@ function Recordings({ cards, cams }: Readonly<{ cards: StreamCard[]; cams: Camer
           );
         })}
       </div>
-      <InfoNote><Film size={13} className="mr-1 inline" aria-hidden />{tx("Seules les 24 dernières heures sont lues : le rythme de remplissage et la date où le disque sera plein demandent un historique que MyServices ne garde pas encore.")}</InfoNote>
     </>
   );
 }
