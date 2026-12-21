@@ -106,6 +106,7 @@ fi
 
 URL=${MSV_URL:-}
 TOKEN=${MSV_TOKEN:-}
+SAME_TOKEN=${MSV_ADD:+1}   # MyServices already knows this machine: it may have had a report less than a minute ago
 CODE=${MSV_CODE:-}
 MINUTES=${MSV_MINUTES:-5}
 # Plain http is deliberate for a MyServices on the local network (the token never leaves it); https is used when the server has a certificate
@@ -278,7 +279,7 @@ if [[ -n "$CODE" ]]; then
     | python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])' 2>/dev/null || true)
   if [[ -z "$TOKEN" && -f "$DIR/config.json" ]]; then   # the same command run again: the machine already has its token
     TOKEN=$(python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); print(c["token"] if c["url"] == sys.argv[2] else "")' "$DIR/config.json" "$URL" 2>/dev/null || true)
-    [[ -z "$TOKEN" ]] || ok "Code already used: the token of this machine is kept"
+    [[ -z "$TOKEN" ]] || { SAME_TOKEN=1; ok "Code already used: the token of this machine is kept"; }
   fi
   [[ "$TOKEN" =~ ^msv_agent_[A-Za-z0-9_-]+$ ]] || die "The code of this command was refused (it works once, for 15 minutes): make a new command in MyServices, Settings -> Agents"
 fi
@@ -447,6 +448,22 @@ else
   remove_borgmatic
 fi
 
+# MyServices takes one report a minute from a machine: sent too early, this one would be ignored and the page would keep waiting for it
+seconds_to_wait() {   # 0 to 61, from the last « report sent » of the agent's log
+  local sent age
+  sent=$(grep 'report sent' "$DIR/agent.log" 2>/dev/null | tail -1 | grep -oE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}' || true)
+  [[ -n "$sent" ]] || { echo 0; return; }
+  age=$(( $(date +%s) - $(date -d "$sent" +%s 2>/dev/null || echo 0) ))
+  if (( age >= 0 && age < 61 )); then echo $(( 61 - age )); else echo 0; fi
+}
+if [[ "$SAME_TOKEN" = 1 ]]; then
+  systemctl stop "$UNIT.service" >/dev/null 2>&1 || true   # a run already started has read the previous install
+  WAIT=$(seconds_to_wait)
+  if (( WAIT > 0 )); then
+    echo "  Waiting $WAIT s: MyServices takes one report a minute, and the last one has just left. Leave this window open."
+    sleep "$WAIT"
+  fi
+fi
 echo "  First report..."
 if systemctl start "$UNIT.service"; then
   ok "Done: the machine now reports to MyServices."

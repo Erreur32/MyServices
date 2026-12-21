@@ -1,0 +1,11 @@
+<p><b>English</b> · <a href="access-and-security.fr.md">Français</a> · <a href="../README.md">Back to the README</a></p>
+
+# Security and access
+
+- **Read-only by design**: connectors only read (API calls or read commands over SSH): a POST is used only to sign in or to run a query some APIs require. Passwords and tokens are stored encrypted (`enc:v1`) and never sent back to the page; the private SSH key stays in `config/ssh` (mode 600) and is never shown.
+- **Accounts**: local accounts (admin or read-only), password rules, session list, an audit log (filterable, CSV export).
+- **Wrong passwords and codes**: 5 for one account from one address, 20 from one address, 100 for one account within 30 minutes, then nothing is accepted for 15 minutes. `docker compose exec myservices python3 -m msv.tools.manage unlock <name>` unlocks an account at once. Behind a reverse proxy, declare it in `MYSERVICES_TRUSTED_PROXIES` so that visitors are counted apart; `MYSERVICES_ALLOW` then applies to the visitor as well as to the proxy.
+- **Two-factor sign-in** (optional, per account, in Profile): a 6-digit code from an app (Google Authenticator, Aegis, 2FAS, a password manager) after the password, set up with a QR code; ten one-time recovery codes; an admin can turn it off for another account whose phone is lost, and `python3 -m msv.tools.manage otp-off <name>` in the container does it from the server. The key is stored encrypted, each code is accepted once. API and MCP tokens are not affected.
+- **Network**: the page only answers private networks, the loopback and `100.64.0.0/10` (Tailscale, CGNAT) by default (`MYSERVICES_ALLOW` to change). Do not expose it to the Internet; put it behind a VPN or an authenticating proxy if you need remote access, and declare that proxy (`MYSERVICES_TRUSTED_PROXIES`).
+- **The container**: the app runs as user `10001` (never root). The container starts as root only to give `./config` and `./data` to that user, then drops to it with no capabilities left; read-only file system, `no-new-privileges`, no Docker socket (the host is read over SSH like the others).
+- **Guard before commit and push**: `bash scripts/install-hooks.sh` refuses tokens, passwords, keys, `config.json`, `.env`, databases and unreviewed images.

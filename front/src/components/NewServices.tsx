@@ -46,7 +46,7 @@ export function NewServices({ generated }: Readonly<{ generated?: string }>) {  
         {items.map((x) => {
           const icon = appIcon(x.app ? [x.app] : undefined) ?? appIconByText(x.name, x.image);
           return (
-            <li key={x.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 text-sm">
+            <li key={x.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 text-sm transition-colors hover:bg-link/10">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-bg2">
                 {icon ? <img src={icon} alt="" className="h-5 w-5" /> : x.kind === "process" ? <Cpu size={16} className="text-muted" aria-hidden /> : <Package size={16} className="text-muted" aria-hidden />}
               </span>

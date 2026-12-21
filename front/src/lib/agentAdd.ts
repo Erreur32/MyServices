@@ -24,6 +24,15 @@ export function addCommand(url: string, tls?: AgentTls | null): string | null {
   return `${get} ${base}/agent/install.sh | sudo env MSV_URL=${base}${keep} MSV_ADD=smart bash`;
 }
 
+const LATE_S = 60;   // the timer of the agent starts up to 15 s late, and its collection takes a few seconds
+
+/** When its next report is due (ms), and whether it should already be there; null before its first report */
+export function nextReport(a: AgentInfo, now: number): { last: number; next: number; late: boolean } | null {
+  if (!a.last_seen) return null;
+  const next = (a.last_seen + a.interval) * 1000;
+  return { last: a.last_seen * 1000, next, late: now > next + LATE_S * 1000 };
+}
+
 export interface AddGroup { url: string; command: string | null; agents: AgentInfo[] }
 
 /** One group per address: usually a single one, a machine outside the network may come through another */

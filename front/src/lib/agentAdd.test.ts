@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addCommand, addGroups, canAddSmart, hasSmart, sshLoop } from "./agentAdd";
+import { addCommand, addGroups, canAddSmart, hasSmart, nextReport, sshLoop } from "./agentAdd";
 import type { AgentInfo } from "../types";
 
 const agent = (o: Partial<AgentInfo> = {}) => ({ ip: "192.168.1.20", name: "nas", kind: "linux", state: "actif", options: { sudo: true }, ...o }) as AgentInfo;
@@ -17,6 +17,14 @@ describe("new option on agents already installed", () => {
   it("is done only when the report shows it, not when the machine goes silent", () => {
     expect(hasSmart(agent({ state: "silencieux" }))).toBe(false);
     expect(hasSmart(agent({ options: { smart: true } }))).toBe(true);
+  });
+
+  it("knows when the next report is due", () => {
+    const a = agent({ last_seen: 1000, interval: 300 });
+    expect(nextReport(a, 1_200_000)).toEqual({ last: 1_000_000, next: 1_300_000, late: false });
+    expect(nextReport(a, 1_350_000)?.late).toBe(false);   // a little delay is normal
+    expect(nextReport(a, 1_361_000)?.late).toBe(true);
+    expect(nextReport(agent({ last_seen: null }), 0)).toBeNull();
   });
 
   it("gives one command, with no token nor code", () => {

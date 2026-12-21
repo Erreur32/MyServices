@@ -1,0 +1,85 @@
+name: Snyk
+
+# Known vulnerabilities in the dependencies (Python and front-end) and in the Docker image, severity high and above.
+# Results go to Security > Code scanning. Snyk Code (SAST) is left to CodeQL. A Snyk error never blocks a merge
+# (continue-on-error); the upload step is skipped when no report was written (missing SNYK_TOKEN, for example).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.14"
+      - uses: snyk/actions/setup@11b673cfb4b0dc0d860a1323caa199d54950dcce # master
+      - name: Install the Python dependencies (Snyk reads the installed packages)
+        run: "python -m pip install --require-hashes --only-binary=:all: -r requirements.txt"
+      - name: Snyk Open Source, Python
+        continue-on-error: true
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          # a pasted secret may end with a line break, which makes the header invalid
+          SNYK_TOKEN="$(printf '%s' "$SNYK_TOKEN" | tr -d '[:space:]')" snyk test --file=requirements.txt --package-manager=pip --command=python --severity-threshold=high --sarif-file-output=snyk-python.sarif
+      - name: Snyk Open Source, front-end (package-lock.json)
+        continue-on-error: true
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          # a pasted secret may end with a line break, which makes the header invalid
+          SNYK_TOKEN="$(printf '%s' "$SNYK_TOKEN" | tr -d '[:space:]')" snyk test --file=front/package-lock.json --severity-threshold=high --sarif-file-output=snyk-front.sarif
+      - name: Upload the Python results
+        if: always() && hashFiles('snyk-python.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: snyk-python.sarif
+          category: snyk-python
+      - name: Upload the front-end results
+        if: always() && hashFiles('snyk-front.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: snyk-front.sarif
+          category: snyk-front
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: snyk/actions/setup@11b673cfb4b0dc0d860a1323caa199d54950dcce # master
+      - name: Build the image to scan
+        run: docker build -t myservices:scan .
+      - name: Snyk Container
+        continue-on-error: true
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          # a pasted secret may end with a line break, which makes the header invalid
+          SNYK_TOKEN="$(printf '%s' "$SNYK_TOKEN" | tr -d '[:space:]')" snyk container test myservices:scan --file=Dockerfile --severity-threshold=high --sarif-file-output=snyk-container.sarif
+      - name: Drop the « fixes » field, which Snyk Container writes in a form GitHub refuses
+        if: always() && hashFiles('snyk-container.sarif') != ''
+        run: |
+          jq 'del(.runs[].results[].fixes)' snyk-container.sarif > fixed.sarif && mv fixed.sarif snyk-container.sarif
+      - name: Upload the image results
+        if: always() && hashFiles('snyk-container.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: snyk-container.sarif
+          category: snyk-container
