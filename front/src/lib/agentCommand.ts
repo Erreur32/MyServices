@@ -61,7 +61,13 @@ export const backupDirs = (raw: string) => raw.split(/[\s,]+/).filter((d) => SAF
 // A full Windows folder that may go between the quotes of a PowerShell command (no quote, no comma: the separator), no « .. » (agent/install.ps1)
 const WIN_DIR = /^[A-Za-z]:(\\[^\\/:*?"<>|',\r\n]+)+$/;
 
-const noTrailingSlash = (d: string) => { let out = d.trim(); while (out.endsWith("\\")) out = out.slice(0, -1); return out; };
+function noTrailingSlash(d: string): string {
+  let out = d.trim();
+  while (out.endsWith("\\")) {
+    out = out.slice(0, -1);
+  }
+  return out;
+}
 
 /** The Windows folders typed that the installer accepts (spaces are allowed in a Windows name: only commas separate them) */
 export const winBackupDirs = (raw: string) => raw.split(",").map(noTrailingSlash).filter((d) => WIN_DIR.test(d) && !d.split("\\").includes(".."));
