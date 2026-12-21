@@ -6,7 +6,6 @@ import { byCount, LANG, setLang, tx, type Lang } from "../lib/i18n";
 import { Flag } from "./Flag";
 import { Panel, PanelNotes } from "./Panel";
 import { IconChoice, type IconOption } from "./IconChoice";
-import { InfoNote } from "./InfoNote";
 import { showAllHints, useHints } from "../lib/hints";
 import { quiet } from "../lib/forms";
 
@@ -70,7 +69,6 @@ function HintsCard() {
 export function Appearance({ look }: Readonly<{ look: Look }>) {
   return (
     <div className="flex flex-col gap-4">
-      <InfoNote>{tx("Retenus par ce navigateur seulement.")}</InfoNote>
       <Panel icon={Palette} title={tx("Thème")}>
         <PanelNotes>
           <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 2xl:grid-cols-8">
@@ -82,13 +80,11 @@ export function Appearance({ look }: Readonly<{ look: Look }>) {
         <Panel icon={Image} title={tx("Logo de l'en-tête")}>
           <PanelNotes>
             <IconChoice label={tx("Logo de l'en-tête")} value={useHeaderLogo()} onPick={setHeaderLogo} options={LOGO_OPTIONS} />
-            <InfoNote>{tx("L'icône affichée avant le titre. Le changement est immédiat. Le favicon de l'onglet du navigateur ne change pas.")}</InfoNote>
           </PanelNotes>
         </Panel>
         <Panel icon={PanelLeft} title={tx("Menu replié")}>
           <PanelNotes>
             <IconChoice label={tx("Menu replié")} value={useFlyout()} onPick={setFlyout} options={FLYOUT_OPTIONS} />
-            <InfoNote>{tx("Quand le menu de gauche est réduit en icônes, ses sous-pages s'ouvrent dans un petit panneau à côté de l'icône.")}</InfoNote>
           </PanelNotes>
         </Panel>
         <Panel icon={Languages} title={tx("Langue")}>
