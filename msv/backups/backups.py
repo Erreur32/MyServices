@@ -21,6 +21,7 @@ Si <web_dir>/backups.json est un lien (script de sauvegardes externe), rien n'es
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import re
@@ -560,9 +561,78 @@ def agent_request(ip: str) -> dict | None:
     return {k: req[k] for k in ("locs", "disks", "crons")}
 
 
+WIN_SEG = r'[^\\/:*?"<>|\r\n]+'
+WIN_PATH_RE = re.compile(rf"^[A-Za-z]:\\(?:{WIN_SEG}(?:\\{WIN_SEG})*)?\\?$")   # D:\Backups\Server: a full Windows folder, no wildcard
+
+
+def win_key(path: str) -> str:
+    """A Windows path as compared: case ignored, « / » taken for « \\ », no trailing separator."""
+    return str(path).replace("/", "\\").rstrip("\\").casefold()
+
+
+def windows_scan(data: dict) -> dict | None:
+    """The backup folders of a Windows agent report (WIN_PS key bk, the folders its install allows) in the shape of AGENT: every folder as found
+    (« local », what the page offers to follow), and under « win » the newest files of each, for windows_locs. None: no such block."""
+    bk = data.get("bk")
+    if not isinstance(bk, list):
+        return None
+    local, win = [], {}
+    for e in bk[:20]:
+        path = e.get("p") if isinstance(e, dict) else None
+        if not isinstance(path, str) or not WIN_PATH_RE.match(path):
+            continue
+        files = [(str(f.get("r"))[:300], int(f.get("m")), int(f.get("s") or 0)) for f in (e.get("f") if isinstance(e.get("f"), list) else [])
+                 if isinstance(f, dict) and isinstance(f.get("r"), str) and isinstance(f.get("m"), (int, float)) and isinstance(f.get("s") or 0, (int, float))]
+        files.sort(key=lambda f: -f[1])
+        entry = {"path": path, "missing": bool(e.get("x")), "readable": not e.get("u"), "files": files,
+                 "count": e.get("n") if isinstance(e.get("n"), int) else len(files), "size": e.get("s") if isinstance(e.get("s"), (int, float)) else None}
+        win[win_key(path)] = entry
+        if not entry["missing"]:
+            local.append({"path": path, "size": entry["size"], "newest": files[0][1] if files else None,
+                          "newest_name": files[0][0] if files else "", "readable": entry["readable"]})
+    return {"user": "SYSTEM", "locs": {}, "disks": [], "crons": [], "cron_root": None, "local": local, "win": win}
+
+
+def _win_loc(loc: dict, entry: dict, inside: str) -> dict:
+    """One followed location inside an allowed folder of a Windows PC: its pattern, depth and exclusions applied to the files the agent sent."""
+    if entry["missing"]:
+        return {"exists": False}
+    if not entry["readable"]:
+        return {"exists": True, "unreadable": True}
+    depth, pat, skip = loc.get("depth", 1), str(loc.get("pattern", "*")).casefold(), [str(x).casefold() for x in loc.get("exclude", [])]
+    files = []
+    for rel, mtime, size in entry["files"]:
+        key = rel.replace("/", "\\").casefold()
+        if inside and not key.startswith(inside + "\\"):
+            continue
+        sub = key[len(inside) + 1:] if inside else key
+        name = sub.rsplit("\\", 1)[-1]
+        if sub.count("\\") >= depth or not fnmatch.fnmatchcase(name, pat) or any(fnmatch.fnmatchcase(name, x) for x in skip):
+            continue
+        files.append((rel[len(inside) + 1:] if inside else rel, mtime, size))
+    whole = not inside and pat == "*" and not skip and depth >= 5   # every file of the folder: the agent's own count and size
+    return {"exists": True, "count": entry["count"] if whole else len(files), "size": entry["size"] if whole and entry["size"] is not None else sum(f[2] for f in files),
+            "files": [{"name": n, "mtime": m, "size": z} for n, m, z in files[:60]]}
+
+
+def windows_locs(scan: dict, locs: dict) -> dict:
+    """{key: result} of the followed locations inside a folder the PC allows; a location outside every one is left out (said « out of the
+    agent's list » by agent_scan)."""
+    out = {}
+    for key, loc in locs.items():
+        want = win_key(loc.get("path", ""))
+        for base, entry in scan["win"].items():
+            if want == base or want.startswith(base + "\\"):
+                out[key] = _win_loc(loc, entry, want[len(base) + 1:] if want != base else "")
+                break
+    return out
+
+
 def report_scan(rep: dict | None) -> dict | None:
     """The scan of the backup folders in a fresh agent report, in the shape of AGENT; None without one."""
     data = ((rep.get("report") or {}).get("data") or {}) if rep and rep.get("fresh") else {}
+    if data.get("kind") != "linux" and "bk" in data:
+        return windows_scan(data)
     got = (data.get("cmds") or {}).get("backups")
     if not isinstance(got, list) or len(got) != 2 or got[0] != 0:
         return None
@@ -579,11 +649,14 @@ def agent_scan(h: dict, req: dict, reports: dict) -> dict | None:
     out = None if h.get("mount") else report_scan(reports.get(h.get("ip") or ""))
     if out is None:
         return None
+    if "win" in out:   # a Windows PC: the server applies each location to the files of the folders it allows
+        out["locs"] = windows_locs(out, req["locs"])
     missing = [k for k in req["locs"] if k not in out.get("locs", {})]
     if missing and h.get("ssh") not in (None, "local"):
         return None
     for k in missing:
         out["locs"][k] = {"exists": False, "error": "dossier hors de la liste de l'agent (MSV_BACKUP_DIRS)"}
+    out.pop("win", None)
     return out
 
 
