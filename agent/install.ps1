@@ -10,6 +10,7 @@
 # A MyServices without a domain, on its HTTPS port for agents: $env:MSV_CERT = '<SHA-256 of its certificate>', the only one then accepted.
 # New scripts offered by MyServices: $env:MSV_UPDATES = '1' accepts them, '0' refuses them (this command is then the only way to update).
 # Not given: a new install refuses them, an agent already there keeps its choice (installed before this option: it accepts).
+# Health of the physical disks (wear, errors, temperature, hours): $env:MSV_SMART = '1' reads it, '0' stops; not given, the choice already made is kept.
 # Uninstall: .\install.ps1 -Uninstall   (or set $env:MSV_UNINSTALL = '1' before the iex line)
 # Re-running is safe: it downloads the agent again and renews the config and the scheduled task.
 param(
@@ -52,6 +53,7 @@ if (-not $Code -and $Token -notmatch '^msv_agent_[A-Za-z0-9_-]+$') { Die 'Bad to
 $Cert = [string]$env:MSV_CERT
 if ($Cert -and ($Cert -notmatch '^[0-9a-f]{64}$' -or $Url -notlike 'https://*')) { Die 'MSV_CERT: 64 hexadecimal digits, with an https address' }
 if ($env:MSV_UPDATES -and $env:MSV_UPDATES -notin '0', '1') { Die 'MSV_UPDATES must be 0 or 1' }
+if ($env:MSV_SMART -and $env:MSV_SMART -notin '0', '1') { Die 'MSV_SMART must be 0 or 1' }
 if ($Minutes -lt 1 -or $Minutes -gt 1440) { Die 'Minutes must be between 1 and 1440' }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.ServicePointManager]::SecurityProtocol
 
@@ -82,16 +84,24 @@ if ($Code) {
   if ($Token -notmatch '^msv_agent_[A-Za-z0-9_-]+$') { Die 'The code of this command was refused (it works once, for 15 minutes): make a new command in MyServices, Settings -> Agents' }
 }
 $updates = $env:MSV_UPDATES -eq '1'
-if (-not $env:MSV_UPDATES -and (Test-Path $ConfigPath)) {
-  $updates = $true
-  try { $updates = -not ((Get-Content $ConfigPath -Raw | ConvertFrom-Json).updates -eq $false) } catch { Write-Verbose "old config.json not read: $_" }
+$smart = $env:MSV_SMART -eq '1'
+if ((-not $env:MSV_UPDATES -or -not $env:MSV_SMART) -and (Test-Path $ConfigPath)) {
+  try {
+    $old = Get-Content $ConfigPath -Raw | ConvertFrom-Json
+    if (-not $env:MSV_UPDATES) { $updates = -not ($old.updates -eq $false) }   # installed before this option: it accepts
+    if (-not $env:MSV_SMART) { $smart = $old.smart -eq $true }
+  } catch {
+    if (-not $env:MSV_UPDATES) { $updates = $true }
+    Write-Verbose "old config.json not read: $_"
+  }
 }
-$conf = @{ url = $Url; token = $Token; interval = $Minutes * 60; updates = $updates }
+$conf = @{ url = $Url; token = $Token; interval = $Minutes * 60; updates = $updates; smart = $smart }
 if ($Cert) { $conf.cert = $Cert }
 $conf | ConvertTo-Json | Set-Content $ConfigPath
 # Only SYSTEM and Administrators may read the folder (the token is in it); SIDs, so any Windows language works
 & icacls.exe $Dir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
 if ($LASTEXITCODE -ne 0) { Die 'Cannot restrict the rights on the agent folder' }
+Remove-Item (Join-Path $Dir 'state.json') -Force -ErrorAction SilentlyContinue   # the first report reads everything again, with the boxes of this command
 Ok "Agent installed in $Dir"
 
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
