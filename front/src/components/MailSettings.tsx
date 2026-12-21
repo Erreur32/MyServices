@@ -48,7 +48,6 @@ function SmtpHelp({ open }: Readonly<{ open: boolean }>) {
           </li>
         ))}
       </ul>
-      <InfoNote className="mt-2">{tx("Ces valeurs sont des exemples : vérifiez-les chez votre fournisseur. L'expéditeur est le plus souvent l'adresse du compte.")}</InfoNote>
       <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-muted">
         <li>{tx("Port et sécurité vont ensemble : 587 avec STARTTLS, 465 avec SSL/TLS, 25 sans chiffrement.")}</li>
         <li>{tx("Beaucoup de fournisseurs d'accès bloquent le port 25 sortant : préférer 587 ou 465.")}</li>
@@ -110,11 +109,8 @@ export function MailSettings() {
     setBusy(false);
   };
   const title = (
-    <>
       <h2 className="mb-1 flex items-center gap-2 font-bold"><Mail size={16} aria-hidden />{tx("E-mail")}
         {st.ready ? <Badge tone="ok">{tx("prêt")}</Badge> : <Badge tone="off">{tx("non réglé")}</Badge>}</h2>
-      <InfoNote className="mb-3">{tx("Envoi des e-mails de MyServices (« Mot de passe oublié ? » : un lien à usage unique, valable 30 minutes, envoyé à l'adresse du profil).")}</InfoNote>
-    </>
   );
   const actions = (
     <div className="flex flex-wrap gap-2">
@@ -163,7 +159,6 @@ export function MailSettings() {
           <Field label={tx("Expéditeur")}><input className={input} type="email" value={st.from} placeholder="myservices@exemple.fr" onChange={(e) => set({ from: e.target.value })} /></Field>
           <Field label={tx("Adresse de la page")}><input className={input} value={st.page_url} placeholder="https://myservices.exemple.fr" onChange={(e) => set({ page_url: e.target.value })} /></Field>
         </div>
-        <InfoNote>{tx("L'adresse de la page est celle mise dans les liens des e-mails : celle que vous ouvrez dans le navigateur.")}</InfoNote>
         {actions}
         <NoteLine note={note} />
         <SmtpHelp open={failed} />

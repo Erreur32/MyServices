@@ -9,7 +9,6 @@ import { Badge, Card, Dim } from "../components/ui";
 import { bytes, dateTime } from "../lib/format";
 import { act, primary, quiet, type Note } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
-import { InfoNote } from "../components/InfoNote";
 import { ChoiceFields } from "../components/ChoiceFields";
 
 export interface VzdumpState { followed: number }
@@ -55,9 +54,6 @@ export function BackupsVzdump({ state, reload }: Readonly<{ state: VzdumpState; 
     <Card>
       <h2 className="mb-1 flex items-center gap-2 font-bold"><Archive size={16} />{tx("Proxmox VE (vzdump)")}
         {state.followed > 0 && <Badge tone="ok">{plural(state.followed, "machine invitée suivie", "machines invitées suivies")}</Badge>}</h2>
-      <InfoNote className="mb-3">
-        {tx("Les sauvegardes faites par Proxmox VE lui-même (vzdump, sans Proxmox Backup Server) sont lues par SSH sur l'hôte, en lecture seule : l'âge du dernier dump de chaque VM ou conteneur est surveillé. Une copie (rsync vers un NAS…) s'ajoute ensuite au jeu, ou se trouve avec « Trouver les copies ».")}
-      </InfoNote>
       <button type="button" className={primary} disabled={busy !== ""} onClick={() => void search()}>
         {busy === "search" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Search size={14} aria-hidden />}{tx("Chercher les dumps")}
       </button>

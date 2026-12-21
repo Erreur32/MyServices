@@ -71,7 +71,7 @@ class Hub:
 HUBS = {h.key: h for h in (Hub("beszel", "Beszel", "beszel"), Hub("dockhand", "Dockhand", "dockhand"), Hub("pulse", "Pulse", "pulse"),
                            Hub("patchmon", "PatchMon"), Hub("homeassistant", "Home Assistant", "home-assistant"))}
 _FOLLOWS = "Sa version suit celle du serveur {0} auquel il se rapporte : comparer avec la version du serveur avant de mettre à jour."
-# Adding a tool changes the command text: raise agents.LINUX_VERSION so the agents fetch the new list (an older one keeps reading its own).
+# Adding a tool changes the command text: raise agents.AGENT_VERSION so the agents fetch the new list (an older one keeps reading its own).
 CATALOG: tuple[Tool, ...] = (
     Tool("croc", "croc", "schollz/croc", update="curl https://getcroc.com | bash -s -- -p /usr/local/bin",
          note="Une version majeure peut empêcher les échanges avec les machines restées sur la précédente : les mettre à jour ensemble."),

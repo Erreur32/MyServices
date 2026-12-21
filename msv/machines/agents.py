@@ -23,8 +23,15 @@ from msv.machines import agent_signing
 from msv.machines.agent_reports import DEFAULT_INTERVAL, FRESH_MULT, fresh_reports
 from msv.machines.winname import windows_name
 
-VERSION = "16"               # Windows agent (agent.ps1); 13: says whether the PC takes new scripts, and checks their signature; 14: never follows a redirect with its token; 15: may trust the certificate of MyServices itself, by its fingerprint; 16: « disks » box (reliability counters), scheduled tasks, unexpected shutdowns and blue screens
-LINUX_VERSION = "23"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed; 19: SMART asked only for the disks its sudo rules name; 20: the machine may refuse new scripts, and checks their signature; 21: never follows a redirect with its token; 22: may trust the certificate of MyServices itself; 23: wear and bad sectors of the disks (smartctl -A)
+# One number for both agents, so a user never wonders which is newer: raise it when either script changes (both are offered then).
+# Windows (agent.ps1), before the shared number: 13 says whether the PC takes new scripts and checks their signature, 14 never follows a redirect
+# with its token, 15 may trust the certificate of MyServices itself, 16 « disks » box, scheduled tasks, crashes; 23 joins the Linux number.
+# Linux (agent.py): 17 network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18 updates the npm-api.sh it installed; 19 SMART asked
+# only for the disks its sudo rules name; 20 may refuse new scripts and checks their signature; 21 never follows a redirect with its token;
+# 22 may trust the certificate of MyServices itself; 23 wear and bad sectors of the disks (smartctl -A).
+AGENT_VERSION = "23"
+VERSION = AGENT_VERSION         # Windows agent (agent.ps1)
+LINUX_VERSION = AGENT_VERSION   # Linux agent (agent.py)
 INSTALL_REV = 3               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
 KINDS = ("windows", "linux")
 PS_AGENT = "agent.ps1"       # script de l'agent Windows

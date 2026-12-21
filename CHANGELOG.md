@@ -11,6 +11,17 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.72.0 (2026-12-21)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **Ignore a failed scheduled task:** on the « To watch » frame of a machine, each failed scheduled task (Windows) or timer (Linux) has « Ignore » (admins). It no longer warns on that machine; the ignored ones are listed under the frame with « Report again ». Saved per machine (`task_ignore`), the machine is read again at once.
+
+### Changed
+- **One agent version number:** the Windows and Linux agents now share one number (23), so a user never wonders which is newer. A Windows agent 16 updates to 23 with no other change.
+- **Fewer information frames:** 80 hints that only described a page or repeated the obvious were removed; the cautions, the empty states and the hints that prevent a mistake stay.
+
 ## v0.71.0 (2026-12-21)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

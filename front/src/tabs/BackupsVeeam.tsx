@@ -171,7 +171,6 @@ export function BackupsVeeam({ state, reload }: Readonly<{ state: VeeamState; re
           {busy === "search" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Search size={14} aria-hidden />}{tx("Chercher les jobs")}
         </button>
       </div>
-      <InfoNote className="mt-1">{tx("L'essai et la recherche n'enregistrent rien : le compte n'est gardé que lorsque vous suivez des jobs.")}</InfoNote>
       {jobs && (
         <div className="mt-3 flex flex-col gap-2">
           {jobs.length > 0 && <ul className="flex flex-col gap-2">
@@ -264,7 +263,6 @@ function AgentBackups({ reload }: Readonly<{ reload: () => void }>) {
   return (
     <div className="mt-4 border-t border-line pt-3">
       <h3 className="mb-1 flex items-center gap-2 font-semibold"><Laptop size={15} />{tx("Veeam Agent pour Windows (agents MyServices)")}</h3>
-      <InfoNote className="mb-2">{tx("Un PC suivi par l'agent MyServices envoie le résultat de sa dernière sauvegarde Veeam Agent (ou Sauvegarde Windows Server) : aucun compte à saisir. L'agent ne dit pas où la sauvegarde est écrite : aucune copie ailleurs n'est exigée.")}</InfoNote>
       <button type="button" className={quiet} disabled={busy} onClick={() => void search()}>
         {busy && !runs ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Search size={14} aria-hidden />}{tx("Chercher dans les relevés des agents")}
       </button>

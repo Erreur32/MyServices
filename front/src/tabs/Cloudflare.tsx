@@ -81,7 +81,6 @@ function Overview({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZ
           </ul>
         </section>
       )}
-      <InfoNote>{tx("MyServices lit Cloudflare sans rien y modifier : les changements se font sur dash.cloudflare.com.")}</InfoNote>
     </>
   );
 }
@@ -306,7 +305,6 @@ function Traffic({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZo
       <TrafficDetails p={p} />
       <DomainTable zones={picked} period={period} />
       {!domain && <InfoNote tone="warn" open>{tx("Les visiteurs sont comptés pour chaque domaine. Leur total est une somme : une même personne venue sur deux domaines compte deux fois.")}</InfoNote>}
-      <InfoNote>{tx("Workers, temps CPU et minutes de construction ne sont pas repris : le jeton ne les lit pas.")}</InfoNote>
     </>
   );
 }
@@ -357,7 +355,6 @@ function Origin({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZon
         <Bars title={tx("Réponses de ton serveur")} sub={tx("Vues par Cloudflare")} lines={p.origin.slice(0, LINES).map(originLine)} />
         <Bars title={tx("Ce que fait le cache")} sub={tx("Requêtes, et données")} lines={p.cache.slice(0, LINES).map((l) => ({ ...cacheLine(l), shown: `${fmt(l.requests)} · ${bytes(l.bytes ?? 0)}` }))} />
       </div>
-      <InfoNote>{tx("Ces comptes viennent d'un échantillon de Cloudflare : les chiffres sont arrondis.")}</InfoNote>
     </>
   );
 }
@@ -374,13 +371,11 @@ function Dns({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZone[]
         <StatTile n={share(missing, d.total)} label={tx("noms inexistants")} sub={tx("{0} requêtes", fmt(missing))} tone={missing ? "warn" : "ok"} />
         <StatTile n={share(fine, d.total)} label={tx("réponses correctes")} />
       </div>
-      <InfoNote>{tx("Cloudflare compte ces requêtes sur un échantillon : les chiffres sont arrondis. Un nom inexistant très demandé peut être un ancien sous-domaine encore utilisé, ou un robot.")}</InfoNote>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         <Bars title={tx("Noms les plus demandés")} lines={d.names.slice(0, LINES)} />
         <Bars title={tx("Types demandés")} lines={d.types.slice(0, LINES).map((l) => ({ name: queryTypeName(l.name), requests: l.requests }))} />
         <Bars title={tx("Réponses")} lines={d.codes.map((l) => ({ name: l.name === "NXDOMAIN" ? tx("Nom inexistant") : l.name, requests: l.requests, tone: l.name === "NXDOMAIN" ? "warn" : undefined }))} />
       </div>
-      <InfoNote>{tx("Temps de réponse et sites d'origine des visiteurs : refusés sur l'offre gratuite. Mesures côté navigateur : demandent un droit de compte en plus et Web Analytics activé.")}</InfoNote>
     </>
   );
 }
@@ -400,7 +395,6 @@ function Checks({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZon
   return (
     <>
       <Head title={tx("Vérification")} snap={snap} />
-      <InfoNote>{tx("Chaque nom est croisé entre Cloudflare et le reverse proxy qui le sert : NPM, Apache ou nginx selon la machine. Les noms sans site derrière (mail) et les noms locaux sans enregistrement public ne sont pas listés.")}</InfoNote>
       <div className="flex flex-wrap gap-2.5">
         <StatTile n={all.length} label={tx("noms vérifiés")} pressed={!alerts} onClick={() => setAlerts(false)} />
         <StatTile n={trouble.length} label={tx("Alertes")} tone={trouble.length ? "warn" : "ok"} pressed={alerts} onClick={() => setAlerts(true)} />

@@ -15,7 +15,6 @@ import { MachineIcon } from "./MachineIcon";
 import { FOLD, FOLD_HEAD, FOLD_WARN } from "./NetworkStep";
 import { NoteLine } from "./form";
 import { Badge } from "./ui";
-import { InfoNote } from "./InfoNote";
 import { FOLD_HEADER, foldHeaderProps } from "../lib/foldHeader";
 
 export interface DiscoveryItem {
@@ -246,7 +245,6 @@ export function DiscoveryReminder({ machines }: Readonly<{ machines?: Machine[] 
           </span>
           <span className="min-w-0 flex-1">
             <h2 className="text-base font-bold">{tx("À faire pour compléter la découverte")}</h2>
-            <InfoNote>{tx("Ces recherches ne se lancent pas toutes seules.")}</InfoNote>
           </span>
           <ChevronRight size={18} className={`shrink-0 text-txt transition-transform ${folded ? "" : "rotate-90"}`} aria-hidden />
         </button>

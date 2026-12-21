@@ -8,7 +8,6 @@ import { dateTime } from "../lib/format";
 import { tx } from "../lib/i18n";
 import { SettingsLink } from "./SettingsLink";
 import { DAYS } from "../tabs/Notifications";
-import { InfoNote } from "./InfoNote";
 import { Card, Dim } from "./ui";
 
 const COLS = "grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-6 px-3";   // the header and every line share the columns
@@ -47,7 +46,6 @@ export function OtherSchedules() {
   return (
     <Card>
       <h2 className="mb-1 flex items-center gap-2 font-bold"><CalendarClock size={16} aria-hidden />{tx("Autres horaires")}</h2>
-      <InfoNote className="mb-3">{tx("Réglés ailleurs, rappelés ici pour voir tous les horaires au même endroit.")}</InfoNote>
       <div className={`${COLS} pb-1 text-[11px] font-bold uppercase tracking-wider text-dim`}>
         <span>{tx("Tâche")}</span><span>{tx("Horaire")}</span><span>{tx("Dernier passage")}</span><span />
       </div>

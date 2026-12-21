@@ -63,7 +63,6 @@ export function NewAgentWindow({ machines, onChanged }: Readonly<{ machines: Rec
         {!install && !list && <Loading />}
         {!install && list && (
           <>
-            <InfoNote>{tx("Les machines que MyServices connaît déjà et qui n'ont pas encore d'agent. L'agent lit leur santé chaque minute, sans clé SSH ; « conseillé » veut dire que c'est la meilleure façon de la lire. Une machine absente de la liste s'ajoute d'abord dans Machines, « Ajouter une machine ».")}</InfoNote>
             {list.length === 0 && <p className="mt-3 text-sm text-dim">{tx("Toutes les machines suivies ont déjà un agent, ou n'en acceptent pas.")}</p>}
             <Group title={tx("Conseillés")} list={tier("advised")} machines={machines} onInstall={setInstall} />
             <Group title={tx("Possibles")} hint={tx("Déjà lues autrement (SSH, connecteur) : un agent donnerait une lecture régulière sans clé SSH.")} list={tier("possible")} machines={machines} onInstall={setInstall} />

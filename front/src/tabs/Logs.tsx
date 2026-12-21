@@ -3,14 +3,12 @@
 import { Download, Pause, Play, ScrollText } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LOGIN, LoginRequired, read } from "../api";
-import { Card, Count, Dim, SearchBox } from "../components/ui";
-import { dateTime } from "../lib/format";
+import { Card, Count, SearchBox } from "../components/ui";
 import { searchHit } from "../lib/filter";
 import { quiet } from "../lib/forms";
 import { LOCALE, tx } from "../lib/i18n";
 import { isProblem, sourceOf } from "../lib/logs";
 import { usePoll } from "../lib/polling";
-import { InfoNote } from "../components/InfoNote";
 
 interface Line { n: number; t: number; err: boolean; text: string }
 interface Logs { lines: Line[]; last: number; started: number; kept: number }
@@ -24,7 +22,6 @@ const chip = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full bor
 
 export function Logs() {
   const [lines, setLines] = useState<Line[] | null>(null);
-  const [started, setStarted] = useState(0);
   const [error, setError] = useState("");
   const [src, setSrc] = useState(""), [problems, setProblems] = useState(false), [q, setQ] = useState(""), [follow, setFollow] = useState(true);
   const [size, setSize] = useState(storedSize);
@@ -35,7 +32,6 @@ export function Logs() {
       .then((d) => {
         if (d.last < last.current) { last.current = 0; setLines(null); return; }   // conteneur redémarré : on repart de zéro
         last.current = d.last;
-        setStarted(d.started);
         setLines((old) => [...(old ?? []), ...d.lines].slice(-KEEP));
         setError("");
       })
@@ -69,10 +65,6 @@ export function Logs() {
           <button type="button" className={quiet} disabled={!shown.length} onClick={download}><Download size={14} />{tx("Télécharger (.txt)")}</button>
         </div>
       </div>
-      <InfoNote className="mb-3">
-        {tx("Le même texte que « docker compose logs myservices » : le serveur et la sortie de chaque tâche, depuis le démarrage du conteneur ({0}), {1} dernières lignes au plus.", started ? dateTime(started * 1000) : "?", KEEP)}
-        {" "}<Dim>{tx("Les actions des comptes sont dans le Journal d'audit.")}</Dim>
-      </InfoNote>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <button type="button" className={chip(!src)} onClick={() => setSrc("")}>{tx("Tout")}</button>
         {sources.map((s) => <button key={s} type="button" className={chip(src === s)} onClick={() => setSrc(src === s ? "" : s)}>{SOURCES[s] ?? s}</button>)}

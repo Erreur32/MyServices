@@ -9,7 +9,6 @@ import { tx } from "../lib/i18n";
 import { errText } from "../lib/status";
 import type { Host, Machine } from "../types";
 import { NoteLine } from "./form";
-import { InfoNote } from "./InfoNote";
 import { Badge, Card } from "./ui";
 
 export interface ManualInitial { name: string; ip: string; port: number; scheme: string }
@@ -89,7 +88,6 @@ export function ManualService({ machines, initial, onDone, onClose }: Readonly<{
     <Card>
       <h2 className="flex items-center gap-2 font-bold"><PenLine size={16} aria-hidden />{initial ? tx("Modifier le service") : tx("Déclarer un service")}</h2>
       <div className="mt-3 flex flex-col gap-3">
-        <InfoNote>{tx("Pour un service que la détection ne voit pas : une page sur une machine sans SSH ni agent, un appareil, un port à surveiller. Il est sondé à chaque relevé comme les autres (joignable ou non, page web, titre).")}</InfoNote>
         <label className="flex flex-col gap-1 text-sm text-muted">{tx("Nom")}
           <input className={input} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={tx("ex. Imprimante, NAS, Caméra salon")} /></label>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_11rem]">

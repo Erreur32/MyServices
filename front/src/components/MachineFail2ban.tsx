@@ -4,7 +4,6 @@ import { Server } from "lucide-react";
 import { plural, tx } from "../lib/i18n";
 import { STATE_ORDER, type F2bState, type MachineF2b } from "../lib/machineFail2ban";
 import { FoldPanel } from "./FoldPanel";
-import { InfoNote } from "./InfoNote";
 import { useSort } from "../lib/filter";
 import { Badge, Dim, Th } from "./ui";
 
@@ -53,7 +52,6 @@ export function MachineFail2ban({ rows }: Readonly<{ rows: MachineF2b[] }>) {
   const { sorted, ...sort } = useSort(rows, rowKey, "state");
   return (
     <FoldPanel id="f2b.machines" icon={Server} title={tx("Fail2ban des machines")} count={rows.length} tone={rising ? "warn" : undefined}>
-      <InfoNote className="mb-3">{tx("Lu sur chaque machine par son agent, ou par SSH sans agent, à chaque passe de santé. « Monte » : au moins 10 IP bannies et 3 fois le niveau habituel de la machine (moyenne des 6 jours d'avant).")}</InfoNote>
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[760px] table-fixed border-collapse text-sm">
           <colgroup><col className="w-[22%]" /><col className="w-20" /><col /><col className="w-24" /><col className="w-24" /><col className="w-[22%]" /></colgroup>

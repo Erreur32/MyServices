@@ -476,7 +476,6 @@ export function BackupsSettings({ machines = [], backups, seen = {} }: Readonly<
   );
   const MANUAL = (
     <div className="flex flex-col gap-2">
-      <InfoNote>{tx("Un dossier que la recherche n'a pas vu : la machine (lue par SSH), son chemin absolu, un nom et l'âge maximum du dernier fichier. Lecture seule : rien n'est modifié sur la machine.")}</InfoNote>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-xs text-muted">{tx("Machine")}
           <select className={`${input} !w-44 py-1.5`} value={manual.ip} onChange={(e) => setManual({ ...manual, ip: e.target.value })}>
@@ -519,7 +518,6 @@ export function BackupsSettings({ machines = [], backups, seen = {} }: Readonly<
 
   const SOURCES = (
       <>
-        <InfoNote className="mb-3">{tx("Vos sources d'abord (branchées, puis vues sur le réseau mais pas encore suivies) ; les autres sont repliées plus bas. Un clic ouvre l'assistant de la source sous les tuiles.")}</InfoNote>
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">{tiles.filter((t) => t.link !== "absent").map(tileOf)}</div>
         {rest.length > 0 && <button type="button" className={`${quiet} mt-3 py-1`} aria-expanded={showRest} onClick={() => setOthers(!showRest)}>
           {showRest ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}{tx("Autres sources ({0})", rest.length)}</button>}
@@ -546,7 +544,6 @@ export function BackupsSettings({ machines = [], backups, seen = {} }: Readonly<
             {(cur.ssh_machines ?? []).length > 0 && (
               <details className="group mt-3">
                 <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-muted hover:text-txt [&::-webkit-details-marker]:hidden"><ChevronRight size={14} className="transition-transform group-open:rotate-90" aria-hidden />{tx("Avancé : emplacements propres à une machine")}</summary>
-                <InfoNote className="mb-2">{tx("Un dossier qui n'existe que sur une machine (ex. la sauvegarde de configuration d'un Proxmox) : il n'est cherché que là.")}</InfoNote>
                 <ul className="flex flex-col gap-2">
                   {(cur.ssh_machines ?? []).map((m) => (
                     <li key={m.ip} className="flex flex-wrap items-start gap-x-3 gap-y-1">
@@ -676,7 +673,6 @@ export function FollowEditor({ ip, path, label, age }: Readonly<{ ip: string; pa
           <span className="whitespace-nowrap text-sm">{tx("Suivre comme archive")}</span>
           <Dim>{tx("Inventorié (taille, date) mais jamais en retard : pour une vieille archive à garder.")}</Dim>
         </span>
-        <InfoNote>{tx("Ensuite, la fenêtre du jeu s'ouvre pour le reste : horaire attendu, rétention, copies ailleurs, note.")}</InfoNote>
         <div><button type="button" className={primary} disabled={!ok || busy} onClick={() => void follow()}>
           {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Eye size={14} aria-hidden />}{archived ? tx("Suivre comme archive") : tx("Suivre")}</button></div>
       </div>

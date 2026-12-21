@@ -5,7 +5,6 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { Field, NoteLine } from "../components/form";
 import { IconChoice, type IconOption } from "../components/IconChoice";
-import { InfoNote } from "../components/InfoNote";
 import { Overlay } from "../components/Overlay";
 import { Panel, PanelNotes, PanelRow } from "../components/Panel";
 import { PasswordRules } from "../components/PasswordRules";
@@ -72,9 +71,6 @@ function Members({ users, me, error, reload }: Readonly<{ users: User[]; me: str
       <a href="#profile/security" className="ml-auto inline-flex items-center gap-1 whitespace-nowrap font-semibold text-link hover:underline">{tx("Mon mot de passe et mes sessions")}<ArrowRight size={14} aria-hidden /></a>
     </>}>
       <PanelNotes>
-        <InfoNote>
-          <b className="text-txt">{tx("Admin")}</b> {tx(": tout, réglages compris.")} <b className="text-txt">{tx("Lecture seule")}</b> {tx(": voit la page et peut demander un passage (⟳). Un admin ne peut pas se retirer ses droits, et il reste toujours au moins un admin actif.")}
-        </InfoNote>
         {error && <p className="text-bad">⚠ {error}</p>}
         <NoteLine note={note} />
         <div className="overflow-x-auto rounded-xl border border-line">
@@ -226,7 +222,6 @@ function SessionDays() {
         <input className={`${input} !w-20 py-1`} type="number" min={1} max={90} value={days} onChange={(e) => setDays(e.target.value)} aria-label={tx("Jours")} />
       </PanelRow>
       <PanelNotes>
-        <InfoNote>{tx("Combien de temps un navigateur reste connecté sans que l'on redemande le mot de passe (de 1 à 90 jours). Vaut pour les prochaines connexions ; les sessions déjà ouvertes gardent leur échéance jusqu'à leur prochaine prolongation.")}</InfoNote>
         <NoteLine note={note} />
       </PanelNotes>
     </Panel>

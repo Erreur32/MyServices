@@ -223,9 +223,6 @@ function Rules({ st, reload }: Readonly<{ st: AlertsState; reload: () => void }>
         <h2 className="flex items-center gap-2 font-bold"><ListChecks size={16} aria-hidden />{tx("Règles")} <Count n={st.rules.length} /></h2>
         {!adding && <button type="button" className={quiet} onClick={() => setAdding(true)} disabled={!st.channels.length} title={st.channels.length ? undefined : tx("ajouter d'abord un canal")}><Plus size={14} />{tx("Nouvelle règle")}</button>}
       </div>
-      <InfoNote className="mb-3">
-        {tx("Une règle choisit les événements à prévenir et les canaux qui les reçoivent. Le délai évite de renvoyer la même alerte (même élément) trop souvent.")}
-      </InfoNote>
       {st.rules.length === 0 && !adding && <p className="text-sm text-muted">{tx("Aucune règle : « Nouvelle règle » propose des modèles prêts à relire.")}</p>}
       <ul className="flex flex-col gap-2">
         {st.rules.map((r) => <RuleRow key={r.id} r={r} st={st} reload={reload} />)}

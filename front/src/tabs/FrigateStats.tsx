@@ -8,7 +8,6 @@ import { dur } from "../lib/format";
 import { plural, tx } from "../lib/i18n";
 import { Empty, GradientFill, Td, Th } from "../components/ui";
 import { StatTile } from "../components/StatTile";
-import { InfoNote } from "../components/InfoNote";
 import { FoldPanel } from "../components/FoldPanel";
 
 const SLOW_MS = 100;   // a detector slower than this is told apart (same limit as the alert of the page)
@@ -109,7 +108,6 @@ export function FrigateStats({ statuses }: Readonly<{ statuses: ServiceStatus[] 
   if (!read.length) return <Empty>{tx("Aucun Frigate lu : reliez un connecteur Frigate dans Connecteurs.")}</Empty>;
   return (
     <>
-      <InfoNote>{tx("Ce que Frigate dit de sa propre charge. Lu à chaque collecte, sans sonde en plus.")}</InfoNote>
       {read.map((s) => <One key={s.name} s={s} />)}
     </>
   );

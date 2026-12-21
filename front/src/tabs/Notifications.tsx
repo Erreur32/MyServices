@@ -40,7 +40,6 @@ export function Notifications({ part }: Readonly<{ part: "notifications" | "exam
     <div className="flex flex-col gap-4">
       {part === "notifications" && <Card>
         <h2 className="flex items-center gap-2 font-bold"><Send size={16} />{tx("Notifications")}</h2>
-        <InfoNote className="mt-1">{tx("Des messages que vous composez : un rapport de vos machines à heure fixe, ou les événements d'un service ou d'une machine en direct. Ils partent sur vos canaux (Alertes › Canaux : Discord, Telegram, webhook).")}</InfoNote>
         {st.channels.filter((c) => c.enabled).length === 0 && <p className="mt-2 text-sm text-warn">{tx("Aucun canal actif : ajoutez-en un dans Alertes › Canaux pour recevoir quoi que ce soit.")}</p>}
       </Card>}
       {part === "notifications" && <List st={st} reload={reload} />}

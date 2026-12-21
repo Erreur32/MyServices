@@ -11,7 +11,6 @@ import { BlockFrame, Src } from "../tabs/ServiceDetail";
 import { NoteLine, TagInput } from "./form";
 import { IconChoice, type IconOption } from "./IconChoice";
 import { IconPicker } from "./IconPicker";
-import { InfoNote } from "./InfoNote";
 
 type Web = "auto" | "ui" | "api" | "none";
 const WEB: IconOption<Web>[] = [
@@ -85,7 +84,6 @@ export function ServiceEdit({ r, logo, onClose, onCancel = onClose, onDirty }: R
   const reset = (k: keyof Form, auto: Form[keyof Form]) => (f[k] !== auto ? <Reset onClick={() => set(k, auto as never)} /> : null);
   return (
     <form className="flex flex-col gap-3" onSubmit={(e) => void save(e)}>
-      <InfoNote>{tx("Un champ vide ou sur « Automatique » reprend ce que la détection trouve. « Rétablir » efface le réglage à la main. Enregistré dans services-meta.json, la page suit tout de suite.")}</InfoNote>
       <div className="grid gap-3 lg:grid-cols-3">
         <BlockFrame title={tx("Identité")} tone="link">
           <Fields>

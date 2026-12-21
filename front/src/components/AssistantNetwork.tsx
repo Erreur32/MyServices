@@ -64,7 +64,6 @@ export function AssistantNetwork({ net, reload, known, onManual }: Readonly<{ ne
     return (
       <div className="mt-4 rounded-xl border border-line/60 bg-bg2/60 p-5 text-center">
         <Search size={28} className="mx-auto text-link" aria-hidden />
-        <InfoNote className="mt-2">{tx("MyServices envoie un ping à chaque adresse de votre réseau, demande son nom à chaque machine et regarde quelques ports (lecture seule).")}</InfoNote>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
           <button type="button" className={primary} disabled={busy} onClick={() => void start()}><Search size={14} aria-hidden />{tx("Lancer la recherche")}</button>
           <button type="button" className="text-sm text-link hover:underline" onClick={onManual}>{tx("ou ajouter une machine à la main")}</button>

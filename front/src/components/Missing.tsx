@@ -6,7 +6,6 @@ import { read, type Snapshot } from "../api";
 import { tx } from "../lib/i18n";
 import { missing, type AlertsSetup } from "../lib/missing";
 import type { AlertsState } from "../types";
-import { InfoNote } from "./InfoNote";
 import { Rich } from "./Rich";
 
 const GO = "group/go inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-bg2/60 px-2.5 py-1 text-xs font-semibold text-muted no-underline transition-colors hover:border-link hover:bg-link/10 hover:text-link";
@@ -24,7 +23,6 @@ export function Missing({ snap }: Readonly<{ snap: Snapshot }>) {
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-link/10 text-link"><PlugZap size={18} strokeWidth={1.75} aria-hidden /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-bold">{tx("Pour aller plus loin")}</h2>
-          <InfoNote>{tx("Ces sources débloqueraient une page ou un suivi. Rien d'obligatoire.")}</InfoNote>
         </div>
       </div>
       <ul className="flex flex-col divide-y divide-line/50 px-5 pt-1 pb-2 text-sm">
