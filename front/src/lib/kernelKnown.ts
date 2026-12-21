@@ -18,3 +18,10 @@ export const readKernelKnown = (): Promise<KernelKnownLists> => read<KernelKnown
 /** Marks a message as known (or no longer) for the machine `ip` or for every machine; the server reads that machine again */
 export const setKernelKnown = (ip: string, line: string, all: boolean, known = true) =>
   send<KernelKnownLists & { ok: boolean; pattern: string; started: boolean }>("POST", "machines/kernel-known", { ip, line, all, known });
+
+/** The name of a failed task as the server lists it: « name (0xCODE) » for Windows, the unit for Linux (health.py task_name) */
+export const taskName = (entry: string): string => entry.replace(/ \(0x[0-9A-F]+\)$/, "");
+
+/** Ignores the failure of one scheduled task or timer of the machine `ip` (or says it again); the server reads that machine again */
+export const setTaskIgnored = (ip: string, name: string, ignore = true) =>
+  send<{ ok: boolean; task_ignore: string[]; started: boolean }>("POST", "machines/task-ignore", { ip, name, ignore });
