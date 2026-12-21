@@ -55,9 +55,6 @@ export function BackupsPbs({ state, reload }: Readonly<{ state: PbsState; reload
         </InfoNote>
       ) : (
         <>
-          <InfoNote className="mb-3">
-            {tx("MyServices lit les groupes de sauvegarde (une VM, un conteneur ou un hôte par magasin) avec le jeton du connecteur, en lecture seule : l'âge de la dernière sauvegarde de chaque groupe est surveillé.")}
-          </InfoNote>
           <div className="flex flex-wrap items-end gap-3">
             {state.connectors.length > 1 && (
               <Field label={tx("Connecteur")}>
