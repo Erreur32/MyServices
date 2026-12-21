@@ -151,7 +151,6 @@ function Ignored({ keys, restore }: Readonly<{ keys: string[]; restore: (key: st
   };
   return (
     <FoldPanel id="security.ignored" icon={EyeOff} title={tx("Points ignorés")} count={keys.length} startFolded>
-      <InfoNote className="mb-2">{tx("Ces points ne sont plus signalés ni comptés dans le menu. Un point précis revient si son détail change ; une vérification coupée ne revient que si tu la remets.")}</InfoNote>
       <ul className="flex flex-col divide-y divide-line/60 text-sm [&>li:nth-child(even)]:bg-bg/50">
         {keys.map((k) => { const l = label(k); return (
           <li key={k} className="flex items-center justify-between gap-3 px-2 py-1.5">
@@ -217,7 +216,6 @@ function SitesList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>)
   return (
     <FoldPanel id="security.sites" icon={Globe} title={tx("Sites exposés à Internet")} count={rows.length}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <InfoNote>{tx("Hôtes de Nginx Proxy Manager actifs et sans liste d'accès : joignables de partout. La barre dit combien de contrôles passent, ce qui manque est en orange.")}</InfoNote>
         <AreaSwitch ctl={ctl} area="sites" />
       </div>
       <ul className="flex flex-col divide-y divide-line/60 text-sm">
@@ -254,7 +252,6 @@ function AccessList({ snap }: Readonly<{ snap: Snapshot }>) {
   if (!rows.length) return <Empty>{tx("Aucune machine lue par SSH : l'accès SSH n'a rien à montrer.")}</Empty>;
   return (
     <FoldPanel id="security.ssh" icon={KeyRound} title={tx("Accès SSH des machines")} count={rows.length}>
-      <InfoNote className="mb-3">{tx("Réglages du serveur SSH lus sur chaque machine, et connexions refusées sur 24 h (santé).")}</InfoNote>
       <div className={`${SSH_COLS} mb-1 hidden border-b border-line px-1 pb-2 text-xs font-semibold uppercase tracking-wide text-dim md:grid`} aria-hidden>
         <span>{tx("Machine")}</span><span>{tx("Connexion root")}</span><span>{tx("Mot de passe")}</span><span>{tx("Échecs sur 24 h")}</span>
       </div>
@@ -297,7 +294,6 @@ function PortsList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>)
   return (
     <FoldPanel id="security.ports" icon={Radar} title={tx("Ports sensibles ouverts sur le réseau")} count={rows.length} tone="warn">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <InfoNote>{tx("Vus par le scanner de MynetworK : protocoles en clair, prise de main à distance, bases de données. À fermer s'ils ne servent pas. Le scanner voit le réseau local, pas ce que ton routeur ouvre sur Internet : ignore un appareil dont le port reste local.")}</InfoNote>
         <AreaSwitch ctl={ctl} area="ports" />
       </div>
       <ul className="flex flex-col divide-y divide-line/60 text-sm">
@@ -349,7 +345,7 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
   const ignore = (add: string[]) => saveIgnored([...ignored, ...add], tx("point ignoré"));
   const restore = (key: string) => saveIgnored(ignored.filter((k) => k !== key), tx("point remis"));
   const ctl: IgnoreCtl | undefined = admin ? { keys: ignored, add: ignore, remove: restore } : undefined;
-  const sources = f2bSources(snap.data.security), { tools, read, f2bMachines } = toolsRead(snap);
+  const sources = f2bSources(snap.data.security), { tools, f2bMachines } = toolsRead(snap);
   const bySsh = plural(snap.data.machine_list.filter((m) => !m.disabled && m.info?.sshd).length, "machine lue par SSH", "machines lues par SSH");
   if (sub === "wazuh") return <WazuhPage snap={snap} admin={admin} />;   // its own entry of the side menu, shown when a Wazuh is read
   if (sub === "traffic") {   // its own entry of the side menu, under Security: the web traffic of the NPM logs
@@ -374,7 +370,6 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
       {sub === "access" && <AccessList snap={snap} />}
       {sub === "network" && <PortsList snap={snap} ctl={ctl} />}
       {sub === "certs" && <Certificates snap={snap} />}
-      <InfoNote>{read.length ? tx("Cette page lit ce que vos outils savent : {0}. Elle ne change rien et ne donne pas de note : des faits, du plus grave au moins grave.", read.join(", ")) : tx("Cette page ne change rien et ne donne pas de note : des faits, du plus grave au moins grave.")}</InfoNote>
       {sources.length === 0 && f2bMachines === 0 && <InfoNote>{tx("Aucun Fail2ban n'est lu : reliez LogviewR ou BanviewR (Réglages, Connecteurs), ou laissez l'agent ou SSH le lire sur chaque machine, pour voir les bannissements et les menaces.")}</InfoNote>}
     </div>
     </SiteHosts.Provider>
