@@ -332,6 +332,7 @@ def _clean(m: dict) -> dict:
     return out
 
 
+UNDECLARED = "machine non déclarée : l'enregistrer d'abord"
 TASK_IGNORE_MAX = 50
 TASK_NAME_RE = re.compile(r"[^\x00-\x1f\x7f]{1,160}")   # a task path or a systemd unit, printable
 
@@ -352,7 +353,7 @@ def set_task_ignored(ip: str, name: str, ignored: bool) -> list[str]:
     meta = _meta()
     m = meta.get("machines", {}).get(ip)
     if m is None:
-        raise MachineError("machine non déclarée : l'enregistrer d'abord")
+        raise MachineError(UNDECLARED)
     have = m.get("task_ignore") if isinstance(m.get("task_ignore"), list) else []
     new = task_names([*have, name] if ignored else [x for x in have if x != name.strip()])
     if new:
@@ -381,7 +382,7 @@ def set_kernel_known(ip: str, line: str, everywhere: bool, known: bool) -> str:
     meta = _meta()
     m = meta.get("machines", {}).get(ip)
     if m is None:
-        raise MachineError("machine non déclarée : l'enregistrer d'abord")
+        raise MachineError(UNDECLARED)
     p = kernel_known.pattern(line)
     holder = meta if everywhere else m
     have = holder.get("kernel_ignore") if isinstance(holder.get("kernel_ignore"), list) else []
@@ -494,7 +495,7 @@ def patch(ip: str, fields: dict) -> dict:
         raise MachineError(BAD_IP) from None
     old = _meta().get("machines", {}).get(ip)
     if old is None:
-        raise MachineError("machine non déclarée : l'enregistrer d'abord")
+        raise MachineError(UNDECLARED)
     if not isinstance(fields, dict) or not fields:
         raise MachineError("champs à changer : " + ", ".join(PAGE))
     if bad := sorted(set(fields) - set(PAGE)):
