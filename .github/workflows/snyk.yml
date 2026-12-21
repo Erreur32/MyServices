@@ -32,12 +32,16 @@ jobs:
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        run: snyk test --file=requirements.txt --package-manager=pip --command=python --severity-threshold=high --sarif-file-output=snyk-python.sarif
+        run: |
+          # a pasted secret may end with a line break, which makes the header invalid
+          SNYK_TOKEN="$(printf '%s' "$SNYK_TOKEN" | tr -d '[:space:]')" snyk test --file=requirements.txt --package-manager=pip --command=python --severity-threshold=high --sarif-file-output=snyk-python.sarif
       - name: Snyk Open Source, front-end (package-lock.json)
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        run: snyk test -d --file=front/package-lock.json --severity-threshold=high --sarif-file-output=snyk-front.sarif
+        run: |
+          # a pasted secret may end with a line break, which makes the header invalid
+          SNYK_TOKEN="$(printf '%s' "$SNYK_TOKEN" | tr -d '[:space:]')" snyk test --file=front/package-lock.json --severity-threshold=high --sarif-file-output=snyk-front.sarif
       - name: Upload the Python results
         if: always() && hashFiles('snyk-python.sarif') != ''
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
@@ -66,7 +70,9 @@ jobs:
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        run: snyk container test myservices:scan --file=Dockerfile --severity-threshold=high --sarif-file-output=snyk-container.sarif
+        run: |
+          # a pasted secret may end with a line break, which makes the header invalid
+          SNYK_TOKEN="$(printf '%s' "$SNYK_TOKEN" | tr -d '[:space:]')" snyk container test myservices:scan --file=Dockerfile --severity-threshold=high --sarif-file-output=snyk-container.sarif
       - name: Upload the image results
         if: always() && hashFiles('snyk-container.sarif') != ''
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
