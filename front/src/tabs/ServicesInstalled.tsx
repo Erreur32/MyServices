@@ -228,7 +228,6 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
           <RereadButton label={scope ? tx("Relire {0}", scope) : tx("Relire maintenant")} tip={REFRESH_TIP} run={() => refresh.ask(scope)} onNote={setNote} />
           <button type="button" className={quiet} onClick={() => setAdding(true)}><Plus size={14} aria-hidden />{tx("Ajouter un outil")}</button>
         </>} />
-      <InfoNote>{tx("Programmes posés hors apt et Docker (curl | bash, binaire téléchargé). L'agent de chaque machine lit leur version toutes les 6 h, d'après son catalogue et sa liste locale, ou aussitôt avec « Relire maintenant » ; MyServices compare avec la dernière version stable publiée sur GitHub. Rien n'est jamais mis à jour automatiquement : la commande est donnée, à lancer soi-même.")}</InfoNote>
       {note && !note.ok && <InfoNote tone="warn">{note.text}</InfoNote>}
       {pending.length > 0 && <InfoNote>{askedText(pending)}</InfoNote>}
       {github && <InfoNote tone={github.tone}>{github.text}</InfoNote>}
