@@ -55,7 +55,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
   const [url, setUrl] = useState(proposed);
   const [before, setBefore] = useState("");   // the clear address replaced by the https one of MyServices, to go back to it
   const [created, setCreated] = useState<{ info: AgentInfo; code: string; tls?: AgentTls | null } | null>(null);   // code gardé en mémoire de la page seulement
-  const [options, setOptions] = useState<AgentOptions>({ ...target.options, updates: !!target.options?.updates, sudo: !!target.sudo || !!target.options?.sudo });
+  const [options, setOptions] = useState<AgentOptions>({ auto: !target.renew && !target.options, ...target.options, updates: !!target.options?.updates, sudo: !!target.sudo || !!target.options?.sudo });
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false), [agents, setAgents] = useState<AgentsState | null>(null);
   const command = created ? installCommand(url, created.code, created.info.kind, options, created.tls) : null;   // suit le champ « Adresse » même après la création
   const local = /^https?:\/\/(localhost|127\.|\[::1\])/i.test(url);
