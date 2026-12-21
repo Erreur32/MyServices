@@ -100,14 +100,15 @@ export function agentBoxes(o: AgentOptions = {}, kind: "windows" | "linux" = "li
     { label: tx("disques"), on: !!o.smart, help: h.winSmart },
     { label: tx("sauvegardes"), on: !!o.backups, detail: o.backupDirs, help: h.winBackups },
   ];
+  // borgmatic is out of the install page (the backups of MyServices are not settled): its badge stays only where an install set it
   return [
     { label: "sudo", on: !!o.sudo, help: h.sudo },
     { label: tx("disques"), on: !!o.smart, help: h.smart },
     { label: "Docker", on: !!o.docker, help: h.docker },
     { label: tx("DNS local"), on: !!o.dns, help: h.dns },
     { label: tx("sauvegardes"), on: !!o.backups, detail: o.backupDirs, help: h.backups },
-    { label: "borgmatic", on: !!o.borgmatic, help: h.borgmatic },
     { label: "NPM", on: o.npm !== undefined, detail: o.npm || (o.npmAuto === false ? tx("posé par l'installation, sans mise à jour automatique") : tx("posé par l'installation, mis à jour automatiquement")), help: h.npm },
+    ...(o.borgmatic ? [{ label: "borgmatic", on: true, help: h.borgmatic }] : []),
   ];
 }
 
