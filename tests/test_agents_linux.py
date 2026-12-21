@@ -497,6 +497,27 @@ class LinuxAgentScripts(unittest.TestCase):
             self.assertEqual(r.stdout.split("\n")[:-1], [f"/usr/sbin/smartctl -H -A /dev/{x}" for x in want] or [""])
             self.assertEqual("no disk found" in r.stderr, not want)
 
+    def test_install_sh_auto_ticks_only_what_the_machine_has(self):
+        """The block of MSV_AUTO=1, run for real in bash: fake sudo, virtualization and DNS scan (the one served, run once)."""
+        import os
+        text = agents.script("install.sh")
+        block = text[text.index("# MSV_AUTO: tick only"):text.index("\nNPM=${MSV_NPM:-}")]
+        show = 'echo "sudo=${MSV_SUDO:-} smart=${MSV_SMART:-} dns=${MSV_DNS:-} docker=${MSV_DOCKER:-} borg=${MSV_BORGMATIC:-}"'
+        for scan, extra, want in (('{"bind": {"rewrites": []}}', {}, "sudo=1 smart= dns=1 docker= borg="),
+                                  ("{}", {}, "sudo=1 smart= dns= docker= borg="),
+                                  ('{"bind": {}}', {"MSV_DNS": "0", "MSV_AUTO": "0"}, "sudo= smart= dns=0 docker= borg=")):
+            with tempfile.TemporaryDirectory() as d:
+                Path(d, "scan.py").write_text(f"print({scan!r})\n")
+                for name, body in (("sudo", "exit 0"), ("systemd-detect-virt", "echo kvm"),
+                                   ("curl", f'while [[ $# -gt 0 ]]; do [[ $1 = -o ]] && cp {d}/scan.py "$2"; shift; done; exit 0')):
+                    Path(d, name).write_text(f"#!/bin/bash\n{body}\n")
+                    Path(d, name).chmod(0o755)
+                env = {"PATH": f"{d}:{os.environ['PATH']}", "MSV_AUTO": "1", **extra}
+                r = subprocess.run(["bash", "-c", "set -euo pipefail\nok() { echo \"+ $*\"; }\nASK=(curl -fsS)\nURL=http://x\n" + block + "\n" + show],
+                                   env=env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout.strip().splitlines()[-1], want)
+
     def test_install_sh_sandbox_leaves_sudo_working(self):
         """Settings that turn NoNewPrivileges on by themselves break sudo: none of them may be in the unit that keeps sudo."""
         import re
