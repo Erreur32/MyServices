@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.72.0 (2026-12-21)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **Ignore a failed scheduled task:** on the « To watch » frame of a machine, each failed scheduled task (Windows) or timer (Linux) has « Ignore » (admins). It no longer warns on that machine; the ignored ones are listed under the frame with « Report again ». Saved per machine (`task_ignore`), the machine is read again at once.
 

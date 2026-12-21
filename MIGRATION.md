@@ -5,6 +5,14 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.71.0 → 0.72.0
+
+**Nothing to do.** No database change and no new setting.
+
+**Agents:** Windows and Linux agents now share one version number. The Windows agents that accept updates go from 16 to 23 (signed), with no change in what they read; Linux agents stay at 23.
+
+**Hidden information frames:** some frames were removed from the pages. The ones a browser had hidden stay hidden.
+
 ## 0.70.3 → 0.71.0
 
 **The server: nothing to do.** No database change and no new setting.
