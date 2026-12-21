@@ -27,7 +27,7 @@ jobs:
           python-version: "3.14"
       - uses: snyk/actions/setup@11b673cfb4b0dc0d860a1323caa199d54950dcce # master
       - name: Install the Python dependencies (Snyk reads the installed packages)
-        run: python -m pip install --require-hashes -r requirements.txt
+        run: python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
       - name: Snyk Open Source, Python
         continue-on-error: true
         env:
@@ -37,7 +37,7 @@ jobs:
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        run: snyk test --file=front/package-lock.json --severity-threshold=high --sarif-file-output=snyk-front.sarif
+        run: snyk test -d --file=front/package-lock.json --severity-threshold=high --sarif-file-output=snyk-front.sarif
       - name: Upload the Python results
         if: always() && hashFiles('snyk-python.sarif') != ''
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
