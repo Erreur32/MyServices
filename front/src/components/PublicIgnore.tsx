@@ -6,7 +6,6 @@ import { read, send } from "../api";
 import { act, input, primary, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import { DROP_PANEL, DROP_PANEL_LEFT, useDropdown } from "./Dropdown";
-import { InfoNote } from "./InfoNote";
 import { NoteLine } from "./form";
 import { Count } from "./ui";
 
@@ -34,7 +33,6 @@ export function PublicIgnore() {
           <EyeOff size={14} aria-hidden />{tx("Domaines ignorés")}{list != null && <Count n={list.length} tone="off" />}<ChevronDown size={14} className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
         </button>
         {open && <div className={`${toRight ? DROP_PANEL : DROP_PANEL_LEFT} w-[min(30rem,calc(100vw-2rem))] p-3 max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-auto max-sm:w-auto`}>
-          <InfoNote>{tx("Un site qui répond à Internet sans liste d'accès est signalé « ⚠ public ? ». Les domaines de cette liste ne sont jamais signalés ainsi (un motif comme *.lan.monsite.fr couvre tous ses sous-domaines). Leurs sondes, certificats et DNS restent contrôlés. Un site qui porte aussi un autre domaine reste signalé.")}</InfoNote>
           <form onSubmit={add} className="mt-3 flex flex-wrap items-center gap-2">
             <label className="min-w-[14rem] flex-1 max-w-md"><span className="sr-only">{tx("Domaine ou motif")}</span>
               <input className={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="*.lan.monsite.fr" spellCheck={false} autoComplete="off" /></label>
