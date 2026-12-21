@@ -112,6 +112,8 @@ class WindowsDisks(unittest.TestCase):
         self.assertEqual((d["disks"][0]["wear_pct"], d["disks"][0]["temp"], d["disks"][0]["hours"]), (85, 41, 20000))
         self.assertEqual(d["disks"][1]["bad_sectors"], 3)
         self.assertNotIn("wear_pct", d["disks"][2])   # not a percentage
+        unread = health.windows_smart([{"n": "850 EVO", "h": "Healthy", "w": 0, "tp": 0, "ph": 29215}])["disks"][0]
+        self.assertEqual((unread.get("wear_pct"), unread.get("temp"), unread["hours"]), (None, None, 29215))   # 0: not read, never « 0 % worn »
         self.assertEqual(health.smart_level(d), "warn")
 
     def test_odd_reports(self):
@@ -129,7 +131,9 @@ class WindowsTasks(unittest.TestCase):
                              {"n": "NeverRun", "r": 0x41303, "t": ""},
                              {"n": "Battery", "r": 0x800710E0, "t": "2026-12-21T10:00:00Z"},
                              {"n": "Old", "r": 2147942402, "t": "2026-10-01T10:00:00Z"},
-                             {"n": "NoDate", "r": 2147942402, "t": ""}, "x", {"n": "Bool", "r": True}]}
+                             {"n": "NoDate", "r": 2147942402, "t": ""}, "x", {"n": "Bool", "r": True},
+                             {"n": "CreateExplorerShellUnelevatedTask", "r": 0x40010004, "t": "2026-12-20T10:00:00Z"},
+                             {"n": "Policy", "r": 0x800704EC, "t": "2026-12-20T10:00:00Z"}]}
         t = health.windows_tasks(tk, self.NOW)
         self.assertEqual(t, {"available": True, "total": 12, "failed": ["Backup\\Nightly (0x1)", "NoDate (0x80070002)"]})
 
