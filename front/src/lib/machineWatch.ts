@@ -86,7 +86,7 @@ function systemItems(h: HealthHost, add: AddItem) {
   storageItems(s, add);
   if (s.ntp?.available && !s.ntp.synced) add("warn", "ntp", tx("l'heure n'est pas synchronisée"));
   const timers = s.timers?.failed ?? [], timerList = timers.join(", ");
-  if (timers.length) add("warn", "timers", byCount(timers.length, tx("tâche planifiée en échec : {0}", timerList), tx("tâches planifiées en échec : {0}", timerList)));
+  if (timers.length) add("warn", "timers", byCount(timers.length, tx("tâche planifiée en échec : {0}", timerList), tx("tâches planifiées en échec : {0}", timerList)), timers);
   autoUpdItems(s, add);
   if (s.snap?.pending) add("info", "updates", plural(s.snap.pending, "snap à mettre à jour", "snaps à mettre à jour"));
   const nr = s.needrestart?.services ?? [];
