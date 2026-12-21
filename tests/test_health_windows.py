@@ -4,6 +4,7 @@ import unittest
 from datetime import datetime
 
 from msv.collect import health
+from msv.machines import agents
 
 NOW = datetime(2026, 12, 21, 15, 0)
 DATA = {"disks": [{"m": "C:", "s": 500e9, "f": 150e9}], "svc": [], "cpu": 12, "ncpu": 8, "mem": 41.5,
@@ -94,6 +95,64 @@ class WindowsCpu(unittest.TestCase):
         h = {"load": {"load_1": 20.0, "ncpu": 4, "available": True}}
         health.track_busy(h, None, 1000.0)
         self.assertEqual(health.load_level(h["load"]), "crit")
+
+
+class WindowsDisks(unittest.TestCase):
+    def test_verdict_only_without_the_box(self):
+        d = health.windows_smart([{"n": "Samsung", "h": "Healthy"}, {"n": "WD", "h": "Warning"}])
+        self.assertEqual([x["level"] for x in d["disks"]], ["ok", "crit"])
+        self.assertNotIn("wear_pct", d["disks"][0])
+
+    def test_reliability_counters_are_judged_like_smartctl(self):
+        worn = {"n": "Crucial", "h": "Healthy", "w": 85, "tp": 41, "re": 0, "ph": 20000}
+        errors = {"n": "Seagate", "h": "Healthy", "w": None, "tp": 35, "re": 3, "ph": 5000}
+        d = health.windows_smart([worn, errors, {"n": "Odd", "h": "Healthy", "w": 250, "re": True}])
+        self.assertEqual([x["level"] for x in d["disks"]], ["warn", "warn", "ok"])
+        self.assertEqual((d["disks"][0]["wear_pct"], d["disks"][0]["temp"], d["disks"][0]["hours"]), (85, 41, 20000))
+        self.assertEqual(d["disks"][1]["bad_sectors"], 3)
+        self.assertNotIn("wear_pct", d["disks"][2])   # not a percentage
+        self.assertEqual(health.smart_level(d), "warn")
+
+    def test_odd_reports(self):
+        self.assertEqual(health.windows_smart(None), {"accessible": False, "disks": []})
+        self.assertEqual(len(health.windows_smart({"n": "Seul", "h": "Healthy"})["disks"]), 1)   # one disk: an object, not a list
+        self.assertEqual(health.windows_smart(["x", 3]), {"accessible": False, "disks": []})
+
+
+class WindowsTasks(unittest.TestCase):
+    NOW = datetime(2026, 12, 21, 15, 0).timestamp()
+
+    def test_failed_tasks_only(self):
+        tk = {"c": 12, "f": [{"n": "Backup\\Nightly", "r": 1, "t": "2026-12-21T02:00:00.0000000Z"},
+                             {"n": "Running", "r": 0x41301, "t": "2026-12-21T14:00:00Z"},
+                             {"n": "NeverRun", "r": 0x41303, "t": ""},
+                             {"n": "Battery", "r": 0x800710E0, "t": "2026-12-21T10:00:00Z"},
+                             {"n": "Old", "r": 2147942402, "t": "2026-10-01T10:00:00Z"},
+                             {"n": "NoDate", "r": 2147942402, "t": ""}, "x", {"n": "Bool", "r": True}]}
+        t = health.windows_tasks(tk, self.NOW)
+        self.assertEqual(t, {"available": True, "total": 12, "failed": ["Backup\\Nightly (0x1)", "NoDate (0x80070002)"]})
+
+    def test_in_the_system_checks(self):
+        raw = {**DATA, "os": {"n": "Microsoft Windows 11 Pro", "v": "10.0.26100", "b": "26100"},
+               "tk": {"c": 1, "f": {"n": "Sync", "r": 1, "t": ""}}}
+        h = health.parse_windows(raw)
+        self.assertEqual(h["system"]["timers"]["failed"], ["Sync (0x1)"])
+        self.assertEqual(health.system_levels(h["system"]), {"timers": "warn"})
+        self.assertNotIn("timers", health.parse_windows({**raw, "tk": None})["system"])   # agent older than 16
+        self.assertEqual(health.parse_windows({**DATA, "tk": {"c": 0, "f": []}})["system"]["timers"]["total"], 0)
+        self.assertIsNone(health.parse_windows(DATA)["system"])
+
+
+class WindowsScript(unittest.TestCase):
+    def test_script_reads_the_new_checks(self):
+        for part in ("Get-StorageReliabilityCounter", "$env:MSV_SMART -eq '1'", "Get-ScheduledTask", "SystemErrorReporting", "6008"):
+            self.assertIn(part, health.WIN_PS)
+        self.assertTrue(health.WIN_PS.isascii())
+
+    def test_the_page_knows_the_disks_box(self):
+        self.assertEqual(agents.options_of({"data": {**DATA, "opt": {"smart": True}}}), {"smart": True})
+        self.assertEqual(agents.options_of({"data": {**DATA, "opt": {"smart": False}}}), {})
+        self.assertEqual(agents.options_of({"data": DATA}), {})   # agent older than 16
 
 
 if __name__ == "__main__":
