@@ -249,8 +249,15 @@ class LinuxAgentScripts(unittest.TestCase):
             self.assertIn(f'"{cmd}"', text)
             self.assertIn(f"sudo -n {cmd}", health.as_root(cmd))
         self.assertIn("sudo -n ss -tlnpH", LISTEN_SH)
-        self.assertIn(') -tlnpH"', text)
+        self.assertIn('"$p -tlnpH"', text)
         self.assertNotIn("ALL=(root) NOPASSWD: ALL", text)
+        for tool in ("/usr/sbin/needrestart", "/usr/bin/fail2ban-client"):   # each rule only when its tool is here
+            self.assertIn(f"[[ -x {tool} ]] && RULES+=", text)
+        ns = {"__name__": "agent_test", "__file__": "/nonexistent/agent.py"}
+        exec(compile(agents.script("agent.py"), "agent.py", "exec"), ns)
+        for mark in ns["SUDO_MARKS"]:   # the agent sees its sudo by any of these rules, and the MSV_ADD block of install.sh too
+            self.assertIn(mark.strip(), text)
+            self.assertIn(f'has_rule "{mark}"' if mark.startswith(" ") else mark, text)
 
     def test_npm_filtre_ce_qui_quitte_la_machine(self):
         ns = {"__name__": "agent_test", "__file__": "/tmp/agent.py"}
@@ -502,13 +509,13 @@ class LinuxAgentScripts(unittest.TestCase):
         import os
         text = agents.script("install.sh")
         block = text[text.index("# MSV_AUTO: tick only"):text.index("\nNPM=${MSV_NPM:-}")]
-        show = 'echo "sudo=${MSV_SUDO:-} smart=${MSV_SMART:-} dns=${MSV_DNS:-} docker=${MSV_DOCKER:-} borg=${MSV_BORGMATIC:-}"'
-        for scan, extra, want in (('{"bind": {"rewrites": []}}', {}, "sudo=1 smart= dns=1 docker= borg="),
-                                  ("{}", {}, "sudo=1 smart= dns= docker= borg="),
-                                  ('{"bind": {}}', {"MSV_DNS": "0", "MSV_AUTO": "0"}, "sudo= smart= dns=0 docker= borg=")):
+        show = 'echo "sudo=${MSV_SUDO:-} smart=${MSV_SMART:-} dns=${MSV_DNS:-} docker=${MSV_DOCKER:-} borg=${MSV_BORGMATIC:-} npm=${MSV_NPM:-}"'
+        for scan, extra, want in (('{"bind": {"rewrites": []}}', {}, "sudo=1 smart= dns=1 docker= borg= npm="),
+                                  ("{}", {}, "sudo=1 smart= dns= docker= borg= npm="),
+                                  ('{"bind": {}}', {"MSV_DNS": "0", "MSV_AUTO": "0"}, "sudo= smart= dns=0 docker= borg= npm=")):
             with tempfile.TemporaryDirectory() as d:
                 Path(d, "scan.py").write_text(f"print({scan!r})\n")
-                for name, body in (("sudo", "exit 0"), ("systemd-detect-virt", "echo kvm"),
+                for name, body in (("sudo", "exit 0"), ("systemd-detect-virt", "echo kvm"), ("docker", "[ \"$1\" = ps ] && printf 'npm jc21/nginx-proxy-manager:2\\n'; exit 0"),
                                    ("curl", f'while [[ $# -gt 0 ]]; do [[ $1 = -o ]] && cp {d}/scan.py "$2"; shift; done; exit 0')):
                     Path(d, name).write_text(f"#!/bin/bash\n{body}\n")
                     Path(d, name).chmod(0o755)
@@ -516,7 +523,7 @@ class LinuxAgentScripts(unittest.TestCase):
                 r = subprocess.run(["bash", "-c", "set -euo pipefail\nok() { echo \"+ $*\"; }\nASK=(curl -fsS)\nURL=http://x\n" + block + "\n" + show],
                                    env=env, capture_output=True, text=True, timeout=30)
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(r.stdout.strip().splitlines()[-1], want)
+            self.assertEqual(r.stdout.strip().splitlines()[-1], want)   # NPM found, but no port published (fake docker port): never asked, never set
 
     def test_install_sh_sandbox_leaves_sudo_working(self):
         """Settings that turn NoNewPrivileges on by themselves break sudo: none of them may be in the unit that keeps sudo."""
