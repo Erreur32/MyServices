@@ -448,6 +448,11 @@ def win_folder(path: str) -> bool:
     return bool(WIN_PATH_RE.match(path)) and not any(c in path for c in "',") and ".." not in path.split("\\")
 
 
+def safe_dirs(found) -> list[str]:
+    """The backup folders an agent says it reads that may go in a pasted command: Linux (SAFE_PATH) or Windows (win_folder)."""
+    return [d for d in found if isinstance(d, str) and (SAFE_PATH.fullmatch(d) or win_folder(d))] if isinstance(found, list) else []
+
+
 def options_of(report: dict | None) -> dict:
     """What a Linux agent says its install reads, in the words of the install page (AgentOptions): only what is set, and only safe paths,
     because these values go in a command the admin pastes as root."""
@@ -459,8 +464,7 @@ def options_of(report: dict | None) -> dict:
         out["docker"] = True
     if any("smartctl -H" in c for c in ((report or {}).get("data") or {}).get("cmds") or {}):   # an agent older than 23 reads the disks without saying so
         out["smart"] = True
-    found = raw.get("backupDirs")
-    dirs = [d for d in found if isinstance(d, str) and (SAFE_PATH.fullmatch(d) or win_folder(d))] if isinstance(found, list) else []
+    dirs = safe_dirs(raw.get("backupDirs"))
     if dirs:
         out["backupDirs"] = ",".join(dirs)
     npm = raw.get("npm")
