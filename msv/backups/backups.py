@@ -570,6 +570,25 @@ def win_key(path: str) -> str:
     return str(path).replace("/", "\\").rstrip("\\").casefold()
 
 
+def _win_file(f) -> tuple | None:
+    """(name inside the folder, epoch, bytes) of one file of a Windows agent report; None when unreadable."""
+    if not (isinstance(f, dict) and isinstance(f.get("r"), str) and isinstance(f.get("m"), (int, float))):
+        return None
+    size = f.get("s") or 0
+    return (f["r"][:300], int(f["m"]), int(size)) if isinstance(size, (int, float)) else None
+
+
+def _win_entry(e) -> dict | None:
+    """One allowed folder of a Windows agent report (WIN_PS key bk), newest files first; None when it is not a full Windows folder."""
+    path = e.get("p") if isinstance(e, dict) else None
+    if not isinstance(path, str) or not WIN_PATH_RE.match(path):
+        return None
+    files = sorted((x for x in map(_win_file, e.get("f") if isinstance(e.get("f"), list) else []) if x), key=lambda f: -f[1])
+    count, size = e.get("n"), e.get("s")
+    return {"path": path, "missing": bool(e.get("x")), "readable": not e.get("u"), "files": files,
+            "count": count if isinstance(count, int) else len(files), "size": size if isinstance(size, (int, float)) else None}
+
+
 def windows_scan(data: dict) -> dict | None:
     """The backup folders of a Windows agent report (WIN_PS key bk, the folders its install allows) in the shape of AGENT: every folder as found
     (« local », what the page offers to follow), and under « win » the newest files of each, for windows_locs. None: no such block."""
@@ -577,20 +596,29 @@ def windows_scan(data: dict) -> dict | None:
     if not isinstance(bk, list):
         return None
     local, win = [], {}
-    for e in bk[:20]:
-        path = e.get("p") if isinstance(e, dict) else None
-        if not isinstance(path, str) or not WIN_PATH_RE.match(path):
-            continue
-        files = [(str(f.get("r"))[:300], int(f.get("m")), int(f.get("s") or 0)) for f in (e.get("f") if isinstance(e.get("f"), list) else [])
-                 if isinstance(f, dict) and isinstance(f.get("r"), str) and isinstance(f.get("m"), (int, float)) and isinstance(f.get("s") or 0, (int, float))]
-        files.sort(key=lambda f: -f[1])
-        entry = {"path": path, "missing": bool(e.get("x")), "readable": not e.get("u"), "files": files,
-                 "count": e.get("n") if isinstance(e.get("n"), int) else len(files), "size": e.get("s") if isinstance(e.get("s"), (int, float)) else None}
-        win[win_key(path)] = entry
+    for entry in filter(None, map(_win_entry, bk[:20])):
+        win[win_key(entry["path"])] = entry
         if not entry["missing"]:
-            local.append({"path": path, "size": entry["size"], "newest": files[0][1] if files else None,
-                          "newest_name": files[0][0] if files else "", "readable": entry["readable"]})
+            newest = entry["files"][0] if entry["files"] else (None, None)
+            local.append({"path": entry["path"], "size": entry["size"], "newest": newest[1], "newest_name": newest[0] or "", "readable": entry["readable"]})
     return {"user": "SYSTEM", "locs": {}, "disks": [], "crons": [], "cron_root": None, "local": local, "win": win}
+
+
+def _win_files(files: list, inside: str, loc: dict) -> list:
+    """The files of an allowed folder that a followed location takes: under its subfolder (`inside`), within its depth, matching its pattern
+    and none of its exclusions; names relative to the location."""
+    depth, pat, skip = loc.get("depth", 1), str(loc.get("pattern", "*")).casefold(), [str(x).casefold() for x in loc.get("exclude", [])]
+    cut = len(inside) + 1 if inside else 0
+    out = []
+    for rel, mtime, size in files:
+        key = rel.replace("/", "\\").casefold()
+        if inside and not key.startswith(inside + "\\"):
+            continue
+        sub = key[cut:]
+        name = sub.rsplit("\\", 1)[-1]
+        if sub.count("\\") < depth and fnmatch.fnmatchcase(name, pat) and not any(fnmatch.fnmatchcase(name, x) for x in skip):
+            out.append((rel[cut:], mtime, size))
+    return out
 
 
 def _win_loc(loc: dict, entry: dict, inside: str) -> dict:
@@ -599,20 +627,12 @@ def _win_loc(loc: dict, entry: dict, inside: str) -> dict:
         return {"exists": False}
     if not entry["readable"]:
         return {"exists": True, "unreadable": True}
-    depth, pat, skip = loc.get("depth", 1), str(loc.get("pattern", "*")).casefold(), [str(x).casefold() for x in loc.get("exclude", [])]
-    files = []
-    for rel, mtime, size in entry["files"]:
-        key = rel.replace("/", "\\").casefold()
-        if inside and not key.startswith(inside + "\\"):
-            continue
-        sub = key[len(inside) + 1:] if inside else key
-        name = sub.rsplit("\\", 1)[-1]
-        if sub.count("\\") >= depth or not fnmatch.fnmatchcase(name, pat) or any(fnmatch.fnmatchcase(name, x) for x in skip):
-            continue
-        files.append((rel[len(inside) + 1:] if inside else rel, mtime, size))
-    whole = not inside and pat == "*" and not skip and depth >= 5   # every file of the folder: the agent's own count and size
-    return {"exists": True, "count": entry["count"] if whole else len(files), "size": entry["size"] if whole and entry["size"] is not None else sum(f[2] for f in files),
-            "files": [{"name": n, "mtime": m, "size": z} for n, m, z in files[:60]]}
+    files = _win_files(entry["files"], inside, loc)
+    count, size = len(files), sum(f[2] for f in files)
+    whole = not inside and loc.get("pattern", "*") == "*" and not loc.get("exclude") and loc.get("depth", 1) >= 5
+    if whole and entry["size"] is not None:   # every file of the folder: the agent's own count and size, not only the newest it sent
+        count, size = entry["count"], entry["size"]
+    return {"exists": True, "count": count, "size": size, "files": [{"name": n, "mtime": m, "size": z} for n, m, z in files[:60]]}
 
 
 def windows_locs(scan: dict, locs: dict) -> dict:
