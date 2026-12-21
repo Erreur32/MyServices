@@ -43,7 +43,6 @@ export function BackupsHa({ state, reload }: Readonly<{ state: HaState; reload: 
       {state.connectors.length === 0 ? (
         <Dim>{tx("Aucun connecteur Home Assistant : ajoutez-le d'abord dans Collecte › Connecteurs (adresse et jeton), la sauvegarde s'y rattache ensuite.")}</Dim>
       ) : (
-        <>
           <div className="flex flex-wrap items-end gap-3">
             {state.connectors.length > 1 && (
               <div className="flex flex-col gap-1 text-sm text-muted">{tx("Connecteur")}
@@ -62,7 +61,6 @@ export function BackupsHa({ state, reload }: Readonly<{ state: HaState; reload: 
               {busy === "follow" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}{state.followed ? tx("Mettre à jour") : tx("Suivre")}
             </button>
           </div>
-        </>
       )}
       <NoteLine note={note} />
     </Card>
