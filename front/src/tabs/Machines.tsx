@@ -9,7 +9,7 @@ import { ageDays, bytes, dateTime, dur, durShort, ipNum, isDate, splitHostName }
 import { LOAD_HIGH, loadOf, machineFigures, shortProbe } from "../lib/machineFigures";
 import { hostName, status } from "../lib/status";
 import { modelService } from "../lib/modelService";
-import { KERNEL_PATTERN_MIN, kernelPattern, setKernelKnown } from "../lib/kernelKnown";
+import { KERNEL_PATTERN_MIN, kernelPattern, setKernelKnown, setTaskIgnored, taskName } from "../lib/kernelKnown";
 import { SwitchPanel } from "./UnifiCards";
 import type { AddressSheet, Backups, LinkSource, HealthHost, Host, HostSystem, Machine, MachineLinks, NetDevice, NetScan, NetworkConnector, FreeboxInfo, SecurityConnector, ServiceStatus, UnifiDevice, UnifiSystem } from "../types";
 import { AddonStrip, HaAddons } from "../components/ServiceStatusCards";
@@ -468,7 +468,8 @@ function WatchSummary({ items, h, ip, focus, onShow }: Readonly<{ items: WatchIt
   useEffect(() => { if (focus) { setSmall(false); setClosed((o) => { const n = new Set(o); n.delete(focus.kind); return n; }); } }, [focus]);   // opened at a notice (#…/watch/kernel): that line unfolded
   const toggle = (k: WatchKind) => setClosed((o) => { const n = new Set(o); if (n.has(k)) { n.delete(k); } else { n.add(k); } return n; });
   const kernelAside = !!h?.kernel?.has_errors && ignored[h.id] === kernelSig(h.kernel.samples);
-  if (!items.length && !kernelAside) return null;   // nothing to watch: no block
+  const tasksAside = (ip && h?.system?.timers?.ignored) || [];   // tasks the admin chose to ignore: listed to bring them back
+  if (!items.length && !kernelAside && !tasksAside.length) return null;   // nothing to watch: no block
   const count = (t: WatchTone) => items.filter((i) => i.tone === t).length;
   const sorted = [...items].sort((x, y) => TONE_ORDER[x.tone] - TONE_ORDER[y.tone]);
   return (
@@ -494,7 +495,59 @@ function WatchSummary({ items, h, ip, focus, onShow }: Readonly<{ items: WatchIt
           <button type="button" onClick={() => set(h.id, null)} className="ml-auto rounded-md border border-line px-1.5 py-0.5 text-[11px] text-muted hover:border-link hover:text-txt">{tx("Réactiver")}</button>
         </p>
       )}
+      {!small && ip && <TasksAside names={tasksAside} ip={ip} />}
     </section>
+  );
+}
+
+/** The failed scheduled tasks (or timers) of a notice, one per line; for an admin (`ip`), « Ignore » takes one out for good on this machine */
+function TaskLines({ tasks, ip }: Readonly<{ tasks: string[]; ip?: string }>) {
+  return (
+    <ul className="flex flex-col gap-1 text-xs">
+      {tasks.map((t) => <TaskLine key={t} task={t} ip={ip} />)}
+    </ul>
+  );
+}
+
+function TaskLine({ task, ip }: Readonly<{ task: string; ip?: string }>) {
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const [error, setError] = useState("");
+  const ignore = (name: string) => {
+    setState("busy"); setError("");
+    setTaskIgnored(ip ?? "", name).then(() => setState("done"), (e: Error) => { setState("idle"); setError(e.message); });
+  };
+  return (
+    <li className="flex flex-wrap items-center gap-2 rounded bg-bg2/60 px-2 py-1">
+      <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted" title={task}>{task}</span>
+      {ip && state === "done" && <span className="inline-flex items-center gap-1 text-ok"><Check size={12} aria-hidden />{tx("Ignorée : la machine est relue")}</span>}
+      {ip && state !== "done" && <button type="button" disabled={state === "busy"} onClick={() => ignore(taskName(task))} className={SMALL_BTN}
+        title={tx("Ne plus signaler l'échec de cette tâche sur cette machine")}><EyeOff size={12} aria-hidden />{tx("Ignorer")}</button>}
+      {error && <span className="w-full text-bad">{error}</span>}
+    </li>
+  );
+}
+
+/** The tasks ignored on this machine, under the frame, each with « Report again » */
+function TasksAside({ names, ip }: Readonly<{ names: string[]; ip: string }>) {
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
+  const [error, setError] = useState("");
+  const left = names.filter((n) => !gone.has(n));
+  if (!left.length) return null;
+  const back = (name: string) => {
+    setError("");
+    setTaskIgnored(ip, name, false).then(() => setGone((o) => new Set([...o, name])), (e: Error) => setError(e.message));
+  };
+  return (
+    <div className="mt-2 flex flex-col gap-1 border-t border-line/60 pt-2 text-xs text-dim">
+      <span className="flex items-center gap-2"><EyeOff size={12} aria-hidden />{plural(left.length, "tâche planifiée ignorée", "tâches planifiées ignorées")}</span>
+      {left.map((n) => (
+        <span key={n} className="flex items-center gap-2 pl-5">
+          <span className="min-w-0 flex-1 truncate font-mono text-[11px]" title={n}>{n}</span>
+          <button type="button" onClick={() => back(n)} className={SMALL_BTN}>{tx("Réactiver")}</button>
+        </span>
+      ))}
+      {error && <span className="text-bad">{error}</span>}
+    </div>
   );
 }
 
@@ -518,7 +571,7 @@ function WatchLine({ it, h, ip, open, onToggle, onShow, onAside }: Readonly<{ it
         {onShow && <button type="button" onClick={onShow} title={tx("Voir où dans cette fenêtre")} aria-label={tx("Voir où dans cette fenêtre")} className="shrink-0 rounded p-1 text-dim hover:text-txt"><Crosshair size={13} aria-hidden /></button>}
       </div>
       {help && <span className="pl-8 text-xs text-dim">{help}</span>}
-      {fold && open && <div className="ml-8"><WatchDetail it={it} lines={lines} hours={kernelHours(h)} ip={it.kind === "kernel" ? ip : undefined} onAside={it.kind === "kernel" ? onAside : undefined} /></div>}
+      {fold && open && <div className="ml-8"><WatchDetail it={it} lines={lines} hours={kernelHours(h)} ip={it.kind === "kernel" || it.kind === "timers" ? ip : undefined} onAside={it.kind === "kernel" ? onAside : undefined} /></div>}
     </li>
   );
 }
@@ -540,7 +593,7 @@ function WatchDetail({ it, lines, hours, ip, onAside }: Readonly<{ it: WatchItem
           <EyeOff size={12} aria-hidden />{tx("Ignorer")}
         </button>}
       </div>
-      <KernelLines lines={lines} tall onPick={ip ? setPicked : undefined} />
+      {it.kind === "timers" ? <TaskLines tasks={lines} ip={ip} /> : <KernelLines lines={lines} tall onPick={ip ? setPicked : undefined} />}
       {ip && picked && <KnownChoice ip={ip} line={picked} onClose={() => setPicked(null)} />}
       {it.kind === "kernel" && <Dim>{tx("Un message isolé n'est pas toujours grave ; plusieurs lignes de disque, mémoire ou réseau qui se répètent méritent un coup d'œil.")}</Dim>}
     </div>
