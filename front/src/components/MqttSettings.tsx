@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 import { read, send } from "../api";
 import { DetailRow, DetailSection } from "./DetailSection";
 import { NoteLine, Switch } from "./form";
-import { InfoNote } from "./InfoNote";
 import { SecretInput } from "./SecretInput";
 import { Badge, ChipButton, Empty, Table, Td, Th } from "./ui";
 import { useSort } from "../lib/filter";
@@ -100,7 +99,6 @@ export function MqttSettings() {
         <h2 className="flex items-center gap-2 font-bold"><Radio size={16} aria-hidden />{tx("Home Assistant (MQTT)")}</h2>{badge}
         {st.entities > 0 && <Badge tone="info" outline>{plural(st.entities, "entité")}</Badge>}
       </div>
-      <InfoNote>{tx("MyServices publie son état sur votre broker MQTT (Mosquitto…) après chaque passage de la collecte, de la santé et des sauvegardes. Home Assistant crée tout seul les appareils et les capteurs (MQTT Discovery), sans YAML. Lecture seule : Home Assistant ne pilote rien dans MyServices, et les mises à jour n'y ont pas de bouton « Installer ».")}</InfoNote>
       <form onSubmit={save} className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <DetailSection icon={Radio} title={tx("Broker")} tone="link" right={<Switch on={st.enabled} disabled={busy} onChange={turn} label={tx("Publier vers Home Assistant")} />}>
           <DetailRow k={tx("Adresse")}>
