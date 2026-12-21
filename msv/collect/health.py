@@ -138,6 +138,7 @@ def load_hosts(agent_ips: frozenset | set = frozenset()) -> tuple[list[dict], di
                       "os": m.get("os", "linux"), "ip": ip, "off": bool(m.get("off")),
                       "sources": _list_of(m, "health_sources"), "stopped_ok": _list_of(m, "stopped_ok"), "temp_warn_c": m.get("temp_warn_c"), "kernel_hours": m.get("kernel_hours"),
                       "kernel_ignore": [*_list_of(meta, "kernel_ignore"), *_list_of(m, "kernel_ignore")],   # known kernel messages: every machine's, then its own
+                      "task_ignore": _list_of(m, "task_ignore"),   # scheduled tasks (Windows) or timers (Linux) whose failure is not said
                       **{k: m.get(k) for k in LIMIT_KEYS}})
     return hosts, meta
 
@@ -585,6 +586,23 @@ def apply_limits(h: dict, hc: dict) -> None:
         h["res"]["warn_pct"], h["res"]["crit_pct"] = hc.get("mem_warn_pct") or MEM_WARN_PCT, hc.get("mem_crit_pct") or MEM_CRIT_PCT
     if any(hc.get(k) for k in LIMIT_KEYS):
         h["limits"] = {k: hc[k] for k in LIMIT_KEYS if hc.get(k)}
+    ignore_tasks(h, hc.get("task_ignore"))
+
+
+def task_name(entry: str) -> str:
+    """The name of a failed task as listed: « name (0xCODE) » for Windows, the unit for Linux."""
+    return re.sub(r" \(0x[0-9A-F]+\)$", "", entry)
+
+
+def ignore_tasks(h: dict, names) -> None:
+    """Takes the scheduled tasks (or timers) the user chose to ignore out of the failures; their names stay in `ignored`, to show them again."""
+    timers = (h.get("system") or {}).get("timers") if isinstance(h.get("system"), dict) else None
+    if not isinstance(timers, dict) or not names:
+        return
+    skip = set(names)
+    failed = timers.get("failed") or []
+    timers["failed"] = [f for f in failed if task_name(f) not in skip]
+    timers["ignored"] = sorted({task_name(f) for f in failed} & skip)
 
 
 TEMP_WARN_C, TEMP_CRIT_C = 85, 95  # °C du processeur ; au-delà, la machine bride ou s'éteint
