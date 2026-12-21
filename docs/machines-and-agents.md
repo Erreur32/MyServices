@@ -59,13 +59,13 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 
 **Updates.** The agent card shows its version. **Update now** or the per-agent **Automatic** switch (off by default) makes the agent fetch the new script from MyServices at its next report. Before replacing itself, the agent checks the SHA-256, the signature of the author (the public key is in the script it was installed with) and that the version is newer: a script changed on the server, even a hacked one, is refused.
 
-**Who accepts updates.** A newly installed agent refuses the scripts the server offers, unless « Accept the new scripts » was ticked when making its command (`MSV_UPDATES=1`). Otherwise its updates are made by running a new command on it (Settings › Agents, « New command »). Agents installed before this choice keep accepting them; `MSV_UPDATES=0` makes them refuse.
+**Who accepts updates.** A newly installed agent refuses the scripts the server offers, unless « Accept the new scripts » was ticked when making its command (`MSV_UPDATES=1`). Otherwise its updates are made by running a new command on it (Settings › Agents, « Regenerate the token », round arrows). Agents installed before this choice keep accepting them; `MSV_UPDATES=0` makes them refuse.
 
 **Windows boxes.** « Disks » (`$env:MSV_SMART = '1'`) adds the reliability counters of each physical disk. « Backups » (`$env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save'`) lists those folders every 6 h (names, sizes, dates, never the content); the Backups page then offers them, and applies the pattern and depth of each followed location itself: MyServices can never ask the PC for another folder. `$env:MSV_BACKUPS = '0'` stops it. Running the installer again without them keeps the choices already made.
 
 **Install command.** It holds a code that works once, for 15 minutes, never the token of the agent.
 
-**Encrypted reports without a domain.** With a domain and a certificate in front of MyServices, give the agents that https address: nothing else to do. Without one, open the **HTTPS port of the agents** at the bottom of the Agents page (or `MYSERVICES_AGENT_PORT`): MyServices makes its own certificate, the install commands then use this port and carry its fingerprint, and each machine accepts this server only. This port answers the agents and nothing else. Open it in the firewall of the server; an agent already installed over http moves with a « New command ». The certificate is in `config/agent-tls.pem`: back it up with `secret.key`, a new one would cut these agents off.
+**Encrypted reports without a domain.** With a domain and a certificate in front of MyServices, give the agents that https address: nothing else to do. Without one, open the **HTTPS port of the agents** at the bottom of the Agents page (or `MYSERVICES_AGENT_PORT`): MyServices makes its own certificate, the install commands then use this port and carry its fingerprint, and each machine accepts this server only. This port answers the agents and nothing else. Open it in the firewall of the server; an agent already installed over http moves with a « Regenerate the token ». The certificate is in `config/agent-tls.pem`: back it up with `secret.key`, a new one would cut these agents off.
 
 **Backups.** Tick the backups box when creating the agent (`MSV_BACKUPS=1` in the command): a root script set by the installer reads the followed folders (names, sizes, dates, never the content) and refuses any folder outside the list kept on the machine, `/etc/myservices-agent/backup-dirs`. `/home/backup`, `/var/backups`, `/backup` and `/backups` are in it; `MSV_BACKUP_DIRS=/a,/b` adds others. New folders, Proxmox dumps and copies are found the same way, and SSH stays the fallback.
 
@@ -95,6 +95,7 @@ Ticked in the page when making the command (Settings › Agents), or set by hand
 |---|---|
 | `MSV_MINUTES` | minutes between two reports (default 5; Windows: `-Minutes`) |
 | `MSV_UPDATES=1` | accept the new scripts offered by the server (signed by the author) |
+| `MSV_AUTO=1` | ticked by default: turns on sudo, disk health, local DNS and backups only if the machine has them (no root right given for nothing); Docker, borgmatic and NPM stay ticked by hand |
 | `MSV_DOCKER=1` | add the agent's account to the `docker` group, to read the containers |
 | `MSV_SMART=1` | disk health with `smartctl` (exact sudo rule per disk); `MSV_ADD=smart` adds it to an agent already installed |
 | `MSV_SUDO=1` | read-only root reads: Proxmox (`pvesh`), KVM, Incus, LXD |
