@@ -106,6 +106,13 @@ KERNEL_IGNORE_RE = re.compile(
 )
 # ───────────── Machines surveillées ─────────────
 
+def as_list(v) -> list:
+    """A value of a PowerShell report as a list: PowerShell sends a lone item as itself rather than in a list; nothing gives []."""
+    if isinstance(v, list):
+        return v
+    return [v] if v else []
+
+
 def _list_of(m: dict, key: str) -> list:
     """Réglage de machine attendu sous forme de liste (sinon vide)."""
     return m[key] if isinstance(m.get(key), list) else []
@@ -418,7 +425,7 @@ def win_event_age_s(line: str, now: datetime) -> float | None:
 def windows_events(ev, hc: dict | None = None, now: datetime | None = None) -> dict:
     """The System log errors of a Windows report (WIN_PS key ev, newest first) as the kernel control. With the machine (hc), its window
     (kernel_hours, 6 h by default) and the messages marked as known (kernel_ignore) apply as on Linux; without it, every line read (24 h)."""
-    lines = [str(e)[:200] for e in (ev if isinstance(ev, list) else [ev] if ev else [])]
+    lines = [str(e)[:200] for e in as_list(ev)]
     if hc is None:
         return {"has_errors": bool(lines), "samples": lines[:8]}
     limit, now = kernel_hours(hc.get("kernel_hours")) * 3600, now or datetime.now()
@@ -1285,7 +1292,7 @@ def windows_smart(pd) -> dict:
     """Physical disks of a Windows report (WIN_PS key pd) as the SMART control: Windows' own verdict (HealthStatus), and with the « disks » box
     of the agent its reliability counters, judged like smartctl (smart.judge): wear, uncorrected read errors, hours, temperature."""
     disks = []
-    for d in pd if isinstance(pd, list) else [pd] if isinstance(pd, dict) else []:
+    for d in as_list(pd):
         if not isinstance(d, dict):
             continue
         status = d.get("h")
@@ -1312,7 +1319,7 @@ def windows_tasks(tk, now: float | None = None) -> dict | None:
     if not isinstance(tk, dict):
         return None
     now, failed = now or time.time(), []
-    for f in tk.get("f") if isinstance(tk.get("f"), list) else [tk.get("f")] if isinstance(tk.get("f"), dict) else []:
+    for f in as_list(tk.get("f")):
         code = f.get("r") if isinstance(f, dict) else None
         if not isinstance(code, int) or isinstance(code, bool) or (code & 0xFFFFFFFF) in WIN_TASK_NOT_FAILED:
             continue
