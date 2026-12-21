@@ -51,6 +51,11 @@ describe("commande d'installation de l'agent", () => {
     expect(disks(true)).toContain("$env:MSV_UPDATES = '1'\n$env:MSV_SMART = '1'\n$env:MSV_URL");
     expect(disks(false)).toContain("$env:MSV_SMART = '0'\n");   // unticked on purpose: the installer stops reading them
     expect(disks()).not.toContain("MSV_SMART");                 // nothing said: the installer keeps its choice
+    const saves = (backups?: boolean, backupDirs?: string) => installCommand("http://192.168.1.10:8091", "t", "windows", { backups, backupDirs });
+    expect(saves(true, "D:\\Backups\\, E:\\My Save, F:\\it's, G:\\..\\x, /srv")).toContain("$env:MSV_BACKUP_DIRS = 'D:\\Backups,E:\\My Save'\n");
+    expect(saves(false)).toContain("$env:MSV_BACKUPS = '0'\n");
+    expect(saves(true, "")).not.toContain("MSV_BACKUP");                // no folder: the installer keeps its own
+    expect(saves()).not.toContain("MSV_BACKUP");
   });
   it("adds the backup and NPM options, and only safe paths", () => {
     const env = (o: AgentOptions) => /sudo env (.*)MSV_URL=/.exec(installCommand("http://192.168.1.10:8091", "t", "linux", o) ?? "")?.[1];
@@ -100,9 +105,9 @@ describe("cases d'un agent", () => {
     expect(on({ sudo: true, npm: "/a/npm-api.sh" })).toEqual(["sudo", "NPM"]);
     expect(on({ npm: "" })).toEqual(["NPM"]);   // empty: the script was set by the install, still read
   });
-  it("Windows n'a que la case des disques", () => {
-    expect(agentBoxes({ smart: true, sudo: true }, "windows")).toEqual([{ label: "disques", on: true }]);
-    expect(agentBoxes({}, "windows")).toEqual([{ label: "disques", on: false }]);
+  it("Windows a les cases des disques et des sauvegardes", () => {
+    expect(agentBoxes({ smart: true, sudo: true }, "windows").map((b) => [b.label, b.on])).toEqual([["disques", true], ["sauvegardes", false]]);
+    expect(agentBoxes({ backups: true, backupDirs: "D:\\Backups" }, "windows")[1]).toEqual({ label: "sauvegardes", on: true, detail: "D:\\Backups" });
   });
   it("garde le chemin de NPM", () => {
     expect(agentBoxes({ npm: "/a/npm-api.sh" }).at(-1)?.detail).toBe("/a/npm-api.sh");

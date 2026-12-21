@@ -58,6 +58,12 @@ const NPM_URL = /^http:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/;
 /** The folders typed that the installer accepts */
 export const backupDirs = (raw: string) => raw.split(/[\s,]+/).filter((d) => SAFE_PATH.test(d));
 
+// A full Windows folder that may go between the quotes of a PowerShell command (no quote, no comma: the separator), no « .. » (agent/install.ps1)
+const WIN_DIR = /^[A-Za-z]:(\\[^\\/:*?"<>|',\r\n]+)+$/;
+
+/** The Windows folders typed that the installer accepts (spaces are allowed in a Windows name: only commas separate them) */
+export const winBackupDirs = (raw: string) => raw.split(",").map((d) => d.trim().replace(/\\+$/, "")).filter((d) => WIN_DIR.test(d) && !d.split("\\").includes(".."));
+
 /** What is typed for NPM cannot go in the command */
 export function npmProblem({ npm, npmUrl }: AgentOptions): boolean {
   if (npm === undefined) return false;
@@ -67,7 +73,7 @@ export function npmProblem({ npm, npmUrl }: AgentOptions): boolean {
 
 /** Every box of an agent's install, ticked or not, to tell at a glance whether a new command is needed (Windows has only the disks) */
 export function agentBoxes(o: AgentOptions = {}, kind: "windows" | "linux" = "linux"): { label: string; on: boolean; detail?: string }[] {
-  if (kind === "windows") return [{ label: tx("disques"), on: !!o.smart }];
+  if (kind === "windows") return [{ label: tx("disques"), on: !!o.smart }, { label: tx("sauvegardes"), on: !!o.backups, detail: o.backupDirs }];
   return [
     { label: "sudo", on: !!o.sudo },
     { label: tx("disques"), on: !!o.smart },
@@ -91,6 +97,13 @@ function smartFlag({ smart }: AgentOptions): "0" | "1" | null {
   return smart ? "1" : "0";
 }
 
+/** The backups line of a Windows command: its folders when ticked, a stop when unticked on purpose, nothing otherwise (the installer keeps them) */
+function windowsBackups(o: AgentOptions): string {
+  const dirs = o.backups ? winBackupDirs(o.backupDirs ?? "") : [];
+  if (dirs.length) return `$env:MSV_BACKUP_DIRS = '${dirs.join(",")}'\n`;
+  return o.backups === false ? "$env:MSV_BACKUPS = '0'\n" : "";
+}
+
 function linuxEnv(o: AgentOptions): string {
   const dirs = o.backups ? backupDirs(o.backupDirs ?? "") : [], path = o.npm?.trim(), address = (o.npmUrl ?? "").trim(), updates = updatesFlag(o);
   const env = [updates && `MSV_UPDATES=${updates}`, o.sudo && "MSV_SUDO=1", o.smart && "MSV_SMART=1", o.docker && "MSV_DOCKER=1", o.dns && "MSV_DNS=1", o.backups && "MSV_BACKUPS=1", dirs.length > 0 && `MSV_BACKUP_DIRS=${dirs.join(",")}`, o.borgmatic && "MSV_BORGMATIC=1"];
@@ -108,7 +121,7 @@ export function installCommand(url: string, code: string, kind: "windows" | "lin
     return `export MSV_URL='${base}'\nexport MSV_CODE='${code}'\n${pin}${get} "$MSV_URL/agent/install.sh" | sudo env ${linuxEnv(options)}${keep}MSV_URL="$MSV_URL" MSV_CODE="$MSV_CODE" bash`;
   }
   const updates = updatesFlag(options), smart = smartFlag(options);
-  const extra = (updates ? `$env:MSV_UPDATES = '${updates}'\n` : "") + (smart ? `$env:MSV_SMART = '${smart}'\n` : "");
+  const extra = (updates ? `$env:MSV_UPDATES = '${updates}'\n` : "") + (smart ? `$env:MSV_SMART = '${smart}'\n` : "") + windowsBackups(options);
   const head = `Set-ExecutionPolicy Bypass -Scope Process -Force\n${extra}$env:MSV_URL = '${base}'\n$env:MSV_CODE = '${code}'\n`;
   if (!pinned) return `${head}iex (iwr "$env:MSV_URL/agent/install.ps1" -UseBasicParsing).Content`;
   return `${head}$env:MSV_CERT = '${pinned.sha256}'\nif (-not ('MsvPin' -as [type])) { Add-Type '${pinned.check}' }\n`

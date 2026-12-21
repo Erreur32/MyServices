@@ -4849,4 +4849,9 @@ export const EN: Record<string, string> = {
   "Pour les chiffrer sans nom de domaine, ouvrez d'abord le port https des agents, en bas de la page Agents.": "To encrypt them without a domain name, first open the HTTPS port of the agents, at the bottom of the Agents page.",
   "La commande passe par le port https des agents ({0}) : le jeton et les relevés sont chiffrés, et la machine n'accepte que ce serveur. Elle doit pouvoir joindre ce port.": "The command goes through the HTTPS port of the agents ({0}): the token and the reports are encrypted, and the machine accepts this server only. It must be able to reach this port.",
   "Santé des disques : usure, erreurs de lecture, température et heures de marche de chaque disque physique, lues par Windows (compteurs de fiabilité). Sur une machine virtuelle, rien n'est trouvé.": "Disk health: wear, read errors, temperature and power-on hours of each physical disk, read by Windows (reliability counters). On a virtual machine, nothing is found.",
+  "Lire des dossiers de sauvegarde : noms, tailles et dates des fichiers, jamais leur contenu, toutes les 6 h. Seuls les dossiers écrits ici sont lus : MyServices ne peut pas en demander d'autres.": "Read backup folders: names, sizes and dates of the files, never their content, every 6 h. Only the folders written here are read: MyServices cannot ask for others.",
+  "Dossiers de sauvegarde du PC": "Backup folders of the PC",
+  "Dossiers complets, séparés par des virgules (ex. D:\\Backups, E:\\Save)": "Full folders, separated by commas (e.g. D:\\Backups, E:\\Save)",
+  "Dossiers complets seulement (D:\\Backups), sans apostrophe, virgule ni « .. » : les autres sont ignorés.": "Full folders only (D:\\Backups), with no apostrophe, comma or « .. »: the others are ignored.",
+  "Aucun dossier : l'installation garde ceux déjà donnés à ce PC.": "No folder: the install keeps the ones already given to this PC.",
 };

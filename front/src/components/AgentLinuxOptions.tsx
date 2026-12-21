@@ -1,6 +1,6 @@
 // What a Linux agent may read beyond the basics, chosen before copying its command: each box adds an option of agent/install.sh to the command.
 import type { ReactNode } from "react";
-import { backupDirs, npmProblem, type AgentOptions } from "../lib/agentCommand";
+import { backupDirs, npmProblem, winBackupDirs, type AgentOptions } from "../lib/agentCommand";
 import { input } from "../lib/forms";
 import { InfoNote } from "./InfoNote";
 import { tx } from "../lib/i18n";
@@ -49,7 +49,19 @@ export function AgentLinuxOptions({ value, onChange }: Readonly<{ value: AgentOp
   );
 }
 
-/** What a Windows agent may read beyond the basics: the health of its physical disks (MSV_SMART of agent/install.ps1) */
+/** What a Windows agent may read beyond the basics: the health of its physical disks (MSV_SMART) and its backup folders (MSV_BACKUP_DIRS of agent/install.ps1) */
 export function AgentWindowsOptions({ value, onChange }: Readonly<{ value: AgentOptions; onChange: (v: AgentOptions) => void }>) {
-  return <Box on={!!value.smart} onChange={(smart) => onChange({ ...value, smart })}>{tx("Santé des disques : usure, erreurs de lecture, température et heures de marche de chaque disque physique, lues par Windows (compteurs de fiabilité). Sur une machine virtuelle, rien n'est trouvé.")}</Box>;
+  const set = (more: Partial<AgentOptions>) => onChange({ ...value, ...more });
+  const dirs = value.backupDirs ?? "", typed = dirs.split(",").filter((d) => d.trim()).length, kept = winBackupDirs(dirs).length;
+  return (
+    <div className="mb-2">
+      <Box on={!!value.smart} onChange={(smart) => set({ smart })}>{tx("Santé des disques : usure, erreurs de lecture, température et heures de marche de chaque disque physique, lues par Windows (compteurs de fiabilité). Sur une machine virtuelle, rien n'est trouvé.")}</Box>
+      <Box on={!!value.backups} onChange={(backups) => set({ backups })}>{tx("Lire des dossiers de sauvegarde : noms, tailles et dates des fichiers, jamais leur contenu, toutes les 6 h. Seuls les dossiers écrits ici sont lus : MyServices ne peut pas en demander d'autres.")}</Box>
+      {value.backups && <div className="mb-2 ml-6">
+        <input className={input} aria-label={tx("Dossiers de sauvegarde du PC")} placeholder={tx("Dossiers complets, séparés par des virgules (ex. D:\\Backups, E:\\Save)")} value={dirs} onChange={(e) => set({ backupDirs: e.target.value })} />
+        {kept < typed && <p className="mt-1 text-sm text-warn">{tx("Dossiers complets seulement (D:\\Backups), sans apostrophe, virgule ni « .. » : les autres sont ignorés.")}</p>}
+        {typed === 0 && <p className="mt-1 text-sm text-muted">{tx("Aucun dossier : l'installation garde ceux déjà donnés à ce PC.")}</p>}
+      </div>}
+    </div>
+  );
 }
