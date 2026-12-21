@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentBoxes, betterAddress, cleanAgentUrl, installCommand, isPublicIp, localClear, npmProblem, onTlsPort, outsideProblem, tlsAddress, type AgentOptions } from "./agentCommand";
+import { agentBoxes, betterAddress, boxTitle, cleanAgentUrl, installCommand, isPublicIp, localClear, npmProblem, onTlsPort, outsideProblem, tlsAddress, type AgentOptions } from "./agentCommand";
 
 describe("commande d'installation de l'agent", () => {
   it("accepte une adresse http(s)://hôte[:port] et retire le « / » final", () => {
@@ -107,10 +107,13 @@ describe("cases d'un agent", () => {
   });
   it("Windows a les cases des disques et des sauvegardes", () => {
     expect(agentBoxes({ smart: true, sudo: true }, "windows").map((b) => [b.label, b.on])).toEqual([["disques", true], ["sauvegardes", false]]);
-    expect(agentBoxes({ backups: true, backupDirs: "D:\\Backups" }, "windows")[1]).toEqual({ label: "sauvegardes", on: true, detail: "D:\\Backups" });
+    expect(agentBoxes({ backups: true, backupDirs: "D:\\Backups" }, "windows")[1]).toMatchObject({ label: "sauvegardes", on: true, detail: "D:\\Backups" });
   });
   it("garde le chemin de NPM", () => {
     expect(agentBoxes({ npm: "/a/npm-api.sh" }).at(-1)?.detail).toBe("/a/npm-api.sh");
+    expect(agentBoxes().every((b) => b.help.length > 0)).toBe(true);
+    expect(boxTitle({ on: true, detail: "/x", help: "aide" })).toBe("installé (/x). aide");
+    expect(boxTitle({ on: false, help: "aide" })).toBe("non installé. aide");
   });
 });
 
