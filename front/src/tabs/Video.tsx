@@ -465,7 +465,6 @@ function Recordings({ cards, cams }: Readonly<{ cards: StreamCard[]; cams: Camer
   const recorders = cards.filter((c) => c.role === "nvr" && !c.unread);
   if (!recorders.length) return <Empty>{tx("Aucun enregistreur lu : reliez un connecteur Frigate ou Shinobi dans Connecteurs.")}</Empty>;
   return (
-    <>
       <div className="grid gap-3 lg:grid-cols-2">
         {recorders.map((c) => {
           const st = storage.find((s) => s.key === c.key), s = c.conn?.stream, mine = cams.filter((x) => x.card.key === c.key), rec = mine.filter((x) => x.record).length;
@@ -493,6 +492,5 @@ function Recordings({ cards, cams }: Readonly<{ cards: StreamCard[]; cams: Camer
           );
         })}
       </div>
-    </>
   );
 }
