@@ -1620,7 +1620,6 @@ export const EN: Record<string, string> = {
   "ajoute l'étiquette « VM » à la machine (se coche seule si détectée). Sur Linux par SSH, SMART et la température du processeur ne sont plus lus : une VM n'en a pas": "adds the \"VM\" tag to the machine (ticked by itself when detected). On Linux over SSH, SMART and the CPU temperature are no longer read: a VM has none",
   "lancée : son état se met à jour ici": "started: its state updates here",
   "Langue": "Language",
-  "Accepter les nouveaux scripts que ce serveur propose (agent et npm-api.sh). Décoché, plus sûr : un serveur piraté ne peut rien installer sur la machine, et chaque mise à jour se fait en relançant une commande sur place.": "Accept the new scripts this server offers (agent and npm-api.sh). Unticked is safer: a hacked server cannot install anything on the machine, and each update is made by running a command there again.",
   "La v{0} est disponible : créez une « Nouvelle commande » pour cet agent, puis collez-la sur la machine.": "v{0} is available: make a « New command » for this agent, then paste it on the machine.",
   "Cette machine refuse les scripts du serveur : choix fait dans sa commande d'installation.": "This machine refuses the scripts of the server: chosen in its install command.",
   "Sur place": "On site",
@@ -4773,4 +4772,6 @@ export const EN: Record<string, string> = {
   "Dossiers de sauvegarde : noms, tailles et dates des fichiers, jamais le contenu, toutes les 6 h. Seuls les dossiers écrits ici sont lus. Un dossier absent ne donne rien, sans risque.": "Backup folders: names, sizes and dates of the files, never the content, every 6 h. Only the folders written here are read. A missing folder gives nothing, no risk.",
   "Régénérer le jeton": "Regenerate the token",
   "Régénérer le jeton : une nouvelle commande à relancer sur la machine, l'ancien jeton cesse de marcher. Sert aussi à changer les options de l'agent.": "Regenerate the token: a new command to run again on the machine, the old token stops working. Also used to change the agent's options.",
+  "Mises à jour automatiques (recommandé) : l'agent prend les nouveaux scripts de MyServices, signés par l'auteur ; un script non signé est refusé. Décoché : chaque mise à jour demande de relancer une commande sur la machine.": "Automatic updates (recommended): the agent takes the new scripts of MyServices, signed by the author; an unsigned script is refused. Unticked: each update means running a command again on the machine.",
+  "Nginx Proxy Manager : avec « Détecter », il est proposé dans le terminal s'il tourne dans Docker sur la machine. Cochez seulement pour donner vous-même le chemin de npm-api.sh ou une autre adresse.": "Nginx Proxy Manager: with \u00ab Detect \u00bb, it is offered on the terminal if it runs in Docker on the machine. Tick only to give the path of npm-api.sh or another address yourself.",
 };
