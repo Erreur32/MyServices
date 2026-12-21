@@ -11,7 +11,6 @@ import { Badge, Loading } from "./ui";
 import { copyText } from "../lib/clipboard";
 import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
-import { InfoNote } from "./InfoNote";
 
 interface OtpState { on: boolean; pending: boolean; recovery_left: number }
 interface Setup { secret: string; uri: string }
@@ -79,7 +78,6 @@ function TurnOn({ onDone }: Readonly<{ onDone: (codes: string[]) => void }>) {
           <input className={input} type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} />
         </PanelRow>
         <PanelNotes>
-          <InfoNote>{tx("Après le mot de passe, la connexion demandera un code à 6 chiffres donné par une appli : Google Authenticator, Aegis, 2FAS ou un gestionnaire de mots de passe.")}</InfoNote>
           <NoteLine note={note} />
         </PanelNotes>
       </Panel>
@@ -125,7 +123,6 @@ function WhenOn({ st, codes: shownCodes, onCodes, onOff }: Readonly<{ st: OtpSta
       <PanelNotes>
         {shownCodes.length > 0 && <RecoveryCodes codes={shownCodes} />}
         {st.recovery_left < 3 && <p className="text-warn">{tx("Il reste peu de codes de secours : en créer de nouveaux.")}</p>}
-        <InfoNote>{tx("Le mot de passe et un code sont demandés pour renouveler les codes de secours ou couper la double authentification.")}</InfoNote>
         <NoteLine note={note} />
       </PanelNotes>
     </Panel>
