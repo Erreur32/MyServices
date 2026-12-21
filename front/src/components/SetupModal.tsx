@@ -77,14 +77,12 @@ function ConnectorSetup({ setup, snap, onClose }: Readonly<{ setup: Extract<Setu
   return list.length === 0
     ? <p className="text-sm text-muted">{tx("Aucun connecteur adapté à cette machine.")}</p>
     : (
-      <>
         <ul className="flex flex-col gap-2">{list.map((c) => (
           <li key={c.type} className="flex flex-wrap items-center gap-2 rounded-lg bg-bg2/60 px-3 py-2">
             <b className="text-sm">{c.label}</b><Dim>{c.why}</Dim>
             <button type="button" className={`${quiet} ml-auto`} onClick={() => setPicked({ type: c.type, url: c.url })}>{tx("Configurer")}</button>
           </li>
         ))}</ul>
-      </>
     );
 }
 
