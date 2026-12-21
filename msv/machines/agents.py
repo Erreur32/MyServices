@@ -23,7 +23,7 @@ from msv.machines import agent_signing
 from msv.machines.agent_reports import DEFAULT_INTERVAL, FRESH_MULT, fresh_reports
 from msv.machines.winname import windows_name
 
-VERSION = "15"               # Windows agent (agent.ps1); 13: says whether the PC takes new scripts, and checks their signature; 14: never follows a redirect with its token; 15: may trust the certificate of MyServices itself, by its fingerprint
+VERSION = "16"               # Windows agent (agent.ps1); 13: says whether the PC takes new scripts, and checks their signature; 14: never follows a redirect with its token; 15: may trust the certificate of MyServices itself, by its fingerprint; 16: « disks » box (reliability counters), scheduled tasks, unexpected shutdowns and blue screens
 LINUX_VERSION = "23"          # Linux agent (agent.py); 17: network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18: updates the npm-api.sh it installed; 19: SMART asked only for the disks its sudo rules name; 20: the machine may refuse new scripts, and checks their signature; 21: never follows a redirect with its token; 22: may trust the certificate of MyServices itself; 23: wear and bad sectors of the disks (smartctl -A)
 INSTALL_REV = 3               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
 KINDS = ("windows", "linux")
@@ -422,8 +422,11 @@ def is_vm(report: dict | None) -> bool:
 
 
 def _raw_options(report: dict | None) -> dict:
-    """The « options » line of a Linux agent report, as sent; {} when missing or unreadable."""
-    got = (((report or {}).get("data") or {}).get("cmds") or {}).get("options")
+    """The « options » line of a Linux agent report, or the « opt » key of a Windows one (agent 16), as sent; {} when missing or unreadable."""
+    data = (report or {}).get("data") or {}
+    if isinstance(data.get("opt"), dict):
+        return data["opt"]
+    got = (data.get("cmds") or {}).get("options")
     try:
         raw = json.loads(got[1]) if isinstance(got, list) and len(got) == 2 else {}
     except (TypeError, ValueError):
