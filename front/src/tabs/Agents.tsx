@@ -237,12 +237,7 @@ export function AccessGuide() {
   return (
     <div className="mt-3 border-t border-line/60 pt-3">
       <h3 className="flex items-center gap-2 font-bold"><MonitorUp size={16} aria-hidden />{tx("Accès aux machines")}</h3>
-      <InfoNote className="mt-1">
-        {tx("Deux façons de lire la santé d'une machine, toujours en lecture seule.")} <b className="text-txt">{tx("Agent")}</b> {tx(": un petit script (PowerShell sur un PC Windows, Python sur une machine Linux), installé sur la machine, qui envoie lui-même sa santé à MyServices (disques, services, processeur, mémoire, mises à jour, journal) ; pas de SSH à ouvrir, et un PC souvent éteint se signale dès qu'il se rallume.")}{" "}
-        <b className="text-txt">SSH</b> {tx(": pour les machines Linux, MyServices s'y connecte avec sa clé (santé, Docker, services en écoute).")}
-      </InfoNote>
       <AccessChoice className="mt-3" />
-      <InfoNote className="mt-1">{tx("Chaque machine se règle dans sa fenêtre, onglet Agent.")}</InfoNote>
     </div>
   );
 }
