@@ -69,7 +69,7 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 
 **Backups.** Tick the backups box when creating the agent (`MSV_BACKUPS=1` in the command): a root script set by the installer reads the followed folders (names, sizes, dates, never the content) and refuses any folder outside the list kept on the machine, `/etc/myservices-agent/backup-dirs`. `/home/backup`, `/var/backups`, `/backup` and `/backups` are in it; `MSV_BACKUP_DIRS=/a,/b` adds others. New folders, Proxmox dumps and copies are found the same way, and SSH stays the fallback.
 
-**Proxmox VE, adguardhome-sync, borgmatic.** On a Proxmox host, the sudo box (`MSV_SUDO=1`) also sets one root script running read-only `pvesh` calls. adguardhome-sync needs only Docker access. The borgmatic box (`MSV_BORGMATIC=1`) adds a root timer running every 6 h, because Borg cannot run in the agent's sandbox; then pick « Through the machine's agent » in the borgmatic connector.
+**Proxmox VE, adguardhome-sync, borgmatic.** On a Proxmox host, the sudo box (`MSV_SUDO=1`) also sets one root script running read-only `pvesh` calls. adguardhome-sync needs only Docker access. `MSV_BORGMATIC=1`, added by hand to the command, adds a root timer running every 6 h, because Borg cannot run in the agent's sandbox; then pick « Through the machine's agent » in the borgmatic connector.
 
 **Local DNS.** Tick the DNS box when creating the agent (`MSV_DNS=1`): a root script finds AdGuard Home, Pi-hole, dnsmasq, Unbound and BIND on the machine, native or in Docker, and sends only their records and rules. An AdGuard already followed then needs no SSH; for the others, add the connector **Local DNS (through the agent)**. Technitium is read through its API.
 
@@ -100,7 +100,7 @@ Ticked in the page when making the command (Settings › Agents), or set by hand
 | `MSV_SMART=1` | disk health with `smartctl` (exact sudo rule per disk); `MSV_ADD=smart` adds it to an agent already installed |
 | `MSV_SUDO=1` | read-only root reads: Proxmox (`pvesh`), KVM, Incus, LXD |
 | `MSV_BACKUPS=1`, `MSV_BACKUP_DIRS` | backup folders, from the list kept on the machine |
-| `MSV_BORGMATIC=1` | borgmatic, through a root timer every 6 h |
+| `MSV_BORGMATIC=1` | borgmatic, through a root timer every 6 h (by hand only, no longer a box of the page) |
 | `MSV_DNS=1` | local DNS servers (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND) |
 | `MSV_NPM`, `MSV_NPM_AUTO=0` | Nginx Proxy Manager through npm-api.sh, and its automatic update |
 | `MSV_UNINSTALL=1` | remove the agent (Windows: `-Uninstall`) |
