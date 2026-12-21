@@ -11,7 +11,6 @@ import { plural, tx } from "../lib/i18n";
 import { LOAD_DISK, loadReading, toLook, topIps, VERDICT_ORDER, type SiteRow, type SiteVerdict, type WebMachine } from "../lib/webTraffic";
 import { DetailRow, DetailSection } from "./DetailSection";
 import { FoldPanel } from "./FoldPanel";
-import { InfoNote } from "./InfoNote";
 import { StatTile } from "./StatTile";
 import { Badge, ChipButton, Dim, Th } from "./ui";
 
@@ -156,7 +155,6 @@ function TopIps({ machines, hostOf }: Readonly<{ machines: WebMachine[]; hostOf:
   if (!rows.length) return null;
   return (
     <FoldPanel id="security.traffic.top" icon={Network} title={tx("IP les plus actives, dernière heure")} count={rows.length}>
-      <InfoNote className="mb-3">{tx("Seules les 10 adresses les plus actives de chaque NPM quittent sa machine ; les autres restent comptées sans leur adresse.")}</InfoNote>
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[560px] table-fixed border-collapse text-sm">
           <thead><tr>
