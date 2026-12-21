@@ -4448,6 +4448,7 @@ export const EN: Record<string, string> = {
   "détecteurs": "detectors",
   "{0} : tout afficher": "{0}: show all",
   "masqués": "hidden",
+  "dont {0}": "including {0}",
   "port": "port",
   "ports": "ports",
   "{0}, lecture seule": "{0}, read only",

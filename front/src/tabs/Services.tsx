@@ -404,16 +404,20 @@ function domainFacet(g: ServiceGroup): string {
  *  OK with a remark (certificate, web check…) is under « À vérifier », not here. */
 export const alerting = (r: Host, hidden: HiddenMap): boolean => { const c = status(r)[0]; return (c === "bad" || c === "warn") && !isHidden(r, hidden); };
 
-/** The figure tiles above the list of services, with their history over the period (the tiles leave out the services hidden from « To watch ») */
+/** « dont 2 masqués » under a tile that counts services hidden from « To watch »; undefined when it counts none (the tile then says its change) */
+const hiddenNote = (n: number, why = ""): string | undefined => [why, n > 0 ? tx("dont {0}", plural(n, "masqué")) : ""].filter(Boolean).join(" · ") || undefined;
+
+/** The figure tiles above the list of services, with their history over the period. Online, down and warning count every service followed, as their
+ *  history and the health tile do, and say how many of them are hidden from « To watch »; « to check » leaves the hidden ones out. */
 function ServicesTiles({ hosts, hidden, generated, hours }: Readonly<{ hosts: Host[]; hidden: HiddenMap; generated: string; hours: Period }>) {
   const hist = useServicesHistory(hours, generated), now = Math.floor(Date.now() / 1000);
   const every = figures(hosts), fig = figures(hosts.filter((r) => !isHidden(r, hidden)));
   const followed = every.ok + every.warn + every.bad, health = followed ? Math.round((every.ok / followed) * 100) : 0;
   return (
     <div className="flex gap-2.5 overflow-x-auto pb-1">
-      <HistoryTile n={fig.ok} label={tx("En ligne")} tone="ok" kind="curve" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]}/${p[2]}`} goodHigh />
-      <HistoryTile n={fig.bad} label={tx("En panne")} tone={fig.bad ? "bad" : undefined} kind="strip" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en panne", p[2] - p[1])} goodHigh={false} />
-      <HistoryTile n={fig.warn} label={tx("Avertissement")} tone={fig.warn ? "warn" : undefined} fact={fig.warnWhy.join(", ")} kind="strip" points={hist?.warn ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en avertissement", p[2] - p[1])} goodHigh={false} />
+      <HistoryTile n={every.ok} label={tx("En ligne")} tone="ok" fact={hiddenNote(every.ok - fig.ok)} kind="curve" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]}/${p[2]}`} goodHigh />
+      <HistoryTile n={every.bad} label={tx("En panne")} tone={every.bad ? "bad" : undefined} fact={hiddenNote(every.bad - fig.bad)} kind="strip" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en panne", p[2] - p[1])} goodHigh={false} />
+      <HistoryTile n={every.warn} label={tx("Avertissement")} tone={every.warn ? "warn" : undefined} fact={hiddenNote(every.warn - fig.warn, every.warnWhy.join(", ")) ?? ""} kind="strip" points={hist?.warn ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en avertissement", p[2] - p[1])} goodHigh={false} />
       <HistoryTile n={followed ? `${health} %` : "-"} label={tx("Santé des services")} tone={followed ? scoreTone(health, 90, 70) : undefined} fact={tx("{0} en avertissement · {1} en panne", every.warn, every.bad)} scale={100} kind="curve" points={hist?.health ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]} %`} goodHigh />
       <StatTile n={fig.toCheck} label={tx("À vérifier")} tone={fig.toCheck ? "warn" : undefined} sub={fig.checkWhy.map((k) => CHECK[k][0]).join(", ") || tx("rien à confirmer")} />
     </div>
