@@ -57,6 +57,9 @@ try {
   $env:MSV_UPD = ''
   if ($updAt -and ((Get-Date) - [datetime]$updAt).TotalSeconds -lt $UpdateEvery) { $env:MSV_UPD = ConvertTo-Json -InputObject $titles -Compress }
   $env:MSV_SMART = if ($cfg.smart -eq $true) { '1' } else { '0' }   # the "disks" box of the install: reliability counters of the physical disks
+  $env:MSV_BK = ''   # the "backups" box: the only folders listed (names, sizes, dates), set by the install on this PC, never by the server
+  $dirs = @($cfg.backups | Where-Object { $_ -is [string] -and $_ -match '^[A-Za-z]:\\' })
+  if ($dirs.Count) { $env:MSV_BK = ConvertTo-Json -InputObject $dirs -Compress }
   $env:MSV_SKIP = ''
   if ($state -and $state.slow_at -and ((Get-Date) - [datetime]$state.slow_at).TotalSeconds -lt $SlowEvery) { $env:MSV_SKIP = '1' }
 
@@ -72,7 +75,7 @@ try {
   if (-not $env:MSV_UPD -and $o -and $null -ne $o.upd) { $updAt = (Get-Date).ToString('o'); $titles = [string[]]@($o.upd | ForEach-Object { "$_" }) }
   $slowAt = if ($env:MSV_SKIP) { [string]$state.slow_at } else { (Get-Date).ToString('o') }
   try { ConvertTo-Json -InputObject @{ upd_at = $updAt; upd = $titles; slow_at = $slowAt } -Depth 3 | Set-Content $StatePath } catch { Write-Verbose "state not saved: $_" }
-  $env:MSV_UPD = ''; $env:MSV_SKIP = ''; $env:MSV_SMART = ''
+  $env:MSV_UPD = ''; $env:MSV_SKIP = ''; $env:MSV_SMART = ''; $env:MSV_BK = ''
 
   $w = if (-not ($o -and $o.os.n -and $o.boot)) { Get-CimInstance Win32_OperatingSystem }   # only when the report lacks them
   $os = if ($w) { $w.Caption } else { [string]$o.os.n }

@@ -11,6 +11,8 @@
 # New scripts offered by MyServices: $env:MSV_UPDATES = '1' accepts them, '0' refuses them (this command is then the only way to update).
 # Not given: a new install refuses them, an agent already there keeps its choice (installed before this option: it accepts).
 # Health of the physical disks (wear, errors, temperature, hours): $env:MSV_SMART = '1' reads it, '0' stops; not given, the choice already made is kept.
+# Backup folders listed by the agent (names, sizes, dates, never the content): $env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save' (full folders, commas between);
+# $env:MSV_BACKUPS = '0' stops; neither given, the folders already set are kept. MyServices can never ask for another folder.
 # Uninstall: .\install.ps1 -Uninstall   (or set $env:MSV_UNINSTALL = '1' before the iex line)
 # Re-running is safe: it downloads the agent again and renews the config and the scheduled task.
 param(
@@ -54,6 +56,11 @@ $Cert = [string]$env:MSV_CERT
 if ($Cert -and ($Cert -notmatch '^[0-9a-f]{64}$' -or $Url -notlike 'https://*')) { Die 'MSV_CERT: 64 hexadecimal digits, with an https address' }
 if ($env:MSV_UPDATES -and $env:MSV_UPDATES -notin '0', '1') { Die 'MSV_UPDATES must be 0 or 1' }
 if ($env:MSV_SMART -and $env:MSV_SMART -notin '0', '1') { Die 'MSV_SMART must be 0 or 1' }
+if ($env:MSV_BACKUPS -and $env:MSV_BACKUPS -ne '0') { Die "MSV_BACKUPS: only '0' (stop); the folders go in MSV_BACKUP_DIRS" }
+$BackupDirs = @(([string]$env:MSV_BACKUP_DIRS) -split ',' | ForEach-Object { $_.Trim().TrimEnd('\') } | Where-Object { $_ })
+foreach ($d in $BackupDirs) {   # same rule as WIN_PATH_RE in msv/backups/backups.py
+  if ($d -notmatch '^[A-Za-z]:(\\[^\\/:*?"<>|]+)+$' -or ($d -split '\\') -contains '..') { Die "MSV_BACKUP_DIRS: '$d' is not a full folder (D:\Backups)" }
+}
 if ($Minutes -lt 1 -or $Minutes -gt 1440) { Die 'Minutes must be between 1 and 1440' }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.ServicePointManager]::SecurityProtocol
 
@@ -85,17 +92,18 @@ if ($Code) {
 }
 $updates = $env:MSV_UPDATES -eq '1'
 $smart = $env:MSV_SMART -eq '1'
-if ((-not $env:MSV_UPDATES -or -not $env:MSV_SMART) -and (Test-Path $ConfigPath)) {
+if ((-not $env:MSV_UPDATES -or -not $env:MSV_SMART -or -not ($BackupDirs.Count -or $env:MSV_BACKUPS)) -and (Test-Path $ConfigPath)) {
   try {
     $old = Get-Content $ConfigPath -Raw | ConvertFrom-Json
     if (-not $env:MSV_UPDATES) { $updates = -not ($old.updates -eq $false) }   # installed before this option: it accepts
     if (-not $env:MSV_SMART) { $smart = $old.smart -eq $true }
+    if (-not $BackupDirs.Count -and -not $env:MSV_BACKUPS) { $BackupDirs = @($old.backups | Where-Object { $_ -is [string] }) }
   } catch {
     if (-not $env:MSV_UPDATES) { $updates = $true }
     Write-Verbose "old config.json not read: $_"
   }
 }
-$conf = @{ url = $Url; token = $Token; interval = $Minutes * 60; updates = $updates; smart = $smart }
+$conf = @{ url = $Url; token = $Token; interval = $Minutes * 60; updates = $updates; smart = $smart; backups = @($BackupDirs) }
 if ($Cert) { $conf.cert = $Cert }
 $conf | ConvertTo-Json | Set-Content $ConfigPath
 # Only SYSTEM and Administrators may read the folder (the token is in it); SIDs, so any Windows language works
