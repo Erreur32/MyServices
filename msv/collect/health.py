@@ -1174,6 +1174,9 @@ def system_levels(sys_: dict) -> dict[str, str]:
 # serveur garde ceux du relevé précédent (agents.SLOW_KEYS). Une seule requête Win32_Service pour les services arrêtés et en marche.
 # Matériel (lecture seule, sans droits particuliers) : m=fabricant, mo=modèle, bios, cpu, cc/cl=cœurs physiques/logiques, ram=Go,
 # gpu=[{n=nom, r=résolution}], net=[{n=carte, ip=IPv4}] (jamais d'adresse MAC), dom=domaine ou groupe de travail, wu=dernière mise à jour installée.
+# MSV_SMART (agent installed with the « disks » box): pd also carries the reliability counters, w=wear %, tp=°C, re=uncorrected read errors,
+# ph=power-on hours; opt says the box to the page. ev: errors of disks, NTFS, hardware, every critical event (41: power lost), 6008 (unexpected
+# shutdown) and the blue screens (SystemErrorReporting 1001). tk: scheduled tasks outside \Microsoft\, c=count, f=those whose last result is not 0.
 WIN_PS = r"""
 $ErrorActionPreference='SilentlyContinue';$ProgressPreference='SilentlyContinue';$o=@{};$t=(Get-Date).AddHours(-24)
 $o.disks=@(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3'|%{@{m=$_.DeviceID;s=[double]$_.Size;f=[double]$_.FreeSpace}})
@@ -1186,8 +1189,9 @@ $seen=@{};$quiet=0;for($i=0;$i -lt 20 -and $quiet -lt 6;$i++){if($i){Start-Sleep
 $o.ports=@($seen.Keys|%{$f=$_ -split '\|';@{p=[int]$f[0];a=$f[1];n=$pm[[int]$f[2]]}}|Sort-Object {$_.p},{$_.a}|Select-Object -First 400)
 $k='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion';$o.reboot=(Test-Path "$k\WindowsUpdate\Auto Update\RebootRequired") -or (Test-Path "$k\Component Based Servicing\RebootPending")
 $slow=-not $env:MSV_SKIP
-if($slow){$o.pd=@(Get-PhysicalDisk|%{@{n=$_.FriendlyName;h=[string]$_.HealthStatus}})}
-$o.ev=@(Get-WinEvent -FilterHashtable @{LogName='System';Level=1,2;StartTime=$t} -MaxEvents 300|?{$_.Level -eq 1 -or $_.ProviderName -match 'disk|Ntfs|volmgr|stor|WHEA'}|Select-Object -First 8|%{'{0} {1} {2}' -f $_.TimeCreated.ToString('dd/MM HH:mm'),$_.ProviderName,(($_.Message -split "`n")[0]).Trim()})
+if($slow){$o.pd=@(Get-PhysicalDisk|%{$d=@{n=$_.FriendlyName;h=[string]$_.HealthStatus};if($env:MSV_SMART -eq '1'){try{$c=$_|Get-StorageReliabilityCounter -ErrorAction Stop;$d.w=$c.Wear;$d.tp=$c.Temperature;$d.re=$c.ReadErrorsUncorrected;$d.ph=$c.PowerOnHours}catch{}};$d})}
+if($env:MSV_SMART){$o.opt=@{smart=($env:MSV_SMART -eq '1')}}
+$o.ev=@(Get-WinEvent -FilterHashtable @{LogName='System';Level=1,2;StartTime=$t} -MaxEvents 300|?{$_.Level -eq 1 -or $_.ProviderName -match 'disk|Ntfs|volmgr|stor|WHEA|SystemErrorReporting' -or $_.Id -eq 6008}|Select-Object -First 20|%{'{0} {1} {2}' -f $_.TimeCreated.ToString('dd/MM HH:mm'),$_.ProviderName,(($_.Message -split "`n")[0]).Trim()})
 try{$o.fail=@(Get-WinEvent -FilterHashtable @{LogName='Security';Id=4625;StartTime=$t} -MaxEvents 1000 -ErrorAction Stop).Count}catch{$o.fail=$(if($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*'){0}else{-1})}
 if($env:MSV_UPD){$o.upd=@($env:MSV_UPD|ConvertFrom-Json)}else{try{$r=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0 and Type='Software'");$o.upd=@($r.Updates|%{$_.Title})}catch{$o.upd=$null}}
 $h=@{};if($slow){try{$cs=Get-CimInstance Win32_ComputerSystem;$h.m=[string]$cs.Manufacturer;$h.mo=[string]$cs.Model;$h.ram=[math]::Round($cs.TotalPhysicalMemory/1GB,1);$h.dom=$(if($cs.PartOfDomain){[string]$cs.Domain}else{'WORKGROUP: '+$cs.Workgroup})}catch{}
@@ -1201,6 +1205,7 @@ $o.sv=@($sa|?{$_.State -eq 'Running'}|Select-Object -First 300|%{@{n=[string]$_.
 try{if(Get-Command docker.exe -ErrorAction Stop){$l=@(& docker.exe ps -a --format '{{.Names}}|{{.Image}}|{{.Ports}}|{{.Status}}|{{.Networks}}' 2>$null);if($LASTEXITCODE -eq 0){$o.dk=@($l|Select-Object -First 200|%{[string]$_})}}}catch{}
 try{if(Get-Command Get-VM -ErrorAction Stop){$o.hv=@(Get-VM|Select-Object -First 200|%{@{n=[string]$_.Name;s=[string]$_.State;c=[int]$_.ProcessorCount;m=[double]$_.MemoryAssigned;x=[double]$_.MemoryStartup;u=[int]$_.Uptime.TotalSeconds}})}}catch{}
 $ev={param($l,$f)try{Get-WinEvent -FilterHashtable @{LogName=$l} -MaxEvents 50 -ErrorAction Stop|?{& $f $_}|Select-Object -First 1|%{@{t=$_.TimeCreated.ToUniversalTime().ToString('o');i=$_.Id;l=$_.Level;m=(($_.Message -split "`n")[0]).Trim()}}}catch{}}
+try{$tk=@(Get-ScheduledTask -ErrorAction Stop|?{$_.TaskPath -notlike '\Microsoft\*' -and $_.State -ne 'Disabled'}|Select-Object -First 200);$o.tk=@{c=$tk.Count;f=@($tk|%{$i=$_|Get-ScheduledTaskInfo;if($i.LastTaskResult){@{n=$_.TaskPath.TrimStart('\')+$_.TaskName;r=[int64]$i.LastTaskResult;t=$(if($i.LastRunTime){$i.LastRunTime.ToUniversalTime().ToString('o')}else{''})}}}|Select-Object -First 20)}}catch{}
 $o.va=& $ev 'Veeam Agent' {param($e)$e.Id -eq 190}
 $o.wb=& $ev 'Microsoft-Windows-Backup' {param($e)$e.Id -eq 4 -or $e.Level -le 2}
 if($slow){$o.hw=$h}
@@ -1273,6 +1278,59 @@ def _titles(upd) -> list[str] | None:
     return out
 
 
+def windows_smart(pd) -> dict:
+    """Physical disks of a Windows report (WIN_PS key pd) as the SMART control: Windows' own verdict (HealthStatus), and with the « disks » box
+    of the agent its reliability counters, judged like smartctl (smart.judge): wear, uncorrected read errors, hours, temperature."""
+    disks = []
+    for d in pd if isinstance(pd, list) else [pd] if isinstance(pd, dict) else []:
+        if not isinstance(d, dict):
+            continue
+        status = d.get("h")
+        facts = {k: int(d[w]) for k, w in (("wear_pct", "w"), ("temp", "tp"), ("bad_sectors", "re"), ("hours", "ph"))
+                 if isinstance(d.get(w), (int, float)) and not isinstance(d.get(w), bool) and d[w] >= 0}
+        if facts.get("wear_pct", 0) > 100:
+            facts.pop("wear_pct")
+        disks.append(smart.judge({"device": str(d.get("n") or "?")[:80], "healthy": status == "Healthy",
+                                  "failed": status not in ("Healthy", "", None), **facts}))
+    return {"accessible": bool(disks), "disks": disks}
+
+
+# Last results of a scheduled task that are no failure: running (0x41301), never run yet (0x41303), stopped by the user (0x41306), queued
+# (0x41325), already running (0x8004131F), not started because its conditions were not met, on battery for instance (0x800710E0)
+WIN_TASK_NOT_FAILED = {0x41301, 0x41303, 0x41306, 0x41325, 0x8004131F, 0x800710E0}
+WIN_TASK_DAYS = 35   # a task that failed longer ago and never ran since (a monthly one, at most) is not said any more
+
+
+def windows_tasks(tk, now: float | None = None) -> dict | None:
+    """Scheduled tasks of a Windows report (WIN_PS key tk) as the timers control of Linux: those outside \\Microsoft\\ whose last run failed
+    in the last WIN_TASK_DAYS. None: an agent too old to read them."""
+    if not isinstance(tk, dict):
+        return None
+    now, failed = now or time.time(), []
+    for f in tk.get("f") if isinstance(tk.get("f"), list) else [tk.get("f")] if isinstance(tk.get("f"), dict) else []:
+        code = f.get("r") if isinstance(f, dict) else None
+        if not isinstance(code, int) or isinstance(code, bool) or (code & 0xFFFFFFFF) in WIN_TASK_NOT_FAILED:
+            continue
+        try:
+            age = now - datetime.fromisoformat(str(f.get("t") or "").replace("Z", "+00:00")[:32]).timestamp()
+        except ValueError:
+            age = 0   # no date: said
+        if age <= WIN_TASK_DAYS * 86400:
+            failed.append(f"{str(f.get('n') or '?')[:120]} (0x{code & 0xFFFFFFFF:X})")
+    count = tk.get("c")
+    return {"available": True, "total": count if isinstance(count, int) and not isinstance(count, bool) else len(failed), "failed": failed[:20]}
+
+
+def windows_system(raw: dict) -> dict | None:
+    """The system part of a Windows report: name, version, build and boot, and its scheduled tasks (the timers check)."""
+    os_ = raw.get("os") if isinstance(raw.get("os"), dict) else None
+    out = {"os": windows_name(os_.get("n"), os_.get("b")), "version": os_.get("v"), "build": os_.get("b"), "boot": raw.get("boot")} if os_ else {}
+    tasks = windows_tasks(raw.get("tk"))
+    if tasks:
+        out["timers"] = tasks
+    return out or None
+
+
 # Automatic services that stop with a non-zero code and are not broken: 1077 (ERROR_SERVICE_NEVER_STARTED, never started since boot)
 # and the trigger-start services (t: a TriggerInfo key), which Windows starts on an event and stops again when idle.
 WIN_SVC_NOT_FAILED = {1077}
@@ -1300,7 +1358,6 @@ def parse_windows(raw: dict, hc: dict | None = None) -> dict:
     disks.sort(key=lambda d: d["used_pct"], reverse=True)
     upd = _titles(raw.get("upd"))
     fail = raw.get("fail")
-    pd = raw.get("pd") or []
     return {
         "disks": disks,
         "systemd": {"failed": [{"unit": s.get("n", "?"), "active": "arrêté", "sub": f"code {s.get('e')}",
@@ -1314,10 +1371,8 @@ def parse_windows(raw: dict, hc: dict | None = None) -> dict:
                  "cpu_pct": raw.get("cpu"), "boot": raw.get("boot")},
         "ssh_auth": {"failed_24h": fail, "available": True} if isinstance(fail, int) and fail >= 0
                     else {"failed_24h": 0, "available": False, "reason": "journal Sécurité réservé aux administrateurs"},
-        "smart": {"accessible": bool(pd), "disks": [{"device": d.get("n", "?"), "healthy": d.get("h") == "Healthy",
-                                                     "failed": d.get("h") not in ("Healthy", "", None)} for d in pd]},
-        "system": {"os": windows_name((raw.get("os") or {}).get("n"), (raw.get("os") or {}).get("b")), "version": (raw.get("os") or {}).get("v"), "build": (raw.get("os") or {}).get("b"),
-                   "boot": raw.get("boot")} if isinstance(raw.get("os"), dict) else None,
+        "smart": windows_smart(raw.get("pd")),
+        "system": windows_system(raw),
         "hardware": hardware_of_raw(raw.get("hw")),
         "res": ({"available": True, "cpu_pct": round(raw["cpu"], 1), "mem_pct": round(raw["mem"], 1)}
                 if isinstance(raw.get("cpu"), (int, float)) and isinstance(raw.get("mem"), (int, float)) else {"available": False}),
