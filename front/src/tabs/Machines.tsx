@@ -47,7 +47,6 @@ import { flash } from "../lib/flash";
 import { SHARE_STATE, UU_STALE_DAYS, WATCH_SECTION, ZFS_BAD, healthHelp, healthItems, kernelHours, kernelLine, watchItems, worst, type WatchItem, type WatchKind, type WatchTone } from "../lib/machineWatch";
 import { MachineIcon } from "../components/MachineIcon";
 import { FollowAsk, FollowIcon } from "../components/MachineFollow";
-import { InfoNote } from "../components/InfoNote";
 import { Badge, Cards, Count, Dim, Empty, Fill, FilterBar, GradientFill, Level, Pct, SearchBox, Table, Td, Th, type Tone } from "../components/ui";
 import { byCount, plural, tx } from "../lib/i18n";
 import { hardwareRows } from "../lib/hardware";
@@ -1406,7 +1405,6 @@ function FreeboxFibreSection({ fb, from }: Readonly<{ fb: FreeboxInfo; from: Ori
         </Row>
       )}
       {f.sfp_pwr_tx != null && <Row k={tx("Lumière émise")}><span className="font-mono">{f.sfp_pwr_tx.toFixed(1)} dBm</span></Row>}
-      <InfoNote className="mt-2">{tx("La lumière reçue est correcte entre -8 et -24 dBm environ. Trop faible : connecteur sale, fibre pincée ou problème chez l'opérateur. Trop forte : il manque un atténuateur. Sans lumière, la ligne est coupée.")}</InfoNote>
     </Section>
   );
 }
