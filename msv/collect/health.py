@@ -82,6 +82,7 @@ DOCKER_MEM_CRIT_PCT = 80
 APT_CRIT_N = 20  # paquets en attente : au-dela, systeme visiblement pas maintenu
 UPDATES_LISTED = 30  # packages (apt) or Windows updates named in the list; the count stays exact beyond
 CPU_WARN_PCT = 90   # Windows : % CPU instantané (pas de load average)
+CPU_SUSTAIN_S = 600   # Windows: busy for less than this (a game, a build): no alert yet, the processor must stay busy (track_busy)
 LOAD_WARN_MULT = 1.5   # load avg 1min > mult × ncpu
 LOAD_CRIT_MULT = 3.0
 SSH_AUTH_WARN_N = 20    # tentatives échouées / 24h
@@ -333,6 +334,16 @@ def collect_docker(run, stopped_ok=()) -> dict:
     }
 
 
+def windows_docker(dk, stopped_ok=()) -> dict:
+    """`docker ps -a` of a Windows report (WIN_PS key dk: name|image|ports|status|networks) as the Docker control of Linux, with the
+    containers left stopped on purpose (stopped_ok). No dk: docker.exe absent, or not reachable by the account that reads."""
+    if dk is None:
+        return {"accessible": False, "reason": "windows"}
+    rows = [(str(ln).split("|") + [""] * 4)[:4] for ln in (dk if isinstance(dk, list) else [dk])][:200]
+    text = "\n".join(f"{f[0].strip()}|{f[3].strip()}|{f[1].strip()}" for f in rows if f[0].strip())
+    return collect_docker(lambda cmd, timeout=0: (0, text) if cmd == DOCKER_PS_CMD else (1, ""), stopped_ok)
+
+
 def collect_apt(run) -> dict:
     """Compte + échantillon des paquets upgradable en un seul appel `apt list`.
 
@@ -383,6 +394,44 @@ def journal_age_s(line: str, now: datetime) -> float | None:
     if day != now.day or at > now + timedelta(minutes=10):   # a few minutes ahead: the clocks differ a little, still today
         at -= timedelta(days=1)
     return max((now - at).total_seconds(), 0.0)
+
+
+_WIN_EVENT_TIME_RE = re.compile(r"^(\d{2})/(\d{2}) (\d{2}):(\d{2})\s")   # « 21/12 14:05 Ntfs … » (WIN_PS): day/month and time, local time of the PC
+
+
+def win_event_age_s(line: str, now: datetime) -> float | None:
+    """Seconds since a Windows event line (WIN_PS key ev) was written, None when it has no readable time. No year in the line: a date
+    still to come is from last year (the agent reads 24 h)."""
+    m = _WIN_EVENT_TIME_RE.match(line)
+    if not m:
+        return None
+    day, month, hh, mm = (int(x) for x in m.groups())
+    try:
+        at = now.replace(month=month, day=day, hour=hh, minute=mm, second=0, microsecond=0)
+        if at > now + timedelta(minutes=10):   # a few minutes ahead: the clocks differ a little
+            at = at.replace(year=at.year - 1)
+    except ValueError:
+        return None
+    return max((now - at).total_seconds(), 0.0)
+
+
+def windows_events(ev, hc: dict | None = None, now: datetime | None = None) -> dict:
+    """The System log errors of a Windows report (WIN_PS key ev, newest first) as the kernel control. With the machine (hc), its window
+    (kernel_hours, 6 h by default) and the messages marked as known (kernel_ignore) apply as on Linux; without it, every line read (24 h)."""
+    lines = [str(e)[:200] for e in (ev if isinstance(ev, list) else [ev] if ev else [])]
+    if hc is None:
+        return {"has_errors": bool(lines), "samples": lines[:8]}
+    limit, now = kernel_hours(hc.get("kernel_hours")) * 3600, now or datetime.now()
+    kept, hidden, is_known = [], 0, kernel_known.matcher(hc.get("kernel_ignore"))
+    for ln in lines:
+        age = win_event_age_s(ln, now)
+        if age is not None and age > limit:
+            continue
+        if is_known(ln):
+            hidden += 1
+            continue
+        kept.append(ln)
+    return {"has_errors": bool(kept), "samples": kept[:8], "hours": limit // 3600, **({"known": hidden} if hidden else {})}
 
 
 def kernel_hours(value) -> int:
@@ -669,6 +718,26 @@ def track_heat(h: dict, warn_c, prev_since, now: float) -> None:
     temp["level"] = temp_level(temp)
 
 
+def track_busy(h: dict, prev_since, now: float) -> None:
+    """Writes on a Windows machine's load since when its processor is above CPU_WARN_PCT (`busy_since`, kept from the previous pass
+    through health.json, and `busy_s` the seconds so far), for load_level(). Back under the threshold, it forgets."""
+    load = h.get("load")
+    if not isinstance(load, dict):
+        return
+    cpu = load.get("cpu_pct")
+    if isinstance(cpu, (int, float)) and cpu >= CPU_WARN_PCT:
+        load["busy_since"] = prev_since if isinstance(prev_since, (int, float)) else now
+        load["busy_s"] = max(0, round(now - load["busy_since"]))
+    else:
+        load.pop("busy_since", None)
+        load.pop("busy_s", None)
+
+
+def busy_since_of(hosts: list[dict]) -> dict:
+    """{host id: epoch since when its processor is busy}, kept in health.json like hot_since_of."""
+    return {h["id"]: h["load"]["busy_since"] for h in hosts if isinstance(h.get("load"), dict) and h["load"].get("busy_since") is not None}
+
+
 def track_checks(hosts: list[dict], prev: dict, now: float) -> dict:
     """Since when each control has been in warn or crit: writes `check_s` (control -> seconds) on each machine and returns {host id: {control: epoch}},
     kept in health.json for the next pass. A control back to ok forgets its date; a machine not read this pass keeps its dates, and the seconds
@@ -678,6 +747,9 @@ def track_checks(hosts: list[dict], prev: dict, now: float) -> dict:
         old, temp = prev.get(h["id"]) or {}, h.get("temp")
         if isinstance(temp, dict) and isinstance(temp.get("hot_since"), (int, float)):
             temp["hot_s"] = max(0, round(now - temp["hot_since"]))
+        load = h.get("load")
+        if isinstance(load, dict) and isinstance(load.get("busy_since"), (int, float)):
+            load["busy_s"] = max(0, round(now - load["busy_since"]))
         if "checks" not in h:
             since[h["id"]] = old
             continue
@@ -1211,8 +1283,9 @@ def _windows_service_failed(s) -> bool:
     return isinstance(s, dict) and s.get("e") not in WIN_SVC_NOT_FAILED and not s.get("t")
 
 
-def parse_windows(raw: dict) -> dict:
-    """Relevé PowerShell -> mêmes champs que la collecte Linux (rendu, niveaux et alertes communs)."""
+def parse_windows(raw: dict, hc: dict | None = None) -> dict:
+    """Relevé PowerShell -> mêmes champs que la collecte Linux (rendu, niveaux et alertes communs). With the machine (hc), its own settings
+    apply as on Linux: containers left stopped on purpose, window and known messages of the system log."""
     gb = 1024 ** 3
     disks = []
     for d in raw.get("disks") or []:
@@ -1232,10 +1305,10 @@ def parse_windows(raw: dict) -> dict:
         "disks": disks,
         "systemd": {"failed": [{"unit": s.get("n", "?"), "active": "arrêté", "sub": f"code {s.get('e')}",
                                 "desc": s.get("d", "")} for s in raw.get("svc") or [] if _windows_service_failed(s)]},
-        "docker": {"accessible": False, "reason": "windows"},
+        "docker": windows_docker(raw.get("dk"), (hc or {}).get("stopped_ok")),
         "apt": {"upgradable": len(upd), "sample": upd[:8], "available": True} if isinstance(upd, list)
                else {"upgradable": 0, "sample": [], "available": False},
-        "kernel": {"has_errors": bool(raw.get("ev")), "samples": [str(e)[:200] for e in raw.get("ev") or []]},
+        "kernel": windows_events(raw.get("ev"), hc),
         "reboot_required": bool(raw.get("reboot")),
         "load": {"load_1": 0.0, "ncpu": raw.get("ncpu") or 1, "available": raw.get("cpu") is not None,
                  "cpu_pct": raw.get("cpu"), "boot": raw.get("boot")},
@@ -1304,7 +1377,7 @@ def collect_windows(host: dict) -> dict:
         return {**base, "reachable": False, "disks": [], "systemd": {"failed": []},
                 "docker": {"accessible": False, "reason": "windows"}, "level": "down", **_EMPTY_HOST_EXTRAS,
                 "error": (out or "")[-200:]}
-    h = {**base, "reachable": True, **parse_windows(raw)}
+    h = {**base, "reachable": True, **parse_windows(raw, host)}
     h["level"] = host_level(h)
     return h
 
@@ -1335,8 +1408,7 @@ def host_from_agent(hc: dict, a: dict) -> dict:
         h = {**collect_linux(hc, replay_runner(data.get("cmds"))), **base, "source": "agent", "agent_seen": a["seen"]}
         h["level"] = host_level(h)
         return h
-    h = {**base, "reachable": True, **parse_windows(data), "source": "agent", "agent_seen": a["seen"]}
-    h["docker"] = {"accessible": False, "reason": "agent"}
+    h = {**base, "reachable": True, **parse_windows(data, hc), "source": "agent", "agent_seen": a["seen"]}
     h["level"] = host_level(h)
     return h
 
@@ -1361,7 +1433,7 @@ def parse_agent_data(hc: dict, data: dict) -> dict:
     """Champs de santé lus dans le relevé d'un agent, Linux (sorties rejouées) ou Windows (PowerShell)."""
     if data.get("kind") == "linux":
         return collect_linux(hc, replay_runner(data.get("cmds")))
-    return parse_windows(data)
+    return parse_windows(data, hc)
 
 
 # ───────────── Fusion des sources (SSH, agent, Beszel) ─────────────
@@ -1668,8 +1740,10 @@ def kernel_name(kernel: dict) -> str:
 def load_level(load: dict) -> str:
     if not load.get("available"):
         return "na"
-    if load.get("cpu_pct") is not None:  # Windows : % CPU instantané
-        return "warn" if load["cpu_pct"] >= CPU_WARN_PCT else "ok"
+    if load.get("cpu_pct") is not None:  # Windows: instant % CPU, an alert once busy for CPU_SUSTAIN_S (busy_s, counted by track_busy)
+        busy_s = load.get("busy_s")
+        short = isinstance(busy_s, (int, float)) and busy_s < CPU_SUSTAIN_S
+        return "warn" if load["cpu_pct"] >= CPU_WARN_PCT and not short else "ok"
     ratio = load["load_1"] / load["ncpu"]
     if ratio >= LOAD_CRIT_MULT:
         return "crit"
@@ -2417,6 +2491,7 @@ def main() -> None:
     except (OSError, ValueError):
         prev_state = {}
     prev_levels, prev_hot, now = prev_state.get("levels", {}), prev_state.get("hot", {}), time.time()
+    prev_busy = prev_state.get("busy", {})
     apis = api_systems(meta, cached_only=bool(only), fresh={ip for ip, a in agents.items() if agent_fresh(a)})
     # Beszel is read for a whole pass, or for the one machine asked for (even a « often off » one: Beszel may be telling it is up)
     needs_beszel = any(hc["target"] is None or "beszel" in source_order(hc, agents.get(hc["ip"])) for hc in candidates if not only or hc["ip"] in only)
@@ -2435,6 +2510,7 @@ def main() -> None:
                 asleep.append(asleep_entry(hc, agents.get(hc["ip"])))
             continue
         track_heat(h, hc.get("temp_warn_c"), prev_hot.get(h["id"]), now)
+        track_busy(h, prev_busy.get(h["id"]), now)
         apply_limits(h, hc)
         if not dry and isinstance(h.get("docker"), dict) and h["docker"].get("states"):   # fresh `docker ps -a`: the services keep the real container states between two inventories
             inventory_cache.update_states(DOCKER_CACHE, hc["ip"], h["docker"]["states"])
@@ -2500,7 +2576,7 @@ def main() -> None:
 
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps({"last_run": ts, "overall_level": overall,
-                                      "levels": {h["id"]: h["level"] for h in hosts}, "hot": hot_since_of(hosts), "since": check_since}, indent=2), encoding="utf-8")
+                                      "levels": {h["id"]: h["level"] for h in hosts}, "hot": hot_since_of(hosts), "busy": busy_since_of(hosts), "since": check_since}, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":
