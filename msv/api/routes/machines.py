@@ -397,6 +397,21 @@ def machines_kernel_known_set(body: KernelKnown, request: Request):
     return machine_call(request, action, body.ip, go)
 
 
+class TaskIgnore(BaseModel):
+    ip: str                # the machine the task runs on
+    name: str = Field(min_length=1, max_length=160)   # the task (Windows) or the timer unit (Linux), as listed
+    ignore: bool = True    # false: its failure is said again
+
+
+@router.post(API + "/machines/task-ignore", tags=["machines"], summary="Ignorer l'échec d'une tâche planifiée (ou d'un timer), ou le signaler de nouveau ; la machine est relue (admin)")
+def machines_task_ignore(body: TaskIgnore, request: Request):
+    def go(m):
+        names = m.set_task_ignored(body.ip, body.name, body.ignore)
+        started = core.enabled("health") and core.run_task("health", f"relecture de {body.ip} (tâche ignorée)", ("--only", body.ip))
+        return {"ok": True, "task_ignore": names, "started": started}
+    return machine_call(request, "tâche planifiée ignorée" if body.ignore else "tâche planifiée de nouveau signalée", body.ip, go)
+
+
 class LiveChecks(BaseModel):
     pulse_every: int | None = None
     pulse_confirm: int | None = None
