@@ -94,9 +94,6 @@ export function NetworkStep({ net, reload, machines, connected, unlinked, hidden
     <div className="flex flex-col gap-3">
       {net && netState(net) === "run" && (
         <div className="flex flex-col gap-3" aria-live="polite">
-          <InfoNote>
-            {tx("Lecture seule : un ping par adresse, la demande du nom et quelques connexions TCP. Rien n'est modifié sur vos machines.")}
-          </InfoNote>
           <ul className="flex flex-col gap-1.5 text-sm">
             <li className="flex items-center gap-2">
               {pinging ? <Loader2 size={15} className="animate-spin text-link" aria-hidden /> : <Check size={15} className="step-pop text-ok" aria-hidden />}
@@ -180,11 +177,6 @@ function AddedMachine({ host, linked, onDone, onForget }: Readonly<{ host: NetHo
           : <button type="button" className="ml-auto inline-flex items-center gap-1 rounded-md border border-line bg-bg2 px-2.5 py-1 text-xs text-muted hover:border-link hover:text-txt" onClick={onForget}
               title={tx("Ne plus demander cet accès : la machine reste ajoutée. « Rappeler » dans « machines déjà ajoutées » le fait revenir.")}><EyeOff size={13} aria-hidden />{tx("Oublier")}</button>}
       </p>
-      {mwk && (
-        <InfoNote className="mt-2">
-          {tx("UniFi sera lu par l'API de MynetworK (à venir) : en ligne / hors ligne, appareils et clients, sans SSH. Le SSH apporte seulement l'état système (disque, charge) : à vous de voir.")}
-        </InfoNote>
-      )}
       {ssh && !ok && !cmd && (
         <div className="mt-2 flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1 text-xs text-dim">{tx("Compte SSH sur cette machine")}
