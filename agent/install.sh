@@ -21,11 +21,12 @@
 #                      cache and locks, which the agent's sandbox forbids) and leaves the list in /var/lib/myservices-agent
 #   MSV_SMART=1        health of the disks (verdict, wear, bad sectors): allow `sudo -n smartctl -H -A /dev/<disk>` for the agent user, one exact rule per disk found now
 #                      (a disk added later is read once this command is run again)
-#   MSV_SUDO=1         allow the three read-only commands that need root, each alone (exact sudo rules): services to restart after an
+#   MSV_SUDO=1         allow the read-only commands that need root, each alone and only when its tool is here (exact sudo rules): services to restart after an
 #                      update (needrestart, list mode), Fail2ban bans, and the process names behind the listening ports (ss); virtual machines
 #                      too: KVM, Incus, LXD, and on a Proxmox VE host one script set here that runs pvesh
 #   MSV_AUTO=1         tick by itself what the machine has: sudo (when sudo is there), disk health (physical machine with smartctl), local DNS
-#                      (the DNS scan finds a tool), backups (/home/backup, /backup or /backups exists). Docker, borgmatic and NPM are never ticked by it
+#                      (the DNS scan finds a tool), backups (/home/backup, /backup or /backups exists). Nginx Proxy Manager in Docker is offered on
+#                      the terminal (its account is needed). Docker and borgmatic are never ticked by it
 #   MSV_ALLOW_HTTP=1  accept plain http beyond the local network or a VPN: the token then crosses the internet unencrypted
 #   MSV_PIN=sha256//...  a MyServices without a domain, on its HTTPS port for agents: the key of its own certificate, the only one then accepted
 #   MSV_UPDATES=1      accept the new agent and npm-api.sh scripts MyServices offers; 0: refuse them, this command is then the only way to update.
@@ -93,7 +94,7 @@ print(c["token"], int(c.get("interval") or 300) // 60, int(n.get("path") == sys.
   read -r MSV_TOKEN MSV_MINUTES OWN_NPM MSV_NPM_AUTO SAME_URL <<<"$KEPT"
   MSV_CODE="" MSV_UPDATES="" MSV_SMART=1 MSV_SUDO="" MSV_DOCKER="" MSV_DNS="" MSV_BACKUPS="" MSV_BACKUP_DIRS="" MSV_BORGMATIC="" MSV_NPM="" MSV_NPM_URL=""
   [[ "$SAME_URL" = 1 ]] && ALLOW_HTTP=1   # already accepted when this agent was installed
-  has_rule "/usr/bin/fail2ban-client banned" && MSV_SUDO=1
+  { has_rule "/usr/sbin/needrestart -b -r l" || has_rule "/usr/bin/fail2ban-client banned" || has_rule " -tlnpH"; } && MSV_SUDO=1
   has_rule " $DNS_SCAN" && MSV_DNS=1
   if has_rule " $SCAN"; then
     MSV_BACKUPS=1
@@ -156,6 +157,22 @@ if [[ "${MSV_AUTO:-}" = 1 && -z "${MSV_ADD:-}" ]]; then
   fi
   [[ "${MSV_DNS:-}" = 1 ]] && FOUND+=("local DNS")
   ok "Found on this machine: ${FOUND[*]:-nothing more to read}"
+  # Nginx Proxy Manager in Docker: offered on the terminal, because reading it needs its account. Never blocks the install
+  NPM_BOX=$(docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | grep -m1 -E ' ([^ ]*/)?(jc21/)?nginx-proxy-manager' | cut -d' ' -f1 || true)
+  if [[ -z "${MSV_NPM:-}" && "$NPM_BOX" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
+    NPM_FOUND_PORT=$(docker port "$NPM_BOX" 81/tcp 2>/dev/null | head -1 | grep -oE '[0-9]+$' || true)
+    if [[ -z "$NPM_FOUND_PORT" ]]; then
+      echo "! Nginx Proxy Manager found ($NPM_BOX), but its admin port 81 is not published: not read (give its address in the page)"
+    elif ! command -v jq >/dev/null; then
+      echo "! Nginx Proxy Manager found ($NPM_BOX), but jq is missing: not read (apt install jq, then run this command again)"
+    elif { true </dev/tty; } 2>/dev/null; then
+      read -rp "Nginx Proxy Manager found ($NPM_BOX). Read it? Its account is asked next and stays on this machine [y/N] " NPM_YES </dev/tty || NPM_YES=""
+      if [[ "$NPM_YES" =~ ^[YyOo] ]]; then
+        MSV_NPM=install
+        MSV_NPM_URL=${MSV_NPM_URL:-http://127.0.0.1:$NPM_FOUND_PORT}  # NOSONAR S5332: the NPM admin port, on this machine
+      fi
+    fi
+  fi
 fi
 
 NPM=${MSV_NPM:-}
@@ -359,7 +376,10 @@ if [[ "${MSV_SMART:-}" = 1 ]]; then
 fi
 if [[ "${MSV_SUDO:-}" = 1 ]]; then
   # The exact commands MyServices runs through sudo -n (health.NEEDRESTART_ARGS, health.FAIL2BAN_ARGS, connectors/process.LISTEN_SH)
-  RULES+=("/usr/sbin/needrestart -b -r l" "/usr/bin/fail2ban-client banned" "$(command -v ss || echo /usr/bin/ss) -tlnpH")
+  # Each one only when its tool is here: no rule is given for nothing (a tool installed later is read once this command is run again)
+  [[ -x /usr/sbin/needrestart ]] && RULES+=("/usr/sbin/needrestart -b -r l")
+  [[ -x /usr/bin/fail2ban-client ]] && RULES+=("/usr/bin/fail2ban-client banned")
+  p=$(command -v ss || true); [[ -n "$p" ]] && RULES+=("$p -tlnpH")
   # Hypervisors, when installed (virt_ssh.AGENT_STEP); the colon is escaped for sudoers
   p=$(command -v virsh || true); [[ -n "$p" ]] && RULES+=("$p -r -c qemu\:///system domstats --state --balloon --vcpu")
   for t in incus lxc; do
