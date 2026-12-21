@@ -187,7 +187,7 @@ class WindowsBackups(unittest.TestCase):
         self.assertEqual([f["name"] for f in out["locs"]["a#0"]["files"]], ["daily-2026-12-21.zip"])
         self.assertEqual(out["locs"]["b#0"]["count"], 2)
         self.assertEqual(out["locs"]["c#0"]["files"][0]["name"], "notes.txt")     # depth 1: the folder itself
-        self.assertEqual(out["locs"]["d#0"]["exists"], False)                     # not a folder the PC allows
+        self.assertFalse(out["locs"]["d#0"]["exists"])                            # not a folder the PC allows
         self.assertIn("MSV_BACKUP_DIRS", out["locs"]["d#0"]["error"])
         self.assertNotIn("win", out)
 
