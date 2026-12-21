@@ -79,18 +79,41 @@ export function npmProblem({ npm, npmUrl }: AgentOptions): boolean {
   return path ? !SAFE_PATH.test(path) : address !== "" && !NPM_URL.test(address);
 }
 
-/** Every box of an agent's install, ticked or not, to tell at a glance whether a new command is needed (Windows has only the disks) */
-export function agentBoxes(o: AgentOptions = {}, kind: "windows" | "linux" = "linux"): { label: string; on: boolean; detail?: string }[] {
-  if (kind === "windows") return [{ label: tx("disques"), on: !!o.smart }, { label: tx("sauvegardes"), on: !!o.backups, detail: o.backupDirs }];
-  return [
-    { label: "sudo", on: !!o.sudo },
-    { label: tx("disques"), on: !!o.smart },
-    { label: "Docker", on: !!o.docker },
-    { label: tx("DNS local"), on: !!o.dns },
-    { label: tx("sauvegardes"), on: !!o.backups, detail: o.backupDirs },
-    { label: "borgmatic", on: !!o.borgmatic },
-    { label: "NPM", on: o.npm !== undefined, detail: o.npm || (o.npmAuto === false ? tx("posé par l'installation, sans mise à jour automatique") : tx("posé par l'installation, mis à jour automatiquement")) },
+/** What each box reads, and what happens when it is ticked on a machine without it: the tooltip of its badge */
+const boxHelp = () => ({
+  sudo: tx("Lectures root exactes : programme derrière chaque port, services à relancer, adresses bannies par fail2ban, machines virtuelles. Sans ces outils sur la machine : rien n'est lu, sans risque."),
+  smart: tx("Santé des disques physiques (SMART, usure, secteurs abîmés). Sur une machine virtuelle ou sans smartmontools : rien n'est lu, sans risque."),
+  docker: tx("Conteneurs lus par l'agent, trafic web de Nginx Proxy Manager. Le groupe docker vaut root. Sans Docker : la case est ignorée à l'installation."),
+  dns: tx("Enregistrements et règles d'AdGuard Home, Pi-hole, dnsmasq, Unbound ou BIND. Sans aucun de ces outils : rien n'est trouvé, mais un droit root inutile reste donné."),
+  backups: tx("Noms, tailles et dates des dossiers de sauvegarde, jamais le contenu. Sans ces dossiers : rien n'est trouvé, mais un droit root inutile reste donné."),
+  borgmatic: tx("Dernière archive de chaque dépôt Borg, lancé par un minuteur root toutes les 6 h. Sans borgmatic : l'installation s'arrête, rien n'est changé."),
+  npm: tx("Hôtes et listes de Nginx Proxy Manager par npm-api.sh, sans SSH ni compte NPM ici. Sans NPM qui répond : l'installation s'arrête, rien n'est changé."),
+  winSmart: tx("Usure, erreurs, température et heures de marche des disques physiques, lues par Windows. Sur une machine virtuelle : rien n'est trouvé, sans risque."),
+  winBackups: tx("Noms, tailles et dates des fichiers des dossiers donnés, jamais le contenu, toutes les 6 h. Un dossier absent ne donne rien, sans risque."),
+});
+
+/** Every box of an agent's install, ticked or not, to tell at a glance whether a new command is needed; `help` says what it reads */
+export function agentBoxes(o: AgentOptions = {}, kind: "windows" | "linux" = "linux"): { label: string; on: boolean; detail?: string; help: string }[] {
+  const h = boxHelp();
+  if (kind === "windows") return [
+    { label: tx("disques"), on: !!o.smart, help: h.winSmart },
+    { label: tx("sauvegardes"), on: !!o.backups, detail: o.backupDirs, help: h.winBackups },
   ];
+  return [
+    { label: "sudo", on: !!o.sudo, help: h.sudo },
+    { label: tx("disques"), on: !!o.smart, help: h.smart },
+    { label: "Docker", on: !!o.docker, help: h.docker },
+    { label: tx("DNS local"), on: !!o.dns, help: h.dns },
+    { label: tx("sauvegardes"), on: !!o.backups, detail: o.backupDirs, help: h.backups },
+    { label: "borgmatic", on: !!o.borgmatic, help: h.borgmatic },
+    { label: "NPM", on: o.npm !== undefined, detail: o.npm || (o.npmAuto === false ? tx("posé par l'installation, sans mise à jour automatique") : tx("posé par l'installation, mis à jour automatiquement")), help: h.npm },
+  ];
+}
+
+/** The tooltip of a box badge: installed or not, its detail, then what it reads */
+export function boxTitle(b: { on: boolean; detail?: string; help: string }): string {
+  const state = b.on ? tx("installé") : tx("non installé");
+  return [b.detail ? `${state} (${b.detail})` : state, b.help].join(". ");
 }
 
 /** The value of MSV_UPDATES, or null when nothing is said */
