@@ -4,6 +4,7 @@ import unittest
 from datetime import datetime
 
 from msv.collect import health
+from msv.backups import backups, backups_admin
 from msv.machines import agents
 
 NOW = datetime(2026, 12, 21, 15, 0)
@@ -153,6 +154,58 @@ class WindowsScript(unittest.TestCase):
         self.assertEqual(agents.options_of({"data": {**DATA, "opt": {"smart": True}}}), {"smart": True})
         self.assertEqual(agents.options_of({"data": {**DATA, "opt": {"smart": False}}}), {})
         self.assertEqual(agents.options_of({"data": DATA}), {})   # agent older than 16
+
+
+class WindowsBackups(unittest.TestCase):
+    BK = {"p": "D:\\Backups", "n": 3, "s": 600.0, "f": [
+        {"r": "Server\\daily-2026-12-21.zip", "m": 1766300000, "s": 300.0},
+        {"r": "Server\\old\\daily-2026-12-01.zip", "m": 1764500000, "s": 200.0},
+        {"r": "notes.txt", "m": 1766200000, "s": 100.0}]}
+
+    def report(self, bk):
+        return {"fresh": True, "report": {"data": {**DATA, "bk": bk}}}
+
+    def test_found_folders_for_the_page(self):
+        scan = backups.report_scan(self.report([self.BK, {"p": "E:\\Gone", "x": 1}, {"p": "F:\\Locked", "u": 1}, {"p": "/etc"}, "x"]))
+        self.assertEqual([f["path"] for f in scan["local"]], ["D:\\Backups", "F:\\Locked"])
+        self.assertEqual((scan["local"][0]["newest_name"], scan["local"][0]["size"]), ("Server\\daily-2026-12-21.zip", 600.0))
+        self.assertFalse(scan["local"][1]["readable"])
+        self.assertIsNone(backups.report_scan(self.report(None)))   # box off: nothing to offer
+        self.assertIsNone(backups.report_scan({"fresh": True, "report": {"data": DATA}}))   # agent older than 16
+
+    def test_followed_locations_are_cut_by_the_server(self):
+        locs = {"a#0": {"path": "d:/backups/server", "pattern": "*.zip"},                  # case and « / » ignored
+                "b#0": {"path": "D:\\Backups\\Server", "pattern": "*.zip", "depth": 2},
+                "c#0": {"path": "D:\\Backups"},
+                "d#0": {"path": "D:\\Other"}}
+        h = {"ip": "192.168.1.60", "agent": True}
+        out = backups.agent_scan(h, {"locs": locs}, {"192.168.1.60": self.report([self.BK])})
+        self.assertEqual([f["name"] for f in out["locs"]["a#0"]["files"]], ["daily-2026-12-21.zip"])
+        self.assertEqual(out["locs"]["b#0"]["count"], 2)
+        self.assertEqual(out["locs"]["c#0"]["files"][0]["name"], "notes.txt")     # depth 1: the folder itself
+        self.assertEqual(out["locs"]["d#0"]["exists"], False)                     # not a folder the PC allows
+        self.assertIn("MSV_BACKUP_DIRS", out["locs"]["d#0"]["error"])
+        self.assertNotIn("win", out)
+
+    def test_missing_or_unreadable_folder(self):
+        h = {"ip": "pc"}
+        out = backups.agent_scan(h, {"locs": {"a": {"path": "E:\\Gone"}, "b": {"path": "F:\\Locked\\x"}}},
+                                 {"pc": self.report([{"p": "E:\\Gone", "x": 1}, {"p": "F:\\Locked", "u": 1}])})
+        self.assertEqual((out["locs"]["a"], out["locs"]["b"]), ({"exists": False}, {"exists": True, "unreadable": True}))
+
+    def test_windows_folders_can_be_followed(self):
+        for ok in ("D:\\Backups", "C:\\", "/srv/backup"):
+            self.assertTrue(backups_admin.folder_ok(ok), ok)
+        for bad in ("D:\\..\\x", "D:\\a*", "/a/../b", "backup", "D:\\a\nb"):
+            self.assertFalse(backups_admin.folder_ok(bad), bad)
+        self.assertTrue(agents.win_folder("D:\\Backups"))
+        self.assertFalse(agents.win_folder("D:\\it's"))
+        self.assertEqual(agents.options_of({"data": {**DATA, "opt": {"backups": True, "backupDirs": ["D:\\Backups", "E:\\a,b", "/srv/b"]}}}),
+                         {"backups": True, "backupDirs": "D:\\Backups,/srv/b"})
+
+    def test_script_reads_only_the_folders_of_the_install(self):
+        self.assertIn("$env:MSV_BK", health.WIN_PS)
+        self.assertIn("bk", agents.SLOW_KEYS)
 
 
 if __name__ == "__main__":
