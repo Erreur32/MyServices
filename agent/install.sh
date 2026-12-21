@@ -24,7 +24,9 @@
 #   MSV_SUDO=1         allow the three read-only commands that need root, each alone (exact sudo rules): services to restart after an
 #                      update (needrestart, list mode), Fail2ban bans, and the process names behind the listening ports (ss); virtual machines
 #                      too: KVM, Incus, LXD, and on a Proxmox VE host one script set here that runs pvesh
-#   MSV_ALLOW_HTTP=1   accept plain http beyond the local network or a VPN: the token then crosses the internet unencrypted
+#   MSV_AUTO=1         tick by itself what the machine has: sudo (when sudo is there), disk health (physical machine with smartctl), local DNS
+#                      (the DNS scan finds a tool), backups (/home/backup, /backup or /backups exists). Docker, borgmatic and NPM are never ticked by it
+#   MSV_ALLOW_HTTP=1  accept plain http beyond the local network or a VPN: the token then crosses the internet unencrypted
 #   MSV_PIN=sha256//...  a MyServices without a domain, on its HTTPS port for agents: the key of its own certificate, the only one then accepted
 #   MSV_UPDATES=1      accept the new agent and npm-api.sh scripts MyServices offers; 0: refuse them, this command is then the only way to update.
 #                      Not given: a new install refuses them, an agent already there keeps its choice (installed before this option: it accepts)
@@ -134,6 +136,28 @@ else
   [[ "$TOKEN" =~ ^msv_agent_[A-Za-z0-9_-]+$ ]] || die "Bad token: it must start with msv_agent_"
 fi
 [[ "$MINUTES" =~ ^[0-9]+$ ]] && (( MINUTES >= 1 && MINUTES <= 1440 )) || die "MSV_MINUTES must be between 1 and 1440"
+# MSV_AUTO: tick only what this machine has, so that no root right is given for nothing. A value given in the command wins
+if [[ "${MSV_AUTO:-}" = 1 && -z "${MSV_ADD:-}" ]]; then
+  FOUND=()
+  command -v sudo >/dev/null && : "${MSV_SUDO:=1}"
+  [[ "${MSV_SUDO:-}" = 1 ]] && FOUND+=("sudo")
+  VIRT=$(systemd-detect-virt 2>/dev/null || true)   # « none » on a physical machine
+  [[ "$VIRT" = none && -x /usr/sbin/smartctl ]] && : "${MSV_SMART:=1}"
+  [[ "${MSV_SMART:-}" = 1 ]] && FOUND+=("disk health")
+  for d in /home/backup /backup /backups; do   # /var/backups is on every Debian (its own copies): it does not count
+    [[ -d "$d" ]] && : "${MSV_BACKUPS:=1}"
+  done
+  [[ "${MSV_BACKUPS:-}" = 1 || -n "${MSV_BACKUP_DIRS:-}" ]] && FOUND+=("backup folders")
+  if [[ -z "${MSV_DNS:-}" ]]; then   # the DNS scan itself, run once as root: ticked only when it finds a DNS tool
+    DNS_TRY=$(mktemp)
+    if "${ASK[@]}" -L "$URL/agent/dns-scan.py" -o "$DNS_TRY" 2>/dev/null \
+      && [[ $(timeout 60 python3 -I "$DNS_TRY" 2>/dev/null) =~ ^\{\".+ ]]; then MSV_DNS=1; fi
+    rm -f "$DNS_TRY"
+  fi
+  [[ "${MSV_DNS:-}" = 1 ]] && FOUND+=("local DNS")
+  ok "Found on this machine: ${FOUND[*]:-nothing more to read}"
+fi
+
 NPM=${MSV_NPM:-}
 NPM_USER=""
 NPM_INSTALL=0
