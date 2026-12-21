@@ -15,7 +15,6 @@ import { LEVEL } from "../lib/level";
 import { Dot } from "../components/marks";
 import { input, primary, quiet, type Note } from "../lib/forms";
 import { Overlay } from "../components/Overlay";
-import { InfoNote } from "../components/InfoNote";
 import { NoteLine } from "../components/form";
 import { CopyGuesses } from "./BackupsCopies";
 import { plural, tx } from "../lib/i18n";
@@ -328,7 +327,6 @@ function FindCopies() {
       <button type="button" className={`${quiet} py-1`} onClick={() => setOpen(true)}><Copy size={14} aria-hidden />{tx("Chercher les copies")}</button>
       {open && (
         <Overlay title={<><Copy size={18} aria-hidden />{tx("Copies ailleurs")}</>} onClose={() => setOpen(false)} wide>
-          <InfoNote className="mb-2 mt-3">{tx("Une bonne sauvegarde existe aussi hors de sa machine. MyServices cherche, sur vos machines et partages réseau (NAS), la dernière archive de chaque jeu suivi : une copie reliée est comparée à la source à chaque relevé. Pour un seul jeu : sa fiche, « Copies ailleurs ».")}</InfoNote>
           <CopyGuesses onDone={() => undefined} setNote={setNote} />
           <NoteLine note={note} />
         </Overlay>
