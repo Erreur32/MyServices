@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -12,6 +13,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from msv.core import about  # noqa: E402
 
 RELEASE = {"tag_name": "v0.9.4", "name": "0.9.4", "html_url": "https://github.com/Erreur32/MyServices/releases/tag/v0.9.4", "published_at": "2026-10-12T08:00:00Z", "body": "Notes", "prerelease": False}
+
+
+class Answer(io.BytesIO):
+    """A web answer: a body and headers (ghcr.io gives the digest of an image there)."""
+    def __init__(self, body: bytes = b"", digest: str | None = None):
+        super().__init__(body)
+        self.headers = {"docker-content-digest": digest} if digest else {}
 
 
 class Fake:
@@ -22,7 +30,25 @@ class Fake:
         self.calls += 1
         if self.fail:
             raise OSError("hors ligne")
-        return io.BytesIO(json.dumps(self.body).encode())
+        return Answer(json.dumps(self.body).encode())
+
+
+class Registry(Fake):
+    """GitHub, plus a ghcr.io holding these image tags: {tag: digest}. A tag it does not hold answers 404."""
+    def __init__(self, digests: dict[str, str]):
+        super().__init__()
+        self.digests = digests
+
+    def __call__(self, req, timeout=0):
+        parts = urlsplit(req.full_url)
+        if parts.hostname != "ghcr.io":
+            return super().__call__(req, timeout)
+        if parts.path == "/token":
+            return Answer(b'{"token": "anonymous"}')
+        tag = parts.path.rsplit("/", 1)[1]
+        if tag not in self.digests:
+            raise urllib.error.HTTPError(req.full_url, 404, "not found", {}, None)
+        return Answer(digest=self.digests[tag])
 
 
 class Versions(unittest.TestCase):
@@ -130,35 +156,25 @@ class Latest(unittest.TestCase):
         self.assertEqual(r["release"]["tag"], "v0.9.4")
 
     def test_release_without_its_image_is_not_announced_yet(self):
-        import urllib.error
-
-        class Ghcr(Fake):
-            ready = False
-
-            def __call__(self, req, timeout=0):
-                self.calls += 1
-                url = req.full_url
-                parts = urlsplit(url)
-                if parts.hostname == "ghcr.io" and parts.path == "/token":
-                    return io.BytesIO(b'{"token": "anonymous"}')
-                if parts.hostname == "ghcr.io" and "/manifests/" in parts.path:
-                    self.asked = (url.rsplit("/", 1)[1], req.get_method())
-                    if not self.ready:
-                        raise urllib.error.HTTPError(url, 404, "not found", {}, None)
-                    return io.BytesIO(b"")
-                return io.BytesIO(json.dumps(RELEASE).encode())
-        g = Ghcr()
+        g = Registry({"latest": "sha256:old"})                            # tag pushed, image still building
         r = about.latest(self.d, opener=g, now=1000.0, current="v0.9.3")
         self.assertTrue(r["release"]["image_pending"])
-        self.assertEqual(g.asked, ("0.9.4", "HEAD"))                      # the image tag has no « v »
         self.assertIsNone(about.offered(r["release"]))
-        self.assertFalse(about.cached(self.d, "v0.9.3")["available"])    # tag pushed, image still building: nothing announced
+        self.assertFalse(about.cached(self.d, "v0.9.3")["available"])
         about.latest(self.d, opener=g, now=1000.0 + 300, current="v0.9.3")
-        self.assertEqual(g.calls, 3)                                      # within 10 min: kept
-        g.ready = True
+        self.assertEqual(g.calls, 1)                                      # within 10 min: kept
+        g.digests = {"0.9.4": "sha256:new", "latest": "sha256:new"}      # the image tag has no « v »
         r = about.latest(self.d, opener=g, now=1000.0 + 601, current="v0.9.3")
         self.assertNotIn("image_pending", r["release"])
         self.assertTrue(about.cached(self.d, "v0.9.3")["available"])     # asked again after 10 min, not 6 h: the image is there
+
+    def test_release_is_announced_only_once_latest_points_to_it(self):
+        g = Registry({"0.9.4": "sha256:new", "latest": "sha256:old"})     # the release is out, the last CI job has not moved `latest` yet
+        about.latest(self.d, opener=g, now=1000.0, current="v0.9.3")
+        self.assertFalse(about.cached(self.d, "v0.9.3")["available"])    # docker compose pull would bring the old version back
+        g.digests["latest"] = "sha256:new"
+        about.latest(self.d, opener=g, now=1000.0 + 601, current="v0.9.3")
+        self.assertTrue(about.cached(self.d, "v0.9.3")["available"])     # asked again after 10 min
 
     def test_ghcr_unreachable_never_hides_a_release(self):
         class Down(Fake):

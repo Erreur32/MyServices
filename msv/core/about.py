@@ -2,7 +2,7 @@
 
 La dernière version est lue côté serveur (la page n'a pas le droit de contacter GitHub : CSP), sur demande ou à l'ouverture de l'onglet, avec un
 résultat gardé 6 heures dans state_dir. Une requête GET anonyme vers api.github.com (aucune donnée envoyée) ; quand une version plus récente est
-trouvée, deux requêtes anonymes vers ghcr.io disent si son image existe déjà (10 min plus tard sinon). Coupée par la clé de configuration
+trouvée, trois requêtes anonymes vers ghcr.io disent si « latest » donne déjà son image (10 min plus tard sinon). Coupée par la clé de configuration
 « update_check » (false). Le journal des changements est le CHANGELOG.md livré dans l'image.
 """
 from __future__ import annotations
@@ -83,29 +83,35 @@ def _get(url: str, opener) -> object:
         return json.loads(r.read(200_000))
 
 
+def _digest(tag: str, token: str, opener) -> str | None:
+    """The digest ghcr.io gives for this image tag; None when the answer carries none. A tag not published raises HTTPError 404."""
+    req = urllib.request.Request(f"https://ghcr.io/v2/{IMAGE}/manifests/{tag}", method="HEAD",
+                                 headers={"Authorization": f"Bearer {token}", "Accept": MANIFESTS, "User-Agent": "myservices-update-check"})
+    with opener(req, timeout=8) as r:
+        return r.headers.get("docker-content-digest")
+
+
 def image_ready(tag: str, opener=urllib.request.urlopen) -> bool:
-    """Whether ghcr.io already serves the image of this tag: the tag starts the build, a few minutes before the image exists. Only a clear « not
-    found » says no; ghcr.io unreachable says yes, so a release is never hidden."""
+    """Whether `docker compose pull` brings this version: its image is on ghcr.io and `latest` points to it (the CI moves `latest` last, after the
+    release). Only a clear « not found » or two different digests say no; ghcr.io unreachable says yes, so a release is never hidden."""
     try:
         got = _get(f"https://ghcr.io/token?scope=repository:{IMAGE}:pull", opener)
         token = str(got.get("token") or "") if isinstance(got, dict) else ""
-        req = urllib.request.Request(f"https://ghcr.io/v2/{IMAGE}/manifests/{tag.lstrip('v')}", method="HEAD",
-                                     headers={"Authorization": f"Bearer {token}", "Accept": MANIFESTS, "User-Agent": "myservices-update-check"})
-        with opener(req, timeout=8):
-            return True
+        version, latest_image = _digest(tag.lstrip("v"), token, opener), _digest("latest", token, opener)
     except urllib.error.HTTPError as e:
         return e.code != 404
     except (OSError, ValueError):
         return True
+    return not version or not latest_image or version == latest_image
 
 
 def offered(rel: dict | None) -> str | None:
-    """The tag to announce: none while its image is not published yet."""
+    """The tag to announce: none while its image is not ready yet."""
     return None if not rel or rel.get("image_pending") else rel.get("tag")
 
 
 def fetch_latest(opener=urllib.request.urlopen, current: str | None = None) -> dict:
-    """The latest release, marked `image_pending` when it is newer than the installed version but its image is not on ghcr.io yet."""
+    """The latest release, marked `image_pending` when it is newer than the installed version but `docker compose pull` does not bring it yet."""
     rel = _release(opener, current)
     if current and newer(rel.get("tag"), current) and not image_ready(rel["tag"], opener):
         return {**rel, "image_pending": True}
