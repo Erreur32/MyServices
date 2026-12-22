@@ -218,6 +218,6 @@ jobs:
           args=()
           while read -r tag; do args+=(-t "$tag"); done <<< "$TAGS"
           docker buildx imagetools create "${args[@]}" "$released"
-          digest() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -r .digest; }
+          digest() { local ref="$1"; docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r .digest; }
           want=$(digest "$released")
           test -n "$want" && test "$(digest "$image:latest")" = "$want"
