@@ -21,7 +21,7 @@
 
 services:
   myservices:
-    image: ghcr.io/erreur32/myservices:latest   # latest release; pin one with :X.Y.Z, or :main for the latest commit
+    image: ghcr.io/erreur32/myservices:latest   # latest release; pin one with :X.Y.Z
     container_name: myservices
     restart: unless-stopped
     user: "0:0"                # start only: rights of ./config and ./data, then the app runs as 10001
