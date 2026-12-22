@@ -21,7 +21,6 @@ Versions : `python3 scripts/release.py` vérifie que la version, les deux README
 | Tests et image Docker (`docker-publish.yml`) | tests Python et de l'interface, puis l'image amd64 et arm64 ; sur un tag, la release GitHub |
 | Garde-fou (`safety.yml`) | le même contrôle que les hooks locaux, sur chaque commit poussé |
 | SonarCloud (`sonarcloud.yml`) | qualité du code et couverture des tests |
-| Snyk (`snyk.yml`) | failles connues des dépendances Python et de l'interface, et de l'image Docker |
 | CodeQL | analyse du code, configuration par défaut de GitHub |
 | Dependency review (`dependency-review.yml`) | les dépendances qu'ajoute une pull request |
 | Scorecard (`scorecard.yml`) | bonnes pratiques de sécurité du dépôt (OpenSSF) |
