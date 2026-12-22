@@ -21,7 +21,6 @@ Versions: `python3 scripts/release.py` checks that the version, both READMEs, th
 | Tests and Docker image (`docker-publish.yml`) | Python and front-end tests, then the image for amd64 and arm64; on a tag, the GitHub release |
 | Safety (`safety.yml`) | the same guard as the local hooks, on every pushed commit |
 | SonarCloud (`sonarcloud.yml`) | code quality and test coverage |
-| Snyk (`snyk.yml`) | known vulnerabilities in the Python and front-end dependencies and in the Docker image |
 | CodeQL | code scanning, GitHub's default setup |
 | Dependency review (`dependency-review.yml`) | the dependencies a pull request adds |
 | Scorecard (`scorecard.yml`) | OpenSSF security practices of the repository |

@@ -21,7 +21,6 @@
   <img alt="Architectures" src="https://img.shields.io/badge/arch-amd64%20%7C%20arm64-555">
   <a href="https://github.com/Erreur32/MyServices/actions/workflows/docker-publish.yml"><img alt="Tests and Docker image" src="https://github.com/Erreur32/MyServices/actions/workflows/docker-publish.yml/badge.svg"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/Erreur32/MyServices"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/Erreur32/MyServices/badge"></a>
-  <a href="https://github.com/Erreur32/MyServices/actions/workflows/snyk.yml"><img alt="Snyk" src="https://github.com/Erreur32/MyServices/actions/workflows/snyk.yml/badge.svg"></a>
 </p>
 
 <p align="center">
