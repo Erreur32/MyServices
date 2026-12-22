@@ -14,6 +14,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 ### Changed
 - **Docker images are published on a version tag only**: a merge on `main` now builds both architectures without publishing anything, so no image tag moves between two versions. On a tag, `:latest` moves last, once the tests, both images and the GitHub release are done. A version also gets its short tag (`:0.74` for 0.74.0). **The `:main` image is no longer updated**: an install that uses it should move to `:latest`.
 
+### Removed
+- **CI:** the Snyk workflow (its free plan is too limited). Dependabot, the dependency review of pull requests and CodeQL stay.
+
 ## v0.73.0 (2026-12-21)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
