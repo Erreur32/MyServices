@@ -21,7 +21,6 @@
   <img alt="Architectures" src="https://img.shields.io/badge/arch-amd64%20%7C%20arm64-555">
   <a href="https://github.com/Erreur32/MyServices/actions/workflows/docker-publish.yml"><img alt="Tests and Docker image" src="https://github.com/Erreur32/MyServices/actions/workflows/docker-publish.yml/badge.svg"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/Erreur32/MyServices"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/Erreur32/MyServices/badge"></a>
-  <a href="https://github.com/Erreur32/MyServices/actions/workflows/snyk.yml"><img alt="Snyk" src="https://github.com/Erreur32/MyServices/actions/workflows/snyk.yml/badge.svg"></a>
 </p>
 
 <p align="center">
@@ -114,7 +113,7 @@ Then:
 
 > **The app listens on port `8090`.** It is a setting, not a fixed value: if 8090 is already taken on your machine, put **`MYSERVICES_PORT=8095`** (or any free port) in a `.env` file next to `docker-compose.yaml` (example: [`deploy/env.example`](deploy/env.example), downloaded by the second `curl` above), then run `docker compose up -d` and open `http://<IP>:8095/`. The container uses the host network, so editing a `ports:` mapping would do nothing.
 
-Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.73.0` pins a version, `:main` tracks the latest commit of the `main` branch.
+Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.73.0` pins a version. Images are published on a version tag only, never on a simple merge.
 Update: copy `./config` and `./data` first, read [MIGRATION.md](MIGRATION.md) for the version you go to (most say « Nothing to do »), then `docker compose pull && docker compose up -d`. Settings and data live in those two volumes.
 
 ---

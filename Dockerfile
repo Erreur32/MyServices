@@ -13,7 +13,7 @@ RUN npm test && npm run build
 # pas le paquet Debian (trixie : Node 20, fin de vie, CVE-2026-111497 non corrigée). Archify n'a pas besoin de npm.
 FROM python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
 
-# upgrade: the Debian security fixes published since the base image (Snyk Container reads the image)
+# upgrade: the Debian security fixes published since the base image
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends \
