@@ -1,11 +1,12 @@
 name: Tests et image Docker
 
-# Image ghcr.io/erreur32/myservices (amd64 + arm64), sur le modèle de MynetworK et LogviewR :
-# - chaque push et PR : tests lancés dans l'image (amd64) ;
-# - push sur main / docker : image amd64 publiée sous le nom de la branche ;
-# - tag vX.Y.Z : amd64 + arm64 (machines natives, sans émulation), puis manifeste multi-arch
-#   « latest » + version. « latest » suit le DERNIER tag poussé, préversion comprise (-beta.N, -rc.N) : tant que le projet est en bêta (versions 0.x),
-#   `docker pull …:latest` doit marcher ; une version figée reste disponible sous son numéro (0.9.0).
+# Image ghcr.io/erreur32/myservices (amd64 + arm64):
+# - pull request: tests run inside the image (amd64), nothing published;
+# - push on main / docker: tests, then both architectures are built, nothing published;
+# - tag vX.Y.Z: tests, both architectures on native machines, the multi-arch image under `X.Y.Z`, the GitHub release, and
+#   last `latest` and `X.Y` (and `X` from 1.0.0 on) move to that image. Any red step stops the next ones.
+# So no published image tag moves between two versions: users (Watchtower) only hear about real releases.
+# A pre-release tag (-beta.N, -rc.N) publishes its own number and never moves `latest`.
 # Actions épinglées par empreinte de commit (pas par étiquette modifiable).
 
 on:
@@ -65,34 +66,28 @@ jobs:
             runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: matrix.platform == 'linux/amd64' || startsWith(github.ref, 'refs/tags/v')
       - name: Nom d'image en minuscules
-        if: matrix.platform == 'linux/amd64' || startsWith(github.ref, 'refs/tags/v')
         run: |
           platform=${{ matrix.platform }}
           echo "PLATFORM_PAIR=${platform//\//-}" >> "$GITHUB_ENV"
           echo "IMAGE_NAME_LC=$(echo '${{ env.IMAGE_NAME }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        if: matrix.platform == 'linux/amd64' || startsWith(github.ref, 'refs/tags/v')
         with:
           driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
       - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
-        if: matrix.platform == 'linux/amd64' || startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v')
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
-        if: matrix.platform == 'linux/amd64' || startsWith(github.ref, 'refs/tags/v')
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: latest=false
           tags: |
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
-            type=ref,event=branch
             type=semver,pattern={{version}}
       - id: build
-        if: matrix.platform == 'linux/amd64' || startsWith(github.ref, 'refs/tags/v')
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -103,30 +98,40 @@ jobs:
             type=gha,scope=${{ env.PLATFORM_PAIR }}
             type=gha,scope=test
           cache-to: type=gha,mode=max,scope=${{ env.PLATFORM_PAIR }}
-          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }},push-by-digest=true,name-canonical=true,push=true
+          outputs: ${{ startsWith(github.ref, 'refs/tags/v') && format('type=image,name={0}/{1},push-by-digest=true,name-canonical=true,push=true', env.REGISTRY, env.IMAGE_NAME_LC) || 'type=cacheonly' }}
       - name: Empreinte de l'image
-        if: matrix.platform == 'linux/amd64' || startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v')
         run: |
           mkdir -p /tmp/digests
           digest="${{ steps.build.outputs.digest }}"
           touch "/tmp/digests/${digest#sha256:}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.platform == 'linux/amd64' || startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v')
         with:
           name: digests-${{ env.PLATFORM_PAIR }}
           path: /tmp/digests/*
           if-no-files-found: error
           retention-days: 1
 
-  # Manifeste multi-arch sous les vraies étiquettes (latest, version, branche)
+  # Multi-arch image under its version number only, on a tag only. `latest` moves later, in the last job.
   merge:
     needs: build
-    if: github.event_name != 'pull_request'
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
+      - name: A published version keeps its image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::$TAG is already released: publish a new version instead"
+            exit 1
+          fi
       - name: Nom d'image en minuscules
         run: echo "IMAGE_NAME_LC=$(echo '${{ env.IMAGE_NAME }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -144,9 +149,8 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: latest=false
           tags: |
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
-            type=ref,event=branch
             type=semver,pattern={{version}}
       - name: Manifeste multi-arch
         working-directory: /tmp/digests
@@ -180,3 +184,40 @@ jobs:
           else
             gh release create "$TAG" --title "MyServices ${TAG#v}" --notes-file RELEASE-NOTES.md --latest
           fi
+
+  # Last, once every job above is green: `latest` and the short tags move to the X.Y.Z image, same digest. Watchtower follows
+  # these tags, so a merge or a version that fails halfway never announces an update.
+  latest:
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
+      - name: Move latest and the short tags
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          image="$REGISTRY/${IMAGE_NAME,,}"
+          released="$image:${GITHUB_REF_NAME#v}"
+          args=()
+          while read -r tag; do args+=(-t "$tag"); done <<< "$TAGS"
+          docker buildx imagetools create "${args[@]}" "$released"
+          digest() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -r .digest; }
+          want=$(digest "$released")
+          test -n "$want" && test "$(digest "$image:latest")" = "$want"
