@@ -14,6 +14,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 ### Changed
 - **Docker images are published on a version tag only**: a merge on `main` now builds both architectures without publishing anything, so no image tag moves between two versions. On a tag, `:latest` moves last, once the tests, both images and the GitHub release are done. A version also gets its short tag (`:0.74` for 0.74.0). **The `:main` image is no longer updated**: an install that uses it should move to `:latest`.
 - **Update notice**: a new version is announced only once `:latest` really gives it, so `docker compose pull` never brings the old one back. Until then MyServices asks again every 10 minutes.
+- **A silent secondary port no longer shows the whole service as down**: when a container answers behind its domain, another of its ports that stops answering makes it « To check », with the port named, and sends no outage alert. Ports that are the role of a service (DNS, web, mail, SSH, databases, MQTT…) still count as an outage, and so does any port of a container without a domain.
 
 ### Removed
 - **CI:** the Snyk workflow (its free plan is too limited). Dependabot, the dependency review of pull requests and CodeQL stay.
