@@ -15,8 +15,6 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from msv.collect import side_ports
-
 KEEP_S = 7 * 24 * 3600
 MIN_GAP = 540
 LIVE_GAP = 55   # s, the keys read every minute (GPU, DNS answers): two points at least this far apart
@@ -226,7 +224,7 @@ def _service_warns(h: dict) -> bool | None:
     if kind == "redirect":
         return bool(p.get("code")) and ((h.get("follow") or {}).get("code") or 0) >= 500
     if kind == "local":
-        return None if b.get("internal") and not b.get("up") else side_ports.silent(h)
+        return None if b.get("internal") and not b.get("up") else False
     return _proxied_warns(h, p, b)
 
 
@@ -234,7 +232,7 @@ def _service_down(h: dict) -> bool:
     """True when a service followed is « down » (front lib/status.ts, class bad): backend or stream unreachable, a server error, a redirect with no answer."""
     p, b = h.get("public") or {}, h.get("backend") or {}
     kind = h.get("type")
-    if kind == "dead" or side_ports.silent(h):
+    if kind == "dead":
         return False
     if kind == "stream" or (kind == "local" and not b.get("internal")):
         return not b.get("up")
@@ -246,9 +244,9 @@ def _service_down(h: dict) -> bool:
 
 
 def _service_state(h: dict, warns) -> int:
-    """0 down, 1 warning, 2 fine: the lowest of a service is its state."""
+    """0 down, 1 warning, 2 fine: the lowest of a service is its state. A secondary port down is a warning."""
     if _service_down(h):
-        return 0
+        return 1 if h.get("secondary") else 0
     return 1 if warns else 2
 
 

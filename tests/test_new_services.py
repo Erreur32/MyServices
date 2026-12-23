@@ -107,6 +107,18 @@ class NewServices(unittest.TestCase):
         self.assertFalse({"display_name", "icon", "open_url", "alerts"} & set(h))
         self.assertEqual(h["hand"], [])
 
+    def test_port_role_saved_apart_and_shown_at_once(self):
+        r = self.data["hosts"][0]   # local 10.0.0.2:8080
+        before = json.loads(self.meta.read_text())["services"]
+        new_services.set_port_role(self.meta, self.d, r, "secondary")
+        meta = json.loads(self.meta.read_text())
+        self.assertEqual((meta["port_roles"], meta["services"]), ({"10.0.0.2:8080": "secondary"}, before))
+        h = json.loads((self.d / "data.json").read_text())["hosts"][0]
+        self.assertEqual((h["port_role"], h["secondary"]), ("secondary", True))
+        new_services.set_port_role(self.meta, self.d, r, None)
+        self.assertNotIn("port_roles", json.loads(self.meta.read_text()))
+        self.assertFalse({"port_role", "secondary"} & set(json.loads((self.d / "data.json").read_text())["hosts"][0]))
+
     def test_machine_ssh_never_proposed(self):
         data = {"hosts": self.data["hosts"] + [{"type": "local", "id": "10.0.0.3:22", "ip": "10.0.0.3", "port": 22, "app": {"key": "openssh"},
                                                 "service": {"kind": "process", "name": "sshd"}}]}

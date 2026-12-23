@@ -1614,7 +1614,7 @@ def main():
         if acc := exposure.accepted_of(r, m):   # « to check » points said normal, while the host stays the same
             r["accepted"] = acc
     rows = [r for r in rows if not r.pop("_drop", False)]
-    side_ports.mark(rows)
+    side_ports.mark(rows, meta.get("port_roles"))
 
     try:
         favicons.refresh(rows, Path(CFG["cache_dir"]).expanduser() / "favicons", favicons.SniOpener(_insecure), PROBE_TIMEOUT,

@@ -53,18 +53,23 @@ function dnsStatus(p: Probe): [StatusClass, string, string] {
     : ["warn", tx("DNS absent"), tx("le domaine ne résout pas (aucun enregistrement DNS)") + cause];
 }
 
-/** A service seen only by its port on the machine; a silent secondary port is a warning, its service still answers elsewhere */
+/** A service seen only by its port on the machine */
 function localStatus(r: Host): [StatusClass, string, string] {
   const b = r.backend || {};
   if (b.internal && b.up) return ["ok", tx("en ligne"), tx("apache2 actif · écoute seulement sur {0}:{1}", r.listen_addr || "?", r.port)];
   if (b.internal) return ["off", tx("interne"), tx("écoute seulement sur {0}:{1} · non testable", r.listen_addr || "?", r.port)];
-  if (r.secondary && b.up === false) return ["warn", tx("port muet"), tx("port {0} muet, {1} · port secondaire, le service a une autre adresse", r.port, errText(b.err))];
   return b.up ? ["ok", tx("en ligne"), tx("TCP {0} ms · accès LAN direct", b.ms)]
     : ["bad", "down", tx("{0}:{1} injoignable, {2}", r.ip, r.port, errText(b.err))];
 }
 
-/** [classe, libellé court, explication] */
+/** [classe, libellé court, explication] ; a secondary port down is only a warning, its service is not */
 export function status(r: Host): [StatusClass, string, string] {
+  const st = rawStatus(r);
+  return r.secondary && st[0] === "bad" ? ["warn", tx("port muet"), tx("{0} · port secondaire", st[2])] : st;
+}
+
+/** The state of the row alone, whatever the role of its port */
+function rawStatus(r: Host): [StatusClass, string, string] {
   const p = r.public || {}, b = r.backend || {};
   if (r.paused) return ["off", tx("en pause"), r.paused];
   if (r.machine_off) return ["off", tx("machine éteinte"), tx("{0} coupée volontairement · non testé", r.machine || r.ip)];
@@ -214,3 +219,6 @@ export function backendDown(r: Host): boolean {
   if (r.type !== "proxy" || status(r)[0] !== "bad") return false;
   return r.backend?.up === false || BACKEND_5XX.has(r.public?.code ?? 0);
 }
+
+/** A secondary port that does not answer: the reason of an orange service that still works */
+export const secondaryDown = (r: Host): boolean => !!r.secondary && rawStatus(r)[0] === "bad";

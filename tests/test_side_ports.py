@@ -47,6 +47,41 @@ class Mark(unittest.TestCase):
         self.assertEqual(marked(row(8068, domain="mail.lan"), row(8069, up=False, vhost_domains=["x.lan"])), [False, False])
 
 
+class ByHand(unittest.TestCase):
+    """The role chosen in the service settings wins over the automatic one."""
+
+    def roles(self, roles, *rows):
+        side_ports.mark(list(rows), roles)
+        return [bool(r.get("secondary")) for r in rows]
+
+    def test_the_choice_wins_both_ways(self):
+        self.assertEqual(self.roles({"10.0.0.1:8069": "essential"}, row(8068, domain="mail.lan"), row(8069, up=False)), [False, False])
+        self.assertEqual(self.roles({"10.0.0.1:53": "secondary"}, row(8448, domain="dns.lan"), row(53, up=False)), [False, True])
+
+    def test_any_service_can_be_set_docker_or_not(self):
+        process = {"service": {"kind": "process", "name": "x"}}
+        self.assertEqual(self.roles({"10.0.0.1:9000": "secondary"}, row(9000, up=False, **process), row(9001, up=False, **process)), [True, False])
+
+    def test_two_sites_on_one_address_are_set_apart(self):
+        self.assertEqual(self.roles({"a.lan": "secondary"}, row(8443, up=False, domain="a.lan"), row(8443, up=False, domain="b.lan")), [True, False])
+
+    def test_a_main_port_set_secondary_makes_no_other_port_secondary(self):
+        self.assertEqual(self.roles({"mail.lan": "secondary"}, row(8068, domain="mail.lan"), row(8069)), [True, False])
+
+    def test_marked_again_after_the_choice_is_removed(self):
+        r = row(9000, up=False)
+        self.assertEqual(self.roles({"10.0.0.1:9000": "secondary"}, r), [True])
+        self.assertEqual(self.roles({}, r), [False])
+        self.assertNotIn("port_role", r)
+
+    def test_an_error_page_of_a_secondary_site_is_a_warning(self):
+        r = row(8443, domain="a.lan")
+        r["public"] = {"code": 502}
+        side_ports.mark([r], {"a.lan": "secondary"})
+        self.assertEqual(watcher.status(r), "warn")
+        self.assertEqual(th.services_points({"hosts": [r]}), {th.SERVICES_UP: (1, 1), th.SERVICES_WARN: (0, 1), th.SERVICES_HEALTH: (0, 100)})
+
+
 class Counted(unittest.TestCase):
     def setUp(self):
         self.rows = [row(8068, domain="mail.lan"), row(8069, up=False)]

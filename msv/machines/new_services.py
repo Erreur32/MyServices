@@ -321,6 +321,24 @@ def edit_meta(meta_path: Path, web_dir: str | Path, r: dict, fields: dict) -> st
     return target
 
 
+def set_port_role(meta_path: Path, web_dir: str | Path, r: dict, role: str | None) -> None:
+    """The role of one port, essential or secondary (None: automatic), kept apart from the entries of « services », which several ports may share.
+    The published rows are marked again at once."""
+    from msv.collect import side_ports
+    from msv.machines import setup
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+    old, key = meta.get("port_roles") or {}, side_ports.role_key(r)
+    if old.get(key) == role:
+        return
+    roles = {k: v for k, v in old.items() if k != key} | ({key: role} if role else {})
+    meta.pop("port_roles", None)
+    if roles:
+        meta["port_roles"] = roles
+    with contextlib.redirect_stdout(io.StringIO()):
+        setup.save(meta_path, meta)
+    rewrite_data(web_dir, lambda data: side_ports.mark(data.get("hosts") or [], roles))
+
+
 def rewrite_data(web_dir: str | Path, apply) -> None:
     """Applies `apply` to the published data.json, written whole then renamed (no data.json yet: nothing to do)."""
     p = Path(web_dir) / "data.json"
