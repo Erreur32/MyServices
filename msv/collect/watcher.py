@@ -114,14 +114,24 @@ def raw_status(r: dict) -> str:
     if not r.get("enabled") or r.get("paused") or r.get("machine_off") or r.get("stopped"):  # en pause / machine éteinte ou conteneur arrêté voulu : jamais signalé
         return "off"
     t = r["type"]
-    if t == "local" and b.get("internal"):  # écoute sur une IP interne : seul l'état SSH compte
-        return "ok" if b.get("up") else "off"
     if t == "dead":
         return "ok" if p.get("code") == 404 else "warn"
     if t == "redirect":
         return "ok" if p.get("code") else "bad"
     if t in ("local", "stream"):
-        return "ok" if b.get("up") else "bad"
+        return port_status(t, b)
+    return proxy_status(r, p, b)
+
+
+def port_status(kind: str, b: dict) -> str:
+    """A row known by its port only."""
+    if b.get("up"):
+        return "ok"
+    return "off" if kind == "local" and b.get("internal") else "bad"   # écoute sur une IP interne : seul l'état SSH compte
+
+
+def proxy_status(r: dict, p: dict, b: dict) -> str:
+    """An NPM proxy host: its backend, then what its domain answers."""
     if b.get("internal"):
         return "ok" if p.get("code") and p["code"] < 500 else "bad"
     if b.get("up") is False or (p.get("code") or 0) >= 500:
