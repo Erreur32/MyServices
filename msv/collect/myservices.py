@@ -65,6 +65,7 @@ from msv.machines import new_services
 from msv.core import last_known as last_known_services
 from msv.collect import favicons
 from msv.collect import pulse
+from msv.collect import side_ports
 from msv.collect import webservers
 from msv.collect import ptr
 from msv.machines import matching
@@ -1613,6 +1614,7 @@ def main():
         if acc := exposure.accepted_of(r, m):   # « to check » points said normal, while the host stays the same
             r["accepted"] = acc
     rows = [r for r in rows if not r.pop("_drop", False)]
+    side_ports.mark(rows)
 
     try:
         favicons.refresh(rows, Path(CFG["cache_dir"]).expanduser() / "favicons", favicons.SniOpener(_insecure), PROBE_TIMEOUT,
@@ -1659,7 +1661,7 @@ def main():
             "agent": ({**agent_sys[ip], "via": "agent"} if agent_sys.get(ip) else None),  # système lu par l'agent (info = lu par SSH)
             "services": len(rs), "npm": sum(1 for r in rs if r["type"] != "local"),
             "down": sum(1 for r in rs if r.get("enabled") and not r.get("paused") and not r.get("machine_off") and not r.get("stopped")
-                        and (r.get("backend") or {}).get("up") is False),
+                        and (r.get("backend") or {}).get("up") is False and not side_ports.silent(r)),
         })
 
     for ip, up in pings.items():

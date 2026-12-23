@@ -4144,6 +4144,8 @@ export const EN: Record<string, string> = {
   "échec de la connexion chiffrée": "encrypted connection failed",
   "machine injoignable": "machine unreachable",
   "NPM l'envoie vers {0}:{1}, injoignable": "NPM sends it to {0}:{1}, unreachable",
+  "port muet": "silent port",
+  "port {0} muet, {1} · port secondaire, le service a une autre adresse": "port {0} silent, {1} · secondary port, the service has another address",
   "{0}:{1} injoignable, {2}": "{0}:{1} unreachable, {2}",
   "NPM l'envoie vers {0}:{1}, {2}": "NPM sends it to {0}:{1}, {2}",
   "**{0}** ne répond plus{1} : {2}": "**{0}** no longer answers{1}: {2}",

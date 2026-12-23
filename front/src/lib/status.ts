@@ -53,6 +53,16 @@ function dnsStatus(p: Probe): [StatusClass, string, string] {
     : ["warn", tx("DNS absent"), tx("le domaine ne résout pas (aucun enregistrement DNS)") + cause];
 }
 
+/** A service seen only by its port on the machine; a silent secondary port is a warning, its service still answers elsewhere */
+function localStatus(r: Host): [StatusClass, string, string] {
+  const b = r.backend || {};
+  if (b.internal && b.up) return ["ok", tx("en ligne"), tx("apache2 actif · écoute seulement sur {0}:{1}", r.listen_addr || "?", r.port)];
+  if (b.internal) return ["off", tx("interne"), tx("écoute seulement sur {0}:{1} · non testable", r.listen_addr || "?", r.port)];
+  if (r.secondary && b.up === false) return ["warn", tx("port muet"), tx("port {0} muet, {1} · port secondaire, le service a une autre adresse", r.port, errText(b.err))];
+  return b.up ? ["ok", tx("en ligne"), tx("TCP {0} ms · accès LAN direct", b.ms)]
+    : ["bad", "down", tx("{0}:{1} injoignable, {2}", r.ip, r.port, errText(b.err))];
+}
+
 /** [classe, libellé court, explication] */
 export function status(r: Host): [StatusClass, string, string] {
   const p = r.public || {}, b = r.backend || {};
@@ -72,10 +82,7 @@ export function status(r: Host): [StatusClass, string, string] {
     if ((f.code ?? 0) >= 500) return ["warn", `cible ${f.code}`, tx("HTTP {0} → {1} · page finale en erreur {2}", p.code, r.target, f.code)];
     return ["ok", tx("redirige"), tx("HTTP {0} → {1}{2}{3}", p.code, r.target, f.code ? tx(" · page finale {0}", f.code) : "", svc)];
   }
-  if (r.type === "local" && b.internal && b.up) return ["ok", tx("en ligne"), tx("apache2 actif · écoute seulement sur {0}:{1}", r.listen_addr || "?", r.port)];
-  if (r.type === "local" && b.internal) return ["off", tx("interne"), tx("écoute seulement sur {0}:{1} · non testable", r.listen_addr || "?", r.port)];
-  if (r.type === "local") return b.up ? ["ok", tx("en ligne"), tx("TCP {0} ms · accès LAN direct", b.ms)]
-    : ["bad", "down", tx("{0}:{1} injoignable, {2}", r.ip, r.port, errText(b.err))];
+  if (r.type === "local") return localStatus(r);
   if (b.internal) return p.code && p.code < 500 ? ["ok", httpLabel(p.code), tx("HTTP {0} · backend interne docker, testé via NPM", p.code)]
     : ["bad", p.code ? `HTTP ${p.code}` : "erreur", tx("backend interne docker (joignable seulement par NPM)")];
   if (b.up === false) return ["bad", tx("injoignable"), tx("NPM l'envoie vers {0}:{1}, {2}", r.ip, r.port, errText(b.err))];

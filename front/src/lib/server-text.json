@@ -166,6 +166,7 @@
   "🔌 Version non testée": "🔌 Untested version",
   "🔑 SSH rétabli": "🔑 SSH back",
   "🔒 SSH injoignable": "🔒 SSH unreachable",
+  "port secondaire : ne compte plus comme une panne": "secondary port: no longer counted as an outage",
   "🔴 Panne": "🔴 Down",
   "🚨 Nouvelle menace": "🚨 New threat",
   "🛡️ Sécurité": "🛡️ Security",

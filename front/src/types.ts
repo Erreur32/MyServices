@@ -93,6 +93,7 @@ export interface Host {
   machine_off?: boolean;
   stopped?: string;   // docker status of its container when that one is stopped on purpose (not probed, never an alert)
   paused?: string;
+  secondary?: boolean;   // a port beside the one with a domain, on the same container: silent, it is a warning (msv/collect/side_ports.py)
   public?: Probe;
   backend?: Backend;
   follow?: { code?: number };

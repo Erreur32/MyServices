@@ -141,6 +141,9 @@ export function groupServices(hosts: Host[], cards: ServiceStatus[], hidden: (r:
 /** Every port of a service, in order, for the line of its card */
 export const groupPorts = (g: ServiceGroup): number[] => [...new Set(g.hosts.flatMap((r) => r.port ?? []))].sort((a, b) => a - b);
 
+/** Its secondary ports that do not answer: the reason of an orange service that still works */
+export const silentPorts = (g: ServiceGroup): Host[] => g.hosts.filter((r) => r.secondary && status(r)[0] === "warn");
+
 export const toCheck = (g: ServiceGroup) => g.tone === "warn" || g.tone === "bad";
 
 /** The sentence above the list: the technical pieces are no services */

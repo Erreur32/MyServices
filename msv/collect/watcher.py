@@ -46,6 +46,7 @@ from pathlib import Path
 from msv.alerts import notify
 from msv.collect import installed, pulse
 from msv.collect import recheck
+from msv.collect import side_ports
 from msv.core import fail2ban
 from msv.core.config import CFG, next_timer_run
 from msv.core.plural import plural
@@ -102,6 +103,13 @@ def label(r: dict) -> str:
     return r["domains"][0] if r.get("domains") else (r.get("name") or f'{r.get("ip")}:{r.get("port")}')
 
 
+def port_status(r: dict) -> str:
+    """A row read by its TCP port only: silent, it is an outage, or a warning when it is a secondary port of its service."""
+    if (r.get("backend") or {}).get("up"):
+        return "ok"
+    return "warn" if side_ports.silent(r) else "bad"
+
+
 def status(r: dict) -> str:
     """ok / warn / bad / off, calqué sur status() de la page."""
     p, b = r.get("public") or {}, r.get("backend") or {}
@@ -115,7 +123,7 @@ def status(r: dict) -> str:
     if t == "redirect":
         return "ok" if p.get("code") else "bad"
     if t in ("local", "stream"):
-        return "ok" if b.get("up") else "bad"
+        return port_status(r)
     if b.get("internal"):
         return "ok" if p.get("code") and p["code"] < 500 else "bad"
     if b.get("up") is False or (p.get("code") or 0) >= 500:
@@ -166,6 +174,7 @@ def snapshot(r: dict, ports: dict | None = None, rechecks: dict | None = None) -
         "dns": sorted(f"{c}:{d}" for c, d in (r.get("dns") or {}).get("issues", [])),
         "service": s.get("name"),
         "alerts": r.get("alerts"),
+        "secondary_silent": side_ports.silent(r),
     }
 
 
@@ -207,6 +216,11 @@ def machine_snaps(data: dict, live: dict | None = None) -> dict:
 # Comparaison avec le run précédent
 # ---------------------------------------------------------------------------
 
+def back_detail(c: dict) -> str:
+    """Why an outage ends: the port answers again, or it only stopped counting as one (a secondary port, still silent)."""
+    return "port secondaire : ne compte plus comme une panne" if c.get("secondary_silent") else "de nouveau joignable"
+
+
 def diff(prev: dict, cur: dict, pending: dict) -> tuple[list[dict], dict]:
     """Événements entre deux snapshots + nouveau compteur de confirmation des pannes."""
     ev, new_pending = [], {}
@@ -226,7 +240,7 @@ def diff(prev: dict, cur: dict, pending: dict) -> tuple[list[dict], dict]:
             n = pending.get(k, 0) + 1
             if n >= (1 if c.get("pulse") else CONFIRM_RUNS):
                 add("panne" if is_bad else "retabli", k, c,
-                    "injoignable ou erreur 5xx" if is_bad else "de nouveau joignable")
+                    "injoignable ou erreur 5xx" if is_bad else back_detail(c))
             else:
                 new_pending[k] = n
                 c["status"] = p["status"]  # on garde l'ancien état tant que non confirmé
