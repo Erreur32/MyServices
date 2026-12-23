@@ -38,7 +38,7 @@ import { serviceUpdate, toolRows, useToolPrefs, type ServiceUpdate, type ToolRow
 import { groupHubs, hubAgents, hubCounts, type HubAgent } from "../lib/hubAgents";
 import { HubAgents } from "../components/HubAgents";
 import { figures, mergePorts, toWatch } from "../lib/servicesState";
-import { groupPorts, groupServices, groupsTitle, hostDomains, sections, toCheck, type GroupTone, type ServiceGroup } from "../lib/serviceGroups";
+import { groupPorts, groupServices, groupsTitle, hostDomains, sections, silentPorts, toCheck, type GroupTone, type ServiceGroup } from "../lib/serviceGroups";
 import { HeadTags } from "../components/HeadTags";
 import { PageHead } from "../components/PageHead";
 import { HistoryTile, useServicesHistory } from "../components/HistoryTile";
@@ -295,7 +295,7 @@ function ServicePage({ g, hosts, agents, focusKey, hiddenMap, watchKeys, admin }
   const guard = (go: () => void) => (dirty ? setPending(() => go) : go());   // unsaved settings: ask before they are lost
   const way = returnTo((h) => h.startsWith("#services/all/"), "services/all"), back = way.go;   // the page it was opened from, else the list
   const pick = (key: string) => { if (key !== sheetKey) guard(() => location.replace(`#services/all/${encodeURIComponent(key)}`)); };
-  const lead = leadOf(g), url = lead ? openUrl(lead) : g.cards[0]?.url, reasons = reasonsOf(g);
+  const lead = leadOf(g), url = lead ? openUrl(lead) : g.cards[0]?.url, reasons = reasonsOf(g), silent = silentPorts(g);
   return (
     <div className="flex flex-col gap-3 py-4">
       <PageExit label={way.label} onLeave={() => guard(back)} />
@@ -312,9 +312,10 @@ function ServicePage({ g, hosts, agents, focusKey, hiddenMap, watchKeys, admin }
             {sheet && admin && <button type="button" className={quiet} onClick={() => setEditing(true)}><SlidersHorizontal size={14} aria-hidden />{tx("Réglages")}</button>}
           </span>
         </div>
-        {reasons.length > 0 && <div className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2">
+        {reasons.length + silent.length > 0 && <div className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2">
           <h4 className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-warn"><AlertTriangle size={14} aria-hidden />{tx("À vérifier")}</h4>
-          <ul className="divide-y divide-warn/20 text-sm">{reasons.map(({ k, r, where }) => <li key={`${k}:${where}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1"><span><b>{CHECK[k][0]}</b> <span className="text-muted">({where})</span> : {CHECK[k][1]}</span>{admin && <CheckAccept r={r} k={k} />}</li>)}</ul>
+          <ul className="divide-y divide-warn/20 text-sm">{reasons.map(({ k, r, where }) => <li key={`${k}:${where}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1"><span><b>{CHECK[k][0]}</b> <span className="text-muted">({where})</span> : {CHECK[k][1]}</span>{admin && <CheckAccept r={r} k={k} />}</li>)}
+            {silent.map((r) => <li key={keyOfRow(r)} className="py-1"><b>{r.machine || r.ip}</b> : {status(r)[2]}</li>)}</ul>
         </div>}
         {g.problems.length > 0 && <div className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2">
           <h4 className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-warn"><AlertTriangle size={14} aria-hidden />{tx("À regarder")}</h4>

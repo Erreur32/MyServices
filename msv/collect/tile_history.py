@@ -244,9 +244,9 @@ def _service_down(h: dict) -> bool:
 
 
 def _service_state(h: dict, warns) -> int:
-    """0 down, 1 warning, 2 fine: the lowest of a service is its state."""
+    """0 down, 1 warning, 2 fine: the lowest of a service is its state. A secondary port down is a warning."""
     if _service_down(h):
-        return 0
+        return 1 if h.get("secondary") else 0
     return 1 if warns else 2
 
 

@@ -1,7 +1,7 @@
 // Services page: the collected rows (one per NPM entry, port or container) gathered into real services, with a single state each.
 import type { Host, ServiceStatus } from "../types";
 import { tx } from "./i18n";
-import { CLEANUP, checks, hostName, status } from "./status";
+import { CLEANUP, checks, hostName, secondaryDown, status } from "./status";
 import { genericProcess } from "./servicesState";
 
 export type GroupTone = "ok" | "warn" | "bad" | "off";
@@ -140,6 +140,9 @@ export function groupServices(hosts: Host[], cards: ServiceStatus[], hidden: (r:
 
 /** Every port of a service, in order, for the line of its card */
 export const groupPorts = (g: ServiceGroup): number[] => [...new Set(g.hosts.flatMap((r) => r.port ?? []))].sort((a, b) => a - b);
+
+/** Its secondary ports that do not answer: the reason of an orange service that still works */
+export const silentPorts = (g: ServiceGroup): Host[] => g.hosts.filter(secondaryDown);
 
 export const toCheck = (g: ServiceGroup) => g.tone === "warn" || g.tone === "bad";
 

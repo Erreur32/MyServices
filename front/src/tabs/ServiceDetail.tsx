@@ -214,6 +214,7 @@ function serviceRows(r: Host): Row[] {
     kumaRow(r),
     [tx("Interface web"), WEB[r.web || ""] || "-", r.web === "ui" ? "ok" : "mut"],
     ...optRows(open, [[tx("Adresse à ouvrir"), <span key="open">{open && link(open, open.replace(/^https?:\/\//, ""))}<Src>{openSource(r)}</Src></span>]]),
+    ...optRows(r.port_role, [[tx("Rôle du port"), <span key="role">{r.port_role === "essential" ? tx("Essentiel") : tx("Secondaire")}<Src>{tx("réglé à la main")}</Src></span>, "mut"]]),
     ...optRows(r.alerts, [[tx("Alertes"), <span key="alerts">{ALERT_NAME[r.alerts ?? ""]}<Src>{tx("réglé à la main")}</Src></span>, "mut"]]),
   ];
 }

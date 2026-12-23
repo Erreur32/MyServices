@@ -158,6 +158,7 @@ class ServiceMeta(BaseModel):
     app: str | None = Field(default=None, max_length=60)
     open_url: str | None = Field(default=None, max_length=300)
     alerts: Literal["down", "none"] | None = None
+    port_role: Literal["essential", "secondary"] | None = None
 
 
 @router.get(API + "/services/meta", tags=["services"], summary="Réglages à la main d'un service (son entrée de services-meta.json) et les catégories qu'on peut lui donner (admin)")
@@ -173,7 +174,7 @@ def services_meta_read(type: str, id: str, request: Request):
     key, entry = new_services.current_entry(setup.META, row)
     from msv.machines import known_apps
     return {"key": key, "entry": {k: v for k, v in entry.items() if k in new_services.EDITABLE}, "categories": new_services.categories(setup.META, data),
-            "apps": known_apps.choices()}
+            "apps": known_apps.choices(), "port_role": row.get("port_role")}
 
 
 @router.put(API + "/services/meta", tags=["services"], summary="Modifier les réglages d'un service : nom, icône, catégorie, description, étiquettes, appli, interface, adresse à ouvrir, public, accès direct, pause, alertes (admin)")
@@ -200,6 +201,7 @@ def services_meta_edit(body: ServiceMeta, request: Request):
               "app": body.app, "open_url": open_url, "alerts": body.alerts}
     try:
         key = new_services.edit_meta(setup.META, core.WEB, row, fields)
+        new_services.set_port_role(setup.META, core.WEB, row, body.port_role)
     except LookupError as e:
         return deny(400, str(e))
     store().audit("service modifié", request.state.user["username"], ip_of(request), key)

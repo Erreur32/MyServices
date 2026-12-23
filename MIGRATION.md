@@ -5,6 +5,16 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.73.0 → 0.74.0
+
+**Nothing to do.** No database change and no agent update.
+
+**Services with several ports:** some services shown as « Down » become « To check », when only a secondary port of their Docker container is silent. If an outage was already open for such a port, one last « back » notice closes it. To decide otherwise for a port: its service page › Settings › « Port role ».
+
+**Settings file:** the roles chosen by hand are kept in `config/services-meta.json`, under `port_roles`. The key only appears once a role is chosen.
+
+**Image tags:** `:main` is no longer updated. Follow `:latest` or a version number.
+
 ## 0.72.0 → 0.73.0
 
 **Nothing to do.** No database change and no new setting.

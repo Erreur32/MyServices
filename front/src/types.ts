@@ -93,6 +93,8 @@ export interface Host {
   machine_off?: boolean;
   stopped?: string;   // docker status of its container when that one is stopped on purpose (not probed, never an alert)
   paused?: string;
+  secondary?: boolean;   // secondary port, by the rule or by hand: silent, it is a warning (msv/collect/side_ports.py)
+  port_role?: "essential" | "secondary";   // set by hand; absent: automatic
   public?: Probe;
   backend?: Backend;
   follow?: { code?: number };

@@ -1,6 +1,6 @@
 // A service's sheet in editing, under its row in the card: the same three blocks as in reading, each value that can be set becomes its field, in place,
 // with where it comes from and « Reset ». Written in services-meta.json by PUT services/meta; the page follows at once.
-import { Bell, BellOff, BellRing, Globe, Pause, Plug, RotateCcw, Save, Unplug, Webhook } from "lucide-react";
+import { Bell, BellOff, BellRing, CircleAlert, CircleDashed, Globe, Pause, Plug, RotateCcw, Save, Unplug, Webhook } from "lucide-react";
 import { useEffect, useState, type ReactNode, type SyntheticEvent } from "react";
 import { read, send } from "../api";
 import { plural, tx } from "../lib/i18n";
@@ -26,23 +26,30 @@ const ALERTS: IconOption<Alerts>[] = [
   { value: "none", label: tx("Aucune"), hint: tx("aucune notification"), icon: <BellOff size={22} className="text-dim" aria-hidden /> },
 ];
 
+type Role = "auto" | "essential" | "secondary";
+const ROLES: IconOption<Role>[] = [
+  { value: "auto", label: tx("Automatique"), hint: tx("selon le domaine et le port"), icon: <Plug size={22} className="text-dim" aria-hidden /> },
+  { value: "essential", label: tx("Essentiel"), hint: tx("muet : en panne"), icon: <CircleAlert size={22} className="text-bad" aria-hidden /> },
+  { value: "secondary", label: tx("Secondaire"), hint: tx("muet : à vérifier"), icon: <CircleDashed size={22} className="text-warn" aria-hidden /> },
+];
+
 const AUTO = "";   // « Automatic »: the detection or the rules choose
 interface Entry {
   name?: string; icon?: string; category?: string; description?: string; tags?: string[]; app?: string; web?: Exclude<Web, "auto">; open_url?: string;
   public?: boolean; direct_ok?: boolean; pause?: string; alerts?: Exclude<Alerts, "all">;
 }
-interface MetaDoc { key: string | null; entry: Entry; categories: string[]; apps: { key: string; label: string }[] }
+interface MetaDoc { key: string | null; entry: Entry; categories: string[]; apps: { key: string; label: string }[]; port_role?: Exclude<Role, "auto"> | null }
 interface Form {
   name: string; icon: string; category: string; description: string; tags: string; app: string; web: Web; open_url: string;
-  public: boolean; direct_ok: boolean; pause: boolean; alerts: Alerts;
+  public: boolean; direct_ok: boolean; pause: boolean; alerts: Alerts; port_role: Role;
 }
 
 /** The form from what is set by hand (services-meta.json), not from what the detection shows: « Automatic » stays automatic */
-function formOf(e: Entry, cats: string[]): Form {
+function formOf({ entry: e, categories: cats, port_role }: MetaDoc): Form {
   return {
     name: e.name ?? "", icon: e.icon ?? "", category: e.category && cats.includes(e.category) ? e.category : AUTO, description: e.description ?? "",
     tags: (e.tags ?? []).join(", "), app: e.app ?? AUTO, web: e.web ?? "auto", open_url: e.open_url ?? "",
-    public: !!e.public, direct_ok: !!e.direct_ok, pause: !!e.pause, alerts: e.alerts ?? "all",
+    public: !!e.public, direct_ok: !!e.direct_ok, pause: !!e.pause, alerts: e.alerts ?? "all", port_role: port_role ?? "auto",
   };
 }
 
@@ -60,7 +67,7 @@ export function ServiceEdit({ r, logo, onClose, onCancel = onClose, onDirty }: R
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
   useEffect(() => {
     read<MetaDoc>(`services/meta?type=${encodeURIComponent(r.type)}&id=${encodeURIComponent(String(r.id))}`).then((d) => {
-      const form = formOf(d.entry, d.categories);
+      const form = formOf(d);
       setDoc(d); setStart(form); setF(form);
     }).catch((err) => setNote({ ok: false, text: (err as Error).message }));
   }, [r.type, r.id]);
@@ -76,7 +83,7 @@ export function ServiceEdit({ r, logo, onClose, onCancel = onClose, onDirty }: R
     const ok = await act(() => send("PUT", "services/meta", {
       type: r.type, id: String(r.id), name: f.name.trim() || null, icon: f.icon || null, category: f.category || null, description: f.description,
       tags: f.tags.split(",").map((t) => t.trim()).filter(Boolean), app: f.app || null, web: f.web === "auto" ? null : f.web, open_url: f.open_url.trim() || null,
-      public: npmOpen && f.public, direct_ok: f.direct_ok, pause: f.pause, alerts: f.alerts === "all" ? null : f.alerts,
+      public: npmOpen && f.public, direct_ok: f.direct_ok, pause: f.pause, alerts: f.alerts === "all" ? null : f.alerts, port_role: f.port_role === "auto" ? null : f.port_role,
     }), tx("enregistré"), setNote);
     setBusy(false);
     if (ok) onClose();
@@ -139,6 +146,10 @@ export function ServiceEdit({ r, logo, onClose, onCancel = onClose, onDirty }: R
             <Check on={f.pause} set={(v) => set("pause", v)} label={tx("En pause")} hint={tx("Ni sonde ni alerte, toujours listé dans Services")} icon={<Pause size={14} aria-hidden />} />
             {npmOpen && <Check on={f.public} set={(v) => set("public", v)} label={tx("Site public voulu")} hint={tx("Ouvert à Internet volontairement : plus de « ⚠ public ? »")} icon={<Globe size={14} aria-hidden />} />}
             <Check on={f.direct_ok} set={(v) => set("direct_ok", v)} label={tx("Accès direct voulu")} hint={tx("Interface ouverte hors NPM volontairement : pas comptée comme un accès à protéger")} icon={<Plug size={14} aria-hidden />} />
+            {r.port && r.type !== "redirect" && r.type !== "dead" && <Item label={tx("Rôle du port")} tail={reset("port_role", "auto")}>
+              <IconChoice label={tx("Rôle du port")} value={f.port_role} options={ROLES} onPick={(v) => set("port_role", v)} />
+              <Src>{tx("ce que devient le service quand ce port ne répond plus ; un port secondaire n'envoie pas d'alerte de panne")}</Src>
+            </Item>}
             <Item label={tx("Alertes")} tail={reset("alerts", "all")}>
               <IconChoice label={tx("Alertes")} value={f.alerts} options={ALERTS} onPick={(v) => set("alerts", v)} />
               <Src>{tx("les notifications envoyées pour ce service (Notifications)")}</Src>
