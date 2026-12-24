@@ -490,9 +490,10 @@ def fingerprint(headers, body: bytes) -> str:
     return "\n".join(lines).lower()
 
 
-# Mail, DNS, SSH and the agent ports of Wazuh: never sent an HTTP request (a mail server logs each one as a syntax error, then the TLS hello
-# as a protocol error; Wazuh's enrolment port 1515 takes it for a wrong password, 1514 receives the agents' events)
-NOT_WEB_PORTS = frozenset((*netscan.SSH_PORTS, 25, 53, 110, 143, 465, 587, 993, 995, 1514, 1515))
+# Mail, DNS, SSH, munin-node and the agent ports of Wazuh: never sent an HTTP request (a mail server logs each one as a syntax error, then the TLS hello
+# as a protocol error; Wazuh's enrolment port 1515 takes it for a wrong password, 1514 receives the agents' events;
+# munin-node, 4949, logs a denied connection for every address it does not allow)
+NOT_WEB_PORTS = frozenset((*netscan.SSH_PORTS, 25, 53, 110, 143, 465, 587, 993, 995, 1514, 1515, 4949))
 BANNER_WAIT = 0.4   # s: a service that speaks first (SSH, SMTP, FTP, POP, IMAP) sends its banner at once on the LAN
 
 
@@ -501,12 +502,16 @@ def web_probed(r: dict) -> bool:
     return r["scheme"] != "tcp" and r["port"] not in NOT_WEB_PORTS
 
 
-def speaks_first(ip, port) -> bool:
-    """True when the server talks before the client: an HTTP server always waits for the request, so a banner means it is not web."""
+def not_web_at_once(ip, port) -> bool:
+    """True when the server acts before the client: an HTTP server always waits for the request, so a banner, or a connection closed at once
+    (a service that denies our address), means it is not web."""
     try:
         with socket.create_connection((ip, port), timeout=PROBE_TIMEOUT) as c:
             c.settimeout(BANNER_WAIT)
-            return bool(c.recv(1))
+            c.recv(1)   # a banner, or nothing: closed by the server
+            return True
+    except ConnectionResetError:   # closed at once too, the hard way
+        return True
     except OSError:   # refused, unreachable, or quiet until BANNER_WAIT (socket.timeout)
         return False
 
@@ -519,9 +524,9 @@ def probe_web(scheme, ip, port, host=None):
     none = port ouvert mais pas du HTTP (SSH, SMB, DNS…) ; None si injoignable.
     Réessaie dans l'autre schéma (http <-> https) si le premier échoue ou si le
     serveur répond « plain HTTP request sent to HTTPS port ». Un serveur qui parle le premier
-    (bannière SSH, SMTP…) n'est pas du web : aucune requête ne lui est envoyée.
+    (bannière SSH, SMTP…) ou qui raccroche aussitôt n'est pas du web : aucune requête ne lui est envoyée.
     """
-    if speaks_first(ip, port):
+    if not_web_at_once(ip, port):
         return {"web": "none", "title": None, "scheme": None}
     for sch in (scheme, "https" if scheme == "http" else "http"):
         try:
@@ -1538,7 +1543,7 @@ def main():
         backend = {i: ex.submit(probe_tcp, rows[i]["ip"], rows[i]["port"]) for i in direct}
         public = {i: ex.submit(probe_https, rows[i]["domains"][0]) for i in named}
         web = {i: ex.submit(probe_web, rows[i]["scheme"], rows[i]["ip"], rows[i]["port"], rows[i]["domains"][0] if rows[i]["domains"] else None)
-               for i in direct if web_probed(rows[i])}   # tcp, mail, DNS, SSH, Wazuh agents: no web page, the TCP probe says it all
+               for i in direct if web_probed(rows[i])}   # tcp and NOT_WEB_PORTS: no web page, the TCP probe says it all
         follow = {i: ex.submit(probe_follow, rows[i]["domains"][0]) for i in redir}
         for f in (*backend.values(), *public.values(), *web.values(), *follow.values()):
             f.add_done_callback(tick)
