@@ -128,7 +128,7 @@ class BannerFirst(unittest.TestCase):
         s.close()
         self.assertFalse(myservices.not_web_at_once(LOCAL, port))
 
-    def test_a_server_that_not_web_at_once_is_not_web_and_gets_no_request(self):
+    def test_a_server_that_speaks_first_is_not_web_and_gets_no_request(self):
         with mock.patch.object(myservices, "not_web_at_once", return_value=True), \
                 mock.patch.object(myservices, "_fetch") as fetch:
             self.assertEqual(myservices.probe_web("http", "10.0.0.5", 2525), {"web": "none", "title": None, "scheme": None})
