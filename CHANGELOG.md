@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Fixed
+- **Fewer refused connections in the logs of `munin-node`**: its port (4949) no longer gets the web probe, so a node that does not allow the address of MyServices logs one denied connection per collection instead of seven. Any other service that closes the connection at once is no longer asked for a web page, nor tried again.
+
 ## v0.74.0 (2026-12-23)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
