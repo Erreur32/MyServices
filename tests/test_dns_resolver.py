@@ -30,6 +30,15 @@ class Resolvers(unittest.TestCase):
             self.assertEqual(myservices.resolvers(), ([], []))
 
 
+class TechnitiumBesideAdGuard(unittest.TestCase):
+    def test_zones_are_not_compared_with_rewrites(self):
+        def conf(*names):
+            return {"rewrites": [{"domain": n, "answer": "10.0.0.5", "enabled": True} for n in names], "user_rules": []}
+        confs = {"10.0.0.1": conf("a.lan"), "10.0.0.2": conf("a.lan"), "10.0.0.3": conf("b.lan")}
+        self.assertEqual(myservices._rewrites_report(confs, [], set(), {"10.0.0.3"})["rewrites_diff"], [])
+        self.assertEqual([x["only"] for x in myservices._rewrites_report(confs, [], set())["rewrites_diff"]], ["10.0.0.1", "10.0.0.2", "10.0.0.3"])
+
+
 class WithoutAdGuard(unittest.TestCase):
     def run_check(self, answers, rows, resolv=(["10.0.0.2"], ["lan"])):
         with mock.patch.object(myservices, "ADGUARD", {}), mock.patch.object(myservices, "ADGUARD_SYNC", {}), \
