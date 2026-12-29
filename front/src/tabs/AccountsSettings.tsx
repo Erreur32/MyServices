@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { Field, NoteLine } from "../components/form";
 import { IconChoice, type IconOption } from "../components/IconChoice";
+import { OpenSessions } from "../components/OpenSessions";
 import { Overlay } from "../components/Overlay";
 import { Panel, PanelNotes, PanelRow } from "../components/Panel";
 import { PasswordRules } from "../components/PasswordRules";
@@ -223,6 +224,7 @@ function SessionDays() {
       </PanelRow>
       <PanelNotes>
         <NoteLine note={note} />
+        <OpenSessions />
       </PanelNotes>
     </Panel>
   );

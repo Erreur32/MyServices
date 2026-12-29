@@ -35,6 +35,7 @@ Step by step, with the way back: [MIGRATION.md](MIGRATION.md).
 - **Tabs of every page**: each tab has its own ground, and the open one a soft tint of the theme colour.
 - **Buttons in place of blue links**: every action and every way to another page is now a small button; a name, a count or an address stays plain text and takes the colour of the theme on hover.
 - **Notifications**: channels, alert rules, my notifications and examples are compact cards, each with its switch and what it does, in place of lines across the page. A channel shows the active rules that use it and its last sending.
+- **Accounts › Sessions and proxy**: the open sessions of every account are listed under their length (account, address, dates), and an administrator can close any of them.
 - **Discovery**: the rhythm of the network search (« every 6 h ») opens its setting, ready to change.
 - **Side menu**: the version stands next to the logo, and the button that folds the menu is a plain icon.
 - **« Fleet in figures » is a tab of Availability**, no longer an entry of the menu; its address has not changed.

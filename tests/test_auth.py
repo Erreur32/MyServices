@@ -131,6 +131,33 @@ class Accounts(unittest.TestCase):
         self.assertEqual(self.c.get("/myservices/api/v1/me").status_code, 200)
         self.assertEqual(other.get("/myservices/api/v1/me").status_code, 401)
 
+    def test_admin_closes_one_session_of_another_account(self):
+        url = "/myservices/api/v1/security/sessions"
+        other, phone = (TestClient(api.app, client=(f"192.168.1.{n}", 50000)) for n in (21, 22))
+        self.login("lecteur", c=other)
+        self.login("lecteur", c=phone)
+        c, h = self.admin()
+        got = c.get(url).json()["sessions"]
+        self.assertEqual(sorted(x["username"] for x in got), ["admin", "lecteur", "lecteur"])
+        db = sqlite3.connect(common.STORE.path)
+        hashes = {x[0] for x in db.execute("SELECT token_hash FROM sessions")}
+        db.close()
+        self.assertFalse(hashes & {x["id"] for x in got})   # what is stored is never given out
+        mine = next(x for x in got if x["current"])
+        self.assertEqual((mine["username"], c.delete(f"{url}/{mine['id']}", headers=h).status_code), ("admin", 400))
+        target = next(x for x in got if x["ip"] == "192.168.1.21")
+        self.assertEqual(c.delete(f"{url}/{target['id']}", headers=h).status_code, 200)
+        self.assertEqual(other.get("/myservices/api/v1/me").status_code, 401)
+        self.assertEqual(phone.get("/myservices/api/v1/me").status_code, 200)   # only that one
+        self.assertEqual(c.delete(f"{url}/{target['id']}", headers=h).status_code, 404)
+        self.assertIn(("session fermée (admin)", "lecteur"), [(x["action"], x["detail"]) for x in common.STORE.audit_log()])
+
+    def test_viewer_neither_sees_nor_closes_sessions(self):
+        self.login("lecteur")
+        url = "/myservices/api/v1/security/sessions"
+        self.assertEqual(self.c.get(url).status_code, 403)
+        self.assertEqual(self.c.delete(f"{url}/x", headers={"X-CSRF-Token": self.c.cookies["ms_csrf"]}).status_code, 403)
+
     def test_duree_des_sessions_bornee(self):
         old = auth.SESSION_DAYS
         self.addCleanup(setattr, auth, "SESSION_DAYS", old)

@@ -447,6 +447,25 @@ class Store:
         mine = _h(token) if token else None
         return [{"created": r["created"], "expires": r["expires"], "ip": r["ip"], "current": r["token_hash"] == mine} for r in rows]
 
+    def all_sessions(self, token: str | None) -> list[dict]:
+        """Open sessions of every account, newest first, for an administrator. `id` names a session to close it: a hash of the stored
+        hash, which itself is never given out."""
+        with self._db() as db:
+            rows = db.execute("SELECT s.token_hash, s.created, s.expires, s.ip, u.username FROM sessions s JOIN users u ON u.id = s.user_id "
+                              "WHERE s.expires >= ? ORDER BY s.created DESC", (time.time(),)).fetchall()
+        mine = _h(token) if token else None
+        return [{"id": _h(r["token_hash"]), "username": r["username"], "created": r["created"], "expires": r["expires"], "ip": r["ip"],
+                 "current": r["token_hash"] == mine} for r in rows]
+
+    def close_session(self, sid: str) -> str | None:
+        """Closes one session by the `id` of all_sessions; the name of its account, None if it is no longer there."""
+        with self._db() as db:
+            for r in db.execute("SELECT s.token_hash, u.username FROM sessions s JOIN users u ON u.id = s.user_id").fetchall():
+                if _h(r["token_hash"]) == sid:
+                    db.execute("DELETE FROM sessions WHERE token_hash = ?", (r["token_hash"],))
+                    return r["username"]
+        return None
+
     def revoke_others(self, username: str, token: str | None) -> int:
         """Ferme toutes les sessions du compte sauf celle du jeton donné ; nombre de sessions fermées."""
         if not token:

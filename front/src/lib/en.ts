@@ -4832,4 +4832,6 @@ export const EN: Record<string, string> = {
   "Supprimer ce message ?": "Delete this message?",
   "rapport à heure fixe ou événements en direct": "report at a set time or live events",
   "Tous les exemples sont déjà dans Mes notifications.": "All the examples are already in My notifications.",
+  "Fermer la session de {0}": "Close the session of {0}",
+  "session de {0} fermée": "session of {0} closed",
 };
