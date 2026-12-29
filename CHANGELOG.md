@@ -31,7 +31,7 @@ Step by step, with the way back: [MIGRATION.md](MIGRATION.md).
 - **« Install the agent » no longer creates it at the first click**: a form opens with the system (Windows or Linux) and the options, then « Create the agent » or « Cancel ». Once created, « Cancel this agent » erases it as long as the machine has sent nothing.
 - **Setup assistant, in line with that rule**: the agent (or SSH) for the machine only, then « Your applications », where each application recognised opens its connector. The network step shows three figures and one list to tick, the machines step lists every machine with the ones left to settle first. The summary is now a sixth step of its own: what is read, and only what is left, each line opening the right place. Machines you chose to keep as they are no longer count as « to settle », and a machine read by both the agent and SSH counts for the agent.
 - **Tasks and schedules** has two tabs: the tasks, then the other schedules and the searches with no schedule.
-- **Tabs of every page**: each tab has its own ground, and the open one is filled with the colour of the theme.
+- **Tabs of every page**: each tab has its own ground, and the open one a soft tint of the theme colour.
 - **Discovery**: « apps to activate » is a button inside the frame, no longer a link in its title.
 - **SSH connections page**: the panel of the app's key is redone, with its details and buttons inside the frame. « + SSH connection » is now three steps in one small window (the machine, the key, the test), and offers the agent first where one can be installed.
 - **SSH is no longer advised** where the agent or an API is enough. Accesses already in place keep working.

@@ -10,7 +10,7 @@ import { LOGIN, LoginRequired, read, send } from "../api";
 import { NoteLine, Switch, TagInput } from "../components/form";
 import { Badge, Card, Dim, Loading } from "../components/ui";
 import { bytes, dateTime } from "../lib/format";
-import { act, danger, input, primary, quiet, tabClass, tabMark, type Note } from "../lib/forms";
+import { act, danger, input, primary, quiet, tabClass, type Note } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
 import { appIcon } from "../lib/appIcons";
 import { BackupsHa, type HaState } from "./BackupsHa";
@@ -584,7 +584,7 @@ export function BackupsSettings({ machines = [], backups, seen = {} }: Readonly<
             {addTabs.map(([id, label, n]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => location.replace(id === "sources" ? ADD : `${ADD}/${id}`)}
                 className={tabClass(tab === id)}>
-                {label}{n != null && <span className={tabMark(tab === id)}><Badge tone={n ? "warn" : "off"}>{n}</Badge></span>}
+                {label}{n != null && <Badge tone={n ? "warn" : "off"}>{n}</Badge>}
               </button>
             ))}
           </div>

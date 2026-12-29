@@ -172,7 +172,7 @@ export function NetworkSettings({ snap, parts }: Readonly<{ snap: Snapshot; part
       // 4. Applis à activer : only those that run (stopped and forgotten ones are put aside, below)
       // 5. Autres suggestions
       suggestions: (
-        <Section id="net-backups" icon={<Lightbulb size={16} aria-hidden />} title={tx("Autres suggestions")} n={others.length} hint={tx("Facultatif : pour en voir davantage.")}>
+        <Section id="net-backups" icon={<Lightbulb size={16} aria-hidden />} title={tx("Autres suggestions")} n={others.length}>
           {others.length ? <ul className="flex flex-col divide-y divide-line/60">{others.map((x) => <Row key={x.id} x={x} reload={reloadDisc} machines={snap.data.machine_list} />)}</ul> : <Dim>{tx("Rien ici pour l'instant.")}</Dim>}
         </Section>
       ),

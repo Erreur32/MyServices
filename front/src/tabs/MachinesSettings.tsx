@@ -9,7 +9,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, t
 import { markDirty, openEditor, type MachineTab } from "../lib/editors";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { Copyable, Field, NoteLine, Switch, TagInput } from "../components/form";
-import { act, danger, input, primary, quiet, tabClass, tabMark, type Note } from "../lib/forms";
+import { act, danger, input, primary, quiet, tabClass, type Note } from "../lib/forms";
 import { Badge, Card, Count, Dim } from "../components/ui";
 import { dateTime } from "../lib/format";
 import type { Advice, AgentInfo, Connector, Detection, MachineConf, MachinesSettings as State, NetHost, NetScan, Redetection, RedetectItem } from "../types";
@@ -650,7 +650,7 @@ function TabBar({ tab, setTab, marks }: Readonly<{ tab: Tab; setTab: (t: Tab) =>
       {TABS.map(([id, label, Icon]) => (
         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
           className={tabClass(tab === id)}>
-          <Icon size={15} strokeWidth={1.75} aria-hidden />{label}{marks[id] && <span className={tabMark(tab === id)}>{marks[id]}</span>}
+          <Icon size={15} strokeWidth={1.75} aria-hidden />{label}{marks[id]}
         </button>
       ))}
     </div>

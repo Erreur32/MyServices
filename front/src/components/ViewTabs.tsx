@@ -2,7 +2,7 @@
 // like the side menu. The page keeps the chosen tab in its address; this bar only draws the tabs and reports the click.
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { tabClass, tabMark } from "../lib/forms";
+import { tabClass } from "../lib/forms";
 import { tx } from "../lib/i18n";
 
 export type TabDot = "crit" | "warn";
@@ -20,8 +20,8 @@ export function ViewTabs<V extends string>({ label, views, view, dots = {}, mark
         return (
           <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => onPick(id)}
             className={tabClass(view === id)}>
-            <Icon size={15} strokeWidth={1.75} aria-hidden />{name}{marks[id] && <span className={tabMark(view === id)}>{marks[id]}</span>}
-            {dot && <span className={`h-2 w-2 rounded-full ${view === id ? "ring-2 ring-card " : ""}${dot === "crit" ? "bg-bad" : "bg-warn"}`} title={dot === "crit" ? tx("problème à regarder") : tx("à surveiller")} />}
+            <Icon size={15} strokeWidth={1.75} aria-hidden />{name}{marks[id]}
+            {dot && <span className={`h-2 w-2 rounded-full ${dot === "crit" ? "bg-bad" : "bg-warn"}`} title={dot === "crit" ? tx("problème à regarder") : tx("à surveiller")} />}
           </button>
         );
       })}

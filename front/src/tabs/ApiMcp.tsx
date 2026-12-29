@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState, type ReactNode, type SubmitEvent } fr
 import { LOGIN, LoginRequired, read, ROOT, send } from "../api";
 import { Field, NoteLine, Switch } from "../components/form";
 import { Overlay } from "../components/Overlay";
-import { act, danger, input, primary, quiet, tabClass, tabMark, type Note } from "../lib/forms";
+import { act, danger, input, primary, quiet, tabClass, type Note } from "../lib/forms";
 import { Badge, Card, Count, Dim, Empty, Th } from "../components/ui";
 import { copyText } from "../lib/clipboard";
 import { dateTime } from "../lib/format";
@@ -77,7 +77,7 @@ function SubTabs({ tab, setTab, marks }: Readonly<{ tab: SubTab; setTab: (t: Sub
       {TABS.map(([id, label, Icon]) => (
         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
           className={tabClass(tab === id)}>
-          <Icon size={15} strokeWidth={1.75} aria-hidden />{label()}{marks[id] && <span className={tabMark(tab === id)}>{marks[id]}</span>}
+          <Icon size={15} strokeWidth={1.75} aria-hidden />{label()}{marks[id]}
         </button>
       ))}
     </div>

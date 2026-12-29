@@ -994,7 +994,6 @@ export const EN: Record<string, string> = {
   "À faire": "To do",
   "Nécessaire : sans ça, MyServices ne voit pas tout.": "Needed: without it, MyServices does not see everything.",
   "Autres suggestions": "Other suggestions",
-  "Facultatif : pour en voir davantage.": "Optional: to see more.",
   "Réglages de la recherche": "Search settings",
   "Fréquence (heures, 0 = coupée)": "Frequency (hours, 0 = off)",
   "Par défaut, le réseau de la machine hôte. Plusieurs possibles (un /24 au plus chacun), séparés par une virgule.": "By default, the network of the host machine. Several allowed (a /24 at most each), separated by a comma.",
