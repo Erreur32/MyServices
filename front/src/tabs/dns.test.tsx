@@ -29,6 +29,16 @@ describe("DNS page", () => {
   });
   it("records: each one with its servers and its state, the sections of a former address included", () => {
     const html = page(gap, "orphans");
-    for (const text of ["Tous les serveurs", "manque sur un serveur", "||x^", "Noms des machines suivies"]) expect(html).toContain(text);
+    for (const text of ["Tous les serveurs", "manque sur un serveur", "Règles perso", "Sources du contrôle"]) expect(html).toContain(text);
+    expect(html).not.toContain("Noms des machines suivies");   // on its own tab
+    expect(page(gap, "machines")).toContain("Noms des machines suivies");
+  });
+  it("head: the DNS tools only, the machine names have their own tile", () => {
+    const html = page(gap);
+    expect(html).toContain("AdGuard Home ×1");
+    expect(html).not.toContain("domaine contrôlé");
+    expect(html).toContain("Noms de machine");
+    expect(html).toContain("Voir les domaines");
+    expect(page({ issues: [] })).not.toContain("Voir les domaines");   // nothing to look at: no empty frame
   });
 });
