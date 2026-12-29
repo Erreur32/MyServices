@@ -165,15 +165,15 @@ class Technitium(StatusConnector):
             raise ConnectorError("zones DNS illisibles : droit « View » sur les zones à donner au compte du jeton")
         return rows((d.get("response") or {}).get(key))
 
-    def _records(self) -> list[dict]:
-        """The A and AAAA records of the zones held here, in the shape of AdGuard's rewrites."""
+    def _records(self) -> tuple[int, list[dict]]:
+        """How many zones are read here, and their A and AAAA records in the shape of AdGuard's rewrites."""
         zones = [z for z in self._zone_rows("/api/zones/list", "zones")
                  if z.get("type") in ("Primary", "Secondary") and z.get("name") and not z.get("internal") and not z.get("disabled") and not str(z["name"]).endswith(("in-addr.arpa", "ip6.arpa"))]
         if len(zones) > MAX_ZONES:
             raise ConnectorError(f"trop de zones DNS pour les lire toutes ({len(zones)}, {MAX_ZONES} au plus)")
         found = [r for z in zones for r in self._zone_rows("/api/zones/records/get", "records", domain=str(z["name"]), zone=str(z["name"]), listZone="true")]
-        return [{"domain": str(r.get("name", "")).rstrip(".").lower(), "answer": str(r["rData"]["ipAddress"]), "enabled": not r.get("disabled")}
-                for r in found if r.get("type") in ("A", "AAAA") and (r.get("rData") or {}).get("ipAddress")]
+        return len(zones), [{"domain": str(r.get("name", "")).rstrip(".").lower(), "answer": str(r["rData"]["ipAddress"]), "enabled": not r.get("disabled")}
+                            for r in found if r.get("type") in ("A", "AAAA") and (r.get("rData") or {}).get("ipAddress")]
 
     def collect(self) -> dict:
         d = self._post("/api/dashboard/stats/get", type="LastDay")
@@ -186,9 +186,10 @@ class Technitium(StatusConnector):
         if not self.conf.get("ip"):
             return self.out(None, facts, [])
         try:
-            records = self._records()
+            zones, records = self._records()
         except ConnectorError as e:   # the figures stay good: only the DNS page misses its records
             return self.out(None, facts, [str(e)])
+        facts.append(fact("Zones DNS lues", zones, None if zones else "warn"))   # Technitium hides the zones the account may not view, without an error
         return {**self.out(None, facts, []), "rewrites": records, "user_rules": []}
 
 

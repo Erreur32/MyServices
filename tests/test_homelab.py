@@ -220,6 +220,12 @@ class Technitium(Base):
         self.assertEqual([s[1] for s in SEEN].count("/api/zones/records/get"), 1)   # home.lan only
         self.assertNotIn("rewrites", self.conn("technitium", token="T").collect())
 
+    def test_no_zone_shown_to_the_account_is_said(self):
+        self.zones()
+        self.route("/api/zones/list", {"status": "ok", "response": {"zones": []}}, "POST")
+        read = self.conn("technitium", token="T", ip="10.0.0.1").collect()["facts"][-1]
+        self.assertEqual((read["label"], read["value"], read["tone"]), ("Zones DNS lues", "0", "warn"))
+
     def test_zones_refusees_gardent_les_chiffres(self):
         self.zones(status="error")
         d = self.conn("technitium", token="T", ip="10.0.0.1").collect()

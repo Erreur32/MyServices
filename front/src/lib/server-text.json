@@ -852,6 +852,7 @@
     "Réglages → Général → Sécurité → Clé d'API": "Settings → General → Security → API key",
     "Réglages → Web interface / API → Configurer un mot de passe d'application": "Settings → Web interface / API → Configure app password",
     "Réseau / DNS": "Network / DNS",
+    "Zones DNS lues": "DNS zones read",
     "Salon → Intégrations → Webhooks → Copier l'URL": "Channel → Integrations → Webhooks → Copy URL",
     "Samba : indiquer le nom du partage ; FTPS pour un FTP chiffré (certificat auto-signé accepté, réseau local).": "Samba: enter the share name; FTPS for encrypted FTP (self-signed certificate accepted, local network).",
     "Sans clé : la version seulement. Avec une clé d'API (Réglages → Compte → Clés d'API, à autoriser par l'admin) : les modèles proposés.": "Without a key: version only. With an API key (Settings → Account → API keys, to be allowed by the admin): the available models.",
