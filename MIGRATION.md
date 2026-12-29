@@ -5,6 +5,16 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.74.0 → 0.75.0
+
+**Nothing to do.** No database change and no new setting to fill in. The new DNS page is complete after the first collection.
+
+**Agents:** they stay at v24. Only to read an **Unbound in Docker** or a **CoreDNS**: run the install command of that machine's agent once more, with the DNS box ticked. The script that reads the DNS runs as root, so an automatic update does not replace it.
+
+**Technitium DNS:** to see its records on the DNS page, fill in « DNS server IP » in its connector, and give the account of the token the « View » permission on each zone. « DNS zones read » at 0 means that permission is missing, or that the server holds no zone.
+
+**Old addresses** of the DNS page still work.
+
 ## 0.73.0 → 0.74.0
 
 **Nothing to do.** No database change and no agent update.

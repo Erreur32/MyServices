@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.75.0 (2026-12-29)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **BIND, Unbound and CoreDNS are recognized** in the services, by their Docker image or their process.
 - **Local DNS read by the agent**: Unbound in Docker, and **CoreDNS** (native or in Docker; `hosts` and `file` plugins, `import` of a file or a snippet). An agent already installed with the DNS box needs its install command run once more to get the new script; nothing changes for the others.
