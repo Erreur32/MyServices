@@ -30,7 +30,7 @@ export function SshLastResort({ ip, advice }: Readonly<{ ip: string; advice?: Ad
   return (
     <InfoNote className="mt-2">
       {agent ? tx("L'agent lit déjà cette machine : le SSH n'apporterait rien de plus, sauf cas particulier.") : tx("Un agent est conseillé ici : sans clé à autoriser ni port à ouvrir. {0}", describeAdvice(ip, advice).why)}
-      {!agent && <>{" "}<button type="button" className="font-semibold text-link hover:underline" onClick={() => openEditor({ kind: "machine", ip, tab: "agent" })}>{tx("Installer l'agent")}</button></>}
+      {!agent && <button type="button" className={`${quiet} mt-2 px-2.5 py-1 text-xs`} onClick={() => openEditor({ kind: "machine", ip, tab: "agent" })}>{tx("Installer l'agent")}</button>}
     </InfoNote>
   );
 }

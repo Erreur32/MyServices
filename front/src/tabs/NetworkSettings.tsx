@@ -3,7 +3,7 @@
 //   Machines › Devices not followed: the machines found by the network search; the apps recognised: Connectors › Found, to link
 // No job setting here: the search frequency, networks and discreet mode live in Settings → Tasks and schedules, with every job.
 // Neutral frames, never a coloured frame inside another: the colour stays in the badges.
-import { Bell, EyeOff, ListChecks, Lightbulb, Radar, RefreshCw, Search, Timer } from "lucide-react";
+import { Bell, EyeOff, Lightbulb, ListChecks, Plug, Radar, RefreshCw, Search, Timer } from "lucide-react";
 import { Fragment, useCallback, useState, type ReactNode } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import type { Snapshot } from "../api";
@@ -116,7 +116,6 @@ export function NetworkSettings({ snap, parts }: Readonly<{ snap: Snapshot; part
           <h2 className="flex items-center gap-2 text-lg font-bold"><Radar size={18} aria-hidden />{tx("Découverte")}</h2>
           {todo.length ? <Badge tone="warn">{plural(todo.length, "chose à faire", "choses à faire")}</Badge> : <Badge tone="ok">{tx("rien d'obligatoire à faire")}</Badge>}
           {others.length > 0 && <Badge tone="info">{plural(others.length, "suggestion facultative", "suggestions facultatives")}</Badge>}
-          {apps.length > 0 && <a href="#settings/connectors/detected" className="text-sm text-link hover:underline">{plural(apps.length, "appli à activer", "applis à activer")} ›</a>}{/* the apps live in Connectors › Found, to link */}
           <span className="ml-auto flex items-center gap-2 text-sm font-semibold">{tx("Mode automatique")}<Switch on={cfg.auto} onChange={(on) => void saveAuto(on)} label={tx("Mode automatique")} /></span>
         </div>
         {/* what the mode does by itself, then what is always left to do by hand */}
@@ -139,6 +138,7 @@ export function NetworkSettings({ snap, parts }: Readonly<{ snap: Snapshot; part
           </div>
         </div>
         <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-line/60 pt-3">
+          {apps.length > 0 && <a href="#settings/connectors/detected" className={`${primary} no-underline`} title={tx("Ouvre Connecteurs › Détectés à relier")}><Plug size={14} aria-hidden />{plural(apps.length, "appli à activer", "applis à activer")}</a>}
           <button type="button" className={quiet} onClick={reopenAssistant} title={tx("Rouvre l'assistant : au début s'il est fini, sinon sur l'étape en attente")}><ListChecks size={14} aria-hidden />{tx("Revoir l'assistant de démarrage")}</button>
         </div>
         <NoteLine note={note} />

@@ -1,7 +1,7 @@
 // Réglages, sections sur le même état : « Tâches et
 // horaires » (Surveillance : modifiables, lancer maintenant) et « Sauvegarde et informations » (export de la configuration,
 // version de l'image et lien vers la dernière publiée, chemins, tailles).
-import { Activity, Bell, Check, Clock, ExternalLink, HardDrive, HeartPulse, Loader2, Pause, Play, Radar, RefreshCw, RotateCcw, Server, ShieldCheck, Timer, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Activity, Bell, CalendarClock, Check, Clock, ExternalLink, HardDrive, HeartPulse, Loader2, Pause, Play, Radar, RefreshCw, RotateCcw, Server, ShieldCheck, Timer, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { NoteLine, Switch } from "../components/form";
@@ -23,6 +23,7 @@ import { MailSettings } from "../components/MailSettings";
 import { ConfigTransfer } from "../components/ConfigTransfer";
 import { ScheduleHelp } from "../components/ScheduleHelp";
 import { OtherSchedules } from "../components/OtherSchedules";
+import { ViewTabs, type TabDef } from "../components/ViewTabs";
 
 export function SystemSettings({ part, snap }: Readonly<{ part: "mail" | "export" | "info" | "tasks"; snap: Snapshot }>) {
   const [st, setSt] = useState<SystemState | null>(null);
@@ -37,12 +38,24 @@ export function SystemSettings({ part, snap }: Readonly<{ part: "mail" | "export
   if (!st) return <p className="text-sm text-muted">{error ? `⚠ ${error}` : tx("Chargement…")}</p>;
   return (
     <div className="flex flex-col gap-4">
-      {part === "tasks" && <><Tasks tasks={st.tasks} netscan={st.netscan} beat={st.scheduler?.beat ?? null} reload={reload} /><OtherSchedules /><AutoDiscoveries machines={snap.data.machine_list} /></>}
+      {part === "tasks" && <TaskViews snap={snap}><Tasks tasks={st.tasks} netscan={st.netscan} beat={st.scheduler?.beat ?? null} reload={reload} /></TaskViews>}
       {part === "mail" && <MailSettings />}
       {part === "export" && <ConfigTransfer />}
       {part === "info" && <Info info={st.info} />}
     </div>
   );
+}
+
+type TaskView = "main" | "other";
+const TASK_VIEWS: readonly TabDef<TaskView>[] = [["main", tx("Tâches de MyServices"), Timer], ["other", tx("Autres horaires et recherches"), CalendarClock]];
+
+/** Two tabs: the tasks MyServices runs, then what is scheduled elsewhere or has no schedule (#settings/tasks/other) */
+export function TaskViews({ snap, children }: Readonly<{ snap: Snapshot; children: ReactNode }>) {
+  const view: TaskView = location.hash === "#settings/tasks/other" ? "other" : "main";
+  return <>
+    <ViewTabs label={tx("Tâches et horaires")} views={TASK_VIEWS} view={view} onPick={(v) => { location.hash = v === "other" ? "settings/tasks/other" : "settings/tasks"; }} />
+    {view === "main" ? children : <><OtherSchedules /><AutoDiscoveries machines={snap.data.machine_list} /></>}
+  </>;
 }
 
 /** Aligned columns from one row to the next: task, editable schedule, next run, button */

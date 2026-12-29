@@ -80,6 +80,7 @@ describe("lib/tabs", () => {
   it("navTrail : l'entrée et la sous-page d'une adresse (titre de page)", () => {
     expect(navTrail("#settings/tasks").item?.id).toBe("tasks");   // Collection › Tasks and schedules: a page of its own
     expect(navTrail("#settings/tasks").sub).toBeUndefined();
+    expect(navTrail("#settings/tasks/other").item?.id).toBe("tasks");   // its second tab stays on the same entry
     expect(navTrail("#settings/updates").item?.id).toBe("app");
     expect(navTrail("#settings/updates").sub?.id).toBe("updates");
     expect(navTrail("#virtualization").item?.id).toBe("virtualization");

@@ -144,7 +144,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
             : <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn">{tx("Adresse de MyServices invalide : http://hôte:port, sans chemin. Corrigez-la ci-dessous, la commande se met à jour.")}</p>}
           {before && url !== before && <p className="mt-2 text-sm text-muted">{pinned ? tx("La commande passe par le port https des agents ({0}) : le jeton et les relevés sont chiffrés, et la machine n'accepte que ce serveur. Elle doit pouvoir joindre ce port.", created.tls?.port ?? "")
             : tx("La commande utilise l'adresse https de MyServices : le jeton et les relevés sont chiffrés. La machine doit pouvoir joindre ce domaine.")}{" "}
-            {outsideProblem(before) !== "clear" && <button type="button" className="text-link underline" onClick={() => setUrl(before)}>{tx("Garder {0}", before)}</button>}</p>}
+            {outsideProblem(before) !== "clear" && <button type="button" className={`${quiet} ml-1 px-2 py-0.5 text-xs`} onClick={() => setUrl(before)}>{tx("Garder {0}", before)}</button>}</p>}
           {(!command || away || before || problem === "clear") && addressField}
           {clearNote}
           {command && url.startsWith("https:") && !pinned && <InfoNote className="mt-2">{tx("Si la commande s'arrête sur une erreur de certificat (SSL, TLS), rien n'a été envoyé : cette adresse n'a pas de certificat valable pour la machine. Mettez un certificat reconnu, ou l'adresse IP locale de MyServices en http si la machine est sur votre réseau.")}</InfoNote>}
@@ -171,7 +171,7 @@ export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{
           <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
             className={`inline-flex h-8 items-center rounded-lg border px-3 text-sm font-semibold ${kind === k ? "border-link bg-link/10 text-txt" : "border-line bg-bg2 text-muted hover:border-link"}`}>{k === "windows" ? "Windows" : "Linux"}</button>
         ))}
-        {kind === "linux" && onSsh && <button type="button" className="text-xs text-link underline" onClick={onSsh}>{tx("ou régler l'accès SSH de cette machine")}</button>}
+        {kind === "linux" && onSsh && <button type="button" className={`${quiet} px-2.5 py-1 text-xs`} onClick={onSsh}>{tx("ou régler l'accès SSH de cette machine")}</button>}
       </fieldset>
       <h3 className="mb-2 mt-4 text-sm font-semibold text-txt">{tx("Ce que l'agent peut lire")}</h3>
       {optionsForm}

@@ -1,10 +1,10 @@
 // Étape « Le réseau » de l'assistant, volontairement simple : trois états (pas encore cherché, en cours, résultat), une seule décision
 // (quelles machines suivre). Ni accès SSH, ni connecteurs, ni appareils oubliés : l'étape suivante s'occupe de la façon de lire chaque machine.
-import { Check, Loader2, Monitor, Plus, Search } from "lucide-react";
+import { Check, Loader2, Monitor, Plus, RefreshCw, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { send } from "../api";
 import { appIcon } from "../lib/appIcons";
-import { act, primary, type Note } from "../lib/forms";
+import { act, primary, quiet, type Note } from "../lib/forms";
 import { byCount, tx } from "../lib/i18n";
 import { netState, osOf, roleOf, tagsOf, worthFollowing } from "../lib/netScan";
 import { pokeScan, rereadMachines } from "../lib/scan";
@@ -65,7 +65,7 @@ export function AssistantNetwork({ net, reload, known, onManual }: Readonly<{ ne
         <p className="mt-2 text-sm text-muted">{tx("Allumez d'abord les machines à trouver : une machine éteinte ne répond pas.")}</p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
           <button type="button" className={primary} disabled={busy} onClick={() => void start()}><Search size={14} aria-hidden />{tx("Lancer la recherche")}</button>
-          <button type="button" className="text-sm text-link hover:underline" onClick={onManual}>{tx("ou ajouter une machine à la main")}</button>
+          <button type="button" className={quiet} onClick={onManual}><Plus size={14} aria-hidden />{tx("Ajouter à la main")}</button>
         </div>
         <NoteLine note={note} />
       </div>
@@ -114,7 +114,11 @@ export function AssistantNetwork({ net, reload, known, onManual }: Readonly<{ ne
       <NoteLine note={note} />
       <div className="flex flex-col gap-2 border-t border-line/60 pt-3 text-sm text-muted">
         {others.length > 0 && <p>{tx("Autres appareils : téléphones, caméras, objets connectés. MyServices peut seulement dire s'ils répondent ; ils s'ajoutent plus tard dans Machines › Appareils non suivis.")}</p>}
-        <p>{tx("Une machine manque ? Allumez-la puis")} <button type="button" className="text-link hover:underline disabled:opacity-50" disabled={busy} onClick={() => void start()}>{tx("relancez la recherche")}</button>{tx(", ou")} <button type="button" className="text-link hover:underline" onClick={onManual}>{tx("ajoutez-la à la main")}</button>.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-auto">{tx("Une machine manque ? Allumez-la et relancez, ou ajoutez-la.")}</span>
+          <button type="button" className={`${quiet} px-2.5 py-1 text-xs`} disabled={busy} onClick={() => void start()}><RefreshCw size={14} aria-hidden />{tx("Relancer la recherche")}</button>
+          <button type="button" className={`${quiet} px-2.5 py-1 text-xs`} onClick={onManual}><Plus size={14} aria-hidden />{tx("Ajouter à la main")}</button>
+        </div>
       </div>
     </div>
   );
