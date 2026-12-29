@@ -302,7 +302,6 @@ export function Network({ snap, onMachine, route, initial }: Readonly<{ snap: Sn
   const box = internet.find((c) => c.connector !== "unifi"), boxFact = box?.facts?.find((x) => x.tone === "bad" || x.tone === "warn") ?? box?.facts?.[0];
   const gearKinds = { gw: gearAll.filter(isGateway).length, sw: gearAll.filter((r) => /switch|^usw|^us-/i.test(`${r.gear?.type ?? ""} ${r.gear?.model ?? ""}`)).length };
   const gearWords = [gearKinds.gw ? plural(gearKinds.gw, "passerelle") : "", gearKinds.sw ? plural(gearKinds.sw, "switch", "switches") : "", gearAll.length - gearKinds.gw - gearKinds.sw > 0 ? plural(gearAll.length - gearKinds.gw - gearKinds.sw, "borne") : ""].filter(Boolean);
-  const sourceNames = [...new Set([...net.map((c) => c.label), ...cards.map((c) => c.label)])];
   const openWatch = (w: Watch) => { if (w.href) location.hash = w.href.slice(1); else pickSub(w.sub); };
   const firstView = SUBS.find((v) => v !== "watch" && has[v])!;
   const view = usePageView(route.replace("#network/freebox", "#network/box"), "network", SUBS, initial?.alert ? "list" : firstView);   // the menu's dot: the list on « Alerts »
@@ -311,7 +310,7 @@ export function Network({ snap, onMachine, route, initial }: Readonly<{ snap: Sn
 
   return (
     <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={NetworkIcon} title={tx("Réseau")} tags={<HeadTags counts={gearWords} others={devAll.length > 0 ? [tx("{0} appareils", devAll.length)] : []} sources={sourceNames} at={snap.data.generated} />} actions={<>{snap.me.role === "admin" && <ConnectorsLink category="Réseau / DNS" />}<PeriodSwitch value={hours} onChange={setHours} /></>} />
+      <PageHead icon={NetworkIcon} title={tx("Réseau")} tags={<HeadTags counts={gearWords} others={devAll.length > 0 ? [tx("{0} appareils", devAll.length)] : []} at={snap.data.generated} />} actions={<>{snap.me.role === "admin" && <ConnectorsLink category="Réseau / DNS" />}<PeriodSwitch value={hours} onChange={setHours} /></>} />
       <Figures box={box} boxFact={boxFact} gearAll={gearAll} gearDown={gearDown} updates={updates} wifi={all("wifi").length} wired={all("wired").length} devAll={devAll} unfollowed={unfollowed} hours={hours} stamp={snap.data.generated} onlyFreebox={current === "box"} />
 
       {current === "unifi" && <><UnifiCards /><UnifiSfp admin={snap.me.role === "admin"} /></>}
