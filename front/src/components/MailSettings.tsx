@@ -6,7 +6,7 @@ import { Copyable, Field, NoteLine } from "./form";
 import { SecretInput } from "./SecretInput";
 import { IconChoice } from "./IconChoice";
 import { Badge, Card } from "./ui";
-import { act, input, primary, quiet, type Note } from "../lib/forms";
+import { act, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import { InfoNote } from "./InfoNote";
 
@@ -114,7 +114,7 @@ export function MailSettings() {
   );
   const actions = (
     <div className="flex flex-wrap gap-2">
-      {myEmail === "" && <InfoNote tone="warn" className="w-full">{tx("Le test est envoyé à l'adresse de votre profil, qui est vide : ")}<a href="#profile" className="underline">{tx("l'ajouter dans Profil")}</a>.</InfoNote>}
+      {myEmail === "" && <InfoNote tone="warn" className="w-full">{tx("Le test est envoyé à l'adresse de votre profil, qui est vide : ")}<a href="#profile" className={linkBtn}>{tx("l'ajouter dans Profil")}</a>.</InfoNote>}
       <button type="button" className={quiet} disabled={busy || !(advanced ? st.host : relay.trim())} onClick={() => void test()} title={tx("Essaie ce qui est saisi, sans l'enregistrer, et envoie un message à l'adresse de votre profil")}><Send size={14} aria-hidden />{tx("Tester")}</button>
       <button type="submit" className={primary} disabled={busy}><Mail size={14} aria-hidden />{tx("Enregistrer")}</button>
     </div>
@@ -131,7 +131,7 @@ export function MailSettings() {
           {actions}
           <NoteLine note={note} />
           <MailHelp open={failed} />
-          <button type="button" className="inline-flex items-center gap-1.5 self-start text-xs text-link hover:underline" onClick={() => setAdvanced(true)}><SlidersHorizontal size={12} aria-hidden />{tx("Réglages avancés (SMTP complet)")}</button>
+          <button type="button" className={`${linkBtn} self-start`} onClick={() => setAdvanced(true)}><SlidersHorizontal size={12} aria-hidden />{tx("Réglages avancés (SMTP complet)")}</button>
         </form>
       </Card>
     );
@@ -162,7 +162,7 @@ export function MailSettings() {
         {actions}
         <NoteLine note={note} />
         <SmtpHelp open={failed} />
-        <button type="button" className="inline-flex items-center gap-1.5 self-start text-xs text-link hover:underline" onClick={() => setAdvanced(false)}>{tx("Retour au réglage simple")}</button>
+        <button type="button" className={`${linkBtn} self-start`} onClick={() => setAdvanced(false)}>{tx("Retour au réglage simple")}</button>
       </form>
     </Card>
   );

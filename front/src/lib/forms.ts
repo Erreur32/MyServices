@@ -46,3 +46,12 @@ export function worstTone(anyBad: boolean, any: boolean): "ok" | "warn" | "bad" 
 }
 
 export const GREY_CARDS = "[&_:where(.rounded-xl.border-line:not(.border-l-4))]:border-dim/50 [&_:where(.rounded-2xl.border-line:not(.border-l-4))]:border-dim/50";
+
+/** One look for every row of tabs of the app: each tab has its own ground, the open one a soft tint of the theme colour with a line on top */
+export const tabClass = (active: boolean): string =>
+  `flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg border border-b-0 px-3.5 py-2 text-sm font-semibold transition-colors ${active ? "border-link/50 bg-link/15 text-txt shadow-[inset_0_2px_0_rgb(var(--link)/0.7)]" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`;
+
+/** A small button for an action or a way to another page, on a line of text or in a frame: never a blue underlined link */
+export const linkBtn = "inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-bg2 px-2 py-0.5 align-middle text-xs font-semibold text-txt no-underline transition-colors hover:border-link hover:bg-link/10 disabled:opacity-50";
+/** A name, a count or an address that opens its page: plain text, the theme colour on hover only */
+export const nameLink = "text-txt no-underline hover:text-link";

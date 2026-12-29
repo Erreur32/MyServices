@@ -14,7 +14,7 @@ from msv.api import common
 from msv.api import server as core
 from msv.core import auth as auth_mod
 from msv.core.auth import AuthError
-from msv.api.common import API, COOKIE, TOO_MANY_FAILURES, admin_only, admin_write, deny, ip_of, store
+from msv.api.common import API, COOKIE, TOO_MANY_FAILURES, admin_only, admin_write, deny, ip_of, session_admin, store
 from msv.core.plural import plural
 
 ACCOUNTS_OFF = "comptes désactivés"
@@ -60,7 +60,7 @@ def notifications_state(request: Request):
             "sensors": [{"id": k, "label": v[0], "icon": v[1]} for k, v in notifications.SENSORS.items()],
             "machines": [{"ip": ip, "name": nm} for ip, nm in names.items()],
             "kinds": [{"id": k, "label": v[0], "group": v[1]} for k, v in alerts.KINDS.items()], "groups": alerts.GROUPS,
-            "examples": [{"name": e["name"], "kind": e["kind"]} for e in notifications.EXAMPLES]}
+            "examples": [{k: e[k] for k in ("name", "kind", "config")} for e in notifications.EXAMPLES]}
 
 
 @router.post(API + "/notifications", tags=["notifications"], summary="Ajouter une notification (admin)")
@@ -119,6 +119,26 @@ def revoke_other_sessions(request: Request):
     n = store().revoke_others(u["username"], request.cookies.get(COOKIE))
     store().audit("autres sessions fermées", u["username"], ip_of(request), plural(n, "session"))
     return {"ok": True, "closed": n, "message": plural(n, "autre session fermée", "autres sessions fermées")}
+
+
+@router.get(API + "/security/sessions", tags=["comptes"], summary="Sessions ouvertes de tous les comptes (session admin)")
+def open_sessions(request: Request):
+    if denied := session_admin(request):
+        return denied
+    return {"sessions": store().all_sessions(request.cookies.get(COOKIE))}
+
+
+@router.delete(API + "/security/sessions/{sid}", tags=["comptes"], summary="Fermer une session d'un compte (session admin)")
+def close_open_session(sid: str, request: Request):
+    if denied := session_admin(request):
+        return denied
+    if any(x["id"] == sid and x["current"] for x in store().all_sessions(request.cookies.get(COOKIE))):
+        return deny(400, "session en cours : utiliser Se déconnecter")
+    name = store().close_session(sid)
+    if name is None:
+        return deny(404, "session déjà fermée")
+    store().audit("session fermée (admin)", request.state.user["username"], ip_of(request), name)
+    return {"ok": True}
 
 
 class SessionDays(BaseModel):

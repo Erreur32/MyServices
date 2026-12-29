@@ -9,7 +9,7 @@ import { Markdown } from "../components/Markdown";
 import { Badge, Card, Dim } from "../components/ui";
 import { parseChangelog } from "../lib/changelog";
 import { appVersion } from "../lib/format";
-import { quiet } from "../lib/forms";
+import { linkBtn, quiet } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import { GITHUB } from "../lib/links";
 
@@ -76,13 +76,13 @@ export function AboutSettings({ snap }: Readonly<{ snap: Snapshot }>) {
       <Card>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span className="text-dim">{tx("Auteur")}</span>
-          <a className="inline-flex items-center gap-1 text-link hover:underline" href="https://github.com/Erreur32" target="_blank" rel="noopener noreferrer"><GithubIcon size={14} aria-hidden />Erreur32</a>
+          <a className={linkBtn} href="https://github.com/Erreur32" target="_blank" rel="noopener noreferrer"><GithubIcon size={14} aria-hidden />Erreur32</a>
           <span className="text-dim">·</span>
-          <a className="inline-flex items-center gap-1 text-link hover:underline" href={GITHUB} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} aria-hidden />{tx("Dépôt du projet")}</a>
+          <a className={linkBtn} href={GITHUB} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} aria-hidden />{tx("Dépôt du projet")}</a>
           <span className="text-dim">·</span>
-          <a className="inline-flex items-center gap-1 text-link hover:underline" href={`${GITHUB}/issues`} target="_blank" rel="noopener noreferrer">{tx("Signaler un problème")}</a>
+          <a className={linkBtn} href={`${GITHUB}/issues`} target="_blank" rel="noopener noreferrer">{tx("Signaler un problème")}</a>
           <span className="text-dim">·</span>
-          <span className="text-muted">{tx("Schémas générés avec")} <a className="text-link hover:underline" href="https://github.com/tt-a1i/archify" target="_blank" rel="noopener noreferrer">Archify</a></span>
+          <span className="text-muted">{tx("Schémas générés avec")} <a className={linkBtn} href="https://github.com/tt-a1i/archify" target="_blank" rel="noopener noreferrer">Archify</a></span>
         </div>
       </Card>
     </div>

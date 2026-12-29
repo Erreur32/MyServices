@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { Field, NoteLine } from "../components/form";
 import { IconChoice, type IconOption } from "../components/IconChoice";
+import { OpenSessions } from "../components/OpenSessions";
 import { Overlay } from "../components/Overlay";
 import { Panel, PanelNotes, PanelRow } from "../components/Panel";
 import { PasswordRules } from "../components/PasswordRules";
@@ -13,7 +14,7 @@ import { Badge, Count, Dim, Loading, Td, Th } from "../components/ui";
 import { ViewTabs, type TabDef } from "../components/ViewTabs";
 import { useSort } from "../lib/filter";
 import { dateTime } from "../lib/format";
-import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
+import { act, danger, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import { checkPassword, okField, PASSWORD_MIN } from "../lib/password";
 import { useRoute } from "../lib/route";
@@ -68,7 +69,7 @@ function Members({ users, me, error, reload }: Readonly<{ users: User[]; me: str
   return (
     <Panel icon={Users} title={tx("Comptes")} right={<Count n={users.length} />} foot={<>
       <button type="button" className={primary} onClick={() => { setNote(null); setAdding(true); }}><UserPlus size={14} aria-hidden />{tx("Ajouter un compte")}</button>
-      <a href="#profile/security" className="ml-auto inline-flex items-center gap-1 whitespace-nowrap font-semibold text-link hover:underline">{tx("Mon mot de passe et mes sessions")}<ArrowRight size={14} aria-hidden /></a>
+      <a href="#profile/security" className={`${linkBtn} ml-auto`}>{tx("Mon mot de passe et mes sessions")}<ArrowRight size={14} aria-hidden /></a>
     </>}>
       <PanelNotes>
         {error && <p className="text-bad">⚠ {error}</p>}
@@ -210,19 +211,23 @@ function SessionDays() {
   const [days, setDays] = useState(""), [note, setNote] = useState<Note>(null), [cur, setCur] = useState<number | null>(null);
   useEffect(() => { read<{ days: number }>("me/sessions").then((r) => { setCur(r.days); setDays(String(r.days)); }).catch(() => undefined); }, []);
   const n = Number(days), valid = Number.isInteger(n) && n >= 1 && n <= 90;
-  const save = async (e: Submitted) => {
-    e.preventDefault();
-    if (valid && await act(() => send("PUT", "security/session-days", { days: n }), tx("enregistré : {0} jours", n), setNote)) setCur(n);
+  /** Saved as soon as it changes: a click on a length, or leaving the field (Enter too); a wrong number goes back to the saved one */
+  const save = async (d: number) => {
+    if (d === cur) return;
+    if (await act(() => send("PUT", "security/session-days", { days: d }), tx("enregistré : {0} jours", d), setNote)) setCur(d);
+    else setDays(String(cur ?? ""));
   };
+  const leave = () => { if (valid) void save(n); else setDays(String(cur ?? "")); };
   return (
-    <Panel icon={Timer} title={tx("Durée des sessions")} onSubmit={save} foot={<button type="submit" className={primary} disabled={!valid || n === cur}>{tx("Enregistrer")}</button>}>
+    <Panel icon={Timer} title={tx("Durée des sessions")} onSubmit={(e: Submitted) => { e.preventDefault(); leave(); }}>
       <PanelRow label={tx("Jours")}>
-        {DAYS.map((d) => <button key={d} type="button" aria-pressed={n === d} onClick={() => setDays(String(d))}
+        {DAYS.map((d) => <button key={d} type="button" aria-pressed={n === d} onClick={() => { setDays(String(d)); void save(d); }}
           className={`rounded-full border px-2.5 py-1 text-xs font-medium ${n === d ? "border-link bg-link/15 text-txt" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`}>{d}</button>)}
-        <input className={`${input} !w-20 py-1`} type="number" min={1} max={90} value={days} onChange={(e) => setDays(e.target.value)} aria-label={tx("Jours")} />
+        <input className={`${input} !w-20 py-1`} type="number" min={1} max={90} value={days} onChange={(e) => setDays(e.target.value)} onBlur={leave} aria-label={tx("Jours")} />
       </PanelRow>
       <PanelNotes>
         <NoteLine note={note} />
+        <OpenSessions />
       </PanelNotes>
     </Panel>
   );

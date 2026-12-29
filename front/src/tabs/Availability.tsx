@@ -6,10 +6,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { read, type Snapshot } from "../api";
 import { eventKeyOf, outagesHref, rootDomain, rowKind, type RowKind } from "../lib/availability";
 import { useFilter, type Chip, type Facet, type Selected } from "../lib/filter";
-import { input } from "../lib/forms";
+import { input, linkBtn } from "../lib/forms";
 import { dateTime, hm, longDay } from "../lib/format";
 import { LANG, plural, tx } from "../lib/i18n";
-import { ChipButton, Empty } from "../components/ui";
+import { ChipButton, Empty, FilterSwitch } from "../components/ui";
 import { Dot } from "../components/marks";
 import { PageHead } from "../components/PageHead";
 import type { ReactNode } from "react";
@@ -142,7 +142,7 @@ function Outages({ x }: Readonly<{ x: Item }>) {
   const when = x.last_down ? tx("Dernière coupure le {0}", dateTime(x.last_down * 1000)) : "";
   const title = [tx("Un quart d'heure où il n'a pas répondu, même une minute"), when, href ? tx("Voir les événements de cette coupure") : ""].filter(Boolean).join(". ");
   return href
-    ? <a href={href} title={title} className="block whitespace-nowrap text-bad hover:underline">{label}</a>
+    ? <a href={href} title={title} className="block whitespace-nowrap text-bad no-underline hover:brightness-125">{label}</a>
     : <span title={title} className="block whitespace-nowrap text-bad">{label}</span>;
 }
 
@@ -155,7 +155,7 @@ function Restarts({ x }: Readonly<{ x: Item }>) {
   const at = x.last_restart ? "/" + String(Math.floor(x.last_restart)) : "";
   const href = k ? `#history/events/${encodeURIComponent(k)}${at}` : null;
   return href
-    ? <a href={href} title={title} className="block whitespace-nowrap text-dim hover:underline">{label}</a>
+    ? <a href={href} title={title} className="block whitespace-nowrap text-dim no-underline hover:brightness-125">{label}</a>
     : <span title={title} className="block whitespace-nowrap text-dim">{label}</span>;
 }
 
@@ -200,16 +200,16 @@ function Filters({ f }: Readonly<{ f: ReturnType<typeof useFilter<Item>> }>) {
     <div className="flex flex-col gap-2.5 border-b border-line bg-bg px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className={CAPTION}>{tx("Voir")}</span>
-        {chips("kind").map((c) => <ChipButton key={c.value} on={c.on} count={c.count} label={c.label} onClick={() => f.toggle("kind", c.value)} />)}
+        {chips("kind").map((c) => <FilterSwitch key={c.value} on={c.on} count={c.count} label={c.label} onClick={() => f.toggle("kind", c.value)} />)}
         <input type="search" aria-label={tx("Rechercher")} className={`${input} min-w-[12rem] flex-1 !py-1 text-sm`} value={f.query} onChange={(e) => f.setQuery(e.target.value)} placeholder={tx("Nom, machine, adresse…")} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {choice("machine", tx("Machine"), tx("Toutes"))}
         {choice("domain", tx("Domaine"), tx("Tous"))}
         <span className={`${CAPTION} sm:ml-1.5`}>{tx("État")}</span>
-        {chips("state").map((c) => <ChipButton key={c.value} on={c.on} count={c.count} mark={<Dot tone={c.value as State} />} label={c.label} onClick={() => f.toggle("state", c.value)} />)}
+        {chips("state").map((c) => <FilterSwitch key={c.value} on={c.on} count={c.count} mark={<Dot tone={c.value as State} />} label={c.label} onClick={() => f.toggle("state", c.value)} />)}
         <span className="ml-auto text-xs text-muted">{tx("{0} sur {1}", f.shown.length, f.total)}</span>
-        {f.active > 0 && <button type="button" className="text-xs text-link hover:underline" onClick={f.reset}>{tx("Tout effacer")}</button>}
+        {f.active > 0 && <button type="button" className={linkBtn} onClick={f.reset}>{tx("Tout effacer")}</button>}
       </div>
     </div>
   );

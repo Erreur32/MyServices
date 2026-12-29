@@ -1,28 +1,26 @@
-// Alertes, in the side menu: five sub-pages over the same channels. The alerts warn of a problem (rules on the events); the
-// notifications are messages one composes (reports of machines at a set time, filtered live events). What was sent: both, one page.
-import { useEffect, useMemo, type ReactNode } from "react";
+// Notifications, in the side menu, three pages: the channels (where it goes), the messages (what is sent and when), the sendings.
+import { useEffect, useMemo } from "react";
 import type { Snapshot } from "../api";
 import { OffKinds } from "../components/OffKinds";
 import { unlinkedKinds } from "../lib/alertKinds";
+import { useRoute } from "../lib/route";
 import { showInUrl } from "../lib/settingsNav";
 import { Alerts } from "./Alerts";
-import { Notifications } from "./Notifications";
+import { Messages } from "./Messages";
 
-const PARTS = ["channels", "rules", "notifications", "examples", "sent"] as const;
-type Part = (typeof PARTS)[number];
+type Part = "channels" | "messages" | "sent";
+/** The pages that became « Messages »: their addresses still open it */
+const MOVED = new Set(["rules", "notifications", "examples"]);
 
-/** #settings/alerts/<part>; the old « alerts » sub-tab opens the channels, a bare address too */
-function partOf(v?: string): Part {
-  return PARTS.find((p) => p === v) ?? "channels";
+/** #settings/alerts/<part>; a bare address opens the channels */
+export function partOf(v?: string): Part {
+  if (v === "sent") return v;
+  return v === "messages" || MOVED.has(v ?? "") ? "messages" : "channels";
 }
 
 export function NotificationsHub({ snap }: Readonly<{ snap: Snapshot }>) {
-  const part = partOf(location.hash.split("/")[2]);
+  const part = partOf(useRoute().split("/")[2]);
   const off = useMemo(() => unlinkedKinds(snap), [snap]);
   useEffect(() => showInUrl(`settings/alerts/${part}`, true), [part]);
-  let page: ReactNode;
-  if (part === "notifications" || part === "examples") page = <Notifications part={part} />;
-  else if (part === "sent") page = <div className="flex flex-col gap-4"><Alerts part="sent" /><Notifications part="sent" /></div>;
-  else page = <Alerts part={part} />;
-  return <OffKinds.Provider value={off}>{page}</OffKinds.Provider>;
+  return <OffKinds.Provider value={off}>{part === "messages" ? <Messages /> : <Alerts key={part} part={part} />}</OffKinds.Provider>;
 }

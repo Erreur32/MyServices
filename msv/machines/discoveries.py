@@ -14,7 +14,7 @@ AUTO, FIRST, MANUAL = "auto", "first", "manual"      # mode : toute seule / une 
 TODO, SUGGEST = "todo", "suggest"                    # nécessaire / facultatif
 
 
-DEVICES_PAGE = "#settings/machines/devices"   # Machines › Devices not followed: where the network search lands
+DEVICES_PAGE = "#settings/discovery"   # Machines › Discovery: where the network search lands
 
 
 def build(i: dict) -> list[dict]:
@@ -40,7 +40,7 @@ def build(i: dict) -> list[dict]:
     if not i.get("net_has_run"):
         add("network", "Machines du réseau (recherche réseau)", AUTO if net_every else MANUAL,
             f"Se lance toute seule : la première dans la minute, puis toutes les {net_every:g} h (lecture seule, un /24 au plus)." if net_every
-            else "Répétition automatique coupée (Collecte › Découverte) : à lancer à la main.",
+            else "Répétition automatique coupée (Machines › Découverte) : à lancer à la main.",
             None, None, "ok" if net_every else "info", "première recherche dans la minute" if net_every else "jamais lancée",
             {"label": "Chercher maintenant", "run": "netscan", "href": DEVICES_PAGE})
     else:
@@ -60,11 +60,11 @@ def build(i: dict) -> list[dict]:
         add("backups-default", "Dossier /home/backup", FIRST,
             "Vérifié une seule fois, à la première lecture SSH de chaque machine : s'il existe, la sauvegarde est suivie tout de suite. "
             "Si vous la retirez ensuite, elle ne revient pas.", None, None, "ok" if done >= n else "info", f"{plural(done, 'machine vérifiée', 'machines vérifiées')} sur {n}",
-            {"label": "Voir Sauvegardes", "href": "#settings/backups"})
+            {"label": "Voir Sauvegardes", "href": "#backups" if i.get("backups_enabled") else "#settings/backups/add"})
     add("backups-other", "Autres dossiers de sauvegarde", MANUAL,
         "Jamais automatique : cliquer sur « Chercher » dans Sauvegardes › Ajouter des sauvegardes (ajoutez vos emplacements dans « Autres emplacements »), puis cocher et suivre.",
         i.get("backups_search_last"), None, SUGGEST if n and not i.get("backups_search_last") else "info",
-        "pas encore cherché" if n and not i.get("backups_search_last") else "", {"label": "Chercher des sauvegardes", "href": "#settings/backups"})
+        "pas encore cherché" if n and not i.get("backups_search_last") else "", {"label": "Chercher des sauvegardes", "href": "#settings/backups/add"})
     add("cron", "Tâches planifiées de sauvegarde (cron, timers)", AUTO,
         "Lues par SSH à chaque passage des sauvegardes ; les nouvelles apparaissent dans l'onglet Sauvegardes. Rien à faire."
         if i.get("backups_enabled") else "Lues à chaque passage des sauvegardes, une fois l'onglet Sauvegardes activé (suivre un premier dossier).",

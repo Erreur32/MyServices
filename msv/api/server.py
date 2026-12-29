@@ -242,7 +242,7 @@ def _after_success(name: str) -> None:
     if name == "collect":
         keep_availability()
         threading.Thread(target=auto_backup_default, daemon=True, name="auto-backup").start()
-        threading.Thread(target=auto_adguard, daemon=True, name="auto-adguard").start()
+        threading.Thread(target=move_apps, daemon=True, name="move-apps").start()
     if name in ("collect", "health", "backups"):
         build_map()
     if name in ("watch", "health"):
@@ -284,33 +284,16 @@ def _wait(name: str) -> None:
         run_chain(["watch"], "après la collecte")   # its events at once, not at the next :15 / :45 (a run on the same data.json counts for nothing twice)
 
 
-_AUTO_ADGUARD = threading.Lock()
+_MOVE_APPS = threading.Lock()
 
 
-def auto_adguard() -> None:
-    """Après une collecte : AdGuard Home vu dans les conteneurs d'une machine lue par SSH = connecteur AdGuard branché (« adguard » posé dans
-    services-meta.json), une seule fois par machine ; la collecte suivante le lit et active l'onglet DNS."""
-    if not _AUTO_ADGUARD.acquire(blocking=False):
-        return
-    try:
-        from msv.core import autodetect
-        from msv.machines import setup
-        meta = json.loads(setup.META.read_text(encoding="utf-8")) if setup.META.exists() else {}
-        dock = json.loads((Path(CFG["cache_dir"]) / "docker.json").read_text(encoding="utf-8")).get("data", {})
-        found = autodetect.adguard(meta.get("machines", {}), dock, Path(CFG["state_dir"]) / "adguard-auto.json")
-        if found:
-            for ip, name in found.items():
-                meta["machines"][ip]["adguard"] = name
-                log(f"AdGuard Home trouvé sur {meta['machines'][ip].get('name', ip)} ({name}) : connecteur branché automatiquement (Machines pour le retirer)")
-            import contextlib
-            import io
-            with contextlib.redirect_stdout(io.StringIO()):
-                setup.save(setup.META, meta)
-            run_chain(["collect"], "AdGuard Home trouvé")
-    except (OSError, ValueError, KeyError) as e:
-        log(f"⚠ détection d'AdGuard : {type(e).__name__}: {e}")
-    finally:
-        _AUTO_ADGUARD.release()
+def move_apps() -> None:
+    """The AdGuard Home a machine declares becomes a connector (core/apps_migration.py), once per machine."""
+    from msv.collect import system
+    from msv.core import apps_migration
+    with _MOVE_APPS:
+        if apps_migration.catch_up(Path(CFG["meta"]), Path(CFG["state_dir"]) / apps_migration.STATE_FILE, log):
+            system.reload_config(sys.modules[__name__])
 
 
 _AUTO_BACKUP = threading.Lock()
@@ -1060,7 +1043,7 @@ def prepare_ssh() -> None:
     except (OSError, subprocess.SubprocessError):
         fp = []
     log(f"clé SSH de l'app : {fp[1] if len(fp) > 1 else '?'} ; la clé publique et la commande pour l'autoriser (sur l'hôte et sur "
-        "chaque machine lue par SSH) sont dans la page, Machines › Connexions SSH")
+        "chaque machine lue par SSH) sont dans la page, Agents et SSH › Connexions SSH")
 
 
 def first_meta() -> None:
@@ -1149,6 +1132,7 @@ def start() -> None:
                      for n, t in TASKS.items())
     log(f"MyServices : page http://<hôte>:{PORT}{PREFIX}, horaires : {plan}")
     first_meta()
+    move_apps()
     if not Path(CFG["meta"]).exists():
         log(f"⚠ {CFG['meta']} absent : rien ne sera collecté avant la configuration. Importer une installation "
             "(import_install.py), ajouter une machine dans la page (Machines), ou lancer : "

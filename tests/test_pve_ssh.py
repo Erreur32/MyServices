@@ -84,6 +84,16 @@ class PveSsh(unittest.TestCase):
         r = rows[0]
         self.assertEqual((r["connector"], r["via"], r["url"], r["ok"], r["version"]), ("proxmox", "ssh", "https://10.0.0.5:8006", True, "8.2.4"))
 
+    def test_a_connector_that_fails_leaves_its_host_to_the_agent_or_ssh(self):
+        api = {"connector": "proxmox", "name": "api", "url": "https://10.0.0.5:8006", "ok": True, "stale": False}
+        other = {"connector": "esxi", "name": "esx", "url": "https://10.0.0.5", "ok": True}
+        self.assertEqual(pve_ssh.answering([api, other]), {"10.0.0.5"})
+        failed = {**api, "stale": True}
+        self.assertEqual(pve_ssh.answering([failed, {**api, "ok": False}]), set())
+        read = {"connector": "proxmox", "ip": "10.0.0.5", "ok": True, "via": "agent"}
+        self.assertEqual(pve_ssh.in_reserve([failed, other], [read]), [other, read])
+        self.assertEqual(pve_ssh.in_reserve([failed], [{**read, "ok": False}]), [failed])   # neither answers: one row, not two
+
 
 if __name__ == "__main__":
     unittest.main()

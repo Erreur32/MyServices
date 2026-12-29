@@ -12,7 +12,7 @@ import { plural, tx } from "../lib/i18n";
 import { NETWORK_CARDS, hasNetwork } from "../lib/network";
 import type { ServiceStatus } from "../types";
 import { Badge, Cards, Count, Dim, Empty, FilterBar, Table, Td, Th } from "../components/ui";
-import { quiet } from "../lib/forms";
+import { linkBtn, quiet } from "../lib/forms";
 import { StatTile } from "../components/StatTile";
 import { HistoryTile, useNetworkHistory } from "../components/HistoryTile";
 import { BandwidthTile } from "../components/BandwidthTile";
@@ -434,7 +434,7 @@ export function Network({ snap, onMachine, route, initial }: Readonly<{ snap: Sn
                 </div>
               ))}
             </Cards>
-            {snap.data.dns && <p className="text-sm text-muted">{tx("Résolution des noms (AdGuard, Pi-hole…) :")} <a href="#dns" className="text-link hover:underline">{tx("onglet DNS")}</a></p>}
+            {snap.data.dns && <p className="text-sm text-muted">{tx("Résolution des noms (AdGuard, Pi-hole…) :")} <a href="#dns" className={linkBtn}>{tx("onglet DNS")}</a></p>}
           </FoldSection>
         )}
         </>

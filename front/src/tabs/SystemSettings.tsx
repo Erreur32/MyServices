@@ -1,21 +1,22 @@
 // Réglages, sections sur le même état : « Tâches et
 // horaires » (Surveillance : modifiables, lancer maintenant) et « Sauvegarde et informations » (export de la configuration,
 // version de l'image et lien vers la dernière publiée, chemins, tailles).
-import { Activity, Bell, Check, Clock, ExternalLink, HardDrive, HeartPulse, Loader2, Pause, Play, Radar, RefreshCw, RotateCcw, Server, ShieldCheck, Timer, TriangleAlert, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Activity, Bell, CalendarClock, Check, Clock, ExternalLink, HardDrive, HeartPulse, Loader2, Pause, Play, Radar, RefreshCw, RotateCcw, Server, ShieldCheck, Timer, TriangleAlert, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { NoteLine, Switch } from "../components/form";
-import { act, button, input, primary, quiet, type Note } from "../lib/forms";
+import { act, button, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { Badge, Card, Dim, type Tone } from "../components/ui";
 import { bytes, dateTime, dur, hm } from "../lib/format";
 import type { SystemState, SystemTask } from "../types";
 import { usePoll } from "../lib/polling";
 import { useHeaderTask } from "../lib/headerTasks";
 import { useStoredFlag } from "../lib/storedFlag";
+import { useRoute } from "../lib/route";
 import { byCount, tx } from "../lib/i18n";
 import { GITHUB, releaseOf } from "../lib/links";
 import { groupOf, inText, liveText, parseAt, period, runLength, runState, summarize, upcoming, TASK_GROUPS, type RunState } from "../lib/tasks";
-import { pokeScan } from "../lib/scan";
+import { NETSCAN_SETTING, pokeScan } from "../lib/scan";
 import { onStream } from "../lib/stream";
 import { AutoDiscoveries, DISCOVERED_BY } from "../components/AutoDiscoveries";
 import { useDiscoveries } from "../components/DiscoveryCard";
@@ -23,6 +24,7 @@ import { MailSettings } from "../components/MailSettings";
 import { ConfigTransfer } from "../components/ConfigTransfer";
 import { ScheduleHelp } from "../components/ScheduleHelp";
 import { OtherSchedules } from "../components/OtherSchedules";
+import { ViewTabs, type TabDef } from "../components/ViewTabs";
 
 export function SystemSettings({ part, snap }: Readonly<{ part: "mail" | "export" | "info" | "tasks"; snap: Snapshot }>) {
   const [st, setSt] = useState<SystemState | null>(null);
@@ -37,12 +39,26 @@ export function SystemSettings({ part, snap }: Readonly<{ part: "mail" | "export
   if (!st) return <p className="text-sm text-muted">{error ? `⚠ ${error}` : tx("Chargement…")}</p>;
   return (
     <div className="flex flex-col gap-4">
-      {part === "tasks" && <><Tasks tasks={st.tasks} netscan={st.netscan} beat={st.scheduler?.beat ?? null} reload={reload} /><OtherSchedules /><AutoDiscoveries machines={snap.data.machine_list} /></>}
+      {part === "tasks" && <TaskViews snap={snap}><Tasks tasks={st.tasks} netscan={st.netscan} beat={st.scheduler?.beat ?? null} reload={reload} /></TaskViews>}
       {part === "mail" && <MailSettings />}
       {part === "export" && <ConfigTransfer />}
       {part === "info" && <Info info={st.info} />}
     </div>
   );
+}
+
+type TaskView = "main" | "other";
+const TASK_VIEWS: readonly TabDef<TaskView>[] = [["main", tx("Tâches de MyServices"), Timer], ["other", tx("Autres horaires et recherches"), CalendarClock]];
+
+export const taskView = (route: string): TaskView => (route === "#settings/tasks/other" ? "other" : "main");
+
+/** Two tabs: the tasks MyServices runs, then what is scheduled elsewhere or has no schedule (#settings/tasks/other) */
+export function TaskViews({ snap, children }: Readonly<{ snap: Snapshot; children: ReactNode }>) {
+  const view = taskView(useRoute());
+  return <>
+    <ViewTabs label={tx("Tâches et horaires")} views={TASK_VIEWS} view={view} onPick={(v) => { location.hash = v === "other" ? "settings/tasks/other" : "settings/tasks"; }} />
+    {view === "main" ? children : <><OtherSchedules /><AutoDiscoveries machines={snap.data.machine_list} /></>}
+  </>;
 }
 
 /** Aligned columns from one row to the next: task, editable schedule, next run, button */
@@ -120,8 +136,9 @@ function Tasks({ tasks, netscan, beat, reload }: Readonly<{ tasks: SystemTask[];
     sections[group].push(row);
   };
   const [edit, setEdit] = useStoredFlag("myservices.tasks.edit", false);   // the schedules as words by default; the fields behind « Edit the schedules »
+  const wanted = useRoute() === NETSCAN_SETTING;   // opened from Discovery to change this frequency: its fields show, the other rows stay as words
   tasks.forEach((t) => add(groupOf(t.name), <TaskRow key={t.name} t={t} now={now} reload={reload} edit={edit} />));
-  if (netscan) add(groupOf("netscan"), <NetscanRow key="netscan" n={netscan} now={now} reload={reload} edit={edit} />);
+  if (netscan) add(groupOf("netscan"), <NetscanRow key="netscan" n={netscan} now={now} reload={reload} edit={edit || wanted} wanted={wanted} />);
   if (edit) add(groupOf("live"), <LiveChecksRow key="live" />);
   return <>
     <TasksHeader tasks={tasks} netscan={netscan} ago={ago} alive={alive} now={now} edit={edit} setEdit={setEdit} />
@@ -335,7 +352,7 @@ function LiveChecksRow() {
 interface NetCfg { every_h: number; default_h: number; max_h: number; fixed: boolean; nets: string[]; discreet: boolean }
 
 /** The network search runs every N hours: the same setting as Discovery (PUT network/settings), so both pages stay in step */
-function NetscanRow({ n, now, reload, edit }: Readonly<{ n: NonNullable<SystemState["netscan"]>; now: number; reload: () => void; edit: boolean }>) {
+function NetscanRow({ n, now, reload, edit, wanted }: Readonly<{ n: NonNullable<SystemState["netscan"]>; now: number; reload: () => void; edit: boolean; wanted: boolean }>) {
   const state = runState({ enabled: n.enabled, running: n.running, result: n.ended ? "success" : null });
   const [cfg, setCfg] = useState<NetCfg | null>(null), [hostNet, setHostNet] = useState("");
   const [hours, setHours] = useState(""), [nets, setNets] = useState<string | null>(null), [note, setNote] = useState<Note>(null);
@@ -344,6 +361,12 @@ function NetscanRow({ n, now, reload, edit }: Readonly<{ n: NonNullable<SystemSt
     read<{ net?: string }>("network/scan").then((x) => setHostNet(x.net ?? "")).catch(() => undefined);
   }, []);
   useEffect(load, [load]);
+  const field = useRef<HTMLInputElement>(null), ready = cfg !== null;
+  useEffect(() => {
+    if (!wanted || !ready) return;
+    field.current?.scrollIntoView({ block: "center" });
+    field.current?.focus({ preventScroll: true });
+  }, [wanted, ready]);
   const h = Number(hours), valid = !!cfg && hours !== "" && Number.isInteger(h) && h >= 0 && h <= cfg.max_h;
   const save = (value: number) => void act(() => send("PUT", "network/settings", { every_h: value }), value ? tx("enregistré : toutes les {0} h", value) : tx("enregistré : recherche automatique coupée"), setNote)
     .then((ok) => { if (ok) { load(); reload(); } });
@@ -362,7 +385,7 @@ function NetscanRow({ n, now, reload, edit }: Readonly<{ n: NonNullable<SystemSt
           {edit && <>
           <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (valid) save(h); }}>
             <span className="flex items-center gap-1.5">
-              <input className={`${input} h-9 !w-20 font-mono ${valid || hours === "" ? "" : "border-bad"}`} type="number" min={0} max={cfg?.max_h} step={1} value={hours}
+              <input ref={field} className={`${input} h-9 !w-20 font-mono ${valid || hours === "" ? "" : "border-bad"}`} type="number" min={0} max={cfg?.max_h} step={1} value={hours}
                 disabled={!cfg || cfg.fixed} onChange={(e) => setHours(e.target.value)} aria-label={tx("Fréquence (heures, 0 = coupée)")}
                 title={cfg?.fixed ? tx("fixée par la variable d'environnement du conteneur") : tx("défaut : {0}", cfg?.default_h ?? "?")} />
               <span className="text-xs text-dim">h</span>
@@ -426,7 +449,6 @@ function InfoLine({ label, children }: Readonly<{ label: ReactNode; children: Re
   );
 }
 
-const LINK = "inline-flex items-center gap-1 text-link hover:underline";
 
 function Info({ info }: Readonly<{ info: SystemState["info"] }>) {
   const release = releaseOf(info.version);
@@ -438,8 +460,8 @@ function Info({ info }: Readonly<{ info: SystemState["info"] }>) {
           <InfoLine label={tx("Version")}><code className="font-mono text-xs">{info.version}</code></InfoLine>
           <InfoLine label={tx("Dernière publiée")}>
             <span className="flex flex-wrap justify-end gap-x-3">
-              {release && <a className={LINK} href={release.url} target="_blank" rel="noopener noreferrer">{tx("Notes de {0}", release.tag)}<ExternalLink size={12} aria-hidden /></a>}
-              <a className={LINK} href={`${GITHUB}/releases/latest`} target="_blank" rel="noopener noreferrer">{tx("Voir la dernière version")}<ExternalLink size={12} aria-hidden /></a>
+              {release && <a className={linkBtn} href={release.url} target="_blank" rel="noopener noreferrer">{tx("Notes de {0}", release.tag)}<ExternalLink size={12} aria-hidden /></a>}
+              <a className={linkBtn} href={`${GITHUB}/releases/latest`} target="_blank" rel="noopener noreferrer">{tx("Voir la dernière version")}<ExternalLink size={12} aria-hidden /></a>
             </span>
           </InfoLine>
           <InfoLine label={tx("Démarré")}><span title={dateTime(info.started * 1000)}>{tx("depuis {0}", dur(info.uptime_s))}</span></InfoLine>

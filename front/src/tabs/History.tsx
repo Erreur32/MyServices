@@ -1,7 +1,7 @@
 // Historique : un graphique au choix (points à l'heure exacte, barres, courbe, chaleur) au-dessus de la liste des événements. Un clic sur
 // un point ou une barre limite la liste à ce jour ou à cette plage. Source : historique SQLite d'un an (API v1).
 import { usePageView, useRoute } from "../lib/route";
-import { BarChart3, Flame, LineChart, ScatterChart } from "lucide-react";
+import { Activity, BarChart3, Flame, Gauge, LineChart, ScatterChart } from "lucide-react";
 import { Availability } from "./Availability";
 import { eventsPin, periodHolding } from "../lib/availability";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -12,16 +12,18 @@ import { localVia, originOf } from "../lib/eventOrigin";
 import { eventHref } from "../lib/eventLinks";
 import type { StoredEvent } from "../types";
 import { AreaChart, BarsChart, HeatChart, PointsChart, heatDays, type HeatCell, type Range } from "../components/HistoryCharts";
-import { Badge, ChipButton, Count, Empty, FilterBar } from "../components/ui";
+import { Badge, ChipButton, Count, Empty, FilterBar, FilterSwitch } from "../components/ui";
 import { StatTile } from "../components/StatTile";
 import type { Open } from "../components/StatGroup";
 import { Counters } from "../components/StatsPage";
+import { ViewTabs, type TabDef } from "../components/ViewTabs";
 import { Install } from "../components/Install";
 import { periodFigures } from "../lib/historyFigures";
 import { Square } from "../components/marks";
 import { plural, tx } from "../lib/i18n";
 import { NOISE, collapse, saveHidden, savedHidden, scopeOf, unmasked, type NoiseId } from "../lib/historyNoise";
 import { EVENT_LIMIT, GROUPS, GROUP_COLOR, GROUP_NAME, STYLES, buckets, dayBuckets, groupOf, stepFor, type ChartStyle } from "../lib/historyChart";
+import { linkBtn, nameLink } from "../lib/forms";
 
 /** Severity of an event kind (0 to 3) as the filter groups it */
 function severityGroup(n: number): string {
@@ -50,12 +52,18 @@ const savedDays = (): number => {
 type Loaded = Awaited<ReturnType<typeof loadHistory>> & { days: number; at: number };
 
 const VIEWS = ["events", "availability", "figures"] as const;
+const TABS: readonly TabDef<"availability" | "figures">[] = [["availability", tx("Disponibilité"), Activity], ["figures", tx("Parc en chiffres"), Gauge]];
 
-/** The events, the availability over time or the counters of every subject: three sub-pages of the menu (#history/events, #history/availability, #history/figures) */
+/** The events, the availability over time or the counters of every subject: #history/events, and #history/availability with its second tab #history/figures */
 export function History({ snap, nav }: Readonly<{ snap: Snapshot; nav: Open }>) {
   const route = useRoute(), view = usePageView(route, "history", VIEWS, "events");
-  if (view === "figures") return <><Counters snap={snap} nav={nav} /><Install snap={snap} /></>;
-  return view === "events" ? <Events snap={snap} middle={null} route={route} /> : <Availability snap={snap} />;
+  if (view === "events") return <Events snap={snap} middle={null} route={route} />;
+  return (
+    <div className="pt-4">
+      <ViewTabs label={tx("Disponibilité")} views={TABS} view={view} onPick={(v) => { location.hash = `#history/${v}`; }} />
+      {view === "figures" ? <div className="flex flex-col gap-4 py-4"><Counters snap={snap} nav={nav} /><Install snap={snap} /></div> : <Availability snap={snap} />}
+    </div>
+  );
 }
 
 /** Period chips, the view switch in the middle, the chart style on the right */
@@ -105,7 +113,7 @@ function groupByDay(listed: StoredEvent[]): [string, StoredEvent[]][] {
 function EventName({ e, href, className, bold = false }: Readonly<{ e: StoredEvent; href: string | null; className: string; bold?: boolean }>) {
   const name = e.label || "?";
   if (!href) return bold ? <b className={className}>{name}</b> : <span className={className}>{name}</span>;
-  return <a href={href} title={tx("Ouvrir sa page")} className={`${className} ${bold ? "font-semibold" : ""} text-link no-underline hover:underline`}>{name}</a>;
+  return <a href={href} title={tx("Ouvrir sa page")} className={`${className} ${bold ? "font-semibold" : ""} ${nameLink}`}>{name}</a>;
 }
 
 /** Why the list is empty: one thing with no event (its outage too short to be confirmed), a filter, or a quiet period */
@@ -205,7 +213,7 @@ function Events({ snap, middle, route }: Readonly<{ snap: Snapshot; middle: Reac
           <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-3 text-xs">
             <span className="text-dim">{tx("Les plus actifs :")}</span>
             {busiest.map((c) => (
-              <ChipButton key={c.value} on={c.on} count={c.count} label={c.label} title={tx("Filtrer sur ce service")} onClick={() => f.toggle("service", c.value)} />
+              <FilterSwitch key={c.value} on={c.on} count={c.count} label={c.label} title={tx("Filtrer sur ce service")} onClick={() => f.toggle("service", c.value)} />
             ))}
           </div>
         )}
@@ -221,7 +229,7 @@ function Events({ snap, middle, route }: Readonly<{ snap: Snapshot; middle: Reac
             {tx("Seulement : {0}", pinned?.[0]?.label || pinKey)} ✕</button>}
           {range && <button type="button" onClick={() => setRange(null)} className="rounded-lg border border-link px-2.5 py-1.5 text-sm text-txt">{range.label} ✕</button>}
           {cell && <button type="button" onClick={() => setCell(null)} className="rounded-lg border border-link px-2.5 py-1.5 text-sm capitalize text-txt">{heatDays()[cell.d]} {cell.h} h ✕</button>}
-          {nHidden > 0 && <button type="button" onClick={() => setHide([])} className="text-sm text-link hover:underline" title={tx("Les menaces fail2ban, les connecteurs revenus vite et les appareils de la recherche réseau sont masqués")}>
+          {nHidden > 0 && <button type="button" onClick={() => setHide([])} className={linkBtn} title={tx("Les menaces fail2ban, les connecteurs revenus vite et les appareils de la recherche réseau sont masqués")}>
             {tx("{0} : tout afficher", plural(nHidden, "masqué"))}</button>}
         </>} />
       {listed.length === 0 ? (

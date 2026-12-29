@@ -10,7 +10,7 @@
 <p align="center">
   <b>Every service and machine on your network, on one read-only page.</b><br>
   <sub>It builds on the tools you already run, without replacing them or ever writing to them.<br>
-  Where none of them covers a machine, MyServices reads it directly: over SSH, through its Windows agent, or via the app's own API.</sub>
+  Where none of them covers a machine, MyServices reads it directly: through its Linux or Windows agent, or over SSH.</sub>
 </p>
 
 <p align="center">
@@ -49,7 +49,7 @@
 > - **Feedback is welcome**: [questions and ideas](https://github.com/Erreur32/MyServices/discussions), bug reports and connector requests
 >   (see below). Pull requests are not handled yet.
 >
-> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.75.1`, `0.75.2`…).
+> Every version is tagged and published as a Docker image. Numbers stay **below 2.0.0** until the project is declared stable (`0.76.0`, `0.76.1`…).
 > Details: [CHANGELOG.md](CHANGELOG.md) (always in English) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (in English).
 
 ## Local only, private by design
@@ -61,13 +61,14 @@ It reaches outside only for what you can see and choose: the check for a new ver
 ## At a glance
 
 MyServices brings together the services of every machine on your local network and shows their live state **on a single page**. It
-queries the APIs of the tools you already use (or the machine itself, over SSH or its Windows agent), cross-checks what they report, and
+queries the APIs of the tools you already use (and the machine itself, through its Linux or Windows agent, or over SSH), cross-checks what they report, and
 tells you what needs your attention.
 
 - **Read-only**: nothing is ever written to what it observes.
 - **A single container**: collection, watcher, health checks, backups, accounts, API and web page.
-- A **setup assistant**: one decision at a time, and it recommends the simplest way to read each machine.
-- **Machines** read over SSH (Linux), through a PowerShell agent (Windows), through an app's API, or simply by ping.
+- A **setup assistant**: one decision at a time, and it recommends the simplest way to read each machine, then the connectors for the applications it recognised.
+- **Machines** read by a small agent (Linux and Windows), over SSH where no agent can be installed, through their own API (ESXi, NAS, box), or simply by ping.
+- **One simple rule**: the agent reads the machine, connectors read the applications. AdGuard Home, Nginx Proxy Manager and the others each have a connector you can see, test and turn off.
 - **More than 80 connectors**: Nginx Proxy Manager, AdGuard Home, Home Assistant, Proxmox, UniFi, MynetworK, Beszel, Ollama, Frigate… (which ones are proven: see [Connectors](docs/connectors.md)).
 - **Live tiles with a history**: reachability, health, processor and memory, services, backups, and the speed of your Internet link (Freebox and UniFi), over 24 hours, 3 days or 7 days.
 - **A history** of every event, with what detected it and where the data came from.
@@ -84,10 +85,10 @@ tells you what needs your attention.
 
 Checked on the author's real network (about 20 machines and 200 services):
 
-- **Machines**: SSH on Linux, the Linux agent, the Windows agent (one PC so far), ping and network scan.
+- **Machines**: the Linux agent, SSH on Linux, the Windows agent (one PC so far), ping and network scan.
 - **Services**: Nginx Proxy Manager hosts, Docker containers, local services, domains and their icons.
 - **Follow-up**: history, availability, health checks, alert rules, and alerts on Discord and Telegram.
-- **Backups**: folders followed over SSH, and their copies on a Freebox share.
+- **Backups**: folders followed by the agent or over SSH, and their copies on a Freebox share.
 - **Access**: accounts, REST API and MCP server.
 - **Home Assistant over MQTT**: devices and sensors created in the author's Home Assistant (Mosquitto broker).
 - **Connectors**: those [in bold in the table](docs/connectors.md).
@@ -107,13 +108,14 @@ docker compose up -d
 Then:
 
 1. Open **`http://<IP>:8090/`** **within 30 minutes** and create the admin account (after that delay: `docker compose restart myservices`, then try again).
-2. Follow the **setup assistant**, which opens by itself the first time: five short steps (welcome, this machine, the network, how to read each machine, what to do next). Every step can be skipped and redone from the account menu, « Review the setup assistant ».
-3. Authorize the app on your Linux machines: its SSH key and the one-line command are in **Collection › Agents and SSH › SSH connections**. For a Windows PC (or a Linux machine without SSH), install the agent from the machine's page, **Access** tab.
-4. The **Help** page (account menu, top right) explains each page.
+2. Follow the **setup assistant**, which opens by itself the first time: six short steps (welcome, this machine, the network, how to read each machine, your applications and their connectors, the summary). Every step can be skipped and redone from the account menu, « Review the setup assistant ».
+3. Install the agent on your Linux machines and Windows PCs: **Collection › Agents and SSH › Agents**, button **+ Agent**, gives the command to paste. SSH stays for a Mac, an ESXi without API, or a machine where no agent can be installed: the app's key is in **SSH connections**, next to it.
+4. Link your applications (AdGuard Home, Nginx Proxy Manager, Proxmox…): **Collection › Connectors › Found, to link** proposes the ones it recognised.
+5. The **Help** page (account menu, top right) explains each page.
 
 > **The app listens on port `8090`.** It is a setting, not a fixed value: if 8090 is already taken on your machine, put **`MYSERVICES_PORT=8095`** (or any free port) in a `.env` file next to `docker-compose.yaml` (example: [`deploy/env.example`](deploy/env.example), downloaded by the second `curl` above), then run `docker compose up -d` and open `http://<IP>:8095/`. The container uses the host network, so editing a `ports:` mapping would do nothing.
 
-Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.75.1` pins a version. Images are published on a version tag only, never on a simple merge.
+Image: `ghcr.io/erreur32/myservices` (amd64 and arm64). `:latest` follows the latest tag, `:0.76.0` pins a version. Images are published on a version tag only, never on a simple merge.
 Update: copy `./config` and `./data` first, read [MIGRATION.md](MIGRATION.md) for the version you go to (most say « Nothing to do »), then `docker compose pull && docker compose up -d`. Settings and data live in those two volumes.
 
 ---
@@ -134,7 +136,7 @@ Each topic has its own page, in English and in French:
 | Topic | What you find there |
 |---|---|
 | [The menu](docs/menu.md) | every page and sub-page, group by group |
-| [Machines and agents](docs/machines-and-agents.md) | SSH, the Windows and Linux agents, connectors, ping; which one to pick; the agent's options |
+| [Machines and agents](docs/machines-and-agents.md) | the Linux and Windows agents, SSH, connectors, ping; which one to pick; the agent's options |
 | [Health checks](docs/health-checks.md) | what is checked on each machine, the thresholds and how to change them |
 | [Connectors](docs/connectors.md) | the 80+ connectors by family, and which ones are proven on a real network |
 | [Backups](docs/backups.md) | folders, Veeam, Proxmox Backup Server, Synology, Home Assistant, shares on a box or NAS |

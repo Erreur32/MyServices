@@ -29,7 +29,7 @@ describe("il manque", () => {
     const h = got.find((m) => m.key === "health");
     expect(h?.text).toContain("**nas**");
     expect(h?.text).not.toContain("box");
-    expect(h?.href).toBe("settings/machines");
+    expect(h?.href).toBe("settings/machines/agents/new");
   });
   it("plusieurs machines non lues : phrase au pluriel", () => {
     const got = missing(snap([machine({ name: "a" }), machine({ name: "b", ip: "10.0.0.6" })]), null);
@@ -44,6 +44,6 @@ describe("il manque", () => {
     const line = (a: AlertsSetup) => missing(snap([]), a).find((m) => m.key === "channels" || m.key === "rules");
     expect(line({ channels: 0, on: 0, active: false })?.text).toMatch(/^Notifications pas réglées/);
     expect(line({ channels: 2, on: 0, active: false })).toMatchObject({ text: expect.stringMatching(/^Notifications désactivées : 2 canaux réglé/), action: "Réactiver un canal" });
-    expect(line({ channels: 1, on: 1, active: false })).toMatchObject({ key: "rules", href: "settings/alerts/rules" });
+    expect(line({ channels: 1, on: 1, active: false })).toMatchObject({ key: "rules", href: "settings/alerts/messages" });
   });
 });

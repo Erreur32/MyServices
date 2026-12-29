@@ -22,6 +22,18 @@ def fresh_output(ip: object, key: str) -> str | None:
     return got[1] if isinstance(got, list) and len(got) == 2 and got[0] == 0 else None
 
 
+AGENT_ASKED = "lecture demandée à l'agent de la machine : elle arrive avec son prochain relevé"
+
+
+def waiting(ip: object, what: str) -> bool:
+    """The agent of this address could read `what` and leaves it since nothing needed it: it starts again at its next report."""
+    try:
+        said = json.loads(fresh_output(ip, "options") or "{}")
+    except ValueError:
+        return False
+    return isinstance(said, dict) and what in (said.get("skipped") or [])
+
+
 def fresh_reports(path: str | Path) -> dict[str, dict]:
     """{IP: {"report": relevé, "seen": date, "name": nom de l'agent, "fresh": bool}} pour les agents actifs ayant déjà envoyé un relevé."""
     out, now = {}, time.time()

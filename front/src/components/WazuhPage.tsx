@@ -12,6 +12,7 @@ import { HeadTags } from "./HeadTags";
 import { COLOR, StatTile } from "./StatTile";
 import { Empty, SortTh } from "./ui";
 import { useSort } from "../lib/filter";
+import { linkBtn } from "../lib/forms";
 
 type Alerts = NonNullable<ServiceStatus["alerts"]>;
 
@@ -123,7 +124,7 @@ export function WazuhPage({ snap, admin }: Readonly<{ snap: Snapshot; admin: boo
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h1 className="flex items-center gap-2 text-xl font-bold"><ShieldCheck size={18} aria-hidden />Wazuh</h1>
         {w && <HeadTags sources={[`${w.instance ?? w.name}${w.version ? ` ${w.version}` : ""}`]} others={w.stale ? [tx("relevé périmé")] : []} at={snap.data.generated} />}
-        {admin && <a href="#settings/connectors" onClick={() => pointConnectors(["wazuh"])} className="ml-auto text-sm text-link hover:underline">{tx("Connecteurs")} ›</a>}
+        {admin && <a href="#settings/connectors" onClick={() => pointConnectors(["wazuh"])} className={`${linkBtn} ml-auto`}>{tx("Connecteurs")}</a>}
       </div>
       {!w ? <Empty>{tx("Aucun Wazuh n'est relié : ajoutez le connecteur Wazuh dans Réglages, Connecteurs.")}</Empty> : <>
         <div className="flex flex-wrap gap-2">

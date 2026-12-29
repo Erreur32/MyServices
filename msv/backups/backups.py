@@ -663,6 +663,12 @@ def report_scan(rep: dict | None) -> dict | None:
     return out if isinstance(out, dict) else None
 
 
+def plain_folder(path: str) -> str:
+    """The folder a followed path starts from, without its wildcards: « /srv/*/dump » gives « /srv »."""
+    kept = re.split(r"[*?\[]", path, maxsplit=1)[0]
+    return kept if kept == path else kept.rsplit("/", 1)[0]
+
+
 def agent_scan(h: dict, req: dict, reports: dict) -> dict | None:
     """The scan a fresh agent report carries, in the shape of AGENT. None to read over SSH: no such report, or folders out of the agent's list on a
     machine that has SSH; without SSH they are shown as refused."""
@@ -675,7 +681,7 @@ def agent_scan(h: dict, req: dict, reports: dict) -> dict | None:
     if missing and h.get("ssh") not in (None, "local"):
         return None
     for k in missing:
-        out["locs"][k] = {"exists": False, "error": "dossier hors de la liste de l'agent (MSV_BACKUP_DIRS)"}
+        out["locs"][k] = {"exists": False, "error": "dossier hors de la liste de l'agent (MSV_BACKUP_DIRS)", "refused": True}
     out.pop("win", None)
     return out
 
@@ -950,6 +956,9 @@ def analyse(meta: dict, res: dict, sres: dict, now: float) -> dict:
                 continue
             if r is None:
                 L["level"], L["detail"] = ("off", err) if not_read(err) else ("down", f"injoignable ({err})")
+            elif data and data.get("refused"):
+                L["level"], L["detail"] = "crit", f"dossier que l'agent de {L['label']} n'a pas encore le droit de lire : {loc['path']}"
+                L["refused"] = plain_folder(loc["path"])
             elif not data or not data.get("exists"):
                 L["level"], L["detail"] = "crit", f"dossier absent : {loc['path']} (à créer sur {L['label']})" if loc.get("path") else "dossier absent"
             elif data.get("unreadable"):

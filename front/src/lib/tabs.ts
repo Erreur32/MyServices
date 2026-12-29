@@ -39,14 +39,13 @@ export const NAV: NavGroup[] = [
     { id: "home", hash: "", tab: "home", icon: House, label: tx("Accueil"), subs: [
       { ...sub("home-overview", "", "home", LayoutDashboard, tx("Tableau de bord")), also: ["home", "stats"] },
       sub("history-events", "history/events", "home", ListOrdered, tx("Événements")),   // the History pages, under the dashboard (#history keeps its address)
-      sub("history-availability", "history/availability", "home", Activity, tx("Disponibilité")),
-      sub("history-figures", "history/figures", "home", Gauge, tx("Parc en chiffres")),
+      { ...sub("history-availability", "history/availability", "home", Activity, tx("Disponibilité")), also: ["history/figures"] },   // two tabs: the availability, the fleet in figures
     ] },
   ] },
   { id: "infrastructure", label: tx("Infrastructure"), items: [   // the machines and what links them
     { id: "machines", hash: "machines", tab: "machines", icon: Monitor, label: tx("Machines"), subs: [
       { ...sub("machines-list", "machines", "machines", List, tx("Toutes les machines")), also: ["settings/machines"] },   // its « Add » and « Redetect » buttons open #settings/machines
-      sub("machines-devices", "settings/machines/devices", "settings", Radar, tx("Appareils non suivis")),
+      sub("discovery", "settings/discovery", "settings", ScanSearch, tx("Découverte")),   // two tabs: the devices found, the mode and the suggestions
     ] },
     { id: "network", hash: "network", tab: "network", icon: Router, label: tx("Réseau"), subs: [
       views("network-view", "network", [
@@ -129,16 +128,14 @@ export const NAV: NavGroup[] = [
       sub("machines-agents", "settings/machines/agents", "settings", Cpu, tx("Agents")),
       sub("machines-ssh", "settings/machines/ssh", "settings", KeyRound, tx("Connexions SSH")),
     ] },
-    { id: "discovery", hash: "settings/discovery", tab: "settings", icon: ScanSearch, label: tx("Découverte") },   // its mode, what to do, the other suggestions
     { id: "tasks", hash: "settings/tasks", tab: "settings", icon: Timer, label: tx("Tâches et horaires") },
   ] },
   { id: "admin", label: tx("Administration"), items: [
     { id: "alerts", hash: "settings/alerts/channels", tab: "settings", icon: Bell, label: tx("Notifications"), subs: [   // where and when the alerts are sent
       sub("alerts-channels", "settings/alerts/channels", "settings", Radio, tx("Canaux")),
-      sub("alerts-rules", "settings/alerts/rules", "settings", ListChecks, tx("Règles d'alerte")),
-      sub("alerts-notifications", "settings/alerts/notifications", "settings", Send, tx("Mes notifications")),
-      sub("alerts-examples", "settings/alerts/examples", "settings", Sparkles, tx("Exemples")),
-      sub("alerts-sent", "settings/alerts/sent", "settings", History, tx("Derniers envois")),
+      { ...sub("alerts-messages", "settings/alerts/messages", "settings", Send, tx("Messages")),
+        also: ["settings/alerts/rules", "settings/alerts/notifications", "settings/alerts/examples"] },   // the three pages it brings together
+      sub("alerts-sent", "settings/alerts/sent", "settings", History, tx("Envois")),
     ] },
     { id: "access", hash: "settings/accounts", tab: "settings", icon: Users, label: tx("Comptes et accès") },
     { id: "integrations", hash: "settings/api", tab: "settings", icon: Workflow, label: tx("Intégrations"), subs: [   // what other tools read or receive from MyServices
@@ -212,7 +209,7 @@ function firstUnder(h: string, groups: NavGroup[]): string {
   return groups.flatMap((g) => g.items.flatMap(leaves)).find((i) => i.hash.startsWith(`${h}/`))?.id ?? "";
 }
 
-/** Page of an address: the entry (or sub-page) with the longest address it starts with (#settings/alerts/rules -> Alertes,
+/** Page of an address: the entry (or sub-page) with the longest address it starts with (#settings/alerts/messages -> Notifications,
  *  #machines/10.0.0.5 -> Machines); the home page for #, #home and #stats; none ("") for a page apart (#profile, #help…) */
 export function activeNav(hash: string, groups: NavGroup[]): string {
   const h = hash.replace(/^#/, "") || "home";   // « # » alone: the home page

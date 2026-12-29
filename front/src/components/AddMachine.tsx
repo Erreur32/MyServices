@@ -5,7 +5,7 @@ import { Ban, Check, KeyRound, MonitorUp, Pencil, Radar } from "lucide-react";
 import { useState, type SubmitEvent, type ReactNode } from "react";
 import { LOGIN, LoginRequired, send } from "../api";
 import { Field, NoteLine, Switch, TagInput } from "./form";
-import { act, input, primary, quiet, type Note } from "../lib/forms";
+import { act, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { Badge, Dim } from "./ui";
 import { plural, tx } from "../lib/i18n";
 import { pokeScan } from "../lib/scan";
@@ -125,7 +125,7 @@ function StepShell({ n, step, title, summary, onEdit, children }: Readonly<{ n: 
         <span aria-hidden className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${bubble}`}>{done ? <Check size={13} /> : n}</span>
         <b className="text-sm">{title}</b>
         {done && <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs text-muted">{summary}</span>}
-        {done && onEdit && <button type="button" className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline" onClick={onEdit}><Pencil size={12} aria-hidden />{tx("Modifier")}</button>}
+        {done && onEdit && <button type="button" className={`${linkBtn} ml-auto`} onClick={onEdit}><Pencil size={12} aria-hidden />{tx("Modifier")}</button>}
       </div>
       {current && <div className="mt-3 flex flex-col gap-3">{children}</div>}
     </section>

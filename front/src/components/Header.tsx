@@ -7,7 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { logout, type Snapshot } from "../api";
 import { LANG, plural, setLang, tx } from "../lib/i18n";
 import { Flag } from "./Flag";
-import { appVersion } from "../lib/format";
+import { appVersion, isRelease } from "../lib/format";
 import { otherBranches } from "../lib/devState";
 import { usePoll } from "../lib/polling";
 import { reopenAssistant } from "../lib/assistant";
@@ -15,6 +15,7 @@ import { GITHUB } from "../lib/links";
 import { announcedTag, dismissTag, dismissedTag, markAnnounced, noticesOn, onCheck, onNotices, type UpdateNews } from "../lib/updateNotice";
 import { onHeaderNote } from "../lib/headerNote";
 import { ScanOrb } from "./ScanOrb";
+import { linkBtn } from "../lib/forms";
 
 function ago(iso: string, now: number): string {
   const min = Math.round((now - new Date(iso).getTime()) / 60000);
@@ -114,7 +115,7 @@ function UpdateToast({ news, version, onClose }: Readonly<{ news: UpdateNews; ve
       <span className="flex min-w-0 max-w-[18rem] flex-col text-xs leading-tight">
         <b className={`text-sm ${news.available ? "text-link" : "text-ok"}`}>{news.available ? tx("Nouvelle version : {0}", news.tag ?? "") : tx("MyServices est à jour")}</b>
         <span className="text-dim">{news.available ? tx("Installée : {0}.", version) : tx("{0} est la dernière version publiée.", news.tag || version)}</span>
-        {news.available && <a href="#settings/updates" onClick={onClose} className="mt-0.5 font-semibold text-link hover:underline">{tx("Voir la mise à jour")} ›</a>}
+        {news.available && <a href="#settings/updates" onClick={onClose} className={`${linkBtn} mt-0.5`}>{tx("Voir la mise à jour")}</a>}
       </span>
       <button type="button" onClick={onClose} aria-label={tx("Fermer")} title={tx("Fermer")} className="self-start rounded-md p-1 text-dim hover:bg-bg2 hover:text-txt"><X size={14} aria-hidden /></button>
     </div>
@@ -167,10 +168,13 @@ export function Header({ snap, now, onMenu }: Readonly<{ snap: Snapshot; now: nu
               {tx("Données")} {ago(snap.data.generated, now)}{stale && tx(" · en retard")}
             </FreshnessTip>
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            {snap.me.version && <span className="rounded-md border border-line bg-card px-1.5 py-0.5 font-mono text-xs font-semibold tracking-normal text-dim" title={snap.me.released && snap.me.version !== "dev" && !/^v\d+\.\d+\.\d+/.test(snap.me.version) ? tx("Image construite depuis une branche, après la version {0} : {1}", snap.me.released, snap.me.version) : snap.me.version}>{appVersion(snap.me.version, snap.me.released)}</span>}
-            {snap.me.version === "dev" && <DevState git={snap.me.git} released={snap.me.released} planned={snap.me.planned} />}
-          </div>
+          {snap.me.version && !isRelease(snap.me.version) && (   // a release shows its version next to the logo (Sidebar)
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <span className="rounded-md border border-line bg-card px-1.5 py-0.5 font-mono text-xs font-semibold tracking-normal text-dim"
+                title={snap.me.released && snap.me.version !== "dev" ? tx("Image construite depuis une branche, après la version {0} : {1}", snap.me.released, snap.me.version) : snap.me.version}>{version}</span>
+              {snap.me.version === "dev" && <DevState git={snap.me.git} released={snap.me.released} planned={snap.me.planned} />}
+            </div>
+          )}
         </div>
       </div>
       <div className="flex h-0 items-center justify-center gap-6">{/* the middle: a pass running, an update notice; no height of its own, the 64 px orb spills into the header's padding instead of making it taller */}

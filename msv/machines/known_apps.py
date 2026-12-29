@@ -138,9 +138,9 @@ APPS: tuple[App, ...] = (
     App("crowdsec", "CrowdSec", CAT_SECURITY, title=r"crowdsec", images=("crowdsecurity/crowdsec",), connector="crowdsec"),
     App("technitium", "Technitium DNS", CAT_NETWORK, ports=(5380,), title=r"technitium", images=("technitium/dns-server",), connector="technitium"),
     # The other DNS servers have no page and share port 53, which names none of them: image or process only
-    App("bind9", "BIND", CAT_NETWORK, ui="none", images=("bind9", "sameersbn/bind"), proc=r"^named$"),
-    App("unbound", "Unbound", CAT_NETWORK, ui="none", images=("unbound", "mvance/unbound-rpi"), proc=r"^unbound$"),
-    App("coredns", "CoreDNS", CAT_NETWORK, ui="none", images=("coredns",), proc=r"^coredns$"),
+    App("bind9", "BIND", CAT_NETWORK, ui="none", images=("bind9", "sameersbn/bind"), proc=r"^named$", connector="dns-agent"),
+    App("unbound", "Unbound", CAT_NETWORK, ui="none", images=("unbound", "mvance/unbound-rpi"), proc=r"^unbound$", connector="dns-agent"),
+    App("coredns", "CoreDNS", CAT_NETWORK, ui="none", images=("coredns",), proc=r"^coredns$", connector="dns-agent"),
     App("headscale", "Headscale", CAT_NETWORK, title=r"headscale", images=("headscale/headscale",), connector="tailscale"),
     App("nut", "NUT (onduleur)", CAT_SYSTEM, ports=(3493,), ui="api", images=("upshift/nut-upsd", "instantlinux/nut-upsd"), connector="nut"),
     App("cockpit", "Cockpit", CAT_SYSTEM, title=r"cockpit|^login - .*\bcockpit", fp=r"cockpit"),

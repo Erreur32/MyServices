@@ -20,7 +20,7 @@ export interface AlertsSetup { channels: number; on: number; active: boolean }
 function alertsLine(a: AlertsSetup): Missing | null {
   if (!a.channels) return { key: "channels", text: tx("Notifications pas réglées : aucun canal, les alertes restent sur cette page"), action: tx("Ajouter un canal"), href: "settings/alerts/channels" };
   if (!a.on) return { key: "channels", text: tx("Notifications désactivées : {0}, aucune alerte ne part", plural(a.channels, "canal réglé mais coupé", "canaux réglés mais coupés")), action: tx("Réactiver un canal"), href: "settings/alerts/channels" };
-  return a.active ? null : { key: "rules", text: tx("Notifications sans règle active : le canal est prêt, mais rien n'est envoyé"), action: tx("Créer une règle"), href: "settings/alerts/rules" };
+  return a.active ? null : { key: "rules", text: tx("Notifications sans règle active : le canal est prêt, mais rien n'est envoyé"), action: tx("Créer une règle"), href: "settings/alerts/messages" };
 }
 
 /** `alerts`: the notification setup; null while not read yet (no line) */
@@ -31,7 +31,7 @@ export function missing(snap: Snapshot, alerts: AlertsSetup | null): Missing[] {
   const unread = data.machine_list.filter((m) => m.ping && !m.off && !m.disabled && !m.gateway && !m.local && ["nossh", "refused"].includes(mState(m)));
   if (unread.length) {
     out.push({
-      key: "health", action: tx("Installer l'agent"), href: "settings/machines",
+      key: "health", action: tx("Installer l'agent"), href: "settings/machines/agents/new",
       text: unread.length === 1
         ? tx("Santé de {0} : ni agent ni accès SSH, ses conteneurs et sa santé ne sont pas lus", names(unread.map((m) => m.name)))
         : tx("{0} sans agent ni accès SSH ({1}) : leurs conteneurs et leur santé ne sont pas lus", plural(unread.length, "machine"), names(unread.map((m) => m.name))),

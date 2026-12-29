@@ -2,7 +2,7 @@
 // (API), KVM / libvirt, Incus / LXD ou VirtualBox (SSH) et Hyper-V (agent Windows) avec ses VM,
 // reliés à leur fiche Machine (couche de rapprochement), à leur sauvegarde vzdump suivie et à leurs conteneurs Docker (SSH, Dockhand).
 // Plus bas : Proxmox Backup Server, s'il est relié. Dockhand (Docker seulement) reste dans Santé. Lecture seule.
-import { Box, Container, Cpu, EyeOff, Fan, HardDrive, Monitor, Server, Thermometer } from "lucide-react";
+import { Box, Container, Cpu, Fan, HardDrive, Monitor, Server, Thermometer } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useSort } from "../lib/filter";
 import type { Snapshot } from "../api";
@@ -10,7 +10,7 @@ import { appIcon } from "../lib/appIcons";
 import { bytes, dur } from "../lib/format";
 import { plural, tx } from "../lib/i18n";
 import type { BackupSet, Machine, VirtualizationConnector } from "../types";
-import { Badge, Card, Count, Dim, Empty, GradientFill, SortTh } from "../components/ui";
+import { Badge, Card, Count, Dim, Empty, FilterSwitch, GradientFill, SortTh } from "../components/ui";
 import { PbsCard } from "../components/InfraCards";
 import { HistoryTile, useVirtHistory } from "../components/HistoryTile";
 import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
@@ -226,7 +226,7 @@ export function Virtualization({ snap, onMachine }: Readonly<{ snap: Snapshot; o
     const of = pve.filter((c) => c.connector === id);
     return { id, label, hosts: of.reduce((n, c) => n + (c.nodes ?? []).length, 0), guests: of.reduce((n, c) => n + (c.guests ?? []).filter((g) => !g.template).length, 0), down: of.filter((c) => !c.ok).length };
   });
-  if (!pve.length && !pbs.length) return <Empty>{tx("Aucun hyperviseur trouvé : Proxmox VE, VMware ESXi, KVM / libvirt, Incus / LXD ou VirtualBox lus par SSH apparaissent ici tout seuls, Hyper-V par l'agent Windows, vCenter, Unraid et Proxmox Datacenter Manager par leur connecteur.")}</Empty>;
+  if (!pve.length && !pbs.length) return <Empty>{tx("Aucun hyperviseur trouvé : Proxmox VE, VMware ESXi, vCenter, Unraid et Proxmox Datacenter Manager se lisent par leur connecteur ; KVM / libvirt, Incus / LXD et Hyper-V par l'agent.")}</Empty>;
   const stopped = pve.reduce((n, c) => n + (c.guests ?? []).filter((g) => !g.template && g.status !== "running").length, 0);
   const nHosts = tools.reduce((n, t) => n + t.hosts, 0);
   return (
@@ -235,10 +235,7 @@ export function Virtualization({ snap, onMachine }: Readonly<{ snap: Snapshot; o
         tags={<HeadTags counts={[plural(nHosts, "hôte"), plural(fig.guests, "machine")]} sources={tools.map((t) => t.label)} at={snap.data.generated} />}
         actions={<>
           {stopped > 0 && (
-            <button type="button" onClick={toggleHide} aria-pressed={hideStopped} title={tx("Cache les machines virtuelles arrêtées")}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm font-semibold transition-colors ${hideStopped ? "border-link bg-link/15 text-txt" : "border-line text-link hover:bg-link/10"}`}>
-              <EyeOff size={14} aria-hidden />{tx("Masquer les arrêtées")}<Count n={stopped} tone="off" />
-            </button>
+            <FilterSwitch on={hideStopped} count={stopped} label={tx("Masquer les arrêtées")} title={tx("Cache les machines virtuelles arrêtées")} onClick={toggleHide} />
           )}
           {pve.length > 0 && <PeriodSwitch value={hours} onChange={setHours} />}
         </>} />

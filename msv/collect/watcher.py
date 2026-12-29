@@ -780,7 +780,7 @@ def message(events: list[dict], now: str) -> str:
     if len(events) > 15:
         lines.append(f"… et {plural(len(events) - 15, 'autre')}")
     if CFG["public_url"]:
-        lines.append(CFG["public_url"].rstrip("/") + "/#historique")
+        lines.append(CFG["public_url"].rstrip("/") + "/#history/events")
     return "\n".join(lines)[:1900]
 
 

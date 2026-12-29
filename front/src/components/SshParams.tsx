@@ -4,7 +4,7 @@ import { KeyRound, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { Copyable, Field, NoteLine } from "./form";
-import { input, quiet, type Note } from "../lib/forms";
+import { input, linkBtn, quiet, type Note } from "../lib/forms";
 import { Badge, Dim } from "./ui";
 import { tx } from "../lib/i18n";
 import { authorizeFor, homeOf } from "../lib/ssh";
@@ -28,7 +28,7 @@ export function KeyToAuthorize({ user, kind }: Readonly<{ user: string; kind: Ss
   return (
     <div className="flex flex-col gap-1 text-sm">
       <span className="text-muted">{tx("Sur la machine, en root ou avec ce compte, autorisez la clé de l'app dans")} <code className="font-mono text-xs text-txt">{homeOf(user || "root")}/.ssh/authorized_keys</code> :</span>
-      {authorize ? <Copyable text={authorizeFor(authorize, user, esxiKey)} /> : <span className="text-warn">{tx("Clé de l'app introuvable : voir")} <a className="underline hover:text-txt" href="#settings/machines/ssh">{tx("Machines › Connexions SSH")}</a>.</span>}
+      {authorize ? <Copyable text={authorizeFor(authorize, user, esxiKey)} /> : <span className="text-warn">{tx("Clé de l'app introuvable : voir")} <a className={linkBtn} href="#settings/machines/ssh">{tx("Agents et SSH › Connexions SSH")}</a>.</span>}
       {(user || "root") === "root" && <Dim>{tx("VMware ESXi : la commande met aussi la clé ECDSA de l'app dans /etc/ssh/keys-root/authorized_keys (ESXi ignore ~/.ssh et refuse ed25519).")}</Dim>}
     </div>
   );

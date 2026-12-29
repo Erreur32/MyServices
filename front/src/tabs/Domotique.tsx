@@ -9,12 +9,13 @@ import { hasTapo } from "../lib/tapo";
 import { DomotiqueOverview } from "./DomotiqueOverview";
 import { Netatmo } from "./Netatmo";
 import { Tapo } from "./Tapo";
+import { linkBtn } from "../lib/forms";
 
 const VIEWS = ["overview", "netatmo", "tapo"] as const;
 
 const Nothing = ({ children, admin }: Readonly<{ children: React.ReactNode; admin: boolean }>) => (
   <div className="py-4"><Empty>{children}</Empty>
-    {admin && <a href="#settings/connectors" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-link hover:underline"><Plug size={14} aria-hidden />{tx("Connecteurs")}</a>}
+    {admin && <a href="#settings/connectors" className={`${linkBtn} mt-3`}><Plug size={14} aria-hidden />{tx("Connecteurs")}</a>}
   </div>
 );
 

@@ -7,6 +7,7 @@ import { read, type Snapshot } from "../api";
 import { activeNav, leaves, navGroups, type NavItem } from "../lib/tabs";
 import { cloudflareCounts } from "../lib/cloudflare";
 import { dnsCounts } from "../lib/dnsCompare";
+import { appVersion, isRelease } from "../lib/format";
 import { useRoute } from "../lib/route";
 import { HEADER_LOGOS, useFlyout, useHeaderLogo } from "../theme";
 import { securityFindings, type Area } from "../lib/securityFindings";
@@ -254,22 +255,24 @@ export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose
   const narrow = collapsed && !mobileOpen;   // the phone drawer always shows the names
   const [todo, setTodo] = useState(0), [fresh, setFresh] = useState(0);
   const security = useMemo(() => securityCounts(snap), [snap]);
-  const counts = useMemo(() => ({ ...totalCounts(snap), ...security, ...cloudflareCounts(snap), ...dnsCounts(snap), discovery: todo, "services-fresh": fresh }), [security, snap, todo, fresh]);   // what the discovery asks for, on Collection › Discovery; the new services to decide on
+  const counts = useMemo(() => ({ ...totalCounts(snap), ...security, ...cloudflareCounts(snap), ...dnsCounts(snap), discovery: todo, "services-fresh": fresh }), [security, snap, todo, fresh]);   // what the discovery asks for, on Machines › Discovery; the new services to decide on
   const toggle = () => setCollapsed((c) => {
     try { localStorage.setItem(KEY, c ? "0" : "1"); } catch { /* storage refused: the choice lasts this visit */ }
     return !c;
   });
   const logo = useHeaderLogo();
   const toggleLabel = collapsed ? tx("Déplier le menu") : tx("Réduire le menu");
+  const version = isRelease(snap.me.version) ? appVersion(snap.me.version) : "";   // development and branch images keep theirs in the header, with their git state
   const place = mobileOpen ? "fixed inset-y-0 left-0 z-50 flex shadow-2xl" : "sticky top-0 hidden md:flex";
   return (
     <>
       {snap.me.role === "admin" && <><DiscoveryTodo onTodo={setTodo} /><FreshTodo generated={snap.data.generated} onTodo={setFresh} /></>}
       {mobileOpen && <button type="button" aria-label={tx("Fermer le menu")} onClick={onClose} className="fixed inset-0 z-40 bg-black/50 md:hidden" />}
       <nav aria-label={tx("Menu principal")} className={`${place} h-screen shrink-0 flex-col border-r border-line bg-bg2 ${narrow ? "w-16 px-2" : "w-60 px-3"}`}>
-        <a href="#home" onClick={onNavigate} title={tx("Accueil")} className={`flex shrink-0 items-center gap-2.5 border-b border-line py-4 text-xl font-bold tracking-tight text-txt no-underline ${narrow ? "justify-center" : "px-2"}`}>
+        <a href="#home" onClick={onNavigate} title={version ? `${tx("Accueil")} · ${version}` : tx("Accueil")} className={`flex shrink-0 items-center gap-2.5 border-b border-line py-4 text-xl font-bold tracking-tight text-txt no-underline ${narrow ? "justify-center" : "px-2"}`}>
           <img src={`${import.meta.env.BASE_URL}${HEADER_LOGOS.find((l) => l.id === logo)!.file}`} alt="" width={30} height={30} className="shrink-0" />
           {narrow ? <span className="sr-only">{tx("MyServices")}</span> : tx("MyServices")}
+          {version && !narrow && <span className="ml-auto whitespace-nowrap rounded-md border border-line bg-card px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-normal text-dim">{version}</span>}
         </a>
         <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1 pb-2 pt-1">
           {groups.map((g) => (
@@ -285,9 +288,8 @@ export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose
           ))}
         </div>
         <button type="button" onClick={toggle} aria-label={toggleLabel} title={toggleLabel}
-          className={`mb-3 hidden items-center gap-2.5 rounded-lg border border-line py-2 text-sm font-semibold text-muted hover:border-link hover:text-txt md:flex ${narrow ? "justify-center" : "px-3"}`}>
+          className={`mb-3 mt-2 hidden h-9 w-9 shrink-0 place-items-center rounded-lg border border-line text-muted hover:border-link hover:text-txt md:grid ${narrow ? "self-center" : "self-end"}`}>
           {collapsed ? <PanelLeftOpen size={17} aria-hidden /> : <PanelLeftClose size={17} aria-hidden />}
-          {!narrow && tx("Réduire le menu")}
         </button>
       </nav>
     </>

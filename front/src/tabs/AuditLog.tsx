@@ -2,7 +2,7 @@
 import { Download, ScrollText } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { LOGIN, LoginRequired, read } from "../api";
-import { Badge, Card, Count, Dim, SearchBox } from "../components/ui";
+import { Badge, Card, Count, Dim, FilterSwitch, SearchBox } from "../components/ui";
 import { auditTone, counted, inPeriod, type AuditTone } from "../lib/audit";
 import { dateTime } from "../lib/format";
 import { searchHit } from "../lib/filter";
@@ -75,22 +75,19 @@ export function AuditLog() {
           <fieldset>
             <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-dim">{tx("Type d'action")}</legend>
             <div className="flex flex-wrap gap-1.5">
-              <button type="button" aria-pressed={!action} onClick={() => setAction("")} className={chip(!action)}>{tx("Tous")}<span className="font-mono text-[11px] text-dim">{period.length}</span></button>
+              <FilterSwitch on={!action} count={period.length} label={tx("Tous")} onClick={() => setAction("")} />
               {actions.map(([a, n]) => (
-                <button key={a} type="button" aria-pressed={action === a} onClick={() => setAction(action === a ? "" : a)} className={chip(action === a)}>
-                  <span aria-hidden className={`h-2 w-2 rounded-full ${DOT[auditTone(a)]}`} />{a}<span className="font-mono text-[11px] text-dim">{n}</span>
-                </button>
+                <FilterSwitch key={a} on={action === a} count={n} mark={<span aria-hidden className={`h-2 w-2 rounded-full ${DOT[auditTone(a)]}`} />} label={a} onClick={() => setAction(action === a ? "" : a)} />
               ))}
             </div>
           </fieldset>
           <fieldset>
             <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-dim">{tx("Compte")}</legend>
             <div className="flex flex-wrap gap-1.5">
-              <button type="button" aria-pressed={!user} onClick={() => setUser("")} className={chip(!user)}>{tx("Tous")}</button>
+              <FilterSwitch on={!user} label={tx("Tous")} onClick={() => setUser("")} />
               {users.map(([u, n]) => (
-                <button key={u} type="button" aria-pressed={user === u} onClick={() => setUser(user === u ? "" : u)} className={chip(user === u)}>
-                  <span aria-hidden className="grid h-4 w-4 place-items-center rounded-full bg-link/20 text-[10px] font-bold uppercase text-link">{u.slice(0, 1)}</span>{u}<span className="font-mono text-[11px] text-dim">{n}</span>
-                </button>
+                <FilterSwitch key={u} on={user === u} count={n} label={u} onClick={() => setUser(user === u ? "" : u)}
+                  mark={<span aria-hidden className="grid h-4 w-4 place-items-center rounded-full bg-link/20 text-[10px] font-bold uppercase text-link">{u.slice(0, 1)}</span>} />
               ))}
             </div>
           </fieldset>

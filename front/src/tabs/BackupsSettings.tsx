@@ -10,7 +10,7 @@ import { LOGIN, LoginRequired, read, send } from "../api";
 import { NoteLine, Switch, TagInput } from "../components/form";
 import { Badge, Card, Dim, Loading } from "../components/ui";
 import { bytes, dateTime } from "../lib/format";
-import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
+import { act, danger, input, linkBtn, primary, quiet, tabClass, type Note } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
 import { appIcon } from "../lib/appIcons";
 import { BackupsHa, type HaState } from "./BackupsHa";
@@ -172,7 +172,7 @@ function SetPage({ s, m, issues, sshMachines, storages, found, busy, onChange, o
         <b className="font-bold">{s.label}</b>
         <Badge tone="off">{SRC[sourceOf(s)].label}</Badge>
         {s.archived ? <Badge tone="off">{tx("archivé")}</Badge> : <IssueBadge list={issues} />}
-        {m && <a href={`#machines/${m.ip}`} className="ml-auto text-sm text-link hover:underline">{tx("Page de la machine")} ›</a>}
+        {m && <a href={`#machines/${m.ip}`} className={`${linkBtn} ml-auto`}>{tx("Page de la machine")}</a>}
       </div>
       <SetField k={tx("Nom")}>
         {edit === "rename" ? <EditLine initial={s.label} label={tx("Nom")} onSave={(v) => save({ label: v }, tx("jeu renommé"))} onClose={() => setEdit("")} />
@@ -321,7 +321,7 @@ function SourceTile({ t, on, onClick }: Readonly<{ t: Tile; on: boolean; onClick
       </span>
       <span className="text-xs text-dim">{t.hint} · {t.state}</span>
       {t.link === "seen" && <span className="text-xs text-warn">{t.where ? tx("vu sur {0}, pas encore suivi", t.where) : tx("vu dans Services, pas encore suivi")}</span>}
-      {toConnector ? <a href="#settings/connectors" className="text-xs text-link hover:underline" onClick={(e) => e.stopPropagation()}>{tx("Ajouter le connecteur")} ›</a>
+      {toConnector ? <a href="#settings/connectors" className={linkBtn} onClick={(e) => e.stopPropagation()}>{tx("Ajouter le connecteur")}</a>
         : <span className="text-xs font-semibold text-link">{on ? tx("Fermer") : t.action}</span>}
     </button>
   );
@@ -415,7 +415,7 @@ export function BackupsSettings({ machines = [], backups, seen = {} }: Readonly<
         <span className="text-xs text-dim">
           {cur.machines === 0 ? tx("Aucune machine n'est lue par SSH : activez l'accès SSH d'une machine (Machines) pour y chercher des sauvegardes.")
             : tx("Cherche, sur {0}, les dossiers de sauvegarde habituels :", plural(cur.machines, "machine lue par SSH", "machines lues par SSH"))} {cur.machines > 0 && <code className="font-mono text-xs">{cur.patterns.join("  ")}</code>}
-          {cur.machines > 0 && <> · <a href="#settings/backups/paths" className="text-link hover:underline">{tx("autres emplacements : Emplacements cherchés")}</a></>}
+          {cur.machines > 0 && <> · <a href="#settings/backups/paths" className={linkBtn}>{tx("autres emplacements : Emplacements cherchés")}</a></>}
         </span>
       </div>
       {searching && <p className="mt-2 text-sm text-dim">{tx("Lecture des dossiers en cours (taille et fichier le plus récent) : jusqu'à une minute.")}</p>}
@@ -583,7 +583,7 @@ export function BackupsSettings({ machines = [], backups, seen = {} }: Readonly<
           <div role="tablist" className="flex gap-1">
             {addTabs.map(([id, label, n]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => location.replace(id === "sources" ? ADD : `${ADD}/${id}`)}
-                className={`flex items-center gap-1.5 whitespace-nowrap rounded-t-lg px-3.5 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-card text-txt shadow-[inset_0_-1.5px_0_rgb(var(--link))]" : "text-muted hover:bg-bg2 hover:text-txt"}`}>
+                className={tabClass(tab === id)}>
                 {label}{n != null && <Badge tone={n ? "warn" : "off"}>{n}</Badge>}
               </button>
             ))}

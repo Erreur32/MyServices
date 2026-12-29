@@ -8,6 +8,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 from connectors.proxmox import node_extra, resources as pve_resources
+from msv.api.api_link import host_ip
 from msv.remote.sshmux import SSH_MUX, ssh_run
 
 # One SSH run, sections introduced by « @@name » lines: cluster resources, per-node status (load, swap, root disk, kernel, CPU) and, if
@@ -126,6 +127,20 @@ def agent_rows(reports: dict, machines_out: list[dict], taken: set[str]) -> list
         if got[0] is not None:
             out.append(_row(names.get(ip, ip), ip, *got, "agent"))
     return out
+
+
+def answering(virtualization: list[dict]) -> set[str]:
+    """Addresses of the Proxmox VE hosts a connector just read: nothing else reads them. One that failed leaves its host to the agent or SSH."""
+    return {ip for c in virtualization if c.get("connector") == "proxmox" and c.get("ok") and not c.get("stale") and (ip := host_ip(c.get("url")))}
+
+
+def in_reserve(virtualization: list[dict], read: list[dict]) -> list[dict]:
+    """The rows with what the agent or SSH read (`read`): it replaces the last known state of a connector that failed; a reading that failed too
+    adds nothing to a host that already has its row."""
+    good = {r["ip"] for r in read if r["ok"]}
+    shown = {host_ip(c.get("url")) for c in virtualization if c.get("connector") == "proxmox"}
+    kept = [c for c in virtualization if c.get("connector") != "proxmox" or host_ip(c.get("url")) not in good]
+    return kept + [r for r in read if r["ok"] or r["ip"] not in shown]
 
 
 def rows(machines_out: list[dict], sshc: dict, taken: set[str]) -> list[dict]:

@@ -7,7 +7,7 @@ import { LOGIN, LoginRequired, send } from "../api";
 import { Field, NoteLine } from "../components/form";
 import { Badge, Card, Dim } from "../components/ui";
 import { dateTime } from "../lib/format";
-import { act, input, primary, quiet, type Note } from "../lib/forms";
+import { act, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
 import { ChoiceFields } from "../components/ChoiceFields";
@@ -50,7 +50,7 @@ export function BackupsPbs({ state, reload }: Readonly<{ state: PbsState; reload
         {state.followed > 0 && <Badge tone="ok">{plural(state.followed, "groupe suivi", "groupes suivis")}</Badge>}</h2>
       {state.connectors.length === 0 ? (
         <InfoNote>
-          {tx("Aucun connecteur Proxmox Backup Server : ajoutez-le d'abord dans")} <a className="text-link hover:underline" href="#settings/connectors">{tx("Collecte › Connecteurs")}</a>
+          {tx("Aucun connecteur Proxmox Backup Server : ajoutez-le d'abord dans")} <a className={linkBtn} href="#settings/connectors">{tx("Collecte › Connecteurs")}</a>
           {tx(" (jeton en lecture seule, rôle DatastoreAudit). Ses sauvegardes se suivent ensuite ici, sans ressaisir le compte.")}
         </InfoNote>
       ) : (

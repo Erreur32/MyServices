@@ -3,7 +3,7 @@ import { Globe, Pause, Play, Undo2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { send } from "../api";
 import { NoteLine } from "../components/form";
-import { act, quiet, type Note } from "../lib/forms";
+import { act, nameLink, quiet, type Note } from "../lib/forms";
 import { CHECK, KIND_NAME, checks, detectedName, errText, noIdentity, openUrl, status } from "../lib/status";
 import { AcceptedList } from "../components/CheckAccept";
 import { ServiceIconRow } from "../components/ServiceIconRow";
@@ -57,7 +57,7 @@ function Block({ title, tone, rows }: Readonly<{ title: string; tone: keyof type
 }
 
 function link(url: string, text: string) {
-  return <a href={url} target="_blank" rel="noopener" className="text-link hover:underline">{text}</a>;
+  return <a href={url} target="_blank" rel="noopener" className={nameLink}>{text}</a>;
 }
 
 /** An NPM host without access list nor LAN guard: « public site, on purpose » said once (services-meta « public »), or taken back (admin) */

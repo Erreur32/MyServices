@@ -538,7 +538,7 @@ export interface HostSystem {
   sessions?: { available: boolean; sessions?: { user: string; tty: string; from: string }[] };
   // need root: read through one exact sudo rule; access false = the rule is missing, `rule` is the sudoers line to add
   needrestart?: { available: boolean; access?: boolean; rule?: string; services?: string[]; kernel_pending?: boolean };
-  fail2ban?: { available: boolean; access?: boolean; down?: boolean; rule?: string; jails?: { name: string; banned: number }[]; total?: number;
+  fail2ban?: { available: boolean; elsewhere?: boolean; access?: boolean; down?: boolean; rule?: string; jails?: { name: string; banned: number }[]; total?: number;
     peak?: number; usual?: number | null; rising?: boolean };   // trend set by the health pass (tile_history.fail2ban_trend): peak of 24 h, usual level, goes up   // down: allowed, but fail2ban did not answer (service stopped)
 }
 
@@ -575,6 +575,7 @@ export interface BackupLocation {
   vzdump?: string | null;   // « qemu/101 »: dump of this Proxmox guest
   role?: string;   // « source » where the set is produced, « copie » for a copy of it
   path?: string;
+  refused?: string;         // folder the agent of this machine may not read yet: a command on the machine allows it
   detail?: string;          // what the server says of this place (« à jour avec la source », « dossier absent : … »)
   count?: number;
   size?: number | null;
@@ -915,6 +916,7 @@ export interface AgentInfo {
   rights?: string[];           // what it cannot read for lack of sudo, SSH or not (agents.rights_gaps)
   options?: AgentOptions;      // what its install reads (agents.options_of): ticks the boxes of its next command
   npm?: NpmScriptState | null; // the npm-api.sh it reads NPM with (agents.npm_state, agent 18+); null: no NPM or older agent
+  unused?: string[];           // root rights kept for an application no connector asks for (agent_needs.unused)
   redo?: boolean;              // its install is older than install.sh (agents.install_behind): run the command again
   vm?: boolean;                // the machine says it is virtual (agents.is_vm): no disk health to add
   url?: string | null;         // MyServices address its last report came through: a new command starts from it
@@ -1068,7 +1070,7 @@ export interface NotificationItem {
 export interface NotificationsState {
   notifications: NotificationItem[]; channels: AlertChannel[]; sent: AlertSent[];
   sensors: { id: string; label: string; icon: string }[]; machines: { ip: string; name: string }[];
-  kinds: { id: string; label: string; group: string }[]; groups: Record<string, string>; examples: { name: string; kind: "report" | "events" }[];
+  kinds: { id: string; label: string; group: string }[]; groups: Record<string, string>; examples: { name: string; kind: "report" | "events"; config: Partial<NotificationReport & NotificationEvents> }[];
 }
 
 /** UniFi system summary (MynetworK 0.10.68+, /api/plugins/unifi/system): UniFi Network, UniFi OS and the gateway; unknown = null */

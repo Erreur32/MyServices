@@ -10,7 +10,7 @@
 <p align="center">
   <b>Tous les services et toutes les machines de votre réseau, sur une seule page, en lecture seule.</b><br>
   <sub>Il s'appuie sur les outils que vous utilisez déjà, sans les remplacer et sans jamais y écrire.<br>
-  Là où aucun d'eux ne couvre une machine, MyServices la lit lui-même : par SSH, par son agent Windows ou par l'API de l'appli.</sub>
+  Là où aucun d'eux ne couvre une machine, MyServices la lit lui-même : par son agent Linux ou Windows, ou par SSH.</sub>
 </p>
 
 <p align="center">
@@ -50,7 +50,7 @@
 > - **Les retours sont les bienvenus** : [questions et idées](https://github.com/Erreur32/MyServices/discussions), bugs et demandes de
 >   connecteur (voir plus bas). Les pull requests ne sont pas encore traitées.
 >
-> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.75.1`, `0.75.2`…).
+> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.76.0`, `0.76.1`…).
 > Détail : [CHANGELOG.md](CHANGELOG.md) (en anglais) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (en anglais).
 
 ## Local uniquement, respect de la vie privée
@@ -62,13 +62,14 @@ Il ne sort que pour ce que vous voyez et choisissez : la recherche d'une nouvell
 ## En bref
 
 MyServices rassemble les services de toutes les machines de votre réseau local et en montre l'état en direct, **sur une seule page**. Il
-interroge l'API des outils que vous utilisez déjà (ou la machine elle-même, par SSH ou par son agent Windows), recoupe leurs réponses et vous
+interroge l'API des outils que vous utilisez déjà (et la machine elle-même, par son agent Linux ou Windows, ou par SSH), recoupe leurs réponses et vous
 signale ce qui demande votre attention.
 
 - **Lecture seule** : rien n'est écrit sur ce qu'il observe.
 - **Un seul conteneur** : collecte, veille, santé, sauvegardes, comptes, API et page web.
-- Un **assistant de démarrage** : une décision à la fois, qui recommande la façon la plus simple de lire chaque machine.
-- **Machines** lues par SSH (Linux), par un agent PowerShell (Windows), par l'API d'une appli, ou simplement par ping.
+- Un **assistant de démarrage** : une décision à la fois, qui recommande la façon la plus simple de lire chaque machine, puis les connecteurs des applications reconnues.
+- **Machines** lues par un petit agent (Linux et Windows), par SSH là où aucun agent ne peut être installé, par leur propre API (ESXi, NAS, box), ou simplement par ping.
+- **Une règle simple** : l'agent lit la machine, les connecteurs lisent les applications. AdGuard Home, Nginx Proxy Manager et les autres ont chacun un connecteur que vous voyez, testez et pouvez couper.
 - **Plus de 80 connecteurs** : Nginx Proxy Manager, AdGuard Home, Home Assistant, Proxmox, UniFi, MynetworK, Beszel, Ollama, Frigate… (lesquels sont éprouvés : voir [Connecteurs](docs/connectors.fr.md)).
 - **Cadres en direct avec historique** : joignabilité, santé, processeur et mémoire, services, sauvegardes, et le débit de votre accès Internet (Freebox et UniFi), sur 24 heures, 3 jours ou 7 jours.
 - **Un historique** de chaque événement, avec ce qui l'a détecté et d'où vient l'information.
@@ -85,10 +86,10 @@ signale ce qui demande votre attention.
 
 Vérifié sur le vrai réseau de l'auteur (environ 20 machines et 200 services) :
 
-- **Machines** : SSH sous Linux, agent Linux, agent Windows (un seul PC pour l'instant), ping et recherche réseau.
+- **Machines** : agent Linux, SSH sous Linux, agent Windows (un seul PC pour l'instant), ping et recherche réseau.
 - **Services** : hôtes Nginx Proxy Manager, conteneurs Docker, services locaux, domaines et leurs icônes.
 - **Suivi** : historique, disponibilité, contrôles de santé, règles d'alerte, et alertes sur Discord et Telegram.
-- **Sauvegardes** : dossiers suivis par SSH, et leurs copies sur un partage Freebox.
+- **Sauvegardes** : dossiers suivis par l'agent ou par SSH, et leurs copies sur un partage Freebox.
 - **Accès** : comptes, API REST et serveur MCP.
 - **Home Assistant par MQTT** : appareils et capteurs créés dans le Home Assistant de l'auteur (broker Mosquitto).
 - **Connecteurs** : ceux [en gras dans le tableau](docs/connectors.fr.md).
@@ -108,13 +109,14 @@ docker compose up -d
 Ensuite :
 
 1. Ouvrez **`http://<IP>:8090/`** **dans les 30 minutes** et créez le compte admin (passé ce délai : `docker compose restart myservices`, puis recommencez).
-2. Suivez l'**assistant de démarrage**, qui s'ouvre tout seul la première fois : cinq courtes étapes (bienvenue, cette machine, le réseau, la façon de lire chaque machine, et la suite). Chaque étape se passe et se refait depuis le menu du compte, « Revoir l'assistant de démarrage ».
-3. Autorisez l'app sur vos machines Linux : sa clé SSH et la commande d'une ligne sont dans **Collecte › Agents et SSH › Connexions SSH**. Pour un PC Windows (ou une machine Linux sans SSH), installez l'agent depuis la page de la machine, onglet **Accès**.
-4. La page **Aide** (menu du compte, en haut à droite) explique chaque page.
+2. Suivez l'**assistant de démarrage**, qui s'ouvre tout seul la première fois : six courtes étapes (bienvenue, cette machine, le réseau, la façon de lire chaque machine, vos applications et leurs connecteurs, le résumé). Chaque étape se passe et se refait depuis le menu du compte, « Revoir l'assistant de démarrage ».
+3. Installez l'agent sur vos machines Linux et vos PC Windows : **Collecte › Agents et SSH › Agents**, bouton **+ Agent**, donne la commande à coller. Le SSH reste pour un Mac, un ESXi sans API, ou une machine où aucun agent ne peut être installé : la clé de l'app est dans **Connexions SSH**, juste à côté.
+4. Reliez vos applications (AdGuard Home, Nginx Proxy Manager, Proxmox…) : **Collecte › Connecteurs › Détectés à relier** propose celles qu'il a reconnues.
+5. La page **Aide** (menu du compte, en haut à droite) explique chaque page.
 
 > **L'application écoute sur le port `8090`.** C'est un réglage, pas une valeur figée : si le 8090 est déjà pris sur votre machine, mettez **`MYSERVICES_PORT=8095`** (ou un autre port libre) dans un fichier `.env` à côté de `docker-compose.yaml` (exemple : [`deploy/env.example`](deploy/env.example), téléchargé par le second `curl` ci-dessus), puis lancez `docker compose up -d` et ouvrez `http://<IP>:8095/`. Le conteneur utilise le réseau de l'hôte : modifier un `ports:` ne servirait à rien.
 
-Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.75.1` une version précise. Les images ne sont publiées que sur un tag de version, jamais sur une simple fusion.
+Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.76.0` une version précise. Les images ne sont publiées que sur un tag de version, jamais sur une simple fusion.
 Mise à jour : copiez d'abord `./config` et `./data`, lisez [MIGRATION.md](MIGRATION.md) pour la version visée (la plupart disent « Nothing to do »), puis `docker compose pull && docker compose up -d`. Réglages et données vivent dans ces deux volumes.
 
 ---
@@ -135,7 +137,7 @@ Chaque sujet a sa propre page, en français et en anglais :
 | Sujet | Ce que l'on y trouve |
 |---|---|
 | [Le menu](docs/menu.fr.md) | chaque page et sous-page, groupe par groupe |
-| [Machines et agents](docs/machines-and-agents.fr.md) | SSH, les agents Windows et Linux, les connecteurs, le ping ; lequel choisir ; les options de l'agent |
+| [Machines et agents](docs/machines-and-agents.fr.md) | les agents Linux et Windows, le SSH, les connecteurs, le ping ; lequel choisir ; les options de l'agent |
 | [Contrôles de santé](docs/health-checks.fr.md) | ce qui est contrôlé sur chaque machine, les seuils et comment les changer |
 | [Connecteurs](docs/connectors.fr.md) | les plus de 80 connecteurs par famille, et lesquels sont éprouvés sur un vrai réseau |
 | [Sauvegardes](docs/backups.fr.md) | dossiers, Veeam, Proxmox Backup Server, Synology, Home Assistant, partages d'une box ou d'un NAS |

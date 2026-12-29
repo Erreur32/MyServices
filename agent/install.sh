@@ -9,7 +9,8 @@
 #
 # Options (environment variables, add them to the sudo env list):
 #   MSV_MINUTES=5      interval between two reports (1 to 1440)
-#   MSV_DOCKER=1       also put the agent user in the docker group (read Docker containers). Warning: the docker group is root-equivalent
+#   MSV_DOCKER=1       also put the agent user in the docker group (read Docker containers). Warning: the docker group is root-equivalent.
+#                      Without it, a new command takes the agent out of that group
 #   MSV_NPM=/path/npm-api.sh  read this Nginx Proxy Manager through its script, as the owner of the script (exact sudo rules, one per list)
 #   MSV_NPM=install    download npm-api.sh (fixed version, checked) for the agent alone; MSV_NPM_URL (default http://127.0.0.1:81), and the NPM
 #                      account from MSV_NPM_USER and MSV_NPM_PASS or asked on the terminal; it stays in a file only the agent reads
@@ -24,17 +25,20 @@
 #   MSV_SUDO=1         allow the read-only commands that need root, each alone and only when its tool is here (exact sudo rules): services to restart after an
 #                      update (needrestart, list mode), Fail2ban bans, and the process names behind the listening ports (ss); virtual machines
 #                      too: KVM, Incus, LXD, and on a Proxmox VE host one script set here that runs pvesh
-#   MSV_AUTO=1         tick by itself what the machine has: sudo (when sudo is there), disk health (physical machine with smartctl), local DNS
-#                      (the DNS scan finds a tool), backups (/home/backup, /backup or /backups exists). Nginx Proxy Manager in Docker is offered on
-#                      the terminal (its account is needed). Docker and borgmatic are never ticked by it
+#   MSV_AUTO=1         tick by itself what the machine has: sudo (when sudo is there), disk health (physical machine with smartctl), backups
+#                      (/home/backup, /backup or /backups exists). Docker and borgmatic are never ticked by it, nor an application (local DNS, Nginx
+#                      Proxy Manager): its connector in MyServices gives the command that adds it
+#   MSV_NO_PVE=1       with MSV_SUDO=1 on a Proxmox VE host: leave Proxmox VE to its connector (API)
 #   MSV_ALLOW_HTTP=1  accept plain http beyond the local network or a VPN: the token then crosses the internet unencrypted
 #   MSV_PIN=sha256//...  a MyServices without a domain, on its HTTPS port for agents: the key of its own certificate, the only one then accepted
 #   MSV_UPDATES=1      accept the new agent and npm-api.sh scripts MyServices offers; 0: refuse them, this command is then the only way to update.
 #                      Not given: a new install refuses them, an agent already there keeps its choice (installed before this option: it accepts)
 #   MSV_ADD=smart      on a machine that already has the agent, with MSV_URL only (no code): add this option, and keep the token, the interval and every
-#                      option already set. The same command then serves for every machine; only smart (MSV_SMART) can be added this way
+#                      option already set. The same command then serves for every machine. Also: MSV_ADD=dns; MSV_ADD=npm (with MSV_NPM_URL and
+#                      MSV_NPM_AUTO as above); MSV_ADD=backups with MSV_BACKUP_DIRS=/a,/b, which adds these folders to the ones already accepted
+#   MSV_DROP=dns,npm,pve,fail2ban  the other way round: take these rights away (sudo rule and root script), keep the rest
 #   MSV_UNINSTALL=1    remove the agent (revoke its token in MyServices: Settings -> Agents)
-# Re-running is safe: it downloads the agent again and renews the config and the timer.
+# Re-running is safe: it downloads the agent again, renews the config and the timer, and takes away the rights and root scripts it is not asked for.
 set -euo pipefail
 
 DIR=/opt/myservices-agent
@@ -54,6 +58,7 @@ OLD_SUDOERS=/etc/sudoers.d/myservices-agent-smart   # name used up to agent 3 (S
 
 die() { echo "x $*" >&2; exit 1; }
 ok() { echo "+ $*"; }
+in_docker_group() { [[ " $(id -nG "$USER_NAME" 2>/dev/null) " == *" docker "* ]]; }
 
 [[ "$(id -u)" = 0 ]] || die "Run this as root (put sudo before bash)."
 command -v systemctl >/dev/null || die "systemd is required (systemctl not found)."
@@ -81,35 +86,61 @@ fi
 # MSV_ADD: the options in place are read again, then the install below runs as usual. What gives a right is read from files only root can write (the
 # sudo rules, the units): config.json belongs to the agent account, so only its token, interval and own npm-api.sh are taken from it, never an address or a path
 ALLOW_HTTP=${MSV_ALLOW_HTTP:-}
-if [[ -n "${MSV_ADD:-}" ]]; then
-  [[ "$MSV_ADD" = smart ]] || die "MSV_ADD: only smart can be added this way"
+NO_PVE=${MSV_NO_PVE:-} NO_FAIL2BAN="" MSV_DROP=${MSV_DROP:-}
+if [[ -n "${MSV_ADD:-}$MSV_DROP" ]]; then
+  [[ "${MSV_ADD:-}" =~ ^(|smart|dns|npm|backups)$ ]] || die "MSV_ADD: only smart, dns, npm or backups can be added this way"
+  [[ "$MSV_DROP" =~ ^(|(dns|npm|pve|fail2ban)(,(dns|npm|pve|fail2ban))*)$ ]] || die "MSV_DROP: dns, npm, pve and fail2ban, separated by commas"
+  ADD_DIRS=${MSV_BACKUP_DIRS:-} ADD_URL=${MSV_NPM_URL:-} ADD_AUTO=${MSV_NPM_AUTO:-}
+  [[ "${MSV_ADD:-}" != backups || -n "$ADD_DIRS" ]] || die "MSV_ADD=backups needs MSV_BACKUP_DIRS: the folders to add, full paths separated by commas"
   [[ -f "$DIR/config.json" ]] || die "No MyServices agent on this machine: make its command in MyServices, Settings -> Agents"
   command -v python3 >/dev/null || die "python3 is required"
-  [[ -x /usr/sbin/smartctl ]] || die "smartctl is missing: install the package smartmontools, then run this command again (nothing was changed)"
+  [[ "${MSV_ADD:-}" != smart || -x /usr/sbin/smartctl ]] || die "smartctl is missing: install the package smartmontools, then run this command again (nothing was changed)"
   has_rule() { local rule=$1; grep -qF -- "$rule" "$SUDOERS" 2>/dev/null; }
   KEPT=$(python3 -I -c 'import json, sys
 c = json.load(open(sys.argv[1]))
 n = c.get("npm") or {}
 print(c["token"], int(c.get("interval") or 300) // 60, int(n.get("path") == sys.argv[2]), int(n.get("auto") is not False), int(c.get("url") == sys.argv[3]))' "$DIR/config.json" "$DIR/npm/npm-api.sh" "${MSV_URL:-}" 2>/dev/null) || die "$DIR/config.json is unreadable: make a new command in MyServices, Settings -> Agents"
   read -r MSV_TOKEN MSV_MINUTES OWN_NPM MSV_NPM_AUTO SAME_URL <<<"$KEPT"
-  MSV_CODE="" MSV_UPDATES="" MSV_SMART=1 MSV_SUDO="" MSV_DOCKER="" MSV_DNS="" MSV_BACKUPS="" MSV_BACKUP_DIRS="" MSV_BORGMATIC="" MSV_NPM="" MSV_NPM_URL=""
+  MSV_CODE="" MSV_UPDATES="" MSV_SMART="" MSV_SUDO="" MSV_DOCKER="" MSV_DNS="" MSV_BACKUPS="" MSV_BACKUP_DIRS="" MSV_BORGMATIC="" MSV_NPM="" MSV_NPM_URL=""
   [[ "$SAME_URL" = 1 ]] && ALLOW_HTTP=1   # already accepted when this agent was installed
   { has_rule "/usr/sbin/needrestart -b -r l" || has_rule "/usr/bin/fail2ban-client banned" || has_rule " -tlnpH"; } && MSV_SUDO=1
+  if [[ "$MSV_SUDO" = 1 ]]; then   # taken away earlier: a later MSV_ADD does not bring them back
+    has_rule " $PVE_SCAN" || NO_PVE=1
+    has_rule "/usr/bin/fail2ban-client banned" || NO_FAIL2BAN=1
+  fi
+  has_rule "/usr/sbin/smartctl -H" && MSV_SMART=1
   has_rule " $DNS_SCAN" && MSV_DNS=1
   if has_rule " $SCAN"; then
     MSV_BACKUPS=1
     MSV_BACKUP_DIRS=$(grep -vxE '/home/backup|/var/backups|/backup|/backups' "$ETC_DIR/backup-dirs" 2>/dev/null | paste -sd, - || true)
   fi
-  id -nG "$USER_NAME" 2>/dev/null | grep -qw docker && MSV_DOCKER=1
+  in_docker_group && MSV_DOCKER=1
   [[ -f "/etc/systemd/system/$BORG_UNIT.timer" ]] && MSV_BORGMATIC=1
   MSV_NPM=$(sed -nE "s|^$USER_NAME ALL=\([^)]+\) NOPASSWD: (/[A-Za-z0-9._/-]+) --json --host-list\$|\1|p" "$SUDOERS" 2>/dev/null | head -1 || true)
   [[ -z "$MSV_NPM" && "$OWN_NPM" = 1 && -f "$DIR/npm/npm-api.conf" ]] && MSV_NPM=install
-  ok "Agent found: its token and its options are kept, « disk health » is added"
+  case "${MSV_ADD:-}" in
+    smart) MSV_SMART=1 ;;
+    dns) MSV_DNS=1 ;;
+    npm) MSV_NPM=install MSV_NPM_URL=$ADD_URL MSV_NPM_AUTO=${ADD_AUTO:-$MSV_NPM_AUTO} ;;
+    backups) MSV_BACKUPS=1 MSV_BACKUP_DIRS="${MSV_BACKUP_DIRS:+$MSV_BACKUP_DIRS,}$ADD_DIRS" ;;
+    *) ;;   # nothing to add: any other value was refused above
+  esac
+  for d in ${MSV_DROP//,/ }; do
+    case "$d" in
+      dns) MSV_DNS="" ; rm -f "$DNS_SCAN" ;;
+      npm) MSV_NPM="" ;;
+      pve) NO_PVE=1 ; rm -f "$PVE_SCAN" ;;
+      fail2ban) NO_FAIL2BAN=1 ;;
+      *) ;;   # any other value was refused above
+    esac
+  done
+  ok "Agent found: its token and its options are kept${MSV_ADD:+, added: $MSV_ADD}${MSV_DROP:+, removed: $MSV_DROP}"
 fi
 
 URL=${MSV_URL:-}
 TOKEN=${MSV_TOKEN:-}
-SAME_TOKEN=${MSV_ADD:+1}   # MyServices already knows this machine: it may have had a report less than a minute ago
+KEEP=${MSV_ADD:-}${MSV_DROP:-}
+SAME_TOKEN=${KEEP:+1}   # MyServices already knows this machine: it may have had a report less than a minute ago
 CODE=${MSV_CODE:-}
 MINUTES=${MSV_MINUTES:-5}
 # Plain http is deliberate for a MyServices on the local network (the token never leaves it); https is used when the server has a certificate
@@ -138,7 +169,7 @@ else
 fi
 [[ "$MINUTES" =~ ^[0-9]+$ ]] && (( MINUTES >= 1 && MINUTES <= 1440 )) || die "MSV_MINUTES must be between 1 and 1440"
 # MSV_AUTO: tick only what this machine has, so that no root right is given for nothing. A value given in the command wins
-if [[ "${MSV_AUTO:-}" = 1 && -z "${MSV_ADD:-}" ]]; then
+if [[ "${MSV_AUTO:-}" = 1 && -z "${KEEP:-}" ]]; then
   FOUND=()
   command -v sudo >/dev/null && : "${MSV_SUDO:=1}"
   [[ "${MSV_SUDO:-}" = 1 ]] && FOUND+=("sudo")
@@ -149,30 +180,7 @@ if [[ "${MSV_AUTO:-}" = 1 && -z "${MSV_ADD:-}" ]]; then
     [[ -d "$d" ]] && : "${MSV_BACKUPS:=1}"
   done
   [[ "${MSV_BACKUPS:-}" = 1 || -n "${MSV_BACKUP_DIRS:-}" ]] && FOUND+=("backup folders")
-  if [[ -z "${MSV_DNS:-}" ]]; then   # the DNS scan itself, run once as root: ticked only when it finds a DNS tool
-    DNS_TRY=$(mktemp)
-    if "${ASK[@]}" -L "$URL/agent/dns-scan.py" -o "$DNS_TRY" 2>/dev/null \
-      && [[ $(timeout 60 python3 -I "$DNS_TRY" 2>/dev/null) =~ ^\{\".+ ]]; then MSV_DNS=1; fi
-    rm -f "$DNS_TRY"
-  fi
-  [[ "${MSV_DNS:-}" = 1 ]] && FOUND+=("local DNS")
   ok "Found on this machine: ${FOUND[*]:-nothing more to read}"
-  # Nginx Proxy Manager in Docker: offered on the terminal, because reading it needs its account. Never blocks the install
-  NPM_BOX=$(docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | grep -m1 -E ' ([^ ]*/)?(jc21/)?nginx-proxy-manager' | cut -d' ' -f1 || true)
-  if [[ -z "${MSV_NPM:-}" && "$NPM_BOX" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
-    NPM_FOUND_PORT=$(docker port "$NPM_BOX" 81/tcp 2>/dev/null | head -1 | grep -oE '[0-9]+$' || true)
-    if [[ -z "$NPM_FOUND_PORT" ]]; then
-      echo "! Nginx Proxy Manager found ($NPM_BOX), but its admin port 81 is not published: not read (give its address in the page)"
-    elif ! command -v jq >/dev/null; then
-      echo "! Nginx Proxy Manager found ($NPM_BOX), but jq is missing: not read (apt install jq, then run this command again)"
-    elif { true </dev/tty; } 2>/dev/null; then
-      read -rp "Nginx Proxy Manager found ($NPM_BOX). Read it? Its account is asked next and stays on this machine [y/N] " NPM_YES </dev/tty || NPM_YES=""
-      if [[ "$NPM_YES" =~ ^[YyOo] ]]; then
-        MSV_NPM=install
-        MSV_NPM_URL=${MSV_NPM_URL:-http://127.0.0.1:$NPM_FOUND_PORT}  # NOSONAR S5332: the NPM admin port, on this machine
-      fi
-    fi
-  fi
 fi
 
 NPM=${MSV_NPM:-}
@@ -199,7 +207,7 @@ if [[ "${MSV_BORGMATIC:-}" = 1 ]]; then
   fi
 fi
 PVE=0
-if [[ "${MSV_SUDO:-}" = 1 && -d /etc/pve ]] && command -v pvesh >/dev/null; then PVE=1; fi
+if [[ "${MSV_SUDO:-}" = 1 && -z "$NO_PVE" && -d /etc/pve ]] && command -v pvesh >/dev/null; then PVE=1; fi
 if [[ "$NPM" = install ]]; then
   NPM_INSTALL=1
   command -v jq >/dev/null || die "MSV_NPM=install needs jq (apt install jq)"
@@ -378,7 +386,7 @@ if [[ "${MSV_SUDO:-}" = 1 ]]; then
   # The exact commands MyServices runs through sudo -n (health.NEEDRESTART_ARGS, health.FAIL2BAN_ARGS, connectors/process.LISTEN_SH)
   # Each one only when its tool is here: no rule is given for nothing (a tool installed later is read once this command is run again)
   [[ -x /usr/sbin/needrestart ]] && RULES+=("/usr/sbin/needrestart -b -r l")
-  [[ -x /usr/bin/fail2ban-client ]] && RULES+=("/usr/bin/fail2ban-client banned")
+  [[ -z "$NO_FAIL2BAN" ]] && [[ -x /usr/bin/fail2ban-client ]] && RULES+=("/usr/bin/fail2ban-client banned")
   p=$(command -v ss || true); [[ -n "$p" ]] && RULES+=("$p -tlnpH")
   # Hypervisors, when installed (virt_ssh.AGENT_STEP); the colon is escaped for sudoers
   p=$(command -v virsh || true); [[ -n "$p" ]] && RULES+=("$p -r -c qemu\:///system domstats --state --balloon --vcpu")
@@ -393,6 +401,14 @@ if (( BACKUPS )); then
   PROTECT_HOME=read-only   # sudo stays in the sandbox of the service: even root would not see /home otherwise
 fi
 rm -f "$OLD_SUDOERS"
+# What an earlier install set and this one does not ask for: its rule is not written again below, its root script goes too
+(( DNS )) || rm -f "$DNS_SCAN"
+(( PVE )) || rm -f "$PVE_SCAN"
+(( BACKUPS )) || rm -f "$SCAN"
+if [[ "${MSV_DOCKER:-}" != 1 ]] && in_docker_group; then
+  gpasswd -d "$USER_NAME" docker >/dev/null 2>&1 && ok "Docker is no longer read: the agent left the docker group" || echo "! the agent is still in the docker group (gpasswd -d $USER_NAME docker)"
+fi
+[[ -z "$NPM" && -d "$DIR/npm" ]] && echo "! NPM is no longer read. Its script and its account stay in $DIR/npm: delete that folder if nothing else uses it"
 if (( ${#RULES[@]} )) || [[ -n "$NPM_USER" ]]; then
   {
     for r in ${RULES[@]+"${RULES[@]}"}; do echo "$USER_NAME ALL=(root) NOPASSWD: $r"; done

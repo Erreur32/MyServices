@@ -31,6 +31,8 @@ class SilentAgent(unittest.TestCase):
         self.assertIn("17 changements", text)
         self.assertIn("… et 2 autres", text)
         self.assertIn("1 changement ·", watcher.message(ev[:1], "12:00"))
+        with mock.patch.dict(watcher.CFG, {"public_url": "https://my.example/"}):   # the link opens the page of the events
+            self.assertTrue(watcher.message(ev, "12:00").endswith("https://my.example/#history/events"))
 
     def test_services_gardes_tant_que_l_agent_se_tait(self):
         def snap(kind, target):

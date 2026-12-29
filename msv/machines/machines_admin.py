@@ -116,15 +116,13 @@ def detect(target: str) -> dict:
             conts = setup.containers(alias)
             m["ssh"] = alias
             roles = setup.roles(conts or [])
+            roles.pop("adguard", None)   # proposed as a connector (_connectors)
             m.update(roles)
             if setup.is_vm(alias) and "vm" not in m:
                 m["vm"] = True
                 detected.append("vm")
             notes.append(f"✓ SSH {alias} : Linux" + (f", Docker {plural(len(conts), 'conteneur')}" if conts is not None
                                                       else " ; Docker inaccessible (absent, ou compte hors du groupe docker)"))
-            if "adguard" not in m and (ag := setup.find_adguard(alias, conts)):
-                m["adguard"] = ag
-                notes.append(f"✓ AdGuard Home : {ag}")
             found = _connectors(ip, conts or [])
         else:
             notes.append("⚠ " + setup.ssh_why(alias, r))
@@ -243,12 +241,12 @@ def _connectors(ip: str, conts: list) -> list[dict]:
         have = connectors.instances(CFG)
     except connectors.ConnectorError:
         have = []
-    # Déjà réglé : NPM par machine (plusieurs possibles), les autres par type (une instance suffit)
-    done = {c.type for c in have if c.type != "npm" or ip in str(c.conf.get("url", "")) or c.conf.get("ip") == ip}
+    # Déjà réglé : NPM et AdGuard Home par machine (plusieurs possibles), les autres par type (une instance suffit)
+    done = {c.type for c in have if c.type not in ("npm", "adguard") or ip in str(c.conf.get("url", "")) or c.conf.get("ip") == ip}
     out = []
     for name, image, ports in conts:
         for cls in connectors.for_image(image):
-            if cls.type in ("adguard", "docker", "process") or cls.type in done:
+            if cls.type in ("docker", "process") or cls.type in done:
                 continue
             done.add(cls.type)  # un seul par type (ex. dozzle et dozzle-agent)
             pairs = docker_ssh.port_pairs(ports)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Advice } from "../types";
-import { RICHNESS, STATUS_RANK, connectorsFor, describeAdvice, isActive, summary } from "./access";
+import { RICHNESS, STATUS_RANK, connectorsFor, describeAdvice, isActive } from "./access";
 
 const adv = (o: Partial<Advice>): Advice => ({ kind: "linux", method: "ssh", why: "ssh_configured", current: [], alternatives: ["agent"], agent_possible: true, agent_kind: "linux", agent_state: null, ...o });
 
@@ -38,10 +38,6 @@ describe("recommandation de méthode de lecture : présentation", () => {
   it("chaque motif connu du serveur a une phrase", () => {
     for (const why of ["appliance", "windows", "home_assistant", "esxi", "nas", "device", "macos", "macos_no_ssh", "agent_linux_ssh", "agent_linux", "connector_only", "unreachable", "no_ssh_port", "unknown_system"])
       expect(describeAdvice("1.1.1.1", adv({ why })).why, why).not.toBe("");
-  });
-
-  it("résumé : compte les machines lues par la méthode recommandée", () => {
-    expect(summary({ a: adv({ current: ["ssh"] }), b: adv({}), c: adv({ method: "ping", current: ["ssh"] }) })).toEqual({ total: 3, read: 1 });
   });
 
   it("à finir, à optimiser, en place : trois états, dans cet ordre", () => {

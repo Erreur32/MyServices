@@ -10,18 +10,19 @@ import { Copyable, Field, NoteLine, Switch } from "../components/form";
 import { IconChoice } from "../components/IconChoice";
 import { SecretInput } from "../components/SecretInput";
 import { CameraAccounts } from "../components/CameraAccounts";
-import { act, danger, fieldFrame, fieldText, input, primary, quiet, type Note } from "../lib/forms";
+import { act, danger, fieldFrame, fieldText, input, linkBtn, nameLink, primary, quiet, type Note } from "../lib/forms";
 import { FoldPanel } from "../components/FoldPanel";
-import { Badge, Card, Count, Dim, SearchBox, Th } from "../components/ui";
+import { Badge, Card, Count, Dim, FilterSwitch, SearchBox, Th } from "../components/ui";
 import { StatusLine } from "../components/ssh";
 import { useCollectTask } from "../components/ScheduleCard";
 import { useDiscoveries } from "../components/DiscoveryCard";
 import type { AgentInfo, AgentsState, ConnectorField, ConnectorInstance, ConnectorMode, ConnectorsState, ConnectorStatus, ConnectorType, Host, Machine, MachinesSettings, Proposal, ScriptTip, Service, SshAlias, TapoDevice } from "../types";
 import { cardNotice, cardsTitle, cardView, directLine, noticeTip, READ, TOOL, type CardNotice, type CardTone, type CardView } from "../lib/connectorCards";
 import { agentSummary } from "../lib/accessLists";
-import { configFor, modeOf, npmAgent } from "../lib/connectorModes";
+import { AgentReading } from "../components/AgentRight";
+import { configFor, hasAgentMode, modeOf, readByAgent, readingAgent } from "../lib/connectorModes";
 import { readConnector, RereadButton } from "../components/Reread";
-import { pointedTo, takeFocus, takePointed, takePrefill, type Prefill } from "../lib/connectorPrefill";
+import { pointedTo, prefilled, takeFocus, takePointed, takePrefill, type Prefill } from "../lib/connectorPrefill";
 import { tx } from "../lib/i18n";
 import { searchHit, useSort } from "../lib/filter";
 import { savedFor } from "../lib/savedFor";
@@ -58,7 +59,6 @@ const PAGE: Record<string, string> = {
 };
 const BRANDS: Record<string, string> = { onvif: "Abus Hikvision Dahua Axis Amcrest Foscam Hanwha Uniview Annke Lorex" };   // camera makers without their own connector: their search finds ONVIF
 const DOT: Record<CardTone, string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad", off: "bg-dim", info: "bg-link" };
-const CHIP: Record<CardTone, string> = { ok: "", warn: "!border-warn/60 !text-warn", bad: "!border-bad/60 !text-bad", off: "", info: "!border-link/60 !text-link" };
 const TAG: Record<CardTone, string> = { ok: "bg-ok/15 text-ok", warn: "bg-warn/15 text-warn", bad: "bg-bad/15 text-bad", off: "bg-dim/15 text-muted", info: "bg-link/15 text-link" };   // the « Reading » tag of a connector's page
 const TEXT: Record<CardTone, string> = { ok: "text-ok", warn: "text-warn", bad: "text-bad", off: "text-muted", info: "text-link" };
 
@@ -70,7 +70,7 @@ function ReadElsewhere({ list, types, collect }: Readonly<{ list: ConnectorStatu
   return (
     <Card>
       <h2 className="flex items-center gap-2 font-bold"><Plug size={16} aria-hidden />{tx("Lus par Agents et SSH")} <Count n={list.length} /></h2>
-      <InfoNote className="mt-1">{tx("Trouvés sur une machine suivie et lus par SSH ou par l'agent (AdGuard, Proxmox, ESXi, KVM, Hyper-V…) : inutile de les ajouter comme connecteur. Un connecteur n'apporte quelque chose que s'il lit une API que la machine ne montre pas.")}</InfoNote>
+      <InfoNote className="mt-1">{tx("Trouvés sur une machine suivie et lus par SSH ou par l'agent (KVM, Incus, Hyper-V…). Proxmox et ESXi se lisent mieux par leur connecteur : un jeton en lecture seule suffit, sans droit root sur la machine.")}</InfoNote>
       {list.length === 0 && <p className="mt-2 text-sm text-dim">{tx("Aucun outil lu de cette façon pour l'instant.")}</p>}
       <ul className="mt-2 flex flex-col divide-y divide-line/60">
         {list.map((o) => {
@@ -80,7 +80,7 @@ function ReadElsewhere({ list, types, collect }: Readonly<{ list: ConnectorStatu
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-bg2">{icon ? <img src={icon} alt="" className="h-5 w-5" /> : <Plug size={16} className="text-muted" aria-hidden />}</span>
               <b>{label}</b><Dim>· {o.name}</Dim><Badge tone="off">{o.via === "agent" ? tx("agent") : "SSH"}</Badge>
               <span className="ml-auto"><StatusLine s={o} collect={collect} /></span>
-              <a href="#machines" className="text-xs text-link hover:underline">{tx("Machines")} ›</a>
+              <a href="#machines" className={linkBtn}>{tx("Machines")}</a>
             </li>
           );
         })}
@@ -156,7 +156,7 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
             open={false} locked={picking || !!adding} onOpen={() => openEditor({ kind: "connector", type: i.type, name: i.name })} onClose={closeEditor} onLeave={askClose} onDirty={markDirty} />
   );
   const mine = (<div className="mt-5 grid grid-flow-dense gap-x-2.5 gap-y-4 [grid-template-columns:repeat(auto-fill,minmax(max(min(100%,18rem),calc((100%_-_3.125rem)/6)),1fr))]">
-        {only.length > 0 && <button type="button" className="col-span-full justify-self-start text-sm font-semibold text-link hover:underline" onClick={() => setOnly([])}>{tx("Voir tous mes connecteurs")}</button>}
+        {only.length > 0 && <button type="button" className={`${linkBtn} col-span-full justify-self-start`} onClick={() => setOnly([])}>{tx("Voir tous mes connecteurs")}</button>}
         {listed.length === 0 && pointedElsewhere.length === 0 && <p className="col-span-full py-4 text-center text-sm text-muted">{tx("Aucun connecteur ne correspond.")}</p>}
         {listed.map((i) => card(i))}
         {changed && (
@@ -253,19 +253,18 @@ const CATEGORY: Record<string, string> = {
 };
 const catName = (c: string) => CATEGORY[c] ?? c;
 
-/** Picker filter: one chip per category, with its count, alphabetical */
+/** Picker filter: one switch per category, with its count, alphabetical */
 function CategoryChips({ types, cat, setCat, extra = [] }: Readonly<{ types: ConnectorType[]; cat: string; setCat: (c: string) => void; extra?: [string, string, number, CardTone][] }>) {
   const counts = new Map<string, number>();
   for (const t of types) if (t.category) counts.set(t.category, (counts.get(t.category) ?? 0) + 1);
   const cats = [...counts.keys()].sort((a, b) => catName(a).localeCompare(catName(b)));
   const more = extra.filter(([, , n]) => n > 0);
   if (cats.length < 2 && !more.length) return null;
-  const chip = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${on ? "border-link bg-link/15 text-txt" : "border-line text-muted hover:border-link hover:text-txt"}`;
   return (
     <fieldset className={`flex flex-wrap gap-1.5 ${extra.length ? "" : "mt-3"}`} aria-label={tx("Catégorie")}>
-      <button type="button" className={chip(!cat)} aria-pressed={!cat} onClick={() => setCat("")}>{tx("Toutes")} <b className="text-dim">{types.length}</b></button>
-      {more.map(([id, label, n, tone]) => <button key={id} type="button" className={`${chip(cat === id)} ${CHIP[tone]}`} aria-pressed={cat === id} onClick={() => setCat(cat === id ? "" : id)}><span className={`h-2 w-2 rounded-full ${DOT[tone]}`} aria-hidden />{label} <b>{n}</b></button>)}
-      {cats.map((c) => <button key={c} type="button" className={chip(cat === c)} aria-pressed={cat === c} onClick={() => setCat(cat === c ? "" : c)}>{catName(c)} <b className="text-dim">{counts.get(c)}</b></button>)}
+      <FilterSwitch on={!cat} count={types.length} label={tx("Toutes")} onClick={() => setCat("")} />
+      {more.map(([id, label, n, tone]) => <FilterSwitch key={id} on={cat === id} count={n} mark={<span className={`h-2 w-2 rounded-full ${DOT[tone]}`} aria-hidden />} label={label} onClick={() => setCat(cat === id ? "" : id)} />)}
+      {cats.map((c) => <FilterSwitch key={c} on={cat === c} count={counts.get(c)} label={catName(c)} onClick={() => setCat(cat === c ? "" : c)} />)}
     </fieldset>
   );
 }
@@ -461,7 +460,7 @@ function CardWhere({ inst, url }: Readonly<{ inst: ConnectorInstance; url?: stri
   if (!inst.enabled) return tx("Réglages gardés, plus rien de lu");
   return (
     <>
-      {url ? <a className="inline-flex max-w-full items-center gap-1 align-bottom text-link hover:underline" href={url} target="_blank" rel="noopener noreferrer" title={url}><span className="truncate">{url.replace(/^https?:\/\//, "")}</span><ExternalLink size={11} className="shrink-0" aria-hidden /></a> : ""}
+      {url ? <a className={`${nameLink} inline-flex max-w-full items-center gap-1 align-bottom`} href={url} target="_blank" rel="noopener noreferrer" title={url}><span className="truncate">{url.replace(/^https?:\/\//, "")}</span><ExternalLink size={11} className="shrink-0" aria-hidden /></a> : ""}
       {typeof inst.config.every === "number" && inst.config.every > 0 && <span title={tx("Période de lecture propre à ce connecteur")}>{url ? " · " : ""}{tx("toutes les {0} min", inst.config.every)}</span>}
     </>
   );
@@ -506,7 +505,7 @@ function Origin({ inst, view, notice, url }: Readonly<{ inst: ConnectorInstance;
             <p className="font-semibold text-link">{view.problems.length > 1 ? tx("{0} points à regarder", view.problems.length) : tx("1 point à regarder")}</p>
             <ul className="list-disc pl-5">{view.problems.map((p) => <li key={p}>{p}</li>)}</ul>
             <p className="text-xs text-muted">{tx("À traiter dans {0}, pas dans MyServices.", inst.label)}</p>
-            {url && <a className="inline-flex items-center gap-1 self-start text-xs font-semibold text-link hover:underline" href={url} target="_blank" rel="noopener noreferrer">{tx("Ouvrir {0}", inst.label)}<ExternalLink size={11} aria-hidden /></a>}
+            {url && <a className={`${linkBtn} self-start`} href={url} target="_blank" rel="noopener noreferrer">{tx("Ouvrir {0}", inst.label)}<ExternalLink size={11} aria-hidden /></a>}
           </> : <p className="text-muted">{tx("{0} ne remonte aucun point.", inst.label)}</p>}
         </div>
       </section>
@@ -521,7 +520,7 @@ function CardDetail({ view, page }: Readonly<{ view: CardView; page?: string }>)
       {view.facts.length > 0 && <div>
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
           <h4 className="text-xs font-bold uppercase tracking-wide text-muted">{tx("Ce que le connecteur lit")}</h4>
-          {page && <a href={`#${page}`} className="text-xs font-semibold text-link hover:underline">{tx("Ouvrir la page")}</a>}
+          {page && <a href={`#${page}`} className={linkBtn}>{tx("Ouvrir la page")}</a>}
         </div>
         <dl className="grid overflow-hidden rounded-lg border border-line bg-bg2 [grid-template-columns:repeat(auto-fill,minmax(7rem,1fr))]">{/* the negative margins hide the separators on the outer edge */}
           {view.facts.map((f) => <div key={f.label} className="-mb-px -mr-px min-w-0 border-b border-r border-line px-3 py-2"><dd className={`break-words text-sm font-semibold ${f.tone ? TEXT[f.tone] : ""}`}>{f.value}</dd><dt className="text-xs text-muted">{f.label}</dt></div>)}
@@ -643,8 +642,8 @@ function ChoiceInput({ f, v, box, put }: Readonly<{ f: ConnectorField; v?: ConfV
 }
 
 /** The input of a field, by its kind; `put` gives its new value */
-function FieldInput({ f, v, box, need, kept, inst, picksMachine, aliases, devices, put }: Readonly<{
-  f: ConnectorField; v?: ConfValue; box: string; need: boolean; kept: boolean; inst?: ConnectorInstance; picksMachine: boolean; aliases: SshAlias[]; devices: TapoDevice[]; put: (x: ConfValue) => void;
+function FieldInput({ f, v, box, need, kept, inst, picksMachine, aliases, agents, devices, put }: Readonly<{
+  agents: AgentInfo[]; f: ConnectorField; v?: ConfValue; box: string; need: boolean; kept: boolean; inst?: ConnectorInstance; picksMachine: boolean; aliases: SshAlias[]; devices: TapoDevice[]; put: (x: ConfValue) => void;
 }>) {
   const text = String(v ?? "");
   const reveal = inst ? (password: string) => send<{ value: string }>("POST", `connectors/settings/${inst.type}/${encodeURIComponent(inst.name)}/reveal`, { field: f.name, password }).then((r) => r.value) : undefined;
@@ -654,6 +653,13 @@ function FieldInput({ f, v, box, need, kept, inst, picksMachine, aliases, device
     <select className={box} value={text} onChange={(e) => put(e.target.value)} required={need}>
       <option value="">{need ? tx("Choisir la machine…") : tx("aucune : dans le conteneur")}</option>
       {aliases.map((a) => <option key={a.alias} value={a.alias}>{a.alias}{aliasTail(a)}</option>)}
+    </select>
+  );
+  if (f.name === "agent" && agents.length) return (
+    <select className={box} value={text} onChange={(e) => put(e.target.value)} required={need}>
+      <option value="">{tx("Choisir la machine…")}</option>
+      {text && !agents.some((a) => a.ip === text) && <option value={text}>{text}</option>}
+      {agents.map((a) => <option key={a.id} value={a.ip}>{a.name} · {a.ip}</option>)}
     </select>
   );
   if (f.choices.length) return <ChoiceInput f={f} v={v} box={box} put={put} />;
@@ -678,7 +684,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
     const init: Conf = {};
     for (const f of type.fields) {
       const start = f.name === "verify_tls" && !inst ? false : f.default as ConfValue | null;   // a new connector does not assume a valid certificate
-      if (!f.secret) init[f.name] = inst?.config[f.name] ?? (f.name === "url" ? prefill?.url : undefined) ?? start ?? "";
+      if (!f.secret) init[f.name] = inst?.config[f.name] ?? prefilled(type, f.name, prefill) ?? start ?? "";
     }
     return init;
   });  // the install is known (found by the scan, or the app at the address typed): its exact command comes first in the help
@@ -696,8 +702,9 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
   const [aliases, setAliases] = useState<MachinesSettings["aliases"]>([]);
   useEffect(() => { if (type.modes?.length) read<MachinesSettings>("machines/settings").then((m) => setAliases(m.aliases)).catch(() => undefined); }, [type.modes]);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
-  useEffect(() => { if (type.type === "npm") read<AgentsState>("agents").then((a) => setAgents(agentSummary(a.agents).live)).catch(() => undefined); }, [type.type]);
-  const reader = mode === "agent" ? undefined : npmAgent(agents, conf, aliases);   // this NPM is read twice: the agent is the better way
+  useEffect(() => { if (hasAgentMode(type.type)) read<AgentsState>("agents").then((a) => setAgents(agentSummary(a.agents).live)).catch(() => undefined); }, [type.type]);
+  const reader = mode === "agent" ? undefined : readingAgent(type.type, agents, conf, aliases);   // its machine's agent already reads it: the better way
+  const agentIp = readByAgent(type.type, mode, conf);
   const pickMode = (id: string) => {
     setMode(id);
     if (id === "ssh" && !conf.url) setConf((c) => ({ ...c, url: "http://127.0.0.1:81" }));  // vu de la machine de NPM
@@ -734,7 +741,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
     const kept = inst && f.secret && inst.set[f.name];
     const v = conf[f.name];
     const need = needed(f), box = fieldBox(need, !kept && (v === undefined || v === ""));
-    const input = <FieldInput f={f} v={v} box={box} need={need} kept={!!kept} inst={inst} picksMachine={!!modeDef} aliases={aliases} devices={devices} put={(x) => setConf({ ...conf, [f.name]: x })} />;
+    const input = <FieldInput f={f} v={v} box={box} need={need} kept={!!kept} inst={inst} picksMachine={!!modeDef} aliases={aliases} agents={agents} devices={devices} put={(x) => setConf({ ...conf, [f.name]: x })} />;
     const help = f.help && <span className="text-xs text-dim">{tx(f.help)}</span>;
     if (f.kind === "bool") return <div key={f.name} className="flex basis-full flex-col gap-1"><label className="flex items-center gap-2 text-sm text-muted">{input}{tx(f.label)}</label>{help}</div>;
     const icons = f.choices.some((c) => appIcon([c]));   // a row of icon buttons takes the room it needs
@@ -750,7 +757,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
                 className={`flex-1 whitespace-nowrap rounded-lg border px-3 py-1.5 text-center text-sm font-semibold ${modeLook(mode === m.id, m.id === "agent", !!reader)}`}>{tx(m.label)}</button>
             ))}
           </div>
-          {reader && <p className="rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-sm">{tx("L'agent de {0} lit déjà ce NPM. Choisissez « Agent Machine » : plus besoin du SSH ni du compte NPM ici, et NPM n'est plus lu deux fois.", reader.name)}</p>}
+          {reader && <p className="rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-sm">{tx("L'agent de {0} sait déjà lire ce service. Choisissez « Agent Machine » : ni SSH ni compte ici.", reader.name)}</p>}
           <InfoNote>{tx(modeDef.help)}</InfoNote>
         </div>
       )}
@@ -763,6 +770,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
       {fieldFrames(shown).map((g) => <FieldGroup key={g.title} title={g.title}>{g.fields.map(renderField)}</FieldGroup>)}
       {alone.some((f) => !needed(f)) && <FieldGroup title={tx("Facultatif")}>{alone.filter((f) => !needed(f)).map(renderField)}</FieldGroup>}
       {type.type === "npm" && mode === "script" && <NpmScript conf={conf} setConf={setConf} version={type.script} />}
+      {agentIp && <AgentReading key={agentIp} type={type.type} ip={agentIp} />}
       {type.tested.length > 0 && <p className="text-xs text-dim">{tx("Versions testées :")} {type.tested.join(", ")}</p>}
   </>;
   const buttons = (

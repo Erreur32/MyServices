@@ -1,9 +1,9 @@
 // The discovery: what MyServices finds by itself and what needs a click. Each part is shown with its subject (DiscoveryPart):
-//   Collection › Discovery: the state and the automatic mode, what to do, the other suggestions, those forgotten
-//   Machines › Devices not followed: the machines found by the network search; the apps recognised: Connectors › Found, to link
+//   Machines › Discovery: the state and the automatic mode, what to do, the other suggestions, those forgotten
+//   Machines › Discovery: the machines found by the network search; the apps recognised: Connectors › Found, to link
 // No job setting here: the search frequency, networks and discreet mode live in Settings → Tasks and schedules, with every job.
 // Neutral frames, never a coloured frame inside another: the colour stays in the badges.
-import { Bell, EyeOff, ListChecks, Lightbulb, Radar, RefreshCw, Search, Timer } from "lucide-react";
+import { Bell, EyeOff, Lightbulb, ListChecks, Pencil, Plug, Radar, RefreshCw, Search, Timer } from "lucide-react";
 import { Fragment, useCallback, useState, type ReactNode } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import type { Snapshot } from "../api";
@@ -15,15 +15,18 @@ import { unlinkedOf } from "../lib/devices";
 import { dateTime } from "../lib/format";
 import { reopenAssistant } from "../lib/assistant";
 import { act, primary, quiet, type Note } from "../lib/forms";
-import { pokeScan } from "../lib/scan";
+import { NETSCAN_SETTING, pokeScan } from "../lib/scan";
 import { usePoll } from "../lib/polling";
 import { plural, tx } from "../lib/i18n";
 import type { NetScan } from "../types";
 import { InfoNote } from "../components/InfoNote";
+import { ViewTabs, type TabDef } from "../components/ViewTabs";
+import { useRoute } from "../lib/route";
 
 interface NetSettings { every_h: number; default_h: number; max_h: number; fixed: boolean; nets: string[]; discreet: boolean; auto: boolean; ignored: { ip: string; name: string }[] }
 
 const CARD = "rounded-2xl border border-line bg-card p-4";
+const isTodo = (x: DiscoveryItem) => x.state === "todo" && x.id !== "hosts";
 const byLabel = (a: DiscoveryItem, b: DiscoveryItem) => (a.app || a.title).localeCompare(b.app || b.title, undefined, { sensitivity: "base" }) || (a.machine?.name ?? "").localeCompare(b.machine?.name ?? "");
 
 /** Section : titre avec icône et compteur, une phrase d'aide, le contenu ; `id` sert aux liens directs */
@@ -61,26 +64,44 @@ function Row({ x, reload, machines }: Readonly<{ x: DiscoveryItem; reload: () =>
 }
 
 
-/** The parts of the discovery, each shown with its subject: the machines found in Machines › Untracked devices, the mode, the other
- *  suggestions and those forgotten in Collection › Discovery; the apps (to activate, stopped, forgotten) are Connectors › Detected to link */
-export type DiscoveryPart = "mode" | "hosts" | "suggestions" | "forgotten";
-/** Where an old #settings/network/<part> address now lives (null: Collection › Discovery, #settings/discovery) */
-export function discoveryMoved(hash: string): string | null {
-  const v = hash.split("/")[2];
-  if (v === "hosts" || v === "network" || v === "scan") return "#settings/machines/devices";
-  if (v === "services") return "#settings/connectors/detected";
-  return null;
+/** The parts of the discovery, each shown with its subject: the machines found in Machines › Discovery, the mode, the other
+ *  suggestions and those forgotten in Machines › Discovery; the apps (to activate, stopped, forgotten) are Connectors › Detected to link */
+type DiscoveryPart = "mode" | "hosts" | "suggestions" | "forgotten";
+/** Where an old #settings/network/<part> address now lives: the apps in Connectors, the rest on Discovery */
+export const discoveryMoved = (hash: string): string => (hash.split("/")[2] === "services" ? "settings/connectors/detected" : "settings/discovery");
+
+type DiscoveryView = "devices" | "suggestions";
+const VIEWS: readonly TabDef<DiscoveryView>[] = [["devices", tx("Appareils trouvés"), Radar], ["suggestions", tx("Mode et suggestions"), Lightbulb]];
+const PARTS: Record<DiscoveryView, DiscoveryPart[]> = { devices: ["hosts"], suggestions: ["mode", "suggestions", "forgotten"] };
+/** The tab of an address: the devices found for #settings/discovery; any deeper one (/suggestions, a reminder's own link) the other tab */
+export const discoveryView = (route: string): DiscoveryView => (route.split("/")[2] ? "suggestions" : "devices");
+
+/** Machines › Discovery */
+export function Discovery({ snap }: Readonly<{ snap: Snapshot }>) {
+  const view = discoveryView(useRoute()), [disc] = useDiscoveries();
+  const todo = (disc?.items ?? []).filter(isTodo).length;
+  return (
+    <div className="flex flex-col gap-4">
+      <ViewTabs label={tx("Découverte")} views={VIEWS} view={view} marks={todo ? { suggestions: <Count n={todo} tone="warn" /> } : {}}
+        onPick={(v) => { location.hash = v === "devices" ? "#settings/discovery" : "#settings/discovery/suggestions"; }} />
+      <NetworkSettings snap={snap} parts={PARTS[view]} />
+    </div>
+  );
 }
 
-/** The state of the network search: running, turned off, waiting for its first pass, or its rhythm */
+/** The state of the network search: running, turned off, waiting for its first pass, or its rhythm; a click opens the setting */
 function SearchState({ running, everyH, last }: Readonly<{ running: boolean; everyH: number; last: number | null }>) {
   if (running) return <Badge tone="info"><RefreshCw size={11} className="mr-1 inline animate-spin" aria-hidden />{tx("en cours")}</Badge>;
-  if (everyH === 0) return <Badge tone="off">{tx("automatique coupée")}</Badge>;
-  if (!last) return <Badge tone="info">{tx("première recherche dans la minute")}</Badge>;
-  return <Badge tone="ok">{tx("toutes les {0} h", everyH)}</Badge>;
+  const waiting = everyH > 0 && !last;
+  const look = waiting ? <Badge tone="info">{tx("première recherche dans la minute")}</Badge> : <Badge tone="ok">{tx("toutes les {0} h", everyH)}<Pencil size={11} aria-hidden /></Badge>;
+  return (
+    <a href={NETSCAN_SETTING} className="rounded-md no-underline hover:brightness-125" title={tx("Changer la fréquence de la recherche")}>
+      {everyH === 0 ? <Badge tone="off">{tx("automatique coupée")}<Pencil size={11} aria-hidden /></Badge> : look}
+    </a>
+  );
 }
 
-export function NetworkSettings({ snap, parts }: Readonly<{ snap: Snapshot; parts: DiscoveryPart[] }>) {
+function NetworkSettings({ snap, parts }: Readonly<{ snap: Snapshot; parts: DiscoveryPart[] }>) {
   const [disc, reloadDisc] = useDiscoveries();
   const [cfg, setCfg] = useState<NetSettings | null>(null), [scan, setScan] = useState<NetScan | null>(null);
   const [note, setNote] = useState<Note>(null), [error, setError] = useState("");
@@ -96,7 +117,7 @@ export function NetworkSettings({ snap, parts }: Readonly<{ snap: Snapshot; part
   if (!cfg || !scan) return <Loading error={error} />;
 
   const items = disc?.items ?? [];
-  const todo = items.filter((x) => x.state === "todo" && x.id !== "hosts").sort(byLabel);
+  const todo = items.filter(isTodo).sort(byLabel);
   const apps = items.filter((x) => x.state === "suggest" && x.id.startsWith("connector:") && x.running !== false).sort(byLabel);
   const others = items.filter((x) => x.state === "suggest" && !x.id.startsWith("connector:") && x.id !== "hosts").sort(byLabel);
   const forgotten = items.filter((x) => x.muted).sort(byLabel);   // « Forget »: out of every list above, back with « Recall »
@@ -116,7 +137,6 @@ export function NetworkSettings({ snap, parts }: Readonly<{ snap: Snapshot; part
           <h2 className="flex items-center gap-2 text-lg font-bold"><Radar size={18} aria-hidden />{tx("Découverte")}</h2>
           {todo.length ? <Badge tone="warn">{plural(todo.length, "chose à faire", "choses à faire")}</Badge> : <Badge tone="ok">{tx("rien d'obligatoire à faire")}</Badge>}
           {others.length > 0 && <Badge tone="info">{plural(others.length, "suggestion facultative", "suggestions facultatives")}</Badge>}
-          {apps.length > 0 && <a href="#settings/connectors/detected" className="text-sm text-link hover:underline">{plural(apps.length, "appli à activer", "applis à activer")} ›</a>}{/* the apps live in Connectors › Found, to link */}
           <span className="ml-auto flex items-center gap-2 text-sm font-semibold">{tx("Mode automatique")}<Switch on={cfg.auto} onChange={(on) => void saveAuto(on)} label={tx("Mode automatique")} /></span>
         </div>
         {/* what the mode does by itself, then what is always left to do by hand */}
@@ -139,6 +159,7 @@ export function NetworkSettings({ snap, parts }: Readonly<{ snap: Snapshot; part
           </div>
         </div>
         <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-line/60 pt-3">
+          {apps.length > 0 && <a href="#settings/connectors/detected" className={`${primary} no-underline`} title={tx("Ouvre Connecteurs › Détectés à relier")}><Plug size={14} aria-hidden />{plural(apps.length, "appli à activer", "applis à activer")}</a>}
           <button type="button" className={quiet} onClick={reopenAssistant} title={tx("Rouvre l'assistant : au début s'il est fini, sinon sur l'étape en attente")}><ListChecks size={14} aria-hidden />{tx("Revoir l'assistant de démarrage")}</button>
         </div>
         <NoteLine note={note} />
@@ -162,7 +183,7 @@ export function NetworkSettings({ snap, parts }: Readonly<{ snap: Snapshot; part
           <span className="ml-auto flex flex-wrap gap-2">
             <button type="button" className={primary} disabled={running} onClick={() => void scanNow()}>
               {last ? <><RefreshCw size={14} aria-hidden />{tx("Relancer la recherche")}</> : <><Search size={14} aria-hidden />{tx("Chercher maintenant")}</>}</button>
-            <a href="#settings/tasks" className={`${quiet} no-underline`} title={tx("Fréquence, réseaux à parcourir et mode discret : dans Tâches et horaires")}><Timer size={14} aria-hidden />{tx("Réglages de la recherche")}</a>
+            <a href={NETSCAN_SETTING} className={`${quiet} no-underline`} title={tx("Fréquence, réseaux à parcourir et mode discret : dans Tâches et horaires")}><Timer size={14} aria-hidden />{tx("Réglages de la recherche")}</a>
           </span>
         </div>
         <NoteLine note={searchNote} />
@@ -172,7 +193,7 @@ export function NetworkSettings({ snap, parts }: Readonly<{ snap: Snapshot; part
       // 4. Applis à activer : only those that run (stopped and forgotten ones are put aside, below)
       // 5. Autres suggestions
       suggestions: (
-        <Section id="net-backups" icon={<Lightbulb size={16} aria-hidden />} title={tx("Autres suggestions")} n={others.length} hint={tx("Facultatif : pour en voir davantage.")}>
+        <Section id="net-backups" icon={<Lightbulb size={16} aria-hidden />} title={tx("Autres suggestions")} n={others.length}>
           {others.length ? <ul className="flex flex-col divide-y divide-line/60">{others.map((x) => <Row key={x.id} x={x} reload={reloadDisc} machines={snap.data.machine_list} />)}</ul> : <Dim>{tx("Rien ici pour l'instant.")}</Dim>}
         </Section>
       ),

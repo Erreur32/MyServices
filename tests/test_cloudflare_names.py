@@ -26,7 +26,7 @@ class Fingerprint(unittest.TestCase):
         self.assertEqual(one, address_print.fingerprint(f" {PUBLIC} ", self.folder))
         self.assertNotEqual(one, address_print.fingerprint(OTHER, self.folder))
         self.assertEqual(len(one), address_print.LENGTH)
-        self.assertNotIn("203", one)
+        self.assertNotIn(PUBLIC, one)   # not « 203 » alone: three digits do turn up in a random print
 
     def test_an_ipv6_address_in_any_form(self):
         self.assertEqual(address_print.fingerprint("2001:db8::1", self.folder), address_print.fingerprint("2001:0db8:0:0:0:0:0:1", self.folder))

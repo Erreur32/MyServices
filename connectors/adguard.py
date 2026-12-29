@@ -1,6 +1,7 @@
 """AdGuard Home : réécritures DNS et règles perso, en lecture seule, pour le contrôle DNS des hosts NPM.
 
-Deux accès :
+Trois accès :
+  Agent {"agent": IP}  : l'agent de la machine envoie les deux listes (case DNS), ni SSH ni compte ici
   SSH  {"ssh": alias, "target": conteneur | chemin de AdGuardHome.yaml}  (machine de services-meta)
        AdGuardHome.yaml (root 600) lu par docker exec, ou cat / sudo -n cat pour une installation
        native ; le YAML contient aussi les comptes : seules les deux listes en sont extraites.
@@ -20,7 +21,7 @@ from connectors.base import Connector, ConnectorError, Field
 from msv.core import nosudo
 
 CONF_IN_CONTAINER = "/opt/adguardhome/conf/AdGuardHome.yaml"
-NO_REPORT = "pas de relevé DNS récent de l'agent (installation avec la case DNS à faire)"
+NO_REPORT = "pas de relevé DNS récent de l'agent (droit à ajouter : la commande est dans son connecteur)"
 
 
 def _scalar(v: str) -> str:
@@ -73,12 +74,17 @@ def agent_dns(ip: object) -> dict:
     return found if isinstance(found, dict) else {}
 
 
+def no_report(ip: object) -> ConnectorError:
+    from msv.machines.agent_reports import AGENT_ASKED, waiting
+    return ConnectorError(AGENT_ASKED if waiting(ip, "dns") else NO_REPORT)
+
+
 class LocalDns(Connector):
     """Local records of the DNS tools of a machine (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND, CoreDNS), read by its agent: no SSH, no account here."""
     type = "dns-agent"
     label = "DNS local (par l'agent)"
     kinds = ("dns",)
-    fields = (Field("ip", "IP de la machine et du serveur DNS", required=True, help="agent installé avec la case DNS (MSV_DNS=1)"),)
+    fields = (Field("ip", "IP de la machine et du serveur DNS", required=True, help="son agent lit le DNS : la commande à coller s'affiche ici s'il en manque le droit"),)
     setup_fields = ("ip",)
 
     def version(self) -> str | None:
@@ -87,7 +93,7 @@ class LocalDns(Connector):
     def collect(self) -> dict:
         tools = agent_dns(self.conf["ip"])
         if not tools:
-            raise ConnectorError(NO_REPORT)
+            raise no_report(self.conf["ip"])
         return {"tools": sorted(tools), "rewrites": [x for t in tools.values() for x in t.get("rewrites", [])],
                 "user_rules": [x for t in tools.values() for x in t.get("user_rules", [])]}
 
@@ -104,16 +110,19 @@ class AdGuard(Connector):
         Field("password", "Mot de passe", "password", secret=True),
         Field("ssh", "Machine d'AdGuard Home (accès SSH)", help="MyServices s'y connecte avec sa clé"),
         Field("target", "Conteneur, ou chemin de AdGuardHome.yaml", help="ex. adguardhome, ou /opt/AdGuardHome/AdGuardHome.yaml"),
+        Field("agent", "Machine d'AdGuard Home (celle de son agent)", help="son agent lit le DNS : la commande à coller s'affiche ici s'il en manque le droit"),
         Field("ip", "IP du serveur DNS", help="interrogée pour le contrôle DNS ; déduite de l'adresse si vide"),
         Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=True, help="à décocher pour un certificat auto-signé"),
     )
-    # Two ways to read it: the page shows only the fields of the one chosen (same rule as mode_of)
+    # Three ways to read it: the page shows only the fields of the one chosen (same rule as mode_of)
     modes = (
+        {"id": "agent", "label": "Agent Machine", "fields": ["agent", "ip"], "required": ["agent"],
+         "help": "L'agent de la machine lit AdGuardHome.yaml et n'envoie que les réécritures DNS et les règles perso : ni compte AdGuard, ni SSH."},
         {"id": "direct", "label": "API d'AdGuard Home", "fields": ["url", "user", "password", "ip", "verify_tls"], "required": ["url", "user", "password"],
          "help": "MyServices lit l'API d'AdGuard Home (compte de l'interface web), en lecture seule : réécritures DNS et règles perso. Sans SSH."},
         {"id": "ssh", "label": "Par SSH", "fields": ["ssh", "target", "ip"], "required": ["ssh", "target", "ip"],
          "help": "MyServices lit AdGuardHome.yaml sur la machine (docker exec, ou le fichier d'une installation native), sans compte AdGuard. "
-                 "Une machine suivie dans Machines peut aussi le déclarer elle-même (champ « conteneur AdGuard »)."},
+                 "À garder pour une machine sans agent."},
     )
     setup_fields = ("url", "user", "password")
 
@@ -121,16 +130,23 @@ class AdGuard(Connector):
         if not conf.get("ip") and conf.get("url"):   # the DNS server is usually the interface's own address
             host = urllib.parse.urlsplit(str(conf["url"])).hostname
             conf = {**conf, "ip": host} if host else conf
+        elif not conf.get("ip") and isinstance(conf.get("agent"), str):
+            conf = {**conf, "ip": conf["agent"]}
         super().__init__(conf, ctx)
 
     @classmethod
     def validate(cls, conf: dict) -> list[str]:
         missing = super().validate(conf)
         if not (conf.get("agent") or (conf.get("ssh") and conf.get("target")) or (conf.get("url") and conf.get("user") and conf.get("password"))):
-            missing.append("« ssh » + « target », ou « url » + « user » + « password » requis")
-        if not conf.get("ip") and not (conf.get("url") and urllib.parse.urlsplit(str(conf["url"])).hostname):
+            missing.append("« agent », « ssh » + « target », ou « url » + « user » + « password » requis")
+        if not conf.get("ip") and not conf.get("agent") and not (conf.get("url") and urllib.parse.urlsplit(str(conf["url"])).hostname):
             missing.append("« IP du serveur DNS » requise")
         return missing
+
+    @classmethod
+    def discover(cls, image: str, ip: str, ports: list) -> dict | None:
+        port = next((host for inside in (80, 3000) for host, box in ports if box == inside), None)   # the page once set up, then the first setup
+        return {"url": f"http://{ip}:{port}", "ip": ip} if port else {"ip": ip}
 
     def _api(self, path: str) -> object:
         auth = base64.b64encode(f"{self.conf['user']}:{self.conf['password']}".encode()).decode()
@@ -162,7 +178,7 @@ class AdGuard(Connector):
         if read := agent_dns(self.conf.get("ip")).get("adguard"):   # its agent sends it: no SSH connection
             return {"rewrites": read.get("rewrites", []), "user_rules": read.get("user_rules", [])}
         if self.conf.get("agent"):
-            raise ConnectorError(NO_REPORT)
+            raise no_report(self.conf["ip"])
         t, alias = self.conf["target"], self.conf["ssh"]
         if not t.startswith("/"):
             return parse_yaml(self.ctx.ssh(alias, f"docker exec {t} cat {CONF_IN_CONTAINER}", timeout=20))
@@ -180,7 +196,3 @@ class AdGuard(Connector):
             raise ConnectorError(f"SSH {alias} : {err.strip()[-200:]}")
         return parse_yaml(body)
 
-    @classmethod
-    def discover(cls, image: str, ip: str, ports: list) -> dict | None:
-        web = next((h for h, c in ports if c in (3000, 80)), None)
-        return {"url": f"http://{ip}:{web}", "ip": ip} if web else {"ip": ip}

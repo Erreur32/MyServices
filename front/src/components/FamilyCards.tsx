@@ -10,11 +10,12 @@ import type { ServiceCard, WatchLine } from "../lib/serviceCards";
 import { Dot, Logo } from "./marks";
 import { FoldPanel } from "./FoldPanel";
 import { Badge, Dim } from "./ui";
+import { linkBtn } from "../lib/forms";
 
 /** Opens Connectors on the form of the connector this service needs, already filled with its address */
 export function AddConnector({ prefill }: Readonly<{ prefill: Prefill }>) {
   return (
-    <button type="button" onClick={() => openConnector(prefill)} className="inline-flex items-center gap-1 text-sm text-link hover:underline">
+    <button type="button" onClick={() => openConnector(prefill)} className={linkBtn}>
       <Plug size={13} aria-hidden />{tx("Ajouter un connecteur")} ›
     </button>
   );
@@ -30,7 +31,7 @@ export function WatchPanel({ id, lines, admin }: Readonly<{ id: string; lines: W
             <Dot tone={a.tone} />
             <span className="min-w-0 flex-1"><b className="block font-semibold">{a.title}</b>{a.detail && <span className="text-sm text-muted">{a.detail}</span>}</span>
             {a.prefill && admin && <AddConnector prefill={a.prefill} />}
-            {a.hash && <a href={a.hash} className="text-sm text-link hover:underline">{tx("Voir")} ›</a>}
+            {a.hash && <a href={a.hash} className={linkBtn}>{tx("Voir")}</a>}
           </li>
         ))}
       </ul>
@@ -57,7 +58,7 @@ export function FamilyCard<R extends string>({ c, role, facts, links, icon: Fall
         {facts.map(([k, v]) => <div key={k} className="contents"><dt className={`relative ${LABEL_BAND} px-4 py-1 text-muted`}>{k}</dt><dd className="truncate px-4 py-1 tabular-nums" title={v}>{v}</dd></div>)}
       </dl>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line/60 px-4 py-2 text-sm">
-        {c.serviceHash && <a href={c.serviceHash} className="text-link hover:underline">{tx("Fiche du service")} ›</a>}
+        {c.serviceHash && <a href={c.serviceHash} className={linkBtn}>{tx("Fiche du service")}</a>}
         {c.prefill && admin && <AddConnector prefill={c.prefill} />}
         {c.unread && !c.connector && <Dim>{tx("pas de connecteur pour cette appli")}</Dim>}
         {links}

@@ -15,7 +15,7 @@ import { BarsTile } from "../components/HistoryTile";
 import { sumSeries } from "../lib/tileHistory";
 import { WatchPanel } from "../components/WatchPanel";
 import { splitHostName } from "../lib/format";
-import { act, quiet, worstTone, type Note } from "../lib/forms";
+import { act, nameLink, quiet, worstTone, type Note } from "../lib/forms";
 import { watchRows, type WatchRow } from "../lib/securityWatch";
 import { byCount, plural, tx } from "../lib/i18n";
 import { areaKey, exposedSites, findingKey, portFinding, securityFindings, SENSITIVE, siteFinding, siteIssues, type Area, type Finding } from "../lib/securityFindings";
@@ -119,7 +119,7 @@ function Watch({ rows, open, ignore }: Readonly<{ rows: WatchRow[]; open: (s: Su
                         <ul className="mb-2 flex flex-col gap-1 text-sm">
                           {r.items.map((f) => (
                             <li key={`${f.title}/${f.detail}`} className="flex flex-wrap items-center gap-x-2">
-                              {isDomain(f.title) && <SiteFavicon name={f.title} />}{f.href ? <a href={f.href} className="font-semibold text-link hover:underline">{f.title}</a> : <b className="font-semibold">{f.title}</b>}
+                              {isDomain(f.title) && <SiteFavicon name={f.title} />}{f.href ? <a href={f.href} className={`${nameLink} font-semibold`}>{f.title}</a> : <b className="font-semibold">{f.title}</b>}
                               {f.sub && <span className="font-mono text-xs text-dim">{f.sub}</span>}<span className="text-muted">{f.detail}</span>
                             </li>
                           ))}
@@ -224,7 +224,7 @@ function SitesList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>)
           return (
             <li key={`${r.npm}-${r.id}`} className={`flex flex-col gap-2 px-3 py-3 md:grid md:grid-cols-[minmax(0,18rem)_minmax(0,9rem)_6.5rem_8rem_minmax(0,1fr)_auto] md:items-center md:gap-4 ${off ? "opacity-50" : "even:bg-bg/50"}`}>
               <span className="flex min-w-0 items-center gap-2"><SiteIcon site={r.domains[0]} host={r} />
-                <a href={`https://${r.domains[0]}`} target="_blank" rel="noopener" className="min-w-0 truncate font-semibold text-link hover:underline" title={r.domains[0]}>{r.domains[0]}</a></span>
+                <a href={`https://${r.domains[0]}`} target="_blank" rel="noopener" className={`${nameLink} min-w-0 truncate font-semibold`} title={r.domains[0]}>{r.domains[0]}</a></span>
               <span className="truncate text-xs text-dim" title={r.machine ?? undefined}>{r.machine ?? ""}</span>
               <span className="flex flex-wrap gap-1">   {/* marks in their own column, aligned from one row to the next */}
                 {r.public_ok && <Badge tone="info" title={tx("Marqué « site public voulu » dans Services")}>{tx("public voulu")}</Badge>}{off && <Badge tone="off">{tx("ignoré")}</Badge>}

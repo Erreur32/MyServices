@@ -11,6 +11,7 @@ const HOSTS = [
   host("web", { available: true, access: true, total: 42, usual: 3, peak: 42, rising: true, jails: [{ name: "sshd", banned: 40 }, { name: "nginx", banned: 2 }] }),
   host("nas", { available: true, access: false, rule: "fail2ban-client status" }),
   host("pi", { available: false }),
+  host("banned", { available: false, elsewhere: true }),
   host("box"),   // health pass did not look for Fail2ban: no row
   host("db", { available: true, access: true, total: 3, jails: [{ name: "sshd", banned: 3 }] }),
 ];
@@ -18,7 +19,7 @@ const HOSTS = [
 describe("machine fail2ban", () => {
   it("one row per machine that was looked at, the rising ones first", () => {
     const rows = machineFail2ban(health(...HOSTS));
-    expect(rows.map((r) => [r.id, r.state])).toEqual([["web", "rising"], ["db", "usual"], ["nas", "unread"], ["calm", "calm"], ["pi", "absent"]]);
+    expect(rows.map((r) => [r.id, r.state])).toEqual([["web", "rising"], ["db", "usual"], ["nas", "unread"], ["calm", "calm"], ["banned", "elsewhere"], ["pi", "absent"]]);
     expect(rows[2].rule).toBe("fail2ban-client status");
     expect(readF2b(rows).map((r) => r.id)).toEqual(["web", "db", "calm"]);
     expect(machineFail2ban(null)).toEqual([]);

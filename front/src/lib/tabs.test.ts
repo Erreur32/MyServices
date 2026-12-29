@@ -12,8 +12,8 @@ describe("lib/tabs", () => {
   it("NAV : six groupes, dans l'ordre ; Fail2ban est une sous-page de Sécurité, Réglages réparti", () => {
     expect(NAV.map((g) => g.id)).toEqual(["overview", "infrastructure", "apps", "protection", "collect", "admin"]);
     const collect = NAV.find((g) => g.id === "collect")!.items;   // what feeds the app, apart from the Administration
-    expect(collect.map((i) => i.id)).toEqual(["connectors", "machine-access", "discovery", "tasks"]);   // agents and SSH: how the machines are read
-    expect(collect.filter((i) => !i.subs).map((i) => i.hash)).toEqual(["settings/discovery", "settings/tasks"]);   // one page each: the name opens it
+    expect(collect.map((i) => i.id)).toEqual(["connectors", "machine-access", "tasks"]);   // agents and SSH: how the machines are read
+    expect(collect.filter((i) => !i.subs).map((i) => i.hash)).toEqual(["settings/tasks"]);   // one page: the name opens it
     expect(NAV.find((g) => g.id === "admin")!.items.map((i) => i.id)).toEqual(["alerts", "access", "integrations", "app"]);
     const security = NAV.flatMap((g) => g.items).find((i) => i.id === "security")!;
     expect(security.subs!.map((x) => x.id)).toContain("fail2ban");
@@ -63,13 +63,14 @@ describe("lib/tabs", () => {
     expect(activeNav("#home", g)).toBe("home-overview");
     expect(activeNav("#stats", g)).toBe("home-overview");   // the old Statistics address opens the home page
     expect(activeNav("#history/availability", g)).toBe("history-availability");
-    expect(activeNav("#history/figures", g)).toBe("history-figures");
+    expect(activeNav("#history/figures", g)).toBe("history-availability");   // its second tab
     expect(activeNav("#machines/10.0.0.5/access", g)).toBe("machines-list");
     expect(activeNav("#settings/machines", g)).toBe("machines-list");   // the page of its « Add » and « Redetect » buttons
     expect(activeNav("#settings/machines/redetect", g)).toBe("machines-list");
     expect(activeNav("#settings/machines/agents", g)).toBe("machines-agents");
     expect(activeNav("#security/fail2ban", g)).toBe("fail2ban");
-    expect(activeNav("#settings/alerts/notifications", g)).toBe("alerts-notifications");
+    expect(activeNav("#settings/alerts/notifications", g)).toBe("alerts-messages");
+    expect(activeNav("#settings/alerts/rules", g)).toBe("alerts-messages");
     expect(activeNav("#settings/connectors", g)).toBe("connectors-mine");
     expect(activeNav("#settings/connectors/available", g)).toBe("connectors-available");
     expect(activeNav("#settings/requests/audit", g)).toBe("audit");
@@ -80,6 +81,9 @@ describe("lib/tabs", () => {
   it("navTrail : l'entrée et la sous-page d'une adresse (titre de page)", () => {
     expect(navTrail("#settings/tasks").item?.id).toBe("tasks");   // Collection › Tasks and schedules: a page of its own
     expect(navTrail("#settings/tasks").sub).toBeUndefined();
+    expect(navTrail("#settings/tasks/other").item?.id).toBe("tasks");   // its second tab stays on the same entry
+    expect(navTrail("#settings/discovery/suggestions").item?.id).toBe("machines");   // Discovery: with the machines it finds
+    expect(navTrail("#settings/discovery").sub?.id).toBe("discovery");
     expect(navTrail("#settings/updates").item?.id).toBe("app");
     expect(navTrail("#settings/updates").sub?.id).toBe("updates");
     expect(navTrail("#virtualization").item?.id).toBe("virtualization");

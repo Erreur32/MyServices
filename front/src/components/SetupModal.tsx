@@ -36,7 +36,7 @@ export function SetupModal({ setup, snap, onClose, onSwitch }: Readonly<{ setup:
       <div className="mt-3">
         {setup.kind === "ssh" && <SshSetup ip={setup.ip} onClose={onClose} />}
         {setup.kind === "agent" && (
-          <AgentInstall target={{ ip: setup.ip, name: setup.name, kind: setup.agent ?? "linux", choose: true }} onClose={onClose}
+          <AgentInstall target={{ ip: setup.ip, name: setup.name, kind: setup.agent ?? "linux" }} onClose={onClose}
             onSsh={() => onSwitch({ kind: "ssh", ip: setup.ip, name: setup.name })} />
         )}
         {setup.kind === "connector" && <ConnectorSetup setup={setup} snap={snap} onClose={onClose} />}

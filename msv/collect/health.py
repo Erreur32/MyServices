@@ -1107,6 +1107,8 @@ def parse_fail2ban(lines: list[str], user: str) -> dict:
     """Bans of every jail (fail2ban-client banned: a list of {jail: [IP…]}); read as a literal, never evaluated."""
     if not lines:
         return {"available": False}
+    if "ELSEWHERE" in lines:   # the agent leaves it to BanviewR (machines/agent_needs.py)
+        return {"available": False, "elsewhere": True}
     if "NOSUDO" in lines:
         return {"available": True, "access": False, "rule": sudo_rule(user or "<compte>", FAIL2BAN_ARGS)}
     if "NOANSWER" in lines:   # allowed, but fail2ban-client got no answer: the service is stopped or its socket gone

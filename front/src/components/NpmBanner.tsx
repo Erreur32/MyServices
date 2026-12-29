@@ -32,7 +32,7 @@ export function NpmBanner() {
         <b className="text-txt">{tx("npm-api.sh v{0} disponible", latest)}</b>{" · "}
         {tx("à mettre à jour sur {0} : {1}", plural(waiting.length, "machine"), waiting.map((a) => a.name).join(", "))}
       </p>
-      <a href="#settings/machines/agents" className={`${quiet} no-underline`}>{tx("Voir les agents")}</a>
+      <a href="#settings/connectors" className={`${quiet} no-underline`}>{tx("Voir les connecteurs")}</a>
       <button type="button" aria-label={tx("Fermer")} title={tx("Fermer jusqu'à la prochaine version")} className="rounded-lg p-1.5 text-dim hover:bg-bg2 hover:text-txt"
         onClick={close}><X size={16} aria-hidden /></button>
     </aside>

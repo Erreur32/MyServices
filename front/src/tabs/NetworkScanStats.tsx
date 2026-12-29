@@ -10,6 +10,7 @@ import { Badge, ChipButton, Dim } from "../components/ui";
 import { bytes, dateTime, hm, rate } from "../lib/format";
 import { tx } from "../lib/i18n";
 import { usePoll } from "../lib/polling";
+import { linkBtn } from "../lib/forms";
 
 type Mode = "live" | "today" | "alltime";
 interface Row { ip: string; name: string | null; ping_ms: number | null; last: string | null }
@@ -130,7 +131,7 @@ export function NetworkScanStats() {
         </Panel>
         <Panel icon={Activity} title={tx("Volume par client")} empty={doc?.traffic ? tx("Aucun trafic.") : tx("Disponible avec MynetworK 0.11.2 ou plus.")}
           control={<ModeButtons mode={mode} setMode={setMode} />}
-          footer={(doc?.traffic?.items.length ?? 0) > 0 && <button type="button" className="text-link hover:underline" onClick={() => setAll(true)}>{tx("Tout voir")} ({doc!.traffic!.items.length})</button>}>
+          footer={(doc?.traffic?.items.length ?? 0) > 0 && <button type="button" className={linkBtn} onClick={() => setAll(true)}>{tx("Tout voir")} ({doc!.traffic!.items.length})</button>}>
           {(doc?.traffic?.items ?? []).map((t) => <TrafficRow key={`${t.mac ?? ""}${t.ip ?? ""}${t.name ?? ""}`} t={t} />)}
         </Panel>
       </div></>}

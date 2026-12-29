@@ -12,7 +12,7 @@ import { byCount, plural, tx } from "../lib/i18n";
 import { sinceText } from "../lib/last24h";
 import { usePageView } from "../lib/route";
 import { cameraPlace, type CameraPlace, SLOW_DETECTOR_MS, STORAGE_FULL, streamAlerts, streamCameras, streamCards, streamFigures, streamDetectors, streamFlows, streamHourly, streamRecent, streamStorage, type CameraRow, type FlowRow, type StreamCard, type StreamRole } from "../lib/video";
-import { Badge, Chip, Dim, Empty, GradientFill, Td, Th } from "../components/ui";
+import { Badge, Chip, Dim, Empty, FilterSwitch, GradientFill, Td, Th } from "../components/ui";
 import { Dot } from "../components/marks";
 import { FoldPanel } from "../components/FoldPanel";
 import { FamilyCard, WatchPanel } from "../components/FamilyCards";
@@ -21,6 +21,7 @@ import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { appIcon } from "../lib/appIcons";
 import { StatTile } from "../components/StatTile";
 import { FrigateStats } from "./FrigateStats";
+import { linkBtn } from "../lib/forms";
 
 const VIEWS = ["overview", "cameras", "flows", "recordings", "frigate"] as const;
 const ROLE: Record<StreamRole, string> = { nvr: tx("enregistreur"), relay: tx("relais"), live: tx("direct"), other: tx("autre") };
@@ -92,7 +93,7 @@ function detection(c: CameraRow): [string, string] {
 function DetectionPanel({ cams, now }: Readonly<{ cams: CameraRow[]; now: number }>) {
   const maxEv = Math.max(1, ...cams.map((c) => c.events ?? 0));
   return (
-    <Panel icon={Camera} title={tx("Détection par caméra")} aside={<a href="#stream/cameras" className="text-link hover:underline">{tx("Toutes les caméras")} ›</a>}>
+    <Panel icon={Camera} title={tx("Détection par caméra")} aside={<a href="#stream/cameras" className={linkBtn}>{tx("Toutes les caméras")}</a>}>
       <div className="overflow-x-auto"><table className="w-full border-collapse text-sm">
         <thead><tr><Th>{tx("Caméra")}</Th><Th>{tx("Détection")}</Th><Th className="text-right">{tx("Images/s")}</Th><Th>{tx("Événements 24 h")}</Th><Th>{tx("Objets")}</Th><Th>{tx("Dernier")}</Th></tr></thead>
         <tbody className="[&>tr]:border-b [&>tr]:border-line/60 [&>tr:nth-child(even)]:bg-bg/50">
@@ -128,7 +129,7 @@ function RecentPanel({ recent }: Readonly<{ recent: ReturnType<typeof streamRece
 
 function DetectorsPanel({ detectors, frigate }: Readonly<{ detectors: ReturnType<typeof streamDetectors>; frigate: boolean }>) {
   return (
-    <Panel icon={Cpu} title={tx("Détecteurs")} aside={frigate ? <a href="#stream/frigate" className="text-link hover:underline">{tx("Page Frigate")} ›</a> : undefined}>
+    <Panel icon={Cpu} title={tx("Détecteurs")} aside={frigate ? <a href="#stream/frigate" className={linkBtn}>{tx("Page Frigate")}</a> : undefined}>
       <ul className="flex flex-col gap-2">
         {detectors.map((d) => (
           <li key={`${d.by}/${d.name}`}>
@@ -229,8 +230,8 @@ function ServiceCard({ c, admin, wide }: Readonly<{ c: StreamCard; admin: boolea
   const s = c.conn?.stream;
   return (
     <FamilyCard c={c} role={ROLE[c.role]} facts={cardFacts(c, wide ? 8 : 5)} icon={VideoIcon} admin={admin} wide={wide} links={<>
-      {!c.unread && !!s?.cameras?.length && <a href="#stream/cameras" className="text-link hover:underline">{tx("Ses caméras")} ›</a>}
-      {!c.unread && (!!s?.streams?.length || !!s?.live) && <a href="#stream/flows" className="text-link hover:underline">{tx("Ses flux")} ›</a>}
+      {!c.unread && !!s?.cameras?.length && <a href="#stream/cameras" className={linkBtn}>{tx("Ses caméras")}</a>}
+      {!c.unread && (!!s?.streams?.length || !!s?.live) && <a href="#stream/flows" className={linkBtn}>{tx("Ses flux")}</a>}
     </>} />
   );
 }
@@ -369,13 +370,13 @@ function Cameras({ cams, cards }: Readonly<{ cams: CameraRow[]; cards: StreamCar
       <div className="flex flex-wrap items-center gap-2">
         <Chip label={tx("Vignettes")} on={layout === "tiles"} act={() => setLayout("tiles")} /><Chip label={tx("Tableau")} on={layout === "table"} act={() => setLayout("table")} />
         <span className="mx-1 h-5 w-px bg-line" aria-hidden />
-        <Chip label={tx("Toutes")} on={f === "all"} act={() => setF("all")} /><Chip label={tx("Muettes")} on={f === "silent"} act={() => setF("silent")} />
-        {recorders.length > 1 && recorders.map((r) => <Chip key={r.title} label={r.title} on={f === r.key} act={() => setF(r.key)} />)}
+        <FilterSwitch label={tx("Toutes")} on={f === "all"} onClick={() => setF("all")} /><FilterSwitch label={tx("Muettes")} on={f === "silent"} onClick={() => setF(f === "silent" ? "all" : "silent")} />
+        {recorders.length > 1 && recorders.map((r) => <FilterSwitch key={r.title} label={r.title} on={f === r.key} onClick={() => setF(f === r.key ? "all" : r.key)} />)}
         <span className="mx-1 h-5 w-px bg-line" aria-hidden />
-        <Chip label={tx("Tous les lieux")} on={place === "all"} act={() => setPlace("all")} />
+        <FilterSwitch label={tx("Tous les lieux")} on={place === "all"} onClick={() => setPlace("all")} />
         {(["int", "ext", "other"] as const).map((p) => {
           const n = inFilter.filter((c) => cameraPlace(c) === p).length;
-          return n > 0 && <Chip key={p} label={`${PLACES[p]} ${n}`} on={place === p} act={() => setPlace(place === p ? "all" : p)} />;
+          return n > 0 && <FilterSwitch key={p} count={n} label={PLACES[p]} on={place === p} onClick={() => setPlace(place === p ? "all" : p)} />;
         })}
         {unread.length > 0 && <span className="ml-auto text-xs text-dim">{tx("{0} : non lus, absents de la liste", unread.join(", "))}</span>}
       </div>

@@ -1,6 +1,6 @@
 // How a channel's alerts look (Alerts › Channels › a Discord or Telegram channel): the style, the elements shown, the colours and options,
 // with a preview that follows every click. The server builds the real messages the same way (msv/alerts/render.py).
-import { input } from "../lib/forms";
+import { input, linkBtn } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import type { ChannelFormat, ChannelType, FormatShow, FormatStyle, FormatTone } from "../types";
 import { ChipButton } from "./ui";
@@ -73,7 +73,7 @@ export function FormatEditor({ type, value, onChange }: Readonly<{ type: Channel
           <span className="text-xs text-dim">{tx("@here, @everyone, ou un rôle : <@&identifiant du rôle>. Vide : personne.")}</span>
         </label>}
       </fieldset>
-      <button type="button" className="self-start text-xs text-link hover:underline" onClick={() => onChange(FORMAT_DEFAULT)}>{tx("Revenir au défaut")}</button>
+      <button type="button" className={`${linkBtn} self-start`} onClick={() => onChange(FORMAT_DEFAULT)}>{tx("Revenir au défaut")}</button>
     </div>
   );
 }

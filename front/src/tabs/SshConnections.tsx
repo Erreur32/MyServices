@@ -1,15 +1,15 @@
 // Machines → SSH connections: every machine read over SSH, where it connects (account@address:port), whether its last read went through,
-// and whether SSH is still needed there: an agent reads the same health every minute, SSH stays useful only for what the agent does not read
+// and whether SSH is still needed there: an agent reads the same health, SSH stays useful only for what the agent does not read
 // (backups, NPM, AdGuard, a hypervisor). Each row has its switch: off at once (« Undo » for a while), on again with the access already known,
 // else the machine's window opens on its SSH tab to set one. « SSH settings » opens that window on the SSH tab (lib/editors; « + » for a new
-// one picks the machine first). The app's key is the band on top, and each row tells which key the machine signs in with.
+// one picks the machine first). The app's key is the panel on top, and each row tells which key the machine signs in with.
 import { Cpu, Plus, PlugZap, Terminal } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { openEditor } from "../lib/editors";
 import { read, send, type Snapshot } from "../api";
 import type { Advice, AgentInfo, MachineConf, MachinesSettings, SystemState } from "../types";
 import { AgentGaps } from "../components/AgentGaps";
-import { AppKeyBand, keyOf } from "../components/AppKey";
+import { AppKeyPanel, keyOf } from "../components/AppKey";
 import { Badge, Dim, SortTh, type Tone } from "../components/ui";
 import { useSort } from "../lib/filter";
 import { StatTile } from "../components/StatTile";
@@ -19,7 +19,7 @@ import { MachineIcon } from "../components/MachineIcon";
 import { sshNeed, sshRows, sshSwitchBody, type SshNeed, type SshRow, type SshState } from "../lib/accessLists";
 import { byCount, plural, tx } from "../lib/i18n";
 import { NoteLine, Switch } from "../components/form";
-import { act, primary, quiet, type Note } from "../lib/forms";
+import { act, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { pokeScan } from "../lib/scan";
 
 const UNDO_MS = 10_000;   // how long « Undo » stays after a switch turned off
@@ -50,8 +50,8 @@ function KeepSsh({ why, children }: Readonly<{ why: ReactNode; children?: ReactN
 
 function SshAdvice({ ip, need, uses, canInstall, gaps, npm, onCut }: Readonly<{ ip: string; need: SshNeed; uses: string[]; canInstall: boolean; gaps: string[]; npm: boolean; onCut: () => void }>) {
   const toAgent = () => openEditor({ kind: "machine", ip, tab: "agent" });
-  const install = <button type="button" onClick={toAgent} className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-link hover:underline"><Cpu size={13} aria-hidden />{tx("Installer l'agent")}</button>;
-  const agentPage = <button type="button" onClick={toAgent} className="whitespace-nowrap text-link hover:underline">{tx("Agent")}</button>;
+  const install = <button type="button" onClick={toAgent} className={linkBtn}><Cpu size={13} aria-hidden />{tx("Installer l'agent")}</button>;
+  const agentPage = <button type="button" onClick={toAgent} className={linkBtn}>{tx("Agent")}</button>;
   switch (need) {
     case "cut": return <Dim>-</Dim>;
     case "offer_agent": return install;
@@ -63,7 +63,7 @@ function SshAdvice({ ip, need, uses, canInstall, gaps, npm, onCut }: Readonly<{ 
       <span className="flex flex-col items-start gap-0.5 text-xs">
         <Badge tone="info">{tx("SSH facultatif : l'agent suffit")}</Badge>
         <span className="text-muted">{tx("Le SSH relit en double ce que l'agent envoie déjà (Docker, ports) : « Couper le SSH » le désactive, rien n'est coupé tout seul.")}</span>
-        <span className="flex gap-3">{agentPage}<button type="button" onClick={onCut} className="whitespace-nowrap text-link hover:underline">{tx("Couper le SSH")}</button></span>
+        <span className="flex gap-3">{agentPage}<button type="button" onClick={onCut} className={linkBtn}>{tx("Couper le SSH")}</button></span>
       </span>
     );
   }
@@ -164,7 +164,7 @@ export function SshConnections({ st, snap, reload }: Readonly<{ st: MachinesSett
         <StatTile n={keep} label={tx("SSH à garder")} tone={keep ? "warn" : undefined} />
         <StatTile n={spare.length} label={tx("SSH facultatif")} />
       </div>
-      {key && <AppKeyBand ssh={key} />}
+      {key && <AppKeyPanel ssh={key} />}
       <FoldPanel id="ssh-list" icon={Terminal} title={tx("Connexions SSH")} count={rows.length} pinned>
         {spare.length > 0 && (
           <button type="button" className={`${quiet} mt-3 py-1`} disabled={!!sw.busy} onClick={() => void sw.cut(spare)}
@@ -205,7 +205,7 @@ export function SshConnections({ st, snap, reload }: Readonly<{ st: MachinesSett
         {sw.undo.length > 0 && (
           <output className="mt-3 flex w-fit flex-wrap items-center gap-3 rounded-lg border border-warn/50 bg-warn/10 px-3 py-2 text-sm">
             {tx("SSH coupé pour {0}.", sw.undo.map((u) => u.name).join(", "))}
-            <button type="button" className="font-semibold text-link hover:underline" onClick={() => void sw.back()}>{tx("Annuler")}</button>
+            <button type="button" className={linkBtn} onClick={() => void sw.back()}>{tx("Annuler")}</button>
           </output>
         )}
         <NoteLine note={sw.note} />

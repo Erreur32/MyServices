@@ -12,7 +12,7 @@ Une machine peut être suivie de trois façons, qui se combinent. La première s
 
 > **Lequel choisir ? Une règle simple.**
 > - **Un PC Windows ou une machine Linux** : l'agent. Il relit la machine toutes les 5 minutes par défaut et l'envoie lui-même, sans clé SSH sur la machine.
-> - **SSH** : gardé pour ce que l'agent ne lit pas (sauvegardes, Proxmox ou ESXi, NPM, AdGuard), pour un Mac (pas d'agent macOS), ou si l'agent ne peut pas être installé. Collecte › Agents et SSH › Connexions SSH dit, machine par machine, si le SSH sert encore.
+> - **SSH** : pour un Mac (pas d'agent macOS), un ESXi sans API, ou si l'agent ne peut pas être installé. Un accès déjà en place continue de marcher. Collecte › Agents et SSH › Connexions SSH dit, machine par machine, si le SSH sert encore.
 > - **Une box, une passerelle, une appli** (Freebox, UniFi, Home Assistant...) : le connecteur, pas d'agent.
 >
 > SSH, agent et connecteurs peuvent tourner ensemble sur une même machine. La santé vient de l'agent tant qu'il répond (le SSH prend le relais s'il se tait) ; un connecteur ajoute ce que lui seul connaît (machines virtuelles, clients réseau, GPU...), affiché en un badge par outil.
@@ -42,7 +42,9 @@ L'agent Windows est un seul petit script. Le tableau montre ce qu'il lit sur un 
 | Présence : allumé, en veille ou muet | Oui (l'agent se signale lui-même) | Uptime Kuma (ping ou port), MynetworK |
 | Installation | Un script, une tâche planifiée, une seule connexion sortante vers MyServices | Un service par outil, son propre compte ou sa clé, un port à ouvrir sur le réseau |
 
-Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes informations : choisir **Linux** à l'installation de l'agent (page de la machine, onglet **Accès**), puis coller la commande dans un terminal de la machine. Le SSH les donne aussi, sans rien installer, et reste nécessaire pour les sauvegardes, Proxmox ou ESXi, NPM et AdGuard.
+Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes informations : choisir **Linux** à l'installation de l'agent (page de la machine, onglet **Accès**), puis coller la commande dans un terminal de la machine. Le SSH les donne aussi, sans rien installer, là où l'agent est impossible.
+
+**L'agent lit la machine, les connecteurs lisent les applications.** AdGuard Home, Nginx Proxy Manager, Proxmox VE… ont chacun un connecteur visible, que l'on peut couper, lu par leur API ou par l'agent. L'agent (v25 et suivantes) laisse de côté les applications qu'aucun connecteur ne demande.
 
 
 ## Agent Windows : installation, sécurité, mises à jour
@@ -59,7 +61,7 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 
 **Mises à jour.** La carte de l'agent affiche sa version. **Mettre à jour maintenant** ou l'interrupteur **Automatique** par agent (coupé par défaut) fait récupérer le nouveau script à MyServices au prochain relevé. Avant de se remplacer, l'agent contrôle le SHA-256, la signature de l'auteur (la clé publique est dans le script avec lequel il a été installé) et que la version est plus récente : un script modifié sur le serveur, même piraté, est refusé.
 
-**Qui accepte les mises à jour.** « Mises à jour automatiques » est cochée par défaut dans la page (`MSV_UPDATES=1`) : l'agent prend les nouveaux scripts, signés par l'auteur, et refuse un script non signé. Décochée, ou dans une commande écrite à la main sans elle, un agent nouvellement installé les refuse. Sinon, ses mises à jour se font en lançant une nouvelle commande sur la machine (Réglages › Agents, « Régénérer le jeton », flèches en rond). Les agents installés avant ce choix continuent de les accepter ; `MSV_UPDATES=0` les fait refuser.
+**Qui accepte les mises à jour.** « Mises à jour automatiques » est cochée par défaut dans la page (`MSV_UPDATES=1`) : l'agent prend les nouveaux scripts, signés par l'auteur, et refuse un script non signé. Décochée, ou dans une commande écrite à la main sans elle, un agent nouvellement installé les refuse. Sinon, ses mises à jour se font en lançant une nouvelle commande sur la machine (Collecte › Agents et SSH › Agents, « Régénérer le jeton », flèches en rond). Les agents installés avant ce choix continuent de les accepter ; `MSV_UPDATES=0` les fait refuser.
 
 **Cases de Windows.** « Disques » (`$env:MSV_SMART = '1'`, cochée par défaut pour un nouvel agent) ajoute les compteurs de fiabilité de chaque disque physique. « Sauvegardes » (`$env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save'`) liste ces dossiers toutes les 6 h (noms, tailles, dates, jamais le contenu) ; la page Sauvegardes les propose ensuite et applique elle-même le motif et la profondeur de chaque emplacement suivi : MyServices ne peut jamais demander un autre dossier au PC. `$env:MSV_BACKUPS = '0'` l'arrête. Relancer l'installateur sans elles garde les choix déjà faits.
 
@@ -71,33 +73,35 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 
 **Proxmox VE, adguardhome-sync, borgmatic.** Sur un hôte Proxmox, la case sudo (`MSV_SUDO=1`) pose aussi un script root qui lance `pvesh` en lecture seule. adguardhome-sync demande seulement l'accès à Docker. `MSV_BORGMATIC=1`, ajouté à la main dans la commande, ajoute un minuteur root toutes les 6 h, car Borg ne peut pas tourner dans le bac à sable de l'agent ; choisissez ensuite « Par l'agent de la machine » dans le connecteur borgmatic.
 
-**DNS local.** Cochez la case DNS à la création de l'agent (`MSV_DNS=1`) : un script root trouve AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND et CoreDNS sur la machine, natifs ou en Docker, et n'envoie que leurs enregistrements et règles. Un AdGuard déjà suivi n'a alors plus besoin du SSH ; pour les autres, ajoutez le connecteur **DNS local (par l'agent)**. Technitium est lu par son API.
+**DNS local.** Créez son connecteur : il donne la commande qui permet à l'agent de le lire (`MSV_ADD=dns`). Un script root trouve AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND et CoreDNS sur la machine, natifs ou en Docker, et n'envoie que leurs enregistrements et règles. Il ne tourne que si un connecteur le demande : **AdGuard Home** en mode « Agent Machine », ou **DNS local (par l'agent)** pour les autres. Technitium est lu par son API.
 
-**Hyperviseurs.** Avec la case sudo cochée, l'agent lit KVM, Incus et LXD. VirtualBox, Proxmox et ESXi restent lus par SSH ou par leur API.
+**Hyperviseurs.** Avec la case sudo cochée, l'agent lit KVM, Incus et LXD. Proxmox et ESXi se lisent mieux par leur connecteur (API, accès en lecture seule) ; l'agent ne lit un hôte Proxmox que tant que cette API ne répond pas. VirtualBox est lu par SSH.
 
-**Nginx Proxy Manager.** Sur une machine qui a [npm-api.sh](https://github.com/Erreur32/nginx-proxy-manager-Bash-API), cochez la case NPM à la création de l'agent et donnez le chemin du script (`MSV_NPM=<chemin>`), ou laissez-le vide pour le faire poser (`MSV_NPM=install`, le compte NPM étant demandé dans le terminal et gardé sur la machine ; donnez l'adresse de NPM si ce n'est pas `127.0.0.1:81`, l'installation vérifie que NPM y répond) et choisissez le mode de connecteur **Par l'agent de la machine** : l'agent lit NPM avec le compte propriétaire du script (règles sudo exactes), MyServices n'a besoin ni du SSH ni d'un compte NPM, et seules les lignes des configurations avancées utiles aux contrôles quittent la machine.
+**Nginx Proxy Manager.** Sur une machine qui a [npm-api.sh](https://github.com/Erreur32/nginx-proxy-manager-Bash-API), ajoutez le connecteur Nginx Proxy Manager en mode **Agent Machine** : il donne la commande à coller sur la machine, qui installe npm-api.sh (`MSV_ADD=npm` ; le compte NPM est demandé dans le terminal et gardé sur la machine ; donnez l'adresse de NPM si ce n'est pas `127.0.0.1:81`, l'installation vérifie que NPM y répond). Un script que vous avez déjà peut servir, avec `MSV_NPM=<chemin>` dans la commande d'installation de l'agent. L'agent lit alors NPM avec le compte propriétaire du script (règles sudo exactes), MyServices n'a besoin ni du SSH ni d'un compte NPM, et seules les lignes des configurations avancées utiles aux contrôles quittent la machine.
 
 **Garder npm-api.sh à jour** (script posé par l'agent, chemin laissé vide) :
 - Rien à faire : quand une nouvelle version de MyServices embarque un npm-api.sh plus récent, l'agent le remplace à son relevé suivant (toutes les 5 min par défaut), du moment que l'agent lui-même est à jour (mise à jour automatique, ou « Mettre à jour maintenant »).
 - Le script vient de votre serveur MyServices, pas d'Internet, et son empreinte est vérifiée deux fois (à la construction de l'image, puis par l'agent).
 - L'ancien script reste à côté (`npm-api.sh.bak`) et revient tout seul si NPM ne répond plus. `npm-api.conf` (le compte NPM) n'est jamais touché : pas de mot de passe à redonner.
-- Pour garder votre script tel quel, décochez « Mettre à jour npm-api.sh automatiquement » en faisant la commande de l'agent (`MSV_NPM_AUTO=0`) ; un bouton le met alors à jour une fois, quand vous le voulez.
-- **Pour vérifier** : Collecte › Agents et SSH › Agents, sous l'état de mise à jour de l'agent. `npm-api.sh v3.7.2` : à jour ; `npm-api.sh v3.6.9 → v3.7.2` : pris au prochain relevé ; un bouton `npm-api.sh v3.7.2` : sa mise à jour automatique est coupée. Le survol de la ligne donne le détail.
-- Une copie posée par vous (`MSV_NPM=<chemin>`) n'est jamais remplacée : la page Agents et un bandeau de l'accueil disent quand elle est en retard; la tenir à jour reste à vous. Une copie rangée dans un dossier que le compte de l'agent ne peut pas lire affiche `npm-api.sh ?`.
+- Pour garder votre script tel quel, décochez « Mettre à jour npm-api.sh automatiquement » dans le connecteur et recollez sa commande (`MSV_NPM_AUTO=0`) ; un bouton le met alors à jour une fois, quand vous le voulez.
+- **Pour vérifier** : les réglages du connecteur NPM. `npm-api.sh v3.7.2` : à jour ; `npm-api.sh v3.6.9 → v3.7.2` : pris au prochain relevé ; un bouton `npm-api.sh v3.7.2` : sa mise à jour automatique est coupée. Le survol de la ligne donne le détail.
+- Une copie posée par vous (`MSV_NPM=<chemin>`) n'est jamais remplacée : le connecteur et un bandeau de l'accueil disent quand elle est en retard; la tenir à jour reste à vous. Une copie rangée dans un dossier que le compte de l'agent ne peut pas lire affiche `npm-api.sh ?`.
 
 **macOS.** Pas d'agent pour macOS : un Mac est lu par SSH.
 
 ## Options de la commande de l'agent
 
-Cochées dans la page en faisant la commande (Réglages › Agents), ou posées à la main devant la commande. Agent Linux sauf mention contraire.
+Cochées dans la page en faisant la commande (Collecte › Agents et SSH › Agents), ou posées à la main devant la commande. Agent Linux sauf mention contraire.
 
 | Option | Ce qu'elle fait |
 |---|---|
 | `MSV_MINUTES` | minutes entre deux relevés (5 par défaut ; Windows : `-Minutes`) |
 | `MSV_UPDATES=1` | accepter les nouveaux scripts proposés par le serveur (signés par l'auteur) |
-| `MSV_AUTO=1` | coché par défaut : active sudo, santé des disques, DNS local et sauvegardes seulement si la machine les a (aucun droit root donné pour rien) ; un Nginx Proxy Manager qui tourne dans Docker est proposé dans le terminal (son compte est demandé) ; Docker reste à cocher à la main |
+| `MSV_AUTO=1` | coché par défaut : active sudo, santé des disques et sauvegardes seulement si la machine les a (aucun droit root donné pour rien) ; une application (DNS local, Nginx Proxy Manager) s'ajoute par la commande que donne son connecteur ; Docker reste à cocher à la main |
 | `MSV_DOCKER=1` | ajouter le compte de l'agent au groupe `docker`, pour lire les conteneurs |
 | `MSV_SMART=1` | santé des disques par `smartctl` (règle sudo exacte par disque) ; `MSV_ADD=smart` l'ajoute à un agent déjà installé |
+| `MSV_ADD=dns`, `npm` ou `backups` | ajoute une lecture à un agent déjà installé, jeton et options gardés (`backups` avec `MSV_BACKUP_DIRS=/a,/b` : dossiers ajoutés à ceux qu'il peut lire) |
+| `MSV_DROP=dns,npm,pve,fail2ban` | retire ces droits à un agent déjà installé, le reste est gardé |
 | `MSV_SUDO=1` | lectures root en lecture seule, chaque règle seulement si l'outil est là : ports (`ss`), needrestart, fail2ban, Proxmox (`pvesh`), KVM, Incus, LXD |
 | `MSV_BACKUPS=1`, `MSV_BACKUP_DIRS` | dossiers de sauvegarde, d'après la liste gardée sur la machine |
 | `MSV_BORGMATIC=1` | borgmatic, par un minuteur root toutes les 6 h (à la main seulement, plus de case dans la page) |
@@ -106,7 +110,7 @@ Cochées dans la page en faisant la commande (Réglages › Agents), ou posées 
 | `MSV_UNINSTALL=1` | retirer l'agent (Windows : `-Uninstall`) |
 
 
-Les machines trouvées mais pas suivies, les clés SSH à autoriser et les agents pas encore installés sont listés dans **Collecte › Découverte** et comptés dans la cloche de l'en-tête.
+Les machines trouvées mais pas suivies, les clés SSH à autoriser et les agents pas encore installés sont listés dans **Machines › Découverte** et comptés dans la cloche de l'en-tête.
 
 ## Le réseau de chaque machine
 

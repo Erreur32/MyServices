@@ -13,9 +13,9 @@ import { LetterAvatar } from "../components/LetterAvatar";
 import { Overlay } from "../components/Overlay";
 import { PageHead } from "../components/PageHead";
 import { RereadButton } from "../components/Reread";
-import { Badge, Cards, ChipButton, Empty, SearchBox, Table, Td, Th, type Tone } from "../components/ui";
+import { Badge, Cards, Empty, FilterSwitch, SearchBox, Table, Td, Th, type Tone } from "../components/ui";
 import { searchHit, useSort } from "../lib/filter";
-import { input, quiet, type Note } from "../lib/forms";
+import { input, linkBtn, nameLink, quiet, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import { addLine, askedText, ownerFix, versionKey, githubNote, setToolPref, toolRows, toolText, unreadMachines, updatesCount, useToolPrefs, useToolRefresh, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
 import { hubPage } from "../lib/hubAgents";
@@ -57,7 +57,7 @@ function StateBadge({ r }: Readonly<{ r: ToolRow }>) {
 function KindCell({ r, hosts }: Readonly<{ r: ToolRow; hosts: Host[] }>) {
   if (!r.hub) return <>{r.kind === "continu" ? tx("en continu") : tx("outil")}</>;
   const page = hubPage(r.hub, r.hub_connector, hosts), text = tx("agent de {0}", r.hub_label ?? r.hub);
-  return page ? <a href={page} onClick={(e) => e.stopPropagation()} className="text-link hover:underline" title={tx("Ouvrir la page de {0}", r.hub_label ?? r.hub)}>{text}</a> : <>{text}</>;
+  return page ? <a href={page} onClick={(e) => e.stopPropagation()} className={nameLink} title={tx("Ouvrir la page de {0}", r.hub_label ?? r.hub)}>{text}</a> : <>{text}</>;
 }
 
 function RunBadge({ r }: Readonly<{ r: ToolRow }>) {
@@ -149,7 +149,7 @@ function ToolSheet({ r, hosts, admin, ask, onClose }: Readonly<{ r: ToolRow; hos
           {r.readAt && line(tx("Relu"), sinceText(Date.parse(r.readAt), Date.now()))}
           {r.read === "as" && line(tx("Lu"), tx("sous le compte propriétaire du fichier, jamais en root"))}
           {r.raw && line(tx("Sortie lue"), <span className="block truncate font-mono text-xs text-muted" title={r.raw}>{r.raw}</span>)}
-          {notes && line(tx("Notes de version"), <a href={notes} target="_blank" rel="noopener" className="text-link hover:underline">{tx("Ouvrir sur GitHub")}</a>)}
+          {notes && line(tx("Notes de version"), <a href={notes} target="_blank" rel="noopener" className={linkBtn}>{tx("Ouvrir sur GitHub")}</a>)}
         </dl>
         {fix ? <div className="flex flex-col gap-1.5"><InfoNote tone="warn">{fix.text}</InfoNote>{fix.cmd && <><span className="text-sm">{tx("À lancer en root sur {0}, puis « Relire » :", r.machine)}</span><Copyable text={fix.cmd} oneLine /></>}</div>
           : STATE_TIP[r.shown] && <InfoNote>{STATE_TIP[r.shown]}</InfoNote>}
@@ -235,13 +235,13 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
       <FoldPanel id="tools-list" icon={Package} title={tx("Logiciels")} count={rows.length} pinned
         center={all.length > 0 && <SearchBox value={q} onChange={setQ} placeholder={tx("Chercher un logiciel (nom, chemin, dépôt, machine…)")} count={[rows.length, all.length]} />}>
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
-          {FILTERS.map(([k, label, t]) => <ChipButton key={k} on={filter === k} count={visible.filter(t).length} label={label} onClick={() => setFilter(k)} />)}
+          {FILTERS.map(([k, label, t]) => <FilterSwitch key={k} on={filter === k} count={visible.filter(t).length} label={label} onClick={() => setFilter(filter === k ? "all" : k)} />)}
           <span className="mx-1 h-6 w-px bg-line" aria-hidden />
-          {[ALL, ...machines].map((m) => <ChipButton key={m} on={machine === m} label={m === ALL ? tx("Toutes les machines") : m} onClick={() => setMachine(m)} />)}
+          {[ALL, ...machines].map((m) => <FilterSwitch key={m} on={machine === m} label={m === ALL ? tx("Toutes les machines") : m} onClick={() => setMachine(machine === m ? ALL : m)} />)}
           <span className="mx-1 h-6 w-px bg-line" aria-hidden />
-          {KINDS.map(([k, label]) => <ChipButton key={k} on={kind === k} count={k === ALL ? undefined : visible.filter((r) => kindOk(r, k)).length} label={label} onClick={() => setKind(k)} />)}
-          {(disabledCount > 0 || noDisabled) && <ChipButton on={noDisabled} count={disabledCount} label={tx("Sans les désactivés")} onClick={() => setNoDisabled(!noDisabled)} />}
-          {hiddenCount > 0 && <ChipButton on={showHidden} mark={<EyeOff size={14} aria-hidden />} label={tx("{0} masqués", hiddenCount)} onClick={() => setShowHidden(!showHidden)} />}
+          {KINDS.map(([k, label]) => <FilterSwitch key={k} on={kind === k} count={k === ALL ? undefined : visible.filter((r) => kindOk(r, k)).length} label={label} onClick={() => setKind(kind === k ? ALL : k)} />)}
+          {(disabledCount > 0 || noDisabled) && <FilterSwitch on={noDisabled} count={disabledCount} label={tx("Sans les désactivés")} onClick={() => setNoDisabled(!noDisabled)} />}
+          {hiddenCount > 0 && <FilterSwitch on={showHidden} label={tx("{0} masqués", hiddenCount)} onClick={() => setShowHidden(!showHidden)} />}
         </div>
         {rows.length === 0 ? <Empty>{empty}</Empty> : <ToolTable rows={rows} hosts={snap.data.hosts} pick={pick} picked={picked} />}
       </FoldPanel>

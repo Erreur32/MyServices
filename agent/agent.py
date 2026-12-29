@@ -52,6 +52,9 @@ LOG_PATH = os.path.join(DIR, "agent.log")
 CACHE_PATH = os.path.join(DIR, "cache.json")
 BACKUP_STATE = os.path.join(DIR, "backups.json")   # what to read, and the last result
 DNS_STATE = os.path.join(DIR, "dns.json")
+SKIP_STATE = os.path.join(DIR, "skip.json")     # the applications MyServices said it does not need
+SKIPPABLE = ("dns", "npm", "pve", "fail2ban")
+FAIL2BAN_TEST = "[ -x /usr/bin/fail2ban-client ]"   # in the system command: its Fail2ban part starts there
 SUDO_STATE = os.path.join(DIR, "sudo.json")
 SUDO_EVERY = 6 * 3600                    # seconds between two checks of the sudo rules (each one is a line in the system log)
 BACKUP_DIRS = "/etc/myservices-agent/backup-dirs"
@@ -143,6 +146,20 @@ def dns_scan(conf, now):
     result = root_script(conf, b"", 60)
     save_cache({"at": now, "result": result}, DNS_STATE)
     return result
+
+
+def keep_skip(asked):
+    """Keeps what MyServices said it does not need (« skip » of its answer): known words only, nothing when it said nothing."""
+    skip = [w for w in SKIPPABLE if isinstance(asked, list) and w in asked]
+    if load_cache(SKIP_STATE).get("skip", []) != skip:
+        save_cache({"skip": skip}, SKIP_STATE)
+        log("not read, as MyServices needs none of it: %s" % (", ".join(skip) or "nothing, everything is read"))
+
+
+def skipped():
+    """The readings MyServices said it does not need, at its last answer."""
+    kept = load_cache(SKIP_STATE).get("skip")
+    return [w for w in SKIPPABLE if isinstance(kept, list) and w in kept]
 
 
 def borgmatic_result():
@@ -354,9 +371,12 @@ def smart_disks(out, allowed):
     return found
 
 
-def collect():
+def collect(skip=()):
     cmds, cache, now = {}, load_cache(), time.time()
     for cmd in COMMANDS:
+        if "fail2ban" in skip and FAIL2BAN_TEST in cmd:   # kept under the name the server knows, its Fail2ban part only says so
+            cmds[cmd] = list(run(cmd.replace(FAIL2BAN_TEST, FAIL2BAN_TEST + " && echo ELSEWHERE; false"), 20))
+            continue
         cmds[cmd] = list(run_cached(cmd, 40 if any(s in cmd for s in SLOW) else 20, CACHED.get(cmd), cache, now))
     # SMART: one command per disk found (an NVMe namespace is asked through its controller), same rule as the SSH collection
     rc, out = cmds.get(SMART_LIST, [1, ""])
@@ -493,6 +513,7 @@ def send(cfg, body, tries=3):
 def follow(cfg, answer):
     """What the server asked with its answer: keep a backups request, update npm-api.sh, then this script. True when this script was
     replaced: the run stops there."""
+    keep_skip(answer.get("skip"))
     if isinstance(answer.get("backups"), dict) and isinstance(cfg.get("backups"), dict):
         keep_backup_request(answer["backups"])
     if not accepts_updates(cfg):
@@ -507,18 +528,25 @@ def follow(cfg, answer):
     return False
 
 
+def applications(cfg, skip):
+    """The applications this machine may read, but those the server said to leave out."""
+    wanted = {w for w in ("npm", "dns", "pve") if isinstance(cfg.get(w), dict) and w not in skip}
+    cmds = dict(npm_lists(cfg["npm"])) if "npm" in wanted else {}
+    if "dns" in wanted:
+        cmds["dns"] = dns_scan(cfg["dns"], time.time())
+    if "pve" in wanted:
+        cmds["pve"] = root_script(cfg["pve"], b"", 60)
+    return cmds
+
+
 def main(again=False):
     started = time.time()
     cfg = load_config()
     if cfg is None:
         return 1
-    cmds = collect()
-    if isinstance(cfg.get("npm"), dict):
-        cmds.update(npm_lists(cfg["npm"]))
-    if isinstance(cfg.get("dns"), dict):
-        cmds["dns"] = dns_scan(cfg["dns"], time.time())
-    if isinstance(cfg.get("pve"), dict):
-        cmds["pve"] = root_script(cfg["pve"], b"", 60)
+    skip = skipped()
+    cmds = collect(skip)
+    cmds.update(applications(cfg, skip))
     borgmatic = borgmatic_result() if cfg.get("borgmatic") else None
     if borgmatic:
         cmds["borgmatic"] = borgmatic
@@ -526,7 +554,7 @@ def main(again=False):
         scan = backup_scan(cfg["backups"], time.time())
         if scan:
             cmds["backups"] = scan
-    cmds["options"] = [0, json.dumps(install_options(cfg, time.time()))]
+    cmds["options"] = [0, json.dumps(dict(install_options(cfg, time.time()), skipped=[w for w in skip if w == "fail2ban" or isinstance(cfg.get(w), dict)]))]
     body = pack({"version": VERSION, "os": os_name(), "host": socket.gethostname(), "interval": int(cfg.get("interval") or 900),
                  "updates": accepts_updates(cfg)}, cmds)
     answer = send(cfg, body)

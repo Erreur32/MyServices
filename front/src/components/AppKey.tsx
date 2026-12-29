@@ -1,13 +1,13 @@
-// The app's SSH key, as a band on top of Machines → SSH connections: its type, fingerprint and known hosts on one line, a copy of the
-// command to run on a machine, and, unfolded, the steps to authorise it with the public keys (masked by default, copyable either way).
+// The app's SSH key, a panel on top of Machines → SSH connections: its type, fingerprint and known hosts, a copy of the
+// command to run on a machine, and, on demand, the steps to authorise it with the public keys (masked by default, copyable either way).
 import { Check, ChevronDown, ChevronRight, Copy, Eye, EyeOff, KeyRound } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { SystemState } from "../types";
 import { copyText } from "../lib/clipboard";
 import { button, primary, quiet, type Note } from "../lib/forms";
 import { NoteLine } from "./form";
-import { Badge, Card } from "./ui";
-import { plural, tx } from "../lib/i18n";
+import { FoldPanel } from "./FoldPanel";
+import { tx } from "../lib/i18n";
 
 /** Clé publique avec un début et une fin lisibles et le milieu masqué : « ssh-ed25519 AAAAC3Nz…kSLsU myservices » */
 function maskKey(key: string): string {
@@ -55,26 +55,13 @@ export function keyOf(ssh: SystemState["ssh"] | null, identity?: string | null, 
 
 const maskFp = (fp: string) => fp.slice(0, 11) + "•".repeat(10) + fp.slice(-4);
 
-/** The line of the band: type, fingerprint (masked until « Show »), known hosts, show or hide, copy the command */
-function KeyTools({ ssh, shown, onShow }: Readonly<{ ssh: SystemState["ssh"]; shown: boolean; onShow: () => void }>) {
-  const [note, copy] = useCopy();
-  const algo = ssh.public?.split(/\s+/)[0]?.replace(/^ssh-/, "").toUpperCase();
-  return (
-    <span className="flex flex-col items-end gap-1">
-      <span className="flex flex-wrap items-center gap-2">
-        {algo && <Badge tone="info" title={tx("Type de clé")}>{algo}</Badge>}
-        {ssh.fingerprint && <Badge tone="off" title={tx("Empreinte (SHA256) : sert à reconnaître la clé sans la montrer")}><span className="font-mono">{shown ? ssh.fingerprint : maskFp(ssh.fingerprint)}</span></Badge>}
-        <Badge tone="off">{plural(ssh.known_hosts ?? 0, "machine connue", "machines connues")}</Badge>
-        <button type="button" className={quiet} onClick={onShow} aria-pressed={shown} title={shown ? tx("Masquer la clé") : tx("Afficher la clé")}>
-          {shown ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}{shown ? tx("Masquer") : tx("Afficher")}
-        </button>
-        <button type="button" onClick={() => void copy(ssh.authorize!)} className={note?.ok ? `${button} border-ok bg-ok/15 text-ok` : primary}>
-          {note?.ok ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}{note?.ok ? tx("copiée") : tx("Copier la commande")}
-        </button>
-      </span>
-      <NoteLine note={note} />
-    </span>
-  );
+function fingerprint({ fingerprint: fp }: SystemState["ssh"], shown: boolean): string {
+  if (!fp) return "-";
+  return shown ? fp : maskFp(fp);
+}
+
+function Info({ label, title, children }: Readonly<{ label: string; title?: string; children: ReactNode }>) {
+  return <div className="min-w-0" title={title}><dt className="text-xs text-dim">{label}</dt><dd className="mt-0.5 truncate text-sm font-medium text-txt">{children}</dd></div>;
 }
 
 /** Unfolded: the three steps to authorise the key, the public keys and the command (masked unless shown), the advice */
@@ -86,7 +73,7 @@ function AuthorizeSteps({ ssh, shown }: Readonly<{ ssh: SystemState["ssh"]; show
       <ol className="flex flex-col gap-2.5">
         <li className={step}><span className={num}>1</span><span>{tx("Copiez la commande (le bouton « copier » fonctionne même clé masquée).")}</span></li>
         <li className={step}><span className={num}>2</span><span>{tx("Collez-la dans un terminal de la machine, connecté avec le compte que MyServices doit utiliser. Elle ajoute la clé à")} <code className="font-mono text-xs">~/.ssh/authorized_keys</code>.</span></li>
-        <li className={step}><span className={num}>3</span><span>{tx("Sur la ligne de la machine ci-dessous, l'icône de réglage vérifie la connexion.")}</span></li>
+        <li className={step}><span className={num}>3</span><span>{tx("Sur la ligne de la machine ci-dessous, « Réglages SSH » teste la connexion.")}</span></li>
       </ol>
       <Secretish text={ssh.public!} label={tx("Clé publique")} shown={shown} mask={maskKey} />
       <Secretish text={ssh.authorize!} label={tx("Commande à lancer sur la machine, avec le compte visé")} shown={shown} mask={maskCommand} />
@@ -96,21 +83,38 @@ function AuthorizeSteps({ ssh, shown }: Readonly<{ ssh: SystemState["ssh"]; show
   );
 }
 
-export function AppKeyBand({ ssh }: Readonly<{ ssh: SystemState["ssh"] }>) {
-  const [shown, setShown] = useState(false), [open, setOpen] = useState(false);
+/** What the key is, then its two gestures: copy the command that authorises it, or see how (steps and keys) */
+function KeyBody({ ssh }: Readonly<{ ssh: SystemState["ssh"] }>) {
+  const [shown, setShown] = useState(false), [open, setOpen] = useState(false), [note, copy] = useCopy();
+  const algo = ssh.public?.split(/\s+/)[0]?.replace(/^ssh-/, "").toUpperCase();
+  return <>
+    <p className="text-sm text-muted">{tx("MyServices se connecte aux machines avec cette clé. Pour lui ouvrir une machine, collez-y la commande une fois.")}</p>
+    <dl className="mt-3 grid gap-x-6 gap-y-3 rounded-lg border border-line bg-bg2/40 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+      <Info label={tx("Type de clé")}>{algo || "-"}</Info>
+      <Info label={tx("Empreinte")} title={tx("Empreinte (SHA256) : sert à reconnaître la clé sans la montrer")}><span className="font-mono text-xs">{fingerprint(ssh, shown)}</span></Info>
+      <Info label={tx("Machines connues")}>{ssh.known_hosts ?? 0}</Info>
+    </dl>
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <button type="button" onClick={() => void copy(ssh.authorize!)} className={note?.ok ? `${button} border-ok bg-ok/15 text-ok` : primary}>
+        {note?.ok ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}{note?.ok ? tx("copiée") : tx("Copier la commande")}
+      </button>
+      <button type="button" className={quiet} onClick={() => setOpen(!open)} aria-expanded={open}>
+        {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}{tx("Autoriser la clé sur une machine")}
+      </button>
+      <button type="button" className={quiet} onClick={() => setShown(!shown)} aria-pressed={shown}>
+        {shown ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}{shown ? tx("Masquer la clé") : tx("Afficher la clé")}
+      </button>
+    </div>
+    <NoteLine note={note} />
+    {(open || shown) && <AuthorizeSteps ssh={ssh} shown={shown} />}
+  </>;
+}
+
+/** The app's key on Machines → SSH connections: its header holds the title only, everything else is in the frame */
+export function AppKeyPanel({ ssh }: Readonly<{ ssh: SystemState["ssh"] }>) {
   return (
-    <Card className="border-l-4 border-l-link">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-bold"><KeyRound size={16} aria-hidden />{tx("Clé de l'app")}</h2>
-        {ssh.public ? <KeyTools ssh={ssh} shown={shown} onShow={() => { setShown(!shown); setOpen(!shown); }} />
-          : <span className="text-sm text-warn">{tx("Pas encore créée : elle l'est au démarrage du conteneur.")}</span>}
-      </div>
-      {ssh.public && <>
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="mt-2 inline-flex items-center gap-1 text-sm text-link hover:underline">
-          {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}{tx("Autoriser la clé sur une machine")}
-        </button>
-        {open && <AuthorizeSteps ssh={ssh} shown={shown} />}
-      </>}
-    </Card>
+    <FoldPanel id="ssh-key" icon={KeyRound} title={tx("Clé de l'app")}>
+      {ssh.public ? <KeyBody ssh={ssh} /> : <p className="text-sm text-warn">{tx("Pas encore créée : elle l'est au démarrage du conteneur.")}</p>}
+    </FoldPanel>
   );
 }

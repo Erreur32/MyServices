@@ -67,7 +67,7 @@ describe("assistant : progression", () => {
   });
 
   it("les cinq étapes existent", () => {
-    expect(STEPS.filter((s) => s.ready).map((s) => s.id)).toEqual(["welcome", "machine", "network", "access", "tools"]);
+    expect(STEPS.map((s) => s.id)).toEqual(["welcome", "machine", "network", "access", "tools"]);
     expect(STEPS).toHaveLength(5);
   });
 

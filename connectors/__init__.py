@@ -78,6 +78,8 @@ def declared(cfg: dict, meta: dict | None = None) -> list[dict]:
     for ip, m in (meta or {}).get("machines", {}).items():
         if m.get("ssh"):  # machine lue par SSH : ses conteneurs
             out.append({"type": "docker", "name": ip, "ssh": m["ssh"], "ip": ip, "label": m.get("name", ip)})
+        if cfg.get("apps_moved") is not None:   # its AdGuard Home is a connector of config.json since core/apps_migration.py
+            continue
         if m.get("adguard") and m.get("ssh"):
             out.append({"type": "adguard", "name": ip, "ssh": m["ssh"], "target": m["adguard"], "ip": ip,
                         "label": m.get("name", ip)})

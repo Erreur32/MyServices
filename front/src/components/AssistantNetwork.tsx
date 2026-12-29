@@ -1,19 +1,17 @@
 // Étape « Le réseau » de l'assistant, volontairement simple : trois états (pas encore cherché, en cours, résultat), une seule décision
 // (quelles machines suivre). Ni accès SSH, ni connecteurs, ni appareils oubliés : l'étape suivante s'occupe de la façon de lire chaque machine.
-import { Check, Loader2, RefreshCw, Search } from "lucide-react";
+import { Check, Loader2, Monitor, Plus, RefreshCw, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { send } from "../api";
 import { appIcon } from "../lib/appIcons";
-import { act, primary, quiet, type Note } from "../lib/forms";
-import { tx } from "../lib/i18n";
+import { act, linkBtn, primary, quiet, type Note } from "../lib/forms";
+import { byCount, tx } from "../lib/i18n";
 import { netState, osOf, roleOf, tagsOf, worthFollowing } from "../lib/netScan";
 import { pokeScan, rereadMachines } from "../lib/scan";
 import { plural } from "../lib/summary";
 import type { NetHost, NetScan } from "../types";
 import { NoteLine } from "./form";
 import { netPercent } from "./ScanBar";
-import { Badge } from "./ui";
-import { InfoNote } from "./InfoNote";
 
 /** Ce que la machine est, en un seul mot : l'appli reconnue, sinon SSH, sinon son système probable, sinon la première étiquette */
 export function whatIs(h: Pick<NetHost, "hints" | "apps" | "ssh_port" | "os" | "os_how">): string {
@@ -24,12 +22,12 @@ function Row({ h, on, toggle }: Readonly<{ h: NetHost; on: boolean; toggle: () =
   const what = whatIs(h), icon = appIcon(h.apps);
   return (
     <li>
-      <label className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 ${on ? "border-link/50 bg-link/5" : "border-transparent bg-bg2/60 hover:bg-bg2"}`}>
-        <input type="checkbox" className="h-4 w-4 shrink-0 accent-[rgb(var(--link))]" checked={on} onChange={toggle} />
-        {icon && <img src={icon} alt="" aria-hidden className="h-5 w-5 shrink-0 object-contain" />}
-        <b className="min-w-0 truncate text-sm text-txt">{h.name || h.ip}</b>
-        {h.name && <span className="font-mono text-xs text-dim">{h.ip}</span>}
-        {what && <Badge tone={h.apps.length ? "info" : "off"}>{what}</Badge>}
+      <label className="grid cursor-pointer grid-cols-[auto_1.25rem_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 text-sm hover:bg-bg2/60 sm:grid-cols-[auto_1.25rem_minmax(0,1fr)_8rem_10rem]">
+        <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--link))]" checked={on} onChange={toggle} />
+        {icon ? <img src={icon} alt="" aria-hidden className="h-5 w-5 object-contain" /> : <Monitor size={16} className="text-dim" aria-hidden />}
+        <span className={`truncate font-medium ${on ? "text-txt" : "text-muted"}`} title={h.name || h.ip}>{h.name || h.ip}</span>
+        <span className="font-mono text-xs text-dim">{h.name ? h.ip : ""}</span>
+        <span className="hidden truncate text-xs text-muted sm:block" title={what}>{what}</span>
       </label>
     </li>
   );
@@ -63,10 +61,11 @@ export function AssistantNetwork({ net, reload, known, onManual }: Readonly<{ ne
   if (state === "idle" && !net?.found.length) {
     return (
       <div className="mt-4 rounded-xl border border-line/60 bg-bg2/60 p-5 text-center">
-        <Search size={28} className="mx-auto text-link" aria-hidden />
+        <Search size={28} className="mx-auto text-dim" aria-hidden />
+        <p className="mt-2 text-sm text-muted">{tx("Allumez d'abord les machines à trouver : une machine éteinte ne répond pas.")}</p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
           <button type="button" className={primary} disabled={busy} onClick={() => void start()}><Search size={14} aria-hidden />{tx("Lancer la recherche")}</button>
-          <button type="button" className="text-sm text-link hover:underline" onClick={onManual}>{tx("ou ajouter une machine à la main")}</button>
+          <button type="button" className={quiet} onClick={onManual}><Plus size={14} aria-hidden />{tx("Ajouter à la main")}</button>
         </div>
         <NoteLine note={note} />
       </div>
@@ -100,27 +99,50 @@ export function AssistantNetwork({ net, reload, known, onManual }: Readonly<{ ne
   };
 
   return (
-    <div className="mt-4 flex flex-col gap-4">
-      <p className="text-sm text-muted">
-        <b className="text-txt">{plural(net?.found.length ?? 0, "machine trouvée", "machines trouvées")}</b>
-        {known.length > 0 && <> · {tx("{0} déjà suivies", known.length)}</>}
-        {proposed.length > 0 ? <> · {tx("{0} à suivre, à mon avis", proposed.length)}</> : <> · {tx("rien de nouveau à suivre")}</>}
-      </p>
-      {proposed.length > 0 && (
-        <ul className="flex flex-col gap-1.5">{proposed.map((h) => <Row key={h.ip} h={h} on={picked.has(h.ip)} toggle={() => toggle(h.ip)} />)}</ul>
-      )}
-      {others.length > 0 && (   // caméras, objets connectés, téléphones : seulement un ping possible, pas dans l'assistant ; ajoutables après, depuis Découverte
-        <InfoNote>{plural(others.length, "autre appareil", "autres appareils")} {tx("(caméras, objets connectés…) : à ajouter plus tard, en simple ping, dans Machines › Appareils non suivis.")}</InfoNote>
-      )}
-      {added > 0 && <output className="block rounded-lg bg-ok/10 px-3 py-2 text-sm font-semibold text-ok"><Check size={14} className="mr-1 inline" aria-hidden />{tx("{0} ajoutées. À l'étape suivante, vous choisissez comment les lire.", plural(added, "machine"))}</output>}
-      <div className="flex flex-wrap items-center gap-2">
-        {chosen.length > 0 && <button type="button" className={primary} disabled={busy} onClick={() => void addPicked()}><Check size={14} aria-hidden />{tx("Suivre la sélection")} ({chosen.length})</button>}
-        <span className="ml-auto flex flex-wrap items-center gap-3">
-          <span className="text-xs text-dim">{tx("Une machine manque ?")} <button type="button" className="text-link hover:underline" onClick={onManual}>{tx("Ajoutez-la à la main")}</button></span>
-          <button type="button" className={quiet} disabled={busy} onClick={() => void start()}><RefreshCw size={14} aria-hidden />{tx("Relancer la recherche")}</button>
-        </span>
-      </div>
+    <div className="mt-4 flex flex-col gap-5">
+      <dl className="grid grid-cols-3 divide-x divide-line/60 rounded-lg border border-line bg-bg2/40">
+        <Figure n={known.length} label={tx("Déjà suivies")} />
+        <Figure n={proposed.length} label={tx("À ajouter")} strong={proposed.length > 0} />
+        <Figure n={others.length} label={tx("Autres appareils")} />
+      </dl>
+      {added > 0 && <output className="flex items-center gap-2 rounded-lg border border-line bg-bg2/40 px-3 py-2 text-sm text-txt"><Check size={16} className="shrink-0 text-ok" aria-hidden />{tx("{0} ajoutées. À l'étape suivante, vous choisissez comment les lire.", plural(added, "machine"))}</output>}
+      {proposed.length > 0
+        ? <Proposed list={proposed} picked={picked} toggle={toggle} pickAll={(on) => setPicked(new Set(on ? proposed.map((h) => h.ip) : []))} />
+        : added === 0 && <p className="flex items-start gap-2 text-sm text-txt"><Check size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden />{tx("Rien à ajouter : les machines utiles trouvées sont déjà suivies. Vous pouvez continuer.")}</p>}
+      {proposed.length > 0 && <button type="button" className={`${primary} justify-center self-start`} disabled={busy || chosen.length === 0} onClick={() => void addPicked()}><Plus size={14} aria-hidden />
+        {byCount(chosen.length, tx("Suivre la machine cochée"), tx("Suivre les {0} machines cochées", chosen.length))}</button>}
       <NoteLine note={note} />
+      <div className="flex flex-col gap-2 border-t border-line/60 pt-3 text-sm text-muted">
+        {others.length > 0 && <p>{tx("Autres appareils : téléphones, caméras, objets connectés. MyServices peut seulement dire s'ils répondent ; ils s'ajoutent plus tard dans Machines › Découverte.")}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-auto">{tx("Une machine manque ? Allumez-la et relancez, ou ajoutez-la.")}</span>
+          <button type="button" className={`${quiet} px-2.5 py-1 text-xs`} disabled={busy} onClick={() => void start()}><RefreshCw size={14} aria-hidden />{tx("Relancer la recherche")}</button>
+          <button type="button" className={`${quiet} px-2.5 py-1 text-xs`} onClick={onManual}><Plus size={14} aria-hidden />{tx("Ajouter à la main")}</button>
+        </div>
+      </div>
     </div>
+  );
+}
+
+function Figure({ n, label, strong = false }: Readonly<{ n: number; label: string; strong?: boolean }>) {
+  return (
+    <div className="flex flex-col-reverse items-center px-2 py-2.5 text-center">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className={`text-xl font-bold tabular-nums ${strong ? "text-link" : "text-txt"}`}>{n}</dd>
+    </div>
+  );
+}
+
+/** Les machines à ajouter, cochées d'avance : la seule décision de l'étape */
+function Proposed({ list, picked, toggle, pickAll }: Readonly<{ list: NetHost[]; picked: Set<string>; toggle: (ip: string) => void; pickAll: (on: boolean) => void }>) {
+  const all = list.every((h) => picked.has(h.ip));
+  return (
+    <section>
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-sm font-semibold text-txt">{tx("Machines à ajouter")}</h3>
+        <button type="button" className={linkBtn} onClick={() => pickAll(!all)}>{all ? tx("Tout décocher") : tx("Tout cocher")}</button>
+      </div>
+      <ul className="mt-2 divide-y divide-line/60 overflow-hidden rounded-lg border border-line">{list.map((h) => <Row key={h.ip} h={h} on={picked.has(h.ip)} toggle={() => toggle(h.ip)} />)}</ul>
+    </section>
   );
 }

@@ -12,15 +12,21 @@ const noop = () => undefined;
 describe("Sidebar", () => {
   it("les groupes et leurs entrées, dans l'ordre", () => {
     const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
-    const order = ["MyServices", "En bref", ">Accueil<", "Infrastructure", "Machines", "Réseau", "Applications", ">Services<", "Protection", "Sécurité", "Sauvegardes", "Collecte", "Connecteurs", "Agents et SSH", "Découverte", "Tâches et horaires", "Administration", "Notifications", "Comptes et accès", ">Application<"].map((l) => html.indexOf(l));
+    const order = ["MyServices", "En bref", ">Accueil<", "Infrastructure", "Machines", "Réseau", "Applications", ">Services<", "Protection", "Sécurité", "Sauvegardes", "Collecte", "Connecteurs", "Agents et SSH", "Tâches et horaires", "Administration", "Notifications", "Comptes et accès", ">Application<"].map((l) => html.indexOf(l));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(html).toContain('href="#security/overview"');   // Security opens its Overview, even with nothing to report
     const watched = renderToStaticMarkup(<Sidebar snap={snap()} badges={{ security: { warn: ["x"] } }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
     expect(watched).toContain('href="#security/overview"');   // an entry with sub-pages opens its first one
     expect(html).toContain('href="#settings/connectors"');   // a category of the Collection group: its name opens its first page
-    expect(html).toContain('href="#settings/discovery"');   // Discovery and Tasks are pages, no longer sub-pages of Application
     expect(html).toContain('href="#settings/tasks"');
+  });
+  it("the version next to the logo for a release only; the fold button has no text", () => {
+    const draw = (version: string) => renderToStaticMarkup(<Sidebar snap={{ ...snap(), me: { role: "admin", version } } as unknown as Snapshot} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
+    expect(draw("v0.76.0-8bb46cc")).toContain(">v0.76.0<");
+    expect(draw("dev")).not.toContain(">dev<");
+    expect(draw("dev")).toContain('aria-label="Réduire le menu"');
+    expect(draw("dev")).not.toContain("Réduire le menu</button>");
   });
   it("une pastille cliquable sur l'entrée de l'onglet en alerte", () => {
     const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{ backups: { crit: ["x"] } }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);

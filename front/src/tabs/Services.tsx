@@ -31,7 +31,7 @@ import { FoldPanel } from "../components/FoldPanel";
 import { NewServices } from "../components/NewServices";
 import { ManualActions, ManualService, type ManualInitial } from "../components/ManualService";
 import { StatTile } from "../components/StatTile";
-import { input, primary, quiet } from "../lib/forms";
+import { input, linkBtn, nameLink, primary, quiet } from "../lib/forms";
 import { LeaveAsk, PageExit } from "../components/BackButton";
 import { ServicesInstalled } from "./ServicesInstalled";
 import { serviceUpdate, toolRows, useToolPrefs, type ServiceUpdate, type ToolRow } from "../lib/installedTools";
@@ -379,7 +379,7 @@ function ServiceCard({ g, upd, agents }: Readonly<{ g: ServiceGroup; upd: Servic
         <ChevronDown size={18} className="shrink-0 -rotate-90 text-muted group-hover:text-link" aria-hidden />
       </button>
       <div className={`flex min-w-0 flex-wrap items-center gap-x-2 px-3 pl-[3.875rem] pt-0.5 text-xs ${ports.length > 1 ? "" : "pb-2.5"}`}>
-        {url ? <a href={url} target="_blank" rel="noopener" className="inline-flex min-w-0 items-center gap-1 font-semibold text-link hover:underline">{label}<ExternalLink size={12} className="shrink-0" aria-hidden /></a> : <span className="inline-flex min-w-0 items-center gap-1 text-muted">{label}</span>}
+        {url ? <a href={url} target="_blank" rel="noopener" className={`${nameLink} inline-flex min-w-0 items-center gap-1 font-semibold`}>{label}<ExternalLink size={12} className="shrink-0" aria-hidden /></a> : <span className="inline-flex min-w-0 items-center gap-1 text-muted">{label}</span>}
         {upd && <Badge tone="warn" outline title={tx("Version {0}, dernière stable {1}", upd.version, upd.latest)}>{tx("MAJ disponible")}</Badge>}
         {agents.agents > 0 && <Badge tone={agents.updates ? "warn" : "off"} outline title={agents.updates ? plural(agents.updates, "agent à mettre à jour", "agents à mettre à jour") : undefined}>{plural(agents.agents, "agent")}</Badge>}
         {more && <span className="ml-auto shrink-0 text-muted">{more}</span>}
@@ -493,7 +493,7 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   const page = view === "manual" ? snap.data.hosts.find((r) => keyOfRow(r) === decodeURIComponent(pageKey)) : undefined;
   if (view === "new" || page) return <ServicePageSettings r={page} snap={snap} />;
   if (view === "all" && focused) return <ServicePage key={focused.key} g={focused} hosts={snap.data.hosts} agents={agentsOf(focused)} focusKey={focusKey} hiddenMap={hiddenMap} watchKeys={watchKeys} admin={admin} />;
-  if (view !== "watch" && view !== "all" && view !== "fresh") return <Empty>{tx("Ce service n'existe plus.")} <a href="#services/all" className="text-link hover:underline">{tx("Tous les services")}</a></Empty>;
+  if (view !== "watch" && view !== "all" && view !== "fresh") return <Empty>{tx("Ce service n'existe plus.")} <a href="#services/all" className={linkBtn}>{tx("Tous les services")}</a></Empty>;
   return (
     <div className="flex flex-col gap-4 py-4">
       <PageHead icon={Boxes} title={tx("Services")} tags={<><HeadTags counts={[groupsTitle(groups), tx("{0} machines", every.machines)]} at={snap.data.generated} />{(view === "all" || view === "watch") && admin && <PublicIgnore />}</>}

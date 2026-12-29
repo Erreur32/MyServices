@@ -1,6 +1,7 @@
 // Sauvegardes (backups.py) in « state » mode: four figures, then one view at a time: by machine (disks, latest local backup, copies, sets
 // produced), to watch, and the sets (filters: in use, flagged, archived), each unfolding its detail; « Set » opens the page of the set in
 // Backups → Settings. The local folders and cron lines no set claims are listed there too (« To link »).
+import { AgentFolders } from "../components/AgentRight";
 import { usePageView } from "../lib/route";
 import { Archive, ChevronDown, ChevronUp, Copy, Eye, EyeOff, HardDrive, Layers, Monitor, Plus, Terminal, SlidersHorizontal } from "lucide-react";
 import { openEditor } from "../lib/editors";
@@ -9,7 +10,7 @@ import { type Snapshot } from "../api";
 import { useFilter, type Facet, type Selected, useSort } from "../lib/filter";
 import { ageDays, bytes, dateTime } from "../lib/format";
 import type { BackupHost, BackupSet, Backups as BackupsData, Machine } from "../types";
-import { Badge, Cards, ChipButton, Dim, Empty, Fill, FilterBar, Level, Pct, SortTh, Table, TableCard, Td, Th } from "../components/ui";
+import { Badge, Cards, ChipButton, Dim, Empty, Fill, FilterBar, FilterSwitch, Level, Pct, SortTh, Table, TableCard, Td, Th } from "../components/ui";
 import { FoldPanel } from "../components/FoldPanel";
 import { LEVEL } from "../lib/level";
 import { Dot } from "../components/marks";
@@ -62,6 +63,7 @@ function SetDetail({ s, b, snap }: Readonly<{ s: BackupSet; b: BackupsData; snap
           ))}
         </tbody>
       </table>
+      {snap.me.role === "admin" && s.locations.map((l) => l.refused && <AgentFolders key={`${l.host}/${l.refused}`} ip={b.hosts?.find((h) => h.id === l.host)?.ip ?? ""} dirs={[l.refused]} />)}
       {crons.length > 0 && (
         <div className="flex flex-col gap-1">
           {crons.map((c) => <div key={c.line} className="flex items-start gap-2 text-xs"><Terminal size={13} className="mt-0.5 shrink-0 text-dim" aria-hidden /><span className="text-dim">{c.src ?? "cron"} ·</span><code className="break-all font-mono text-muted">{c.line}</code></div>)}
@@ -200,7 +202,7 @@ function ByMachine({ b, initial, onSets, known }: Readonly<{ b: BackupsData; ini
     );
   };
   const name = (h: BackupHost) => known.has(h.ip)
-    ? <a href={`#machines/${h.ip}`} className="font-bold text-txt no-underline hover:underline" title={tx("Ouvrir {0}", h.label)}>{h.label}</a> : <b>{h.label}</b>;
+    ? <a href={`#machines/${h.ip}`} className="font-bold text-txt no-underline hover:text-link" title={tx("Ouvrir {0}", h.label)}>{h.label}</a> : <b>{h.label}</b>;
   const disks = (h: BackupHost) => h.disks.length ? (
     <div className="flex flex-col gap-1">
       {h.disks.map((d) => (
@@ -365,7 +367,7 @@ function SetsView({ sets, b, snap, initial, alerts = false }: Readonly<{ sets: B
           {SET_FILTERS.map((x) => {
             const n = f.shown.filter(x.keep).length, on = x.id === pick;
             return (
-              <ChipButton key={x.id} on={on} count={n} label={x.label} onClick={() => setPick(x.id)} />
+              <FilterSwitch key={x.id} on={on} count={n} label={x.label} onClick={() => setPick(on ? "live" : x.id)} />
             );
           })}
         </span>
@@ -388,7 +390,7 @@ function defaultView(alerts: boolean): View {
 
 /** What the page is for and how to read it: By machine or Sets, the one open */
 function BackupsHelp({ machines }: Readonly<{ machines: boolean }>) {
-  const tiles = <p><b>{tx("Les chiffres du haut")}</b> {tx("« À jour », « En retard », « Absente ou en erreur » : l'état de chaque jeu, comparé à l'âge maximal fixé quand vous l'avez suivi. Un jeu en retard ou en erreur est compté par la pastille du menu, listé sur l'accueil et sous le filtre « Alertes » de Jeux. Pour en être prévenu, cochez « Sauvegarde en retard ou en erreur » dans une règle d'alerte (Notifications › Règles d'alerte).")}</p>;
+  const tiles = <p><b>{tx("Les chiffres du haut")}</b> {tx("« À jour », « En retard », « Absente ou en erreur » : l'état de chaque jeu, comparé à l'âge maximal fixé quand vous l'avez suivi. Un jeu en retard ou en erreur est compté par la pastille du menu, listé sur l'accueil et sous le filtre « Alertes » de Jeux. Pour en être prévenu, cochez « Sauvegarde en retard ou en erreur » dans une règle d'alerte (Notifications › Messages).")}</p>;
   if (machines) return (
     <PageHelp title={tx("Par machine : à quoi ça sert ?")}>
       <p>{tx("Une ligne par machine qui garde des sauvegardes : ses jeux, l'état du plus en retard, et où ses sauvegardes sont copiées.")}</p>

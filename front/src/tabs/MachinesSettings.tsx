@@ -3,14 +3,12 @@
 // enregistrer ; modifier, vérifier (mêmes contrôles que setup.py --check) ou retirer une machine déclarée.
 // Les réglages de chaque machine sont dans sa page (#machines/<ip>) ; ici, trois sous-pages du menu Machines : ajouter et détecter,
 // les appareils vus par les outils et pas suivis, les agents. La clé refusée par une machine est signalée sur la page de la clé SSH.
-import { NetworkSettings } from "./NetworkSettings";
 import { Box, Check, ChevronDown, ChevronRight, IdCard, Info, KeyRound, Loader2, MonitorUp, Plug, Plus, Power, Radar, RefreshCw, Server, Clock, Gauge, ShieldCheck, Thermometer, Trash2 } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type Dispatch, type SubmitEvent, type KeyboardEvent, type ReactNode, type SetStateAction } from "react";
-import { Overlay } from "../components/Overlay";
-import { askClose, markDirty, openEditor, type MachineTab } from "../lib/editors";
+import { markDirty, openEditor, type MachineTab } from "../lib/editors";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { Copyable, Field, NoteLine, Switch, TagInput } from "../components/form";
-import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
+import { act, danger, input, linkBtn, nameLink, primary, quiet, tabClass, type Note } from "../lib/forms";
 import { Badge, Card, Count, Dim } from "../components/ui";
 import { dateTime } from "../lib/format";
 import type { Advice, AgentInfo, Connector, Detection, MachineConf, MachinesSettings as State, NetHost, NetScan, Redetection, RedetectItem } from "../types";
@@ -53,9 +51,9 @@ function sshWho(st: State, alias: string): string {
   return a ? `${a.user ? `${a.user}@` : ""}${a.ip || a.host}${a.port ? `:${a.port}` : ""}` : alias;
 }
 
-/** Sub-page of Machines in the address (#settings/machines/devices): add and detect (/new: its form open, /redetect: the redetection run), devices seen by the tools, agents, SSH connections */
-export type MachinesPart = "add" | "devices" | "agents" | "ssh";
-export const machinesPart = (v?: string): MachinesPart => (v === "devices" || v === "agents" || v === "ssh" ? v : "add");
+/** Sub-page of Machines in the address (#settings/machines/agents): add and detect (/new: its form open, /redetect: the redetection run), agents, SSH connections */
+export type MachinesPart = "add" | "agents" | "ssh";
+export const machinesPart = (v?: string): MachinesPart => (v === "agents" || v === "ssh" ? v : "add");
 
 function useMachinesState(): [State | null, string, () => void] {
   const [st, setSt] = useState<State | null>(null);
@@ -75,7 +73,6 @@ export function MachinesSettings({ snap, part }: Readonly<{ snap: Snapshot; part
   const [redetecting, setRedetecting] = useState(() => location.hash.endsWith("/machines/redetect"));
   const [showAccess, setShowAccess] = useState(false);
   if (!st) return <p className="text-sm text-muted">{error ? `⚠ ${error}` : tx("Chargement…")}</p>;
-  if (part === "devices") return <NetworkSettings snap={snap} parts={["hosts"]} />;
   const one = location.hash.split("/")[3];   // #settings/machines/ssh/<ip> | new: the list, that window over it; #settings/machines/agents/<ip>: the list, that row lit
   // The address only picks a known machine: its IP is then taken from the list, never from the address (nothing typed in the URL reaches the page)
   const wanted = one ? decodeURIComponent(one) : undefined;
@@ -116,28 +113,6 @@ function SshAddress({ open }: Readonly<{ open: string }>) {
     openEditor(open === "new" ? { kind: "ssh-new" } : { kind: "machine", ip: open, tab: "ssh" });
   }, [open]);
   return null;
-}
-
-/** « + SSH connection »: pick a followed machine that has none, then set its access in the same window (its SSH tab) */
-export function NewSshEditor({ snap }: Readonly<{ snap: Snapshot }>) {
-  const [st] = useMachinesState();
-  const [ip, setIp] = useState("");
-  const free = Object.entries(st?.machines ?? {}).filter(([, m]) => !m.disabled && typeof m.ssh !== "string").sort(([, a], [, b]) => a.name.localeCompare(b.name));
-  let body: ReactNode = <p className="mt-3 text-sm text-muted">{tx("Chargement…")}</p>;
-  if (st && free.length === 0) body = <p className="mt-3 text-sm text-dim">{tx("Toutes les machines suivies ont déjà une connexion SSH. Une machine nouvelle s'ajoute dans Machines, « Ajouter une machine ».")}</p>;
-  else if (st) body = (
-    <>
-      <label className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted">{tx("Machine")}</span>
-        <select className={input} value={ip} onChange={(e) => setIp(e.target.value)}>
-          <option value="">{tx("Choisir la machine…")}</option>
-          {free.map(([at, m]) => <option key={at} value={at}>{m.name} · {at}</option>)}
-        </select>
-      </label>
-      {ip && <div className="mt-3"><MachineModal key={ip} ip={ip} snap={snap} focusTab="ssh" /></div>}
-    </>
-  );
-  return <Overlay title={<><KeyRound size={18} aria-hidden />{tx("Nouvelle connexion SSH")}</>} onClose={askClose} wide>{body}</Overlay>;
 }
 
 /** Machines whose Docker read is refused because the app's key is not authorised there: on top of SSH connections, with the command and a new test */
@@ -297,7 +272,7 @@ function AgentReading({ agent, hw }: Readonly<{ agent: AgentInfo; hw: ReturnType
     <>
     <p className="text-muted">{tx("Lu par l'agent MyServices, en lecture seule : système, disques, services, processeur, mémoire, mises à jour Windows, journal Système, ports en écoute. Pas de Docker.")}{" "}
       {agent.last_seen ? tx("Dernier relevé {0}.", dateTime(agent.last_seen * 1000)) : tx("Aucun relevé reçu pour l'instant.")}{" "}
-      <a className="text-link hover:underline" href="#settings/connectors">{tx("Collecte › Connecteurs")}</a></p>
+      <a className={linkBtn} href="#settings/connectors">{tx("Collecte › Connecteurs")}</a></p>
       {hw.length > 0 && <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
         {hw.map(([k, v]) => <Fragment key={k}><dt className="text-dim">{k}</dt><dd className="break-words text-txt">{v}</dd></Fragment>)}
       </dl>}
@@ -315,7 +290,7 @@ function WindowsConnection({ ip, m, st, agent, hw }: Readonly<{ ip: string; m: M
   }
   return (
     <p className="text-dim">{tx("Pas d'agent : ping et services web seulement.")}{" "}
-      <button type="button" className="text-link hover:underline" onClick={() => { location.hash = `machines/${ip}/agent`; }}>{tx("Installer l'agent")}</button>{tx(" pour lire sa santé sans SSH.")}</p>
+      <button type="button" className={linkBtn} onClick={() => { location.hash = `machines/${ip}/agent`; }}>{tx("Installer l'agent")}</button>{tx(" pour lire sa santé sans SSH.")}</p>
   );
 }
 
@@ -356,7 +331,7 @@ function UnfinishedNotice({ unfinished }: Readonly<{ unfinished: Unfinished }>) 
   return (
     <InfoNote tone="warn">
       <b className="text-warn">{tx("Non terminé")}</b>{passed} {" : "}
-      {tx("le jeton de Home Assistant manque : ")}<a className="text-link hover:underline" href="#settings/connectors">{tx("Collecte › Connecteurs")}</a>
+      {tx("le jeton de Home Assistant manque : ")}<a className={linkBtn} href="#settings/connectors">{tx("Collecte › Connecteurs")}</a>
     </InfoNote>
   );
 }
@@ -382,7 +357,7 @@ function RowActions({ ip, busy, confirm, setConfirm, setNote, reload, verify, ca
       <button type="button" className={quiet} disabled={busy} onClick={() => void verify()}><ShieldCheck size={14} />{busy ? tx("Vérification…") : tx("Vérifier")}</button>
       {canRemove && <span className="ml-auto flex items-center gap-1.5">
         {confirm ? <>
-          <button type="button" className={danger} onClick={() => void act(() => send("DELETE", `machines/settings/${ip}`), tx("machine retirée : la recherche réseau ne la proposera plus (Machines › Appareils non suivis pour la faire revenir)"), setNote).then((ok) => { if (ok) { reload(); location.hash = "machines"; } })}>{tx("Confirmer le retrait")}</button>
+          <button type="button" className={danger} onClick={() => void act(() => send("DELETE", `machines/settings/${ip}`), tx("machine retirée : la recherche réseau ne la proposera plus (Machines › Découverte pour la faire revenir)"), setNote).then((ok) => { if (ok) { reload(); location.hash = "machines"; } })}>{tx("Confirmer le retrait")}</button>
           <button type="button" className={quiet} onClick={() => setConfirm(false)}>{tx("Annuler")}</button>
         </> : <button type="button" className={`${danger} px-2`} onClick={() => setConfirm(true)} aria-label={tx("Retirer")}
           title={tx("Retirer : MyServices ne suit plus cette machine et la recherche réseau ne la propose plus (une confirmation est demandée)")}><Trash2 size={15} aria-hidden /></button>}
@@ -653,7 +628,7 @@ const asText = (x: unknown) => (typeof x === "string" ? x : "");
 
 /** Existing card: SSH and switches save alone; the button is only for the text fields */
 function isDirty(isNew: boolean | undefined, v: MachineConf, saved: MachineConf): boolean {
-  return !!isNew || ["name", "adguard", "adguard_sync"].some((k) => asText(v[k]) !== asText(saved[k]));
+  return !!isNew || ["name", "adguard_sync"].some((k) => asText(v[k]) !== asText(saved[k]));
 }
 
 function SavedMark({ k, s }: Readonly<{ k: string; s: SaveState }>) {
@@ -672,7 +647,7 @@ function TabBar({ tab, setTab, marks }: Readonly<{ tab: Tab; setTab: (t: Tab) =>
     <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-line">
       {TABS.map(([id, label, Icon]) => (
         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-          className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg px-3.5 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-card text-txt shadow-[inset_0_-1.5px_0_rgb(var(--link))]" : "text-muted hover:bg-bg2 hover:text-txt"}`}>
+          className={tabClass(tab === id)}>
           <Icon size={15} strokeWidth={1.75} aria-hidden />{label}{marks[id]}
         </button>
       ))}
@@ -717,7 +692,7 @@ function SshSwitchRow({ ctl, live, ss, proc, autoSave }: Readonly<{ ctl: SshCtl;
       {ctl.foundSsh && (
         <InfoNote className="basis-full">
           {tx("La clé marche déjà avec l'accès « {0} » trouvé dans la configuration SSH (d'où « SSH OK ») : l'interrupteur passe tout seul sur Actif au prochain passage de la collecte. Pour ne pas lire cette machine par SSH, coupez-le ensuite : il ne sera plus réactivé.", live?.ssh?.alias)}
-          {" "}<button type="button" className="font-semibold text-link hover:underline" disabled={ss.pending === "ssh"} onClick={() => void toggleSsh(true)}>{tx("Activer maintenant")}</button>
+          {" "}<button type="button" className={linkBtn} disabled={ss.pending === "ssh"} onClick={() => void toggleSsh(true)}>{tx("Activer maintenant")}</button>
         </InfoNote>
       )}
       {!agentMode && sshOn && (
@@ -728,7 +703,7 @@ function SshSwitchRow({ ctl, live, ss, proc, autoSave }: Readonly<{ ctl: SshCtl;
       )}
       {!agentMode && sshOn && notRoot && <NotRootHint user={ctl.known?.user ?? ""} />}
       {showHelp && (
-        <button type="button" className="text-xs text-link hover:underline" onClick={() => ctl.setWinGuide(true)}>{tx("La connexion échoue ? Revoir les paramètres et la clé")}</button>
+        <button type="button" className={linkBtn} onClick={() => ctl.setWinGuide(true)}>{tx("La connexion échoue ? Revoir les paramètres et la clé")}</button>
       )}
     </div>
   );
@@ -741,7 +716,7 @@ function NotRootHint({ user }: Readonly<{ user: string }>) {
   return (
     <InfoNote tone="warn" className="basis-full">
       <b className="text-warn">!</b> {tx("Le compte SSH est « {0} », pas root : il ne voit que ses propres ports en écoute, pas ceux des autres comptes.", user)}
-      {" "}<button type="button" className="text-link hover:underline" aria-expanded={how} onClick={() => setHow(!how)}>{how ? tx("Masquer") : tx("Comment faire sur la machine ?")}</button>
+      {" "}<button type="button" className={linkBtn} aria-expanded={how} onClick={() => setHow(!how)}>{how ? tx("Masquer") : tx("Comment faire sur la machine ?")}</button>
       {how && (
         <span className="mt-2 block">
           {tx("Sur la machine, en root (ou avec sudo), autorisez ce compte à lancer « ss -tlnpH » seul, sans mot de passe : lecture seule, rien d'autre. La collecte l'utilise au passage suivant.")}
@@ -756,8 +731,8 @@ function osKind(windows: boolean, windowsGuess?: boolean): "windows" | "linux" {
   return windows || windowsGuess ? "windows" : "linux";
 }
 
-function SshBody({ ctl, ip, v, setV, live, scan, windowsGuess, hasAdguard, connection, ss, autoSave, proc }: Readonly<{
-  ctl: SshCtl; ip: string; v: MachineConf; setV: (v: MachineConf) => void; live?: Live; scan?: ScanInfo; windowsGuess?: boolean; hasAdguard: boolean;
+function SshBody({ ctl, ip, v, live, scan, windowsGuess, connection, ss, autoSave, proc }: Readonly<{
+  ctl: SshCtl; ip: string; v: MachineConf; live?: Live; scan?: ScanInfo; windowsGuess?: boolean;
   connection?: React.ReactNode; ss: SaveState; autoSave: AutoSave; proc: boolean;
 }>) {
   const windows = v.os === "windows";
@@ -797,13 +772,6 @@ function SshBody({ ctl, ip, v, setV, live, scan, windowsGuess, hasAdguard, conne
             {connection}
           </div>
         )}
-        {!windows && v.ssh && hasAdguard && (  // seulement si AdGuard a été trouvé sur la machine (ou déjà réglé) : sinon rien à montrer
-          <div className="sm:max-w-[50%]">
-            <Field label={tx("AdGuard Home trouvé (conteneur ou chemin du .yaml)")}>
-              <input className={input} maxLength={80} value={v.adguard || ""} placeholder={tx("aucun")} onChange={(e) => setV({ ...v, adguard: e.target.value })} />
-            </Field>
-          </div>
-        )}
         {!ctl.agentMode && !ctl.sshOn && !setup && <Dim>{tx("Allumez « Lecture par SSH » pour régler l'adresse, le port et le compte.")}</Dim>}
     </>
   );
@@ -841,14 +809,14 @@ function AgentBody({ ip, v, windowsGuess, agent, agentMode, isNew, onAgent, conn
 }
 
 function ConnectorsBody({ linked }: Readonly<{ linked: Linked }>) {
-  if (linked.length === 0) return <p className="text-sm text-dim">{tx("Aucun connecteur ne voit cette machine pour l'instant.")} <a className="text-link hover:underline" href="#settings/connectors">{tx("Collecte › Connecteurs")}</a></p>;
+  if (linked.length === 0) return <p className="text-sm text-dim">{tx("Aucun connecteur ne voit cette machine pour l'instant.")} <a className={linkBtn} href="#settings/connectors">{tx("Collecte › Connecteurs")}</a></p>;
   return (
     <div className="flex flex-col gap-1.5 rounded-lg border border-line/60 bg-bg2/70 p-3 text-sm">
         <b>{tx("Connecteurs")}</b>
         <ul className="flex flex-col divide-y divide-line/40">
           {linked.map((c) => (
             <li key={`${c.type}/${c.name}`} className="flex items-center gap-3 py-1.5">
-              <button type="button" onClick={() => openEditor({ kind: "connector", type: c.type, name: c.name })} title={tx("Ouvrir ce connecteur")} className="font-semibold text-link hover:underline">{c.label}</button>
+              <button type="button" onClick={() => openEditor({ kind: "connector", type: c.type, name: c.name })} title={tx("Ouvrir ce connecteur")} className={`${nameLink} font-semibold`}>{c.label}</button>
               <Dim>{c.name}</Dim>
               <span className="ml-auto">{CONNECTOR_STATE[c.state]}</span>
             </li>
@@ -979,7 +947,7 @@ function MissingGroup({ groups, ctx, menu }: Readonly<{ groups: ReturnType<typeo
         <div className="flex flex-col gap-2 border-t border-line/60 p-3">
           {!menu.unlock && <p className="text-xs text-dim">{tx("Grisés : la détection ne les confirme pas (elle relit la machine à chaque collecte).")}</p>}
           {groups.missing.map((f) => <FlagRow key={String(f.k)} f={f} ctx={ctx} />)}
-          {!menu.unlock && <button type="button" className="self-start text-xs text-link hover:underline" onClick={() => menu.setUnlock(true)}>{tx("Détection incomplète ? Tout débloquer")}</button>}
+          {!menu.unlock && <button type="button" className={`${linkBtn} self-start`} onClick={() => menu.setUnlock(true)}>{tx("Détection incomplète ? Tout débloquer")}</button>}
         </div>
       )}
     </div>
@@ -1204,7 +1172,6 @@ function MachineForm({ ip, m, st, isNew, process, extra, detected = [], live, sc
 }>) {
   const [v, setV] = useState<MachineConf>(m);
   const [proc, setProc] = useState(!!process);
-  const [hasAdguard] = useState(() => !!m.adguard);  // figé à l'ouverture : vider le champ ne le fait pas disparaître
   const menu = useOptionsState(isNew, detected);
   const [tab, setTab] = useState<Tab>(focusTab ?? "identity");
   const show = (t: Tab) => !only && (!tabbed || tab === t);   // dans la fenêtre d'une machine : un onglet à la fois ; à l'ajout, tout d'un coup
@@ -1233,7 +1200,7 @@ function MachineForm({ ip, m, st, isNew, process, extra, detected = [], live, sc
   const dirty = isDirty(isNew, v, saved);
   useEffect(() => { markDirty(dirty); return () => markDirty(false); }, [dirty]);   // its window asks before closing on a name not saved
   const flagCtx: FlagCtx = { v, found, unlock: menu.unlock, ss, autoSave };
-  const sshBody = <SshBody ctl={ctl} ip={ip} v={v} setV={setV} live={live} scan={scan} windowsGuess={windowsGuess} hasAdguard={hasAdguard} connection={connection} ss={ss} autoSave={autoSave} proc={proc} />;
+  const sshBody = <SshBody ctl={ctl} ip={ip} v={v} live={live} scan={scan} windowsGuess={windowsGuess} connection={connection} ss={ss} autoSave={autoSave} proc={proc} />;
   const agentBody = <AgentBody ip={ip} v={v} windowsGuess={windowsGuess} agent={agent} agentMode={status.agentMode} isNew={isNew} onAgent={onAgent} connection={connection} />;
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">

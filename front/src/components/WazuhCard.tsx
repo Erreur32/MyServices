@@ -10,6 +10,7 @@ import { scoreTone, vulnTone, wazuhOf } from "../lib/wazuh";
 import { DetailRow, DetailSection } from "./DetailSection";
 import { COLOR } from "./StatTile";
 import { SortTh } from "./ui";
+import { nameLink } from "../lib/forms";
 
 type Cve = NonNullable<WazuhMachine["vulns"]>["worst"][number];
 
@@ -38,7 +39,7 @@ function VulnTable({ list, total, low }: Readonly<{ list: Cve[]; total: number; 
               return (
                 <tr key={c.id} className="border-t border-line/60">
                   <td className={`whitespace-nowrap py-1 pr-3 font-semibold ${color}`}>{label}</td>
-                  <td className="whitespace-nowrap py-1 pr-3"><a href={`${NVD}${encodeURIComponent(c.id)}`} target="_blank" rel="noopener noreferrer" className="font-mono text-link hover:underline">{c.id}</a></td>
+                  <td className="whitespace-nowrap py-1 pr-3"><a href={`${NVD}${encodeURIComponent(c.id)}`} target="_blank" rel="noopener noreferrer" className={`${nameLink} font-mono`}>{c.id}</a></td>
                   <td className="py-1 pr-3 text-muted [overflow-wrap:anywhere]">{c.package ?? "?"}</td>
                 </tr>
               );

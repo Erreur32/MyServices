@@ -10,6 +10,7 @@ export interface AdviceView {
   kept: boolean;                       // l'utilisateur a choisi de garder la méthode actuelle (« C'est suffisant ainsi »)
   title: string;                       // « SSH », « Agent Windows »…
   why: string;                         // une phrase sans jargon
+  exact: boolean;                      // lue par la méthode recommandée elle-même, pas par une autre qui en dit autant
   read: boolean;                       // la méthode recommandée lit déjà la machine : rien à faire
   action: { label: string; setup: "ssh" | "agent" | "connector" } | null;   // le réglage à ouvrir (dans une fenêtre, jamais un lien hors de la page)
   others: { label: string; active: boolean }[];   // autres méthodes possibles, et si elles lisent déjà la machine
@@ -44,16 +45,16 @@ const TODO: Record<string, (kind: string | null) => string> = {
 };
 
 const WHY: Record<string, () => string> = {
-  appliance: () => tx("Box, passerelle ou équipement fermé : on n'y installe rien. MyServices la lit par un outil déjà en place (un connecteur)."),
+  appliance: () => tx("Box, passerelle ou équipement fermé : on n'y installe rien, elle se lit par un connecteur."),
   windows: () => tx("PC Windows : un petit agent envoie sa santé à MyServices, sans rien ouvrir sur le PC."),
   home_assistant: () => tx("Home Assistant OS : on le lit par son API (un jeton), ni par SSH ni par un agent."),
-  esxi: () => tx("VMware ESXi : MyServices le lit par SSH ou par un connecteur, c'est le plus sûr. Un agent est possible mais VMware ne le prévoit pas : il peut disparaître après un redémarrage."),
+  esxi: () => tx("VMware ESXi : le mieux est son connecteur (API, lecture seule), sinon le SSH. Un agent est possible mais VMware ne le prévoit pas : il peut disparaître après un redémarrage."),
   nas: () => tx("NAS fermé (Synology, QNAP, TrueNAS, Unraid…) : on n'y installe pas d'agent. MyServices le lit par son connecteur ou par SSH."),
   device: () => tx("Appareil fermé (téléphone, objet connecté) : seul le ping est possible."),
   macos: () => tx("Mac : par SSH (il n'existe pas d'agent pour macOS)."),
   macos_no_ssh: () => tx("Mac sans SSH ouvert : ping seul pour l'instant. Activez la session à distance pour le lire."),
-  agent_linux_ssh: () => tx("Machine Linux lue par SSH : un agent la relirait chaque minute, sans clé SSH. Gardez le SSH s'il sert aux sauvegardes, à Proxmox ou ESXi, à NPM ou à AdGuard."),
-  agent_linux: () => tx("Machine Linux : un petit agent la lit chaque minute, sans clé SSH à autoriser. Le SSH reste possible, et utile pour les sauvegardes, Proxmox ou ESXi, NPM et AdGuard."),
+  agent_linux_ssh: () => tx("Machine Linux lue par SSH : un agent la relirait toutes les 5 minutes, sans clé SSH. Les applications (NPM, AdGuard, Proxmox) se lisent par leur connecteur."),
+  agent_linux: () => tx("Machine Linux : un petit agent la lit toutes les 5 minutes, sans clé SSH à autoriser. Les applications (NPM, AdGuard, Proxmox) se lisent par leur connecteur ; le SSH reste possible si l'agent ne peut pas être installé."),
   connector_only: () => tx("Un outil déjà en place la voit. Un agent est possible si vous voulez plus de détails."),
   unreachable: () => tx("La machine ne répond pas en ce moment (éteinte ?). Vous pourrez la régler quand elle sera allumée."),
   no_ssh_port: () => tx("Machine Linux sans SSH ouvert : un petit agent permet de la lire sans rien ouvrir."),
@@ -64,11 +65,14 @@ const WHY: Record<string, () => string> = {
  *  son outil fournit, le ping seulement la présence. Une machine n'est « à optimiser » que si la méthode recommandée recueille PLUS que ce qui la lit déjà. */
 export const RICHNESS: Record<string, number> = { ssh: 3, agent: 3, connector: 1, ping: 0 };
 
+/** Lues par un outil et rien d'autre : sans connecteur, le serveur répond « ping », mais il reste un connecteur à relier (proposé, jamais réclamé) */
+const TOOL_ONLY = new Set(["appliance", "home_assistant", "nas", "esxi"]);
+
 /** Le réglage à ouvrir pour mettre en place la méthode recommandée (null : rien à ouvrir) */
 function actionFor(a: Advice): AdviceView["action"] {
   if (a.method === "ssh") return { label: tx("Régler l'accès SSH"), setup: "ssh" };
   if (a.method === "agent") return { label: a.agent_kind === "windows" ? tx("Installer l'agent Windows") : tx("Installer l'agent Linux"), setup: "agent" };
-  if (a.method === "connector") return { label: tx("Régler le connecteur"), setup: "connector" };
+  if (a.method === "connector" || TOOL_ONLY.has(a.why)) return { label: tx("Régler le connecteur"), setup: "connector" };
   return null;
 }
 
@@ -84,7 +88,7 @@ function explainFor(a: Advice, now: string, title: string, silent: boolean): str
 }
 
 function todoFor(a: Advice, silent: boolean): string | null {
-  const text = silent ? tx("Si l'agent est perdu, recréez-le : un nouveau jeton remplace l'ancien.") : (TODO[a.method] ?? (() => ""))(a.agent_kind);
+  const text = silent ? tx("Si l'agent est perdu, recréez-le : un nouveau jeton remplace l'ancien.") : (TODO[a.method] ?? TODO.connector)(a.agent_kind);
   return text || null;
 }
 
@@ -97,7 +101,7 @@ export function describeAdvice(_ip: string, a: Advice, accepted = false): Advice
   const title = METHOD_LABEL(a.method, a.agent_kind), now = a.current.map((m) => NOW_LABEL[m]()).join(", ");
   const silent = a.method === "agent" && !!a.agent_state && a.agent_state !== "actif";   // un agent installé mais qui ne répond plus
   return {
-    status: kept ? "ok" : raw, kept, title, why: (WHY[a.why] ?? (() => ""))(), read, action, now,
+    status: kept ? "ok" : raw, kept, exact: a.current.includes(a.method), title, why: (WHY[a.why] ?? (() => ""))(), read, action, now,
     explain: raw === "optimize" && !kept ? explainFor(a, now, title, silent) : null,
     todo: action && !kept ? todoFor(a, silent) : null,
     others: a.alternatives.filter((m) => m !== "ping").map((m) => ({ label: OTHER_LABEL[m](), active: a.current.includes(m) })),
@@ -110,12 +114,6 @@ export const isActive = (m: { ping?: boolean; disabled?: boolean }): boolean => 
 
 /** Ordre des machines : d'abord celles à finir, puis celles à optimiser, en dernier celles qui sont en place */
 export const STATUS_RANK: Record<AdviceStatus, number> = { todo: 0, optimize: 1, ok: 2 };
-
-/** Résumé de l'étape : combien de machines sont déjà lues par la méthode recommandée */
-export function summary(advice: Record<string, Advice>): { total: number; read: number } {
-  const all = Object.values(advice);
-  return { total: all.length, read: all.filter((a) => a.method !== "ping" && a.current.includes(a.method)).length };
-}
 
 /** Connecteurs à proposer pour une machine qu'un outil doit lire (box, passerelle…) : d'abord ceux dont le nom se retrouve dans la machine
  *  (« UniFi » dans le rôle d'une passerelle UniFi), puis les inventaires réseau (MynetworK lit la Freebox et UniFi). Quatre au plus. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentBoxes, betterAddress, boxTitle, cleanAgentUrl, installCommand, isPublicIp, localClear, npmProblem, onTlsPort, outsideProblem, tlsAddress, type AgentOptions } from "./agentCommand";
+import { agentBoxes, appRights, stillUsed, betterAddress, boxTitle, cleanAgentUrl, installCommand, isPublicIp, localClear, npmProblem, onTlsPort, outsideProblem, tlsAddress, type AgentOptions } from "./agentCommand";
 
 describe("commande d'installation de l'agent", () => {
   it("accepte une adresse http(s)://hôte[:port] et retire le « / » final", () => {
@@ -57,12 +57,13 @@ describe("commande d'installation de l'agent", () => {
     expect(saves(true, "")).not.toContain("MSV_BACKUP");                // no folder: the installer keeps its own
     expect(saves()).not.toContain("MSV_BACKUP");
   });
-  it("lets the installer detect sudo, disks, DNS and backups (MSV_AUTO), and keeps the boxes it never ticks", () => {
+  it("lets the installer detect sudo, disks and backups (MSV_AUTO), and keeps the boxes it never ticks", () => {
     const c = installCommand("http://10.0.0.5:8090", "msv_code_x", "linux", { auto: true, sudo: true, dns: true, smart: true, docker: true, backupDirs: "/srv/save" }) ?? "";
     expect(c).toContain("MSV_AUTO=1");
     expect(c).toContain("MSV_DOCKER=1");
     expect(c).toContain("MSV_BACKUP_DIRS=/srv/save");
-    for (const flag of ["MSV_SUDO", "MSV_DNS", "MSV_SMART", "MSV_BACKUPS="]) expect(c).not.toContain(flag);
+    for (const flag of ["MSV_SUDO", "MSV_SMART", "MSV_BACKUPS="]) expect(c).not.toContain(flag);
+    expect(c).toContain("MSV_DNS=1");   // never detected: said as soon as a connector needs it
   });
 
   it("adds the backup and NPM options, and only safe paths", () => {
@@ -108,18 +109,28 @@ describe("commande d'installation de l'agent", () => {
 describe("cases d'un agent", () => {
   const on = (o?: AgentOptions) => agentBoxes(o).filter((b) => b.on).map((b) => b.label);
   it("montre toutes les cases, cochées ou non", () => {
-    expect(agentBoxes()).toHaveLength(6);
+    expect(agentBoxes()).toHaveLength(4);
     expect(agentBoxes({ borgmatic: true }).at(-1)).toMatchObject({ label: "borgmatic", on: true });
     expect(on()).toEqual([]);
-    expect(on({ sudo: true, npm: "/a/npm-api.sh" })).toEqual(["sudo", "NPM"]);
-    expect(on({ npm: "" })).toEqual(["NPM"]);   // empty: the script was set by the install, still read
+    expect(on({ sudo: true, dns: true, npm: "" })).toEqual(["sudo"]);   // the applications belong to their connector
   });
   it("Windows a les cases des disques et des sauvegardes", () => {
     expect(agentBoxes({ smart: true, sudo: true }, "windows").map((b) => [b.label, b.on])).toEqual([["disques", true], ["sauvegardes", false]]);
     expect(agentBoxes({ backups: true, backupDirs: "D:\\Backups" }, "windows")[1]).toMatchObject({ label: "sauvegardes", on: true, detail: "D:\\Backups" });
   });
-  it("garde le chemin de NPM", () => {
-    expect(agentBoxes({ npm: "/a/npm-api.sh" }).at(-1)?.detail).toBe("/a/npm-api.sh");
+  it("DNS and NPM: only where the right is installed, and said when no connector uses it", () => {
+    const labels = (o?: AgentOptions, unused?: string[]) => appRights(o, unused).map((r) => r.label);
+    expect(labels()).toEqual([]);
+    expect(labels({ dns: true, npm: "" })).toEqual(["DNS local", "NPM"]);
+    expect(labels({ dns: true, npm: "/a/npm-api.sh" }, ["dns", "pve"])).toEqual(["DNS local : droit inutile", "NPM"]);
+  });
+  it("a new command leaves out what no connector asks for, and keeps the rest", () => {
+    const now = { sudo: true, dns: true, npm: "", npmAuto: false };
+    expect(stillUsed(now, ["dns", "npm", "pve"])).toEqual({ sudo: true, noPve: true });
+    expect(stillUsed(now)).toEqual(now);
+    expect(installCommand("http://10.0.0.5:8090", "c", "linux", stillUsed(now, ["dns", "npm", "pve"]))).toContain("sudo env MSV_SUDO=1 MSV_NO_PVE=1 MSV_URL=");
+  });
+  it("chaque case a son aide", () => {
     expect(agentBoxes().every((b) => b.help.length > 0)).toBe(true);
     expect(boxTitle({ on: true, detail: "/x", help: "aide" })).toBe("installé (/x). aide");
     expect(boxTitle({ on: false, help: "aide" })).toBe("non installé. aide");

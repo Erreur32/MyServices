@@ -19,9 +19,9 @@ const snap = {
 describe("Assistant de démarrage", () => {
   beforeEach(() => mem.clear());
 
-  it("étape 1 : bienvenue, trois principes, compte, cinq étapes en haut", () => {
+  it("étape 1 : bienvenue, trois principes, cinq étapes en haut", () => {
     const html = renderToStaticMarkup(<Assistant snap={snap} />);
-    for (const t of ["Bienvenue sur MyServices", "Il lit, il ne modifie rien", "Compte administrateur", "admin", "Étape 1 sur 5", "Cette machine", "Et maintenant ?", "Continuer"]) expect(html, t).toContain(t);
+    for (const t of ["Bienvenue sur MyServices", "Il lit, il ne modifie rien", "Étape 1 sur 6", "Cette machine", "Vos applications", "Continuer"]) expect(html, t).toContain(t);
     expect(html).not.toContain("Retour");   // pas de retour depuis la première étape
     expect(html).not.toContain("Passer cette étape");   // bienvenue n'a rien à régler : seulement « Continuer »
   });
@@ -29,26 +29,27 @@ describe("Assistant de démarrage", () => {
   it("étape 2 : la machine qui héberge, ses services et ses applis, sans SSH", () => {
     mem.set("myservices-assistant", JSON.stringify({ current: "machine", done: ["welcome"], skipped: [] }));
     const html = renderToStaticMarkup(<Assistant snap={snap} />);
-    for (const t of ["Étape 2 sur 5", "srv", "10.0.0.2", "3 services trouvés", "Plex", "Apache", "Retour"]) expect(html, t).toContain(t);
+    for (const t of ["Étape 2 sur 6", "srv", "10.0.0.2", "3 services trouvés", "Plex", "Apache", "Retour"]) expect(html, t).toContain(t);
   });
 
-  it("étape 5 : le mot de la fin, ajouter une machine d'abord, rien à passer", () => {
-    for (const [step, title] of [["tools", "Et maintenant ?"]]) {
+  it("étape 5 : les applications et leur connecteur, rien à passer", () => {
+    for (const [step, title] of [["tools", "Vos applications"]]) {
       mem.set("myservices-assistant", JSON.stringify({ current: step, done: [], skipped: [] }));
       const html = renderToStaticMarkup(<Assistant snap={snap} />);
       expect(html, step).toContain(title);
       expect(html, step).toContain("Ajouter une machine");
-      expect(html, step).toContain("Relier mes outils");
+      expect(html, step).toContain("Choisir un autre connecteur");
       expect(html, step).not.toContain("Passer");
       expect(html, step).not.toContain("arrive bientôt");
     }
   });
 
-  it("dernière étape : « Terminer » à la place de « Continuer »", () => {
+  it("après les applications, « Continuer » mène au résumé, sixième étape", () => {
     mem.set("myservices-assistant", JSON.stringify({ current: "tools", done: ["welcome"], skipped: [] }));
     const html = renderToStaticMarkup(<Assistant snap={snap} />);
-    expect(html).toContain("Terminer");
-    expect(html).not.toContain("Continuer");
+    for (const t of ["Étape 5 sur 6", "Continuer", "Résumé"]) expect(html, t).toContain(t);
+    expect(html).not.toContain("Terminer");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Résumé"/);   // rien à résumer avant la fin
   });
 
   it("ne plante pas avec une progression d'un serveur plus ancien, sans le champ « accepted »", () => {
@@ -58,9 +59,9 @@ describe("Assistant de démarrage", () => {
     }
   });
 
-  it("le résumé n'apparaît qu'une fois toutes les étapes faites ou passées", () => {
-    mem.set("myservices-assistant", JSON.stringify({ current: "tools", done: ["welcome"], skipped: [] }));
-    expect(renderToStaticMarkup(<Assistant snap={snap} />)).not.toContain("Vous avez fait le tour");
+  it("le résumé ne s'affiche pas sous une autre étape, même quand tout est fait", () => {
+    mem.set("myservices-assistant", JSON.stringify({ current: "tools", done: ["welcome", "machine", "network", "access", "tools"], skipped: [] }));
+    expect(renderToStaticMarkup(<Assistant snap={snap} />)).not.toContain("Voici ce que MyServices lit");
   });
 
   it("sans machine identifiable, ne montre pas la première au hasard et demande laquelle", () => {

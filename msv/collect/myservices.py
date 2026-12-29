@@ -131,7 +131,7 @@ def _load_config():
     META_RAW = cfg
     MACHINE_FLAGS = {ip: {k: True for k in ROLE_FLAGS if m.get(k)} for ip, m in cfg.get("machines", {}).items()}
     # AdGuard Home : connecteurs « dns » (machine avec SSH dans services-meta, ou API dans config.json)
-    ADGUARD = {c.conf["ip"]: c for c in connectors.instances(CFG, kind="dns", meta=cfg) if c.conf.get("ip")}   # Technitium without it: figures only
+    ADGUARD = {c.conf["ip"]: c for c in connectors.instances(CFG, kind="dns", meta=cfg) if c.conf.get("ip") and c.conf["ip"] not in off_ips}   # Technitium without it: figures only
     # adguard_sync absent = détecté dans l'inventaire docker (adguard_sync_detect), false = jamais lu
     ADGUARD_SYNC = {ip: m.get("adguard_sync") for ip, m in cfg.get("machines", {}).items()
                     if m.get("adguard_sync") is not False}
@@ -1816,10 +1816,10 @@ def main():
             st.version, st.version_tested = v, None   # not read by the API: no « untested » warning
     linked = api_link.by_machine([*services_status, *network, *security, *containers, *virtualization], {m["ip"] for m in machines_out})
     services_status += [fb for row in network if row.get("connector") == "mynetwork" and (fb := mynetwork_conn.freebox_status(row))]   # Freebox read through MynetworK
-    # Proxmox hosts read by SSH (after api_link: SSH is not an API badge), unless a connector already reads them
-    pve_taken = {api_link.host_ip(c.get("url")) for c in virtualization if c.get("connector") == "proxmox"}
+    # Proxmox hosts read by their agent or SSH (after api_link: SSH is not an API badge), unless a connector just read them
+    pve_taken = pve_ssh.answering(virtualization)
     pve_agent = pve_ssh.agent_rows(agent_fresh, machines_out, pve_taken)
-    virtualization += pve_agent + pve_ssh.rows(machines_out, sshc, pve_taken | {r["ip"] for r in pve_agent})
+    virtualization = pve_ssh.in_reserve(virtualization, pve_agent + pve_ssh.rows(machines_out, sshc, pve_taken | {r["ip"] for r in pve_agent}))
     # ESXi hosts read by SSH, unless a vCenter connector already lists them (by IP or by name) or the ESXi connector reads them by their API
     vc_hosts = {x for c in virtualization if c.get("connector") == "vcenter" for n in c.get("nodes") or [] for x in (n.get("ip"), n.get("name"))}
     vc_hosts |= {api_link.host_ip(c.get("url")) for c in virtualization if c.get("connector") == "esxi"}
@@ -1850,9 +1850,9 @@ def main():
     detected_apps = known_apps.propose(rows, declared_now, with_linked=True) + [   # applis reconnues, reliées ou non : « proposals » garde les non reliées
         p for ip, apps in agent_apps.items()
         for p in known_apps.propose_windows(ip, (MACHINES.get(ip) or [None])[0], apps, procs.get(ip) or {}, declared_now, with_linked=True)]
-    # Not proposed when already covered: read over SSH without a connector (Proxmox by pvesh: the connector would read the same), a
+    # Not proposed when already covered: read over SSH without a connector (but Proxmox and ESXi, better read by their API), a
     # connector whose address is a name served by NPM (its backend is this machine), or Dozzle (one server shows every host's logs)
-    by_ssh = {(v.get("connector"), v.get("ip")) for v in virtualization if v.get("via") == "ssh"}
+    by_ssh = {(v.get("connector"), v.get("ip")) for v in virtualization if v.get("via") == "ssh" and v.get("connector") not in ("proxmox", "esxi")}
     backend = {d.lower(): r.get("ip") for r in rows if r["type"] == "proxy" for d in r.get("domains") or []}
     by_name = {(c.get("type"), backend.get((urllib.parse.urlsplit(str(c.get("url") or "")).hostname or "").lower()))
                for c in declared_now if c.get("url")}

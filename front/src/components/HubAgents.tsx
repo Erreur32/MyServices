@@ -5,6 +5,7 @@ import { useSort } from "../lib/filter";
 import { hubCounts, type HubAgent } from "../lib/hubAgents";
 import { plural, tx } from "../lib/i18n";
 import { RUN, STATE } from "../tabs/ServicesInstalled";
+import { linkBtn } from "../lib/forms";
 
 const INSTALLED_PAGE = "#services/installed";
 
@@ -26,7 +27,7 @@ export function HubAgents({ agents }: Readonly<{ agents: HubAgent[] }>) {
     <div className="flex flex-col gap-2">
       <p className="text-sm text-muted">
         {plural(agents.length, "agent")}{updates ? tx(", dont {0} à mettre à jour.", updates) : "."}{" "}
-        <a href={INSTALLED_PAGE} className="text-link hover:underline">{tx("Voir dans Binaires système")}</a>
+        <a href={INSTALLED_PAGE} className={linkBtn}>{tx("Voir dans Binaires système")}</a>
       </p>
       <Table head={<><Th k="machine" sort={sort}>{tx("Machine")}</Th><Th>{tx("Agent")}</Th><Th>{tx("Installé")}</Th><Th>{tx("Comparé à")}</Th>
         <Th k="state" sort={sort}>{tx("État")}</Th><Th>{tx("Marche")}</Th></>}>
