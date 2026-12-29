@@ -1070,7 +1070,7 @@ export interface NotificationItem {
 export interface NotificationsState {
   notifications: NotificationItem[]; channels: AlertChannel[]; sent: AlertSent[];
   sensors: { id: string; label: string; icon: string }[]; machines: { ip: string; name: string }[];
-  kinds: { id: string; label: string; group: string }[]; groups: Record<string, string>; examples: { name: string; kind: "report" | "events" }[];
+  kinds: { id: string; label: string; group: string }[]; groups: Record<string, string>; examples: { name: string; kind: "report" | "events"; config: Partial<NotificationReport & NotificationEvents> }[];
 }
 
 /** UniFi system summary (MynetworK 0.10.68+, /api/plugins/unifi/system): UniFi Network, UniFi OS and the gateway; unknown = null */

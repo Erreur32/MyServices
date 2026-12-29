@@ -26,9 +26,19 @@ export function AddTile({ label, hint, disabled, onClick }: Readonly<{ label: st
   );
 }
 
-/** One fact of a card: its label, its value on two lines at most, whole in the tooltip */
+/** One fact of a card: its label, its value, never cut */
 export function Fact({ label, title, children }: Readonly<{ label: string; title?: string; children: ReactNode }>) {
-  return <><dt className="whitespace-nowrap text-dim">{label}</dt><dd className="line-clamp-2 min-w-0" title={title}>{children}</dd></>;
+  return <><dt className="whitespace-nowrap text-dim">{label}</dt><dd className="min-w-0 break-words" title={title}>{children}</dd></>;
+}
+
+/** A list of a card (kinds of events, readings): small tags over its whole width, all of them shown */
+export function TagsFact({ label, tags }: Readonly<{ label: string; tags: string[] }>) {
+  return (
+    <div className="col-span-2 flex flex-col gap-1.5">
+      <dt className="text-dim">{label}</dt>
+      <dd className="flex flex-wrap gap-1">{tags.map((t) => <span key={t} className="rounded-md border border-line/60 bg-bg2/60 px-1.5 py-0.5 text-xs">{t}</span>)}</dd>
+    </div>
+  );
 }
 
 export function TileCard({ icon, name, kind, on = true, toggle, busy, facts, actions, remove, note, children }: Readonly<{

@@ -69,7 +69,8 @@ describe("lib/tabs", () => {
     expect(activeNav("#settings/machines/redetect", g)).toBe("machines-list");
     expect(activeNav("#settings/machines/agents", g)).toBe("machines-agents");
     expect(activeNav("#security/fail2ban", g)).toBe("fail2ban");
-    expect(activeNav("#settings/alerts/notifications", g)).toBe("alerts-notifications");
+    expect(activeNav("#settings/alerts/notifications", g)).toBe("alerts-messages");
+    expect(activeNav("#settings/alerts/rules", g)).toBe("alerts-messages");
     expect(activeNav("#settings/connectors", g)).toBe("connectors-mine");
     expect(activeNav("#settings/connectors/available", g)).toBe("connectors-available");
     expect(activeNav("#settings/requests/audit", g)).toBe("audit");

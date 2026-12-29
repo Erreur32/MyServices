@@ -11,7 +11,7 @@ One menu on the left holds every page, in six groups; the views of a page are it
 | **Applications** | **Services** (NPM hosts and local services, each with its page; new services; system binaries; declare one with « + Service »), **Video and cameras** (overview, cameras, streams, recordings, Frigate), **Smart home** (overview, Netatmo, Tapo; cameras are on Video and cameras), **AI and agents** (overview, models, agents and MCP, GPU), **Diagrams** (in development, not in the published images yet) |
 | **Protection** | **Security** (overview, exposed sites, SSH access, network ports, certificates, Fail2ban, web traffic, Wazuh), **Backups** (by machine, sets with « Find the copies », add backups) |
 | **Collection** | **Connectors** (my connectors, available, found to link, read by agents and SSH), **Agents and SSH** (the agents, the SSH connections and the app's SSH key), **Tasks and schedules** |
-| **Administration** | **Notifications** (channels, alert rules, my notifications, examples, recent notifications), **Accounts and access**, **Integrations** (API and MCP, Home Assistant over MQTT), **Application** (updates, e-mail, export and import, requests, audit log, logs, information, the About page) |
+| **Administration** | **Notifications** (channels, messages, sent), **Accounts and access**, **Integrations** (API and MCP, Home Assistant over MQTT), **Application** (updates, e-mail, export and import, requests, audit log, logs, information, the About page) |
 
 Profile, Help and About are in the account menu, top right.
 

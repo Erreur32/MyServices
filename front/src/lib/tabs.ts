@@ -133,10 +133,9 @@ export const NAV: NavGroup[] = [
   { id: "admin", label: tx("Administration"), items: [
     { id: "alerts", hash: "settings/alerts/channels", tab: "settings", icon: Bell, label: tx("Notifications"), subs: [   // where and when the alerts are sent
       sub("alerts-channels", "settings/alerts/channels", "settings", Radio, tx("Canaux")),
-      sub("alerts-rules", "settings/alerts/rules", "settings", ListChecks, tx("Règles d'alerte")),
-      sub("alerts-notifications", "settings/alerts/notifications", "settings", Send, tx("Mes notifications")),
-      sub("alerts-examples", "settings/alerts/examples", "settings", Sparkles, tx("Exemples")),
-      sub("alerts-sent", "settings/alerts/sent", "settings", History, tx("Derniers envois")),
+      { ...sub("alerts-messages", "settings/alerts/messages", "settings", Send, tx("Messages")),
+        also: ["settings/alerts/rules", "settings/alerts/notifications", "settings/alerts/examples"] },   // the three pages it brings together
+      sub("alerts-sent", "settings/alerts/sent", "settings", History, tx("Envois")),
     ] },
     { id: "access", hash: "settings/accounts", tab: "settings", icon: Users, label: tx("Comptes et accès") },
     { id: "integrations", hash: "settings/api", tab: "settings", icon: Workflow, label: tx("Intégrations"), subs: [   // what other tools read or receive from MyServices
@@ -210,7 +209,7 @@ function firstUnder(h: string, groups: NavGroup[]): string {
   return groups.flatMap((g) => g.items.flatMap(leaves)).find((i) => i.hash.startsWith(`${h}/`))?.id ?? "";
 }
 
-/** Page of an address: the entry (or sub-page) with the longest address it starts with (#settings/alerts/rules -> Alertes,
+/** Page of an address: the entry (or sub-page) with the longest address it starts with (#settings/alerts/messages -> Notifications,
  *  #machines/10.0.0.5 -> Machines); the home page for #, #home and #stats; none ("") for a page apart (#profile, #help…) */
 export function activeNav(hash: string, groups: NavGroup[]): string {
   const h = hash.replace(/^#/, "") || "home";   // « # » alone: the home page

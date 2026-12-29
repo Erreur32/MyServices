@@ -34,7 +34,9 @@ Step by step, with the way back: [MIGRATION.md](MIGRATION.md).
 - **Filters are switches, on every page**: what filters a list now looks the same everywhere and shows at once that it turns on and off. A second click on a filter takes it off. The choices of display (cards or table, period, grouping) keep their look.
 - **Tabs of every page**: each tab has its own ground, and the open one a soft tint of the theme colour.
 - **Buttons in place of blue links**: every action and every way to another page is now a small button; a name, a count or an address stays plain text and takes the colour of the theme on hover.
-- **Notifications**: channels, alert rules, my notifications and examples are compact cards, each with its switch and what it does, in place of lines across the page. A channel shows the active rules that use it and its last sending.
+- **Notifications, three pages in place of five**: Channels (where it goes), Messages (what is sent), Sent. « Messages » brings together the alert rules and « My notifications », in two parts: as soon as something happens, and at a set time. The examples are models in the window of a new message. Your rules and notifications are kept as they are, and the former addresses still work. Look there for a rule and a live notification about the same events: each sends its own message.
+- **Notifications, compact cards** in place of lines across the page, each with its switch and everything it follows. A channel shows the active rules that use it and its last sending.
+- **Notifications › Sent**: one table, filtered by channel; the reports no longer show twice.
 - **Accounts › Sessions and proxy**: the open sessions of every account are listed under their length (account, address, dates), and an administrator can close any of them.
 - **Discovery**: the rhythm of the network search (« every 6 h ») opens its setting, ready to change.
 - **Side menu**: the version stands next to the logo, and the button that folds the menu is a plain icon.

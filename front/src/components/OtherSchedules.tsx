@@ -51,7 +51,7 @@ export function OtherSchedules() {
       </div>
       <ul className="flex flex-col text-sm">
         <Line icon={RefreshCw} name={tx("Vérification des mises à jour")} when={updateWhen(check)} last={check?.checked_at ?? null} href="#settings/updates" />
-        {reports.map((n) => <Line key={n.id} icon={Send} name={n.name} when={reportWhen(n)} last={n.last_sent} href="#settings/alerts/notifications" />)}
+        {reports.map((n) => <Line key={n.id} icon={Send} name={n.name} when={reportWhen(n)} last={n.last_sent} href="#settings/alerts/messages" />)}
       </ul>
     </Card>
   );

@@ -60,7 +60,7 @@ def notifications_state(request: Request):
             "sensors": [{"id": k, "label": v[0], "icon": v[1]} for k, v in notifications.SENSORS.items()],
             "machines": [{"ip": ip, "name": nm} for ip, nm in names.items()],
             "kinds": [{"id": k, "label": v[0], "group": v[1]} for k, v in alerts.KINDS.items()], "groups": alerts.GROUPS,
-            "examples": [{"name": e["name"], "kind": e["kind"]} for e in notifications.EXAMPLES]}
+            "examples": [{k: e[k] for k in ("name", "kind", "config")} for e in notifications.EXAMPLES]}
 
 
 @router.post(API + "/notifications", tags=["notifications"], summary="Ajouter une notification (admin)")
