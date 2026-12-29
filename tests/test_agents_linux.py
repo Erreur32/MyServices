@@ -525,17 +525,19 @@ class LinuxAgentScripts(unittest.TestCase):
     def test_install_sh_takes_away_the_root_scripts_it_is_not_asked_for(self):
         text = agents.script("install.sh")
         block = text[text.index("(( DNS )) || rm -f"):text.index("if (( ${#RULES[@]} ))")]
+        head = 'set -euo pipefail\nok() { echo "+ $*"; }\nin_docker_group() { :; }\ngpasswd() { echo "gpasswd $*" >&2; }\n'
         with tempfile.TemporaryDirectory() as d:
             names = {"DNS_SCAN": "dns", "PVE_SCAN": "pve", "SCAN": "backup"}
             for f in names.values():
                 Path(d, f).write_text("x")
             Path(d, "npm").mkdir()
-            env = {"PATH": "/usr/bin:/bin", "DIR": d, "NPM": "", "DNS": "0", "PVE": "0", "BACKUPS": "1", **{k: f"{d}/{f}" for k, f in names.items()}}
-            r = subprocess.run(["bash", "-c", "set -euo pipefail\n" + block + "\necho end"], env=env, capture_output=True, text=True, timeout=20)
+            env = {"PATH": "/usr/bin:/bin", "DIR": d, "NPM": "", "DNS": "0", "PVE": "0", "BACKUPS": "1", "USER_NAME": "agent", **{k: f"{d}/{f}" for k, f in names.items()}}
+            r = subprocess.run(["bash", "-c", head + block + "\necho end"], env=env, capture_output=True, text=True, timeout=20)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(sorted(p.name for p in Path(d).iterdir()), ["backup", "npm"])   # the NPM account is never deleted, only said
             self.assertIn("NPM is no longer read", r.stdout)
-            again = subprocess.run(["bash", "-c", "set -euo pipefail\n" + block + "\necho end"], env={**env, "NPM": "/x"}, capture_output=True, text=True, timeout=20)
+            self.assertIn("left the docker group", r.stdout)   # its box unticked: this right is worth root
+            again = subprocess.run(["bash", "-c", head + block + "\necho end"], env={**env, "NPM": "/x", "MSV_DOCKER": "1"}, capture_output=True, text=True, timeout=20)
         self.assertEqual(again.stdout, "end\n")
 
     def test_install_sh_sandbox_leaves_sudo_working(self):
@@ -588,7 +590,7 @@ class LinuxAgentScripts(unittest.TestCase):
                 (d / "backup-dirs").write_text("/home/backup\n/var/backups\n/backup\n/backups\n/srv/a\n/srv/b\n")
                 (d / "smartctl").write_text("")
                 (d / "smartctl").chmod(0o755)
-                head = (f"set -euo pipefail\ndie() {{ echo \"x $*\" >&2; exit 1; }}\nok() {{ :; }}\nDIR={d}\nUSER_NAME=myservices-agent\nSUDOERS={d}/sudoers\n"
+                head = (f"set -euo pipefail\ndie() {{ echo \"x $*\" >&2; exit 1; }}\nok() {{ :; }}\nin_docker_group() {{ false; }}\nDIR={d}\nUSER_NAME=myservices-agent\nSUDOERS={d}/sudoers\n"
                         f"SCAN=/scan/backup-scan.py\nDNS_SCAN=/scan/dns-scan.py\nPVE_SCAN=/scan/pve-scan.sh\nETC_DIR={d}\nBORG_UNIT=none-such\n")
                 tail = '\nfor v in TOKEN MINUTES SMART SUDO DNS BACKUPS BACKUP_DIRS BORGMATIC NPM NPM_URL NPM_AUTO CODE; do n=MSV_$v; echo "$v=${!n}"; done; for v in NO_PVE NO_FAIL2BAN; do echo "$v=${!v}"; done; echo "HTTP=$ALLOW_HTTP"'
                 env = {"PATH": "/usr/bin:/bin:/usr/local/bin", "MSV_ADD": "smart", "MSV_URL": "http://192.168.1.10:8090", "MSV_DNS": "1"}
@@ -710,6 +712,7 @@ class LinuxAgentScripts(unittest.TestCase):
         ps = "web|nginx:1|0.0.0.0:8080->80/tcp|Up 2 days|site||||\n" + docker_ssh.ENV_MARK + "\n"
         rep = lambda rc, out: {"data": {"kind": "linux", "cmds": {"options": [0, json.dumps({"sudo": True})], docker_ssh.DOCKER_SH: [rc, out]}}}  # noqa: E731
         self.assertEqual(agents.options_of(rep(0, ps)), {"sudo": True, "docker": True})
+        self.assertEqual(agents.options_of(rep(0, "")), {"sudo": True, "docker": True})   # no container for now: a new command must not take the right away
         self.assertEqual(agents.options_of(rep(1, "permission denied")), {"sudo": True})   # no docker group: the box stays off
 
     def test_scan_dns_lit_les_outils_sans_les_comptes(self):

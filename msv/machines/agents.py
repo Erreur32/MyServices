@@ -468,6 +468,13 @@ def safe_dirs(found) -> list[str]:
     return [d for d in found if isinstance(d, str) and (SAFE_PATH.fullmatch(d) or win_folder(d))] if isinstance(found, list) else []
 
 
+def _reads_docker(report: dict | None) -> bool:
+    """The account of this Linux agent reads Docker now, even with no container on the machine."""
+    from connectors.docker_ssh import DOCKER_SH
+    got = (((report or {}).get("data") or {}).get("cmds") or {}).get(DOCKER_SH)
+    return isinstance(got, list) and len(got) == 2 and got[0] == 0
+
+
 def options_of(report: dict | None) -> dict:
     """What a Linux agent says its install reads, in the words of the install page (AgentOptions): only what is set, and only safe paths,
     because these values go in a command the admin pastes as root."""
@@ -475,7 +482,7 @@ def options_of(report: dict | None) -> dict:
     if not raw:
         return {}
     out: dict = {k: True for k in ("sudo", "smart", "dns", "backups", "borgmatic") if raw.get(k) is True}
-    if (linux_inventory(report) or {}).get("containers"):   # its account reads Docker now: a new command keeps the box ticked
+    if _reads_docker(report):   # a new command keeps the box ticked, else it would take the right away
         out["docker"] = True
     if any("smartctl -H" in c for c in ((report or {}).get("data") or {}).get("cmds") or {}):   # an agent older than 23 reads the disks without saying so
         out["smart"] = True

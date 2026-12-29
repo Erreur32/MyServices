@@ -9,7 +9,8 @@
 #
 # Options (environment variables, add them to the sudo env list):
 #   MSV_MINUTES=5      interval between two reports (1 to 1440)
-#   MSV_DOCKER=1       also put the agent user in the docker group (read Docker containers). Warning: the docker group is root-equivalent
+#   MSV_DOCKER=1       also put the agent user in the docker group (read Docker containers). Warning: the docker group is root-equivalent.
+#                      Without it, a new command takes the agent out of that group
 #   MSV_NPM=/path/npm-api.sh  read this Nginx Proxy Manager through its script, as the owner of the script (exact sudo rules, one per list)
 #   MSV_NPM=install    download npm-api.sh (fixed version, checked) for the agent alone; MSV_NPM_URL (default http://127.0.0.1:81), and the NPM
 #                      account from MSV_NPM_USER and MSV_NPM_PASS or asked on the terminal; it stays in a file only the agent reads
@@ -57,6 +58,7 @@ OLD_SUDOERS=/etc/sudoers.d/myservices-agent-smart   # name used up to agent 3 (S
 
 die() { echo "x $*" >&2; exit 1; }
 ok() { echo "+ $*"; }
+in_docker_group() { [[ " $(id -nG "$USER_NAME" 2>/dev/null) " == *" docker "* ]]; }
 
 [[ "$(id -u)" = 0 ]] || die "Run this as root (put sudo before bash)."
 command -v systemctl >/dev/null || die "systemd is required (systemctl not found)."
@@ -112,7 +114,7 @@ print(c["token"], int(c.get("interval") or 300) // 60, int(n.get("path") == sys.
     MSV_BACKUPS=1
     MSV_BACKUP_DIRS=$(grep -vxE '/home/backup|/var/backups|/backup|/backups' "$ETC_DIR/backup-dirs" 2>/dev/null | paste -sd, - || true)
   fi
-  id -nG "$USER_NAME" 2>/dev/null | grep -qw docker && MSV_DOCKER=1
+  in_docker_group && MSV_DOCKER=1
   [[ -f "/etc/systemd/system/$BORG_UNIT.timer" ]] && MSV_BORGMATIC=1
   MSV_NPM=$(sed -nE "s|^$USER_NAME ALL=\([^)]+\) NOPASSWD: (/[A-Za-z0-9._/-]+) --json --host-list\$|\1|p" "$SUDOERS" 2>/dev/null | head -1 || true)
   [[ -z "$MSV_NPM" && "$OWN_NPM" = 1 && -f "$DIR/npm/npm-api.conf" ]] && MSV_NPM=install
@@ -401,6 +403,9 @@ rm -f "$OLD_SUDOERS"
 (( DNS )) || rm -f "$DNS_SCAN"
 (( PVE )) || rm -f "$PVE_SCAN"
 (( BACKUPS )) || rm -f "$SCAN"
+if [[ "${MSV_DOCKER:-}" != 1 ]] && in_docker_group; then
+  gpasswd -d "$USER_NAME" docker >/dev/null 2>&1 && ok "Docker is no longer read: the agent left the docker group" || echo "! the agent is still in the docker group (gpasswd -d $USER_NAME docker)"
+fi
 [[ -z "$NPM" && -d "$DIR/npm" ]] && echo "! NPM is no longer read. Its script and its account stay in $DIR/npm: delete that folder if nothing else uses it"
 if (( ${#RULES[@]} )) || [[ -n "$NPM_USER" ]]; then
   {
