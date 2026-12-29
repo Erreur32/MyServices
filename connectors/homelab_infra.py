@@ -183,8 +183,9 @@ class Technitium(StatusConnector):
         tot, blocked = num(s.get("totalQueries"), 0), num(s.get("totalBlocked"), 0)
         facts = [fact("Requêtes 24 h", int(tot)), fact("Bloquées", f"{100 * blocked / tot:.0f} %" if tot else "0 %"), fact("Clients", int(num(s.get("totalClients"), 0))),
                  fact("Erreurs", int(num(s.get("totalServerFailure"), 0)), "warn" if num(s.get("totalServerFailure"), 0) > 0 and tot and num(s.get("totalServerFailure"), 0) / tot > 0.05 else None)]
-        if not self.conf.get("ip"):
-            return self.out(None, facts, [])
+        return self._with_zones(facts) if self.conf.get("ip") else self.out(None, facts, [])
+
+    def _with_zones(self, facts: list[dict]) -> dict:
         try:
             zones, records = self._records()
         except ConnectorError as e:   # the figures stay good: only the DNS page misses its records

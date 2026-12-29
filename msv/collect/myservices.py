@@ -987,15 +987,19 @@ def _sync_origin(s, servers):
     return s
 
 
+def _only_here(sets, zoned):
+    """Sorted (entry, ip) of what a server holds and another one of its kind (whole zones or not) misses."""
+    def missed(ip, entry):
+        return any(entry not in held for other, held in sets.items() if (other in zoned) == (ip in zoned))
+    return sorted((entry, ip) for ip, held in sets.items() for entry in held if missed(ip, entry))
+
+
 def _rewrites_report(confs, npm_rows, npm_ips, zoned=frozenset()):
     """Réécritures : écarts entre instances, puis rapprochement avec NPM (toutes instances confondues).
     zoned: the servers that hold whole zones (Technitium), compared with each other only: they are no copy of an AdGuard."""
     ok = {ip: c for ip, c in confs.items() if c is not None}
     sets = {ip: {(x["domain"], x["answer"], x["enabled"]) for x in c["rewrites"]} for ip, c in ok.items()}
     rsets = {ip: set(c["user_rules"]) for ip, c in ok.items()}
-    rw_diff = sorted({(d, a, e, ip) for ip, s in sets.items() for d, a, e in s
-                      if any((d, a, e) not in o for other, o in sets.items() if (other in zoned) == (ip in zoned))})
-    rules_diff = sorted({(x, ip) for ip, s in rsets.items() for x in s if any(x not in o for other, o in rsets.items() if (other in zoned) == (ip in zoned))})
     npm_state = {}
     for r in npm_rows:
         for d in r["domains"]:
@@ -1015,8 +1019,8 @@ def _rewrites_report(confs, npm_rows, npm_ips, zoned=frozenset()):
         elif not any(hit):
             orphans.append({"domain": d, "answer": a, "why": "host NPM désactivé"})
     return {
-        "rewrites_diff": [{"domain": d, "answer": a, "enabled": e, "only": ip} for d, a, e, ip in rw_diff],
-        "user_rules_diff": [{"rule": x, "only": ip} for x, ip in rules_diff],
+        "rewrites_diff": [{"domain": d, "answer": a, "enabled": e, "only": ip} for (d, a, e), ip in _only_here(sets, zoned)],
+        "user_rules_diff": [{"rule": x, "only": ip} for x, ip in _only_here(rsets, zoned)],
         "orphans": orphans, "direct": direct, "invalid": invalid,
     }
 

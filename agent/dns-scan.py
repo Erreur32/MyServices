@@ -13,7 +13,7 @@ import tarfile
 ADGUARD_FILES = ("/opt/AdGuardHome/AdGuardHome.yaml", "/var/snap/adguard-home/current/AdGuardHome.yaml")
 ADGUARD_IN_DOCKER = "/opt/adguardhome/conf/AdGuardHome.yaml"
 IMAGES = {"adguard": "adguard/adguardhome", "pihole": "pihole/pihole", "bind": "bind9", "unbound": "unbound", "coredns": "coredns"}
-UNBOUND_IN_DOCKER = ("/opt/unbound/etc/unbound", "/etc/unbound", "/usr/local/unbound")   # mvance; klutchell and alpinelinux; madnuttah
+UNBOUND_IN_DOCKER = ("/opt/unbound/etc/unbound", "/etc/unbound", "/usr/local/unbound")   # one folder per known image, the mvance one first
 COREFILE = "/etc/coredns/Corefile"
 FILE_MAX = 1024 * 1024   # bytes: a bigger file is a block list, not local records
 BIND_CONF = ("/etc/bind/named.conf", "/etc/named.conf")
@@ -222,20 +222,23 @@ def hosts_records(lines, zones):
     return [x for x in found if in_zones(x["domain"], zones)]
 
 
+def plugin_records(words, inner, zones, cat, root):
+    """Records of one « hosts » or « file » plugin: its words, the lines of its own block, the zones of its server block."""
+    body = (cat(os.path.join(root, words[1])) or "") if len(words) > 1 else ""
+    own = zones_of(words[2:], zones)
+    if words[0] == "hosts":
+        return hosts_records([raw.split("#")[0].split() for raw in body.splitlines()] + inner, own)
+    return [x for z in own if z and not z.endswith(REVERSE) for x in zone_records(z, body)]
+
+
 def corefile_records(text, cat, folder, start):
     """Records of the « hosts » and « file » plugins. A relative path starts from the « root » plugin, else from `start`, the folder CoreDNS runs in."""
     out = []
     for zones, plugins in corefile_blocks(corefile_lines(text, cat, folder)):
         root = next((os.path.join(start, words[1]) for words, _ in plugins if words[0] == "root" and len(words) > 1), start)
         for words, inner in plugins:
-            if words[0] not in ("hosts", "file"):
-                continue
-            body = (cat(os.path.join(root, words[1])) or "") if len(words) > 1 else ""
-            own = zones_of(words[2:], zones)
-            if words[0] == "hosts":
-                out += hosts_records([raw.split("#")[0].split() for raw in body.splitlines()] + inner, own)
-            else:
-                out += [x for z in own if z and not z.endswith(REVERSE) for x in zone_records(z, body)]
+            if words[0] in ("hosts", "file"):
+                out += plugin_records(words, inner, zones, cat, root)
     return out
 
 
