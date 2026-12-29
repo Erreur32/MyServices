@@ -116,7 +116,7 @@ function Figures({ g, fig, st, last, stamp, hours }: Readonly<{ g: Dns; fig: Dns
 
 /** One card per DNS server: an AdGuard instance (its configuration) or the container's resolver */
 function ServerCard({ ip, v, origin }: Readonly<{ ip: string; v: Dns["servers"][string]; origin?: string }>) {
-  const ok = serverUp(v), logo = isAdGuard(v) ? appIcon(["AdGuard Home"]) : null;
+  const ok = serverUp(v), logo = serverLogo(v);
   let state = tx("config illisible");
   if (ok) state = tx("répond");
   else if (v.readable || v.resolver) state = tx("requêtes perdues");
@@ -132,10 +132,17 @@ function ServerCard({ ip, v, origin }: Readonly<{ ip: string; v: Dns["servers"][
 /** Read by the AdGuard Home connector (an older collection that does not say is AdGuard too) */
 const isAdGuard = (v: DnsServer): boolean => !v.resolver && (v.tool ?? "adguard") === "adguard";
 
-/** The DNS tools of the page, by kind: « AdGuard Home ×2, DNS local (agent) ×1 » */
+const isTechnitium = (v: DnsServer): boolean => v.tool === "technitium";
+
+function serverLogo(v: DnsServer): string | null {
+  if (isAdGuard(v)) return appIcon(["AdGuard Home"]);
+  return isTechnitium(v) ? appIcon(["Technitium DNS"]) : null;
+}
+
+/** The DNS tools of the page, by kind: « AdGuard Home ×2, Technitium DNS ×1, DNS local (agent) ×1 » */
 function toolsText(g: Dns): string {
-  const all = Object.values(g.servers), ad = all.filter(isAdGuard).length, local = all.length - ad;
-  return [ad ? tx("AdGuard Home ×{0}", ad) : "", local ? tx("DNS local (agent) ×{0}", local) : ""].filter(Boolean).join(", ");
+  const all = Object.values(g.servers), ad = all.filter(isAdGuard).length, tech = all.filter(isTechnitium).length, local = all.length - ad - tech;
+  return [ad ? tx("AdGuard Home ×{0}", ad) : "", tech ? `Technitium DNS ×${tech}` : "", local ? tx("DNS local (agent) ×{0}", local) : ""].filter(Boolean).join(", ");
 }
 
 /** The synchronisation card (AdGuard instances): only with adguardhome-sync, or several servers to compare */
@@ -231,7 +238,7 @@ function SourcesCard({ g, machineList }: Readonly<{ g: Dns; machineList: { ip: s
   const npm = npmList(g, machineList);
   return <InfoCard icon={<Server size={18} className="text-muted" aria-hidden />} title={tx("Sources du contrôle")} sub={tx("ce qui est interrogé et lu")} tone="ok"
     rows={[[tx("Serveurs DNS"), serverList(g)], ...(npm ? [[tx("NPM lus"), npm] as Row] : [])]}
-    note={g.resolver ? tx("Chaque domaine des hosts NPM actifs est demandé au résolveur que MyServices utilise.") : tx("Chaque domaine des hosts NPM actifs est demandé à chaque AdGuard ; réécritures et règles perso lues dans AdGuardHome.yaml.")} />;
+    note={g.resolver ? tx("Chaque domaine des hosts NPM actifs est demandé au résolveur que MyServices utilise.") : tx("Chaque domaine des hosts NPM actifs est demandé à chaque serveur DNS ; réécritures et règles perso lues dans la configuration de chacun.")} />;
 }
 
 /** « Details »: the sources and the rewrites side by side, and the tables of a rewrite problem above them when there is one */

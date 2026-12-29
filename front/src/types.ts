@@ -180,7 +180,7 @@ export interface DnsServer {
   rewrites: number | null;
   silent: number;
   resolver?: boolean;   // a resolver of the container itself (no DNS tool wired): it answers, but holds no configuration to read
-  tool?: "adguard" | "dns-agent";   // the connector that reads it; absent before 0.48 (then AdGuard)
+  tool?: "adguard" | "dns-agent" | "technitium";   // the connector that reads it; absent before 0.48 (then AdGuard)
 }
 
 export interface Rewrite {
