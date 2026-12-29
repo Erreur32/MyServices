@@ -1,15 +1,15 @@
 // Machines → SSH connections: every machine read over SSH, where it connects (account@address:port), whether its last read went through,
-// and whether SSH is still needed there: an agent reads the same health every minute, SSH stays useful only for what the agent does not read
+// and whether SSH is still needed there: an agent reads the same health, SSH stays useful only for what the agent does not read
 // (backups, NPM, AdGuard, a hypervisor). Each row has its switch: off at once (« Undo » for a while), on again with the access already known,
 // else the machine's window opens on its SSH tab to set one. « SSH settings » opens that window on the SSH tab (lib/editors; « + » for a new
-// one picks the machine first). The app's key is the band on top, and each row tells which key the machine signs in with.
+// one picks the machine first). The app's key is the panel on top, and each row tells which key the machine signs in with.
 import { Cpu, Plus, PlugZap, Terminal } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { openEditor } from "../lib/editors";
 import { read, send, type Snapshot } from "../api";
 import type { Advice, AgentInfo, MachineConf, MachinesSettings, SystemState } from "../types";
 import { AgentGaps } from "../components/AgentGaps";
-import { AppKeyBand, keyOf } from "../components/AppKey";
+import { AppKeyPanel, keyOf } from "../components/AppKey";
 import { Badge, Dim, SortTh, type Tone } from "../components/ui";
 import { useSort } from "../lib/filter";
 import { StatTile } from "../components/StatTile";
@@ -164,7 +164,7 @@ export function SshConnections({ st, snap, reload }: Readonly<{ st: MachinesSett
         <StatTile n={keep} label={tx("SSH à garder")} tone={keep ? "warn" : undefined} />
         <StatTile n={spare.length} label={tx("SSH facultatif")} />
       </div>
-      {key && <AppKeyBand ssh={key} />}
+      {key && <AppKeyPanel ssh={key} />}
       <FoldPanel id="ssh-list" icon={Terminal} title={tx("Connexions SSH")} count={rows.length} pinned>
         {spare.length > 0 && (
           <button type="button" className={`${quiet} mt-3 py-1`} disabled={!!sw.busy} onClick={() => void sw.cut(spare)}

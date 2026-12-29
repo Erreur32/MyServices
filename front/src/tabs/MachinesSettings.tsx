@@ -6,8 +6,7 @@
 import { NetworkSettings } from "./NetworkSettings";
 import { Box, Check, ChevronDown, ChevronRight, IdCard, Info, KeyRound, Loader2, MonitorUp, Plug, Plus, Power, Radar, RefreshCw, Server, Clock, Gauge, ShieldCheck, Thermometer, Trash2 } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type Dispatch, type SubmitEvent, type KeyboardEvent, type ReactNode, type SetStateAction } from "react";
-import { Overlay } from "../components/Overlay";
-import { askClose, markDirty, openEditor, type MachineTab } from "../lib/editors";
+import { markDirty, openEditor, type MachineTab } from "../lib/editors";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { Copyable, Field, NoteLine, Switch, TagInput } from "../components/form";
 import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
@@ -116,28 +115,6 @@ function SshAddress({ open }: Readonly<{ open: string }>) {
     openEditor(open === "new" ? { kind: "ssh-new" } : { kind: "machine", ip: open, tab: "ssh" });
   }, [open]);
   return null;
-}
-
-/** « + SSH connection »: pick a followed machine that has none, then set its access in the same window (its SSH tab) */
-export function NewSshEditor({ snap }: Readonly<{ snap: Snapshot }>) {
-  const [st] = useMachinesState();
-  const [ip, setIp] = useState("");
-  const free = Object.entries(st?.machines ?? {}).filter(([, m]) => !m.disabled && typeof m.ssh !== "string").sort(([, a], [, b]) => a.name.localeCompare(b.name));
-  let body: ReactNode = <p className="mt-3 text-sm text-muted">{tx("Chargement…")}</p>;
-  if (st && free.length === 0) body = <p className="mt-3 text-sm text-dim">{tx("Toutes les machines suivies ont déjà une connexion SSH. Une machine nouvelle s'ajoute dans Machines, « Ajouter une machine ».")}</p>;
-  else if (st) body = (
-    <>
-      <label className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted">{tx("Machine")}</span>
-        <select className={input} value={ip} onChange={(e) => setIp(e.target.value)}>
-          <option value="">{tx("Choisir la machine…")}</option>
-          {free.map(([at, m]) => <option key={at} value={at}>{m.name} · {at}</option>)}
-        </select>
-      </label>
-      {ip && <div className="mt-3"><MachineModal key={ip} ip={ip} snap={snap} focusTab="ssh" /></div>}
-    </>
-  );
-  return <Overlay title={<><KeyRound size={18} aria-hidden />{tx("Nouvelle connexion SSH")}</>} onClose={askClose} wide>{body}</Overlay>;
 }
 
 /** Machines whose Docker read is refused because the app's key is not authorised there: on top of SSH connections, with the command and a new test */

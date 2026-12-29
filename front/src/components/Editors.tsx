@@ -6,7 +6,8 @@ import { addressChanged, askClose, editorOf, subscribeEditor, type MachineTab } 
 import { tx } from "../lib/i18n";
 import { FollowEditor, SetEditor } from "../tabs/BackupsSettings";
 import { ConnectorEditor } from "../tabs/Connectors";
-import { MachineModal, NewSshEditor } from "../tabs/MachinesSettings";
+import { MachineModal } from "../tabs/MachinesSettings";
+import { NewSshEditor } from "./NewSsh";
 import { MachineIcon } from "./MachineIcon";
 import { Overlay } from "./Overlay";
 
