@@ -21,7 +21,7 @@ from connectors.base import Connector, ConnectorError, Field
 from msv.core import nosudo
 
 CONF_IN_CONTAINER = "/opt/adguardhome/conf/AdGuardHome.yaml"
-NO_REPORT = "pas de relevé DNS récent de l'agent (installation avec la case DNS à faire)"
+NO_REPORT = "pas de relevé DNS récent de l'agent (droit à ajouter : la commande est dans son connecteur)"
 
 
 def _scalar(v: str) -> str:
@@ -84,7 +84,7 @@ class LocalDns(Connector):
     type = "dns-agent"
     label = "DNS local (par l'agent)"
     kinds = ("dns",)
-    fields = (Field("ip", "IP de la machine et du serveur DNS", required=True, help="agent installé avec la case DNS (MSV_DNS=1)"),)
+    fields = (Field("ip", "IP de la machine et du serveur DNS", required=True, help="son agent lit le DNS : la commande à coller s'affiche ici s'il en manque le droit"),)
     setup_fields = ("ip",)
 
     def version(self) -> str | None:
@@ -110,7 +110,7 @@ class AdGuard(Connector):
         Field("password", "Mot de passe", "password", secret=True),
         Field("ssh", "Machine d'AdGuard Home (accès SSH)", help="MyServices s'y connecte avec sa clé"),
         Field("target", "Conteneur, ou chemin de AdGuardHome.yaml", help="ex. adguardhome, ou /opt/AdGuardHome/AdGuardHome.yaml"),
-        Field("agent", "Machine d'AdGuard Home (celle de son agent)", help="agent installé avec la lecture DNS (MSV_DNS=1)"),
+        Field("agent", "Machine d'AdGuard Home (celle de son agent)", help="son agent lit le DNS : la commande à coller s'affiche ici s'il en manque le droit"),
         Field("ip", "IP du serveur DNS", help="interrogée pour le contrôle DNS ; déduite de l'adresse si vide"),
         Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=True, help="à décocher pour un certificat auto-signé"),
     )

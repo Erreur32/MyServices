@@ -374,12 +374,13 @@ def base_url(request: Request) -> str:
 def agents_list(request: Request):
     if denied := admin_write(request):
         return denied
-    from msv.machines import agents
+    from msv.machines import agent_needs, agents
     store = agents_store()
     reports = store.fresh_reports()
     fresh = lambda a: reports[a["ip"]]["report"] if reports.get(a["ip"], {}).get("fresh") else None  # noqa: E731
     last = lambda a: reports.get(a["ip"], {}).get("report")  # noqa: E731
-    rows = [{**a, "gaps": agents.inventory_gaps(fresh(a)), "rights": agents.rights_gaps(fresh(a)), "options": agents.options_of(last(a)), "npm": agents.npm_state(last(a)), "redo": agents.install_behind(last(a)), "vm": agents.is_vm(last(a))} for a in store.listing()]
+    rows = [{**a, "gaps": agents.inventory_gaps(fresh(a)), "rights": agents.rights_gaps(fresh(a)), "options": agents.options_of(last(a)), "npm": agents.npm_state(last(a)), "redo": agents.install_behind(last(a)),
+             "unused": agent_needs.unused(readings_to_skip(a, last(a) or {})), "vm": agents.is_vm(last(a))} for a in store.listing()]
     return {"agents": rows, "report_path": AGENT_REPORT, "tls": agent_tls.offer()}
 
 

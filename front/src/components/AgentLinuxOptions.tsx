@@ -22,13 +22,12 @@ export function AgentLinuxOptions({ value, onChange }: Readonly<{ value: AgentOp
     <div className="mb-2">
       <InfoNote className="mb-2">
         <p>{tx("Chaque case donne un droit de lecture à l'agent. Laissez « Détecter » coché : l'installation ne donne que les droits utiles à cette machine.")}</p>
-        <p>{tx("Pour changer plus tard : nouvelle commande, relancée sur la machine. Elle remplace l'installation sans rien casser.")}</p>
+        <p>{tx("Pour changer plus tard : nouvelle commande, relancée sur la machine. Elle refait l'installation et retire les droits devenus inutiles.")}</p>
       </InfoNote>
       <Box on={auto} onChange={(on) => set({ auto: on })}>{h.auto}</Box>
       {!auto && <div className="ml-6">
         <Box on={!!value.sudo} onChange={(sudo) => set({ sudo })}>{h.sudo}</Box>
         <Box on={!!value.smart} onChange={(smart) => set({ smart })}>{h.smart}</Box>
-        <Box on={!!value.dns} onChange={(dns) => set({ dns })}>{h.dns}</Box>
         <Box on={!!value.backups} onChange={(backups) => set({ backups })}>{h.backups}</Box>
       </div>}
       {showDirs && <div className="mb-2 ml-6">
@@ -37,7 +36,7 @@ export function AgentLinuxOptions({ value, onChange }: Readonly<{ value: AgentOp
       </div>}
       <p className="mb-1 text-sm font-bold">{tx("À cocher seulement si la machine l'a :")}</p>
       <Box on={!!value.docker} onChange={(docker) => set({ docker })}>{h.docker}</Box>
-      <InfoNote className="mt-2">{tx("Nginx Proxy Manager se règle dans son connecteur (Collecte › Connecteurs, « Agent Machine ») : il donne la commande à coller. Le DNS local n'est lu que si un connecteur AdGuard Home ou « DNS local » le demande.")}</InfoNote>
+      <InfoNote className="mt-2">{tx("Les applications (AdGuard Home, DNS local, Nginx Proxy Manager) se règlent dans leur connecteur : si l'agent doit les lire, il donne la commande à coller.")}</InfoNote>
     </div>
   );
 }

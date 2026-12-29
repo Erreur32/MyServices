@@ -16,7 +16,7 @@ Keep a copy of `config/` and `data/` before any update.
 **To do, only if it applies to you:**
 1. **An agent in manual update:** Collection › Agents and SSH › Agents, click its update. If it refuses the scripts of the server, make a « New command » and paste it on the machine.
 2. **A Proxmox VE host read by the agent (advised, not required):** create the Proxmox VE connector with a read-only token (role PVEAuditor). The agent stops its own reading once the API answers. The API gives neither the temperature nor the fans.
-3. **Rights no longer needed (optional):** an automatic update cannot remove a sudo rule. Collection › Agents and SSH › Agents gives one command per machine (`MSV_DROP=…`).
+3. **Rights no longer needed (optional):** an automatic update cannot remove a sudo rule. Collection › Agents and SSH › Agents gives one command per machine (`MSV_DROP=…`). Making a new command for the agent (round arrows on its line) does the same.
 
 **Fail2ban:** when BanviewR follows a machine under the same name, the agent leaves Fail2ban to it, and takes over again if BanviewR is silent.
 

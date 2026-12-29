@@ -73,7 +73,7 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 
 **Proxmox VE, adguardhome-sync, borgmatic.** Sur un hôte Proxmox, la case sudo (`MSV_SUDO=1`) pose aussi un script root qui lance `pvesh` en lecture seule. adguardhome-sync demande seulement l'accès à Docker. `MSV_BORGMATIC=1`, ajouté à la main dans la commande, ajoute un minuteur root toutes les 6 h, car Borg ne peut pas tourner dans le bac à sable de l'agent ; choisissez ensuite « Par l'agent de la machine » dans le connecteur borgmatic.
 
-**DNS local.** Cochez la case DNS à la création de l'agent (`MSV_DNS=1`) : un script root trouve AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND et CoreDNS sur la machine, natifs ou en Docker, et n'envoie que leurs enregistrements et règles. Il ne tourne que si un connecteur le demande : **AdGuard Home** en mode « Agent Machine », ou **DNS local (par l'agent)** pour les autres. Technitium est lu par son API.
+**DNS local.** Créez son connecteur : il donne la commande qui permet à l'agent de le lire (`MSV_ADD=dns`). Un script root trouve AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND et CoreDNS sur la machine, natifs ou en Docker, et n'envoie que leurs enregistrements et règles. Il ne tourne que si un connecteur le demande : **AdGuard Home** en mode « Agent Machine », ou **DNS local (par l'agent)** pour les autres. Technitium est lu par son API.
 
 **Hyperviseurs.** Avec la case sudo cochée, l'agent lit KVM, Incus et LXD. Proxmox et ESXi se lisent mieux par leur connecteur (API, accès en lecture seule) ; l'agent ne lit un hôte Proxmox que tant que cette API ne répond pas. VirtualBox est lu par SSH.
 
@@ -97,7 +97,7 @@ Cochées dans la page en faisant la commande (Réglages › Agents), ou posées 
 |---|---|
 | `MSV_MINUTES` | minutes entre deux relevés (5 par défaut ; Windows : `-Minutes`) |
 | `MSV_UPDATES=1` | accepter les nouveaux scripts proposés par le serveur (signés par l'auteur) |
-| `MSV_AUTO=1` | coché par défaut : active sudo, santé des disques, DNS local et sauvegardes seulement si la machine les a (aucun droit root donné pour rien) ; un Nginx Proxy Manager qui tourne dans Docker est proposé dans le terminal (son compte est demandé) ; Docker reste à cocher à la main |
+| `MSV_AUTO=1` | coché par défaut : active sudo, santé des disques et sauvegardes seulement si la machine les a (aucun droit root donné pour rien) ; une application (DNS local, Nginx Proxy Manager) s'ajoute par la commande que donne son connecteur ; Docker reste à cocher à la main |
 | `MSV_DOCKER=1` | ajouter le compte de l'agent au groupe `docker`, pour lire les conteneurs |
 | `MSV_SMART=1` | santé des disques par `smartctl` (règle sudo exacte par disque) ; `MSV_ADD=smart` l'ajoute à un agent déjà installé |
 | `MSV_ADD=dns`, `npm` ou `backups` | ajoute une lecture à un agent déjà installé, jeton et options gardés (`backups` avec `MSV_BACKUP_DIRS=/a,/b` : dossiers ajoutés à ceux qu'il peut lire) |

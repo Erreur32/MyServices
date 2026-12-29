@@ -24,9 +24,10 @@
 #   MSV_SUDO=1         allow the read-only commands that need root, each alone and only when its tool is here (exact sudo rules): services to restart after an
 #                      update (needrestart, list mode), Fail2ban bans, and the process names behind the listening ports (ss); virtual machines
 #                      too: KVM, Incus, LXD, and on a Proxmox VE host one script set here that runs pvesh
-#   MSV_AUTO=1         tick by itself what the machine has: sudo (when sudo is there), disk health (physical machine with smartctl), local DNS
-#                      (the DNS scan finds a tool), backups (/home/backup, /backup or /backups exists). Nginx Proxy Manager in Docker is offered on
-#                      the terminal (its account is needed). Docker and borgmatic are never ticked by it
+#   MSV_AUTO=1         tick by itself what the machine has: sudo (when sudo is there), disk health (physical machine with smartctl), backups
+#                      (/home/backup, /backup or /backups exists). Docker and borgmatic are never ticked by it, nor an application (local DNS, Nginx
+#                      Proxy Manager): its connector in MyServices gives the command that adds it
+#   MSV_NO_PVE=1       with MSV_SUDO=1 on a Proxmox VE host: leave Proxmox VE to its connector (API)
 #   MSV_ALLOW_HTTP=1  accept plain http beyond the local network or a VPN: the token then crosses the internet unencrypted
 #   MSV_PIN=sha256//...  a MyServices without a domain, on its HTTPS port for agents: the key of its own certificate, the only one then accepted
 #   MSV_UPDATES=1      accept the new agent and npm-api.sh scripts MyServices offers; 0: refuse them, this command is then the only way to update.
@@ -36,7 +37,7 @@
 #                      MSV_NPM_AUTO as above); MSV_ADD=backups with MSV_BACKUP_DIRS=/a,/b, which adds these folders to the ones already accepted
 #   MSV_DROP=dns,npm,pve,fail2ban  the other way round: take these rights away (sudo rule and root script), keep the rest
 #   MSV_UNINSTALL=1    remove the agent (revoke its token in MyServices: Settings -> Agents)
-# Re-running is safe: it downloads the agent again and renews the config and the timer.
+# Re-running is safe: it downloads the agent again, renews the config and the timer, and takes away the rights and root scripts it is not asked for.
 set -euo pipefail
 
 DIR=/opt/myservices-agent
@@ -83,7 +84,7 @@ fi
 # MSV_ADD: the options in place are read again, then the install below runs as usual. What gives a right is read from files only root can write (the
 # sudo rules, the units): config.json belongs to the agent account, so only its token, interval and own npm-api.sh are taken from it, never an address or a path
 ALLOW_HTTP=${MSV_ALLOW_HTTP:-}
-NO_PVE="" NO_FAIL2BAN="" MSV_DROP=${MSV_DROP:-}
+NO_PVE=${MSV_NO_PVE:-} NO_FAIL2BAN="" MSV_DROP=${MSV_DROP:-}
 if [[ -n "${MSV_ADD:-}$MSV_DROP" ]]; then
   [[ "${MSV_ADD:-}" =~ ^(|smart|dns|npm|backups)$ ]] || die "MSV_ADD: only smart, dns, npm or backups can be added this way"
   [[ "$MSV_DROP" =~ ^(|(dns|npm|pve|fail2ban)(,(dns|npm|pve|fail2ban))*)$ ]] || die "MSV_DROP: dns, npm, pve and fail2ban, separated by commas"
@@ -124,7 +125,7 @@ print(c["token"], int(c.get("interval") or 300) // 60, int(n.get("path") == sys.
   for d in ${MSV_DROP//,/ }; do
     case "$d" in
       dns) MSV_DNS="" ; rm -f "$DNS_SCAN" ;;
-      npm) MSV_NPM="" ; echo "! NPM is no longer read. Its script and its account, if set by this installer, stay in $DIR/npm: delete that folder if nothing else uses it" ;;
+      npm) MSV_NPM="" ;;
       pve) NO_PVE=1 ; rm -f "$PVE_SCAN" ;;
       fail2ban) NO_FAIL2BAN=1 ;;
     esac
@@ -175,30 +176,7 @@ if [[ "${MSV_AUTO:-}" = 1 && -z "${KEEP:-}" ]]; then
     [[ -d "$d" ]] && : "${MSV_BACKUPS:=1}"
   done
   [[ "${MSV_BACKUPS:-}" = 1 || -n "${MSV_BACKUP_DIRS:-}" ]] && FOUND+=("backup folders")
-  if [[ -z "${MSV_DNS:-}" ]]; then   # the DNS scan itself, run once as root: ticked only when it finds a DNS tool
-    DNS_TRY=$(mktemp)
-    if "${ASK[@]}" -L "$URL/agent/dns-scan.py" -o "$DNS_TRY" 2>/dev/null \
-      && [[ $(timeout 60 python3 -I "$DNS_TRY" 2>/dev/null) =~ ^\{\".+ ]]; then MSV_DNS=1; fi
-    rm -f "$DNS_TRY"
-  fi
-  [[ "${MSV_DNS:-}" = 1 ]] && FOUND+=("local DNS")
   ok "Found on this machine: ${FOUND[*]:-nothing more to read}"
-  # Nginx Proxy Manager in Docker: offered on the terminal, because reading it needs its account. Never blocks the install
-  NPM_BOX=$(docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | grep -m1 -E ' ([^ ]*/)?(jc21/)?nginx-proxy-manager' | cut -d' ' -f1 || true)
-  if [[ -z "${MSV_NPM:-}" && "$NPM_BOX" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
-    NPM_FOUND_PORT=$(docker port "$NPM_BOX" 81/tcp 2>/dev/null | head -1 | grep -oE '[0-9]+$' || true)
-    if [[ -z "$NPM_FOUND_PORT" ]]; then
-      echo "! Nginx Proxy Manager found ($NPM_BOX), but its admin port 81 is not published: not read (give its address in the page)"
-    elif ! command -v jq >/dev/null; then
-      echo "! Nginx Proxy Manager found ($NPM_BOX), but jq is missing: not read (apt install jq, then run this command again)"
-    elif { true </dev/tty; } 2>/dev/null; then
-      read -rp "Nginx Proxy Manager found ($NPM_BOX). Read it? Its account is asked next and stays on this machine [y/N] " NPM_YES </dev/tty || NPM_YES=""
-      if [[ "$NPM_YES" =~ ^[YyOo] ]]; then
-        MSV_NPM=install
-        MSV_NPM_URL=${MSV_NPM_URL:-http://127.0.0.1:$NPM_FOUND_PORT}  # NOSONAR S5332: the NPM admin port, on this machine
-      fi
-    fi
-  fi
 fi
 
 NPM=${MSV_NPM:-}
@@ -419,6 +397,11 @@ if (( BACKUPS )); then
   PROTECT_HOME=read-only   # sudo stays in the sandbox of the service: even root would not see /home otherwise
 fi
 rm -f "$OLD_SUDOERS"
+# What an earlier install set and this one does not ask for: its rule is not written again below, its root script goes too
+(( DNS )) || rm -f "$DNS_SCAN"
+(( PVE )) || rm -f "$PVE_SCAN"
+(( BACKUPS )) || rm -f "$SCAN"
+[[ -z "$NPM" && -d "$DIR/npm" ]] && echo "! NPM is no longer read. Its script and its account stay in $DIR/npm: delete that folder if nothing else uses it"
 if (( ${#RULES[@]} )) || [[ -n "$NPM_USER" ]]; then
   {
     for r in ${RULES[@]+"${RULES[@]}"}; do echo "$USER_NAME ALL=(root) NOPASSWD: $r"; done

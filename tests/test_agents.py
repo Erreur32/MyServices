@@ -98,6 +98,7 @@ class Agents(unittest.TestCase):
             self.assertEqual(self.send(self.enrolled(made), body).json()["skip"], ["dns", "npm"])
             self.assertEqual(self.anon.get(BASE + "/agents/moves").status_code, 401)
             got = self.c.get(BASE + "/agents/moves").json()
+            self.assertEqual([a["unused"] for a in self.c.get(BASE + "/agents").json()["agents"] if a["ip"] == "192.168.1.70"], [["dns", "npm"]])
         self.assertEqual((got["done"], got["proxmox"]), ([], []))
         self.assertEqual([(u["ip"], u["drop"]) for u in got["unused"]], [("192.168.1.70", ["dns"])])
 

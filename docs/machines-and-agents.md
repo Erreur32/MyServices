@@ -73,7 +73,7 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 
 **Proxmox VE, adguardhome-sync, borgmatic.** On a Proxmox host, the sudo box (`MSV_SUDO=1`) also sets one root script running read-only `pvesh` calls. adguardhome-sync needs only Docker access. `MSV_BORGMATIC=1`, added by hand to the command, adds a root timer running every 6 h, because Borg cannot run in the agent's sandbox; then pick « Through the machine's agent » in the borgmatic connector.
 
-**Local DNS.** Tick the DNS box when creating the agent (`MSV_DNS=1`): a root script finds AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND and CoreDNS on the machine, native or in Docker, and sends only their records and rules. It runs only when a connector asks for it: **AdGuard Home** in « Machine agent » mode, or **Local DNS (through the agent)** for the others. Technitium is read through its API.
+**Local DNS.** Create its connector: it gives the command that lets the agent read it (`MSV_ADD=dns`). A root script finds AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND and CoreDNS on the machine, native or in Docker, and sends only their records and rules. It runs only when a connector asks for it: **AdGuard Home** in « Machine agent » mode, or **Local DNS (through the agent)** for the others. Technitium is read through its API.
 
 **Hypervisors.** With the sudo box ticked, the agent reads KVM, Incus and LXD. Proxmox and ESXi are best read by their connector (API, read-only access); the agent reads a Proxmox host only until that API answers. VirtualBox is read over SSH.
 
@@ -97,7 +97,7 @@ Ticked in the page when making the command (Settings › Agents), or set by hand
 |---|---|
 | `MSV_MINUTES` | minutes between two reports (default 5; Windows: `-Minutes`) |
 | `MSV_UPDATES=1` | accept the new scripts offered by the server (signed by the author) |
-| `MSV_AUTO=1` | ticked by default: turns on sudo, disk health, local DNS and backups only if the machine has them (no root right given for nothing); a Nginx Proxy Manager running in Docker is offered on the terminal (its account is needed); Docker stays ticked by hand |
+| `MSV_AUTO=1` | ticked by default: turns on sudo, disk health and backups only if the machine has them (no root right given for nothing); an application (local DNS, Nginx Proxy Manager) is added by the command its connector gives; Docker stays ticked by hand |
 | `MSV_DOCKER=1` | add the agent's account to the `docker` group, to read the containers |
 | `MSV_SMART=1` | disk health with `smartctl` (exact sudo rule per disk); `MSV_ADD=smart` adds it to an agent already installed |
 | `MSV_ADD=dns`, `npm` or `backups` | add one reading to an agent already installed, token and options kept (`backups` with `MSV_BACKUP_DIRS=/a,/b`: folders added to the ones it may read) |

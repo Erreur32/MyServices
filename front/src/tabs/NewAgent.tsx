@@ -1,5 +1,5 @@
 // Machines → Agents → « Agent » button (#settings/machines/agents/new): the known machines that have no agent, the ones where an agent is advised on
-// top; « Installer l'agent » creates it and shows its command in the same window. The advice is the one of the machine's Agent tab (GET machines/advice).
+// top; « Installer l'agent » opens its form in the same window: nothing is created before « Créer l'agent », and « Annuler » comes back to the list. The advice is the one of the machine's Agent tab (GET machines/advice).
 import { ArrowLeft, MonitorUp, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { read } from "../api";
@@ -27,7 +27,7 @@ function Row({ c, conf, onInstall }: Readonly<{ c: AgentCandidate; conf?: Machin
       </span>
       {c.tier === "advised" && <Badge tone="ok">{tx("conseillé")}</Badge>}
       {kind && <Badge tone="off">{kind === "windows" ? "Windows" : "Linux"}</Badge>}
-      {kind && <button type="button" className={c.tier === "advised" ? primary : quiet} onClick={() => onInstall({ ip: c.ip, name: c.name, kind, auto: true })}><Plus size={14} aria-hidden />{tx("Installer l'agent")}</button>}
+      {kind && <button type="button" className={c.tier === "advised" ? primary : quiet} onClick={() => onInstall({ ip: c.ip, name: c.name, kind })}><Plus size={14} aria-hidden />{tx("Installer l'agent")}</button>}
     </li>
   );
 }
@@ -59,7 +59,7 @@ export function NewAgentWindow({ machines, onChanged }: Readonly<{ machines: Rec
     <Overlay medium form={!!install} onClose={toAgents} title={<><MonitorUp size={18} aria-hidden />{install ? tx("Agent de {0}", install.name) : tx("Nouvel agent")}</>}
       actions={install && <button type="button" className={quiet} onClick={() => setInstall(null)}><ArrowLeft size={14} aria-hidden />{tx("Retour")}</button>}>
       <div className="mt-3">
-        {install && <AgentInstall key={install.ip} target={install} onChanged={changed} onClose={toAgents} />}
+        {install && <AgentInstall key={install.ip} target={install} onChanged={changed} onClose={() => setInstall(null)} />}
         {!install && !list && <Loading />}
         {!install && list && (
           <>

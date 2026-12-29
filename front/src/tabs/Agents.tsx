@@ -13,7 +13,7 @@ import { read, send } from "../api";
 import { NoteLine } from "../components/form";
 import { MachineIcon } from "../components/MachineIcon";
 import { AgentInstall, type AgentKind, type InstallTarget } from "../components/AgentInstall";
-import { agentBoxes, boxTitle } from "../lib/agentCommand";
+import { agentBoxes, appRights, boxTitle, stillUsed } from "../lib/agentCommand";
 import { NewAgentWindow } from "./NewAgent";
 import { act, danger, primary, quiet, type Note } from "../lib/forms";
 import { Badge, Dim, Loading, SortTh } from "../components/ui";
@@ -142,6 +142,7 @@ function AgentOptionBoxes({ a }: Readonly<{ a: AgentInfo }>) {
     <span className="flex flex-wrap gap-1">
       {a.redo && <Badge tone="warn" title={tx("La mise à jour automatique ne remplace que l'agent : une nouvelle installation pose en plus des scripts ou des droits. Créer une « Nouvelle commande » pour cet agent, puis la coller en root sur la machine.")}>{tx("Commande à refaire")}</Badge>}
       {agentBoxes(a.options, a.kind === "linux" ? "linux" : "windows").map((b) => <Badge key={b.label} tone={b.on ? "ok" : "off"} outline title={boxTitle(b)}>{b.label}</Badge>)}
+      {appRights(a.options, a.unused).map((r) => <Badge key={r.label} tone="off" outline title={r.title}>{r.label}</Badge>)}
     </span>
   );
 }
@@ -175,7 +176,7 @@ function AgentActions({ a, kind, onChanged, onInstall }: Readonly<{ a: AgentInfo
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           {!confirm && <>
             <button type="button" aria-label={tx("Régénérer le jeton")} title={tx("Régénérer le jeton : une nouvelle commande à relancer sur la machine, l'ancien jeton cesse de marcher. Sert aussi à changer les options de l'agent.")}
-              onClick={() => onInstall({ ip: a.ip, name: a.name, kind: a.kind ?? kind, auto: true, renew: true, sudo: !!a.rights?.length || !!a.gaps?.includes("sudo"), options: { ...a.options, updates: a.updates === true }, url: a.url ?? undefined })} className={`${iconBtn} border-txt/30 bg-bg2 text-txt hover:border-link hover:bg-link/10`}><RefreshCw size={14} aria-hidden /></button>
+              onClick={() => onInstall({ ip: a.ip, name: a.name, kind: a.kind ?? kind, renew: true, sudo: !!a.rights?.length || !!a.gaps?.includes("sudo"), options: { ...stillUsed(a.options, a.unused), updates: a.updates === true }, url: a.url ?? undefined })} className={`${iconBtn} border-txt/30 bg-bg2 text-txt hover:border-link hover:bg-link/10`}><RefreshCw size={14} aria-hidden /></button>
             <button type="button" aria-label={tx("Révoquer")} title={tx("Révoquer")} onClick={() => setConfirm(true)}
               className={`${iconBtn} border-bad/50 text-bad hover:bg-bad/10`}><Trash2 size={14} aria-hidden /></button>
           </>}
@@ -190,12 +191,12 @@ function AgentActions({ a, kind, onChanged, onInstall }: Readonly<{ a: AgentInfo
   );
 }
 
-/** `create`: the agent is created as soon as the block shows (the add-machine wizard, once « Agent » was chosen), no second click */
+/** `create`: the form of a new agent shows at once (the add-machine wizard, once « Agent » was chosen); « Créer l'agent » creates it */
 export function AgentBlock({ ip, name, kind, agent, create, onChanged }: Readonly<{ ip: string; name: string; kind: AgentKind; agent?: AgentInfo; create?: boolean; onChanged: () => void }>) {
-  const [install, setInstall] = useState<InstallTarget | null>(create && !agent ? { ip, name, kind, auto: true } : null), [note, setNote] = useState<Note>(null);
+  const [install, setInstall] = useState<InstallTarget | null>(create && !agent ? { ip, name, kind } : null), [note, setNote] = useState<Note>(null);
   const [pointed, setPointed] = useState(() => location.hash === `#machines/${ip}/agent`), box = useRef<HTMLDivElement>(null);   // a link to this machine's agent: its frame opens, nothing is created before a choice
   useEffect(() => { if (pointed && create) box.current?.scrollIntoView({ block: "center" }); }, [pointed, create]);
-  const frame = install ?? (pointed && !agent ? { ip, name, kind, choose: true } : null);
+  const frame = install ?? (pointed && !agent ? { ip, name, kind } : null);
   if (frame) {   // the add-machine wizard keeps it in its flow; anywhere else it is a form window (the token shows once: no click beside may lose it)
     const close = () => { setInstall(null); setPointed(false); };
     if (create && !frame.renew) return <div ref={box}><AgentInstall target={frame} onChanged={onChanged} onClose={close} /></div>;
@@ -205,7 +206,7 @@ export function AgentBlock({ ip, name, kind, agent, create, onChanged }: Readonl
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line/60 bg-bg2/70 p-3 text-sm">
         <b>{tx("Agent")}</b><Dim>{tx("aucun : utile si le SSH est impossible")}</Dim>
-        <button type="button" className={`${quiet} ml-auto`} onClick={() => setInstall({ ip, name, kind, choose: true })}><Plus size={14} aria-hidden />{tx("Installer un agent")}</button>
+        <button type="button" className={`${quiet} ml-auto`} onClick={() => setInstall({ ip, name, kind })}><Plus size={14} aria-hidden />{tx("Installer un agent")}</button>
       </div>
     );
   }

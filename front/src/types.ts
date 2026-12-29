@@ -916,6 +916,7 @@ export interface AgentInfo {
   rights?: string[];           // what it cannot read for lack of sudo, SSH or not (agents.rights_gaps)
   options?: AgentOptions;      // what its install reads (agents.options_of): ticks the boxes of its next command
   npm?: NpmScriptState | null; // the npm-api.sh it reads NPM with (agents.npm_state, agent 18+); null: no NPM or older agent
+  unused?: string[];           // root rights kept for an application no connector asks for (agent_needs.unused)
   redo?: boolean;              // its install is older than install.sh (agents.install_behind): run the command again
   vm?: boolean;                // the machine says it is virtual (agents.is_vm): no disk health to add
   url?: string | null;         // MyServices address its last report came through: a new command starts from it
