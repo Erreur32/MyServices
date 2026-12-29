@@ -27,12 +27,6 @@ function AppIcon({ apps }: { apps?: readonly string[] }) {
   return src ? <img src={src} alt="" aria-hidden className="h-5 w-5 shrink-0 object-contain" /> : null;
 }
 
-/** Cadre dépliable (« machines déjà ajoutées », « autres appareils ») : bordure et fond à la couleur d'accent pour qu'on voie qu'on peut l'ouvrir */
-export const FOLD = "group rounded-xl border border-link/50 bg-link/5 open:bg-link/[0.03] hover:border-link";
-/** Même cadre dépliable quand il y a une action à faire : couleur d'alerte */
-export const FOLD_WARN = "group rounded-xl border border-warn/60 bg-warn/10 hover:border-warn";
-export const FOLD_HEAD = "flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-t-[11px] bg-bg px-3 py-2.5 text-sm font-semibold text-txt group-open:border-b group-open:border-line/60 [details:not([open])_&]:rounded-b-[11px] [&::-webkit-details-marker]:hidden";
-
 const quietBtn = `${button} border-txt/30 bg-bg2 text-txt hover:border-link hover:bg-link/10`;
 
 const ADDED = ADDED_KEY;
