@@ -21,6 +21,13 @@ describe("Sidebar", () => {
     expect(html).toContain('href="#settings/connectors"');   // a category of the Collection group: its name opens its first page
     expect(html).toContain('href="#settings/tasks"');
   });
+  it("the version next to the logo for a release only; the fold button has no text", () => {
+    const draw = (version: string) => renderToStaticMarkup(<Sidebar snap={{ ...snap(), me: { role: "admin", version } } as unknown as Snapshot} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
+    expect(draw("v0.76.0-8bb46cc")).toContain(">v0.76.0<");
+    expect(draw("dev")).not.toContain(">dev<");
+    expect(draw("dev")).toContain('aria-label="Réduire le menu"');
+    expect(draw("dev")).not.toContain("Réduire le menu</button>");
+  });
   it("une pastille cliquable sur l'entrée de l'onglet en alerte", () => {
     const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{ backups: { crit: ["x"] } }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
     expect(html).toContain("Voir les problèmes");

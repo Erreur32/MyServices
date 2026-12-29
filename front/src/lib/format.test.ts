@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { appVersion, isDate, dur } from "./format";
+import { appVersion, isDate, isRelease, dur } from "./format";
+
+describe("isRelease", () => {
+  it("a published version only: neither development nor an image of a branch", () => {
+    expect(isRelease("v0.9.2-8bb46cc")).toBe(true);
+    for (const v of ["dev", "main-8bb46cc", "", undefined]) expect(isRelease(v), String(v)).toBe(false);
+  });
+});
 
 describe("appVersion", () => {
   const sha = "8bb46cc28d56110fe3562d8654fbfde93de798c0";
