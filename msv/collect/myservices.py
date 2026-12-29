@@ -994,16 +994,22 @@ def _only_here(sets, zoned):
     return sorted((entry, ip) for ip, held in sets.items() for entry in held if missed(ip, entry))
 
 
+def _npm_names(npm_rows):
+    """{domain of an NPM host: whether one of its hosts is enabled}."""
+    names = {}
+    for r in npm_rows:
+        for d in r["domains"]:
+            names[d.lower()] = names.get(d.lower(), False) or bool(r["enabled"])
+    return names
+
+
 def _rewrites_report(confs, npm_rows, npm_ips, zoned=frozenset()):
     """Réécritures : écarts entre instances, puis rapprochement avec NPM (toutes instances confondues).
     zoned: the servers that hold whole zones (Technitium), compared with each other only: they are no copy of an AdGuard."""
     ok = {ip: c for ip, c in confs.items() if c is not None}
     sets = {ip: {(x["domain"], x["answer"], x["enabled"]) for x in c["rewrites"]} for ip, c in ok.items()}
     rsets = {ip: set(c["user_rules"]) for ip, c in ok.items()}
-    npm_state = {}
-    for r in npm_rows:
-        for d in r["domains"]:
-            npm_state[d.lower()] = npm_state.get(d.lower(), False) or bool(r["enabled"])
+    npm_state = _npm_names(npm_rows)
     orphans, direct, invalid = [], [], []
     for d, a, e in sorted(set().union(*sets.values()) if sets else set()):
         if not e:
