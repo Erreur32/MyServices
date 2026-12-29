@@ -1,11 +1,10 @@
-// Last frame of the setup assistant: what MyServices reads now, and what is left to do, each line opening the place that settles it.
-import { ArrowRight, ChevronRight, CircleCheck } from "lucide-react";
+// Last step of the setup assistant: what MyServices reads now, and what is left to do, each line opening the place that settles it.
+import { ChevronRight, CircleCheck } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { read } from "../api";
 import type { Snapshot } from "../api";
 import { STEPS, type AssistantProgress, type AssistantStep } from "../lib/assistant";
 import { recapOf, type AssistantRecap as Recap, type MachineToSet, type Way } from "../lib/assistantRecap";
-import { primary } from "../lib/forms";
 import { byCount, tx } from "../lib/i18n";
 import { plural } from "../lib/summary";
 import type { Advice } from "../types";
@@ -37,8 +36,8 @@ export function RecapView({ r, tools, skipped, onMachine, onStep }: Readonly<{
   const found = tools?.found.length ?? 0, steps = STEPS.filter((s) => skipped.includes(s.id) && s.id !== "tools"), more = r.todo.length - SHOWN;
   const nothing = r.todo.length + found + steps.length === 0;
   return (
-    <section className="mt-4 rounded-2xl border border-line bg-card p-5" aria-label={tx("Résumé")}>
-      <h2 className="flex items-center gap-2 text-lg font-bold"><CircleCheck size={20} className="shrink-0 text-ok" aria-hidden />{nothing ? tx("Tout est en place") : tx("L'essentiel est en place")}</h2>
+    <section aria-label={tx("Résumé")}>
+      <h2 className="flex items-center gap-2 text-xl font-bold"><CircleCheck size={20} className="shrink-0 text-ok" aria-hidden />{nothing ? tx("Tout est en place") : tx("L'essentiel est en place")}</h2>
       <p className="mt-1 text-sm text-muted">{tx("Voici ce que MyServices lit aujourd'hui sur votre réseau.")}</p>
       <dl className="mt-4 divide-y divide-line/60 rounded-lg border border-line">
         <Fact label={tx("Machines")} value={r.active}>{[...r.ways.map((w) => `${w.n} ${WAY[w.way]}`), ...(r.off ? [byCount(r.off, tx("{0} éteinte, à voir plus tard", r.off), tx("{0} éteintes, à voir plus tard", r.off))] : [])].join(" · ")}</Fact>
@@ -53,7 +52,6 @@ export function RecapView({ r, tools, skipped, onMachine, onStep }: Readonly<{
           {steps.map((s) => <li key={s.id}><button type="button" className={LINE} onClick={() => onStep(s.id)}><LineText what={s.title} detail={tx("étape passée")} /></button></li>)}
         </ul>
       </>}
-      <div className="mt-5 flex justify-end"><a href="#home" className={`${primary} no-underline`}>{tx("Aller au tableau de bord")}<ArrowRight size={14} aria-hidden /></a></div>
     </section>
   );
 }
@@ -62,6 +60,6 @@ export function RecapView({ r, tools, skipped, onMachine, onStep }: Readonly<{
 export function AssistantRecap({ snap, p, rev, onMachine, onStep }: Readonly<{ snap: Snapshot; p: AssistantProgress; rev: number; onMachine: (ip: string) => void; onStep: (id: AssistantStep) => void }>) {
   const [advice, setAdvice] = useState<Record<string, Advice> | null>(null), tools = useTools(snap, rev);
   useEffect(() => { read<{ advice: Record<string, Advice> }>("machines/advice").then((r) => setAdvice(r.advice)).catch(() => undefined); }, [snap.data.generated, rev]);
-  if (!advice) return null;
+  if (!advice) return <p className="text-sm text-muted">{tx("Chargement…")}</p>;
   return <RecapView r={recapOf(snap.data.machine_list, advice, p.accepted)} tools={tools} skipped={p.skipped} onMachine={onMachine} onStep={onStep} />;
 }

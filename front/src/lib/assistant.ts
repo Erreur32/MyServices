@@ -6,13 +6,13 @@ import type { Machine } from "../types";
 
 export type AssistantStep = "welcome" | "machine" | "network" | "access" | "tools";
 
-/** ready : l'étape existe vraiment ; sinon la page annonce qu'elle arrive et laisse passer */
-export const STEPS: { id: AssistantStep; title: string; ready: boolean }[] = [
-  { id: "welcome", title: tx("Bienvenue"), ready: true },
-  { id: "machine", title: tx("Cette machine"), ready: true },
-  { id: "network", title: tx("Le réseau"), ready: true },
-  { id: "access", title: tx("Lire chaque machine"), ready: true },
-  { id: "tools", title: tx("Vos applications"), ready: true },
+/** Les étapes où il y a quelque chose à voir ou à régler ; la page ajoute le résumé après elles */
+export const STEPS: { id: AssistantStep; title: string }[] = [
+  { id: "welcome", title: tx("Bienvenue") },
+  { id: "machine", title: tx("Cette machine") },
+  { id: "network", title: tx("Le réseau") },
+  { id: "access", title: tx("Lire chaque machine") },
+  { id: "tools", title: tx("Vos applications") },
 ];
 
 export interface AssistantProgress { current: AssistantStep; done: AssistantStep[]; skipped: AssistantStep[]; host: string; accepted: string[] }   // accepted : machines gardées avec leur méthode actuelle

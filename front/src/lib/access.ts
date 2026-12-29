@@ -115,12 +115,6 @@ export const isActive = (m: { ping?: boolean; disabled?: boolean }): boolean => 
 /** Ordre des machines : d'abord celles à finir, puis celles à optimiser, en dernier celles qui sont en place */
 export const STATUS_RANK: Record<AdviceStatus, number> = { todo: 0, optimize: 1, ok: 2 };
 
-/** Résumé de l'étape : combien de machines sont déjà lues aussi bien que par la méthode recommandée */
-export function summary(advice: Record<string, Advice>): { total: number; read: number } {
-  const all = Object.values(advice);
-  return { total: all.length, read: all.filter((a) => describeAdvice("", a).read).length };
-}
-
 /** Connecteurs à proposer pour une machine qu'un outil doit lire (box, passerelle…) : d'abord ceux dont le nom se retrouve dans la machine
  *  (« UniFi » dans le rôle d'une passerelle UniFi), puis les inventaires réseau (MynetworK lit la Freebox et UniFi). Quatre au plus. */
 export function connectorsFor<T extends { type: string; label: string; kinds: readonly string[] }>(m: { name: string; role?: string | null; icon?: string | null }, types: T[]): T[] {

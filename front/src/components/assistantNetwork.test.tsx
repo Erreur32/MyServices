@@ -26,12 +26,9 @@ describe("étape réseau de l'assistant", () => {
     const found = [host("10.0.0.2", { name: "srv", ssh_port: 22, hints: ["SSH"] }), host("10.0.0.3", { name: "plex", apps: ["Plex"], hints: ["web :32400"] }),
                    host("10.0.0.4", { name: "camera", hints: ["web :80"] }), host("10.0.0.9", { name: "deja" })];
     const html = render(scan({ found }), ["10.0.0.9"]);
-    expect(html).toContain("4 machines trouvées");
-    expect(html).toContain("1 déjà suivies");
-    expect(html).toContain("2 à suivre");
-    for (const t of ["srv", "plex", "Plex", "SSH", "1 autre appareil (caméras", "Machines › Appareils non suivis", "Relancer la recherche"]) expect(html, t).toContain(t);
+    expect([...html.matchAll(/<dt[^>]*>([^<]+)<\/dt><dd[^>]*>(\d+)</g)].map((m) => [m[1], m[2]])).toEqual([["Déjà suivies", "1"], ["À ajouter", "2"], ["Autres appareils", "1"]]);
+    for (const t of ["srv", "plex", "Plex", "SSH", "caméras, objets connectés", "Machines › Appareils non suivis", "relancez la recherche"]) expect(html, t).toContain(t);
     expect(html).not.toContain("camera");   // pas dans l'assistant : seulement un ping possible, à ajouter plus tard depuis Découverte
-    expect(html).not.toContain("Autres appareils");
     expect(html).toContain("Une machine manque ?");
     expect(html).not.toContain('href="#settings/discovery"');   // la phrase sur les autres appareils n'est pas un lien (on la prendrait pour un bouton)
     expect(html).not.toContain("deja");     // déjà suivie : pas proposée
@@ -44,11 +41,11 @@ describe("étape réseau de l'assistant", () => {
     expect(html).toContain("pc-bureau");
     expect(html).toContain("Windows");
     for (const t of ["cam<", "ampoule", ">tel<"]) expect(html, t).not.toContain(t);
-    expect(html).toContain("3 autres appareils");
+    expect(html).toMatch(/Autres appareils<\/dt><dd[^>]*>3</);
   });
 
   it("rien de nouveau : le dit simplement", () => {
-    expect(render(scan({ found: [host("10.0.0.9")] }), ["10.0.0.9"])).toContain("rien de nouveau à suivre");
+    expect(render(scan({ found: [host("10.0.0.9")] }), ["10.0.0.9"])).toContain("Rien à ajouter");
   });
 
   it("une machine en un mot : l'appli, sinon SSH, sinon la première étiquette", () => {
