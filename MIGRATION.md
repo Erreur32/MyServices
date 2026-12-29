@@ -20,7 +20,7 @@ Keep a copy of `config/` and `data/` before any update.
 
 **Fail2ban:** when BanviewR follows a machine under the same name, the agent leaves Fail2ban to it, and takes over again if BanviewR is silent.
 
-**Going back to 0.75.1:** start the older image, nothing else. It reads the new connectors, and agents 25 go back to reading everything. To find your exact former settings again, `config/config.json.avant-connecteurs` is the copy made before the change.
+**Going back to 0.75.1:** stop MyServices, put `config/config.json.avant-connecteurs` back as `config/config.json`, then start the older image. Without that copy, 0.75.1 shows each AdGuard Home twice (the machine's setting and the new connector). Settings changed since the update are lost. Agents 25 keep working and read everything again.
 
 ## 0.75.0 → 0.75.1
 

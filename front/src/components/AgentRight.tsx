@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { read, send } from "../api";
 import { changeCommand, npmEnv } from "../lib/agentAdd";
-import { npmProblem } from "../lib/agentCommand";
+import { backupDirs, npmProblem } from "../lib/agentCommand";
 import { act, input, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import type { AgentInfo, AgentsState } from "../types";
@@ -79,6 +79,9 @@ export function AgentFolders({ ip, dirs }: Readonly<{ ip: string; dirs: string[]
   const [state] = useAgents();
   const agent = state?.agents.find((a) => a.ip === ip && a.state !== "révoqué");
   if (!state || agent?.kind !== "linux" || !dirs.length) return null;
+  if (dirs.some((d) => backupDirs(d)[0] !== d)) {   // the installer refuses them too: the path goes in a root command
+    return <InfoNote tone="warn">{tx("L'agent n'accepte pas ce dossier : seuls les chemins complets sans espace, accent ni caractère spécial sont possibles.")}</InfoNote>;
+  }
   return (
     <div className={FRAME}>
       <p>{tx("L'agent de {0} n'a pas le droit de lire {1}. Collez cette commande sur la machine, en root ou avec sudo : elle ajoute le dossier et garde tout le reste.", agent.name, dirs.join(", "))}</p>

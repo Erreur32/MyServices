@@ -389,7 +389,8 @@ def agents_moves(request: Request):
         return denied
     from msv.core import apps_migration
     from msv.machines import agent_needs, agents
-    store, reports = agents_store(), agents_store().fresh_reports()
+    store = agents_store()
+    reports = store.fresh_reports()
     rows = [(a, agent_needs.unused(agents.skipped(reports.get(a["ip"], {}).get("report")))) for a in store.listing() if not a["revoked"]]
     virt = (read_produced(core.DATA_FILE) or {}).get("virtualization") or []
     return {"done": apps_migration.made(Path(core.CFG["state_dir"]) / apps_migration.STATE_FILE),
