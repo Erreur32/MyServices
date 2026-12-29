@@ -6,6 +6,7 @@ import { ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { read, type Snapshot } from "../api";
 import { activeNav, leaves, navGroups, type NavItem } from "../lib/tabs";
 import { cloudflareCounts } from "../lib/cloudflare";
+import { dnsCounts } from "../lib/dnsCompare";
 import { useRoute } from "../lib/route";
 import { HEADER_LOGOS, useFlyout, useHeaderLogo } from "../theme";
 import { securityFindings, type Area } from "../lib/securityFindings";
@@ -253,7 +254,7 @@ export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose
   const narrow = collapsed && !mobileOpen;   // the phone drawer always shows the names
   const [todo, setTodo] = useState(0), [fresh, setFresh] = useState(0);
   const security = useMemo(() => securityCounts(snap), [snap]);
-  const counts = useMemo(() => ({ ...totalCounts(snap), ...security, ...cloudflareCounts(snap), discovery: todo, "services-fresh": fresh }), [security, snap, todo, fresh]);   // what the discovery asks for, on Collection › Discovery; the new services to decide on
+  const counts = useMemo(() => ({ ...totalCounts(snap), ...security, ...cloudflareCounts(snap), ...dnsCounts(snap), discovery: todo, "services-fresh": fresh }), [security, snap, todo, fresh]);   // what the discovery asks for, on Collection › Discovery; the new services to decide on
   const toggle = () => setCollapsed((c) => {
     try { localStorage.setItem(KEY, c ? "0" : "1"); } catch { /* storage refused: the choice lasts this visit */ }
     return !c;

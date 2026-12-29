@@ -1,13 +1,13 @@
-// DNS in « state » mode: four figures, then two sub-pages. Servers holds what asks for an action: the sync, Cloudflare and instance cards, and
-// the table comparing each name, whose alerts are the page's. Details holds the rest: the sources of the check, the rewrites and the machine names.
+// DNS in three sub-pages. Overview: the figures, what to look at (one line per cause) and a card per DNS server. Domains: each name with what
+// NPM, every server and Cloudflare say of it, and one verdict. Records: everything the servers hold, and the names of the followed machines.
 // Without a DNS tool wired the page stays: the server asks the resolvers of the container.
-import { Cloud, ListChecks, Network as NetworkIcon, RefreshCw, Server } from "lucide-react";
+import { ChevronRight, Cloud, Network as NetworkIcon, RefreshCw, Server } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Snapshot } from "../api";
-import type { Dns, DnsServer, Rewrite } from "../types";
+import type { Dns, DnsRecord, DnsServer } from "../types";
 import { dnsSync } from "../lib/status";
 import type { Selected } from "../lib/filter";
-import { Badge, ChipButton, Dim, Empty, TableCard, type Tone } from "../components/ui";
+import { Badge, ChipButton, Dim, Empty, SearchBox, TableCard, type Tone } from "../components/ui";
 import { LABEL_BAND } from "../components/DetailSection";
 import { appIcon, dnsHostIcon } from "../lib/appIcons";
 import { plural, tx } from "../lib/i18n";
@@ -18,20 +18,22 @@ import { HistoryTile, useDnsHistory } from "../components/HistoryTile";
 import { BandwidthTile } from "../components/BandwidthTile";
 import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
 import type { Period } from "../lib/tileHistory";
-import { dnsFigures, dnsWatch, npmList, serverList, serverUp, type DnsFigures } from "../lib/dnsState";
-import { cloudCounts, compareKey, dnsCompare, isAlert, machineRanks, type CloudState, type CompareRow } from "../lib/dnsCompare";
-import { useSort } from "../lib/filter";
+import { dnsFigures, npmList, serverList, serverUp, type DnsFigures } from "../lib/dnsState";
+import { answerFits, compareKey, dnsRows, isAlert, machineRanks, todoGroups, viewOfRow, type CloudState, type CompareRow, type DnsView } from "../lib/dnsCompare";
+import { searchHit, useSort } from "../lib/filter";
+import { openEditor } from "../lib/editors";
 import { cloudflareZones } from "../lib/cloudflare";
 import { HeadTags } from "../components/HeadTags";
-import { ConnectorsLink, PageHead } from "../components/PageHead";
+import { PageHead } from "../components/PageHead";
 
 type RowTone = "ok" | "warn" | "bad";
+type DnsSync = NonNullable<Dns["sync"]>[string];
 type Row = [label: string, value: string, tone?: RowTone];
 const TEXT: Record<RowTone, string> = { ok: "text-ok", warn: "text-warn", bad: "text-bad" };
 
 /** Card of the page header (synchronisation, one per AdGuard server): coloured strip with icon, title, address and state, then label/value rows
  *  in two aligned columns separated by thin lines. */
-function InfoCard({ icon, title, sub, tone, state, rows, note }: Readonly<{ icon: ReactNode; title: string; sub?: string; tone: RowTone; state?: string; rows: Row[]; note?: string }>) {
+function InfoCard({ icon, title, sub, tone, state, rows, note, footer }: Readonly<{ icon: ReactNode; title: string; sub?: string; tone: RowTone; state?: string; rows: Row[]; note?: string; footer?: ReactNode }>) {
   const strip = "border-b border-line/60 bg-bg", frame = { ok: "border-line", warn: "border-warn/50", bad: "border-bad/50" }[tone];
   return (
     <section className={`overflow-hidden rounded-2xl border bg-card shadow-sm ${frame}`}>
@@ -52,6 +54,7 @@ function InfoCard({ icon, title, sub, tone, state, rows, note }: Readonly<{ icon
         ))}
       </dl>
       {note && <p className="border-t border-line/60 px-4 py-2 text-xs text-muted">{note}</p>}
+      {footer && <div className="flex items-center justify-between gap-3 border-t border-line/60 px-4 py-2 text-sm">{footer}</div>}
     </section>
   );
 }
@@ -85,8 +88,8 @@ function errorsText(s: { errors_24h?: number; errors_open?: number; last_error?:
 
 const MACHINE_STATE: Record<string, [Tone, string]> = { ok: ["ok", tx("résout vers la machine")], ailleurs: ["warn", tx("résout ailleurs")], absent: ["off", tx("pas de nom DNS")] };
 
-/** The four figures: resolution, DNS servers, sync, rewrites */
-function Figures({ g, fig, st, last, stamp, hours }: Readonly<{ g: Dns; fig: DnsFigures; st: { cls: RowTone; label: string }; last: number | null; stamp: string; hours: Period }>) {
+/** The four figures: resolution, DNS servers, what to look at, sync */
+function Figures({ g, fig, todo, st, last, stamp, hours }: Readonly<{ g: Dns; fig: DnsFigures; todo: { bad: number; warn: number }; st: { cls: RowTone; label: string }; last: number | null; stamp: string; hours: Period }>) {
   const hist = useDnsHistory(hours, stamp), now = Math.floor(Date.now() / 1000);
   const answered = (hist?.local ?? []).reduce((n, p) => n + p[1], 0), asked = (hist?.local ?? []).reduce((n, p) => n + p[2], 0);
   const sources = (hist?.external ?? []).map((e, i) => ({ id: e.ip, name: `${e.name} ${e.ip}`, color: i ? "rgb(var(--link))" : "rgb(var(--bad))", points: e.ms.length ? e.ms : null }));
@@ -95,18 +98,16 @@ function Figures({ g, fig, st, last, stamp, hours }: Readonly<{ g: Dns; fig: Dns
   let syncSub = tx("adguardhome-sync absent");
   if (g.resolver) syncSub = tx("sans objet");
   else if (last) syncSub = tx("dernière : {0}", hm(last));
-  let rwTone: "ok" | "warn" | undefined, rwSub = tx("aucune configuration lue");
-  if (fig.rewrites != null) {
-    rwTone = fig.diff ? "warn" : "ok";
-    rwSub = fig.diff ? plural(fig.diff, "différence entre instances", "différences entre instances") : tx("identiques sur chaque instance");
-  }
+  const total = todo.bad + todo.warn;
+  let todoTone: RowTone = "ok";
+  if (total) todoTone = todo.bad ? "bad" : "warn";
   return (
     <>
     <div className="flex flex-wrap gap-2.5 pb-1">
       <StatTile n={fig.domains ? `${fig.domainsOk}/${fig.domains}` : "-"} label={tx("Résolution")} tone={resTone} sub={tx("domaines NPM qui résolvent comme attendu")} />
       <HistoryTile n={`${fig.serversUp}/${fig.servers}`} label={tx("Serveurs DNS")} tone={fig.serversUp === fig.servers ? "ok" : "bad"} fact={g.resolver ? tx("résolveur du conteneur, aucun outil branché") : tx("serveurs qui répondent")} kind="strip" points={hist?.local ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0}/{1} répondent", p[1], p[2])} goodHigh />
+      <StatTile n={total} label={tx("À traiter")} tone={todoTone} sub={total ? tx("{0} à corriger, {1} à vérifier", todo.bad, todo.warn) : tx("rien à corriger")} />
       <StatTile n={st.label} label={tx("Synchro")} tone={g.resolver ? undefined : st.cls} sub={syncSub} />
-      <StatTile n={fig.rewrites ?? "-"} label={tx("Réécritures")} tone={rwTone} sub={rwSub} />
       {sources.some((x) => x.points) && <BandwidthTile label={tx("Latence DNS externe")} sources={sources} hours={hours} now={now} format={(v) => `${v} ms`} best="min" storeKey="ms.dnslatency.hidden" />}
     </div>
     {asked > 0 && <Dim>{tx("Test d'une vraie requête DNS à chaque collecte : les serveurs ont répondu {0} % du temps sur la période.", (Math.round((answered / asked) * 1000) / 10).toString().replace(".", ","))}</Dim>}
@@ -114,18 +115,45 @@ function Figures({ g, fig, st, last, stamp, hours }: Readonly<{ g: Dns; fig: Dns
   );
 }
 
-/** One card per DNS server: an AdGuard instance (its configuration) or the container's resolver */
-function ServerCard({ ip, v, origin }: Readonly<{ ip: string; v: Dns["servers"][string]; origin?: string }>) {
+const VIA = { agent: tx("Agent"), api: "API", ssh: "SSH" };
+const FOUND: Record<string, string> = { adguard: "AdGuard Home", pihole: "Pi-hole", dnsmasq: "dnsmasq", unbound: "Unbound", bind: "BIND", coredns: "CoreDNS" };
+
+/** The tool behind a server, by its name */
+function toolName(v: DnsServer): string {
+  if (v.resolver) return tx("résolveur du conteneur");
+  if (isTechnitium(v)) return "Technitium DNS";
+  if (isAdGuard(v)) return "AdGuard Home";
+  return v.found?.map((t) => FOUND[t] ?? t).join(", ") || tx("DNS local");
+}
+
+/** The settings of this very server, opened over the page: its connector, or the machine that declares it */
+function openSettings(ip: string, v: DnsServer): void {
+  openEditor(v.set ? { kind: "connector", ...v.set } : { kind: "machine", ip, tab: v.via === "ssh" ? "ssh" : "agent" });
+}
+
+function syncText(ip: string, sync?: DnsSync): string {
+  if (!sync) return tx("aucune");
+  if (sync.origin === ip) return tx("origine");
+  const done = sync.last_done?.[ip];
+  return done ? tx("copie, à {0}", hm(new Date(done).getTime())) : tx("indépendant");
+}
+
+/** One card per DNS server, whatever its tool */
+function ServerCard({ ip, v, sync, admin }: Readonly<{ ip: string; v: DnsServer; sync?: DnsSync; admin: boolean }>) {
   const ok = serverUp(v), logo = serverLogo(v);
   let state = tx("config illisible");
   if (ok) state = tx("répond");
   else if (v.readable || v.resolver) state = tx("requêtes perdues");
-  const conf: Row[] = v.resolver ? [[tx("Rôle"), tx("résolveur du conteneur, lu dans resolv.conf")]]
-    : [[tx("Réécritures"), v.readable ? String(v.rewrites) : "-"], [tx("Règles perso"), v.readable ? String(v.user_rules ?? "-") : "-"]];
+  const rows: Row[] = v.resolver ? [[tx("Rôle"), tx("lu dans resolv.conf")]]
+    : [...(v.via ? [[tx("Lu par"), VIA[v.via]] as Row] : []), [tx("Enregistrements"), v.readable ? String(v.rewrites) : "-"], [tx("Synchro"), syncText(ip, sync)]];
   return (
-    <InfoCard icon={logo ? <img src={logo} alt="" className="h-5 w-5" /> : <NetworkIcon size={18} className="text-muted" aria-hidden />} title={v.name} sub={origin === ip ? ip + tx(" · origine") : ip}
+    <InfoCard icon={logo ? <img src={logo} alt="" className="h-5 w-5" /> : <NetworkIcon size={18} className="text-muted" aria-hidden />} title={v.name} sub={`${toolName(v)} · ${ip}`}
       tone={ok ? "ok" : "bad"} state={state}
-      rows={[...conf, [tx("Requêtes sans réponse"), String(v.silent), v.silent ? "bad" : "ok"], ...(v.container ? [[tx("Conteneur"), v.container] as Row] : [])]} />
+      rows={[...(v.ms ? [[tx("Réponse"), `${v.ms} ms`] as Row] : []), ...rows, [tx("Sans réponse"), String(v.silent), v.silent ? "bad" : "ok"]]}
+      footer={!v.resolver && <>
+        <a href={`#dns/records/${ip}`} className="text-link hover:underline">{tx("Ses enregistrements")}</a>
+        {admin && <button type="button" onClick={() => openSettings(ip, v)} className="inline-flex items-center gap-0.5 text-link hover:underline">{tx("Régler")}<ChevronRight size={14} aria-hidden /></button>}
+      </>} />
   );
 }
 
@@ -166,16 +194,6 @@ const VERDICT: Partial<Record<CompareRow["tone"], [Tone, string]>> = { bad: ["ba
 const MACHINE_COLORS = ["text-apache", "text-npm", "text-loc", "text-accent"];   // the theme's colours that are neither a state nor the blue of the addresses
 const QUIET: Partial<Record<CompareRow["tone"], string>> = { info: tx("Info"), ok: tx("OK") };
 
-/** The Cloudflare card: how the names are served, and how many ask for a look */
-function CloudflareCard({ rows, zones }: Readonly<{ rows: CompareRow[]; zones: number }>) {
-  const n = cloudCounts(rows), logo = appIcon(["Cloudflare"]);
-  return (
-    <InfoCard icon={logo ? <img src={logo} alt="" className="h-5 w-5" /> : <Cloud size={18} className="text-muted" aria-hidden />} title="Cloudflare" sub={tx("{0}, lecture seule", plural(zones, "zone"))}
-      tone={n.alerts ? "warn" : "ok"} state={n.alerts ? tx("{0} à corriger", n.alerts) : tx("rien à corriger")}
-      rows={[[tx("Proxifiés"), String(n.proxied)], [tx("DNS seul"), String(n.dns)], [tx("Par joker"), String(n.wildcard)], [tx("Hors Cloudflare"), String(n.outside)]]} />
-  );
-}
-
 function CloudCell({ state }: Readonly<{ state: CloudState }>) {
   const [color, text] = CLOUD_TEXT[state];
   return <span className={`inline-flex items-center gap-1.5 ${color}`} title={state === "wildcard" ? tx("par joker") : undefined}>{state === "proxied" && <Cloud size={14} className="shrink-0 fill-current text-[#F38020]" aria-hidden />}{text}</span>;
@@ -189,48 +207,112 @@ function ManagerCell({ name }: Readonly<{ name: string }>) {
 
 function VerdictCell({ r }: Readonly<{ r: CompareRow }>) {
   const badge = VERDICT[r.tone];
-  return <span className="block min-w-0">{badge ? <Badge tone={badge[0]}>{badge[1]}</Badge> : <span className="text-xs text-muted">{QUIET[r.tone]}</span>}{r.verdict && <span className="mt-1 block text-xs text-muted">{r.verdict}</span>}</span>;
+  if (badge) return <Badge tone={badge[0]}>{badge[1]}</Badge>;
+  return r.waiting ? <Badge tone="info">{tx("Attend la synchro")}</Badge> : <span className="text-xs text-muted">{QUIET[r.tone]}</span>;
 }
 
-/** One line of the comparison, each column in the order of the table: domains in the text colour, each machine in its own, addresses in the mono blue */
-function compareCells(r: CompareRow, cloud: boolean, machine?: string): ReactNode[] {
-  return [
+/** What one server answers for a name: the address of the NPM is right, another one or none is not */
+function AnswerCell({ r, ip }: Readonly<{ r: CompareRow; ip: string }>) {
+  const got = r.servers?.[ip], fits = answerFits(r, ip);
+  if (!r.servers) return <Dim>-</Dim>;
+  if (!got) return <span className="text-xs text-warn">{tx("pas de réponse")}</span>;
+  let color = r.waiting ? "text-link" : "text-bad";
+  if (fits) color = "text-ok";
+  return <span className={`block min-w-0 break-words font-mono text-xs ${color}`}>{fits ? "✓" : "≠"} {got.length ? got.join(", ") : tx("aucune")}</span>;
+}
+
+const VIEW_LABEL: Record<DnsView, string> = { todo: tx("À traiter"), waiting: tx("Attend la synchro"), info: tx("Info"), ok: tx("OK"), all: tx("Tout") };
+const VIEW_ORDER: DnsView[] = ["todo", "waiting", "info", "ok", "all"];
+const MAX_COLUMNS = 3;   // servers shown in a column of their own; beyond, their answers share one
+
+/** Every name with what NPM, each server and Cloudflare say of it: it opens on what asks for an action, or on all the names when nothing does */
+function Domains({ g, rows, cloud, lit }: Readonly<{ g: Dns; rows: CompareRow[]; cloud: boolean; lit?: string }>) {
+  const [picked, setPicked] = useState<DnsView | null>(null), [query, setQuery] = useState("");
+  const count = (v: DnsView) => (v === "all" ? rows.length : rows.filter((r) => viewOfRow(r) === v).length);
+  const view = picked ?? (count("todo") ? "todo" : "all");
+  const shown = rows.filter((r) => (view === "all" || viewOfRow(r) === view) && searchHit([r.name, r.verdict, r.npm, r.answer].join(" "), query));
+  const { sorted, ...sort } = useSort(shown, compareKey, "tone");
+  const ranks = machineRanks(rows), servers = Object.entries(g.servers), split = servers.length <= MAX_COLUMNS;
+  const colorOf = (r: CompareRow) => { const rank = ranks.get(r.npm); return rank === undefined ? "text-muted" : MACHINE_COLORS[rank % MACHINE_COLORS.length]; };
+  const answers = split ? servers.map(([ip, v]) => ({ label: v.name, k: `srv:${ip}`, className: "w-[12%] truncate" })) : [{ label: tx("Réponses"), k: "answer", className: "w-[16%]" }];
+  const cols = [{ label: tx("Domaine"), k: "name", className: "w-[20%]" }, { label: tx("Verdict"), k: "tone", className: "w-[10rem]" }, { label: tx("Pourquoi"), k: "why" }, { label: tx("Attendu (NPM)"), k: "npm", className: "w-[14%]" },
+    ...answers, { label: cloud ? "Cloudflare" : tx("DNS géré par"), k: cloud ? "cloud" : "manager", className: "w-[12%]" }];
+  const cells = (r: CompareRow): ReactNode[] => [
     <span key="n" className="block min-w-0 break-words"><b className="font-semibold text-txt">{r.name}</b>{r.note && <span className="block text-xs text-muted">{r.note}</span>}</span>,
-    <span key="w" className="block min-w-0 break-words"><span className={`font-medium ${machine ?? "text-muted"}`}>{r.npm}</span>{r.npmIp && <span className="block font-mono text-xs text-link">{r.npmIp}</span>}</span>,
-    <ManagerCell key="m" name={r.manager} />,
-    ...(cloud ? [<span key="c">{r.cloud ? <CloudCell state={r.cloud} /> : "-"}</span>] : []),
-    <span key="a" className={`block min-w-0 break-words font-mono text-xs ${/\d/.test(r.answer) ? "text-link" : "text-muted"}`}>{r.answer}</span>,
     <VerdictCell key="v" r={r} />,
+    <span key="y" className="text-xs text-muted">{r.verdict || tx("tout concorde")}</span>,
+    <span key="w" className="block min-w-0 break-words"><span className={`font-medium ${colorOf(r)}`}>{r.npm}</span>{r.npmIp && <span className="block font-mono text-xs text-link">{r.npmIp}</span>}</span>,
+    ...(split ? servers.map(([ip]) => <AnswerCell key={ip} r={r} ip={ip} />) : [<span key="a" className="block break-words font-mono text-xs">{r.answer}</span>]),
+    cloud && r.cloud && r.cloud !== "outside" ? <CloudCell key="c" state={r.cloud} /> : <ManagerCell key="m" name={r.manager} />,
   ];
-}
-
-/** Everything that asks for an action and the state of every name: it opens on the alerts, or on all the names when there is none */
-function CompareTable({ g, rows, cloud, lit }: Readonly<{ g: Dns; rows: CompareRow[]; cloud: boolean; lit?: string }>) {
-  const [picked, setPicked] = useState<boolean | null>(null);
-  const alerts = rows.filter(isAlert), all = picked ?? alerts.length === 0;
-  const { sorted, ...sort } = useSort(all ? rows : alerts, compareKey, "tone");
-  const ranks = machineRanks(rows);
-  const colorOf = (r: CompareRow) => { const rank = ranks.get(r.npm); return rank === undefined ? undefined : MACHINE_COLORS[rank % MACHINE_COLORS.length]; };
-  const cols = [{ label: tx("Domaine"), k: "name", className: "w-[22%]" }, { label: tx("NPM (machine)"), k: "npm", className: "w-[18%]" }, { label: tx("DNS géré par"), k: "manager", className: "w-[11%]" },
-    ...(cloud ? [{ label: "Cloudflare", k: "cloud", className: "w-[12%]" }] : []), { label: g.resolver ? tx("Résolveur") : "AdGuard", k: "answer", className: "w-[14%]" }, { label: tx("Verdict"), k: "tone" }];
   return (
-    <div className="flex flex-col gap-2">
-      <fieldset className="flex flex-wrap items-center gap-1.5" aria-label={tx("Afficher")}>
-        <ChipButton on={!all} count={alerts.length} label={tx("Alertes")} onClick={() => setPicked(false)} />
-        <ChipButton on={all} count={rows.length} label={tx("Tout")} onClick={() => setPicked(true)} />
-      </fieldset>
-      <DataCard id="domains" lit={lit} title={tx("Alertes et comparaison par domaine")} tone={alerts.length ? "warn" : "ok"} tableWidth="min-w-[860px]" zebra sort={sort} cols={cols}
-        rows={sorted.map((r) => compareCells(r, cloud, colorOf(r)))} empty={tx("Aucune alerte DNS : tout répond et résout comme attendu.")} />
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {VIEW_ORDER.filter((v) => v === "todo" || v === "all" || count(v) > 0).map((v) => <ChipButton key={v} on={view === v} count={count(v)} label={VIEW_LABEL[v]} onClick={() => setPicked(v)} />)}
+        <SearchBox value={query} onChange={setQuery} placeholder={tx("Chercher un domaine")} className="ml-auto" />
+      </div>
+      <DataCard id="domains" lit={lit} title={tx("Domaines")} tone={count("todo") ? "warn" : "ok"} tableWidth="min-w-[1040px]" zebra sort={sort} cols={cols}
+        rows={sorted.map(cells)} rowKeys={sorted.map((r) => r.key)} empty={query ? tx("Aucun domaine ne correspond.") : tx("Aucune alerte DNS : tout répond et résout comme attendu.")} />
     </div>
   );
 }
 
-/** The counters of the rewrite checks: their tables only appear when one of them is not zero */
-function ChecksCard({ g, diff }: Readonly<{ g: Dns; diff: number }>) {
-  const invalid = g.invalid?.length ?? 0, total = diff + g.orphans.length + invalid;
-  const row = (label: string, n: number): Row => [label, String(n), n ? "warn" : "ok"];
-  return <InfoCard icon={<ListChecks size={18} className="text-muted" aria-hidden />} title={tx("Contrôles des réécritures")} sub={tx("entre les serveurs DNS")} tone={total ? "warn" : "ok"} state={plural(total, "écart")}
-    rows={[row(tx("Sur une seule instance"), diff), row(tx("Vers NPM sans host actif"), g.orphans.length), row(tx("Nom invalide"), invalid)]} />;
+/** What to look at, one line per cause; the names behind it are on the Domains page */
+function Todo({ rows }: Readonly<{ rows: CompareRow[] }>) {
+  const groups = todoGroups(rows);
+  return (
+    <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+      <h3 className="border-b border-line/60 bg-bg px-4 py-3 font-bold">{tx("À traiter")}</h3>
+      {groups.length === 0 && <p className="px-4 py-3 text-sm text-ok">{tx("Aucune alerte DNS : tout répond et résout comme attendu.")}</p>}
+      <ul className="divide-y divide-line/60 [&>li:nth-child(even)]:bg-bg/50">
+        {groups.map((x) => (
+          <li key={x.key} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
+            <span className="w-24 shrink-0"><Badge tone={x.tone === "bad" ? "bad" : "warn"}>{x.tone === "bad" ? tx("À corriger") : tx("À vérifier")}</Badge></span>
+            <span className="min-w-0 flex-1">
+              <b className="font-semibold">{x.rows.length > 1 ? plural(x.rows.length, "domaine") : x.rows[0].name}</b>{x.verdict && ` : ${x.verdict}`}
+              {x.rows.length > 1 && <span className="block truncate text-xs text-muted" title={x.rows.map((r) => r.name).join(", ")}>{x.rows.map((r) => r.name).join(", ")}</span>}
+            </span>
+            <a href="#dns/domains" className="shrink-0 whitespace-nowrap text-link hover:underline">{tx("Voir les domaines")}</a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const RECORD_STATE: Record<DnsRecord["state"], [Tone, string]> = {
+  npm: ["ok", tx("vers NPM")], direct: ["off", tx("direct, sans NPM")], waiting: ["info", tx("attend la synchro")],
+  diff: ["warn", tx("manque sur un serveur")], orphan: ["warn", tx("sans hôte NPM actif")], invalid: ["warn", tx("nom invalide")],
+};
+
+const recordKey = (r: DnsRecord, key: string): string => {
+  if (key === "answer") return r.answer;
+  if (key === "on") return r.on.join();
+  return key === "state" ? RECORD_STATE[r.state][1] : r.domain;
+};
+
+/** Every record of the servers, and the custom rules only one of them holds */
+function Records({ g, start, lit }: Readonly<{ g: Dns; start: string; lit?: string }>) {
+  const [server, setServer] = useState(start), [query, setQuery] = useState("");
+  useEffect(() => setServer(start), [start]);
+  const all = g.records ?? [], name = (ip: string) => g.servers[ip]?.name ?? ip;
+  const { sorted, ...sort } = useSort(all.filter((r) => (!server || r.on.includes(server)) && searchHit([r.domain, r.answer].join(" "), query)), recordKey, "domain");
+  const rules = g.user_rules_diff.filter((x) => !x.waiting);
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <ChipButton on={!server} count={all.length} label={tx("Tous les serveurs")} onClick={() => setServer("")} />
+        {Object.keys(g.servers).map((ip) => <ChipButton key={ip} on={server === ip} count={all.filter((r) => r.on.includes(ip)).length} label={name(ip)} onClick={() => setServer(ip)} />)}
+        <SearchBox value={query} onChange={setQuery} placeholder={tx("Chercher un nom ou une adresse")} className="ml-auto" />
+      </div>
+      <DataCard id="records" lit={lit} title={tx("Enregistrements")} tone="info" tableWidth="min-w-[720px]" zebra sort={sort}
+        cols={[{ label: tx("Nom"), k: "domain", className: "w-[36%]" }, { label: tx("Réponse"), k: "answer", className: "w-[20%]" }, { label: tx("Présent sur"), k: "on", className: "w-[22%]" }, { label: tx("État"), k: "state" }]}
+        rows={sorted.map((r) => [<b key="d" className="font-medium">{r.domain}</b>, <span key="a">{code(r.answer)}</span>, <span key="o" className="text-muted">{r.on.map(name).join(", ")}</span>, <Badge key="s" tone={RECORD_STATE[r.state][0]} outline>{RECORD_STATE[r.state][1]}</Badge>])}
+        rowKeys={sorted.map((r) => `${r.domain}/${r.answer}`)} empty={g.records ? tx("Aucun enregistrement.") : tx("Les enregistrements arrivent à la prochaine collecte.")} />
+      {rules.length > 0 && <DataCard title={tx("Règles perso présentes sur un seul serveur")} tone="warn" cols={[{ label: tx("Règle"), className: "w-[65%]" }, { label: tx("Seulement sur") }]}
+        rows={rules.map((x) => [<span key="r">{code(x.rule ?? "")}</span>, <b key="o" className="font-medium">{name(x.only ?? "")}</b>])} />}
+    </>
+  );
 }
 
 /** What the check asks and reads */
@@ -241,48 +323,31 @@ function SourcesCard({ g, machineList }: Readonly<{ g: Dns; machineList: { ip: s
     note={g.resolver ? tx("Chaque domaine des hosts NPM actifs est demandé au résolveur que MyServices utilise.") : tx("Chaque domaine des hosts NPM actifs est demandé à chaque serveur DNS ; réécritures et règles perso lues dans la configuration de chacun.")} />;
 }
 
-/** « Details »: the sources and the rewrites side by side, and the tables of a rewrite problem above them when there is one */
-function AllTables({ g, machineList, lit, st, diff }: Readonly<{ g: Dns; machineList: { ip: string; name: string }[]; lit?: string; st: { cls: RowTone }; diff: Rewrite[] }>) {
-  const sync = Object.values(g.sync || {})[0];
-  const name = (ip?: string) => (ip && g.servers[ip]?.name) || ip || "?";
+/** The name of each followed machine, asked to the DNS servers */
+function MachineNames({ g, lit }: Readonly<{ g: Dns; lit?: string }>) {
   const machines = g.machines ?? [];
   return (
-    <div className="flex flex-col gap-4">
-      {!g.resolver && <>
-        <DataCard id="diff" lit={lit} title={tx("Présent sur une seule instance")} tone="bad" cols={[{ label: tx("Entrée"), className: "w-[55%]" }, { label: tx("Seulement sur") }]}
-          rows={diff.map((x) => [<span key="e">{x.rule ? <>{tx("règle")} {code(x.rule)}</> : code(`${x.domain} → ${x.answer}`)}</span>, <b key="o" className="font-medium">{name(x.only)}</b>])}
-          note={sync && st.cls === "warn" ? `Synchro à l'heure : sera recopié au prochain passage. Toujours modifier sur ${name(sync.origin)}.` : undefined} />
-        <DataCard id="orphans" lit={lit} title={tx("Réécritures vers NPM sans host NPM actif")} tone="warn" cols={[{ label: tx("Domaine"), className: "w-[38%]" }, { label: tx("Réponse"), className: "w-[22%]" }, { label: tx("Pourquoi") }]}
-          rows={g.orphans.map((x) => [<b key="d" className="font-medium">{x.domain}</b>, <span key="a">{code(x.answer)}</span>, <span key="w" className="text-muted">{x.why}</span>])} />
-        <DataCard id="invalid" lit={lit} title={tx("Réécritures au nom invalide (jamais résolues)")} tone="warn" cols={[{ label: tx("Domaine"), className: "w-[55%]" }, { label: tx("Réponse") }]}
-          rows={(g.invalid || []).map((x) => [<b key="d" className="font-medium">{x.domain}</b>, <span key="a">{code(x.answer)}</span>])} />
-      </>}
-      <div className="grid items-start gap-3 md:grid-cols-2">
-        {!g.resolver && <ChecksCard g={g} diff={diff.length} />}
-        <SourcesCard g={g} machineList={machineList} />
-        {!g.resolver && <DataCard title={tx("Réécritures directes, sans NPM")} tone="info" cols={[{ label: tx("Domaine"), className: "w-[55%]" }, { label: tx("Réponse") }]}
-          rows={(g.direct || []).map((x) => [<b key="d" className="font-medium">{x.domain}</b>, <span key="a">{code(x.answer)}</span>])} empty={tx("Aucune réécriture directe.")} />}
-        <DataCard id="machines" lit={lit} title={tx("Noms des machines suivies")} tone={machines.some((m) => m.state === "ailleurs") ? "warn" : "info"} cols={[{ label: tx("Machine"), className: "w-[32%]" }, { label: "IP", className: "w-[28%]" }, { label: tx("État") }]}
-          rows={machines.map((m) => [<b key="n" className="font-medium">{m.name}</b>, <span key="ip">{code(m.ip)}</span>, <span key="s" className="flex flex-wrap items-center gap-1.5"><Badge tone={MACHINE_STATE[m.state][0]} outline plainText>{MACHINE_STATE[m.state][1]}</Badge>{m.state === "ailleurs" && <span className="font-mono text-xs">{m.answer.join(", ")}</span>}</span>])}
-          empty={tx("Aucune machine suivie.")} note={tx("Le nom de chaque machine est demandé tel quel, puis avec les domaines de recherche du résolveur. Pas de nom DNS n'est pas une faute : beaucoup de réseaux n'en donnent pas aux machines.")} />
-      </div>
-    </div>
+    <DataCard id="machines" lit={lit} title={tx("Noms des machines suivies")} tone={machines.some((m) => m.state === "ailleurs") ? "warn" : "info"} cols={[{ label: tx("Machine"), className: "w-[32%]" }, { label: "IP", className: "w-[28%]" }, { label: tx("État") }]}
+      rows={machines.map((m) => [<b key="n" className="font-medium">{m.name}</b>, <span key="ip">{code(m.ip)}</span>, <span key="s" className="flex flex-wrap items-center gap-1.5"><Badge tone={MACHINE_STATE[m.state][0]} outline plainText>{MACHINE_STATE[m.state][1]}</Badge>{m.state === "ailleurs" && <span className="font-mono text-xs">{m.answer.join(", ")}</span>}</span>])}
+      empty={tx("Aucune machine suivie.")} note={tx("Le nom de chaque machine est demandé tel quel, puis avec les domaines de recherche du résolveur. Pas de nom DNS n'est pas une faute : beaucoup de réseaux n'en donnent pas aux machines.")} />
   );
 }
 
-/** Sub-pages of DNS in the side menu (#dns/<view>); « watch » is no longer in the menu: its old address opens the servers, where the alerts are */
-const VIEWS = ["watch", "servers", "all"] as const;
+/** Sub-pages of DNS in the side menu (#dns/<view>); « watch » and « all » are the former addresses of the domains and of the records */
+const VIEWS = ["servers", "domains", "records", "watch", "all"] as const;
 type View = (typeof VIEWS)[number];
-/** The sub-page holding a section: the alerts and the cards are on the servers, the tables of a rewrite problem in « Details » */
-const viewOf = (anchor: string): View => (anchor === "servers" || anchor === "domains" ? "servers" : "all");
+/** The sub-page holding a section: the tables of a rewrite problem are now states of the records */
+const VIEW_OF: Record<string, View> = { servers: "servers", domains: "domains" };
+const viewOf = (anchor: string): View => VIEW_OF[anchor] ?? "records";
+const LIT: Record<string, string> = { diff: "records", orphans: "records", invalid: "records" };
 
 export function Dns({ snap, initial }: Readonly<{ snap: Snapshot; initial?: Selected }>) {
   const g = snap.data.dns;
   const [hours, setHours] = usePeriod();
-  const want = initial?.anchor?.[0];
+  const asked = initial?.anchor?.[0], want = asked && (LIT[asked] ?? asked);
   const [lit, setLit] = useState(want);
   const at = Date.parse(snap.data.generated);
-  const view = usePageView(useRoute(), "dns", VIEWS, want ? viewOf(want) : "servers");
+  const route = useRoute(), view = usePageView(route, "dns", VIEWS, want ? viewOf(want) : "servers");
   useEffect(() => {
     if (!want) return;
     document.getElementById(`dns-${want}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -290,7 +355,7 @@ export function Dns({ snap, initial }: Readonly<{ snap: Snapshot; initial?: Sele
     return () => clearTimeout(t);
   }, [want]);
   if (!g) return <Empty>{tx("Aucun serveur DNS joignable depuis MyServices : ni outil DNS branché, ni résolveur dans le conteneur.")}</Empty>;
-  const st = dnsSync(g, at), sync = Object.values(g.sync || {})[0];
+  const admin = snap.me.role === "admin", st = dnsSync(g, at), sync = Object.values(g.sync || {})[0];
   const last = sync?.last_done ? Math.max(...Object.values(sync.last_done).map((t) => new Date(t).getTime())) : null;
   const all = [...g.rewrites_diff, ...g.user_rules_diff];
   const diff = all.filter((x) => !x.waiting), waiting = all.length - diff.length;   // a fresh difference waits one sync turn before it counts
@@ -300,18 +365,26 @@ export function Dns({ snap, initial }: Readonly<{ snap: Snapshot; initial?: Sele
   const fig = dnsFigures(g, snap.data.hosts, at);
   const tools = g.resolver ? tx("résolveur du conteneur : {0}", g.resolver.servers.join(", ")) : toolsText(g);
   const machines = g.machines ?? [], zones = cloudflareZones(snap);
-  const rows = dnsCompare(g, snap.data.hosts, snap.data.machine_list, zones, dnsWatch(g, snap.data.hosts, at));
+  const rows = dnsRows(snap, g);
+  const alerts = rows.filter(isAlert), bad = alerts.filter((r) => r.tone === "bad").length;
+  const synced = !g.resolver && (!!sync || Object.keys(g.servers).length > 1);
   return (
     <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={NetworkIcon} title={tx("DNS")} tags={<HeadTags counts={[plural(fig.domains, "domaine contrôlé", "domaines contrôlés"), machines.length > 0 ? plural(machines.length, "nom de machine", "noms de machine") : ""]} sources={[tools]} at={snap.data.generated} />} actions={<>{snap.me.role === "admin" && <ConnectorsLink types={["adguard", "pihole", "technitium", "dns-agent"]} />}<PeriodSwitch value={hours} onChange={setHours} /></>} />
-      <Figures g={g} fig={fig} st={st} last={last} stamp={String(at ?? "")} hours={hours} />
-      {view === "all" ? <AllTables g={g} machineList={snap.data.machine_list} lit={lit} st={st} diff={diff} /> : <>
-        <Anchor id="servers" lit={lit}><div className="grid items-start gap-3 md:grid-cols-2">
-          {!g.resolver && (Object.keys(g.sync ?? {}).length > 0 || Object.keys(g.servers).length > 1) && <SyncCard g={g} st={st} last={last} content={content} diffCount={diff.length} />}
-          {zones.length > 0 && <CloudflareCard rows={rows} zones={zones.length} />}
-          {Object.entries(g.servers).map(([ip, v]) => <ServerCard key={ip} ip={ip} v={v} origin={sync?.origin} />)}
+      <PageHead icon={NetworkIcon} title={tx("DNS")} tags={<HeadTags counts={[plural(fig.domains, "domaine contrôlé", "domaines contrôlés"), machines.length > 0 ? plural(machines.length, "nom de machine", "noms de machine") : ""]} sources={[tools]} at={snap.data.generated} />}
+        actions={view === "servers" ? <PeriodSwitch value={hours} onChange={setHours} /> : undefined} />
+      {view === "servers" && <>
+        <Figures g={g} fig={fig} todo={{ bad, warn: alerts.length - bad }} st={st} last={last} stamp={String(at ?? "")} hours={hours} />
+        <Todo rows={rows} />
+        <Anchor id="servers" lit={lit}><div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {Object.entries(g.servers).map(([ip, v]) => <ServerCard key={ip} ip={ip} v={v} sync={sync} admin={admin} />)}
+          {synced && <SyncCard g={g} st={st} last={last} content={content} diffCount={diff.length} />}
         </div></Anchor>
-        <CompareTable g={g} rows={rows} cloud={zones.length > 0} lit={lit} />
+      </>}
+      {(view === "domains" || view === "watch") && <Domains g={g} rows={rows} cloud={zones.length > 0} lit={lit} />}
+      {(view === "records" || view === "all") && <>
+        {!g.resolver && <Records g={g} start={route.split("/")[2] ?? ""} lit={lit} />}
+        <MachineNames g={g} lit={lit} />
+        <SourcesCard g={g} machineList={snap.data.machine_list} />
       </>}
     </div>
   );

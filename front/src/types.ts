@@ -111,7 +111,7 @@ export interface Host {
   nginx_online?: boolean;
   webcheck?: WebCheck & { hsts?: boolean; headers_ok?: number; headers_total?: number; checked?: number };
   uptime?: { name?: string; status: string; response_ms?: number | null; cert_days?: number | null }[];
-  dns?: { issues: [string, ...unknown[]][]; rewrites?: unknown[]; answers?: Record<string, Record<string, string[] | null>> };
+  dns?: { issues: [string, ...unknown[]][]; waiting?: string[]; rewrites?: unknown[]; answers?: Record<string, Record<string, string[] | null>> };
   web?: string;
   by_agent?: boolean;   // silent port (no web page) whose state comes from the agent report: followed live without any connection
   direct_ok?: boolean;
@@ -181,6 +181,10 @@ export interface DnsServer {
   silent: number;
   resolver?: boolean;   // a resolver of the container itself (no DNS tool wired): it answers, but holds no configuration to read
   tool?: "adguard" | "dns-agent" | "technitium";   // the connector that reads it; absent before 0.48 (then AdGuard)
+  found?: string[] | null;   // read by the agent: the tools it found there (pihole, unbound, coredns…)
+  via?: "agent" | "api" | "ssh";   // how its records are read
+  set?: { type: string; name: string } | null;   // the connector that holds its settings; null: the machine declares it
+  ms?: number | null;   // time it took to answer a real query
 }
 
 export interface Rewrite {
@@ -194,7 +198,10 @@ export interface Rewrite {
   enabled?: boolean;
 }
 
+export interface DnsRecord { domain: string; answer: string; on: string[]; state: "npm" | "direct" | "diff" | "waiting" | "orphan" | "invalid" }
+
 export interface Dns {
+  records?: DnsRecord[];   // every active record of the servers read; absent from an older collection
   npm_ips?: Record<string, string>;   // NPM connector name -> address of its machine
   zones?: Record<string, string>;   // domain -> who runs its DNS, read from its NS
   resolver?: { servers: string[]; search: string[] } | null;   // set when no DNS tool is wired: the resolvers asked and the search domains

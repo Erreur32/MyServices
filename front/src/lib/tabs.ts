@@ -58,8 +58,9 @@ export const NAV: NavGroup[] = [
       ]),
     ] },
     { id: "dns", hash: "dns", tab: "dns", icon: Network, label: tx("DNS"), subs: [
-      sub("dns-servers", "dns/servers", "dns", Server, tx("Serveurs")),
-      sub("dns-all", "dns/all", "dns", Layers, tx("Détails")),
+      sub("dns-servers", "dns/servers", "dns", LayoutDashboard, tx("Vue d'ensemble")),
+      sub("dns-domains", "dns/domains", "dns", Globe, tx("Domaines")),
+      sub("dns-records", "dns/records", "dns", List, tx("Enregistrements")),
     ] },
     { id: "cloudflare", hash: "cloudflare/overview", tab: "cloudflare", icon: Cloud, label: "Cloudflare", subs: [
       sub("cloudflare-overview", "cloudflare/overview", "cloudflare", LayoutDashboard, tx("Vue d'ensemble")),

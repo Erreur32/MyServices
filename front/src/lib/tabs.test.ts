@@ -86,6 +86,7 @@ describe("lib/tabs", () => {
     expect(navTrail("#virtualization").sub).toBeUndefined();
     expect(navTrail("#dns/servers").item?.id).toBe("dns");
     expect(navTrail("#dns/servers").sub?.id).toBe("dns-servers");
+    expect(navTrail("#dns/records").sub?.id).toBe("dns-records");
     expect(navTrail("#profile")).toEqual({});
   });
   it("tabFromHash lit l'adresse (ancien lien, onglet connu, inconnu)", () => {
