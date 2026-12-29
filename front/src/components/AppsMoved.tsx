@@ -1,5 +1,5 @@
 // The applications that moved from the agent (or SSH) to a connector: what was taken over, what is left to do, the root rights a machine can take
-// back. On the dashboard until it is closed (this browser), and always on Machines › Agents. Admin only.
+// back. Machines › Agents shows it all; the dashboard only what is left to do, until it is closed (this browser). Admin only.
 import { ListChecks, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { read } from "../api";
@@ -20,6 +20,8 @@ const RIGHT: Record<string, string> = { dns: tx("DNS local"), npm: "Nginx Proxy 
 const how = (via: string) => (via === "agent" ? tx("par l'agent") : tx("par SSH"));
 
 export const movesCount = (m: Moves) => m.done.length + m.proxmox.length + m.unused.length;
+/** Without what was taken over by itself */
+export const movesToDo = (m: Moves): Moves => ({ ...m, done: [] });
 
 /** The three lists; an empty one is not shown */
 export function MovesList({ m }: Readonly<{ m: Moves }>) {
@@ -69,19 +71,20 @@ const wasClosed = () => {
 
 export function AppsMovedBanner() {
   const moves = useMoves(), [closed, setClosed] = useState(wasClosed);
-  if (closed || !moves || !(moves.done.length + moves.proxmox.length)) return null;   // rights to take back alone are no news
+  const todo = moves && movesToDo(moves);
+  if (closed || !todo || !movesCount(todo)) return null;
   const close = () => {
     try { localStorage.setItem(CLOSED, "1"); } catch { /* private browsing: closed for this page only */ }
     setClosed(true);
   };
   return (
-    <aside className="rounded-2xl border border-link/50 bg-link/5 px-4 py-3" aria-label={tx("Applications lues par des connecteurs")}>
+    <aside className="rounded-2xl border border-link/50 bg-link/5 px-4 py-3" aria-label={tx("À faire après la mise à jour")}>
       <div className="mb-2 flex items-center gap-3">
         <ListChecks size={18} className="shrink-0 text-link" aria-hidden />
-        <p className="min-w-0 flex-1 text-sm text-muted"><b className="text-txt">{tx("Les applications ont maintenant leur connecteur")}</b>{" · "}{tx("l'agent lit la machine, les connecteurs lisent les applications. À retrouver dans Machines › Agents.")}</p>
+        <b className="min-w-0 flex-1 text-sm">{tx("À faire après la mise à jour")}</b>
         <button type="button" aria-label={tx("Fermer")} className="rounded-lg p-1.5 text-dim hover:bg-bg2 hover:text-txt" onClick={close}><X size={16} aria-hidden /></button>
       </div>
-      <MovesList m={moves} />
+      <MovesList m={todo} />
     </aside>
   );
 }

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { npmEnv, changeCommand } from "../lib/agentAdd";
 import { readByAgent } from "../lib/connectorModes";
-import { MovesList, movesCount, type Moves } from "./AppsMoved";
+import { MovesList, movesCount, movesToDo, type Moves } from "./AppsMoved";
 
 const none: Moves = { done: [], proxmox: [], unused: [] };
 const html = (m: Partial<Moves>) => renderToStaticMarkup(<MovesList m={{ ...none, ...m }} />);
@@ -14,6 +14,10 @@ describe("applications moved to their connector", () => {
     const done = html({ done: [{ name: "web 1", ip: "10.0.0.2", via: "agent" }] });
     expect(done).toContain("#settings/connectors/adguard/web%201");
     expect(done.match(/<section/g)).toHaveLength(1);
+  });
+  it("has nothing to do for what was taken over by itself", () => {
+    expect(movesCount(movesToDo({ ...none, done: [{ name: "web", ip: "10.0.0.2", via: "ssh" }] }))).toBe(0);
+    expect(movesCount(movesToDo({ ...none, proxmox: [{ name: "pve", ip: "10.0.0.3", via: "ssh" }] }))).toBe(1);
   });
   it("gives each machine the command that takes back only what it no longer needs", () => {
     const out = html({ unused: [{ name: "pve", ip: "10.0.0.3", url: "http://10.0.0.1:8090", drop: ["dns", "pve"] }] });

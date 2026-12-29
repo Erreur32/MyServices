@@ -4790,9 +4790,6 @@ export const EN: Record<string, string> = {
   "Créer le connecteur": "Create the connector",
   "Facultatif : retirer les droits devenus inutiles": "Optional: take back the rights no longer needed",
   "L'agent ne lit plus ces applications, mais garde le droit de le faire. Pour le retirer, collez la commande sur la machine, en root ou avec sudo. Le reste est gardé.": "The agent no longer reads these applications but still has the right to. To take it back, paste the command on the machine, as root or with sudo. The rest is kept.",
-  "Applications lues par des connecteurs": "Applications read by connectors",
-  "Les applications ont maintenant leur connecteur": "The applications now have their connector",
-  "l'agent lit la machine, les connecteurs lisent les applications. À retrouver dans Machines › Agents.": "the agent reads the machine, the connectors read the applications. Also in Machines › Agents.",
   "Machine Linux lue par SSH : un agent la relirait chaque minute, sans clé SSH. Les applications (NPM, AdGuard, Proxmox) se lisent par leur connecteur.": "Linux machine read over SSH: an agent would read it every minute, without an SSH key. The applications (NPM, AdGuard, Proxmox) are read by their connector.",
   "Machine Linux : un petit agent la lit chaque minute, sans clé SSH à autoriser. Les applications (NPM, AdGuard, Proxmox) se lisent par leur connecteur ; le SSH reste possible si l'agent ne peut pas être installé.": "Linux machine: a small agent reads it every minute, with no SSH key to authorize. The applications (NPM, AdGuard, Proxmox) are read by their connector; SSH stays possible if the agent cannot be installed.",
   "DNS local : AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND ou CoreDNS, lus seulement si un connecteur le demande. Sans eux : décochez, l'agent garderait un droit root pour rien.": "Local DNS: AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND or CoreDNS, read only when a connector asks for it. Without them: untick, the agent would keep a root right for nothing.",
@@ -4804,4 +4801,5 @@ export const EN: Record<string, string> = {
   "En dernier recours (Mac, ESXi sans API, agent impossible) : MyServices s'y connecte avec sa propre clé, en lecture seule. Machines › Connexions SSH dit, machine par machine, s'il sert encore.": "As a last resort (Mac, ESXi without API, no agent possible): MyServices connects with its own key, read-only. Machines › SSH connections says, machine by machine, whether it is still of use.",
   "Aucun hyperviseur trouvé : Proxmox VE, VMware ESXi, vCenter, Unraid et Proxmox Datacenter Manager se lisent par leur connecteur ; KVM / libvirt, Incus / LXD et Hyper-V par l'agent.": "No hypervisor found: Proxmox VE, VMware ESXi, vCenter, Unraid and Proxmox Datacenter Manager are read by their connector; KVM / libvirt, Incus / LXD and Hyper-V by the agent.",
   "L'agent n'accepte pas ce dossier : seuls les chemins complets sans espace, accent ni caractère spécial sont possibles.": "The agent does not accept this folder: only full paths without spaces, accents or special characters are possible.",
+  "À faire après la mise à jour": "To do after the update",
 };
