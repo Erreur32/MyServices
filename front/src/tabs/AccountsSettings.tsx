@@ -211,16 +211,19 @@ function SessionDays() {
   const [days, setDays] = useState(""), [note, setNote] = useState<Note>(null), [cur, setCur] = useState<number | null>(null);
   useEffect(() => { read<{ days: number }>("me/sessions").then((r) => { setCur(r.days); setDays(String(r.days)); }).catch(() => undefined); }, []);
   const n = Number(days), valid = Number.isInteger(n) && n >= 1 && n <= 90;
-  const save = async (e: Submitted) => {
-    e.preventDefault();
-    if (valid && await act(() => send("PUT", "security/session-days", { days: n }), tx("enregistré : {0} jours", n), setNote)) setCur(n);
+  /** Saved as soon as it changes: a click on a length, or leaving the field (Enter too); a wrong number goes back to the saved one */
+  const save = async (d: number) => {
+    if (d === cur) return;
+    if (await act(() => send("PUT", "security/session-days", { days: d }), tx("enregistré : {0} jours", d), setNote)) setCur(d);
+    else setDays(String(cur ?? ""));
   };
+  const leave = () => { if (valid) void save(n); else setDays(String(cur ?? "")); };
   return (
-    <Panel icon={Timer} title={tx("Durée des sessions")} onSubmit={save} foot={<button type="submit" className={primary} disabled={!valid || n === cur}>{tx("Enregistrer")}</button>}>
+    <Panel icon={Timer} title={tx("Durée des sessions")} onSubmit={(e: Submitted) => { e.preventDefault(); leave(); }}>
       <PanelRow label={tx("Jours")}>
-        {DAYS.map((d) => <button key={d} type="button" aria-pressed={n === d} onClick={() => setDays(String(d))}
+        {DAYS.map((d) => <button key={d} type="button" aria-pressed={n === d} onClick={() => { setDays(String(d)); void save(d); }}
           className={`rounded-full border px-2.5 py-1 text-xs font-medium ${n === d ? "border-link bg-link/15 text-txt" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`}>{d}</button>)}
-        <input className={`${input} !w-20 py-1`} type="number" min={1} max={90} value={days} onChange={(e) => setDays(e.target.value)} aria-label={tx("Jours")} />
+        <input className={`${input} !w-20 py-1`} type="number" min={1} max={90} value={days} onChange={(e) => setDays(e.target.value)} onBlur={leave} aria-label={tx("Jours")} />
       </PanelRow>
       <PanelNotes>
         <NoteLine note={note} />

@@ -37,7 +37,7 @@ Step by step, with the way back: [MIGRATION.md](MIGRATION.md).
 - **Notifications, three pages in place of five**: Channels (where it goes), Messages (what is sent), Sent. « Messages » brings together the alert rules and « My notifications », in two parts: as soon as something happens, and at a set time. The examples are models in the window of a new message. Your rules and notifications are kept as they are, and the former addresses still work. Look there for a rule and a live notification about the same events: each sends its own message.
 - **Notifications, compact cards** in place of lines across the page, each with its switch and everything it follows. A channel shows the active rules that use it and its last sending.
 - **Notifications › Sent**: one table, filtered by channel; the reports no longer show twice.
-- **Accounts › Sessions and proxy**: the open sessions of every account are listed under their length (account, address, dates), and an administrator can close any of them.
+- **Accounts › Sessions and proxy**: the length of the sessions is saved as soon as it changes. The open sessions of every account are listed under their length (account, address, dates), and an administrator can close any of them.
 - **Discovery**: the rhythm of the network search (« every 6 h ») opens its setting, ready to change.
 - **Side menu**: the version stands next to the logo, and the button that folds the menu is a plain icon.
 - **« Fleet in figures » is a tab of Availability**, no longer an entry of the menu; its address has not changed.

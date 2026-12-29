@@ -1,5 +1,5 @@
-// The compact cards of Notifications (a channel, a rule, a message, an example): a fixed width, side by side, since each says little and
-// a line across the page would be mostly empty. Its name and switch on top, its facts, then its buttons.
+// The compact cards of Notifications (a channel, a rule, a message, an example): the same width everywhere, side by side over
+// the page, since each says little and a line across the page would be mostly empty. Its name and switch on top, its facts, then its buttons.
 import { Plus, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { danger, quiet, type Note } from "../lib/forms";
@@ -11,7 +11,7 @@ const SMALL = "px-2.5 py-1 text-xs";
 export const tileButton = `${quiet} ${SMALL}`;
 
 export function TileGrid({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
-  return <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),23rem))] gap-4" aria-label={label}>{children}</ul>;
+  return <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,23rem),1fr))] gap-4" aria-label={label}>{children}</ul>;
 }
 
 /** The dashed tile that adds one more */
