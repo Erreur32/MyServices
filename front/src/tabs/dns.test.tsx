@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Snapshot } from "../api";
 
 vi.stubGlobal("location", { hash: "#dns" });
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => undefined });
+vi.stubGlobal("localStorage", { getItem: (k: string) => (k === "myservices-lang" ? "fr" : null), setItem: () => undefined });   // the language is set: the CI machines are in English
 const { Dns } = await import("./Dns");
 
 const answers = { "app.lan": { "10.0.0.2": ["10.0.0.1"], "10.0.0.3": [] } };
