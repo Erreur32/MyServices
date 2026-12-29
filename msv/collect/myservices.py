@@ -1817,6 +1817,7 @@ def main():
     linked = api_link.by_machine([*services_status, *network, *security, *containers, *virtualization], {m["ip"] for m in machines_out})
     services_status += [fb for row in network if row.get("connector") == "mynetwork" and (fb := mynetwork_conn.freebox_status(row))]   # Freebox read through MynetworK
     # Proxmox hosts read by their agent or SSH (after api_link: SSH is not an API badge), unless a connector just read them
+    pve_ssh.place(virtualization, rows, {m["ip"] for m in machines_out})
     pve_taken = pve_ssh.answering(virtualization)
     pve_agent = pve_ssh.agent_rows(agent_fresh, machines_out, pve_taken)
     virtualization = pve_ssh.in_reserve(virtualization, pve_agent + pve_ssh.rows(machines_out, sshc, pve_taken | {r["ip"] for r in pve_agent}))

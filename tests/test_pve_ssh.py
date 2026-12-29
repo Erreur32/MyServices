@@ -94,6 +94,17 @@ class PveSsh(unittest.TestCase):
         self.assertEqual(pve_ssh.in_reserve([failed, other], [read]), [other, read])
         self.assertEqual(pve_ssh.in_reserve([failed], [{**read, "ok": False}]), [failed])   # neither answers: one row, not two
 
+    def test_a_connector_whose_address_is_a_name_is_put_on_its_machine(self):
+        rows = [{"type": "proxy", "domains": ["PVE.example.org"], "ip": "10.0.0.5"}, {"type": "local", "domains": ["dns.example.org"], "ip": "10.0.0.9"}]
+        row = lambda url: {"connector": "proxmox", "name": "api", "url": url, "ok": True, "stale": False}   # noqa: E731
+        dns_says = {"dns.example.org": "10.0.0.6", "else.example.org": "203.0.113.9"}
+        npm, dns, unknown = row("https://pve.example.org"), row("https://dns.example.org:8006"), row("https://else.example.org")
+        with mock.patch.object(pve_ssh.connector_hosts.socket, "getaddrinfo", side_effect=lambda name, *_: [(0, 0, 0, "", (dns_says[name], 0))]):
+            pve_ssh.place([npm, dns, unknown], rows, {"10.0.0.5", "10.0.0.6"})
+        self.assertEqual(pve_ssh.answering([npm, dns, unknown]), {"10.0.0.5", "10.0.0.6"})
+        read = {"connector": "proxmox", "ip": "10.0.0.5", "ok": True, "via": "agent"}
+        self.assertEqual(pve_ssh.in_reserve([{**npm, "ok": False}], [read]), [read])   # it failed: one row, the agent's
+
 
 if __name__ == "__main__":
     unittest.main()

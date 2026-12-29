@@ -18,6 +18,11 @@ def host_ip(url: str | None) -> str | None:
         return None
 
 
+def machine_ip(row: dict) -> str | None:
+    """The machine a connector reads: the address of its URL, else the one found behind its name (« host_ip »)."""
+    return host_ip(row.get("url")) or row.get("host_ip")
+
+
 def by_machine(rows: list[dict], machines: set[str]) -> dict[str, list[dict]]:
     """{IP de la machine: [connecteurs qui la lisent]} d'après les lignes de connecteurs de data.json (une ligne = type, nom, état, version, adresse).
     Un connecteur dont aucune adresse ne correspond à une machine connue n'est rattaché à personne."""

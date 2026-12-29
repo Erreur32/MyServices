@@ -13,7 +13,7 @@ from __future__ import annotations
 import time
 from datetime import datetime
 
-from msv.api.api_link import host_ip
+from msv.api.api_link import machine_ip
 from msv.machines.matching import norm_name
 
 DATA_MAX_AGE = 2 * 3600   # s: past this, the last collection no longer proves that a connector answers
@@ -47,7 +47,7 @@ def skip(ip: str, names: list, connectors: list[dict], data: dict | None, now: f
     if not any(c.get("type") == "npm" and c.get("agent") == ip for c in connectors):
         out.append("npm")
     if data and _recent(data, time.time() if now is None else now):
-        if any(_answers(r, "proxmox") and not r.get("via") and host_ip(r.get("url")) == ip for r in data.get("virtualization") or []):
+        if any(_answers(r, "proxmox") and not r.get("via") and machine_ip(r) == ip for r in data.get("virtualization") or []):
             out.append("pve")
         if _followed(data) & ({norm_name(n) for n in names} - {None}):
             out.append("fail2ban")
