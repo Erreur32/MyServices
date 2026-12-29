@@ -17,7 +17,8 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 - **Technitium DNS on the DNS page**: with « DNS server IP » filled in its connector, it is asked about every domain and the A and AAAA records of its zones are read by its API. The account of the token needs the « View » permission on the zones. Without that address, the connector reads its figures only, as before.
 
 ### Changed
-- **DNS page reorganized** in three pages. **Overview**: the figures, what to look at grouped by cause, and a card per DNS server whatever its tool, with how it is read, its response time and a « Settings » link that opens the settings of that very server. **Domains**: one column per server, the reason beside the verdict, and « Waiting for the sync » apart from the real problems. **Records**: every record of every server, filtered by server, and the names of the followed machines. Old addresses still work.
+- **DNS page reorganized** in three pages. **Overview**: the figures, what to look at grouped by cause, and a card per DNS server whatever its tool, with how it is read, its response time and a « Settings » link that opens the settings of that very server. **Domains**: one column per server, the reason beside the verdict, and « Waiting for the sync » apart from the real problems. **Records**: in tabs, every record of every server (filtered by server), the custom rules that differ, the names of the followed machines and the sources of the check. Old addresses still work.
+- **Lighter page heads**: DNS names its DNS tools only (the machine names get a tile of their own), Network counts the equipment and devices without listing the connectors.
 
 ### Fixed
 - **DNS, servers that seemed to disagree on every domain**: the names on which two servers disagree are asked again a few seconds later before anything is reported, so a server read in the middle of a sync no longer puts all the domains to check.
