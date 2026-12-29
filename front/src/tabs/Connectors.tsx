@@ -21,7 +21,7 @@ import { cardNotice, cardsTitle, cardView, directLine, noticeTip, READ, TOOL, ty
 import { agentSummary } from "../lib/accessLists";
 import { configFor, modeOf, npmAgent } from "../lib/connectorModes";
 import { readConnector, RereadButton } from "../components/Reread";
-import { pointedHits, takeFocus, takePointed, takePrefill, type Prefill } from "../lib/connectorPrefill";
+import { pointedTo, takeFocus, takePointed, takePrefill, type Prefill } from "../lib/connectorPrefill";
 import { tx } from "../lib/i18n";
 import { searchHit, useSort } from "../lib/filter";
 import { savedFor } from "../lib/savedFor";
@@ -60,6 +60,9 @@ const DOT: Record<CardTone, string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-b
 const CHIP: Record<CardTone, string> = { ok: "", warn: "!border-warn/60 !text-warn", bad: "!border-bad/60 !text-bad", off: "", info: "!border-link/60 !text-link" };
 const TAG: Record<CardTone, string> = { ok: "bg-ok/15 text-ok", warn: "bg-warn/15 text-warn", bad: "bg-bad/15 text-bad", off: "bg-dim/15 text-muted", info: "bg-link/15 text-link" };   // the « Reading » tag of a connector's page
 const TEXT: Record<CardTone, string> = { ok: "text-ok", warn: "text-warn", bad: "text-bad", off: "text-muted", info: "text-link" };
+
+/** What the machines read themselves, out of what the server sends beside the connectors */
+const onMachines = (s: ConnectorsState): ConnectorStatus[] => s.others.filter((o) => o.via === "ssh" || o.via === "agent" || s.types.some((t) => t.type === o.type));
 
 /** Tools already read over SSH or by an agent on a followed machine (AdGuard, Proxmox, ESXi, KVM, Hyper-V…): a connector would add nothing */
 function ReadElsewhere({ list, types, collect }: Readonly<{ list: ConnectorStatus[]; types: ConnectorType[]; collect: ReturnType<typeof useCollectTask> }>) {
@@ -107,11 +110,11 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
         setSt(s); setError("");
         if (!pointing.current) return;
         pointing.current = false;
-        const hits = pointedHits(s.instances, s.types, pointed), focused = s.instances.find((i) => `${i.type}/${i.name}` === focusKey);
-        const one = focused ?? (hits.length === 1 ? hits[0] : undefined);
+        const target = pointedTo(s.instances, s.types, onMachines(s), pointed), focused = s.instances.find((i) => `${i.type}/${i.name}` === focusKey);
+        const one = focused ?? target.one;
         if (one) openEditor({ kind: "connector", type: one.type, name: one.name });   // its window over the list
         else if (pointed.category) setView(pointed.category);
-        else if (hits.length > 1) setOnly(pointed.types);
+        else if (target.only.length) { setOnly(target.only); setView(""); setFind(""); }   // a filter left from before would hide them
       })
       .catch((e) => (e instanceof LoginRequired ? location.replace(LOGIN) : setError(String(e.message || e))));
   }, [pointed, focusKey]);
@@ -126,7 +129,7 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
   if (!st) return <p className="text-sm text-muted">{error ? `⚠ ${error}` : tx("Chargement…")}</p>;
   const type = st.types.find((t) => t.type === adding);
   // Read over SSH or by an agent because a machine declares it (AdGuard, Proxmox by pvesh, Hyper-V): nothing to add for them
-  const readElsewhere = st.others.filter((o) => o.via === "ssh" || o.via === "agent" || st.types.some((t) => t.type === o.type));
+  const readElsewhere = onMachines(st), pointedElsewhere = readElsewhere.filter((o) => only.includes(o.type));
   const picking = part === "available";
   const activating = linking ? st.types.find((t) => t.type === linking.connector) : undefined;
   const key = (i: ConnectorInstance) => `${i.type}/${i.name}`;
@@ -153,7 +156,7 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
   );
   const mine = (<div className="mt-5 grid grid-flow-dense gap-x-2.5 gap-y-4 [grid-template-columns:repeat(auto-fill,minmax(max(min(100%,18rem),calc((100%_-_3.125rem)/6)),1fr))]">
         {only.length > 0 && <button type="button" className="col-span-full justify-self-start text-sm font-semibold text-link hover:underline" onClick={() => setOnly([])}>{tx("Voir tous mes connecteurs")}</button>}
-        {listed.length === 0 && <p className="col-span-full py-4 text-center text-sm text-muted">{tx("Aucun connecteur ne correspond.")}</p>}
+        {listed.length === 0 && pointedElsewhere.length === 0 && <p className="col-span-full py-4 text-center text-sm text-muted">{tx("Aucun connecteur ne correspond.")}</p>}
         {listed.map((i) => card(i))}
         {changed && (
           <div className="col-span-full flex flex-wrap items-center gap-2 rounded-xl border border-line bg-bg2/40 px-4 py-3 text-sm text-muted">
@@ -184,6 +187,7 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
           {mine}
         </>}
       </FoldPanel>}
+      {part === "mine" && pointedElsewhere.length > 0 && <ReadElsewhere list={pointedElsewhere} types={st.types} collect={collect} />}
       {part === "read" && <ReadElsewhere list={readElsewhere} types={st.types} collect={collect} />}
       {picking && <Card>
         <h2 className="flex items-center gap-2 font-bold"><Plus size={16} />{tx("Connecteurs disponibles")}</h2>

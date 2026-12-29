@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pointConnectors, pointedHits, takePointed } from "./connectorPrefill";
+import { pointConnectors, pointedHits, pointedTo, takePointed } from "./connectorPrefill";
 
 describe("the connector button of a page", () => {
   const store = new Map<string, string>();
@@ -18,5 +18,12 @@ describe("the connector button of a page", () => {
   it("finds the connector of the page", () => expect(pointedHits(instances, types, { types: ["cloudflare"], category: "" }).map((i) => i.name)).toEqual(["cf"]));
   it("finds a whole category", () => expect(pointedHits(instances, types, { types: [], category: "IA" }).map((i) => i.name)).toEqual(["o"]));
   it("finds several instances of a type", () => expect(pointedHits(instances, types, { types: ["adguard"], category: "" })).toHaveLength(2));
+  it("opens the only match, lists the types when a machine reads some of them, keeps everything without a match", () => {
+    const dns = { types: ["adguard", "technitium"], category: "" }, one = [{ type: "technitium", name: "t" }, { type: "unifi", name: "u" }];
+    expect(pointedTo(one, types, [], dns)).toEqual({ one: one[0], only: [] });
+    expect(pointedTo(one, types, [{ type: "adguard" }], dns)).toEqual({ only: dns.types });
+    expect(pointedTo([one[1]], types, [{ type: "adguard" }], dns)).toEqual({ only: dns.types });
+    expect(pointedTo([one[1]], types, [{ type: "proxmox" }], dns)).toEqual({ only: [] });
+  });
   it("points at nothing by default", () => expect(pointedHits(instances, types, { types: [], category: "" })).toEqual([]));
 });

@@ -27,6 +27,8 @@ import { HeadTags } from "../components/HeadTags";
 import { ViewTabs, type TabDef } from "../components/ViewTabs";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 
+const DNS_CONNECTORS = ["adguard", "dns-agent", "pihole", "technitium"];
+
 type RowTone = "ok" | "warn" | "bad";
 type DnsSync = NonNullable<Dns["sync"]>[string];
 type Row = [label: string, value: string, tone?: RowTone];
@@ -397,7 +399,7 @@ export function Dns({ snap, initial }: Readonly<{ snap: Snapshot; initial?: Sele
   return (
     <div className="flex flex-col gap-4 py-4">
       <PageHead icon={NetworkIcon} title={tx("DNS")} tags={<HeadTags sources={[tools]} at={snap.data.generated} />}
-        actions={<>{admin && <ConnectorsLink category="Réseau / DNS" />}{view === "servers" && <PeriodSwitch value={hours} onChange={setHours} />}</>} />
+        actions={<>{admin && <ConnectorsLink types={DNS_CONNECTORS} />}{view === "servers" && <PeriodSwitch value={hours} onChange={setHours} />}</>} />
       {view === "servers" && <>
         <Figures g={g} fig={fig} todo={{ bad, warn: alerts.length - bad }} st={st} last={last} stamp={String(at ?? "")} hours={hours} />
         {alerts.length > 0 && <Todo rows={rows} />}
