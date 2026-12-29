@@ -15,7 +15,7 @@ import { PageHead } from "../components/PageHead";
 import { RereadButton } from "../components/Reread";
 import { Badge, Cards, ChipButton, Empty, SearchBox, Table, Td, Th, type Tone } from "../components/ui";
 import { searchHit, useSort } from "../lib/filter";
-import { input, quiet, type Note } from "../lib/forms";
+import { input, linkBtn, nameLink, quiet, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import { addLine, askedText, ownerFix, versionKey, githubNote, setToolPref, toolRows, toolText, unreadMachines, updatesCount, useToolPrefs, useToolRefresh, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
 import { hubPage } from "../lib/hubAgents";
@@ -57,7 +57,7 @@ function StateBadge({ r }: Readonly<{ r: ToolRow }>) {
 function KindCell({ r, hosts }: Readonly<{ r: ToolRow; hosts: Host[] }>) {
   if (!r.hub) return <>{r.kind === "continu" ? tx("en continu") : tx("outil")}</>;
   const page = hubPage(r.hub, r.hub_connector, hosts), text = tx("agent de {0}", r.hub_label ?? r.hub);
-  return page ? <a href={page} onClick={(e) => e.stopPropagation()} className="text-link hover:underline" title={tx("Ouvrir la page de {0}", r.hub_label ?? r.hub)}>{text}</a> : <>{text}</>;
+  return page ? <a href={page} onClick={(e) => e.stopPropagation()} className={nameLink} title={tx("Ouvrir la page de {0}", r.hub_label ?? r.hub)}>{text}</a> : <>{text}</>;
 }
 
 function RunBadge({ r }: Readonly<{ r: ToolRow }>) {
@@ -149,7 +149,7 @@ function ToolSheet({ r, hosts, admin, ask, onClose }: Readonly<{ r: ToolRow; hos
           {r.readAt && line(tx("Relu"), sinceText(Date.parse(r.readAt), Date.now()))}
           {r.read === "as" && line(tx("Lu"), tx("sous le compte propriétaire du fichier, jamais en root"))}
           {r.raw && line(tx("Sortie lue"), <span className="block truncate font-mono text-xs text-muted" title={r.raw}>{r.raw}</span>)}
-          {notes && line(tx("Notes de version"), <a href={notes} target="_blank" rel="noopener" className="text-link hover:underline">{tx("Ouvrir sur GitHub")}</a>)}
+          {notes && line(tx("Notes de version"), <a href={notes} target="_blank" rel="noopener" className={linkBtn}>{tx("Ouvrir sur GitHub")}</a>)}
         </dl>
         {fix ? <div className="flex flex-col gap-1.5"><InfoNote tone="warn">{fix.text}</InfoNote>{fix.cmd && <><span className="text-sm">{tx("À lancer en root sur {0}, puis « Relire » :", r.machine)}</span><Copyable text={fix.cmd} oneLine /></>}</div>
           : STATE_TIP[r.shown] && <InfoNote>{STATE_TIP[r.shown]}</InfoNote>}

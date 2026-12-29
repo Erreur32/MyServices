@@ -7,7 +7,7 @@ import { LOGIN, LoginRequired, read, send } from "../api";
 import { Field, NoteLine } from "../components/form";
 import { Badge, Card, Dim } from "../components/ui";
 import { bytes, dateTime } from "../lib/format";
-import { act, input, primary, quiet, type Note } from "../lib/forms";
+import { act, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
 import { SecretInput } from "../components/SecretInput";
 import { InfoNote } from "../components/InfoNote";
@@ -147,7 +147,7 @@ export function BackupsVeeam({ state, reload }: Readonly<{ state: VeeamState; re
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <span className="text-dim">{tx("Compte du connecteur :")}</span><b>{state.user}</b><Dim>· {state.url}</Dim>
           <button type="button" className={quiet} onClick={() => setChange(true)}>{tx("Changer le compte")}</button>
-          <a className="text-link hover:underline" href="#settings/connectors">{tx("Collecte › Connecteurs")}</a>
+          <a className={linkBtn} href="#settings/connectors">{tx("Collecte › Connecteurs")}</a>
         </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-3">

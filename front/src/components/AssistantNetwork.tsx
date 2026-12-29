@@ -4,7 +4,7 @@ import { Check, Loader2, Monitor, Plus, RefreshCw, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { send } from "../api";
 import { appIcon } from "../lib/appIcons";
-import { act, primary, quiet, type Note } from "../lib/forms";
+import { act, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { byCount, tx } from "../lib/i18n";
 import { netState, osOf, roleOf, tagsOf, worthFollowing } from "../lib/netScan";
 import { pokeScan, rereadMachines } from "../lib/scan";
@@ -140,7 +140,7 @@ function Proposed({ list, picked, toggle, pickAll }: Readonly<{ list: NetHost[];
     <section>
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-sm font-semibold text-txt">{tx("Machines à ajouter")}</h3>
-        <button type="button" className="text-xs text-link hover:underline" onClick={() => pickAll(!all)}>{all ? tx("Tout décocher") : tx("Tout cocher")}</button>
+        <button type="button" className={linkBtn} onClick={() => pickAll(!all)}>{all ? tx("Tout décocher") : tx("Tout cocher")}</button>
       </div>
       <ul className="mt-2 divide-y divide-line/60 overflow-hidden rounded-lg border border-line">{list.map((h) => <Row key={h.ip} h={h} on={picked.has(h.ip)} toggle={() => toggle(h.ip)} />)}</ul>
     </section>

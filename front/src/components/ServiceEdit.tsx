@@ -4,7 +4,7 @@ import { Bell, BellOff, BellRing, CircleAlert, CircleDashed, Globe, Pause, Plug,
 import { useEffect, useState, type ReactNode, type SyntheticEvent } from "react";
 import { read, send } from "../api";
 import { plural, tx } from "../lib/i18n";
-import { act, input, primary, quiet, type Note } from "../lib/forms";
+import { act, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { autoUrl, detectedName } from "../lib/status";
 import type { Host } from "../types";
 import { BlockFrame, Src } from "../tabs/ServiceDetail";
@@ -181,7 +181,7 @@ function Item({ label, tail, children }: Readonly<{ label: string; tail?: ReactN
 }
 
 function Reset({ onClick }: Readonly<{ onClick: () => void }>) {
-  return <button type="button" onClick={onClick} className="ml-auto inline-flex items-center gap-1 text-xs font-normal text-link hover:underline" title={tx("Effacer le réglage à la main")}><RotateCcw size={12} aria-hidden />{tx("Rétablir")}</button>;
+  return <button type="button" onClick={onClick} className={`${linkBtn} ml-auto`} title={tx("Effacer le réglage à la main")}><RotateCcw size={12} aria-hidden />{tx("Rétablir")}</button>;
 }
 
 function Check({ on, set, label, hint, icon }: Readonly<{ on: boolean; set: (v: boolean) => void; label: string; hint: string; icon: ReactNode }>) {

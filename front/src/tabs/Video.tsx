@@ -21,6 +21,7 @@ import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { appIcon } from "../lib/appIcons";
 import { StatTile } from "../components/StatTile";
 import { FrigateStats } from "./FrigateStats";
+import { linkBtn } from "../lib/forms";
 
 const VIEWS = ["overview", "cameras", "flows", "recordings", "frigate"] as const;
 const ROLE: Record<StreamRole, string> = { nvr: tx("enregistreur"), relay: tx("relais"), live: tx("direct"), other: tx("autre") };
@@ -92,7 +93,7 @@ function detection(c: CameraRow): [string, string] {
 function DetectionPanel({ cams, now }: Readonly<{ cams: CameraRow[]; now: number }>) {
   const maxEv = Math.max(1, ...cams.map((c) => c.events ?? 0));
   return (
-    <Panel icon={Camera} title={tx("Détection par caméra")} aside={<a href="#stream/cameras" className="text-link hover:underline">{tx("Toutes les caméras")} ›</a>}>
+    <Panel icon={Camera} title={tx("Détection par caméra")} aside={<a href="#stream/cameras" className={linkBtn}>{tx("Toutes les caméras")}</a>}>
       <div className="overflow-x-auto"><table className="w-full border-collapse text-sm">
         <thead><tr><Th>{tx("Caméra")}</Th><Th>{tx("Détection")}</Th><Th className="text-right">{tx("Images/s")}</Th><Th>{tx("Événements 24 h")}</Th><Th>{tx("Objets")}</Th><Th>{tx("Dernier")}</Th></tr></thead>
         <tbody className="[&>tr]:border-b [&>tr]:border-line/60 [&>tr:nth-child(even)]:bg-bg/50">
@@ -128,7 +129,7 @@ function RecentPanel({ recent }: Readonly<{ recent: ReturnType<typeof streamRece
 
 function DetectorsPanel({ detectors, frigate }: Readonly<{ detectors: ReturnType<typeof streamDetectors>; frigate: boolean }>) {
   return (
-    <Panel icon={Cpu} title={tx("Détecteurs")} aside={frigate ? <a href="#stream/frigate" className="text-link hover:underline">{tx("Page Frigate")} ›</a> : undefined}>
+    <Panel icon={Cpu} title={tx("Détecteurs")} aside={frigate ? <a href="#stream/frigate" className={linkBtn}>{tx("Page Frigate")}</a> : undefined}>
       <ul className="flex flex-col gap-2">
         {detectors.map((d) => (
           <li key={`${d.by}/${d.name}`}>
@@ -229,8 +230,8 @@ function ServiceCard({ c, admin, wide }: Readonly<{ c: StreamCard; admin: boolea
   const s = c.conn?.stream;
   return (
     <FamilyCard c={c} role={ROLE[c.role]} facts={cardFacts(c, wide ? 8 : 5)} icon={VideoIcon} admin={admin} wide={wide} links={<>
-      {!c.unread && !!s?.cameras?.length && <a href="#stream/cameras" className="text-link hover:underline">{tx("Ses caméras")} ›</a>}
-      {!c.unread && (!!s?.streams?.length || !!s?.live) && <a href="#stream/flows" className="text-link hover:underline">{tx("Ses flux")} ›</a>}
+      {!c.unread && !!s?.cameras?.length && <a href="#stream/cameras" className={linkBtn}>{tx("Ses caméras")}</a>}
+      {!c.unread && (!!s?.streams?.length || !!s?.live) && <a href="#stream/flows" className={linkBtn}>{tx("Ses flux")}</a>}
     </>} />
   );
 }

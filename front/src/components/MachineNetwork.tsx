@@ -11,6 +11,7 @@ import { DetailRow, DetailSection } from "./DetailSection";
 import { Dot } from "./marks";
 import { COLOR } from "./StatTile";
 import { ChipButton, Count, SortTh } from "./ui";
+import { linkBtn } from "../lib/forms";
 
 const PUBLIC_SOURCE: Record<PublicSource, string> = { machine: tx("adresse de la machine"), freebox: tx("lien Internet, lu sur la Freebox"), unifi: tx("lien Internet, lu par UniFi") };
 const TH = "whitespace-nowrap py-1.5 pr-3 text-left text-[11px] font-bold text-dim";
@@ -153,7 +154,7 @@ export function DnsCard({ snap, m }: Readonly<{ snap: Snapshot; m: Machine }>) {
   if (!rows.length) return null;
   const worst = worstTone(rows), tone = worst === "bad" || worst === "warn" ? worst : "link";
   return (
-    <DetailSection sec="dns" icon={Globe} title="DNS" tone={tone} right={<a href="#dns" className="text-link hover:underline">{tx("Voir la page DNS")}</a>}>
+    <DetailSection sec="dns" icon={Globe} title="DNS" tone={tone} right={<a href="#dns" className={linkBtn}>{tx("Voir la page DNS")}</a>}>
       <div className="flex flex-col gap-2">
         {present.length > 1 && (
           <div className="flex flex-wrap gap-1.5">

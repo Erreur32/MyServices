@@ -5,8 +5,8 @@ import type { ReactNode } from "react";
 import { Card, Dim } from "../components/ui";
 import { tx } from "../lib/i18n";
 import { InfoNote } from "../components/InfoNote";
+import { linkBtn } from "../lib/forms";
 
-const link = "font-semibold text-link hover:underline";
 
 /** Les étapes de la mise en route, dans l'ordre : titre, ce qu'on y fait, lien direct (les noms sont ceux du menu de gauche) */
 const STEPS: { title: string; text: string; href: string; go: string }[] = [
@@ -66,7 +66,7 @@ export function Help() {
               <div className="min-w-0">
                 <b>{s.title}</b>
                 <p className="text-muted">{s.text}</p>
-                <a className={`${link} inline-flex items-center gap-1`} href={s.href}>{s.go}<ChevronRight size={14} aria-hidden /></a>
+                <a className={linkBtn} href={s.href}>{s.go}<ChevronRight size={14} aria-hidden /></a>
               </div>
             </li>
           ))}

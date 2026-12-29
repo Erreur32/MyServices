@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState, type ReactNode, type SubmitEvent } fr
 import { LOGIN, LoginRequired, read, ROOT, send } from "../api";
 import { Field, NoteLine, Switch } from "../components/form";
 import { Overlay } from "../components/Overlay";
-import { act, danger, input, primary, quiet, tabClass, type Note } from "../lib/forms";
+import { act, danger, input, linkBtn, primary, quiet, tabClass, type Note } from "../lib/forms";
 import { Badge, Card, Count, Dim, Empty, Th } from "../components/ui";
 import { copyText } from "../lib/clipboard";
 import { dateTime } from "../lib/format";
@@ -209,7 +209,7 @@ function CopyBlock({ text, label }: Readonly<{ text: string; label: string }>) {
     <div>
       <div className="mb-1 flex items-center justify-between text-xs text-dim">
         <span>{label}</span>
-        <button type="button" className="inline-flex items-center gap-1 text-link hover:underline"
+        <button type="button" className={linkBtn}
           onClick={() => void copyText(text).then((ok) => { setDone(ok); setTimeout(() => setDone(false), 1500); })}>
           <Copy size={12} />{done ? tx("copié") : tx("copier")}
         </button>
@@ -298,7 +298,7 @@ function Connect({ st }: Readonly<{ st: TokensState }>) {
         <h3 className="mb-1 font-bold">{tx("API REST")}</h3>
         <p className="mb-2 text-sm text-muted">
           {tx("Sous")} <code className="font-mono text-xs">{st.api_path}/</code>{tx(", documentation")}{" "}
-          <a className="text-link hover:underline" href={`${ROOT}api/v1/docs`} target="_blank" rel="noopener">{tx("OpenAPI")}</a>.
+          <a className={linkBtn} href={`${ROOT}api/v1/docs`} target="_blank" rel="noopener">{tx("OpenAPI")}</a>.
         </p>
         <CopyBlock label={tx("Essai")} text={curlLine("msv_api_…")} />
       </Card>

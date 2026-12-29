@@ -9,7 +9,7 @@ import { DetailSection } from "../components/DetailSection";
 import { MachineIcon } from "../components/MachineIcon";
 import { recheckMachine, RereadButton } from "../components/Reread";
 import { dateTime } from "../lib/format";
-import { quiet } from "../lib/forms";
+import { linkBtn, quiet } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import { availabilityOf } from "../lib/machineHash";
 import { guestsOf, isSystemPort, portRows, type PortRow, type PortSource } from "../lib/machinePage";
@@ -173,7 +173,7 @@ function GuestsCard({ snap, m }: Readonly<{ snap: Snapshot; m: Machine }>) {
   if (!rows.length) return null;
   const running = rows.filter((r) => r.guest.status === "running").length;
   return (
-    <DetailSection sec="guests" icon={Boxes} title={tx("Machines virtuelles")} tone="link" right={<a href="#virtualization" className="text-link hover:underline" title={tx("Virtualisation")}>{tx("{0} en marche sur {1}", running, rows.length)}</a>}>
+    <DetailSection sec="guests" icon={Boxes} title={tx("Machines virtuelles")} tone="link" right={<a href="#virtualization" className={linkBtn} title={tx("Virtualisation")}>{tx("{0} en marche sur {1}", running, rows.length)}</a>}>
       <ul className="flex flex-col divide-y divide-line/40">
         {rows.map(({ guest: g, machineIp }) => (
           <li key={`${g.node}/${g.vmid}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1">

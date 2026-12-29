@@ -15,6 +15,7 @@ import { GITHUB } from "../lib/links";
 import { announcedTag, dismissTag, dismissedTag, markAnnounced, noticesOn, onCheck, onNotices, type UpdateNews } from "../lib/updateNotice";
 import { onHeaderNote } from "../lib/headerNote";
 import { ScanOrb } from "./ScanOrb";
+import { linkBtn } from "../lib/forms";
 
 function ago(iso: string, now: number): string {
   const min = Math.round((now - new Date(iso).getTime()) / 60000);
@@ -114,7 +115,7 @@ function UpdateToast({ news, version, onClose }: Readonly<{ news: UpdateNews; ve
       <span className="flex min-w-0 max-w-[18rem] flex-col text-xs leading-tight">
         <b className={`text-sm ${news.available ? "text-link" : "text-ok"}`}>{news.available ? tx("Nouvelle version : {0}", news.tag ?? "") : tx("MyServices est à jour")}</b>
         <span className="text-dim">{news.available ? tx("Installée : {0}.", version) : tx("{0} est la dernière version publiée.", news.tag || version)}</span>
-        {news.available && <a href="#settings/updates" onClick={onClose} className="mt-0.5 font-semibold text-link hover:underline">{tx("Voir la mise à jour")} ›</a>}
+        {news.available && <a href="#settings/updates" onClick={onClose} className={`${linkBtn} mt-0.5`}>{tx("Voir la mise à jour")}</a>}
       </span>
       <button type="button" onClick={onClose} aria-label={tx("Fermer")} title={tx("Fermer")} className="self-start rounded-md p-1 text-dim hover:bg-bg2 hover:text-txt"><X size={14} aria-hidden /></button>
     </div>

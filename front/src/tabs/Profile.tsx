@@ -13,7 +13,7 @@ import { Panel, PanelNotes, PanelRow } from "../components/Panel";
 import { PasswordRules } from "../components/PasswordRules";
 import { ViewTabs, type TabDef } from "../components/ViewTabs";
 import { dateTime } from "../lib/format";
-import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
+import { act, danger, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import { checkPassword, okField, PASSWORD_MIN } from "../lib/password";
 import { InfoNote } from "../components/InfoNote";
@@ -160,7 +160,7 @@ function MyAvatar({ username, role, initial }: Readonly<{ username: string; role
 
 /** What is wrong with the e-mail, if anything: sending not set up, the latest sending failed, or no address to send to (nothing when all is well) */
 function MailWarning({ email, admin, ready, error }: Readonly<{ email: string; admin: boolean; ready: boolean; error: string }>) {
-  const settings = admin && <> <a href="#settings/mail" className="underline">{tx("Régler l'envoi")}</a></>;
+  const settings = admin && <> <a href="#settings/mail" className={linkBtn}>{tx("Régler l'envoi")}</a></>;
   if (!ready) {
     const text = email ? tx("Votre adresse est enregistrée, mais l'envoi d'e-mails n'est pas réglé : le lien « Mot de passe oublié ? » ne partira pas.") : tx("L'envoi d'e-mails n'est pas réglé : le lien « Mot de passe oublié ? » ne partira pas.");
     return <InfoNote tone="warn">{text}{admin ? settings : ` ${tx("Demandez à un administrateur.")}`}</InfoNote>;

@@ -41,7 +41,7 @@ import type { TilePoint } from "../lib/tileHistory";
 import { DetailRow, DetailSection } from "../components/DetailSection";
 import { SoftwareTable, modeLabel } from "../components/WebServers";
 import { veeamOf, type VeeamRow } from "../lib/veeamMachines";
-import { primary, quiet } from "../lib/forms";
+import { linkBtn, nameLink, primary, quiet } from "../lib/forms";
 import { copyText } from "../lib/clipboard";
 import { flash } from "../lib/flash";
 import { SHARE_STATE, UU_STALE_DAYS, WATCH_SECTION, ZFS_BAD, healthHelp, healthItems, kernelHours, kernelLine, watchItems, worst, type WatchItem, type WatchKind, type WatchTone } from "../lib/machineWatch";
@@ -676,7 +676,7 @@ function From({ list }: Readonly<{ list: Origin[] }>) {
     <span className="flex flex-wrap items-center gap-x-1.5 text-xs font-normal text-dim">
       {list.map((o, n) => {
         const tip = o.tip ?? (o.href ? tx("Ouvrir les réglages de cette source") : undefined), look = o.ok === false ? "text-bad" : "";
-        const label = o.href ? <a href={o.href} title={tip} className={`hover:text-link hover:underline ${look}`}>{o.label}</a> : <span title={tip} className={look}>{o.label}</span>;
+        const label = o.href ? <a href={o.href} title={tip} className={`hover:text-link ${look}`}>{o.label}</a> : <span title={tip} className={look}>{o.label}</span>;
         return <span key={o.label}>{n > 0 && "· "}{label}</span>;
       })}
     </span>
@@ -941,7 +941,7 @@ function SudoHint({ rule, file, note }: Readonly<{ rule?: string; file: string; 
   const cmd = `echo '${rule ?? ""}' | sudo tee /etc/sudoers.d/${file} >/dev/null && sudo chmod 440 /etc/sudoers.d/${file} && sudo visudo -cf /etc/sudoers.d/${file}`;
   return (
     <span className="flex min-w-0 flex-col gap-1">
-      <span><Dim>{tx("non lu : règle sudo absente")}</Dim> <button type="button" className="text-xs text-link hover:underline" aria-expanded={how} onClick={() => setHow(!how)}>{how ? tx("Masquer") : tx("Comment faire sur la machine ?")}</button></span>
+      <span><Dim>{tx("non lu : règle sudo absente")}</Dim> <button type="button" className={linkBtn} aria-expanded={how} onClick={() => setHow(!how)}>{how ? tx("Masquer") : tx("Comment faire sur la machine ?")}</button></span>
       {how && <>
         <Dim>{tx("Sur la machine, avec sudo : autorise cette seule commande, en lecture, sans mot de passe. La santé la lit au passage suivant.")}{note ? ` ${note}` : ""}</Dim>
         <Copyable text={cmd} />
@@ -1065,7 +1065,7 @@ function VeeamBackedUp({ rows }: Readonly<{ rows: VeeamRow[] }>) {
           </Fragment>
         ))}
       </ConsoleBox>
-      {byName.length > 0 && <Dim>{tx("Rattachée par le nom (« {0} » dans Veeam)", byName.join(", "))} · <a href="#settings/backups" className="text-link hover:underline">{tx("changer dans l'assistant Veeam")}</a></Dim>}
+      {byName.length > 0 && <Dim>{tx("Rattachée par le nom (« {0} » dans Veeam)", byName.join(", "))} · <a href="#settings/backups" className={linkBtn}>{tx("changer dans l'assistant Veeam")}</a></Dim>}
     </Row>
   );
 }
@@ -1269,7 +1269,7 @@ function ModelService({ m, model, hosts, onFilter }: Readonly<{ m: Machine; mode
   if (!found) return null;
   const label = <><Boxes size={12} className="mr-1 inline" aria-hidden />{hostName(found)}</>;
   return onFilter
-    ? <button type="button" className="ml-2 text-link hover:underline" title={tx("Voir les services de cette machine")} onClick={() => onFilter({ machine: [m.ip] })}>{label}</button>
+    ? <button type="button" className={`${nameLink} ml-2`} title={tx("Voir les services de cette machine")} onClick={() => onFilter({ machine: [m.ip] })}>{label}</button>
     : <span className="ml-2 text-link">{label}</span>;
 }
 
@@ -1394,7 +1394,7 @@ export function FreeboxFirmware({ fb }: Readonly<{ fb: FreeboxInfo }>) {
     {sys.update_available && (
       <Row k={tx("Disponible")}>
         <span className="font-mono text-warn">{latest ? `→ ${latest}` : tx("disponible")}</span>{offer?.date && <Dim>{offer.date}</Dim>}
-        {offer?.url && <a href={offer.url} target="_blank" rel="noopener noreferrer" className="text-link hover:underline">{tx("notes de version")}</a>}
+        {offer?.url && <a href={offer.url} target="_blank" rel="noopener noreferrer" className={linkBtn}>{tx("notes de version")}</a>}
       </Row>
     )}
   </>;
@@ -1640,8 +1640,8 @@ function dockerValue(m: Machine): React.ReactNode {
 function ServicesValue({ m, down, onFilter }: Readonly<{ m: Machine; down?: string[]; onFilter?: (sel: Selected) => void }>) {
   return (
     <>
-      {onFilter && m.services > 0 ? <button type="button" className="text-link hover:underline" title={tx("Voir ses services")} onClick={() => onFilter({ machine: [m.ip] })}>{m.services}</button> : m.services}
-      {m.npm > 0 && <Dim> · {onFilter ? <button type="button" className="text-link hover:underline" title={tx("Voir ses services NPM")} onClick={() => onFilter({ machine: [m.ip], src: ["npm"] })}>{m.npm} NPM</button> : `${m.npm} NPM`}</Dim>}{m.down > 0 && <span className="text-bad" title={down?.length ? down.join("\n") : undefined}> · {m.down} {tx("en panne")}</span>}
+      {onFilter && m.services > 0 ? <button type="button" className={nameLink} title={tx("Voir ses services")} onClick={() => onFilter({ machine: [m.ip] })}>{m.services}</button> : m.services}
+      {m.npm > 0 && <Dim> · {onFilter ? <button type="button" className={nameLink} title={tx("Voir ses services NPM")} onClick={() => onFilter({ machine: [m.ip], src: ["npm"] })}>{m.npm} NPM</button> : `${m.npm} NPM`}</Dim>}{m.down > 0 && <span className="text-bad" title={down?.length ? down.join("\n") : undefined}> · {m.down} {tx("en panne")}</span>}
     </>
   );
 }

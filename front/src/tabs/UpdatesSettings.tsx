@@ -6,7 +6,7 @@ import { LOGIN, LoginRequired, read, send } from "../api";
 import { NoteLine, Switch } from "../components/form";
 import { Badge, Card, Dim } from "../components/ui";
 import { appVersion, dateTime } from "../lib/format";
-import { act, primary, type Note } from "../lib/forms";
+import { act, linkBtn, primary, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import { announceCheck, forgetDismissed, noticesOn, setNoticesOn } from "../lib/updateNotice";
 import { InfoNote } from "../components/InfoNote";
@@ -62,7 +62,7 @@ export function UpdatesSettings() {
           <dd>{latest ? <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <code className={`font-mono ${a.update_available ? "font-semibold text-link" : ""}`}>{latest.tag}</code>
             {latest.prerelease && <Dim>{tx("préversion")}</Dim>}{latest.published && <Dim>{dateTime(latest.published)}</Dim>}
-            <a className="inline-flex items-center gap-1 text-link hover:underline" href={latest.url} target="_blank" rel="noopener noreferrer">{tx("Notes de version")}<ExternalLink size={12} aria-hidden /></a>
+            <a className={linkBtn} href={latest.url} target="_blank" rel="noopener noreferrer">{tx("Notes de version")}<ExternalLink size={12} aria-hidden /></a>
           </span> : <Dim>{a.error ?? tx("Pas encore vérifié.")}</Dim>}</dd>
           <dt className="text-dim">{tx("Dernière vérification")}</dt>
           <dd>{a.checked_at ? dateTime(a.checked_at * 1000) : <Dim>-</Dim>}{a.error && latest && <span className="text-warn"> · {a.error}</span>}</dd>

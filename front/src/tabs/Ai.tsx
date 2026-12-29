@@ -22,6 +22,7 @@ import { InfoNote } from "../components/InfoNote";
 import { HistoryTile, useAiHistory } from "../components/HistoryTile";
 import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
 import type { Period, TilePoint } from "../lib/tileHistory";
+import { linkBtn } from "../lib/forms";
 
 const VIEWS = ["overview", "models", "agents", "gpu"] as const;
 const ROLE: Record<AiRole, string> = { engine: tx("moteur"), agent: tx("agent"), interface: tx("interface"), mcp: "MCP", gpu: "GPU", other: tx("autre") };
@@ -129,8 +130,8 @@ function roleFacts(c: AiCard): [string, string][] {
 function ServiceCard({ c, admin }: Readonly<{ c: AiCard; admin: boolean }>) {
   return (
     <FamilyCard c={c} role={ROLE[c.role]} facts={cardFacts(c)} icon={Bot} admin={admin} links={<>
-      {!c.unread && c.role === "engine" && c.models.length > 0 && <a href="#ai/models" className="text-link hover:underline">{tx("Ses modèles")} ›</a>}
-      {!c.unread && (c.role === "agent" || c.role === "interface") && <a href="#ai/agents" className="text-link hover:underline">{tx("Agents et MCP")} ›</a>}
+      {!c.unread && c.role === "engine" && c.models.length > 0 && <a href="#ai/models" className={linkBtn}>{tx("Ses modèles")}</a>}
+      {!c.unread && (c.role === "agent" || c.role === "interface") && <a href="#ai/agents" className={linkBtn}>{tx("Agents et MCP")}</a>}
     </>} />
   );
 }
@@ -238,12 +239,12 @@ function Agents({ snap, cards }: Readonly<{ snap: Snapshot; cards: AiCard[] }>) 
             {mcp.map((m) => (
               <li key={m.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-2 py-2">
                 <Dot tone={m.tone} /><span className="min-w-0 flex-1"><b className="block">{m.title}</b><span className="text-muted">{[m.machine, m.port && `port ${m.port}`].filter(Boolean).join(" · ")}</span></span>
-                {m.serviceHash && <a href={m.serviceHash} className="text-link hover:underline">{tx("Fiche")} ›</a>}
+                {m.serviceHash && <a href={m.serviceHash} className={linkBtn}>{tx("Fiche")}</a>}
               </li>
             ))}
             <li className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-2 py-2">
               <Dot tone="ok" /><span className="min-w-0 flex-1"><b className="block">{tx("MCP de MyServices")}</b><span className="text-muted">{tx("Ses jetons se gèrent dans Comptes et accès.")}</span></span>
-              <a href="#settings/api" className="text-link hover:underline">{tx("Jetons API et MCP")} ›</a>
+              <a href="#settings/api" className={linkBtn}>{tx("Jetons API et MCP")}</a>
             </li>
           </ul>
         </FoldPanel>

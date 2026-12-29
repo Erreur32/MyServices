@@ -15,7 +15,7 @@ import { Badge, Card, Dim } from "../components/ui";
 import { appIcon } from "../lib/appIcons";
 import { STEPS, advance, finish, isFinished, type AssistantStep, loadProgress, normalizeProgress, previousStep, resetProgress, saveProgress, thisMachine, type AssistantProgress, reopened } from "../lib/assistant";
 import { STATUS_RANK, describeAdvice, isActive } from "../lib/access";
-import { primary, quiet } from "../lib/forms";
+import { linkBtn, primary, quiet } from "../lib/forms";
 import { useNetScan } from "../lib/netScan";
 import { tx } from "../lib/i18n";
 import { plural } from "../lib/summary";
@@ -94,7 +94,7 @@ export function Assistant({ snap }: Readonly<{ snap: Snapshot }>) {
       {setup && <SetupModal setup={setup} snap={snap} onClose={closeSetup} onSwitch={setSetup} />}
       <p className="mt-6 text-center text-xs text-dim">
         {tx("Votre progression est enregistrée.")}{" "}
-        <button type="button" className="text-link hover:underline" onClick={() => { resetProgress(); update(loadProgress()); }}>{tx("Recommencer")}</button>
+        <button type="button" className={linkBtn} onClick={() => { resetProgress(); update(loadProgress()); }}>{tx("Recommencer")}</button>
       </p>
     </div>
   );
@@ -179,7 +179,7 @@ function ThisMachine({ snap, chosen, onChoose, report }: Readonly<{ snap: Snapsh
           )}
         </div>
       ) : <HostChoice list={list} onChoose={onChoose} />}
-      {host?.ip === chosen && <p className="mt-2 text-xs text-dim">{tx("Désignée par vous.")} <button type="button" className="text-link hover:underline" onClick={() => onChoose("")}>{tx("Changer")}</button></p>}
+      {host?.ip === chosen && <p className="mt-2 text-xs text-dim">{tx("Désignée par vous.")} <button type="button" className={linkBtn} onClick={() => onChoose("")}>{tx("Changer")}</button></p>}
     </div>
   );
 }
@@ -252,7 +252,7 @@ function Apps({ snap, open, rev }: Readonly<{ snap: Snapshot; open: Open; rev: n
         <ul className="mt-2 divide-y divide-line/60 rounded-lg border border-line">
           {found.slice(0, APPS_SHOWN).map((x) => <AppLine key={`${x.connector}/${x.ip}/${x.port}`} x={x} onOpen={() => open({ kind: "connector", ip: x.ip, name: x.machine ?? x.ip, proposal: x })} />)}
         </ul>
-        {more > 0 && <a href="#settings/connectors/detected" className="mt-2 inline-block text-sm text-link hover:underline">{tx("Voir les {0} autres", more)}</a>}
+        {more > 0 && <a href="#settings/connectors/detected" className={`${linkBtn} mt-2`}>{tx("Voir les {0} autres", more)}</a>}
       </>}
       {tools && found.length === 0 && <p className="mt-4 rounded-lg border border-line bg-bg2/60 px-3 py-2 text-sm text-muted">{tools.linked > 0 ? tx("Toutes les applications reconnues ont leur connecteur.") : tx("Aucune application reconnue pour l'instant : elles apparaissent après la première lecture de vos machines.")}</p>}
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">

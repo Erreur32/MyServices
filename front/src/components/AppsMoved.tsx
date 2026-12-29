@@ -6,7 +6,7 @@ import { read } from "../api";
 import { changeCommand } from "../lib/agentAdd";
 import type { AgentTls } from "../lib/agentCommand";
 import { openConnector } from "../lib/connectorPrefill";
-import { quiet } from "../lib/forms";
+import { linkBtn, quiet } from "../lib/forms";
 import { hideHint, useHints } from "../lib/hints";
 import { plural, tx } from "../lib/i18n";
 import { Copyable } from "./form";
@@ -73,7 +73,7 @@ export function MovesList({ m }: Readonly<{ m: Moves }>) {
       </Group>}
       {m.done.length > 0 && <Group title={tx("Repris, rien à faire")}>
         {m.done.map((d) => <Line key={d.ip} app="AdGuard Home" machine={d.name} ip={d.ip} state={tx("lu {0} comme avant", how(d.via))}
-          action={<a href={`#settings/connectors/adguard/${encodeURIComponent(d.name)}`} className="text-xs text-muted hover:text-txt hover:underline">{tx("Ouvrir")}</a>} />)}
+          action={<a href={`#settings/connectors/adguard/${encodeURIComponent(d.name)}`} className={linkBtn}>{tx("Ouvrir")}</a>} />)}
       </Group>}
     </div>
   );

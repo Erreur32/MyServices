@@ -22,6 +22,7 @@ import { Square } from "../components/marks";
 import { plural, tx } from "../lib/i18n";
 import { NOISE, collapse, saveHidden, savedHidden, scopeOf, unmasked, type NoiseId } from "../lib/historyNoise";
 import { EVENT_LIMIT, GROUPS, GROUP_COLOR, GROUP_NAME, STYLES, buckets, dayBuckets, groupOf, stepFor, type ChartStyle } from "../lib/historyChart";
+import { linkBtn, nameLink } from "../lib/forms";
 
 /** Severity of an event kind (0 to 3) as the filter groups it */
 function severityGroup(n: number): string {
@@ -105,7 +106,7 @@ function groupByDay(listed: StoredEvent[]): [string, StoredEvent[]][] {
 function EventName({ e, href, className, bold = false }: Readonly<{ e: StoredEvent; href: string | null; className: string; bold?: boolean }>) {
   const name = e.label || "?";
   if (!href) return bold ? <b className={className}>{name}</b> : <span className={className}>{name}</span>;
-  return <a href={href} title={tx("Ouvrir sa page")} className={`${className} ${bold ? "font-semibold" : ""} text-link no-underline hover:underline`}>{name}</a>;
+  return <a href={href} title={tx("Ouvrir sa page")} className={`${className} ${bold ? "font-semibold" : ""} ${nameLink}`}>{name}</a>;
 }
 
 /** Why the list is empty: one thing with no event (its outage too short to be confirmed), a filter, or a quiet period */
@@ -221,7 +222,7 @@ function Events({ snap, middle, route }: Readonly<{ snap: Snapshot; middle: Reac
             {tx("Seulement : {0}", pinned?.[0]?.label || pinKey)} ✕</button>}
           {range && <button type="button" onClick={() => setRange(null)} className="rounded-lg border border-link px-2.5 py-1.5 text-sm text-txt">{range.label} ✕</button>}
           {cell && <button type="button" onClick={() => setCell(null)} className="rounded-lg border border-link px-2.5 py-1.5 text-sm capitalize text-txt">{heatDays()[cell.d]} {cell.h} h ✕</button>}
-          {nHidden > 0 && <button type="button" onClick={() => setHide([])} className="text-sm text-link hover:underline" title={tx("Les menaces fail2ban, les connecteurs revenus vite et les appareils de la recherche réseau sont masqués")}>
+          {nHidden > 0 && <button type="button" onClick={() => setHide([])} className={linkBtn} title={tx("Les menaces fail2ban, les connecteurs revenus vite et les appareils de la recherche réseau sont masqués")}>
             {tx("{0} : tout afficher", plural(nHidden, "masqué"))}</button>}
         </>} />
       {listed.length === 0 ? (

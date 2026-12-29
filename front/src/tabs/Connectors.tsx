@@ -10,7 +10,7 @@ import { Copyable, Field, NoteLine, Switch } from "../components/form";
 import { IconChoice } from "../components/IconChoice";
 import { SecretInput } from "../components/SecretInput";
 import { CameraAccounts } from "../components/CameraAccounts";
-import { act, danger, fieldFrame, fieldText, input, primary, quiet, type Note } from "../lib/forms";
+import { act, danger, fieldFrame, fieldText, input, linkBtn, nameLink, primary, quiet, type Note } from "../lib/forms";
 import { FoldPanel } from "../components/FoldPanel";
 import { Badge, Card, Count, Dim, SearchBox, Th } from "../components/ui";
 import { StatusLine } from "../components/ssh";
@@ -81,7 +81,7 @@ function ReadElsewhere({ list, types, collect }: Readonly<{ list: ConnectorStatu
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-bg2">{icon ? <img src={icon} alt="" className="h-5 w-5" /> : <Plug size={16} className="text-muted" aria-hidden />}</span>
               <b>{label}</b><Dim>· {o.name}</Dim><Badge tone="off">{o.via === "agent" ? tx("agent") : "SSH"}</Badge>
               <span className="ml-auto"><StatusLine s={o} collect={collect} /></span>
-              <a href="#machines" className="text-xs text-link hover:underline">{tx("Machines")} ›</a>
+              <a href="#machines" className={linkBtn}>{tx("Machines")}</a>
             </li>
           );
         })}
@@ -157,7 +157,7 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
             open={false} locked={picking || !!adding} onOpen={() => openEditor({ kind: "connector", type: i.type, name: i.name })} onClose={closeEditor} onLeave={askClose} onDirty={markDirty} />
   );
   const mine = (<div className="mt-5 grid grid-flow-dense gap-x-2.5 gap-y-4 [grid-template-columns:repeat(auto-fill,minmax(max(min(100%,18rem),calc((100%_-_3.125rem)/6)),1fr))]">
-        {only.length > 0 && <button type="button" className="col-span-full justify-self-start text-sm font-semibold text-link hover:underline" onClick={() => setOnly([])}>{tx("Voir tous mes connecteurs")}</button>}
+        {only.length > 0 && <button type="button" className={`${linkBtn} col-span-full justify-self-start`} onClick={() => setOnly([])}>{tx("Voir tous mes connecteurs")}</button>}
         {listed.length === 0 && pointedElsewhere.length === 0 && <p className="col-span-full py-4 text-center text-sm text-muted">{tx("Aucun connecteur ne correspond.")}</p>}
         {listed.map((i) => card(i))}
         {changed && (
@@ -462,7 +462,7 @@ function CardWhere({ inst, url }: Readonly<{ inst: ConnectorInstance; url?: stri
   if (!inst.enabled) return tx("Réglages gardés, plus rien de lu");
   return (
     <>
-      {url ? <a className="inline-flex max-w-full items-center gap-1 align-bottom text-link hover:underline" href={url} target="_blank" rel="noopener noreferrer" title={url}><span className="truncate">{url.replace(/^https?:\/\//, "")}</span><ExternalLink size={11} className="shrink-0" aria-hidden /></a> : ""}
+      {url ? <a className={`${nameLink} inline-flex max-w-full items-center gap-1 align-bottom`} href={url} target="_blank" rel="noopener noreferrer" title={url}><span className="truncate">{url.replace(/^https?:\/\//, "")}</span><ExternalLink size={11} className="shrink-0" aria-hidden /></a> : ""}
       {typeof inst.config.every === "number" && inst.config.every > 0 && <span title={tx("Période de lecture propre à ce connecteur")}>{url ? " · " : ""}{tx("toutes les {0} min", inst.config.every)}</span>}
     </>
   );
@@ -507,7 +507,7 @@ function Origin({ inst, view, notice, url }: Readonly<{ inst: ConnectorInstance;
             <p className="font-semibold text-link">{view.problems.length > 1 ? tx("{0} points à regarder", view.problems.length) : tx("1 point à regarder")}</p>
             <ul className="list-disc pl-5">{view.problems.map((p) => <li key={p}>{p}</li>)}</ul>
             <p className="text-xs text-muted">{tx("À traiter dans {0}, pas dans MyServices.", inst.label)}</p>
-            {url && <a className="inline-flex items-center gap-1 self-start text-xs font-semibold text-link hover:underline" href={url} target="_blank" rel="noopener noreferrer">{tx("Ouvrir {0}", inst.label)}<ExternalLink size={11} aria-hidden /></a>}
+            {url && <a className={`${linkBtn} self-start`} href={url} target="_blank" rel="noopener noreferrer">{tx("Ouvrir {0}", inst.label)}<ExternalLink size={11} aria-hidden /></a>}
           </> : <p className="text-muted">{tx("{0} ne remonte aucun point.", inst.label)}</p>}
         </div>
       </section>
@@ -522,7 +522,7 @@ function CardDetail({ view, page }: Readonly<{ view: CardView; page?: string }>)
       {view.facts.length > 0 && <div>
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
           <h4 className="text-xs font-bold uppercase tracking-wide text-muted">{tx("Ce que le connecteur lit")}</h4>
-          {page && <a href={`#${page}`} className="text-xs font-semibold text-link hover:underline">{tx("Ouvrir la page")}</a>}
+          {page && <a href={`#${page}`} className={linkBtn}>{tx("Ouvrir la page")}</a>}
         </div>
         <dl className="grid overflow-hidden rounded-lg border border-line bg-bg2 [grid-template-columns:repeat(auto-fill,minmax(7rem,1fr))]">{/* the negative margins hide the separators on the outer edge */}
           {view.facts.map((f) => <div key={f.label} className="-mb-px -mr-px min-w-0 border-b border-r border-line px-3 py-2"><dd className={`break-words text-sm font-semibold ${f.tone ? TEXT[f.tone] : ""}`}>{f.value}</dd><dt className="text-xs text-muted">{f.label}</dt></div>)}

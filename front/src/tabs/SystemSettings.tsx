@@ -5,7 +5,7 @@ import { Activity, Bell, CalendarClock, Check, Clock, ExternalLink, HardDrive, H
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { NoteLine, Switch } from "../components/form";
-import { act, button, input, primary, quiet, type Note } from "../lib/forms";
+import { act, button, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { Badge, Card, Dim, type Tone } from "../components/ui";
 import { bytes, dateTime, dur, hm } from "../lib/format";
 import type { SystemState, SystemTask } from "../types";
@@ -439,7 +439,6 @@ function InfoLine({ label, children }: Readonly<{ label: ReactNode; children: Re
   );
 }
 
-const LINK = "inline-flex items-center gap-1 text-link hover:underline";
 
 function Info({ info }: Readonly<{ info: SystemState["info"] }>) {
   const release = releaseOf(info.version);
@@ -451,8 +450,8 @@ function Info({ info }: Readonly<{ info: SystemState["info"] }>) {
           <InfoLine label={tx("Version")}><code className="font-mono text-xs">{info.version}</code></InfoLine>
           <InfoLine label={tx("Dernière publiée")}>
             <span className="flex flex-wrap justify-end gap-x-3">
-              {release && <a className={LINK} href={release.url} target="_blank" rel="noopener noreferrer">{tx("Notes de {0}", release.tag)}<ExternalLink size={12} aria-hidden /></a>}
-              <a className={LINK} href={`${GITHUB}/releases/latest`} target="_blank" rel="noopener noreferrer">{tx("Voir la dernière version")}<ExternalLink size={12} aria-hidden /></a>
+              {release && <a className={linkBtn} href={release.url} target="_blank" rel="noopener noreferrer">{tx("Notes de {0}", release.tag)}<ExternalLink size={12} aria-hidden /></a>}
+              <a className={linkBtn} href={`${GITHUB}/releases/latest`} target="_blank" rel="noopener noreferrer">{tx("Voir la dernière version")}<ExternalLink size={12} aria-hidden /></a>
             </span>
           </InfoLine>
           <InfoLine label={tx("Démarré")}><span title={dateTime(info.started * 1000)}>{tx("depuis {0}", dur(info.uptime_s))}</span></InfoLine>

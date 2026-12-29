@@ -33,7 +33,7 @@ function Row({ m }: Readonly<{ m: MachineF2b }>) {
   const [label, tone] = STATE[m.state], note = stateNote(m), read = !NOT_READ.has(m.state);
   return (
     <tr className="border-t border-line/60 even:bg-bg/50 hover:bg-bg2/40">
-      <td className="max-w-0 px-3 py-2"><a href={`#machines/${m.ip}`} className="block truncate font-semibold hover:underline">{m.name} <Dim>{m.ip}</Dim></a></td>
+      <td className="max-w-0 px-3 py-2"><a href={`#machines/${m.ip}`} className="block truncate font-semibold hover:text-link">{m.name} <Dim>{m.ip}</Dim></a></td>
       <td className="px-3 py-2 text-xs text-muted">{VIA[m.via] ?? m.via}</td>
       <td className="px-3 py-2"><span className="flex flex-wrap items-center gap-1">
         {banning.map((j) => <Badge key={j.name} outline tone={m.state === "rising" ? "warn" : "off"}>{j.name} · {j.banned}</Badge>)}

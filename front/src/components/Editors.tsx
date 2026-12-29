@@ -10,6 +10,7 @@ import { MachineModal } from "../tabs/MachinesSettings";
 import { NewSshEditor } from "./NewSsh";
 import { MachineIcon } from "./MachineIcon";
 import { Overlay } from "./Overlay";
+import { linkBtn } from "../lib/forms";
 
 /** The settings of one machine (identity, options, SSH, agent, connectors), opened on one access tab when asked */
 function MachineEditor({ ip, tab, snap }: Readonly<{ ip: string; tab?: MachineTab; snap: Snapshot }>) {
@@ -17,7 +18,7 @@ function MachineEditor({ ip, tab, snap }: Readonly<{ ip: string; tab?: MachineTa
   const title = <>{m ? <MachineIcon m={m} reserve /> : <SlidersHorizontal size={18} aria-hidden />}{m?.name ?? ip}<span className="font-mono text-sm font-normal text-dim">{ip}</span></>;
   return (
     <Overlay title={title} onClose={askClose} wide
-      actions={<a href={`#machines/${ip}`} className="text-sm text-link hover:underline">{tx("Page de la machine")} ›</a>}>
+      actions={<a href={`#machines/${ip}`} className={linkBtn}>{tx("Page de la machine")}</a>}>
       <p className="mt-1 text-sm text-muted">{tx("Identité, options et accès (SSH, agent, connecteurs) : chaque réglage s'enregistre à la saisie, « Enregistrer » ne sert qu'au nom et aux champs libres.")}</p>
       <MachineModal ip={ip} snap={snap} focusTab={tab} />
     </Overlay>

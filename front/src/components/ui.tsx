@@ -6,7 +6,7 @@ import type { Chip, Facet } from "../lib/filter";
 import { LEVEL, type Tone } from "../lib/level";
 import { tx } from "../lib/i18n";
 import { FOLD_HEADER, foldHeaderProps } from "../lib/foldHeader";
-import { fieldFrame, fieldText } from "../lib/forms";
+import { fieldFrame, fieldText, linkBtn } from "../lib/forms";
 
 export type { Tone };
 
@@ -225,7 +225,7 @@ export function FilterBar<T>({ f, placeholder, extra, side, options: allOptions 
         {primaryBeside && inlineFilters}
         {oneLine && <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute h-0 overflow-hidden">{renderInline(wanted, true)}</div>}
         {f.active > 0 && (
-          <button type="button" onClick={f.reset} className="inline-flex shrink-0 items-center whitespace-nowrap gap-1 text-sm text-link hover:underline">
+          <button type="button" onClick={f.reset} className={`${linkBtn} shrink-0`}>
             <X size={14} />{tx("Tout effacer")}
           </button>
         )}

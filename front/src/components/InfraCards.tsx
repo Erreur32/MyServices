@@ -16,7 +16,7 @@ export function CardHead({ c, icon, kind }: Readonly<{ c: { label: string; url?:
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-bold leading-tight">{c.label}</h3>
           <span className="block text-xs font-semibold uppercase tracking-wider text-dim">{kind}</span>
-          {c.url && <a href={c.url} target="_blank" rel="noopener noreferrer" className="block truncate font-mono text-xs text-dim hover:text-link hover:underline">{c.url}</a>}
+          {c.url && <a href={c.url} target="_blank" rel="noopener noreferrer" className="block truncate font-mono text-xs text-dim hover:text-link">{c.url}</a>}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           <Badge tone={c.ok ? "ok" : "bad"}>{c.ok ? tx("en ligne") : tx("illisible")}</Badge>

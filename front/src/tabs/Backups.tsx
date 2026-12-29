@@ -202,7 +202,7 @@ function ByMachine({ b, initial, onSets, known }: Readonly<{ b: BackupsData; ini
     );
   };
   const name = (h: BackupHost) => known.has(h.ip)
-    ? <a href={`#machines/${h.ip}`} className="font-bold text-txt no-underline hover:underline" title={tx("Ouvrir {0}", h.label)}>{h.label}</a> : <b>{h.label}</b>;
+    ? <a href={`#machines/${h.ip}`} className="font-bold text-txt no-underline hover:text-link" title={tx("Ouvrir {0}", h.label)}>{h.label}</a> : <b>{h.label}</b>;
   const disks = (h: BackupHost) => h.disks.length ? (
     <div className="flex flex-col gap-1">
       {h.disks.map((d) => (

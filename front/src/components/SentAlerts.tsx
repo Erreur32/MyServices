@@ -8,6 +8,7 @@ import { tx } from "../lib/i18n";
 import { plural } from "../lib/summary";
 import { CHANNEL_ICON } from "../tabs/Alerts";
 import type { AlertsState } from "../types";
+import { linkBtn } from "../lib/forms";
 
 const SHOWN = 5;
 
@@ -21,7 +22,7 @@ export function SentAlerts() {
       <div className="flex items-center gap-2 border-b border-line/60 bg-bg px-4 py-2.5">
         <History size={16} className="text-link" aria-hidden />
         <h2 className="flex-1 text-sm font-bold">{tx("Dernières alertes envoyées")}</h2>
-        <a href="#settings/alerts/sent" className="inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline">{tx("Tout voir")}<ArrowRight size={12} aria-hidden /></a>
+        <a href="#settings/alerts/sent" className={linkBtn}>{tx("Tout voir")}<ArrowRight size={12} aria-hidden /></a>
       </div>
       {st.sent.length === 0 ? <p className="px-4 py-3 text-sm text-muted">{tx("Rien envoyé pour l'instant.")}</p> : (
         <ul className="divide-y divide-line/60 text-sm">

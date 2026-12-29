@@ -32,7 +32,7 @@ import { SidePage } from "./components/SidePage";
 import { useTheme } from "./theme";
 import { tx } from "./lib/i18n";
 import { onStream, streamConnected } from "./lib/stream";
-import { GREY_CARDS } from "./lib/forms";
+import { GREY_CARDS, linkBtn } from "./lib/forms";
 import { noteAddress, noteScroll } from "./lib/returnTo";
 import { isHidden, useServicesHidden } from "./lib/servicesHidden";
 
@@ -114,7 +114,7 @@ export default function App() {
           <p className="mt-3 leading-relaxed text-muted">
             {tx("La configuration depuis la page (Machines) arrive avec les prochains onglets. Cette page se remplira toute seule après la première collecte.")}
           </p>
-          <button type="button" onClick={() => void logout()} className="mt-5 text-sm text-link hover:underline">{tx("Se déconnecter")}</button>
+          <button type="button" onClick={() => void logout()} className={`${linkBtn} mt-5`}>{tx("Se déconnecter")}</button>
         </section>
       </main>
     );

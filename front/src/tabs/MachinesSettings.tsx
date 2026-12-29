@@ -9,7 +9,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, t
 import { markDirty, openEditor, type MachineTab } from "../lib/editors";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { Copyable, Field, NoteLine, Switch, TagInput } from "../components/form";
-import { act, danger, input, primary, quiet, tabClass, type Note } from "../lib/forms";
+import { act, danger, input, linkBtn, nameLink, primary, quiet, tabClass, type Note } from "../lib/forms";
 import { Badge, Card, Count, Dim } from "../components/ui";
 import { dateTime } from "../lib/format";
 import type { Advice, AgentInfo, Connector, Detection, MachineConf, MachinesSettings as State, NetHost, NetScan, Redetection, RedetectItem } from "../types";
@@ -274,7 +274,7 @@ function AgentReading({ agent, hw }: Readonly<{ agent: AgentInfo; hw: ReturnType
     <>
     <p className="text-muted">{tx("Lu par l'agent MyServices, en lecture seule : système, disques, services, processeur, mémoire, mises à jour Windows, journal Système, ports en écoute. Pas de Docker.")}{" "}
       {agent.last_seen ? tx("Dernier relevé {0}.", dateTime(agent.last_seen * 1000)) : tx("Aucun relevé reçu pour l'instant.")}{" "}
-      <a className="text-link hover:underline" href="#settings/connectors">{tx("Collecte › Connecteurs")}</a></p>
+      <a className={linkBtn} href="#settings/connectors">{tx("Collecte › Connecteurs")}</a></p>
       {hw.length > 0 && <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
         {hw.map(([k, v]) => <Fragment key={k}><dt className="text-dim">{k}</dt><dd className="break-words text-txt">{v}</dd></Fragment>)}
       </dl>}
@@ -292,7 +292,7 @@ function WindowsConnection({ ip, m, st, agent, hw }: Readonly<{ ip: string; m: M
   }
   return (
     <p className="text-dim">{tx("Pas d'agent : ping et services web seulement.")}{" "}
-      <button type="button" className="text-link hover:underline" onClick={() => { location.hash = `machines/${ip}/agent`; }}>{tx("Installer l'agent")}</button>{tx(" pour lire sa santé sans SSH.")}</p>
+      <button type="button" className={linkBtn} onClick={() => { location.hash = `machines/${ip}/agent`; }}>{tx("Installer l'agent")}</button>{tx(" pour lire sa santé sans SSH.")}</p>
   );
 }
 
@@ -333,7 +333,7 @@ function UnfinishedNotice({ unfinished }: Readonly<{ unfinished: Unfinished }>) 
   return (
     <InfoNote tone="warn">
       <b className="text-warn">{tx("Non terminé")}</b>{passed} {" : "}
-      {tx("le jeton de Home Assistant manque : ")}<a className="text-link hover:underline" href="#settings/connectors">{tx("Collecte › Connecteurs")}</a>
+      {tx("le jeton de Home Assistant manque : ")}<a className={linkBtn} href="#settings/connectors">{tx("Collecte › Connecteurs")}</a>
     </InfoNote>
   );
 }
@@ -694,7 +694,7 @@ function SshSwitchRow({ ctl, live, ss, proc, autoSave }: Readonly<{ ctl: SshCtl;
       {ctl.foundSsh && (
         <InfoNote className="basis-full">
           {tx("La clé marche déjà avec l'accès « {0} » trouvé dans la configuration SSH (d'où « SSH OK ») : l'interrupteur passe tout seul sur Actif au prochain passage de la collecte. Pour ne pas lire cette machine par SSH, coupez-le ensuite : il ne sera plus réactivé.", live?.ssh?.alias)}
-          {" "}<button type="button" className="font-semibold text-link hover:underline" disabled={ss.pending === "ssh"} onClick={() => void toggleSsh(true)}>{tx("Activer maintenant")}</button>
+          {" "}<button type="button" className={linkBtn} disabled={ss.pending === "ssh"} onClick={() => void toggleSsh(true)}>{tx("Activer maintenant")}</button>
         </InfoNote>
       )}
       {!agentMode && sshOn && (
@@ -705,7 +705,7 @@ function SshSwitchRow({ ctl, live, ss, proc, autoSave }: Readonly<{ ctl: SshCtl;
       )}
       {!agentMode && sshOn && notRoot && <NotRootHint user={ctl.known?.user ?? ""} />}
       {showHelp && (
-        <button type="button" className="text-xs text-link hover:underline" onClick={() => ctl.setWinGuide(true)}>{tx("La connexion échoue ? Revoir les paramètres et la clé")}</button>
+        <button type="button" className={linkBtn} onClick={() => ctl.setWinGuide(true)}>{tx("La connexion échoue ? Revoir les paramètres et la clé")}</button>
       )}
     </div>
   );
@@ -718,7 +718,7 @@ function NotRootHint({ user }: Readonly<{ user: string }>) {
   return (
     <InfoNote tone="warn" className="basis-full">
       <b className="text-warn">!</b> {tx("Le compte SSH est « {0} », pas root : il ne voit que ses propres ports en écoute, pas ceux des autres comptes.", user)}
-      {" "}<button type="button" className="text-link hover:underline" aria-expanded={how} onClick={() => setHow(!how)}>{how ? tx("Masquer") : tx("Comment faire sur la machine ?")}</button>
+      {" "}<button type="button" className={linkBtn} aria-expanded={how} onClick={() => setHow(!how)}>{how ? tx("Masquer") : tx("Comment faire sur la machine ?")}</button>
       {how && (
         <span className="mt-2 block">
           {tx("Sur la machine, en root (ou avec sudo), autorisez ce compte à lancer « ss -tlnpH » seul, sans mot de passe : lecture seule, rien d'autre. La collecte l'utilise au passage suivant.")}
@@ -811,14 +811,14 @@ function AgentBody({ ip, v, windowsGuess, agent, agentMode, isNew, onAgent, conn
 }
 
 function ConnectorsBody({ linked }: Readonly<{ linked: Linked }>) {
-  if (linked.length === 0) return <p className="text-sm text-dim">{tx("Aucun connecteur ne voit cette machine pour l'instant.")} <a className="text-link hover:underline" href="#settings/connectors">{tx("Collecte › Connecteurs")}</a></p>;
+  if (linked.length === 0) return <p className="text-sm text-dim">{tx("Aucun connecteur ne voit cette machine pour l'instant.")} <a className={linkBtn} href="#settings/connectors">{tx("Collecte › Connecteurs")}</a></p>;
   return (
     <div className="flex flex-col gap-1.5 rounded-lg border border-line/60 bg-bg2/70 p-3 text-sm">
         <b>{tx("Connecteurs")}</b>
         <ul className="flex flex-col divide-y divide-line/40">
           {linked.map((c) => (
             <li key={`${c.type}/${c.name}`} className="flex items-center gap-3 py-1.5">
-              <button type="button" onClick={() => openEditor({ kind: "connector", type: c.type, name: c.name })} title={tx("Ouvrir ce connecteur")} className="font-semibold text-link hover:underline">{c.label}</button>
+              <button type="button" onClick={() => openEditor({ kind: "connector", type: c.type, name: c.name })} title={tx("Ouvrir ce connecteur")} className={`${nameLink} font-semibold`}>{c.label}</button>
               <Dim>{c.name}</Dim>
               <span className="ml-auto">{CONNECTOR_STATE[c.state]}</span>
             </li>
@@ -949,7 +949,7 @@ function MissingGroup({ groups, ctx, menu }: Readonly<{ groups: ReturnType<typeo
         <div className="flex flex-col gap-2 border-t border-line/60 p-3">
           {!menu.unlock && <p className="text-xs text-dim">{tx("Grisés : la détection ne les confirme pas (elle relit la machine à chaque collecte).")}</p>}
           {groups.missing.map((f) => <FlagRow key={String(f.k)} f={f} ctx={ctx} />)}
-          {!menu.unlock && <button type="button" className="self-start text-xs text-link hover:underline" onClick={() => menu.setUnlock(true)}>{tx("Détection incomplète ? Tout débloquer")}</button>}
+          {!menu.unlock && <button type="button" className={`${linkBtn} self-start`} onClick={() => menu.setUnlock(true)}>{tx("Détection incomplète ? Tout débloquer")}</button>}
         </div>
       )}
     </div>

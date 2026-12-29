@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type SubmitEvent } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { Field, NoteLine } from "../components/form";
 import { IconChoice } from "../components/IconChoice";
-import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
+import { act, danger, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { Badge, Card, ChipButton, Count, Dim, Table, Td, Th } from "../components/ui";
 import { useSort } from "../lib/filter";
 import { dateTime } from "../lib/format";
@@ -443,7 +443,7 @@ function Sent({ st, reload }: Readonly<{ st: AlertsState; reload: () => void }>)
           })}
         </ul>
       </>)}
-      <button type="button" className="mt-3 inline-flex items-center gap-1 text-xs text-link hover:underline" onClick={() => setDoc(!doc)}>
+      <button type="button" className={`${linkBtn} mt-3`} onClick={() => setDoc(!doc)}>
         {doc ? <ChevronUp size={12} /> : <ChevronDown size={12} />}{tx("Ce que reçoit un webhook")}
       </button>
       {doc && (

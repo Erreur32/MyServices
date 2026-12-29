@@ -8,7 +8,7 @@ import { Field, NoteLine, Switch } from "../components/form";
 import { IconChoice } from "../components/IconChoice";
 import { Badge, Card, Count, Dim } from "../components/ui";
 import { dateTime } from "../lib/format";
-import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
+import { act, danger, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
 import type { AlertChannel, NotificationItem, NotificationsState } from "../types";
 import { CHANNEL_ICON, NO_SOURCE } from "./Alerts";
@@ -125,7 +125,7 @@ function FormatHint({ channels }: Readonly<{ channels: AlertChannel[] }>) {
   return (
     <p className="mt-1.5 text-xs text-muted">
       {tx("Mise en forme : celle du canal")} ({styled.map((c) => `${c.name} : ${styleName(c.format?.style)}`).join(", ")}).{" "}
-      <a href="#settings/alerts/channels" className="text-link hover:underline">{tx("Modifier dans Canaux")}</a>
+      <a href="#settings/alerts/channels" className={linkBtn}>{tx("Modifier dans Canaux")}</a>
     </p>
   );
 }

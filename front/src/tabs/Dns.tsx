@@ -26,6 +26,7 @@ import { cloudflareZones } from "../lib/cloudflare";
 import { HeadTags } from "../components/HeadTags";
 import { ViewTabs, type TabDef } from "../components/ViewTabs";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
+import { linkBtn } from "../lib/forms";
 
 const DNS_CONNECTORS = ["adguard", "dns-agent", "pihole", "technitium"];
 
@@ -157,8 +158,8 @@ function ServerCard({ ip, v, sync, admin }: Readonly<{ ip: string; v: DnsServer;
       tone={ok ? "ok" : "bad"} state={state}
       rows={[...(v.ms ? [[tx("Réponse"), `${v.ms} ms`] as Row] : []), ...rows, [tx("Sans réponse"), String(v.silent), v.silent ? "bad" : "ok"]]}
       footer={!v.resolver && <>
-        <a href={`#dns/records/${ip}`} className="text-link hover:underline">{tx("Ses enregistrements")}</a>
-        {admin && <button type="button" onClick={() => openSettings(ip, v)} className="inline-flex items-center gap-0.5 text-link hover:underline">{tx("Régler")}<ChevronRight size={14} aria-hidden /></button>}
+        <a href={`#dns/records/${ip}`} className={linkBtn}>{tx("Ses enregistrements")}</a>
+        {admin && <button type="button" onClick={() => openSettings(ip, v)} className={linkBtn}>{tx("Régler")}<ChevronRight size={14} aria-hidden /></button>}
       </>} />
   );
 }
@@ -277,7 +278,7 @@ function Todo({ rows }: Readonly<{ rows: CompareRow[] }>) {
               <b className="font-semibold">{x.rows.length > 1 ? plural(x.rows.length, "domaine") : x.rows[0].name}</b>{x.verdict && ` : ${x.verdict}`}
               {x.rows.length > 1 && <span className="block truncate text-xs text-muted" title={x.rows.map((r) => r.name).join(", ")}>{x.rows.map((r) => r.name).join(", ")}</span>}
             </span>
-            <a href="#dns/domains" className="shrink-0 whitespace-nowrap text-link hover:underline">{tx("Voir les domaines")}</a>
+            <a href="#dns/domains" className={`${linkBtn} shrink-0`}>{tx("Voir les domaines")}</a>
           </li>
         ))}
       </ul>

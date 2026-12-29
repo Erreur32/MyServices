@@ -13,7 +13,7 @@ import { Badge, Count, Dim, Loading, Td, Th } from "../components/ui";
 import { ViewTabs, type TabDef } from "../components/ViewTabs";
 import { useSort } from "../lib/filter";
 import { dateTime } from "../lib/format";
-import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
+import { act, danger, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import { checkPassword, okField, PASSWORD_MIN } from "../lib/password";
 import { useRoute } from "../lib/route";
@@ -68,7 +68,7 @@ function Members({ users, me, error, reload }: Readonly<{ users: User[]; me: str
   return (
     <Panel icon={Users} title={tx("Comptes")} right={<Count n={users.length} />} foot={<>
       <button type="button" className={primary} onClick={() => { setNote(null); setAdding(true); }}><UserPlus size={14} aria-hidden />{tx("Ajouter un compte")}</button>
-      <a href="#profile/security" className="ml-auto inline-flex items-center gap-1 whitespace-nowrap font-semibold text-link hover:underline">{tx("Mon mot de passe et mes sessions")}<ArrowRight size={14} aria-hidden /></a>
+      <a href="#profile/security" className={`${linkBtn} ml-auto`}>{tx("Mon mot de passe et mes sessions")}<ArrowRight size={14} aria-hidden /></a>
     </>}>
       <PanelNotes>
         {error && <p className="text-bad">⚠ {error}</p>}
