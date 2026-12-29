@@ -5,6 +5,7 @@ import { Cloudflare } from "./Cloudflare";
 
 const zone = { name: "a.example", status: "active", paused: false, plan: "Free Website",
   settings: { ssl: "full", always_use_https: "off", min_tls_version: "1.0", security_header: false, security_level: "medium", cache_level: "aggressive" },
+  live: { https: false, hsts: false },
   dns: { total: 2, proxied: 1, records: [{ name: "www.a.example", type: "A", proxied: true }] },
   traffic: { requests: 1000, cached: 2, bytes: 2048, threats: 7, page_views: 10, visitors: 5, days: [{ date: "2026-10-30", requests: 400 }, { date: "2026-10-31", requests: 600 }], periods: undefined as unknown } };
 const totals = { requests: 1000, cached: 2, bytes: 2048, cached_bytes: 1024, threats: 7, errors: 300, visitors: 5 };

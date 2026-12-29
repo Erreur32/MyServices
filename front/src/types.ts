@@ -268,6 +268,7 @@ export interface CloudflareZone {
   name: string; status: string; paused: boolean; plan?: string | null;
   settings: Record<string, string | boolean | null>;
   dns: { total: number; proxied: number; records: CloudflareRecord[] } | null;
+  live?: { https: boolean | null; hsts: boolean | null } | null;   // what its proxied names really answer, asked when a setting is off; null: not proved
   traffic: { requests: number; cached: number; bytes: number; threats: number; page_views: number; visitors: number; days: { date: string; requests: number }[]; periods?: Record<CloudflarePeriodKey, CloudflarePeriod> } | null;
 }
 

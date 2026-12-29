@@ -11,6 +11,17 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### What changes for you
+- **Cloudflare, « HTTPS not forced »** now shows only when a site really stays in http: your server may already redirect by itself.
+- **Cloudflare, « HSTS off »** no longer names a domain whose server already sends HSTS.
+- **Cloudflare, « Almost no cache »** is now for information: Cloudflare does not keep HTML pages by default.
+- **Proxmox VE connector set with a name** instead of an IP address: the dashboard no longer keeps advising to create it.
+
+### Technical details
+- New `connectors/cloudflare_edge.py`: when a setting is off, each proxied name is asked once in http and once in https through Cloudflare, with its address read from a public DNS over https.
+- `pve_ssh.place` finds the machine behind the name of a Proxmox VE connector, from NPM, else from the DNS.
+- Front: code that nothing used any more removed.
+
 ## v0.76.0 (2026-12-29)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

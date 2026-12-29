@@ -13,16 +13,27 @@ const one = (z: CloudflareZone, hosts: Host[]) => cloudflareChecks([z], hosts)[0
 
 describe("advice", () => {
   it("names what to correct, and leaves a DNS-only domain to a note", () => {
-    const got = advice([zone("a.example", { always_use_https: "off", min_tls_version: "1.0" }), zone("b.example", { ssl: "flexible", always_use_https: "off" }, [["b.example", false]])]);
-    expect(got.find((a) => a.key === "https")?.who).toEqual(["a.example"]);
+    const got = advice([zone("a.example", { min_tls_version: "1.0" }), zone("b.example", { ssl: "flexible", always_use_https: "off" }, [["b.example", false]])]);
     expect(got.find((a) => a.key === "tls")?.who).toEqual(["a.example"]);
     expect(got.find((a) => a.key === "clear")).toBeUndefined();
     expect(got.find((a) => a.key === "unused")).toMatchObject({ tone: "info", who: ["b.example"] });
   });
+  it("trusts what the site answers over the setting alone", () => {
+    const off = { always_use_https: "off", security_header: false }, find = (z: CloudflareZone, key: string) => advice([z]).find((a) => a.key === key);
+    const redirects = { ...zone("a.example", off), live: { https: true, hsts: true } }, clear = { ...zone("a.example", off), live: { https: false, hsts: false } };
+    expect(advice([redirects])).toEqual([]);
+    expect(find(clear, "https")?.tone).toBe("warn");
+    expect(find(clear, "hsts")?.tone).toBe("info");
+    for (const z of [zone("a.example", off), { ...zone("a.example", off), live: { https: null, hsts: null } }]) {
+      expect(find(z, "https")).toBeUndefined();
+      expect(find(z, "https-unread")?.tone).toBe("info");
+      expect(find(z, "hsts")?.tone).toBe("info");
+    }
+  });
   it("needs enough requests to call the cache low", () => {
     const traffic = (requests: number) => ({ requests, cached: 0, bytes: 0, threats: 0, page_views: 0, visitors: 0, days: [] });
     expect(advice([{ ...zone("a.example"), traffic: traffic(50) }]).find((a) => a.key === "cache")).toBeUndefined();
-    expect(advice([{ ...zone("a.example"), traffic: traffic(500) }]).find((a) => a.key === "cache")?.who).toEqual(["a.example"]);
+    expect(advice([{ ...zone("a.example"), traffic: traffic(500) }]).find((a) => a.key === "cache")).toMatchObject({ tone: "info", who: ["a.example"] });   // Cloudflare keeps no HTML page by default
   });
   it("picks the safest domain that serves traffic as the reference", () => {
     const off = { ssl: "full", always_use_https: "off" };

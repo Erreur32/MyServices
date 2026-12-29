@@ -6,6 +6,7 @@ import sys
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import connectors  # noqa: E402
@@ -53,6 +54,15 @@ class Fake:
         return {"result": {"id": key, "value": value}}
 
 
+IN_CLEAR = {"https": False, "hsts": False}
+
+
+def setUpModule():   # the names behind Cloudflare are asked for real: never from a test
+    patch = mock.patch("connectors.cloudflare_edge.read", return_value=IN_CLEAR)
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
+
+
 def conn(ctx):
     return Cloudflare({"type": "cloudflare", "name": "cf", "token": TOKEN}, ctx)
 
@@ -70,7 +80,7 @@ class CloudflareRead(unittest.TestCase):
         self.assertEqual(d["cloudflare"]["days"], 7)
         self.assertEqual(one, {"name": "exemple.fr", "status": "active", "paused": False, "plan": "Free Website",
                                "settings": {"ssl": "strict", "always_use_https": "on", "min_tls_version": "1.2", "security_header": True, "security_level": "medium", "cache_level": "aggressive"},
-                               "dns": one["dns"], "traffic": one["traffic"]})
+                               "dns": one["dns"], "traffic": one["traffic"], "live": None})   # both settings on: nothing to check
         self.assertEqual((one["dns"]["total"], one["dns"]["proxied"], len(one["dns"]["records"])), (10, 3, 9))   # the MX stays out of the web records
         self.assertEqual({k: one["traffic"][k] for k in ("requests", "cached", "bytes", "threats", "page_views", "visitors")},
                          {"requests": 2000, "cached": 500, "bytes": 3 * 2**30, "threats": 4, "page_views": 100, "visitors": 70})
@@ -81,6 +91,18 @@ class CloudflareRead(unittest.TestCase):
                           "Visiteurs (7 j)": "140", "Menaces (7 j)": "8", "Enregistrements DNS": "20"})
         self.assertEqual(facts["Réglages différents"]["tone"], "warn")
         self.assertEqual(d["problems"], ["« example.org » : SSL flexible, liaison vers le serveur non chiffrée", "« example.org » : HTTPS non forcé"])
+
+    def test_https_forced_by_the_server_itself_is_no_problem(self):
+        for https, said in ((True, False), (None, False), (False, True)):
+            with mock.patch("connectors.cloudflare_edge.read", return_value={"https": https, "hsts": None}):
+                d = conn(Fake()).collect()
+            self.assertEqual("« example.org » : HTTPS non forcé" in d["problems"], said)
+            self.assertIs(d["cloudflare"]["zones"][1]["live"]["https"], https)
+
+    def test_a_domain_without_proxied_name_is_not_asked(self):
+        with mock.patch("connectors.cloudflare_edge.read") as read:
+            conn(Fake(proxied=0)).collect()
+        read.assert_not_called()
 
     def test_reads_and_never_writes(self):
         ctx = Fake()
