@@ -1,5 +1,5 @@
 // « Découvertes » : ce que MyServices cherche tout seul, ce qui demande un clic, et ce qui reste à faire (GET /discoveries).
-// Liste complète en haut de Collecte › Découverte ; rappel court sur l'accueil quand quelque chose est à faire.
+// Liste complète en haut de Machines › Découverte ; rappel court sur l'accueil quand quelque chose est à faire.
 import { DROP_PANEL, useDropdown } from "./Dropdown";
 import { Bell, Boxes, Check, ChevronRight, EyeOff, Hand, HardDrive, Lightbulb, Network, Play, RefreshCw, Repeat, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -78,7 +78,7 @@ export function MuteButton({ x, reload }: Readonly<{ x: DiscoveryItem; reload: (
   const [note, setNote] = useState<Note>(null);
   if (!x.mutable) return null;
   const mute = !x.muted;
-  const forgotWhere = x.id.startsWith("connector:") ? tx("oublié : rangé dans « Oubliés », sous Connecteurs › Détectés à relier") : tx("oublié : rangé dans « Suggestions oubliées », sous Collecte › Découverte");
+  const forgotWhere = x.id.startsWith("connector:") ? tx("oublié : rangé dans « Oubliés », sous Connecteurs › Détectés à relier") : tx("oublié : rangé dans « Suggestions oubliées », sous Machines › Découverte");
   const done = mute ? forgotWhere : tx("rappelé : de nouveau proposé");
   return (
     <>
@@ -248,7 +248,7 @@ export function DiscoveryReminder({ machines }: Readonly<{ machines?: Machine[] 
           </span>
           <ChevronRight size={18} className={`shrink-0 text-txt transition-transform ${folded ? "" : "rotate-90"}`} aria-hidden />
         </button>
-        <a href="#settings/discovery" className="group/go inline-flex items-center gap-1 rounded-full border border-warn/40 bg-bg2/60 px-2.5 py-1 text-xs font-semibold text-muted no-underline transition-colors hover:border-warn hover:text-txt">
+        <a href="#settings/discovery/suggestions" className="group/go inline-flex items-center gap-1 rounded-full border border-warn/40 bg-bg2/60 px-2.5 py-1 text-xs font-semibold text-muted no-underline transition-colors hover:border-warn hover:text-txt">
           {tx("Tout voir")}<ChevronRight size={13} className="transition-transform group-hover/go:translate-x-0.5" aria-hidden />
         </a>
       </div>
@@ -274,15 +274,16 @@ export function DiscoveryReminder({ machines }: Readonly<{ machines?: Machine[] 
  *  discoveries (devices not followed, backup folders…: Discovery). Only the kinds that have something are returned. */
 export function suggestionGroups(items: { id: string; state: string }[]): { href: string; n: number; apps: boolean }[] {
   const suggested = items.filter((x) => x.state === "suggest");
-  const apps = suggested.filter((x) => x.id.startsWith("connector:")).length, other = suggested.length - apps;
+  const others = suggested.filter((x) => !x.id.startsWith("connector:")), other = others.length, apps = suggested.length - other;
+  const page = others.every((x) => x.id === "hosts") ? "#settings/discovery" : "#settings/discovery/suggestions";   // only devices found: their tab
   return [
     ...(apps ? [{ href: "#settings/connectors/detected", n: apps, apps: true }] : []),
-    ...(other ? [{ href: "#settings/discovery", n: other, apps: false }] : []),
+    ...(other ? [{ href: page, n: other, apps: false }] : []),
   ];
 }
 
 /** Cloche de l'en-tête (admin) : ce qu'il reste à faire, dans un panneau qui s'ouvre au clic (chaque chose avec son bouton), puis le nombre
- *  de suggestions facultatives et un lien vers Collecte › Découverte. Pastille orange = choses à faire ; cloche grise s'il n'y a que des suggestions. */
+ *  de suggestions facultatives et un lien vers Machines › Découverte. Pastille orange = choses à faire ; cloche grise s'il n'y a que des suggestions. */
 export function DiscoveryBell({ machines }: Readonly<{ machines?: Machine[] }>) {
   const [d, reload] = useDiscoveries();
   const { open, setOpen, box } = useDropdown();
@@ -322,7 +323,7 @@ export function DiscoveryBell({ machines }: Readonly<{ machines?: Machine[] }>) 
               <ChevronRight size={14} className="ml-auto" aria-hidden />
             </a>
           )) : (
-            <a href="#settings/discovery" onClick={() => setOpen(false)}
+            <a href="#settings/discovery/suggestions" onClick={() => setOpen(false)}
               className="flex items-center gap-2 border-t border-line/70 px-4 py-2.5 text-sm text-muted no-underline hover:bg-bg2 hover:text-txt">
               {tx("Tout voir")}<ChevronRight size={14} className="ml-auto" aria-hidden />
             </a>

@@ -32,14 +32,14 @@ describe("onglet Sauvegardes", () => {
     const html = renderToStaticMarkup(<Backups snap={snap} route="#backups" initial={{ alerts: ["on"] }} />);
     for (const t of ["À jour", "Absente ou en erreur", "Dernière archive", "base.tar.gz", "Jeux</h2>", "aucune copie hors machine à jour"])
       expect(html).toContain(t);
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Alertes</);   // the Alerts chip is the one picked
+    expect(html).toMatch(/aria-pressed="true"[^>]*>(?:<span[^>]*>|<\/span>)*Alertes</);   // the Alerts chip is the one picked
     expect(html).toContain(">ha<");   // the set in alert, its label without the machine prefix
     expect(html).not.toContain(">old<");   // an archived set is no alert
     expect(html).not.toContain("À surveiller");
   });
   it("opened bare: the view by machine; the old #backups/watch address shows the sets on « Alerts »", () => {
     expect(renderToStaticMarkup(<Backups snap={snap} route="#backups" />)).toContain("Par machine</h2>");
-    expect(renderToStaticMarkup(<Backups snap={snap} route="#backups/watch" />)).toMatch(/aria-pressed="true"[^>]*>Alertes</);
+    expect(renderToStaticMarkup(<Backups snap={snap} route="#backups/watch" />)).toMatch(/aria-pressed="true"[^>]*>(?:<span[^>]*>|<\/span>)*Alertes</);
   });
   it("#backups/all: the sets in use, the archived ones behind their chip; #backups/machines: the view by machine", () => {
     const all = renderToStaticMarkup(<Backups snap={snap} route="#backups/all" />);

@@ -25,6 +25,7 @@ describe("machine page address", () => {
   it("old settings links of a machine lead to its page", () => {
     expect(machineSettingsRedirect("#settings/machines/10.0.0.5")).toBe("machines/10.0.0.5");
     expect(machineSettingsRedirect("#settings/agents/10.0.0.5")).toBe("machines/10.0.0.5/agent");
+    expect(machineSettingsRedirect("#settings/machines/devices")).toBe("settings/discovery");
     expect(machineSettingsRedirect("#settings/machines")).toBeNull();
     expect(machineSettingsRedirect("#settings/backups/3")).toBeNull();
   });

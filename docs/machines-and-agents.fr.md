@@ -110,7 +110,7 @@ Cochées dans la page en faisant la commande (Réglages › Agents), ou posées 
 | `MSV_UNINSTALL=1` | retirer l'agent (Windows : `-Uninstall`) |
 
 
-Les machines trouvées mais pas suivies, les clés SSH à autoriser et les agents pas encore installés sont listés dans **Collecte › Découverte** et comptés dans la cloche de l'en-tête.
+Les machines trouvées mais pas suivies, les clés SSH à autoriser et les agents pas encore installés sont listés dans **Machines › Découverte** et comptés dans la cloche de l'en-tête.
 
 ## Le réseau de chaque machine
 

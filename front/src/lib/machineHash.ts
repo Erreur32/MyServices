@@ -29,9 +29,10 @@ export function machineFromHash(hash: string): MachineTarget | null {
   return part === "settings" ? { ip, tab: part } : { ip };
 }
 
-/** Old settings links of one machine: `#settings/machines/<ip>` -> `machines/<ip>`, `#settings/agents/<ip>` -> `machines/<ip>/agent`; else null */
+/** Old settings links: `#settings/machines/devices` -> the devices found, on Discovery; of one machine: `#settings/machines/<ip>` -> `machines/<ip>`, `#settings/agents/<ip>` -> `machines/<ip>/agent`; else null */
 export function machineSettingsRedirect(hash: string): string | null {
   const [tab, section, ip] = hash.replace(/^#/, "").split("/");
+  if (tab === "settings" && section === "machines" && ip === "devices") return "settings/discovery";
   if (tab !== "settings" || !ip || !IP.test(ip)) return null;
   if (section === "machines") return `machines/${ip}`;
   if (section === "agents") return `machines/${ip}/agent`;

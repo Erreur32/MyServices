@@ -110,7 +110,7 @@ Ticked in the page when making the command (Settings › Agents), or set by hand
 | `MSV_UNINSTALL=1` | remove the agent (Windows: `-Uninstall`) |
 
 
-Machines found but not yet followed, SSH keys to authorize and agents not yet installed are listed under **Collection › Discovery** and counted in the bell of the header.
+Machines found but not yet followed, SSH keys to authorize and agents not yet installed are listed under **Machines › Discovery** and counted in the bell of the header.
 
 ## Each machine's network
 

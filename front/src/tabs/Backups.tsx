@@ -10,7 +10,7 @@ import { type Snapshot } from "../api";
 import { useFilter, type Facet, type Selected, useSort } from "../lib/filter";
 import { ageDays, bytes, dateTime } from "../lib/format";
 import type { BackupHost, BackupSet, Backups as BackupsData, Machine } from "../types";
-import { Badge, Cards, ChipButton, Dim, Empty, Fill, FilterBar, Level, Pct, SortTh, Table, TableCard, Td, Th } from "../components/ui";
+import { Badge, Cards, ChipButton, Dim, Empty, Fill, FilterBar, FilterSwitch, Level, Pct, SortTh, Table, TableCard, Td, Th } from "../components/ui";
 import { FoldPanel } from "../components/FoldPanel";
 import { LEVEL } from "../lib/level";
 import { Dot } from "../components/marks";
@@ -367,7 +367,7 @@ function SetsView({ sets, b, snap, initial, alerts = false }: Readonly<{ sets: B
           {SET_FILTERS.map((x) => {
             const n = f.shown.filter(x.keep).length, on = x.id === pick;
             return (
-              <ChipButton key={x.id} on={on} count={n} label={x.label} onClick={() => setPick(x.id)} />
+              <FilterSwitch key={x.id} on={on} count={n} label={x.label} onClick={() => setPick(on ? "live" : x.id)} />
             );
           })}
         </span>

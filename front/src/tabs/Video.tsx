@@ -12,7 +12,7 @@ import { byCount, plural, tx } from "../lib/i18n";
 import { sinceText } from "../lib/last24h";
 import { usePageView } from "../lib/route";
 import { cameraPlace, type CameraPlace, SLOW_DETECTOR_MS, STORAGE_FULL, streamAlerts, streamCameras, streamCards, streamFigures, streamDetectors, streamFlows, streamHourly, streamRecent, streamStorage, type CameraRow, type FlowRow, type StreamCard, type StreamRole } from "../lib/video";
-import { Badge, Chip, Dim, Empty, GradientFill, Td, Th } from "../components/ui";
+import { Badge, Chip, Dim, Empty, FilterSwitch, GradientFill, Td, Th } from "../components/ui";
 import { Dot } from "../components/marks";
 import { FoldPanel } from "../components/FoldPanel";
 import { FamilyCard, WatchPanel } from "../components/FamilyCards";
@@ -370,13 +370,13 @@ function Cameras({ cams, cards }: Readonly<{ cams: CameraRow[]; cards: StreamCar
       <div className="flex flex-wrap items-center gap-2">
         <Chip label={tx("Vignettes")} on={layout === "tiles"} act={() => setLayout("tiles")} /><Chip label={tx("Tableau")} on={layout === "table"} act={() => setLayout("table")} />
         <span className="mx-1 h-5 w-px bg-line" aria-hidden />
-        <Chip label={tx("Toutes")} on={f === "all"} act={() => setF("all")} /><Chip label={tx("Muettes")} on={f === "silent"} act={() => setF("silent")} />
-        {recorders.length > 1 && recorders.map((r) => <Chip key={r.title} label={r.title} on={f === r.key} act={() => setF(r.key)} />)}
+        <FilterSwitch label={tx("Toutes")} on={f === "all"} onClick={() => setF("all")} /><FilterSwitch label={tx("Muettes")} on={f === "silent"} onClick={() => setF(f === "silent" ? "all" : "silent")} />
+        {recorders.length > 1 && recorders.map((r) => <FilterSwitch key={r.title} label={r.title} on={f === r.key} onClick={() => setF(f === r.key ? "all" : r.key)} />)}
         <span className="mx-1 h-5 w-px bg-line" aria-hidden />
-        <Chip label={tx("Tous les lieux")} on={place === "all"} act={() => setPlace("all")} />
+        <FilterSwitch label={tx("Tous les lieux")} on={place === "all"} onClick={() => setPlace("all")} />
         {(["int", "ext", "other"] as const).map((p) => {
           const n = inFilter.filter((c) => cameraPlace(c) === p).length;
-          return n > 0 && <Chip key={p} label={`${PLACES[p]} ${n}`} on={place === p} act={() => setPlace(place === p ? "all" : p)} />;
+          return n > 0 && <FilterSwitch key={p} count={n} label={PLACES[p]} on={place === p} onClick={() => setPlace(place === p ? "all" : p)} />;
         })}
         {unread.length > 0 && <span className="ml-auto text-xs text-dim">{tx("{0} : non lus, absents de la liste", unread.join(", "))}</span>}
       </div>

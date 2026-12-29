@@ -7,7 +7,7 @@ import type { Snapshot } from "../api";
 import type { Dns, DnsRecord, DnsServer } from "../types";
 import { dnsSync } from "../lib/status";
 import type { Selected } from "../lib/filter";
-import { Badge, ChipButton, Count, Dim, Empty, SearchBox, TableCard, type Tone } from "../components/ui";
+import { Badge, Count, Dim, Empty, FilterSwitch, SearchBox, TableCard, type Tone } from "../components/ui";
 import { LABEL_BAND } from "../components/DetailSection";
 import { appIcon, dnsHostIcon } from "../lib/appIcons";
 import { plural, tx } from "../lib/i18n";
@@ -255,7 +255,7 @@ function Domains({ g, rows, cloud, lit }: Readonly<{ g: Dns; rows: CompareRow[];
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-1.5">
-        {VIEW_ORDER.filter((v) => v === "todo" || v === "all" || count(v) > 0).map((v) => <ChipButton key={v} on={view === v} count={count(v)} label={VIEW_LABEL[v]} onClick={() => setPicked(v)} />)}
+        {VIEW_ORDER.filter((v) => v === "todo" || v === "all" || count(v) > 0).map((v) => <FilterSwitch key={v} on={view === v} count={count(v)} label={VIEW_LABEL[v]} onClick={() => setPicked(view === v ? "all" : v)} />)}
         <SearchBox value={query} onChange={setQuery} placeholder={tx("Chercher un domaine")} className="ml-auto" />
       </div>
       <DataCard id="domains" lit={lit} title={tx("Domaines")} tone={count("todo") ? "warn" : "ok"} tableWidth="min-w-[1040px]" zebra sort={sort} cols={cols}
@@ -306,8 +306,8 @@ function Records({ g, start, lit }: Readonly<{ g: Dns; start: string; lit?: stri
   return (
     <>
       <div className="flex flex-wrap items-center gap-1.5">
-        <ChipButton on={!server} count={all.length} label={tx("Tous les serveurs")} onClick={() => setServer("")} />
-        {Object.keys(g.servers).map((ip) => <ChipButton key={ip} on={server === ip} count={all.filter((r) => r.on.includes(ip)).length} label={name(ip)} onClick={() => setServer(ip)} />)}
+        <FilterSwitch on={!server} count={all.length} label={tx("Tous les serveurs")} onClick={() => setServer("")} />
+        {Object.keys(g.servers).map((ip) => <FilterSwitch key={ip} on={server === ip} count={all.filter((r) => r.on.includes(ip)).length} label={name(ip)} onClick={() => setServer(server === ip ? "" : ip)} />)}
         <SearchBox value={query} onChange={setQuery} placeholder={tx("Chercher un nom ou une adresse")} className="ml-auto" />
       </div>
       <DataCard id="records" lit={lit} title={tx("Enregistrements")} tone="info" tableWidth="min-w-[720px]" zebra sort={sort}

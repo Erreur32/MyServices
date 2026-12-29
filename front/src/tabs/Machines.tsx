@@ -649,7 +649,7 @@ export interface Origin { label: string; ok?: boolean; tip?: string; href?: stri
 function osOrigins(m: Machine, here: string, scanned: boolean): Origin[] {
   if (m.info?.os && m.info.via !== "agent") return [{ label: "SSH", href: here }];
   if (m.info?.os || m.agent) return [{ label: tx("agent MyServices"), href: `#machines/${m.ip}/agent` }];
-  return scanned ? [{ label: tx("recherche réseau"), href: "#settings/machines/devices" }] : [];
+  return scanned ? [{ label: tx("recherche réseau"), href: "#settings/discovery" }] : [];
 }
 
 /** D'où viennent les données de la machine : SSH, agent, recherche réseau, MynetworK, Beszel et connecteurs visant son IP */
@@ -2074,7 +2074,7 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
       <FilterBar bare searchBox={false} f={f} placeholder=""
         primary={["alert", "kind"]} oneLine optionsLabel={tx("Affichage")}
         options={[
-          ...(nOff > 0 ? [{ id: "off", label: tx("Masquer éteintes et non suivies"), on: hideOff, toggle: () => setHideOff(!hideOff), mark: hideOff ? <EyeOff size={12} aria-hidden /> : <Eye size={12} aria-hidden />, count: nOff }] : []),
+          ...(nOff > 0 ? [{ id: "off", label: tx("Masquer éteintes et non suivies"), on: hideOff, toggle: () => setHideOff(!hideOff), count: nOff }] : []),
         ]}
         extra={<ViewToggle view={view} onPick={pickView} />} />
       {sort.sorted.length === 0 ? <Empty>{tx("Aucune machine pour ce filtre.")}</Empty> : (

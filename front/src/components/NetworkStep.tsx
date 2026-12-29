@@ -1,4 +1,4 @@
-// Machines › Untracked devices: the list of devices, the progress of a search, and for a machine just followed, its access to set (SSH alias, command to allow, test).
+// Machines › Discovery: the list of devices, the progress of a search, and for a machine just followed, its access to set (SSH alias, command to allow, test).
 // Read-only on the network; nothing is added unless the admin asks.
 import { Check, Circle, EyeOff, KeyRound, Loader2, Plug, Square } from "lucide-react";
 import { useEffect, useState } from "react";

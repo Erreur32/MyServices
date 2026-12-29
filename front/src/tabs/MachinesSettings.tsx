@@ -3,7 +3,6 @@
 // enregistrer ; modifier, vérifier (mêmes contrôles que setup.py --check) ou retirer une machine déclarée.
 // Les réglages de chaque machine sont dans sa page (#machines/<ip>) ; ici, trois sous-pages du menu Machines : ajouter et détecter,
 // les appareils vus par les outils et pas suivis, les agents. La clé refusée par une machine est signalée sur la page de la clé SSH.
-import { NetworkSettings } from "./NetworkSettings";
 import { Box, Check, ChevronDown, ChevronRight, IdCard, Info, KeyRound, Loader2, MonitorUp, Plug, Plus, Power, Radar, RefreshCw, Server, Clock, Gauge, ShieldCheck, Thermometer, Trash2 } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type Dispatch, type SubmitEvent, type KeyboardEvent, type ReactNode, type SetStateAction } from "react";
 import { markDirty, openEditor, type MachineTab } from "../lib/editors";
@@ -52,9 +51,9 @@ function sshWho(st: State, alias: string): string {
   return a ? `${a.user ? `${a.user}@` : ""}${a.ip || a.host}${a.port ? `:${a.port}` : ""}` : alias;
 }
 
-/** Sub-page of Machines in the address (#settings/machines/devices): add and detect (/new: its form open, /redetect: the redetection run), devices seen by the tools, agents, SSH connections */
-export type MachinesPart = "add" | "devices" | "agents" | "ssh";
-export const machinesPart = (v?: string): MachinesPart => (v === "devices" || v === "agents" || v === "ssh" ? v : "add");
+/** Sub-page of Machines in the address (#settings/machines/agents): add and detect (/new: its form open, /redetect: the redetection run), agents, SSH connections */
+export type MachinesPart = "add" | "agents" | "ssh";
+export const machinesPart = (v?: string): MachinesPart => (v === "agents" || v === "ssh" ? v : "add");
 
 function useMachinesState(): [State | null, string, () => void] {
   const [st, setSt] = useState<State | null>(null);
@@ -74,7 +73,6 @@ export function MachinesSettings({ snap, part }: Readonly<{ snap: Snapshot; part
   const [redetecting, setRedetecting] = useState(() => location.hash.endsWith("/machines/redetect"));
   const [showAccess, setShowAccess] = useState(false);
   if (!st) return <p className="text-sm text-muted">{error ? `⚠ ${error}` : tx("Chargement…")}</p>;
-  if (part === "devices") return <NetworkSettings snap={snap} parts={["hosts"]} />;
   const one = location.hash.split("/")[3];   // #settings/machines/ssh/<ip> | new: the list, that window over it; #settings/machines/agents/<ip>: the list, that row lit
   // The address only picks a known machine: its IP is then taken from the list, never from the address (nothing typed in the URL reaches the page)
   const wanted = one ? decodeURIComponent(one) : undefined;
@@ -359,7 +357,7 @@ function RowActions({ ip, busy, confirm, setConfirm, setNote, reload, verify, ca
       <button type="button" className={quiet} disabled={busy} onClick={() => void verify()}><ShieldCheck size={14} />{busy ? tx("Vérification…") : tx("Vérifier")}</button>
       {canRemove && <span className="ml-auto flex items-center gap-1.5">
         {confirm ? <>
-          <button type="button" className={danger} onClick={() => void act(() => send("DELETE", `machines/settings/${ip}`), tx("machine retirée : la recherche réseau ne la proposera plus (Machines › Appareils non suivis pour la faire revenir)"), setNote).then((ok) => { if (ok) { reload(); location.hash = "machines"; } })}>{tx("Confirmer le retrait")}</button>
+          <button type="button" className={danger} onClick={() => void act(() => send("DELETE", `machines/settings/${ip}`), tx("machine retirée : la recherche réseau ne la proposera plus (Machines › Découverte pour la faire revenir)"), setNote).then((ok) => { if (ok) { reload(); location.hash = "machines"; } })}>{tx("Confirmer le retrait")}</button>
           <button type="button" className={quiet} onClick={() => setConfirm(false)}>{tx("Annuler")}</button>
         </> : <button type="button" className={`${danger} px-2`} onClick={() => setConfirm(true)} aria-label={tx("Retirer")}
           title={tx("Retirer : MyServices ne suit plus cette machine et la recherche réseau ne la propose plus (une confirmation est demandée)")}><Trash2 size={15} aria-hidden /></button>}

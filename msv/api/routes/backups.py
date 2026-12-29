@@ -57,7 +57,7 @@ def backups_settings(request: Request):
 def backups_discover(request: Request):
     def go(b):
         out = b.discover()
-        try:  # date de la dernière recherche à la main, montrée dans « Découvertes » (Collecte › Découverte)
+        try:  # date de la dernière recherche à la main, montrée dans « Découvertes » (Machines › Découverte)
             f = Path(core.CFG["state_dir"]) / "backups-discover.json"
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(json.dumps({"at": time.time()}), encoding="utf-8")

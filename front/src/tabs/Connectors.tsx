@@ -12,7 +12,7 @@ import { SecretInput } from "../components/SecretInput";
 import { CameraAccounts } from "../components/CameraAccounts";
 import { act, danger, fieldFrame, fieldText, input, linkBtn, nameLink, primary, quiet, type Note } from "../lib/forms";
 import { FoldPanel } from "../components/FoldPanel";
-import { Badge, Card, Count, Dim, SearchBox, Th } from "../components/ui";
+import { Badge, Card, Count, Dim, FilterSwitch, SearchBox, Th } from "../components/ui";
 import { StatusLine } from "../components/ssh";
 import { useCollectTask } from "../components/ScheduleCard";
 import { useDiscoveries } from "../components/DiscoveryCard";
@@ -59,7 +59,6 @@ const PAGE: Record<string, string> = {
 };
 const BRANDS: Record<string, string> = { onvif: "Abus Hikvision Dahua Axis Amcrest Foscam Hanwha Uniview Annke Lorex" };   // camera makers without their own connector: their search finds ONVIF
 const DOT: Record<CardTone, string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad", off: "bg-dim", info: "bg-link" };
-const CHIP: Record<CardTone, string> = { ok: "", warn: "!border-warn/60 !text-warn", bad: "!border-bad/60 !text-bad", off: "", info: "!border-link/60 !text-link" };
 const TAG: Record<CardTone, string> = { ok: "bg-ok/15 text-ok", warn: "bg-warn/15 text-warn", bad: "bg-bad/15 text-bad", off: "bg-dim/15 text-muted", info: "bg-link/15 text-link" };   // the « Reading » tag of a connector's page
 const TEXT: Record<CardTone, string> = { ok: "text-ok", warn: "text-warn", bad: "text-bad", off: "text-muted", info: "text-link" };
 
@@ -254,19 +253,18 @@ const CATEGORY: Record<string, string> = {
 };
 const catName = (c: string) => CATEGORY[c] ?? c;
 
-/** Picker filter: one chip per category, with its count, alphabetical */
+/** Picker filter: one switch per category, with its count, alphabetical */
 function CategoryChips({ types, cat, setCat, extra = [] }: Readonly<{ types: ConnectorType[]; cat: string; setCat: (c: string) => void; extra?: [string, string, number, CardTone][] }>) {
   const counts = new Map<string, number>();
   for (const t of types) if (t.category) counts.set(t.category, (counts.get(t.category) ?? 0) + 1);
   const cats = [...counts.keys()].sort((a, b) => catName(a).localeCompare(catName(b)));
   const more = extra.filter(([, , n]) => n > 0);
   if (cats.length < 2 && !more.length) return null;
-  const chip = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${on ? "border-link bg-link/15 text-txt" : "border-line text-muted hover:border-link hover:text-txt"}`;
   return (
     <fieldset className={`flex flex-wrap gap-1.5 ${extra.length ? "" : "mt-3"}`} aria-label={tx("Catégorie")}>
-      <button type="button" className={chip(!cat)} aria-pressed={!cat} onClick={() => setCat("")}>{tx("Toutes")} <b className="text-dim">{types.length}</b></button>
-      {more.map(([id, label, n, tone]) => <button key={id} type="button" className={`${chip(cat === id)} ${CHIP[tone]}`} aria-pressed={cat === id} onClick={() => setCat(cat === id ? "" : id)}><span className={`h-2 w-2 rounded-full ${DOT[tone]}`} aria-hidden />{label} <b>{n}</b></button>)}
-      {cats.map((c) => <button key={c} type="button" className={chip(cat === c)} aria-pressed={cat === c} onClick={() => setCat(cat === c ? "" : c)}>{catName(c)} <b className="text-dim">{counts.get(c)}</b></button>)}
+      <FilterSwitch on={!cat} count={types.length} label={tx("Toutes")} onClick={() => setCat("")} />
+      {more.map(([id, label, n, tone]) => <FilterSwitch key={id} on={cat === id} count={n} mark={<span className={`h-2 w-2 rounded-full ${DOT[tone]}`} aria-hidden />} label={label} onClick={() => setCat(cat === id ? "" : id)} />)}
+      {cats.map((c) => <FilterSwitch key={c} on={cat === c} count={counts.get(c)} label={catName(c)} onClick={() => setCat(cat === c ? "" : c)} />)}
     </fieldset>
   );
 }

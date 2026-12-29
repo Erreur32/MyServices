@@ -27,7 +27,7 @@ describe("étape réseau de l'assistant", () => {
                    host("10.0.0.4", { name: "camera", hints: ["web :80"] }), host("10.0.0.9", { name: "deja" })];
     const html = render(scan({ found }), ["10.0.0.9"]);
     expect([...html.matchAll(/<dt[^>]*>([^<]+)<\/dt><dd[^>]*>(\d+)</g)].map((m) => [m[1], m[2]])).toEqual([["Déjà suivies", "1"], ["À ajouter", "2"], ["Autres appareils", "1"]]);
-    for (const t of ["srv", "plex", "Plex", "SSH", "caméras, objets connectés", "Machines › Appareils non suivis", "Relancer la recherche"]) expect(html, t).toContain(t);
+    for (const t of ["srv", "plex", "Plex", "SSH", "caméras, objets connectés", "Machines › Découverte", "Relancer la recherche"]) expect(html, t).toContain(t);
     expect(html).not.toContain("camera");   // pas dans l'assistant : seulement un ping possible, à ajouter plus tard depuis Découverte
     expect(html).toContain("Une machine manque ?");
     expect(html).not.toContain('href="#settings/discovery"');   // la phrase sur les autres appareils n'est pas un lien (on la prendrait pour un bouton)

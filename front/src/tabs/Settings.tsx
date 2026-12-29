@@ -7,7 +7,7 @@ import { NotificationsHub } from "./NotificationsHub";
 import { MqttSettings } from "../components/MqttSettings";
 import { Connectors, connectorsPart } from "./Connectors";
 import { MachinesSection } from "./MachinesSection";
-import { discoveryMoved, NetworkSettings } from "./NetworkSettings";
+import { Discovery, discoveryMoved } from "./NetworkSettings";
 import { UpdatesSettings } from "./UpdatesSettings";
 import { ActivityHub } from "./ActivityHub";
 import { ApiMcp } from "./ApiMcp";
@@ -22,7 +22,7 @@ const SECTIONS = new Set(["machines", "connectors", "discovery", "backups", "ale
 
 /** Where a section id read from the address or from memory leads; the old #settings/network[/<part>] goes to Automatic discovery,
  *  or to the new page of a part that moved (the machines found, the apps) */
-const sectionTarget = (id: string) => id === "network" ? { redirect: (discoveryMoved(location.hash) ?? "#settings/discovery").slice(1) } : normalizeSection(id);
+const sectionTarget = (id: string) => id === "network" ? { redirect: discoveryMoved(location.hash) } : normalizeSection(id);
 
 /** The panel of the open section; Tasks and schedules is the fallback */
 function SectionPanel({ section, snap }: Readonly<{ section: string; snap: Snapshot }>) {
@@ -31,7 +31,7 @@ function SectionPanel({ section, snap }: Readonly<{ section: string; snap: Snaps
     case "alerts": return <NotificationsHub snap={snap} />;
     case "connectors": return <Connectors snap={snap} part={connectorsPart(location.hash.split("/")[2])} />;
     case "machines": return <MachinesSection snap={snap} />;
-    case "discovery": return <NetworkSettings snap={snap} parts={["mode", "suggestions", "forgotten"]} />;   // Collection › Discovery
+    case "discovery": return <Discovery snap={snap} />;   // Machines › Discovery
     case "updates": return <UpdatesSettings />;
     case "requests": return <ActivityHub />;
     case "api": return <ApiMcp />;

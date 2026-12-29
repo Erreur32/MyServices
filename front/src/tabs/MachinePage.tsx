@@ -17,7 +17,7 @@ import { wazuhOf } from "../lib/wazuh";
 import { serviceIcon } from "../lib/appIcons";
 import { KIND_NAME, status, type StatusClass } from "../lib/status";
 import { Dot } from "../components/marks";
-import { ChipButton, Count } from "../components/ui";
+import { Count, FilterSwitch } from "../components/ui";
 import type { Machine } from "../types";
 import { cellColor, pct, pctTone, type Item, type Report } from "./Availability";
 import { openEditor, type MachineTab } from "../lib/editors";
@@ -114,9 +114,9 @@ function PortsCard({ snap, m }: Readonly<{ snap: Snapshot; m: Machine }>) {
     <DetailSection sec="ports" icon={EthernetPort} title={tx("Ports ouverts")} tone="link" right={<span title={at ? tx("scannés le {0}", dateTime(at)) : undefined}><Count n={rows.length} /></span>}>
       {both && (
         <div className="mb-1 flex flex-wrap gap-1.5">
-          <ChipButton on={filter === "all"} count={rows.length} label={tx("Tout")} onClick={() => setPicked("all")} />
-          <ChipButton on={filter === "apps"} count={rows.length - system} label={tx("Applications")} onClick={() => setPicked("apps")} />
-          <ChipButton on={filter === "system"} count={system} label={tx("Système")} title={tx("Programmes de la machine elle-même : Samba, OpenSSH, bases de données…")} onClick={() => setPicked("system")} />
+          <FilterSwitch on={filter === "all"} count={rows.length} label={tx("Tout")} onClick={() => setPicked("all")} />
+          <FilterSwitch on={filter === "apps"} count={rows.length - system} label={tx("Applications")} onClick={() => setPicked(filter === "apps" ? "all" : "apps")} />
+          <FilterSwitch on={filter === "system"} count={system} label={tx("Système")} title={tx("Programmes de la machine elle-même : Samba, OpenSSH, bases de données…")} onClick={() => setPicked(filter === "system" ? "all" : "system")} />
         </div>
       )}
       <ul className={PORT_COLUMNS}>{shown.map((r) => <PortLine key={r.port} r={r} scanned={scanned} />)}</ul>

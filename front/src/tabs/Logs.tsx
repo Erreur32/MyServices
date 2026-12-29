@@ -3,7 +3,7 @@
 import { Download, Pause, Play, ScrollText } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LOGIN, LoginRequired, read } from "../api";
-import { Card, Count, SearchBox } from "../components/ui";
+import { Card, Count, FilterSwitch, SearchBox } from "../components/ui";
 import { searchHit } from "../lib/filter";
 import { quiet } from "../lib/forms";
 import { LOCALE, tx } from "../lib/i18n";
@@ -66,9 +66,9 @@ export function Logs() {
         </div>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <button type="button" className={chip(!src)} onClick={() => setSrc("")}>{tx("Tout")}</button>
-        {sources.map((s) => <button key={s} type="button" className={chip(src === s)} onClick={() => setSrc(src === s ? "" : s)}>{SOURCES[s] ?? s}</button>)}
-        <button type="button" className={`${chip(problems)} ${nProblems && !problems ? "border-warn/60 text-warn" : ""}`} onClick={() => setProblems(!problems)}>{tx("Erreurs et avertissements ({0})", nProblems)}</button>
+        <FilterSwitch on={!src} label={tx("Tout")} onClick={() => setSrc("")} />
+        {sources.map((s) => <FilterSwitch key={s} on={src === s} label={SOURCES[s] ?? s} onClick={() => setSrc(src === s ? "" : s)} />)}
+        <FilterSwitch on={problems} count={nProblems} mark={nProblems > 0 && <span aria-hidden className="h-2 w-2 rounded-full bg-warn" />} label={tx("Erreurs et avertissements")} onClick={() => setProblems(!problems)} />
         <span className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-semibold uppercase tracking-wide text-dim">{tx("Lignes")}</span>
           {SIZES.map((n) => <button key={n} type="button" className={chip(size === n)} aria-pressed={size === n} onClick={() => pickSize(n)}>{n ? n.toLocaleString(LOCALE) : tx("Toutes")}</button>)}

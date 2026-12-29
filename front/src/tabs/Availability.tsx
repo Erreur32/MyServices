@@ -9,7 +9,7 @@ import { useFilter, type Chip, type Facet, type Selected } from "../lib/filter";
 import { input, linkBtn } from "../lib/forms";
 import { dateTime, hm, longDay } from "../lib/format";
 import { LANG, plural, tx } from "../lib/i18n";
-import { ChipButton, Empty } from "../components/ui";
+import { ChipButton, Empty, FilterSwitch } from "../components/ui";
 import { Dot } from "../components/marks";
 import { PageHead } from "../components/PageHead";
 import type { ReactNode } from "react";
@@ -200,14 +200,14 @@ function Filters({ f }: Readonly<{ f: ReturnType<typeof useFilter<Item>> }>) {
     <div className="flex flex-col gap-2.5 border-b border-line bg-bg px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className={CAPTION}>{tx("Voir")}</span>
-        {chips("kind").map((c) => <ChipButton key={c.value} on={c.on} count={c.count} label={c.label} onClick={() => f.toggle("kind", c.value)} />)}
+        {chips("kind").map((c) => <FilterSwitch key={c.value} on={c.on} count={c.count} label={c.label} onClick={() => f.toggle("kind", c.value)} />)}
         <input type="search" aria-label={tx("Rechercher")} className={`${input} min-w-[12rem] flex-1 !py-1 text-sm`} value={f.query} onChange={(e) => f.setQuery(e.target.value)} placeholder={tx("Nom, machine, adresse…")} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {choice("machine", tx("Machine"), tx("Toutes"))}
         {choice("domain", tx("Domaine"), tx("Tous"))}
         <span className={`${CAPTION} sm:ml-1.5`}>{tx("État")}</span>
-        {chips("state").map((c) => <ChipButton key={c.value} on={c.on} count={c.count} mark={<Dot tone={c.value as State} />} label={c.label} onClick={() => f.toggle("state", c.value)} />)}
+        {chips("state").map((c) => <FilterSwitch key={c.value} on={c.on} count={c.count} mark={<Dot tone={c.value as State} />} label={c.label} onClick={() => f.toggle("state", c.value)} />)}
         <span className="ml-auto text-xs text-muted">{tx("{0} sur {1}", f.shown.length, f.total)}</span>
         {f.active > 0 && <button type="button" className={linkBtn} onClick={f.reset}>{tx("Tout effacer")}</button>}
       </div>

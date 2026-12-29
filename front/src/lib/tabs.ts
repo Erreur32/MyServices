@@ -46,7 +46,7 @@ export const NAV: NavGroup[] = [
   { id: "infrastructure", label: tx("Infrastructure"), items: [   // the machines and what links them
     { id: "machines", hash: "machines", tab: "machines", icon: Monitor, label: tx("Machines"), subs: [
       { ...sub("machines-list", "machines", "machines", List, tx("Toutes les machines")), also: ["settings/machines"] },   // its « Add » and « Redetect » buttons open #settings/machines
-      sub("machines-devices", "settings/machines/devices", "settings", Radar, tx("Appareils non suivis")),
+      sub("discovery", "settings/discovery", "settings", ScanSearch, tx("Découverte")),   // two tabs: the devices found, the mode and the suggestions
     ] },
     { id: "network", hash: "network", tab: "network", icon: Router, label: tx("Réseau"), subs: [
       views("network-view", "network", [
@@ -129,7 +129,6 @@ export const NAV: NavGroup[] = [
       sub("machines-agents", "settings/machines/agents", "settings", Cpu, tx("Agents")),
       sub("machines-ssh", "settings/machines/ssh", "settings", KeyRound, tx("Connexions SSH")),
     ] },
-    { id: "discovery", hash: "settings/discovery", tab: "settings", icon: ScanSearch, label: tx("Découverte") },   // its mode, what to do, the other suggestions
     { id: "tasks", hash: "settings/tasks", tab: "settings", icon: Timer, label: tx("Tâches et horaires") },
   ] },
   { id: "admin", label: tx("Administration"), items: [

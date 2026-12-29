@@ -1,7 +1,7 @@
 // The Web traffic page of Security: per machine whose Nginx Proxy Manager logs are read (agent or SSH), its requests per hour over 24 h against
 // its usual hour, the load beside it (a high load from the disks is not an attack), its sites with the diffuse scraping and the 5xx, then the
 // busiest addresses of the last hour and the limits of the alerts.
-import { Activity, Eye, Globe, Network, SlidersHorizontal } from "lucide-react";
+import { Activity, Globe, Network, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { faviconUrl, serviceIcon } from "../lib/appIcons";
 import type { Host } from "../types";
@@ -12,7 +12,7 @@ import { LOAD_DISK, loadReading, toLook, topIps, VERDICT_ORDER, type SiteRow, ty
 import { DetailRow, DetailSection } from "./DetailSection";
 import { FoldPanel } from "./FoldPanel";
 import { StatTile } from "./StatTile";
-import { Badge, ChipButton, Dim, Th } from "./ui";
+import { Badge, Dim, FilterSwitch, Th } from "./ui";
 
 const int = (n: number): string => n.toLocaleString();
 const VERDICT: Record<SiteVerdict, [string, "warn" | "off"]> = {
@@ -106,7 +106,7 @@ function Sites({ m, hostOf }: Readonly<{ m: WebMachine; hostOf: (site: string) =
     <div className="flex flex-col gap-2">
       {look.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <ChipButton on={more} mark={<Eye size={12} aria-hidden />} label={tx("Afficher aussi les sites habituels")} count={m.sites.length - look.length} onClick={() => setMore(!more)} />
+          <FilterSwitch on={more} label={tx("Afficher aussi les sites habituels")} count={m.sites.length - look.length} onClick={() => setMore(!more)} />
         </div>
       )}
       <div className="overflow-x-auto rounded-xl border border-line">

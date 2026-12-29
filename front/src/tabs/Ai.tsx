@@ -11,7 +11,7 @@ import { useSort } from "../lib/filter";
 import { bytes } from "../lib/format";
 import { plural, tx } from "../lib/i18n";
 import { usePageView } from "../lib/route";
-import { Badge, ChipButton, Dim, Empty, GradientFill, Pct, Td, Th } from "../components/ui";
+import { Badge, Dim, Empty, FilterSwitch, GradientFill, Pct, Td, Th } from "../components/ui";
 import { Dot } from "../components/marks";
 import { LABEL_BAND } from "../components/DetailSection";
 import { FoldPanel } from "../components/FoldPanel";
@@ -182,7 +182,7 @@ function Models({ rows, cards }: Readonly<{ rows: ModelRow[]; cards: AiCard[] }>
   const unread = cards.filter((c) => c.unread && c.role === "engine").map((c) => c.title);
   const chip = (label: string, v: ModelFilter) => {
     const on = f.kind === v.kind && f.value === v.value;
-    return <ChipButton key={`${v.kind}${v.value ?? ""}`} on={on} label={label} onClick={() => setF(v)} />;
+    return <FilterSwitch key={`${v.kind}${v.value ?? ""}`} on={on} label={label} onClick={() => setF(on ? { kind: "all" } : v)} />;
   };
   if (!rows.length) return <Empty>{tx("Aucun modèle lu : reliez un connecteur Ollama, llama.cpp ou « API compatible OpenAI » dans Connecteurs.")}</Empty>;
   return (

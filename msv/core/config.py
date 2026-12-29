@@ -57,7 +57,7 @@ DEFAULTS = {
     "session_days": 14,                  # j, durée d'une session de la page (Réglages → Comptes), 1 à 90
     "netscan_ignored": [],               # recherche réseau : appareils à ne plus proposer, [{"ip": "…", "name": "…"}] (Réglages → Recherche réseau)
     "diagrams_extra": [],                # schémas proposés que l'on a demandé de créer (Schémas → « Créer »), ex. ["reseau", "domaines"]
-    "discoveries_muted": [],             # découvertes « à faire » dont le rappel est coupé (identifiants), à réafficher dans Collecte › Découverte
+    "discoveries_muted": [],             # découvertes « à faire » dont le rappel est coupé (identifiants), à réafficher dans Machines › Découverte
     "netscan_discreet": False,           # recherche réseau : ne lit ni le TTL ni l'adresse MAC (pas de système deviné par là)
     # E-mails (mot de passe oublié) : Application › E-mail ; smtp_password chiffré au repos
     "smtp_host": "", "smtp_port": 587, "smtp_security": "starttls", "smtp_user": "", "smtp_password": "", "smtp_from": "",

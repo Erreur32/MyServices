@@ -113,7 +113,7 @@ export function AssistantNetwork({ net, reload, known, onManual }: Readonly<{ ne
         {byCount(chosen.length, tx("Suivre la machine cochée"), tx("Suivre les {0} machines cochées", chosen.length))}</button>}
       <NoteLine note={note} />
       <div className="flex flex-col gap-2 border-t border-line/60 pt-3 text-sm text-muted">
-        {others.length > 0 && <p>{tx("Autres appareils : téléphones, caméras, objets connectés. MyServices peut seulement dire s'ils répondent ; ils s'ajoutent plus tard dans Machines › Appareils non suivis.")}</p>}
+        {others.length > 0 && <p>{tx("Autres appareils : téléphones, caméras, objets connectés. MyServices peut seulement dire s'ils répondent ; ils s'ajoutent plus tard dans Machines › Découverte.")}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-auto">{tx("Une machine manque ? Allumez-la et relancez, ou ajoutez-la.")}</span>
           <button type="button" className={`${quiet} px-2.5 py-1 text-xs`} disabled={busy} onClick={() => void start()}><RefreshCw size={14} aria-hidden />{tx("Relancer la recherche")}</button>

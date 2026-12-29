@@ -7,7 +7,7 @@ describe("suggestionGroups (cloche de l'en-tête)", () => {
   it("les applis à relier et les autres découvertes sont deux lignes, chacune vers sa page", () => {
     expect(suggestionGroups(s("hosts", "connector:ollama@10.0.0.2", "connector:glances@10.0.0.3", "backups-other"))).toEqual([
       { href: "#settings/connectors/detected", n: 2, apps: true },
-      { href: "#settings/discovery", n: 2, apps: false },
+      { href: "#settings/discovery/suggestions", n: 2, apps: false },
     ]);
   });
   it("une seule sorte : une seule ligne", () => {

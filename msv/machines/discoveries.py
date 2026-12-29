@@ -14,7 +14,7 @@ AUTO, FIRST, MANUAL = "auto", "first", "manual"      # mode : toute seule / une 
 TODO, SUGGEST = "todo", "suggest"                    # nécessaire / facultatif
 
 
-DEVICES_PAGE = "#settings/machines/devices"   # Machines › Devices not followed: where the network search lands
+DEVICES_PAGE = "#settings/discovery"   # Machines › Discovery: where the network search lands
 
 
 def build(i: dict) -> list[dict]:
@@ -40,7 +40,7 @@ def build(i: dict) -> list[dict]:
     if not i.get("net_has_run"):
         add("network", "Machines du réseau (recherche réseau)", AUTO if net_every else MANUAL,
             f"Se lance toute seule : la première dans la minute, puis toutes les {net_every:g} h (lecture seule, un /24 au plus)." if net_every
-            else "Répétition automatique coupée (Collecte › Découverte) : à lancer à la main.",
+            else "Répétition automatique coupée (Machines › Découverte) : à lancer à la main.",
             None, None, "ok" if net_every else "info", "première recherche dans la minute" if net_every else "jamais lancée",
             {"label": "Chercher maintenant", "run": "netscan", "href": DEVICES_PAGE})
     else:

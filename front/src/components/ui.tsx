@@ -1,5 +1,5 @@
 // Éléments communs des onglets : barre de recherche et pastilles, en-têtes triables, badges d'état.
-import { ChevronDown, ChevronsUpDown, ChevronUp, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, ChevronUp, Search, SlidersHorizontal, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Chip, Facet } from "../lib/filter";
 
@@ -142,6 +142,21 @@ function chipTone(on: boolean, count?: number): string {
   return count !== 0 ? "border-line bg-bg2 text-muted hover:border-link hover:text-txt" : "border-line bg-bg2 text-dim opacity-60";
 }
 
+/** A filter of a list: a small switch, the same on every page. Only what filters: a choice of display (cards or table, period, grouping) or a
+ *  value of a form stays a ChipButton */
+export function FilterSwitch({ on, count, mark, label, title, onClick }: Readonly<{ on: boolean; count?: number; mark?: ReactNode; label: ReactNode; title?: string; onClick: () => void }>) {
+  const idle = count === 0 ? "text-dim opacity-60" : "text-muted hover:bg-bg2 hover:text-txt";
+  return (
+    <button type="button" onClick={onClick} aria-pressed={on} title={title}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-1 text-xs font-semibold transition-colors ${on ? "text-txt hover:bg-bg2" : idle}`}>
+      <span aria-hidden className={`relative h-[15px] w-[26px] shrink-0 rounded-full transition-colors ${on ? "bg-accent" : "bg-dim/50"}`}>
+        <span className={`absolute left-0.5 top-0.5 h-[11px] w-[11px] rounded-full bg-white shadow transition-transform ${on ? "translate-x-[11px]" : ""}`} />
+      </span>
+      {mark}{label}{count !== undefined && <span className="font-mono text-[11px] font-normal text-dim">{count}</span>}
+    </button>
+  );
+}
+
 export function ChipButton({ on, count, mark, label, title, onClick }: Readonly<{ on: boolean; count?: number; mark?: ReactNode; label: string; title?: string; onClick: () => void }>) {
   return (
     <button type="button" onClick={onClick} aria-pressed={on} title={title}
@@ -205,7 +220,7 @@ export function FilterBar<T>({ f, placeholder, extra, side, options: allOptions 
       {list.map(({ facet, chips }) => (
         <div key={facet.key} className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-semibold uppercase tracking-wide text-dim">{facet.label}</span>
-          {chips.map((c) => <ChipButton key={c.value} on={c.on} count={c.count} mark={facet.mark?.(c.value)} label={c.label} onClick={() => f.toggle(facet.key, c.value)} />)}
+          {chips.map((c) => <FilterSwitch key={c.value} on={c.on} count={c.count} mark={facet.mark?.(c.value)} label={c.label} onClick={() => f.toggle(facet.key, c.value)} />)}
         </div>
       ))}
     </div>
@@ -219,7 +234,7 @@ export function FilterBar<T>({ f, placeholder, extra, side, options: allOptions 
         {lineOptions.length > 0 && (
           <span className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-semibold uppercase tracking-wide text-dim">{optionsLabel}</span>
-            {lineOptions.map((o) => <ChipButton key={o.id} on={o.on} count={o.count ?? 0} mark={o.mark} label={o.label} onClick={o.toggle} />)}
+            {lineOptions.map((o) => <FilterSwitch key={o.id} on={o.on} count={o.count ?? 0} mark={o.mark} label={o.label} onClick={o.toggle} />)}
           </span>
         )}
         {primaryBeside && inlineFilters}
@@ -249,18 +264,11 @@ export function FilterBar<T>({ f, placeholder, extra, side, options: allOptions 
       {!open && (toggles.length > 0 || shownOptions.some((o) => o.on)) && (
         <div className="flex flex-wrap items-center gap-1.5">
           {shownOptions.filter((o) => o.on).map((o) => (
-            <button key={o.id} type="button" onClick={o.toggle} aria-pressed title={tx("Désactiver ce filtre")}
-              className="inline-flex items-center gap-1 rounded-full border border-link bg-link/15 px-2.5 py-1 text-xs font-medium text-txt hover:bg-link/25">
-              <span className="text-dim">{tx("Affichage")} :</span>{o.mark}{o.label}<X size={11} aria-hidden />
-            </button>
+            <FilterSwitch key={o.id} on mark={o.mark} label={<><span className="font-normal text-dim">{tx("Affichage")} :</span>{o.label}</>} title={tx("Désactiver ce filtre")} onClick={o.toggle} />
           ))}
           {toggles.map(({ facet, chip }) => (
-            <button key={`${facet.key}/${chip.value}`} type="button" onClick={() => f.toggle(facet.key, chip.value)} aria-pressed={chip.on}
-              title={chip.on ? tx("Désactiver ce filtre") : tx("Réactiver ce filtre")}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${chip.on
-                ? "border-link bg-link/15 text-txt hover:bg-link/25" : "border-line bg-bg2 text-dim line-through decoration-dim/60 hover:border-link hover:text-txt hover:no-underline"}`}>
-              <span className="text-dim">{facet.label} :</span>{facet.mark?.(chip.value)}{chip.label}{chip.on ? <X size={11} aria-hidden /> : <Plus size={11} aria-hidden />}
-            </button>
+            <FilterSwitch key={`${facet.key}/${chip.value}`} on={chip.on} mark={facet.mark?.(chip.value)} label={<><span className="font-normal text-dim">{facet.label} :</span>{chip.label}</>}
+              title={chip.on ? tx("Désactiver ce filtre") : tx("Réactiver ce filtre")} onClick={() => f.toggle(facet.key, chip.value)} />
           ))}
         </div>
       )}
@@ -271,12 +279,7 @@ export function FilterBar<T>({ f, placeholder, extra, side, options: allOptions 
             <div className="flex flex-col gap-1.5 rounded-xl border border-line/60 bg-bg2/40 p-2.5">
               <span className="text-xs font-semibold uppercase tracking-wide text-dim">{tx("Affichage")}</span>
               <div className="flex flex-wrap gap-1.5">
-                {options.map((o) => (
-                  <button key={o.id} type="button" onClick={o.toggle} aria-pressed={o.on}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${o.on ? "border-link bg-link/15 text-txt" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`}>
-                    {o.mark}{o.label}{o.count != null && <span className="font-mono text-[11px] text-dim">{o.count}</span>}
-                  </button>
-                ))}
+                {options.map((o) => <FilterSwitch key={o.id} on={o.on} count={o.count} mark={o.mark} label={o.label} onClick={o.toggle} />)}
               </div>
             </div>
           )}
@@ -284,7 +287,7 @@ export function FilterBar<T>({ f, placeholder, extra, side, options: allOptions 
             <div key={facet.key} className="flex flex-col gap-1.5 rounded-xl border border-line/60 bg-bg2/40 p-2.5">
               <span className="text-xs font-semibold uppercase tracking-wide text-dim">{facet.label}</span>
               <div className="flex flex-wrap gap-1.5">
-                {chips.map((c) => <ChipButton key={c.value} on={c.on} count={c.count} mark={facet.mark?.(c.value)} label={c.label} onClick={() => f.toggle(facet.key, c.value)} />)}
+                {chips.map((c) => <FilterSwitch key={c.value} on={c.on} count={c.count} mark={facet.mark?.(c.value)} label={c.label} onClick={() => f.toggle(facet.key, c.value)} />)}
               </div>
             </div>
           ))}

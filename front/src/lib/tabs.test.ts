@@ -12,8 +12,8 @@ describe("lib/tabs", () => {
   it("NAV : six groupes, dans l'ordre ; Fail2ban est une sous-page de Sécurité, Réglages réparti", () => {
     expect(NAV.map((g) => g.id)).toEqual(["overview", "infrastructure", "apps", "protection", "collect", "admin"]);
     const collect = NAV.find((g) => g.id === "collect")!.items;   // what feeds the app, apart from the Administration
-    expect(collect.map((i) => i.id)).toEqual(["connectors", "machine-access", "discovery", "tasks"]);   // agents and SSH: how the machines are read
-    expect(collect.filter((i) => !i.subs).map((i) => i.hash)).toEqual(["settings/discovery", "settings/tasks"]);   // one page each: the name opens it
+    expect(collect.map((i) => i.id)).toEqual(["connectors", "machine-access", "tasks"]);   // agents and SSH: how the machines are read
+    expect(collect.filter((i) => !i.subs).map((i) => i.hash)).toEqual(["settings/tasks"]);   // one page: the name opens it
     expect(NAV.find((g) => g.id === "admin")!.items.map((i) => i.id)).toEqual(["alerts", "access", "integrations", "app"]);
     const security = NAV.flatMap((g) => g.items).find((i) => i.id === "security")!;
     expect(security.subs!.map((x) => x.id)).toContain("fail2ban");
@@ -81,6 +81,8 @@ describe("lib/tabs", () => {
     expect(navTrail("#settings/tasks").item?.id).toBe("tasks");   // Collection › Tasks and schedules: a page of its own
     expect(navTrail("#settings/tasks").sub).toBeUndefined();
     expect(navTrail("#settings/tasks/other").item?.id).toBe("tasks");   // its second tab stays on the same entry
+    expect(navTrail("#settings/discovery/suggestions").item?.id).toBe("machines");   // Discovery: with the machines it finds
+    expect(navTrail("#settings/discovery").sub?.id).toBe("discovery");
     expect(navTrail("#settings/updates").item?.id).toBe("app");
     expect(navTrail("#settings/updates").sub?.id).toBe("updates");
     expect(navTrail("#virtualization").item?.id).toBe("virtualization");

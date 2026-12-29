@@ -1,4 +1,4 @@
-// Machines › Untracked devices: one row per device, whoever saw it (the network search, MynetworK, Proxmox…)
+// Machines › Discovery: one row per device, whoever saw it (the network search, MynetworK, Proxmox…)
 import type { Snapshot } from "../api";
 import type { NetHost, Unlinked } from "../types";
 import { tx } from "./i18n";

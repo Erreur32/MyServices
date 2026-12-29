@@ -12,7 +12,7 @@ import { localVia, originOf } from "../lib/eventOrigin";
 import { eventHref } from "../lib/eventLinks";
 import type { StoredEvent } from "../types";
 import { AreaChart, BarsChart, HeatChart, PointsChart, heatDays, type HeatCell, type Range } from "../components/HistoryCharts";
-import { Badge, ChipButton, Count, Empty, FilterBar } from "../components/ui";
+import { Badge, ChipButton, Count, Empty, FilterBar, FilterSwitch } from "../components/ui";
 import { StatTile } from "../components/StatTile";
 import type { Open } from "../components/StatGroup";
 import { Counters } from "../components/StatsPage";
@@ -206,7 +206,7 @@ function Events({ snap, middle, route }: Readonly<{ snap: Snapshot; middle: Reac
           <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-3 text-xs">
             <span className="text-dim">{tx("Les plus actifs :")}</span>
             {busiest.map((c) => (
-              <ChipButton key={c.value} on={c.on} count={c.count} label={c.label} title={tx("Filtrer sur ce service")} onClick={() => f.toggle("service", c.value)} />
+              <FilterSwitch key={c.value} on={c.on} count={c.count} label={c.label} title={tx("Filtrer sur ce service")} onClick={() => f.toggle("service", c.value)} />
             ))}
           </div>
         )}
