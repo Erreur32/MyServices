@@ -25,7 +25,7 @@ import { openEditor } from "../lib/editors";
 import { cloudflareZones } from "../lib/cloudflare";
 import { HeadTags } from "../components/HeadTags";
 import { ViewTabs, type TabDef } from "../components/ViewTabs";
-import { PageHead } from "../components/PageHead";
+import { ConnectorsLink, PageHead } from "../components/PageHead";
 
 type RowTone = "ok" | "warn" | "bad";
 type DnsSync = NonNullable<Dns["sync"]>[string];
@@ -397,7 +397,7 @@ export function Dns({ snap, initial }: Readonly<{ snap: Snapshot; initial?: Sele
   return (
     <div className="flex flex-col gap-4 py-4">
       <PageHead icon={NetworkIcon} title={tx("DNS")} tags={<HeadTags sources={[tools]} at={snap.data.generated} />}
-        actions={view === "servers" ? <PeriodSwitch value={hours} onChange={setHours} /> : undefined} />
+        actions={<>{admin && <ConnectorsLink category="Réseau / DNS" />}{view === "servers" && <PeriodSwitch value={hours} onChange={setHours} />}</>} />
       {view === "servers" && <>
         <Figures g={g} fig={fig} todo={{ bad, warn: alerts.length - bad }} st={st} last={last} stamp={String(at ?? "")} hours={hours} />
         {alerts.length > 0 && <Todo rows={rows} />}
