@@ -28,7 +28,10 @@ export function changeCommand(url: string, change: string, tls?: AgentTls | null
 export const addCommand = (url: string, tls?: AgentTls | null) => changeCommand(url, "MSV_ADD=smart", tls);
 
 /** What sets NPM on an agent: the address of its admin seen from the machine (empty: the usual one), and whether the agent updates npm-api.sh by itself */
-export const npmEnv = (address: string, auto: boolean) => `MSV_ADD=npm${address.trim() ? ` MSV_NPM_URL=${address.trim()}` : ""} MSV_NPM_AUTO=${auto ? 1 : 0}`;
+export function npmEnv(address: string, auto: boolean): string {
+  const at = address.trim(), url = at ? ` MSV_NPM_URL=${at}` : "";
+  return `MSV_ADD=npm${url} MSV_NPM_AUTO=${auto ? 1 : 0}`;
+}
 
 const LATE_S = 60;   // the timer of the agent starts up to 15 s late, and its collection takes a few seconds
 

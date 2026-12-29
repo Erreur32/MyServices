@@ -123,6 +123,7 @@ print(c["token"], int(c.get("interval") or 300) // 60, int(n.get("path") == sys.
     dns) MSV_DNS=1 ;;
     npm) MSV_NPM=install MSV_NPM_URL=$ADD_URL MSV_NPM_AUTO=${ADD_AUTO:-$MSV_NPM_AUTO} ;;
     backups) MSV_BACKUPS=1 MSV_BACKUP_DIRS="${MSV_BACKUP_DIRS:+$MSV_BACKUP_DIRS,}$ADD_DIRS" ;;
+    *) ;;   # nothing to add: any other value was refused above
   esac
   for d in ${MSV_DROP//,/ }; do
     case "$d" in
@@ -130,6 +131,7 @@ print(c["token"], int(c.get("interval") or 300) // 60, int(n.get("path") == sys.
       npm) MSV_NPM="" ;;
       pve) NO_PVE=1 ; rm -f "$PVE_SCAN" ;;
       fail2ban) NO_FAIL2BAN=1 ;;
+      *) ;;   # any other value was refused above
     esac
   done
   ok "Agent found: its token and its options are kept${MSV_ADD:+, added: $MSV_ADD}${MSV_DROP:+, removed: $MSV_DROP}"

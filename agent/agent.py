@@ -528,6 +528,17 @@ def follow(cfg, answer):
     return False
 
 
+def applications(cfg, skip):
+    """The applications this machine may read, but those the server said to leave out."""
+    wanted = {w for w in ("npm", "dns", "pve") if isinstance(cfg.get(w), dict) and w not in skip}
+    cmds = dict(npm_lists(cfg["npm"])) if "npm" in wanted else {}
+    if "dns" in wanted:
+        cmds["dns"] = dns_scan(cfg["dns"], time.time())
+    if "pve" in wanted:
+        cmds["pve"] = root_script(cfg["pve"], b"", 60)
+    return cmds
+
+
 def main(again=False):
     started = time.time()
     cfg = load_config()
@@ -535,12 +546,7 @@ def main(again=False):
         return 1
     skip = skipped()
     cmds = collect(skip)
-    if isinstance(cfg.get("npm"), dict) and "npm" not in skip:
-        cmds.update(npm_lists(cfg["npm"]))
-    if isinstance(cfg.get("dns"), dict) and "dns" not in skip:
-        cmds["dns"] = dns_scan(cfg["dns"], time.time())
-    if isinstance(cfg.get("pve"), dict) and "pve" not in skip:
-        cmds["pve"] = root_script(cfg["pve"], b"", 60)
+    cmds.update(applications(cfg, skip))
     borgmatic = borgmatic_result() if cfg.get("borgmatic") else None
     if borgmatic:
         cmds["borgmatic"] = borgmatic

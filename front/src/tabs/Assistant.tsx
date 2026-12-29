@@ -23,7 +23,7 @@ import type { Advice, Machine, Proposal, SystemState } from "../types";
 
 const confide = (local: AssistantProgress) => void send("PUT", "assistant", local).catch(() => undefined);   // confie au serveur la progression de ce navigateur
 
-const LAST = STEPS[STEPS.length - 1].id;
+const LAST = STEPS.at(-1)!.id;
 
 const stepDot = (now: boolean, done: boolean, skipped: boolean) => {
   if (now) return "border-accent bg-accent text-white";
