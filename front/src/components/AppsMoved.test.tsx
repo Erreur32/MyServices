@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { npmEnv, changeCommand } from "../lib/agentAdd";
 import { readByAgent } from "../lib/connectorModes";
-import { MovesList, movesCount, movesToDo, type Moves } from "./AppsMoved";
+import { MovesList, MovesNote, movesCount, movesToDo, type Moves } from "./AppsMoved";
 
 const none: Moves = { done: [], proxmox: [], unused: [] };
 const html = (m: Partial<Moves>) => renderToStaticMarkup(<MovesList m={{ ...none, ...m }} />);
@@ -18,6 +18,13 @@ describe("applications moved to their connector", () => {
   it("has nothing to do for what was taken over by itself", () => {
     expect(movesCount(movesToDo({ ...none, done: [{ name: "web", ip: "10.0.0.2", via: "ssh" }] }))).toBe(0);
     expect(movesCount(movesToDo({ ...none, proxmox: [{ name: "pve", ip: "10.0.0.3", via: "ssh" }] }))).toBe(1);
+  });
+  it("is one folded line on the page of the agents, absent when nothing moved", () => {
+    expect(renderToStaticMarkup(<MovesNote m={none} />)).toBe("");
+    const note = renderToStaticMarkup(<MovesNote m={{ ...none, done: [{ name: "web", ip: "10.0.0.2", via: "ssh" }] }} />);
+    expect(note).toContain("rien à faire");
+    expect(note).toContain("role=\"note\"");
+    expect(note).toContain("C&#x27;est noté");
   });
   it("gives each machine the command that takes back only what it no longer needs", () => {
     const out = html({ unused: [{ name: "pve", ip: "10.0.0.3", url: "http://10.0.0.1:8090", drop: ["dns", "pve"] }] });

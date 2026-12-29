@@ -37,7 +37,7 @@ export function AgentLinuxOptions({ value, onChange }: Readonly<{ value: AgentOp
       </div>}
       <p className="mb-1 text-sm font-bold">{tx("À cocher seulement si la machine l'a :")}</p>
       <Box on={!!value.docker} onChange={(docker) => set({ docker })}>{h.docker}</Box>
-      <InfoNote className="mt-2">{tx("Nginx Proxy Manager se règle dans son connecteur (Réglages › Connecteurs, « Agent Machine ») : il donne la commande à coller. Le DNS local n'est lu que si un connecteur AdGuard Home ou « DNS local » le demande.")}</InfoNote>
+      <InfoNote className="mt-2">{tx("Nginx Proxy Manager se règle dans son connecteur (Collecte › Connecteurs, « Agent Machine ») : il donne la commande à coller. Le DNS local n'est lu que si un connecteur AdGuard Home ou « DNS local » le demande.")}</InfoNote>
     </div>
   );
 }

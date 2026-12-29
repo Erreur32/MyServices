@@ -1,13 +1,14 @@
 // The applications that moved from the agent (or SSH) to a connector: what was taken over, what is left to do, the root rights a machine can take
-// back. Machines › Agents shows it all; the dashboard only what is left to do, until it is closed (this browser). Admin only.
-import { ListChecks, X } from "lucide-react";
+// back. The page of the agents shows it all, the dashboard only what is left to do, until « Noted » is clicked. Admin only.
+import { Check, Info, ListChecks } from "lucide-react";
 import { useEffect, useState } from "react";
 import { read } from "../api";
 import { changeCommand } from "../lib/agentAdd";
 import type { AgentTls } from "../lib/agentCommand";
 import { openConnector } from "../lib/connectorPrefill";
 import { quiet } from "../lib/forms";
-import { tx } from "../lib/i18n";
+import { hideHint, useHints } from "../lib/hints";
+import { plural, tx } from "../lib/i18n";
 import { Copyable } from "./form";
 
 interface Machine { name: string; ip: string }
@@ -64,25 +65,39 @@ export function useMoves(): Moves | null {
   return moves;
 }
 
-const CLOSED = "msv-apps-moved-closed";
-const wasClosed = () => {
-  try { return localStorage.getItem(CLOSED) === "1"; } catch { return false; }
-};
+const HINT = "apps-moved";   // validated once, it leaves both pages in this browser; Appearance shows it again with the other hints
+
+function Noted() {
+  return <button type="button" className={`${quiet} shrink-0`} onClick={() => hideHint(HINT)}><Check size={14} aria-hidden />{tx("C'est noté")}</button>;
+}
+
+/** On Agents and SSH › Agents: a hint of one line (the look of InfoNote), opened for the detail; it is no section of the page */
+export function MovesNote({ m }: Readonly<{ m: Moves }>) {
+  const { hidden } = useHints(HINT), todo = movesCount(movesToDo(m));
+  if (hidden || !movesCount(m)) return null;
+  return (
+    <div role="note" className="flex items-start gap-3 rounded-lg border border-l-4 border-link/40 border-l-link bg-link/5 px-3 py-2 text-xs text-muted">
+      <details className="min-w-0 flex-1 py-1">
+        <summary className="cursor-pointer">
+          <Info size={14} className="mx-1 inline text-link" aria-hidden />{tx("Applications passées aux connecteurs")}{" · "}{todo ? <b className="text-txt">{plural(todo, "conseil")}</b> : tx("rien à faire")}
+        </summary>
+        <div className="mt-2"><MovesList m={m} /></div>
+      </details>
+      <Noted />
+    </div>
+  );
+}
 
 export function AppsMovedBanner() {
-  const moves = useMoves(), [closed, setClosed] = useState(wasClosed);
+  const { hidden } = useHints(HINT), moves = useMoves();
   const todo = moves && movesToDo(moves);
-  if (closed || !todo || !movesCount(todo)) return null;
-  const close = () => {
-    try { localStorage.setItem(CLOSED, "1"); } catch { /* private browsing: closed for this page only */ }
-    setClosed(true);
-  };
+  if (hidden || !todo || !movesCount(todo)) return null;
   return (
     <aside className="rounded-2xl border border-link/50 bg-link/5 px-4 py-3" aria-label={tx("À faire après la mise à jour")}>
       <div className="mb-2 flex items-center gap-3">
         <ListChecks size={18} className="shrink-0 text-link" aria-hidden />
         <b className="min-w-0 flex-1 text-sm">{tx("À faire après la mise à jour")}</b>
-        <button type="button" aria-label={tx("Fermer")} className="rounded-lg p-1.5 text-dim hover:bg-bg2 hover:text-txt" onClick={close}><X size={16} aria-hidden /></button>
+        <Noted />
       </div>
       <MovesList m={todo} />
     </aside>

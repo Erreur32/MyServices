@@ -15,7 +15,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 Until now the agent, or SSH, read some applications by itself (AdGuard Home, Nginx Proxy Manager, Proxmox VE, Fail2ban). Nothing on the page listed these readings, so when one stopped, it vanished without a word, and the agent kept root rights that were sometimes of no use. The rule is now simple: **the agent reads the machine, connectors read the applications.** Each application has a connector you can see, test, turn off or remove, and the agent does less.
 
 ### What you have to do
-- **Nothing for the update itself.** What was read before is taken over by itself. Machines › Agents lists it, and the dashboard shows a frame only when something is left to do.
+- **Nothing for the update itself.** What was read before is taken over by itself. Collection › Agents and SSH › Agents lists it, and the dashboard shows a frame only when something is left to do.
 - **Agents set to manual updates, or that refuse the scripts of the server:** update them to v25 when you like. Agents v24 keep working meanwhile, they simply read as much as before.
 - **Advised, for a Proxmox VE host:** create its connector with a read-only API token (the frame opens it filled in). Until its API answers, the agent keeps reading it.
 - **Optional:** take back the root rights an agent no longer needs, with the command the frame gives for each machine.

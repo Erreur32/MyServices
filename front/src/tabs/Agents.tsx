@@ -3,10 +3,10 @@
 // Gérés seulement depuis une session admin.
 import { AddBanner, AddWindow, PickBar, PickCell, type Pick } from "../components/AgentAdd";
 import { canAddSmart, hasSmart } from "../lib/agentAdd";
-import { MovesList, movesCount, useMoves } from "../components/AppsMoved";
+import { MovesNote, useMoves } from "../components/AppsMoved";
 import { AgentPort } from "../components/AgentPort";
 import { AgentTodo } from "../components/AgentGaps";
-import { ArrowUpCircle, Check, Download, ListChecks, MonitorUp, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowUpCircle, Check, Download, MonitorUp, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Overlay } from "../components/Overlay";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { read, send } from "../api";
@@ -340,6 +340,7 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
           {toAsk.length > 0 && <button type="button" className={`${primary} nudge`} disabled={busy} onClick={() => void updateLate()} title={tx("Les agents en manuel dont la machine répond : ceux en Auto se mettent à jour seuls")}><ArrowUpCircle size={14} aria-hidden />{tx("Mettre à jour les agents en retard ({0})", toAsk.length)}</button>}
         </>} />
       <AddBanner todo={add.todo} onAdd={() => add.open(add.todo)} />
+      {moves && <MovesNote m={moves} />}
       <div className="flex flex-wrap gap-2.5 pb-1">
         <HistoryTile n={s.active} label={tx("Actifs")} tone="ok" kind="curve" points={hist?.running ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={ratio} goodHigh />
         <HistoryTile n={avg ?? "-"} label={tx("Santé des agents")} tone={avg == null ? undefined : healthTone(avg)} fact={off ? tx("moyenne sur 100 · {0}", plural(off, "machine éteinte non comptée", "machines éteintes non comptées")) : tx("moyenne sur 100")} scale={100} kind="curve" points={hist?.health ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]} / 100`} goodHigh />
@@ -357,7 +358,6 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
           <AgentsTable pick={add.pick} live={s.live} machines={machines} downOf={downOf} reload={reload} open={open} npm={npm} />
         )}
       </FoldPanel>
-      {moves && movesCount(moves) > 0 && <FoldPanel id="agents-moved" icon={ListChecks} title={tx("Applications passées aux connecteurs")} count={movesCount(moves)}><MovesList m={moves} /></FoldPanel>}
       <AgentPort />
       {add.target && <AddWindow agents={add.target} waiting={add.waiting} nameOf={(a) => machines[a.ip]?.name ?? a.name} page={location.origin} tls={st.tls} reload={reload} onClose={() => add.open(null)} />}
       {open === "new" && <NewAgentWindow machines={machines} onChanged={reload} />}
