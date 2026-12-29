@@ -198,10 +198,10 @@ export interface Rewrite {
   enabled?: boolean;
 }
 
-export interface DnsRecord { domain: string; answer: string; on: string[]; state: "npm" | "direct" | "diff" | "waiting" | "orphan" | "invalid" }
+export interface DnsRecord { domain: string; answer: string; on: string[]; state: "npm" | "direct" | "diff" | "waiting" | "orphan" | "invalid" | "off" }
 
 export interface Dns {
-  records?: DnsRecord[];   // every active record of the servers read; absent from an older collection
+  records?: DnsRecord[];   // every record of the servers read (off: switched off there); absent from an older collection
   npm_ips?: Record<string, string>;   // NPM connector name -> address of its machine
   zones?: Record<string, string>;   // domain -> who runs its DNS, read from its NS
   resolver?: { servers: string[]; search: string[] } | null;   // set when no DNS tool is wired: the resolvers asked and the search domains

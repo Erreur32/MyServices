@@ -55,10 +55,11 @@ class Confirm(unittest.TestCase):
     def test_records_name_their_servers_and_state(self):
         def rec(name, answer="10.0.0.5"):
             return {"domain": name, "answer": answer, "enabled": True}
-        confs = {"b": {"rewrites": [rec("app.lan")], "user_rules": []}, "a": {"rewrites": [rec("app.lan"), rec("nas.lan", "10.0.0.9")], "user_rules": []}, "c": None}
+        confs = {"b": {"rewrites": [rec("app.lan")], "user_rules": []}, "a": {"rewrites": [rec("app.lan"), rec("nas.lan", "10.0.0.9"), {**rec("old.lan"), "enabled": False}], "user_rules": []}, "c": None}
         report = {"direct": [{"domain": "nas.lan", "answer": "10.0.0.9"}], "rewrites_diff": [{"domain": "nas.lan", "answer": "10.0.0.9", "waiting": True}], "orphans": [], "invalid": []}
         self.assertEqual(myservices._records(confs, report),
-                         [{"domain": "app.lan", "answer": "10.0.0.5", "on": ["a", "b"], "state": "npm"}, {"domain": "nas.lan", "answer": "10.0.0.9", "on": ["a"], "state": "waiting"}])
+                         [{"domain": "app.lan", "answer": "10.0.0.5", "on": ["a", "b"], "state": "npm"}, {"domain": "nas.lan", "answer": "10.0.0.9", "on": ["a"], "state": "waiting"},
+                          {"domain": "old.lan", "answer": "10.0.0.5", "on": ["a"], "state": "off"}])
 
     def test_access_says_where_a_server_is_set(self):
         conn = mock.Mock(type="adguard", conf={"ip": "10.0.0.2", "ssh": "srv"})

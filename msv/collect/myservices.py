@@ -830,16 +830,17 @@ def _dns_access(conn):
 
 def _records(confs, report):
     """Every record of the servers read, with the servers that hold it: [{"domain", "answer", "on": [ip], "state"}], at most MAX_RECORDS."""
-    held = {}
+    held, active = {}, set()
     for ip, c in confs.items():
         for x in (c or {}).get("rewrites", []):
+            held.setdefault((x["domain"], x["answer"]), set()).add(ip)
             if x["enabled"]:
-                held.setdefault((x["domain"], x["answer"]), set()).add(ip)
+                active.add((x["domain"], x["answer"]))
     state = {}   # the last one said wins: a wrong name before a missing host, before a difference
     for kind, items in (("direct", report["direct"]), ("diff", report["rewrites_diff"]), ("orphan", report["orphans"]), ("invalid", report["invalid"])):
         for x in items:
             state[(x["domain"], x["answer"])] = "waiting" if x.get("waiting") else kind
-    return [{"domain": d, "answer": a, "on": sorted(on), "state": state.get((d, a), "npm")} for (d, a), on in sorted(held.items())[:MAX_RECORDS]]
+    return [{"domain": d, "answer": a, "on": sorted(on), "state": state.get((d, a), "npm" if (d, a) in active else "off")} for (d, a), on in sorted(held.items())[:MAX_RECORDS]]
 
 
 def dns_check(rows):

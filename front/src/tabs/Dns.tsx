@@ -282,7 +282,7 @@ function Todo({ rows }: Readonly<{ rows: CompareRow[] }>) {
 
 const RECORD_STATE: Record<DnsRecord["state"], [Tone, string]> = {
   npm: ["ok", tx("vers NPM")], direct: ["off", tx("direct, sans NPM")], waiting: ["info", tx("attend la synchro")],
-  diff: ["warn", tx("manque sur un serveur")], orphan: ["warn", tx("sans hôte NPM actif")], invalid: ["warn", tx("nom invalide")],
+  diff: ["warn", tx("manque sur un serveur")], orphan: ["warn", tx("sans hôte NPM actif")], invalid: ["warn", tx("nom invalide")], off: ["off", tx("désactivé")],
 };
 
 const recordKey = (r: DnsRecord, key: string): string => {
