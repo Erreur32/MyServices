@@ -653,7 +653,7 @@ const asText = (x: unknown) => (typeof x === "string" ? x : "");
 
 /** Existing card: SSH and switches save alone; the button is only for the text fields */
 function isDirty(isNew: boolean | undefined, v: MachineConf, saved: MachineConf): boolean {
-  return !!isNew || ["name", "adguard", "adguard_sync"].some((k) => asText(v[k]) !== asText(saved[k]));
+  return !!isNew || ["name", "adguard_sync"].some((k) => asText(v[k]) !== asText(saved[k]));
 }
 
 function SavedMark({ k, s }: Readonly<{ k: string; s: SaveState }>) {
@@ -756,8 +756,8 @@ function osKind(windows: boolean, windowsGuess?: boolean): "windows" | "linux" {
   return windows || windowsGuess ? "windows" : "linux";
 }
 
-function SshBody({ ctl, ip, v, setV, live, scan, windowsGuess, hasAdguard, connection, ss, autoSave, proc }: Readonly<{
-  ctl: SshCtl; ip: string; v: MachineConf; setV: (v: MachineConf) => void; live?: Live; scan?: ScanInfo; windowsGuess?: boolean; hasAdguard: boolean;
+function SshBody({ ctl, ip, v, live, scan, windowsGuess, connection, ss, autoSave, proc }: Readonly<{
+  ctl: SshCtl; ip: string; v: MachineConf; live?: Live; scan?: ScanInfo; windowsGuess?: boolean;
   connection?: React.ReactNode; ss: SaveState; autoSave: AutoSave; proc: boolean;
 }>) {
   const windows = v.os === "windows";
@@ -795,13 +795,6 @@ function SshBody({ ctl, ip, v, setV, live, scan, windowsGuess, hasAdguard, conne
           <div className="rounded-lg border border-line/60 bg-bg2/70 p-3">
             <h5 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-dim">{tx("État de la connexion")}</h5>
             {connection}
-          </div>
-        )}
-        {!windows && v.ssh && hasAdguard && (  // seulement si AdGuard a été trouvé sur la machine (ou déjà réglé) : sinon rien à montrer
-          <div className="sm:max-w-[50%]">
-            <Field label={tx("AdGuard Home trouvé (conteneur ou chemin du .yaml)")}>
-              <input className={input} maxLength={80} value={v.adguard || ""} placeholder={tx("aucun")} onChange={(e) => setV({ ...v, adguard: e.target.value })} />
-            </Field>
           </div>
         )}
         {!ctl.agentMode && !ctl.sshOn && !setup && <Dim>{tx("Allumez « Lecture par SSH » pour régler l'adresse, le port et le compte.")}</Dim>}
@@ -1204,7 +1197,6 @@ function MachineForm({ ip, m, st, isNew, process, extra, detected = [], live, sc
 }>) {
   const [v, setV] = useState<MachineConf>(m);
   const [proc, setProc] = useState(!!process);
-  const [hasAdguard] = useState(() => !!m.adguard);  // figé à l'ouverture : vider le champ ne le fait pas disparaître
   const menu = useOptionsState(isNew, detected);
   const [tab, setTab] = useState<Tab>(focusTab ?? "identity");
   const show = (t: Tab) => !only && (!tabbed || tab === t);   // dans la fenêtre d'une machine : un onglet à la fois ; à l'ajout, tout d'un coup
@@ -1233,7 +1225,7 @@ function MachineForm({ ip, m, st, isNew, process, extra, detected = [], live, sc
   const dirty = isDirty(isNew, v, saved);
   useEffect(() => { markDirty(dirty); return () => markDirty(false); }, [dirty]);   // its window asks before closing on a name not saved
   const flagCtx: FlagCtx = { v, found, unlock: menu.unlock, ss, autoSave };
-  const sshBody = <SshBody ctl={ctl} ip={ip} v={v} setV={setV} live={live} scan={scan} windowsGuess={windowsGuess} hasAdguard={hasAdguard} connection={connection} ss={ss} autoSave={autoSave} proc={proc} />;
+  const sshBody = <SshBody ctl={ctl} ip={ip} v={v} live={live} scan={scan} windowsGuess={windowsGuess} connection={connection} ss={ss} autoSave={autoSave} proc={proc} />;
   const agentBody = <AgentBody ip={ip} v={v} windowsGuess={windowsGuess} agent={agent} agentMode={status.agentMode} isNew={isNew} onAgent={onAgent} connection={connection} />;
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">

@@ -48,7 +48,7 @@ def _ssh_uses(machines: dict) -> dict[str, list[str]]:
     except connectors.ConnectorError:
         declared = []
     from connectors.adguard import agent_dns
-    machines = {ip: ({k: v for k, v in m.items() if k != "adguard"} if m.get("adguard") and agent_dns(ip).get("adguard") else m) for ip, m in machines.items()}
+    declared = [c for c in declared if not (c.get("type") == "adguard" and "adguard" in agent_dns(c.get("ip")))]   # its agent reads it already
     return access_advice.ssh_uses(machines, declared, hosts if isinstance(hosts, list) else [], (read_produced(core.DATA_FILE) or {}).get("virtualization") or [])
 
 

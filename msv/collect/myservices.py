@@ -131,7 +131,7 @@ def _load_config():
     META_RAW = cfg
     MACHINE_FLAGS = {ip: {k: True for k in ROLE_FLAGS if m.get(k)} for ip, m in cfg.get("machines", {}).items()}
     # AdGuard Home : connecteurs « dns » (machine avec SSH dans services-meta, ou API dans config.json)
-    ADGUARD = {c.conf["ip"]: c for c in connectors.instances(CFG, kind="dns", meta=cfg) if c.conf.get("ip")}   # Technitium without it: figures only
+    ADGUARD = {c.conf["ip"]: c for c in connectors.instances(CFG, kind="dns", meta=cfg) if c.conf.get("ip") and c.conf["ip"] not in off_ips}   # Technitium without it: figures only
     # adguard_sync absent = détecté dans l'inventaire docker (adguard_sync_detect), false = jamais lu
     ADGUARD_SYNC = {ip: m.get("adguard_sync") for ip, m in cfg.get("machines", {}).items()
                     if m.get("adguard_sync") is not False}

@@ -1,6 +1,7 @@
 """AdGuard Home : réécritures DNS et règles perso, en lecture seule, pour le contrôle DNS des hosts NPM.
 
-Deux accès :
+Trois accès :
+  Agent {"agent": IP}  : l'agent de la machine envoie les deux listes (case DNS), ni SSH ni compte ici
   SSH  {"ssh": alias, "target": conteneur | chemin de AdGuardHome.yaml}  (machine de services-meta)
        AdGuardHome.yaml (root 600) lu par docker exec, ou cat / sudo -n cat pour une installation
        native ; le YAML contient aussi les comptes : seules les deux listes en sont extraites.
@@ -104,16 +105,19 @@ class AdGuard(Connector):
         Field("password", "Mot de passe", "password", secret=True),
         Field("ssh", "Machine d'AdGuard Home (accès SSH)", help="MyServices s'y connecte avec sa clé"),
         Field("target", "Conteneur, ou chemin de AdGuardHome.yaml", help="ex. adguardhome, ou /opt/AdGuardHome/AdGuardHome.yaml"),
+        Field("agent", "Machine d'AdGuard Home (celle de son agent)", help="agent installé avec la lecture DNS (MSV_DNS=1)"),
         Field("ip", "IP du serveur DNS", help="interrogée pour le contrôle DNS ; déduite de l'adresse si vide"),
         Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=True, help="à décocher pour un certificat auto-signé"),
     )
-    # Two ways to read it: the page shows only the fields of the one chosen (same rule as mode_of)
+    # Three ways to read it: the page shows only the fields of the one chosen (same rule as mode_of)
     modes = (
+        {"id": "agent", "label": "Agent Machine", "fields": ["agent", "ip"], "required": ["agent"],
+         "help": "L'agent de la machine lit AdGuardHome.yaml et n'envoie que les réécritures DNS et les règles perso : ni compte AdGuard, ni SSH."},
         {"id": "direct", "label": "API d'AdGuard Home", "fields": ["url", "user", "password", "ip", "verify_tls"], "required": ["url", "user", "password"],
          "help": "MyServices lit l'API d'AdGuard Home (compte de l'interface web), en lecture seule : réécritures DNS et règles perso. Sans SSH."},
         {"id": "ssh", "label": "Par SSH", "fields": ["ssh", "target", "ip"], "required": ["ssh", "target", "ip"],
          "help": "MyServices lit AdGuardHome.yaml sur la machine (docker exec, ou le fichier d'une installation native), sans compte AdGuard. "
-                 "Une machine suivie dans Machines peut aussi le déclarer elle-même (champ « conteneur AdGuard »)."},
+                 "À garder pour une machine sans agent."},
     )
     setup_fields = ("url", "user", "password")
 
@@ -121,16 +125,23 @@ class AdGuard(Connector):
         if not conf.get("ip") and conf.get("url"):   # the DNS server is usually the interface's own address
             host = urllib.parse.urlsplit(str(conf["url"])).hostname
             conf = {**conf, "ip": host} if host else conf
+        elif not conf.get("ip") and isinstance(conf.get("agent"), str):
+            conf = {**conf, "ip": conf["agent"]}
         super().__init__(conf, ctx)
 
     @classmethod
     def validate(cls, conf: dict) -> list[str]:
         missing = super().validate(conf)
         if not (conf.get("agent") or (conf.get("ssh") and conf.get("target")) or (conf.get("url") and conf.get("user") and conf.get("password"))):
-            missing.append("« ssh » + « target », ou « url » + « user » + « password » requis")
-        if not conf.get("ip") and not (conf.get("url") and urllib.parse.urlsplit(str(conf["url"])).hostname):
+            missing.append("« agent », « ssh » + « target », ou « url » + « user » + « password » requis")
+        if not conf.get("ip") and not conf.get("agent") and not (conf.get("url") and urllib.parse.urlsplit(str(conf["url"])).hostname):
             missing.append("« IP du serveur DNS » requise")
         return missing
+
+    @classmethod
+    def discover(cls, image: str, ip: str, ports: list) -> dict | None:
+        port = next((host for inside in (80, 3000) for host, box in ports if box == inside), None)   # the page once set up, then the first setup
+        return {"url": f"http://{ip}:{port}", "ip": ip} if port else {"ip": ip}
 
     def _api(self, path: str) -> object:
         auth = base64.b64encode(f"{self.conf['user']}:{self.conf['password']}".encode()).decode()

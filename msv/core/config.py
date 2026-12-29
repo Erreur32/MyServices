@@ -70,6 +70,7 @@ DEFAULTS = {
     "backups_url": "",                   # backups.json vu de la page : "backups.json" (backups.py) ou script externe
     "links": [],                         # liens ajoutés en tête et pied de page : [{"label": "…", "url": "…"}]
     "schedule": {},
+    "apps_moved": None,                  # machines whose AdGuard Home was turned into a connector, list of addresses (core/apps_migration.py)
 }
 PATHS = ("npm_api", "meta", "backups_meta", "web_dir", "cache_dir", "state_dir", "sshlist")
 

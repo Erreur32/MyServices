@@ -19,7 +19,7 @@ import { useDiscoveries } from "../components/DiscoveryCard";
 import type { AgentInfo, AgentsState, ConnectorField, ConnectorInstance, ConnectorMode, ConnectorsState, ConnectorStatus, ConnectorType, Host, Machine, MachinesSettings, Proposal, ScriptTip, Service, SshAlias, TapoDevice } from "../types";
 import { cardNotice, cardsTitle, cardView, directLine, noticeTip, READ, TOOL, type CardNotice, type CardTone, type CardView } from "../lib/connectorCards";
 import { agentSummary } from "../lib/accessLists";
-import { configFor, modeOf, npmAgent } from "../lib/connectorModes";
+import { configFor, hasAgentMode, modeOf, readingAgent } from "../lib/connectorModes";
 import { readConnector, RereadButton } from "../components/Reread";
 import { pointedTo, takeFocus, takePointed, takePrefill, type Prefill } from "../lib/connectorPrefill";
 import { tx } from "../lib/i18n";
@@ -643,8 +643,8 @@ function ChoiceInput({ f, v, box, put }: Readonly<{ f: ConnectorField; v?: ConfV
 }
 
 /** The input of a field, by its kind; `put` gives its new value */
-function FieldInput({ f, v, box, need, kept, inst, picksMachine, aliases, devices, put }: Readonly<{
-  f: ConnectorField; v?: ConfValue; box: string; need: boolean; kept: boolean; inst?: ConnectorInstance; picksMachine: boolean; aliases: SshAlias[]; devices: TapoDevice[]; put: (x: ConfValue) => void;
+function FieldInput({ f, v, box, need, kept, inst, picksMachine, aliases, agents, devices, put }: Readonly<{
+  agents: AgentInfo[]; f: ConnectorField; v?: ConfValue; box: string; need: boolean; kept: boolean; inst?: ConnectorInstance; picksMachine: boolean; aliases: SshAlias[]; devices: TapoDevice[]; put: (x: ConfValue) => void;
 }>) {
   const text = String(v ?? "");
   const reveal = inst ? (password: string) => send<{ value: string }>("POST", `connectors/settings/${inst.type}/${encodeURIComponent(inst.name)}/reveal`, { field: f.name, password }).then((r) => r.value) : undefined;
@@ -654,6 +654,13 @@ function FieldInput({ f, v, box, need, kept, inst, picksMachine, aliases, device
     <select className={box} value={text} onChange={(e) => put(e.target.value)} required={need}>
       <option value="">{need ? tx("Choisir la machine…") : tx("aucune : dans le conteneur")}</option>
       {aliases.map((a) => <option key={a.alias} value={a.alias}>{a.alias}{aliasTail(a)}</option>)}
+    </select>
+  );
+  if (f.name === "agent" && agents.length) return (
+    <select className={box} value={text} onChange={(e) => put(e.target.value)} required={need}>
+      <option value="">{tx("Choisir la machine…")}</option>
+      {text && !agents.some((a) => a.ip === text) && <option value={text}>{text}</option>}
+      {agents.map((a) => <option key={a.id} value={a.ip}>{a.name} · {a.ip}</option>)}
     </select>
   );
   if (f.choices.length) return <ChoiceInput f={f} v={v} box={box} put={put} />;
@@ -696,8 +703,8 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
   const [aliases, setAliases] = useState<MachinesSettings["aliases"]>([]);
   useEffect(() => { if (type.modes?.length) read<MachinesSettings>("machines/settings").then((m) => setAliases(m.aliases)).catch(() => undefined); }, [type.modes]);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
-  useEffect(() => { if (type.type === "npm") read<AgentsState>("agents").then((a) => setAgents(agentSummary(a.agents).live)).catch(() => undefined); }, [type.type]);
-  const reader = mode === "agent" ? undefined : npmAgent(agents, conf, aliases);   // this NPM is read twice: the agent is the better way
+  useEffect(() => { if (hasAgentMode(type.type)) read<AgentsState>("agents").then((a) => setAgents(agentSummary(a.agents).live)).catch(() => undefined); }, [type.type]);
+  const reader = mode === "agent" ? undefined : readingAgent(type.type, agents, conf, aliases);   // its machine's agent already reads it: the better way
   const pickMode = (id: string) => {
     setMode(id);
     if (id === "ssh" && !conf.url) setConf((c) => ({ ...c, url: "http://127.0.0.1:81" }));  // vu de la machine de NPM
@@ -734,7 +741,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
     const kept = inst && f.secret && inst.set[f.name];
     const v = conf[f.name];
     const need = needed(f), box = fieldBox(need, !kept && (v === undefined || v === ""));
-    const input = <FieldInput f={f} v={v} box={box} need={need} kept={!!kept} inst={inst} picksMachine={!!modeDef} aliases={aliases} devices={devices} put={(x) => setConf({ ...conf, [f.name]: x })} />;
+    const input = <FieldInput f={f} v={v} box={box} need={need} kept={!!kept} inst={inst} picksMachine={!!modeDef} aliases={aliases} agents={agents} devices={devices} put={(x) => setConf({ ...conf, [f.name]: x })} />;
     const help = f.help && <span className="text-xs text-dim">{tx(f.help)}</span>;
     if (f.kind === "bool") return <div key={f.name} className="flex basis-full flex-col gap-1"><label className="flex items-center gap-2 text-sm text-muted">{input}{tx(f.label)}</label>{help}</div>;
     const icons = f.choices.some((c) => appIcon([c]));   // a row of icon buttons takes the room it needs
@@ -750,7 +757,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
                 className={`flex-1 whitespace-nowrap rounded-lg border px-3 py-1.5 text-center text-sm font-semibold ${modeLook(mode === m.id, m.id === "agent", !!reader)}`}>{tx(m.label)}</button>
             ))}
           </div>
-          {reader && <p className="rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-sm">{tx("L'agent de {0} lit déjà ce NPM. Choisissez « Agent Machine » : plus besoin du SSH ni du compte NPM ici, et NPM n'est plus lu deux fois.", reader.name)}</p>}
+          {reader && <p className="rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-sm">{tx("L'agent de {0} sait déjà lire ce service. Choisissez « Agent Machine » : ni SSH ni compte ici.", reader.name)}</p>}
           <InfoNote>{tx(modeDef.help)}</InfoNote>
         </div>
       )}

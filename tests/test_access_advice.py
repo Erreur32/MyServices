@@ -137,8 +137,9 @@ class Advice(unittest.TestCase):
 class SshUses(unittest.TestCase):
     def test_what_needs_ssh_beyond_the_agent(self):
         machines = {"10.0.0.2": {"name": "srv", "ssh": "srv"}, "10.0.0.3": {"name": "pve", "ssh": "pve"}, "10.0.0.4": {"name": "plain", "ssh": "plain"},
-                    "10.0.0.5": {"name": "dns", "ssh": "dns", "adguard": "docker"}, "10.0.0.6": {"name": "old", "ssh": "old", "disabled": True}}
-        conns = [{"type": "npm", "name": "npm", "ssh": "srv"}, {"type": "docker", "name": "x", "ssh": "plain"}, {"type": "borgmatic", "name": "b", "ssh": "old"}]
+                    "10.0.0.5": {"name": "dns", "ssh": "dns"}, "10.0.0.6": {"name": "old", "ssh": "old", "disabled": True}}
+        conns = [{"type": "npm", "name": "npm", "ssh": "srv"}, {"type": "docker", "name": "x", "ssh": "plain"}, {"type": "borgmatic", "name": "b", "ssh": "old"},
+                 {"type": "adguard", "name": "dns", "ssh": "dns", "target": "adguardhome", "ip": "10.0.0.5"}]
         hosts = [{"id": "srv", "ssh": "srv"}, {"id": "nas", "ssh": "plain", "mount": "/mnt/nas"}, {"id": "vm", "ssh": None, "cron_via": "pve:101"}]
         virt = [{"connector": "proxmox", "ip": "10.0.0.3", "via": "ssh"}, {"connector": "proxmox", "ip": "10.0.0.4", "via": "api"}]
         self.assertEqual(adv.ssh_uses(machines, conns, hosts, virt),

@@ -385,6 +385,8 @@ def after_import(core, parts: list[str]) -> dict:
         except (OSError, ValueError) as e:   # the same unreadable file is told by reload_config
             print(f"import: {e}", file=sys.stderr)
     reloaded = "settings" in parts and "secrets" not in parts and reload_config(core)
+    if reloaded or "machines" in parts and "secrets" not in parts:
+        core.move_apps()   # an archive of an older version, or machines that declare an AdGuard Home
     core.run_chain([n for n in ("collect", "watch", "health") if core.enabled(n)], "après un import")
     return {"reloaded": reloaded, "restart": "secrets" in parts or ("settings" in parts and not reloaded)}
 
