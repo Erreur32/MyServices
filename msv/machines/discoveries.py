@@ -60,11 +60,11 @@ def build(i: dict) -> list[dict]:
         add("backups-default", "Dossier /home/backup", FIRST,
             "Vérifié une seule fois, à la première lecture SSH de chaque machine : s'il existe, la sauvegarde est suivie tout de suite. "
             "Si vous la retirez ensuite, elle ne revient pas.", None, None, "ok" if done >= n else "info", f"{plural(done, 'machine vérifiée', 'machines vérifiées')} sur {n}",
-            {"label": "Voir Sauvegardes", "href": "#settings/backups"})
+            {"label": "Voir Sauvegardes", "href": "#backups" if i.get("backups_enabled") else "#settings/backups/add"})
     add("backups-other", "Autres dossiers de sauvegarde", MANUAL,
         "Jamais automatique : cliquer sur « Chercher » dans Sauvegardes › Ajouter des sauvegardes (ajoutez vos emplacements dans « Autres emplacements »), puis cocher et suivre.",
         i.get("backups_search_last"), None, SUGGEST if n and not i.get("backups_search_last") else "info",
-        "pas encore cherché" if n and not i.get("backups_search_last") else "", {"label": "Chercher des sauvegardes", "href": "#settings/backups"})
+        "pas encore cherché" if n and not i.get("backups_search_last") else "", {"label": "Chercher des sauvegardes", "href": "#settings/backups/add"})
     add("cron", "Tâches planifiées de sauvegarde (cron, timers)", AUTO,
         "Lues par SSH à chaque passage des sauvegardes ; les nouvelles apparaissent dans l'onglet Sauvegardes. Rien à faire."
         if i.get("backups_enabled") else "Lues à chaque passage des sauvegardes, une fois l'onglet Sauvegardes activé (suivre un premier dossier).",

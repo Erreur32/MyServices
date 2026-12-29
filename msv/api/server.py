@@ -1043,7 +1043,7 @@ def prepare_ssh() -> None:
     except (OSError, subprocess.SubprocessError):
         fp = []
     log(f"clé SSH de l'app : {fp[1] if len(fp) > 1 else '?'} ; la clé publique et la commande pour l'autoriser (sur l'hôte et sur "
-        "chaque machine lue par SSH) sont dans la page, Machines › Connexions SSH")
+        "chaque machine lue par SSH) sont dans la page, Agents et SSH › Connexions SSH")
 
 
 def first_meta() -> None:

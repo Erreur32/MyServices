@@ -61,7 +61,7 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 
 **Mises à jour.** La carte de l'agent affiche sa version. **Mettre à jour maintenant** ou l'interrupteur **Automatique** par agent (coupé par défaut) fait récupérer le nouveau script à MyServices au prochain relevé. Avant de se remplacer, l'agent contrôle le SHA-256, la signature de l'auteur (la clé publique est dans le script avec lequel il a été installé) et que la version est plus récente : un script modifié sur le serveur, même piraté, est refusé.
 
-**Qui accepte les mises à jour.** « Mises à jour automatiques » est cochée par défaut dans la page (`MSV_UPDATES=1`) : l'agent prend les nouveaux scripts, signés par l'auteur, et refuse un script non signé. Décochée, ou dans une commande écrite à la main sans elle, un agent nouvellement installé les refuse. Sinon, ses mises à jour se font en lançant une nouvelle commande sur la machine (Réglages › Agents, « Régénérer le jeton », flèches en rond). Les agents installés avant ce choix continuent de les accepter ; `MSV_UPDATES=0` les fait refuser.
+**Qui accepte les mises à jour.** « Mises à jour automatiques » est cochée par défaut dans la page (`MSV_UPDATES=1`) : l'agent prend les nouveaux scripts, signés par l'auteur, et refuse un script non signé. Décochée, ou dans une commande écrite à la main sans elle, un agent nouvellement installé les refuse. Sinon, ses mises à jour se font en lançant une nouvelle commande sur la machine (Collecte › Agents et SSH › Agents, « Régénérer le jeton », flèches en rond). Les agents installés avant ce choix continuent de les accepter ; `MSV_UPDATES=0` les fait refuser.
 
 **Cases de Windows.** « Disques » (`$env:MSV_SMART = '1'`, cochée par défaut pour un nouvel agent) ajoute les compteurs de fiabilité de chaque disque physique. « Sauvegardes » (`$env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save'`) liste ces dossiers toutes les 6 h (noms, tailles, dates, jamais le contenu) ; la page Sauvegardes les propose ensuite et applique elle-même le motif et la profondeur de chaque emplacement suivi : MyServices ne peut jamais demander un autre dossier au PC. `$env:MSV_BACKUPS = '0'` l'arrête. Relancer l'installateur sans elles garde les choix déjà faits.
 
@@ -91,7 +91,7 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 
 ## Options de la commande de l'agent
 
-Cochées dans la page en faisant la commande (Réglages › Agents), ou posées à la main devant la commande. Agent Linux sauf mention contraire.
+Cochées dans la page en faisant la commande (Collecte › Agents et SSH › Agents), ou posées à la main devant la commande. Agent Linux sauf mention contraire.
 
 | Option | Ce qu'elle fait |
 |---|---|

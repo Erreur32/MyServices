@@ -2,7 +2,7 @@
 
 # Configuration
 
-Presque tout se règle dans la page (Réglages). Fichiers et variables, pour mémoire :
+Presque tout se règle dans la page (Collecte et Administration, dans le menu). Fichiers et variables, pour mémoire :
 
 | | |
 |---|---|
@@ -19,7 +19,7 @@ Presque tout se règle dans la page (Réglages). Fichiers et variables, pour mé
 | `MYSERVICES_GITHUB_TOKEN` | jeton GitHub facultatif (à grain fin, « Public repositories (read-only) », aucun droit) pour les dernières versions des logiciels installés à la main ; sans lui, requêtes anonymes, peu nombreuses et gardées en cache. Mettre la valeur dans `.env` et décommenter sa ligne sous `environment:` dans le compose |
 | `TZ` | fuseau horaire |
 
-Le proxy inverse et les cookies en HTTPS seul se règlent aussi dans Réglages › Comptes et accès › Sessions et proxy, aussitôt et sans redémarrage, quand leur variable n'est pas dans le compose (`MYSERVICES_COOKIE_SECURE=0` y coupe le réglage des cookies si vous ne pouvez plus vous connecter). Les horaires se modifient aussi à chaud dans Collecte › Tâches et horaires, sauf ceux fixés par une variable. Un exemple complet : [`deploy/compose.example.yaml`](../deploy/compose.example.yaml).
+Le proxy inverse et les cookies en HTTPS seul se règlent aussi dans Administration › Comptes et accès › Sessions et proxy, aussitôt et sans redémarrage, quand leur variable n'est pas dans le compose (`MYSERVICES_COOKIE_SECURE=0` y coupe le réglage des cookies si vous ne pouvez plus vous connecter). Les horaires se modifient aussi à chaud dans Collecte › Tâches et horaires, sauf ceux fixés par une variable. Un exemple complet : [`deploy/compose.example.yaml`](../deploy/compose.example.yaml).
 
 ## Dépannage
 

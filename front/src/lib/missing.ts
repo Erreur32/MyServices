@@ -31,7 +31,7 @@ export function missing(snap: Snapshot, alerts: AlertsSetup | null): Missing[] {
   const unread = data.machine_list.filter((m) => m.ping && !m.off && !m.disabled && !m.gateway && !m.local && ["nossh", "refused"].includes(mState(m)));
   if (unread.length) {
     out.push({
-      key: "health", action: tx("Installer l'agent"), href: "settings/machines",
+      key: "health", action: tx("Installer l'agent"), href: "settings/machines/agents/new",
       text: unread.length === 1
         ? tx("Santé de {0} : ni agent ni accès SSH, ses conteneurs et sa santé ne sont pas lus", names(unread.map((m) => m.name)))
         : tx("{0} sans agent ni accès SSH ({1}) : leurs conteneurs et leur santé ne sont pas lus", plural(unread.length, "machine"), names(unread.map((m) => m.name))),

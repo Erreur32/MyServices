@@ -29,7 +29,7 @@ describe("il manque", () => {
     const h = got.find((m) => m.key === "health");
     expect(h?.text).toContain("**nas**");
     expect(h?.text).not.toContain("box");
-    expect(h?.href).toBe("settings/machines");
+    expect(h?.href).toBe("settings/machines/agents/new");
   });
   it("plusieurs machines non lues : phrase au pluriel", () => {
     const got = missing(snap([machine({ name: "a" }), machine({ name: "b", ip: "10.0.0.6" })]), null);

@@ -11,8 +11,8 @@ import { linkBtn } from "../lib/forms";
 /** Les étapes de la mise en route, dans l'ordre : titre, ce qu'on y fait, lien direct (les noms sont ceux du menu de gauche) */
 const STEPS: { title: string; text: string; href: string; go: string }[] = [
   { title: tx("Déclarer les machines"), text: tx("Ajoutez vos serveurs et PC (ou laissez la recherche réseau les trouver et choisissez celles à suivre). MyServices ne suit jamais une machine sans votre accord."), href: "#machines", go: tx("Machines › Toutes les machines") },
-  { title: tx("Installer l'agent"), text: tx("Sur Linux comme sur Windows, un petit agent envoie la santé de la machine toutes les 5 minutes, sans clé SSH ni port à ouvrir. Il s'installe depuis la fenêtre de réglages de la machine, onglet Agent."), href: "#settings/machines/agents", go: tx("Machines › Agents") },
-  { title: tx("Garder le SSH en dernier recours"), text: tx("Seulement pour un Mac, un ESXi sans API, ou une machine où l'agent ne peut pas être installé. Autorisez-y la clé de l'app, en lecture seule."), href: "#settings/machines/ssh", go: tx("Machines › Connexions SSH") },
+  { title: tx("Installer l'agent"), text: tx("Sur Linux comme sur Windows, un petit agent envoie la santé de la machine toutes les 5 minutes, sans clé SSH ni port à ouvrir. Il s'installe depuis la fenêtre de réglages de la machine, onglet Agent."), href: "#settings/machines/agents", go: tx("Agents et SSH › Agents") },
+  { title: tx("Garder le SSH en dernier recours"), text: tx("Seulement pour un Mac, un ESXi sans API, ou une machine où l'agent ne peut pas être installé. Autorisez-y la clé de l'app, en lecture seule."), href: "#settings/machines/ssh", go: tx("Agents et SSH › Connexions SSH") },
   { title: tx("Relier vos outils"), text: tx("Nginx Proxy Manager, AdGuard Home, Home Assistant, Beszel, Proxmox, Veeam… « Détectés à relier » montre ce que MyServices a reconnu sur vos machines : le bouton « Activer » ouvre le connecteur déjà rempli. Donnez-lui toujours une clé ou un compte en lecture seule."), href: "#settings/connectors/detected", go: tx("Connecteurs › Détectés à relier") },
   { title: tx("Suivre les sauvegardes"), text: tx("Dossiers trouvés par l'agent ou par SSH, jobs Veeam, Proxmox Backup, Synology, sauvegarde Home Assistant : cochez ce qui compte et fixez l'âge au-delà duquel une alerte part."), href: "#settings/backups/add", go: tx("Sauvegardes › Ajouter des sauvegardes") },
   { title: tx("Être prévenu"), text: tx("Discord, Telegram, e-mail ou un webhook : choisissez les événements qui méritent un message (machine éteinte, sauvegarde en retard, nouveau service…)."), href: "#settings/alerts/channels", go: tx("Notifications › Canaux") },
@@ -20,7 +20,7 @@ const STEPS: { title: string; text: string; href: string; go: string }[] = [
 
 const READ_WAYS: { title: string; text: string }[] = [
   { title: tx("Agent"), text: tx("La façon conseillée, sur Linux et Windows : un script envoie lui-même la santé toutes les 5 minutes. Rien à ouvrir côté machine, et une machine souvent éteinte se signale dès qu'elle se rallume.") },
-  { title: "SSH", text: tx("En dernier recours (Mac, ESXi sans API, agent impossible) : MyServices s'y connecte avec sa propre clé, en lecture seule. Machines › Connexions SSH dit, machine par machine, s'il sert encore.") },
+  { title: "SSH", text: tx("En dernier recours (Mac, ESXi sans API, agent impossible) : MyServices s'y connecte avec sa propre clé, en lecture seule. Agents et SSH › Connexions SSH dit, machine par machine, s'il sert encore.") },
   { title: tx("Connecteur"), text: tx("Pour un outil qui a une API : MyServices lit ses données avec une clé ou un compte en lecture seule (certificats, DNS, sauvegardes, machines virtuelles…).") },
   { title: tx("Recherche réseau"), text: tx("Un balayage discret du réseau local trouve les machines et leurs applis. Elle se lance une fois à la main, puis se répète toute seule (Machines › Découverte).") },
 ];
@@ -39,7 +39,7 @@ const HABITS = [
 
 const FIXES: { problem: string; fix: ReactNode }[] = [
   { problem: tx("Un connecteur est en rouge ou « périmé »"), fix: tx("Cliquez sur « Tester » sur sa carte : le message dit si c'est l'adresse, la clé ou le certificat. « Modifier » corrige les réglages.") },
-  { problem: tx("Une machine n'est pas lue"), fix: tx("Pour un agent, vérifiez dans Machines › Agents qu'il a envoyé un premier relevé. Pour SSH, autorisez la clé de l'app sur la machine (Machines › Connexions SSH) et vérifiez le compte et le port.") },
+  { problem: tx("Une machine n'est pas lue"), fix: tx("Pour un agent, vérifiez dans Agents et SSH › Agents qu'il a envoyé un premier relevé. Pour SSH, autorisez la clé de l'app sur la machine (Agents et SSH › Connexions SSH) et vérifiez le compte et le port.") },
   { problem: tx("Les chiffres ne bougent pas"), fix: tx("La collecte passe à heures fixes : Collecte › Tâches et horaires, bouton « Relancer », ou le bouton d'actualisation de la page.") },
   { problem: tx("Un service apparaît ou disparaît"), fix: tx("C'est normal : les nouveautés et les disparitions sont notées dans l'Historique (« Nouveau », « Disparu »).") },
   { problem: tx("Téléphone perdu (double authentification)"), fix: tx("Connectez-vous avec un code de secours à la place du code de l'appli, puis, dans Mon profil, coupez-la (mot de passe et un autre code de secours) et rallumez-la avec le nouveau téléphone. Plus de code de secours : un admin la coupe pour ce compte dans Comptes et accès.") },
