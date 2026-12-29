@@ -39,8 +39,7 @@ export const NAV: NavGroup[] = [
     { id: "home", hash: "", tab: "home", icon: House, label: tx("Accueil"), subs: [
       { ...sub("home-overview", "", "home", LayoutDashboard, tx("Tableau de bord")), also: ["home", "stats"] },
       sub("history-events", "history/events", "home", ListOrdered, tx("Événements")),   // the History pages, under the dashboard (#history keeps its address)
-      sub("history-availability", "history/availability", "home", Activity, tx("Disponibilité")),
-      sub("history-figures", "history/figures", "home", Gauge, tx("Parc en chiffres")),
+      { ...sub("history-availability", "history/availability", "home", Activity, tx("Disponibilité")), also: ["history/figures"] },   // two tabs: the availability, the fleet in figures
     ] },
   ] },
   { id: "infrastructure", label: tx("Infrastructure"), items: [   // the machines and what links them

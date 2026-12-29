@@ -1,7 +1,7 @@
 // Historique : un graphique au choix (points à l'heure exacte, barres, courbe, chaleur) au-dessus de la liste des événements. Un clic sur
 // un point ou une barre limite la liste à ce jour ou à cette plage. Source : historique SQLite d'un an (API v1).
 import { usePageView, useRoute } from "../lib/route";
-import { BarChart3, Flame, LineChart, ScatterChart } from "lucide-react";
+import { Activity, BarChart3, Flame, Gauge, LineChart, ScatterChart } from "lucide-react";
 import { Availability } from "./Availability";
 import { eventsPin, periodHolding } from "../lib/availability";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -16,6 +16,7 @@ import { Badge, ChipButton, Count, Empty, FilterBar, FilterSwitch } from "../com
 import { StatTile } from "../components/StatTile";
 import type { Open } from "../components/StatGroup";
 import { Counters } from "../components/StatsPage";
+import { ViewTabs, type TabDef } from "../components/ViewTabs";
 import { Install } from "../components/Install";
 import { periodFigures } from "../lib/historyFigures";
 import { Square } from "../components/marks";
@@ -51,12 +52,18 @@ const savedDays = (): number => {
 type Loaded = Awaited<ReturnType<typeof loadHistory>> & { days: number; at: number };
 
 const VIEWS = ["events", "availability", "figures"] as const;
+const TABS: readonly TabDef<"availability" | "figures">[] = [["availability", tx("Disponibilité"), Activity], ["figures", tx("Parc en chiffres"), Gauge]];
 
-/** The events, the availability over time or the counters of every subject: three sub-pages of the menu (#history/events, #history/availability, #history/figures) */
+/** The events, the availability over time or the counters of every subject: #history/events, and #history/availability with its second tab #history/figures */
 export function History({ snap, nav }: Readonly<{ snap: Snapshot; nav: Open }>) {
   const route = useRoute(), view = usePageView(route, "history", VIEWS, "events");
-  if (view === "figures") return <><Counters snap={snap} nav={nav} /><Install snap={snap} /></>;
-  return view === "events" ? <Events snap={snap} middle={null} route={route} /> : <Availability snap={snap} />;
+  if (view === "events") return <Events snap={snap} middle={null} route={route} />;
+  return (
+    <div className="pt-4">
+      <ViewTabs label={tx("Disponibilité")} views={TABS} view={view} onPick={(v) => { location.hash = `#history/${v}`; }} />
+      {view === "figures" ? <div className="flex flex-col gap-4 py-4"><Counters snap={snap} nav={nav} /><Install snap={snap} /></div> : <Availability snap={snap} />}
+    </div>
+  );
 }
 
 /** Period chips, the view switch in the middle, the chart style on the right */
