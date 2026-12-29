@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.75.1 (2026-12-29)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Changed
 - **Settings of a connector**: each field is as wide as what it holds (a port is short, an address is long), a login and its password sit side by side, and the fields are gathered in titled frames.
 
