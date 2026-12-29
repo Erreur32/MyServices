@@ -4267,6 +4267,7 @@ export const EN: Record<string, string> = {
   "différence entre instances": "difference between instances",
   "différences entre instances": "differences between instances",
   "requête sans réponse": "unanswered query",
+  "refuse de répondre": "refuses to answer",
   "requêtes sans réponse": "unanswered queries",
   "pièce": "room",
   "service web suivi": "web service followed",

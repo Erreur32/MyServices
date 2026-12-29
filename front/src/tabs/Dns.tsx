@@ -148,6 +148,7 @@ function ServerCard({ ip, v, sync, admin }: Readonly<{ ip: string; v: DnsServer;
   const ok = serverUp(v), logo = serverLogo(v);
   let state = tx("config illisible");
   if (ok) state = tx("répond");
+  else if (v.refused) state = tx("refuse de répondre");
   else if (v.readable || v.resolver) state = tx("requêtes perdues");
   const rows: Row[] = v.resolver ? [[tx("Rôle"), tx("lu dans resolv.conf")]]
     : [...(v.via ? [[tx("Lu par"), VIA[v.via]] as Row] : []), [tx("Enregistrements"), v.readable ? String(v.rewrites) : "-"], [tx("Synchro"), syncText(ip, sync)]];

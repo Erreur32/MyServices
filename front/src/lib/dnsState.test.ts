@@ -18,6 +18,10 @@ describe("DNS in state mode", () => {
     const hosts = [host(3, [["absent", "way.example.info"]])];
     expect(dnsWatch(g({}), hosts)[0].detail).toBe("ne résout pas : way.example.info");
   });
+  it("a server that refuses every question is named so, in orange", () => {
+    const d = g({ servers: { "9.9.9.9": { name: "résolveur", resolver: true, readable: false, rewrites: null, silent: 12, refused: true } } });
+    expect(dnsWatch(d, []).map((r) => [r.sev, r.detail])).toEqual([["warn", "9.9.9.9 · refuse de répondre"]]);
+  });
   it("AdGuard: a silent instance and the differences between instances, red first", () => {
     const d = g({ servers: { "10.0.0.2": { name: "A", readable: true, rewrites: 10, silent: 0 }, "10.0.0.3": { name: "B", readable: true, rewrites: 9, silent: 2 } },
       rewrites_diff: [{ domain: "x.lan", answer: "10.0.0.1", only: "10.0.0.2" }, { domain: "y.lan", answer: "10.0.0.1", only: "10.0.0.2", waiting: true }] });

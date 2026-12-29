@@ -10,6 +10,12 @@ export interface DnsFigures { domains: number; domainsOk: number; servers: numbe
 /** A server answers: an AdGuard whose configuration is read and whose queries all answer, or a plain resolver that answered everything */
 export const serverUp = (s: Dns["servers"][string]): boolean => (s.resolver ? !s.silent : s.readable && !s.silent);
 
+/** Why a server is not up, in words */
+function serverFault(s: Dns["servers"][string]): string {
+  if (s.refused) return tx("refuse de répondre");
+  return s.resolver || s.readable ? plural(s.silent, "requête sans réponse", "requêtes sans réponse") : tx("configuration illisible");
+}
+
 export const ISSUE: Record<string, string> = { absent: tx("ne résout pas"), ecart: tx("réponses différentes selon le serveur"), hors_lan: tx("résout hors du LAN"), bloque: tx("bloqué par une règle"), nom: tx("nom invalide") };
 
 export function dnsFigures(g: Dns, hosts: Host[], at = Date.now()): DnsFigures {
@@ -53,8 +59,7 @@ export function dnsWatch(g: Dns, hosts: Host[], at = Date.now()): DnsRow[] {
   const out: DnsRow[] = [];
   for (const [ip, s] of Object.entries(g.servers)) {
     if (serverUp(s)) continue;
-    const why = s.resolver || s.readable ? plural(s.silent, "requête sans réponse", "requêtes sans réponse") : tx("configuration illisible");
-    out.push({ key: `srv/${ip}`, sev: "bad", area: tx("Instance"), title: s.name, detail: `${ip} · ${why}`, anchor: "servers" });
+    out.push({ key: `srv/${ip}`, sev: s.refused ? "warn" : "bad", area: tx("Instance"), title: s.name, detail: `${ip} · ${serverFault(s)}`, anchor: "servers" });
   }
   const sync = dnsSync(g, at);
   if (sync.cls === "bad") out.push({ key: "sync", sev: "bad", area: tx("Synchro"), title: sync.label, detail: Object.values(g.sync ?? {})[0]?.last_error?.split("\t")[0] ?? "", anchor: "servers" });
