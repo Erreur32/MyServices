@@ -11,6 +11,17 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.75.1 (2026-12-29)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Changed
+- **Settings of a connector**: each field is as wide as what it holds (a port is short, an address is long), a login and its password sit side by side, and the fields are gathered in titled frames.
+
+### Fixed
+- **DNS, AdGuard Home gone from the page once SSH is cut**: a machine read by its agent alone keeps its AdGuard, whose records the agent already sends. Without a recent report, the page says so instead of silently comparing the container's own resolvers. Nothing to do after the update.
+- **DNS, a server that refuses to answer** (Quad9 from France, for instance) no longer puts every domain to check with « does not know this name »: it is left out of the comparison and shown as « refuses to answer ».
+
 ## v0.75.0 (2026-12-29)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

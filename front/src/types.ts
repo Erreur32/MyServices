@@ -179,6 +179,7 @@ export interface DnsServer {
   readable: boolean;
   rewrites: number | null;
   silent: number;
+  refused?: boolean;   // it answers only to refuse (REFUSED), whatever the name
   resolver?: boolean;   // a resolver of the container itself (no DNS tool wired): it answers, but holds no configuration to read
   tool?: "adguard" | "dns-agent" | "technitium";   // the connector that reads it; absent before 0.48 (then AdGuard)
   found?: string[] | null;   // read by the agent: the tools it found there (pihole, unbound, coredns…)

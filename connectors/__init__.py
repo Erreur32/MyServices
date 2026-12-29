@@ -81,6 +81,8 @@ def declared(cfg: dict, meta: dict | None = None) -> list[dict]:
         if m.get("adguard") and m.get("ssh"):
             out.append({"type": "adguard", "name": ip, "ssh": m["ssh"], "target": m["adguard"], "ip": ip,
                         "label": m.get("name", ip)})
+        elif m.get("adguard") and m.get("ssh") is False and not m.get("disabled"):   # SSH cut by hand: its agent sends the records
+            out.append({"type": "adguard", "name": ip, "agent": True, "ip": ip, "label": m.get("name", ip)})
     machines = (meta or {}).get("machines", {})
     for ip, alias in (meta or {}).get("process_hosts", {}).items():  # services hors Docker (même hors machines)
         if alias:

@@ -5,6 +5,12 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.75.0 → 0.75.1
+
+**Nothing to do.** No database change, no new setting and no agent update.
+
+**AdGuard Home on a machine whose SSH is cut:** it comes back on the DNS page by itself at the first collection, read by the agent. If the page says there is no recent DNS report, run the install command of that machine's agent once more, with the DNS box ticked.
+
 ## 0.74.0 → 0.75.0
 
 **Nothing to do.** No database change and no new setting to fill in. The new DNS page is complete after the first collection.

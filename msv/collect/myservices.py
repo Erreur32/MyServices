@@ -635,22 +635,55 @@ def _skip_name(data, pos):
     return pos + 1
 
 
-def dns_a(server, name, timeout=3, tries=2):
-    """Adresses IPv4 renvoyées par ce serveur DNS ([] = aucune, NXDOMAIN compris), None = pas de réponse."""
-    labels = name.rstrip(".").split(".")
-    if not all(0 < len(x) < 64 for x in labels):
-        return []
+DNS_REFUSED = 5   # response code of a server that will not answer us, whatever the name
+
+
+def _rcode(data):
+    return data[3] & 0x0F
+
+
+def _dns_labels(name):
+    return name.rstrip(".").split(".")
+
+
+def _dns_query(name):
+    """The packet that asks the IPv4 addresses of a name."""
     qid = (os.getpid() ^ hash(name)) & 0xFFFF
-    q = struct.pack(">HHHHHH", qid, 0x0100, 1, 0, 0, 0) + \
-        b"".join(bytes([len(x)]) + x.encode("ascii", "replace") for x in labels) + b"\0" + struct.pack(">HH", 1, 1)
+    return struct.pack(">HHHHHH", qid, 0x0100, 1, 0, 0, 0) + \
+        b"".join(bytes([len(x)]) + x.encode("ascii", "replace") for x in _dns_labels(name)) + b"\0" + struct.pack(">HH", 1, 1)
+
+
+def _dns_send(server, q, timeout):
+    """The raw reply of a server to this packet; OSError when none comes."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(timeout)
+        s.sendto(q, (server, 53))
+        return s.recv(4096)
+
+
+def dns_refuses(server, name, timeout=3):
+    """The server answers, but only to refuse (REFUSED): a public resolver closed to this country, a server closed to this network."""
+    q = _dns_query(name)
+    try:
+        data = _dns_send(server, q, timeout)
+    except OSError:
+        return False
+    return len(data) > 3 and data[:2] == q[:2] and _rcode(data) == DNS_REFUSED
+
+
+def dns_a(server, name, timeout=3, tries=2):
+    """Adresses IPv4 renvoyées par ce serveur DNS ([] = aucune, NXDOMAIN compris), None = pas de réponse ou refus (REFUSED) :
+    un serveur qui refuse ne dit rien du nom."""
+    if not all(0 < len(x) < 64 for x in _dns_labels(name)):
+        return []
+    q = _dns_query(name)
     for _ in range(tries):
         try:
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-                s.settimeout(timeout)
-                s.sendto(q, (server, 53))
-                data = s.recv(4096)
+            data = _dns_send(server, q, timeout)
             if data[:2] != q[:2]:
                 continue
+            if _rcode(data) == DNS_REFUSED:
+                return None
             pos, ips = len(q), []  # la question est renvoyée telle quelle
             for _ in range(struct.unpack(">H", data[6:8])[0]):
                 pos = _skip_name(data, pos)
@@ -868,6 +901,8 @@ def dns_check(rows):
     confs = {ip: (data if st.ok and "rewrites" in (data or {}) else None) for ip, (data, st) in confs.items()}
     ans = {(s, d): v for s, f in asked.items() for d, v in f.result().items()}
     confirm_answers(ans, servers, names)
+    # answered nothing at all: silent, or refusing every question?
+    refused = {s for s in servers if names and all(ans[(s, d)] is None for d in names) and dns_refuses(s, names[0])}
 
     # Réécritures actives, toutes instances : {domain, answer, on: [machines qui l'ont]}
     rewrites = {}
@@ -923,7 +958,7 @@ def dns_check(rows):
                           "rewrites": len(confs[ip]["rewrites"]) if confs[ip] else None,
                           "user_rules": len(confs[ip]["user_rules"]) if confs[ip] else None}
                          if ip in ADGUARD else {"name": MACHINES[ip][0] if ip in MACHINES else "résolveur du conteneur", "resolver": True, "readable": False, "rewrites": None, "user_rules": None})
-                        | {"silent": sum(1 for d in names if ans[(ip, d)] is None), "ms": speed[ip].result()} for ip in servers},
+                        | {"silent": sum(1 for d in names if ans[(ip, d)] is None), "refused": ip in refused, "ms": speed[ip].result()} for ip in servers},
         "machines": machine_names_check(servers, search, ans),
         "rewrites_to": rewrites_to_machines(rewrites, set(MACHINES)),   # rewrites pointing to a followed machine, for its Network tab
         "sync": sync,
