@@ -9,7 +9,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, t
 import { markDirty, openEditor, type MachineTab } from "../lib/editors";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { Copyable, Field, NoteLine, Switch, TagInput } from "../components/form";
-import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
+import { act, danger, input, primary, quiet, tabClass, tabMark, type Note } from "../lib/forms";
 import { Badge, Card, Count, Dim } from "../components/ui";
 import { dateTime } from "../lib/format";
 import type { Advice, AgentInfo, Connector, Detection, MachineConf, MachinesSettings as State, NetHost, NetScan, Redetection, RedetectItem } from "../types";
@@ -649,8 +649,8 @@ function TabBar({ tab, setTab, marks }: Readonly<{ tab: Tab; setTab: (t: Tab) =>
     <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-line">
       {TABS.map(([id, label, Icon]) => (
         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-          className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg px-3.5 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-card text-txt shadow-[inset_0_-1.5px_0_rgb(var(--link))]" : "text-muted hover:bg-bg2 hover:text-txt"}`}>
-          <Icon size={15} strokeWidth={1.75} aria-hidden />{label}{marks[id]}
+          className={tabClass(tab === id)}>
+          <Icon size={15} strokeWidth={1.75} aria-hidden />{label}{marks[id] && <span className={tabMark(tab === id)}>{marks[id]}</span>}
         </button>
       ))}
     </div>

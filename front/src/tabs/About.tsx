@@ -63,8 +63,8 @@ export function AboutSettings({ snap }: Readonly<{ snap: Snapshot }>) {
             <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label={tx("Version")}>
               {sections.slice(0, 12).map((s) => (
                 <button key={s.id} type="button" role="tab" aria-selected={s.id === cur?.id} onClick={() => setPicked(s.id)}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium ${s.id === cur?.id ? "border-link bg-link/15 text-txt" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`}>
-                  {s.unreleased ? tx("En cours") : s.title}{s.date && <span className="ml-1.5 font-mono text-[10px] text-dim">{s.date}</span>}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium ${s.id === cur?.id ? "border-accent bg-accent text-white" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`}>
+                  {s.unreleased ? tx("En cours") : s.title}{s.date && <span className="ml-1.5 font-mono text-[10px] opacity-75">{s.date}</span>}
                 </button>
               ))}
             </div>

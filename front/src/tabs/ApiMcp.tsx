@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState, type ReactNode, type SubmitEvent } fr
 import { LOGIN, LoginRequired, read, ROOT, send } from "../api";
 import { Field, NoteLine, Switch } from "../components/form";
 import { Overlay } from "../components/Overlay";
-import { act, danger, input, primary, quiet, type Note } from "../lib/forms";
+import { act, danger, input, primary, quiet, tabClass, tabMark, type Note } from "../lib/forms";
 import { Badge, Card, Count, Dim, Empty, Th } from "../components/ui";
 import { copyText } from "../lib/clipboard";
 import { dateTime } from "../lib/format";
@@ -76,8 +76,8 @@ function SubTabs({ tab, setTab, marks }: Readonly<{ tab: SubTab; setTab: (t: Sub
     <div role="tablist" aria-label={tx("API et MCP")} className="flex gap-1 overflow-x-auto border-b border-line">
       {TABS.map(([id, label, Icon]) => (
         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-          className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg px-3.5 py-2 text-sm font-semibold transition-colors ${tab === id ? "bg-card text-txt shadow-[inset_0_-1.5px_0_rgb(var(--link))]" : "text-muted hover:bg-bg2 hover:text-txt"}`}>
-          <Icon size={15} strokeWidth={1.75} aria-hidden />{label()}{marks[id]}
+          className={tabClass(tab === id)}>
+          <Icon size={15} strokeWidth={1.75} aria-hidden />{label()}{marks[id] && <span className={tabMark(tab === id)}>{marks[id]}</span>}
         </button>
       ))}
     </div>

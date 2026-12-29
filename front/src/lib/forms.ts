@@ -46,3 +46,9 @@ export function worstTone(anyBad: boolean, any: boolean): "ok" | "warn" | "bad" 
 }
 
 export const GREY_CARDS = "[&_:where(.rounded-xl.border-line:not(.border-l-4))]:border-dim/50 [&_:where(.rounded-2xl.border-line:not(.border-l-4))]:border-dim/50";
+
+/** One look for every row of tabs of the app: each tab has its own ground, the open one is filled with the accent colour */
+export const tabClass = (active: boolean): string =>
+  `flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg border border-b-0 px-3.5 py-2 text-sm font-semibold transition-colors ${active ? "border-accent bg-accent text-white" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`;
+/** What a tab carries (a count, a state) keeps its own ground on the filled tab, to stay readable */
+export const tabMark = (active: boolean): string => (active ? "inline-flex rounded-full bg-card text-txt" : "inline-flex");
