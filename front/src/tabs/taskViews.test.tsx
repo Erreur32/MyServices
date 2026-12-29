@@ -1,19 +1,15 @@
-import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Snapshot } from "../api";
-import { TaskViews } from "./SystemSettings";
-
-const at = (hash: string) => {
-  vi.stubGlobal("location", { hash });
-  return renderToStaticMarkup(<TaskViews snap={{ data: { machine_list: [] } } as unknown as Snapshot}><p>the tasks</p></TaskViews>);
-};
+import { describe, expect, it } from "vitest";
+import { NETSCAN_SETTING } from "../lib/scan";
+import { navTrail } from "../lib/tabs";
+import { taskView } from "./SystemSettings";
 
 describe("Tasks and schedules, two tabs", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  it("shows the tasks first, the other schedules in their own tab", () => {
-    expect(at("#settings/tasks")).toContain("the tasks");
-    expect(at("#settings/tasks")).not.toContain("Vérification des mises à jour");
-    expect(at("#settings/tasks/other")).toContain("Vérification des mises à jour");
-    expect(at("#settings/tasks/other")).not.toContain("the tasks");
+  it("the tasks first, the other schedules in their own tab", () => {
+    expect(taskView("#settings/tasks")).toBe("main");
+    expect(taskView("#settings/tasks/other")).toBe("other");
+  });
+  it("the link of the network search opens the tasks, under the same entry of the menu", () => {
+    expect(taskView(NETSCAN_SETTING)).toBe("main");
+    expect(navTrail(NETSCAN_SETTING).item?.id).toBe("tasks");
   });
 });

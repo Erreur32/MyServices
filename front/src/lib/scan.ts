@@ -58,3 +58,6 @@ export async function rereadMachines(ips: string[]): Promise<void> {
 export function useScan(): ScanStatus | null {
   return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => current, () => current);   // the last one: the state when rendered without a browser (tests)
 }
+
+/** Where the frequency, the networks and the discreet mode of the network search are set: its row in Tasks and schedules, fields open */
+export const NETSCAN_SETTING = "#settings/tasks/netscan";

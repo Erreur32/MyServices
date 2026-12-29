@@ -4826,4 +4826,5 @@ export const EN: Record<string, string> = {
   "Mode et suggestions": "Mode and suggestions",
   "Écarts seulement": "Differences only",
   "Erreurs et avertissements": "Errors and warnings",
+  "Changer la fréquence de la recherche": "Change how often the search runs",
 };

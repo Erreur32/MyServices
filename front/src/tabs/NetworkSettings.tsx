@@ -3,7 +3,7 @@
 //   Machines › Discovery: the machines found by the network search; the apps recognised: Connectors › Found, to link
 // No job setting here: the search frequency, networks and discreet mode live in Settings → Tasks and schedules, with every job.
 // Neutral frames, never a coloured frame inside another: the colour stays in the badges.
-import { Bell, EyeOff, Lightbulb, ListChecks, Plug, Radar, RefreshCw, Search, Timer } from "lucide-react";
+import { Bell, EyeOff, Lightbulb, ListChecks, Pencil, Plug, Radar, RefreshCw, Search, Timer } from "lucide-react";
 import { Fragment, useCallback, useState, type ReactNode } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import type { Snapshot } from "../api";
@@ -15,7 +15,7 @@ import { unlinkedOf } from "../lib/devices";
 import { dateTime } from "../lib/format";
 import { reopenAssistant } from "../lib/assistant";
 import { act, primary, quiet, type Note } from "../lib/forms";
-import { pokeScan } from "../lib/scan";
+import { NETSCAN_SETTING, pokeScan } from "../lib/scan";
 import { usePoll } from "../lib/polling";
 import { plural, tx } from "../lib/i18n";
 import type { NetScan } from "../types";
@@ -89,12 +89,16 @@ export function Discovery({ snap }: Readonly<{ snap: Snapshot }>) {
   );
 }
 
-/** The state of the network search: running, turned off, waiting for its first pass, or its rhythm */
+/** The state of the network search: running, turned off, waiting for its first pass, or its rhythm; a click opens the setting */
 function SearchState({ running, everyH, last }: Readonly<{ running: boolean; everyH: number; last: number | null }>) {
   if (running) return <Badge tone="info"><RefreshCw size={11} className="mr-1 inline animate-spin" aria-hidden />{tx("en cours")}</Badge>;
-  if (everyH === 0) return <Badge tone="off">{tx("automatique coupée")}</Badge>;
-  if (!last) return <Badge tone="info">{tx("première recherche dans la minute")}</Badge>;
-  return <Badge tone="ok">{tx("toutes les {0} h", everyH)}</Badge>;
+  const waiting = everyH > 0 && !last;
+  const look = waiting ? <Badge tone="info">{tx("première recherche dans la minute")}</Badge> : <Badge tone="ok">{tx("toutes les {0} h", everyH)}<Pencil size={11} aria-hidden /></Badge>;
+  return (
+    <a href={NETSCAN_SETTING} className="rounded-md no-underline hover:brightness-125" title={tx("Changer la fréquence de la recherche")}>
+      {everyH === 0 ? <Badge tone="off">{tx("automatique coupée")}<Pencil size={11} aria-hidden /></Badge> : look}
+    </a>
+  );
 }
 
 function NetworkSettings({ snap, parts }: Readonly<{ snap: Snapshot; parts: DiscoveryPart[] }>) {
@@ -179,7 +183,7 @@ function NetworkSettings({ snap, parts }: Readonly<{ snap: Snapshot; parts: Disc
           <span className="ml-auto flex flex-wrap gap-2">
             <button type="button" className={primary} disabled={running} onClick={() => void scanNow()}>
               {last ? <><RefreshCw size={14} aria-hidden />{tx("Relancer la recherche")}</> : <><Search size={14} aria-hidden />{tx("Chercher maintenant")}</>}</button>
-            <a href="#settings/tasks" className={`${quiet} no-underline`} title={tx("Fréquence, réseaux à parcourir et mode discret : dans Tâches et horaires")}><Timer size={14} aria-hidden />{tx("Réglages de la recherche")}</a>
+            <a href={NETSCAN_SETTING} className={`${quiet} no-underline`} title={tx("Fréquence, réseaux à parcourir et mode discret : dans Tâches et horaires")}><Timer size={14} aria-hidden />{tx("Réglages de la recherche")}</a>
           </span>
         </div>
         <NoteLine note={searchNote} />
