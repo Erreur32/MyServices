@@ -149,7 +149,7 @@ def _script(path: str, opt: str, ssh: str | None = None):
 def _from_agent(inst: dict) -> dict[str, list]:
     """The lists the machine's agent sent in its last report (npm-api.sh run there, MSV_NPM): no account of NPM here, no SSH."""
     from msv.core.config import CFG, db_path
-    from msv.machines.agent_reports import fresh_reports
+    from msv.machines.agent_reports import AGENT_ASKED, fresh_reports, waiting
     rep = fresh_reports(db_path(CFG)).get(inst["agent"]) or {}
     if not rep.get("fresh"):
         raise NPMError(f"NPM {inst['name']} : pas de relevé récent de l'agent de {inst['agent']}")
@@ -159,6 +159,8 @@ def _from_agent(inst: dict) -> dict[str, list]:
     if failed is not None:   # the agent stops at the first list that fails: the others are missing, the error is that one
         raise NPMError(f"NPM {inst['name']} : {failed[-200:]}")
     if any(rc is None for rc, _ in got.values()):
+        if waiting(inst["agent"], "npm"):
+            raise NPMError(AGENT_ASKED)
         raise NPMError(f"NPM {inst['name']} : l'agent n'envoie pas NPM (installation avec MSV_NPM à faire)")
     out = {}
     for key, (_, text) in got.items():

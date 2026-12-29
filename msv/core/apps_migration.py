@@ -15,6 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 SUFFIX = ".avant-connecteurs"
+STATE_FILE = "apps-moved.json"   # in state_dir: what was created, shown once by the page
 NAME_MAX = 64
 
 
@@ -71,7 +72,16 @@ def run(config: Path, meta: Path, read_by_agent: Callable[[str], bool]) -> list[
     return added
 
 
-def catch_up(meta: Path, log: Callable[[str], None]) -> bool:
+def made(state: Path) -> list[dict]:
+    """The connectors created so far: [{"name", "ip", "via"}], for the page."""
+    try:
+        got = json.loads(state.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [x for x in got if isinstance(x, dict)] if isinstance(got, list) else []
+
+
+def catch_up(meta: Path, state: Path, log: Callable[[str], None]) -> bool:
     """run() on this installation, told in the log; True when config.json changed (to be read again)."""
     from connectors.adguard import agent_dns
     from connectors.settings import config_file
@@ -80,6 +90,10 @@ def catch_up(meta: Path, log: Callable[[str], None]) -> bool:
     except (OSError, ValueError, AttributeError) as e:
         log(f"⚠ connecteurs AdGuard Home : {type(e).__name__}: {e}")
         return False
+    if added:
+        state.parent.mkdir(parents=True, exist_ok=True)
+        rows = [{"name": c["name"], "ip": c["ip"], "via": "agent" if c.get("agent") else "ssh"} for c in added]
+        state.write_text(json.dumps(made(state) + rows, ensure_ascii=False), encoding="utf-8")
     for c in added or []:
         how = "par l'agent" if c.get("agent") else "par SSH"
         log(f"AdGuard Home de {c['ip']} : connecteur « {c['name']} » créé, lu {how} comme avant")

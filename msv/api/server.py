@@ -292,7 +292,7 @@ def move_apps() -> None:
     from msv.collect import system
     from msv.core import apps_migration
     with _MOVE_APPS:
-        if apps_migration.catch_up(Path(CFG["meta"]), log):
+        if apps_migration.catch_up(Path(CFG["meta"]), Path(CFG["state_dir"]) / apps_migration.STATE_FILE, log):
             system.reload_config(sys.modules[__name__])
 
 

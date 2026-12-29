@@ -4,6 +4,13 @@ const KEY = "myservices-connector-prefill";
 
 export interface Prefill { type: string; name: string; url: string }
 
+/** The value a proposal gives to a field: its address, or the machine of that address for a connector that has no address of its own (local DNS) */
+export function prefilled(type: { fields: { name: string }[] }, field: string, p?: Prefill | null): string | undefined {
+  if (!p) return undefined;
+  if (field === "url") return p.url;
+  return field === "ip" && !type.fields.some((f) => f.name === "url") ? /^https?:\/\/([^:/]+)/.exec(p.url)?.[1] : undefined;
+}
+
 export function openConnector(p: Prefill): void {
   sessionStorage.setItem(KEY, JSON.stringify(p));
   location.hash = "settings/connectors";

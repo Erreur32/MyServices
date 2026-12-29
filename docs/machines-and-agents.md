@@ -12,7 +12,7 @@ A machine can be followed in three ways, which can be combined. The first source
 
 > **Which one to use? A simple rule.**
 > - **A Windows PC or a Linux machine**: the agent. It reads the machine every 5 minutes by default and sends it itself, with no SSH key on the machine.
-> - **SSH**: kept for what the agent does not read (backups, Proxmox or ESXi, NPM, AdGuard), for a Mac (no macOS agent), or when the agent cannot be installed. Collection › Agents and SSH › SSH connections tells, per machine, whether SSH is still useful.
+> - **SSH**: for a Mac (no macOS agent), an ESXi without API, or when the agent cannot be installed. An access already in place keeps working. Collection › Agents and SSH › SSH connections tells, per machine, whether SSH is still useful.
 > - **A box, a gateway, an app** (Freebox, UniFi, Home Assistant...): the connector, no agent.
 >
 > SSH, agent and connectors can run together on the same machine. The health comes from the agent while it answers (SSH takes over if it goes silent); a connector adds what only it knows (virtual machines, network clients, GPU...), shown as one badge per tool.
@@ -42,7 +42,9 @@ The Windows agent is one small script. The table lists what it reads on a PC and
 | Presence: on, asleep or silent | Yes (the agent reports itself) | Uptime Kuma (ping or port), MynetworK |
 | Installation | One script, one scheduled task, one outgoing connection to MyServices | One service per tool, its own account or key, a port to open on the network |
 
-For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same information: pick **Linux** when installing the agent (the machine's page, **Access** tab), then paste the command in a terminal on the machine. SSH gives it too, with nothing to install, and stays needed for backups, Proxmox or ESXi, NPM and AdGuard.
+For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same information: pick **Linux** when installing the agent (the machine's page, **Access** tab), then paste the command in a terminal on the machine. SSH gives it too, with nothing to install, where the agent is not possible.
+
+**The agent reads the machine, connectors read the applications.** AdGuard Home, Nginx Proxy Manager, Proxmox VE… each have a connector you can see and turn off, read through their API or through the agent. The agent (v25 and later) leaves out the applications no connector asks for.
 
 
 ## Windows agent: install, security, updates
@@ -71,19 +73,19 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 
 **Proxmox VE, adguardhome-sync, borgmatic.** On a Proxmox host, the sudo box (`MSV_SUDO=1`) also sets one root script running read-only `pvesh` calls. adguardhome-sync needs only Docker access. `MSV_BORGMATIC=1`, added by hand to the command, adds a root timer running every 6 h, because Borg cannot run in the agent's sandbox; then pick « Through the machine's agent » in the borgmatic connector.
 
-**Local DNS.** Tick the DNS box when creating the agent (`MSV_DNS=1`): a root script finds AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND and CoreDNS on the machine, native or in Docker, and sends only their records and rules. An AdGuard already followed then needs no SSH; for the others, add the connector **Local DNS (through the agent)**. Technitium is read through its API.
+**Local DNS.** Tick the DNS box when creating the agent (`MSV_DNS=1`): a root script finds AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND and CoreDNS on the machine, native or in Docker, and sends only their records and rules. It runs only when a connector asks for it: **AdGuard Home** in « Machine agent » mode, or **Local DNS (through the agent)** for the others. Technitium is read through its API.
 
-**Hypervisors.** With the sudo box ticked, the agent reads KVM, Incus and LXD. VirtualBox, Proxmox and ESXi stay read over SSH or their API.
+**Hypervisors.** With the sudo box ticked, the agent reads KVM, Incus and LXD. Proxmox and ESXi are best read by their connector (API, read-only access); the agent reads a Proxmox host only until that API answers. VirtualBox is read over SSH.
 
-**Nginx Proxy Manager.** On a machine that has [npm-api.sh](https://github.com/Erreur32/nginx-proxy-manager-Bash-API), tick the NPM box when creating the agent and give the path of the script (`MSV_NPM=<path>`), or leave it empty to have it set up (`MSV_NPM=install`, with the NPM account asked on the terminal and kept on the machine; give the NPM address when it is not `127.0.0.1:81`, the install checks that NPM answers there) and pick the connector mode **Through the agent of the machine**: the agent reads NPM as the owner of the script (exact sudo rules), MyServices needs neither SSH nor an NPM account, and only the lines of the advanced configs its checks use leave the machine.
+**Nginx Proxy Manager.** On a machine that has [npm-api.sh](https://github.com/Erreur32/nginx-proxy-manager-Bash-API), add the Nginx Proxy Manager connector in **Machine agent** mode: it gives the command to paste on the machine, which sets up npm-api.sh (`MSV_ADD=npm`; the NPM account is asked on the terminal and kept on the machine; give the NPM address when it is not `127.0.0.1:81`, the install checks that NPM answers there). A script you already have can be used with `MSV_NPM=<path>` in the agent's install command. The agent then reads NPM as the owner of the script (exact sudo rules), MyServices needs neither SSH nor an NPM account, and only the lines of the advanced configs its checks use leave the machine.
 
 **Keeping npm-api.sh up to date** (script set up by the agent, path left empty):
 - Nothing to do: when a new MyServices version carries a newer npm-api.sh, the agent replaces it at its next report (every 5 min by default), as long as the agent itself is updated (automatic update, or « Update now »).
 - The script comes from your MyServices server, not from the Internet, and is checked by its fingerprint twice (when the image is built, then by the agent).
 - The old script stays beside it (`npm-api.sh.bak`) and is put back by itself if NPM stops answering. `npm-api.conf` (the NPM account) is never touched: no password to give again.
-- To keep your script as it is, untick « Update npm-api.sh automatically » when you make the agent's command (`MSV_NPM_AUTO=0`); a button then updates it once when you want.
-- **Check it** in Collection › Agents and SSH › Agents, under the update state of the agent: `npm-api.sh v3.7.2` is up to date, `npm-api.sh v3.6.9 → v3.7.2` is taken at the next report, a button `npm-api.sh v3.7.2` shows when its automatic update is off. Hover the line for the details.
-- A copy you set yourself (`MSV_NPM=<path>`) is never replaced: the Agents page and a banner of the dashboard say when it is behind; keeping it up to date is up to you. A copy in a folder the agent's account cannot read shows `npm-api.sh ?`.
+- To keep your script as it is, untick « Update npm-api.sh automatically » in the connector and paste its command again (`MSV_NPM_AUTO=0`); a button then updates it once when you want.
+- **Check it** in the settings of the NPM connector: `npm-api.sh v3.7.2` is up to date, `npm-api.sh v3.6.9 → v3.7.2` is taken at the next report, a button `npm-api.sh v3.7.2` shows when its automatic update is off. Hover the line for the details.
+- A copy you set yourself (`MSV_NPM=<path>`) is never replaced: the connector and a banner of the dashboard say when it is behind; keeping it up to date is up to you. A copy in a folder the agent's account cannot read shows `npm-api.sh ?`.
 
 **macOS.** There is no agent for macOS: a Mac is read over SSH.
 
@@ -98,6 +100,8 @@ Ticked in the page when making the command (Settings › Agents), or set by hand
 | `MSV_AUTO=1` | ticked by default: turns on sudo, disk health, local DNS and backups only if the machine has them (no root right given for nothing); a Nginx Proxy Manager running in Docker is offered on the terminal (its account is needed); Docker stays ticked by hand |
 | `MSV_DOCKER=1` | add the agent's account to the `docker` group, to read the containers |
 | `MSV_SMART=1` | disk health with `smartctl` (exact sudo rule per disk); `MSV_ADD=smart` adds it to an agent already installed |
+| `MSV_ADD=dns`, `npm` or `backups` | add one reading to an agent already installed, token and options kept (`backups` with `MSV_BACKUP_DIRS=/a,/b`: folders added to the ones it may read) |
+| `MSV_DROP=dns,npm,pve,fail2ban` | take these rights away from an agent already installed, the rest kept |
 | `MSV_SUDO=1` | read-only root reads, each rule only when its tool is there: ports (`ss`), needrestart, fail2ban, Proxmox (`pvesh`), KVM, Incus, LXD |
 | `MSV_BACKUPS=1`, `MSV_BACKUP_DIRS` | backup folders, from the list kept on the machine |
 | `MSV_BORGMATIC=1` | borgmatic, through a root timer every 6 h (by hand only, no longer a box of the page) |

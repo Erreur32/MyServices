@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pointConnectors, pointedHits, pointedTo, takePointed } from "./connectorPrefill";
+import { pointConnectors, pointedHits, pointedTo, prefilled, takePointed } from "./connectorPrefill";
 
 describe("the connector button of a page", () => {
   const store = new Map<string, string>();
@@ -26,4 +26,14 @@ describe("the connector button of a page", () => {
     expect(pointedTo([one[1]], types, [{ type: "proxmox" }], dns)).toEqual({ only: [] });
   });
   it("points at nothing by default", () => expect(pointedHits(instances, types, { types: [], category: "" })).toEqual([]));
+});
+
+describe("a proposal opened as a new connector", () => {
+  const p = { type: "x", name: "x", url: "http://10.0.0.5:53" };
+  it("gives its address, or its machine when the connector has no address", () => {
+    expect(prefilled({ fields: [{ name: "url" }, { name: "ip" }] }, "url", p)).toBe(p.url);
+    expect(prefilled({ fields: [{ name: "url" }, { name: "ip" }] }, "ip", p)).toBeUndefined();
+    expect(prefilled({ fields: [{ name: "ip" }] }, "ip", p)).toBe("10.0.0.5");
+    expect(prefilled({ fields: [{ name: "ip" }] }, "ip", null)).toBeUndefined();
+  });
 });

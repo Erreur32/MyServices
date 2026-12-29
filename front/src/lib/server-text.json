@@ -870,6 +870,7 @@
     "Un minuteur root posé par l'installation de l'agent lance cette même lecture toutes les 6 h, et l'agent envoie le résultat : ni SSH, ni droit sudo. Installez l'agent avec la case borgmatic (MSV_BORGMATIC=1).": "A root timer set by the agent's installer runs this same read every 6 h, and the agent sends the result: no SSH, no sudo right. Install the agent with the borgmatic box (MSV_BORGMATIC=1).",
     "pas de résultat borgmatic récent de l'agent (installation avec la case borgmatic à faire ; premier résultat dans les minutes qui suivent)": "no recent borgmatic result from the agent (install it with the borgmatic box; the first result comes within minutes)",
     "Agent Machine": "Machine agent",
+    "lecture demandée à l'agent de la machine : elle arrive avec son prochain relevé": "asked to the agent of the machine: it comes with its next report",
     "L'agent de la machine lit AdGuardHome.yaml et n'envoie que les réécritures DNS et les règles perso : ni compte AdGuard, ni SSH.": "The agent of the machine reads AdGuardHome.yaml and sends only the DNS rewrites and the custom rules: no AdGuard account, no SSH.",
     "Machine d'AdGuard Home (celle de son agent)": "AdGuard Home machine (the one of its agent)",
     "agent installé avec la lecture DNS (MSV_DNS=1)": "agent installed with the DNS reading (MSV_DNS=1)",
@@ -1316,6 +1317,7 @@
   "réponse inattendue : l'adresse ne mène pas à l'API d'un hôte VMware": "unexpected answer: the address does not lead to a VMware host's API"
  },
  "templates": [
+  ["^dossier que l'agent de (.+) n'a pas encore le droit de lire : (.+)$", "folder the agent of $1 may not read yet: $2"],
   ["^instance « (.+) » injoignable : ses prisons manquent$", "instance « $1 » unreachable: its jails are missing"],
   ["^(1) canal descendant non verrouillé$", "$1 downstream channel not locked"],
   ["^(\\d+) (?:canaux descendants non verrouillés|canal descendant non verrouillé)$", "$1 downstream channels not locked"],

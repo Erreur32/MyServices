@@ -1,0 +1,35 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { npmEnv, changeCommand } from "../lib/agentAdd";
+import { readByAgent } from "../lib/connectorModes";
+import { MovesList, movesCount, type Moves } from "./AppsMoved";
+
+const none: Moves = { done: [], proxmox: [], unused: [] };
+const html = (m: Partial<Moves>) => renderToStaticMarkup(<MovesList m={{ ...none, ...m }} />);
+
+describe("applications moved to their connector", () => {
+  it("shows only what there is", () => {
+    expect(movesCount(none)).toBe(0);
+    expect(html({}).includes("<section")).toBe(false);
+    const done = html({ done: [{ name: "web 1", ip: "10.0.0.2", via: "agent" }] });
+    expect(done).toContain("#settings/connectors/adguard/web%201");
+    expect(done.match(/<section/g)).toHaveLength(1);
+  });
+  it("gives each machine the command that takes back only what it no longer needs", () => {
+    const out = html({ unused: [{ name: "pve", ip: "10.0.0.3", url: "http://10.0.0.1:8090", drop: ["dns", "pve"] }] });
+    expect(out).toContain("MSV_URL=http://10.0.0.1:8090 MSV_DROP=dns,pve bash");
+  });
+});
+
+describe("one reading added to an agent in place", () => {
+  it("sets NPM with its address and its updates", () => {
+    expect(npmEnv("", true)).toBe("MSV_ADD=npm MSV_NPM_AUTO=1");
+    expect(npmEnv(" http://10.0.0.2:81 ", false)).toBe("MSV_ADD=npm MSV_NPM_URL=http://10.0.0.2:81 MSV_NPM_AUTO=0");
+    expect(changeCommand("http://10.0.0.1:8090", npmEnv("", true))).toBe("curl -fsSL http://10.0.0.1:8090/agent/install.sh | sudo env MSV_URL=http://10.0.0.1:8090 MSV_ADD=npm MSV_NPM_AUTO=1 bash");
+  });
+  it("knows which machine's agent reads a connector", () => {
+    expect(readByAgent("npm", "agent", { agent: "10.0.0.2" })).toBe("10.0.0.2");
+    expect(readByAgent("npm", "direct", { agent: "10.0.0.2" })).toBe("");
+    expect(readByAgent("dns-agent", "", { ip: "10.0.0.2" })).toBe("10.0.0.2");
+  });
+});

@@ -272,6 +272,19 @@ def backup_request(ip: str) -> dict | None:
         return None
 
 
+def readings_to_skip(a: dict, report: dict) -> list[str]:
+    """The applications the agent has no need to read (agent_needs.skip); [] when the connectors cannot be told: everything is read."""
+    import connectors
+    from msv.machines import agent_needs
+    try:
+        declared = connectors.declared(core.CFG)
+    except connectors.ConnectorError:
+        return []
+    data = read_produced(core.DATA_FILE)
+    known = ((data or {}).get("machines") or {}).get(a["ip"]) or {}
+    return agent_needs.skip(a["ip"], [report.get("host"), a.get("name"), known.get("name")], declared, data)
+
+
 def tools_refresh_due(a: dict, report: dict) -> bool:
     """A « read again now » of the programs installed by hand covers this agent's machine and it was not told yet (installed.agent_refresh_due)."""
     from msv.collect import installed
@@ -298,8 +311,10 @@ def _agent_report(a: dict, raw: bytes, ip: str, url: str | None = None):
     before, now = agents_store().store_report(a["id"], report, ip, url)
     refresh_after_report(a, report, before, now)
     out = {"ok": True, "interval": agents.DEFAULT_INTERVAL}
-    if a.get("kind") == "linux" and (scan := backup_request(a["ip"])):
-        out["backups"] = scan
+    if a.get("kind") == "linux":
+        out["skip"] = readings_to_skip(a, report)
+        if scan := backup_request(a["ip"]):
+            out["backups"] = scan
     if a.get("kind") == "linux" and (npm := agents.npm_update(report, bool(a.get("update_requested")))):   # before update_for, which may close the request
         out["npm_update"] = npm   # the npm-api.sh it installed itself is older than the fixed version: it replaces it, conf kept
     if upd := agents_store().update_for(a["id"], str(report.get("version") or "")):   # mise à jour automatique ou demandée : l'agent s'en charge
@@ -366,6 +381,20 @@ def agents_list(request: Request):
     last = lambda a: reports.get(a["ip"], {}).get("report")  # noqa: E731
     rows = [{**a, "gaps": agents.inventory_gaps(fresh(a)), "rights": agents.rights_gaps(fresh(a)), "options": agents.options_of(last(a)), "npm": agents.npm_state(last(a)), "redo": agents.install_behind(last(a)), "vm": agents.is_vm(last(a))} for a in store.listing()]
     return {"agents": rows, "report_path": AGENT_REPORT, "tls": agent_tls.offer()}
+
+
+@router.get(API + "/agents/moves", tags=["agents"], summary="Applications passées de l'agent ou du SSH à un connecteur : repris, à faire, droits devenus inutiles (admin)")
+def agents_moves(request: Request):
+    if denied := admin_write(request):
+        return denied
+    from msv.core import apps_migration
+    from msv.machines import agent_needs, agents
+    store, reports = agents_store(), agents_store().fresh_reports()
+    rows = [(a, agent_needs.unused(agents.skipped(reports.get(a["ip"], {}).get("report")))) for a in store.listing() if not a["revoked"]]
+    virt = (read_produced(core.DATA_FILE) or {}).get("virtualization") or []
+    return {"done": apps_migration.made(Path(core.CFG["state_dir"]) / apps_migration.STATE_FILE),
+            "proxmox": [{"name": r.get("name"), "ip": r.get("ip"), "via": r["via"]} for r in virt if r.get("connector") == "proxmox" and r.get("via") in ("agent", "ssh")],
+            "unused": [{"name": a["name"], "ip": a["ip"], "url": a["url"], "drop": drop} for a, drop in rows if drop], "tls": agent_tls.offer()}
 
 
 class AgentPortConf(BaseModel):

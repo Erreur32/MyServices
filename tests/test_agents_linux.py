@@ -576,16 +576,27 @@ class LinuxAgentScripts(unittest.TestCase):
                 (d / "smartctl").write_text("")
                 (d / "smartctl").chmod(0o755)
                 head = (f"set -euo pipefail\ndie() {{ echo \"x $*\" >&2; exit 1; }}\nok() {{ :; }}\nDIR={d}\nUSER_NAME=myservices-agent\nSUDOERS={d}/sudoers\n"
-                        f"SCAN=/scan/backup-scan.py\nDNS_SCAN=/scan/dns-scan.py\nETC_DIR={d}\nBORG_UNIT=none-such\n")
-                tail = '\nfor v in TOKEN MINUTES SMART SUDO DNS BACKUPS BACKUP_DIRS BORGMATIC NPM CODE; do n=MSV_$v; echo "$v=${!n}"; done; echo "HTTP=$ALLOW_HTTP"'
+                        f"SCAN=/scan/backup-scan.py\nDNS_SCAN=/scan/dns-scan.py\nPVE_SCAN=/scan/pve-scan.sh\nETC_DIR={d}\nBORG_UNIT=none-such\n")
+                tail = '\nfor v in TOKEN MINUTES SMART SUDO DNS BACKUPS BACKUP_DIRS BORGMATIC NPM NPM_URL NPM_AUTO CODE; do n=MSV_$v; echo "$v=${!n}"; done; for v in NO_PVE NO_FAIL2BAN; do echo "$v=${!v}"; done; echo "HTTP=$ALLOW_HTTP"'
                 env = {"PATH": "/usr/bin:/bin:/usr/local/bin", "MSV_ADD": "smart", "MSV_URL": "http://192.168.1.10:8090", "MSV_DNS": "1"}
                 run = lambda **more: subprocess.run(["bash", "-c", head + block.replace("/usr/sbin/smartctl", f"{d}/smartctl") + tail], env={**env, **more}, capture_output=True, text=True, timeout=20)  # noqa: E731
                 r = run()
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertEqual(dict(ln.split("=", 1) for ln in r.stdout.splitlines()),
                                  {"TOKEN": "msv_agent_abc", "MINUTES": "10", "SMART": "1", "SUDO": "1", "DNS": "", "BACKUPS": "1", "BACKUP_DIRS": "/srv/a,/srv/b",
-                                  "BORGMATIC": "", "NPM": want_npm, "CODE": "", "HTTP": "1"})
+                                  "BORGMATIC": "", "NPM": want_npm, "NPM_URL": "", "NPM_AUTO": "0", "CODE": "", "NO_PVE": "1", "NO_FAIL2BAN": "", "HTTP": "1"})
+                said = lambda **more: dict(ln.split("=", 1) for ln in run(**more).stdout.splitlines() if "=" in ln)   # noqa: E731
+                got = said(MSV_ADD="backups", MSV_BACKUP_DIRS="/srv/c")
+                self.assertEqual((got["BACKUP_DIRS"], got["SMART"], got["SUDO"]), ("/srv/a,/srv/b,/srv/c", "", "1"))   # added to the others, and nothing else
+                got = said(MSV_ADD="npm", MSV_NPM_URL="http://10.0.0.2:81")
+                self.assertEqual((got["NPM"], got["NPM_URL"], got["NPM_AUTO"]), ("install", "http://10.0.0.2:81", "0"))   # the refusal of updates is kept
+                self.assertEqual(said(MSV_ADD="dns")["DNS"], "1")
+                self.assertEqual(said()["NO_PVE"], "1")   # no such rule in place: not given by the way
+                got = said(MSV_ADD="", MSV_DROP="fail2ban,npm")
+                self.assertEqual((got["NO_FAIL2BAN"], got["NPM"], got["BACKUPS"], got["SMART"]), ("1", "", "1", ""))
+                self.assertIn("MSV_BACKUP_DIRS", run(MSV_ADD="backups").stderr)
                 self.assertIn("only smart", run(MSV_ADD="docker").stderr)
+                self.assertIn("MSV_DROP", run(MSV_DROP="sudo;reboot").stderr)
                 (d / "smartctl").unlink()
                 self.assertIn("smartmontools", run().stderr)
                 (d / "config.json").unlink()
@@ -940,7 +951,7 @@ class AgentToolsRefresh(unittest.TestCase):
         ns["save_cache"]({installed.TOOLS_CMD: [1.0, 0, "D\t1\n"], health.APT_CMD: [1.0, 0, "apt"]})
         sent, slept, clock = [], [], {"t": 1000.0}
         ns["load_config"] = lambda: {"url": "http://x", "token": "t"}
-        ns["collect"] = lambda: {"c": [0, "x"]}
+        ns["collect"] = lambda skip=(): {"c": [0, "x"]}
         ns["log"] = lambda msg: None
         ns["send"] = lambda cfg, body: sent.append(body) or answers.pop(0)
         ns["time"] = SimpleNamespace(time=lambda: clock["t"], sleep=lambda s: slept.append(s))

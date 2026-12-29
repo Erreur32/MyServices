@@ -1,5 +1,5 @@
 // A new option on agents already installed: which machines can take it, and the one command they share (MSV_ADD of agent/install.sh, which
-// keeps the token and the options in place). Only the health of the disks is announced today.
+// keeps the token and the options in place). Only the health of the disks is announced; the others are given where they are needed (AgentRight.tsx).
 import { cleanAgentUrl, onTlsPort, type AgentTls } from "./agentCommand";
 import type { AgentInfo, Machine } from "../types";
 
@@ -15,14 +15,20 @@ export function canAddSmart(a: AgentInfo, m?: Seen): boolean {
   return a.kind === "linux" && a.state === "actif" && !a.host_pending && !isVm(a, m) && !hasSmart(a);
 }
 
-/** The command to paste, the same for every machine that reaches MyServices through this address; no code and no token in it */
-export function addCommand(url: string, tls?: AgentTls | null): string | null {
+/** The command that changes one thing on a machine that has the agent (`change`: MSV_ADD=… or MSV_DROP=…), the same for every machine that
+ *  reaches MyServices through this address; no code and no token in it */
+export function changeCommand(url: string, change: string, tls?: AgentTls | null): string | null {
   const base = cleanAgentUrl(url);
   if (!base) return null;
   const pin = onTlsPort(base, tls) ? tls?.pin : undefined;
   const get = pin ? `curl -fsSk --pinnedpubkey ${pin}` : "curl -fsSL", keep = pin ? ` MSV_PIN=${pin}` : "";
-  return `${get} ${base}/agent/install.sh | sudo env MSV_URL=${base}${keep} MSV_ADD=smart bash`;
+  return `${get} ${base}/agent/install.sh | sudo env MSV_URL=${base}${keep} ${change} bash`;
 }
+
+export const addCommand = (url: string, tls?: AgentTls | null) => changeCommand(url, "MSV_ADD=smart", tls);
+
+/** What sets NPM on an agent: the address of its admin seen from the machine (empty: the usual one), and whether the agent updates npm-api.sh by itself */
+export const npmEnv = (address: string, auto: boolean) => `MSV_ADD=npm${address.trim() ? ` MSV_NPM_URL=${address.trim()}` : ""} MSV_NPM_AUTO=${auto ? 1 : 0}`;
 
 const LATE_S = 60;   // the timer of the agent starts up to 15 s late, and its collection takes a few seconds
 

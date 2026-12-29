@@ -8,7 +8,7 @@ export function AccessChoice({ className = "" }: Readonly<{ className?: string }
       <b className="text-txt">{tx("Lequel choisir ?")}</b>
       <ul className="mt-1 list-disc space-y-0.5 pl-5">
         <li><b className="text-txt">{tx("Agent")}</b> {tx("(PC Windows, machine Linux) : la méthode conseillée. Il relit la machine chaque minute et l'envoie lui-même, sans clé SSH à ouvrir ; un PC souvent éteint se signale dès qu'il se rallume.")}</li>
-        <li><b className="text-txt">SSH</b> {tx(": gardé pour ce que l'agent ne lit pas (sauvegardes, Proxmox ou ESXi, NPM, AdGuard), pour un Mac (pas d'agent macOS), ou si l'agent ne peut pas être installé.")}</li>
+        <li><b className="text-txt">SSH</b> {tx(": pour un Mac (pas d'agent macOS), un ESXi sans API, ou une machine où l'agent ne peut pas être installé. Un accès déjà en place continue de marcher.")}</li>
         <li><b className="text-txt">{tx("Connecteur")}</b> {tx("(Freebox, UniFi, Home Assistant, appli) : on n'y installe rien, MyServices lit l'outil.")}</li>
       </ul>
     </div>

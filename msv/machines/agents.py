@@ -29,8 +29,8 @@ from msv.machines.winname import windows_name
 # Linux (agent.py): 17 network interfaces, addresses and DNS servers (hostinfo.ADDR_SH); 18 updates the npm-api.sh it installed; 19 SMART asked
 # only for the disks its sudo rules name; 20 may refuse new scripts and checks their signature; 21 never follows a redirect with its token;
 # 22 may trust the certificate of MyServices itself; 23 wear and bad sectors of the disks (smartctl -A); 24 sees its sudo rules by any of
-# SUDO_MARKS (install.sh sets each only when its tool is there).
-AGENT_VERSION = "24"
+# SUDO_MARKS (install.sh sets each only when its tool is there); 25 stops reading an application no connector needs (agent_needs.py).
+AGENT_VERSION = "25"
 VERSION = AGENT_VERSION         # Windows agent (agent.ps1)
 LINUX_VERSION = AGENT_VERSION   # Linux agent (agent.py)
 INSTALL_REV = 3               # install.sh: raise it when a new install sets what auto update cannot (a script beside agent.py, sudo rules, docker group, timer)
@@ -419,7 +419,8 @@ def rights_gaps(report: dict | None) -> list[str]:
     secs = health._sections(str(got[1])) if isinstance(got, list) and len(got) == 2 else {}
     parsers = (("needrestart", "nr", health.parse_needrestart), ("fail2ban", "f2b", health.parse_fail2ban))
     gaps = [gap for gap, sec, parse in parsers if parse(secs.get(sec, []), "").get("access") is False]
-    return gaps + ["hypervisors"] if virt_ssh.agent_refused(cmds) or pve_ssh.agent_refused(cmds) else gaps
+    refused = virt_ssh.agent_refused(cmds) or pve_ssh.agent_refused(cmds) and "pve" not in skipped(report)
+    return gaps + ["hypervisors"] if refused else gaps
 
 
 def is_vm(report: dict | None) -> bool:
@@ -447,6 +448,12 @@ def install_behind(report: dict | None) -> bool:
     command again. An agent that sends no number (installed before it existed) says nothing: never asked for."""
     rev = _raw_options(report).get("install")
     return isinstance(rev, int) and not isinstance(rev, bool) and rev < INSTALL_REV
+
+
+def skipped(report: dict | None) -> list[str]:
+    """What this agent does not read because MyServices told it so (agent_needs.skip)."""
+    got = _raw_options(report).get("skipped")
+    return [w for w in got if isinstance(w, str)] if isinstance(got, list) else []
 
 
 def win_folder(path: str) -> bool:

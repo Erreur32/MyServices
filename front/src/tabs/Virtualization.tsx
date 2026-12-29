@@ -226,7 +226,7 @@ export function Virtualization({ snap, onMachine }: Readonly<{ snap: Snapshot; o
     const of = pve.filter((c) => c.connector === id);
     return { id, label, hosts: of.reduce((n, c) => n + (c.nodes ?? []).length, 0), guests: of.reduce((n, c) => n + (c.guests ?? []).filter((g) => !g.template).length, 0), down: of.filter((c) => !c.ok).length };
   });
-  if (!pve.length && !pbs.length) return <Empty>{tx("Aucun hyperviseur trouvé : Proxmox VE, VMware ESXi, KVM / libvirt, Incus / LXD ou VirtualBox lus par SSH apparaissent ici tout seuls, Hyper-V par l'agent Windows, vCenter, Unraid et Proxmox Datacenter Manager par leur connecteur.")}</Empty>;
+  if (!pve.length && !pbs.length) return <Empty>{tx("Aucun hyperviseur trouvé : Proxmox VE, VMware ESXi, vCenter, Unraid et Proxmox Datacenter Manager se lisent par leur connecteur ; KVM / libvirt, Incus / LXD et Hyper-V par l'agent.")}</Empty>;
   const stopped = pve.reduce((n, c) => n + (c.guests ?? []).filter((g) => !g.template && g.status !== "running").length, 0);
   const nHosts = tools.reduce((n, t) => n + t.hosts, 0);
   return (

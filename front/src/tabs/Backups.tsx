@@ -1,6 +1,7 @@
 // Sauvegardes (backups.py) in « state » mode: four figures, then one view at a time: by machine (disks, latest local backup, copies, sets
 // produced), to watch, and the sets (filters: in use, flagged, archived), each unfolding its detail; « Set » opens the page of the set in
 // Backups → Settings. The local folders and cron lines no set claims are listed there too (« To link »).
+import { AgentFolders } from "../components/AgentRight";
 import { usePageView } from "../lib/route";
 import { Archive, ChevronDown, ChevronUp, Copy, Eye, EyeOff, HardDrive, Layers, Monitor, Plus, Terminal, SlidersHorizontal } from "lucide-react";
 import { openEditor } from "../lib/editors";
@@ -62,6 +63,7 @@ function SetDetail({ s, b, snap }: Readonly<{ s: BackupSet; b: BackupsData; snap
           ))}
         </tbody>
       </table>
+      {snap.me.role === "admin" && s.locations.map((l) => l.refused && <AgentFolders key={`${l.host}/${l.refused}`} ip={b.hosts?.find((h) => h.id === l.host)?.ip ?? ""} dirs={[l.refused]} />)}
       {crons.length > 0 && (
         <div className="flex flex-col gap-1">
           {crons.map((c) => <div key={c.line} className="flex items-start gap-2 text-xs"><Terminal size={13} className="mt-0.5 shrink-0 text-dim" aria-hidden /><span className="text-dim">{c.src ?? "cron"} ·</span><code className="break-all font-mono text-muted">{c.line}</code></div>)}

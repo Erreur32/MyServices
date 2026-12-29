@@ -19,9 +19,10 @@ import { useDiscoveries } from "../components/DiscoveryCard";
 import type { AgentInfo, AgentsState, ConnectorField, ConnectorInstance, ConnectorMode, ConnectorsState, ConnectorStatus, ConnectorType, Host, Machine, MachinesSettings, Proposal, ScriptTip, Service, SshAlias, TapoDevice } from "../types";
 import { cardNotice, cardsTitle, cardView, directLine, noticeTip, READ, TOOL, type CardNotice, type CardTone, type CardView } from "../lib/connectorCards";
 import { agentSummary } from "../lib/accessLists";
-import { configFor, hasAgentMode, modeOf, readingAgent } from "../lib/connectorModes";
+import { AgentReading } from "../components/AgentRight";
+import { configFor, hasAgentMode, modeOf, readByAgent, readingAgent } from "../lib/connectorModes";
 import { readConnector, RereadButton } from "../components/Reread";
-import { pointedTo, takeFocus, takePointed, takePrefill, type Prefill } from "../lib/connectorPrefill";
+import { pointedTo, prefilled, takeFocus, takePointed, takePrefill, type Prefill } from "../lib/connectorPrefill";
 import { tx } from "../lib/i18n";
 import { searchHit, useSort } from "../lib/filter";
 import { savedFor } from "../lib/savedFor";
@@ -70,7 +71,7 @@ function ReadElsewhere({ list, types, collect }: Readonly<{ list: ConnectorStatu
   return (
     <Card>
       <h2 className="flex items-center gap-2 font-bold"><Plug size={16} aria-hidden />{tx("Lus par Agents et SSH")} <Count n={list.length} /></h2>
-      <InfoNote className="mt-1">{tx("Trouvés sur une machine suivie et lus par SSH ou par l'agent (AdGuard, Proxmox, ESXi, KVM, Hyper-V…) : inutile de les ajouter comme connecteur. Un connecteur n'apporte quelque chose que s'il lit une API que la machine ne montre pas.")}</InfoNote>
+      <InfoNote className="mt-1">{tx("Trouvés sur une machine suivie et lus par SSH ou par l'agent (KVM, Incus, Hyper-V…). Proxmox et ESXi se lisent mieux par leur connecteur : un jeton en lecture seule suffit, sans droit root sur la machine.")}</InfoNote>
       {list.length === 0 && <p className="mt-2 text-sm text-dim">{tx("Aucun outil lu de cette façon pour l'instant.")}</p>}
       <ul className="mt-2 flex flex-col divide-y divide-line/60">
         {list.map((o) => {
@@ -685,7 +686,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
     const init: Conf = {};
     for (const f of type.fields) {
       const start = f.name === "verify_tls" && !inst ? false : f.default as ConfValue | null;   // a new connector does not assume a valid certificate
-      if (!f.secret) init[f.name] = inst?.config[f.name] ?? (f.name === "url" ? prefill?.url : undefined) ?? start ?? "";
+      if (!f.secret) init[f.name] = inst?.config[f.name] ?? prefilled(type, f.name, prefill) ?? start ?? "";
     }
     return init;
   });  // the install is known (found by the scan, or the app at the address typed): its exact command comes first in the help
@@ -705,6 +706,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   useEffect(() => { if (hasAgentMode(type.type)) read<AgentsState>("agents").then((a) => setAgents(agentSummary(a.agents).live)).catch(() => undefined); }, [type.type]);
   const reader = mode === "agent" ? undefined : readingAgent(type.type, agents, conf, aliases);   // its machine's agent already reads it: the better way
+  const agentIp = readByAgent(type.type, mode, conf);
   const pickMode = (id: string) => {
     setMode(id);
     if (id === "ssh" && !conf.url) setConf((c) => ({ ...c, url: "http://127.0.0.1:81" }));  // vu de la machine de NPM
@@ -770,6 +772,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
       {fieldFrames(shown).map((g) => <FieldGroup key={g.title} title={g.title}>{g.fields.map(renderField)}</FieldGroup>)}
       {alone.some((f) => !needed(f)) && <FieldGroup title={tx("Facultatif")}>{alone.filter((f) => !needed(f)).map(renderField)}</FieldGroup>}
       {type.type === "npm" && mode === "script" && <NpmScript conf={conf} setConf={setConf} version={type.script} />}
+      {agentIp && <AgentReading key={agentIp} type={type.type} ip={agentIp} />}
       {type.tested.length > 0 && <p className="text-xs text-dim">{tx("Versions testées :")} {type.tested.join(", ")}</p>}
   </>;
   const buttons = (

@@ -67,6 +67,14 @@ class Run(unittest.TestCase):
         self.assertEqual(self.run_it(), [])
         self.assertEqual(json.loads(self.config.read_text()), {"apps_moved": []})
 
+    def test_what_was_made_is_kept_for_the_page(self):
+        state, said = self.meta.with_name("state") / mig.STATE_FILE, []
+        with mock.patch("connectors.adguard.agent_dns", return_value={}):
+            self.assertTrue(mig.catch_up(self.meta, state, said.append))
+            self.assertFalse(mig.catch_up(self.meta, state, said.append))
+        self.assertEqual([(x["name"], x["via"]) for x in mig.made(state)], [("web", "agent"), ("mon", "ssh"), ("nas", "ssh")])
+        self.assertEqual(len(said), 3)
+
     def test_an_unreadable_file_changes_nothing(self):
         self.config.write_text("{")
         self.assertRaises(ValueError, self.run_it)

@@ -3,6 +3,7 @@ relevé validé, révocation immédiate, fraîcheur, fusion dans la santé.
 
   À lancer dans l'image (FastAPI) : python3 -m unittest discover -s tests
 """
+import json
 import sys
 import tempfile
 import time
@@ -88,6 +89,17 @@ class Agents(unittest.TestCase):
         self.assertTrue(common.AGENTS.get(renewed["id"])["auto_update"])
         _, other = self.create("192.168.1.61")
         self.assertFalse(common.AGENTS.get(other["id"])["auto_update"])
+
+    def test_a_linux_agent_is_told_what_to_leave_and_the_page_what_can_be_dropped(self):
+        made = self.c.post(BASE + "/agents", json={"ip": "192.168.1.70", "name": "web", "kind": "linux"}, headers=self.h)
+        said = json.dumps({"dns": True, "skipped": ["dns", "fail2ban"]})
+        body = {"version": "25", "os": "Debian", "host": "web", "interval": 300, "data": {"kind": "linux", "cmds": {"options": [0, said]}}}
+        with mock.patch.dict(server.CFG, {"connectors": [], "npm": [], "apps_moved": [], "state_dir": self.tmp.name}):
+            self.assertEqual(self.send(self.enrolled(made), body).json()["skip"], ["dns", "npm"])
+            self.assertEqual(self.anon.get(BASE + "/agents/moves").status_code, 401)
+            got = self.c.get(BASE + "/agents/moves").json()
+        self.assertEqual((got["done"], got["proxmox"]), ([], []))
+        self.assertEqual([(u["ip"], u["drop"]) for u in got["unused"]], [("192.168.1.70", ["dns"])])
 
     def test_revoquer_efface_l_agent(self):
         token, info = self.create()
@@ -718,7 +730,7 @@ class Agents(unittest.TestCase):
         self.assertEqual(agents.docker_of({"data": {"dk": "seule|ligne|0.0.0.0:80->80/tcp|Up|bridge"}})[0]["ports"], [(80, 80)])   # PowerShell : un seul élément = texte
 
     def test_script_ascii_et_version(self):
-        self.assertEqual(agents.VERSION, "24")
+        self.assertEqual(agents.VERSION, "25")
         self.assertEqual(agents.VERSION, agents.LINUX_VERSION)   # one number for both agents: never ask the user which is newer
         agents.script("agent.ps1").encode("ascii")
 

@@ -575,6 +575,7 @@ export interface BackupLocation {
   vzdump?: string | null;   // « qemu/101 »: dump of this Proxmox guest
   role?: string;   // « source » where the set is produced, « copie » for a copy of it
   path?: string;
+  refused?: string;         // folder the agent of this machine may not read yet: a command on the machine allows it
   detail?: string;          // what the server says of this place (« à jour avec la source », « dossier absent : … »)
   count?: number;
   size?: number | null;

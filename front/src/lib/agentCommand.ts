@@ -85,7 +85,7 @@ export const boxHelp = () => ({
   sudo: tx("sudo : voir le programme derrière chaque port, les services à relancer, les adresses bannies par fail2ban et les machines virtuelles. Sans ces outils : rien n'est lu, sans risque."),
   smart: tx("Santé des disques (SMART) : usure et secteurs abîmés. Machine physique avec smartmontools. Sur une machine virtuelle : rien n'est lu, sans risque."),
   docker: tx("Docker : la liste des conteneurs et le trafic web de Nginx Proxy Manager. Attention, ce droit vaut root. Sans Docker : la case est ignorée."),
-  dns: tx("DNS local : AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND ou CoreDNS. Sans eux : rien n'est trouvé, mais l'agent garde un droit root pour rien."),
+  dns: tx("DNS local : AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND ou CoreDNS, lus seulement si un connecteur le demande. Sans eux : décochez, l'agent garderait un droit root pour rien."),
   backups: tx("Dossiers de sauvegarde : noms, tailles et dates, jamais le contenu (/home/backup, /backup, /backups et ceux ajoutés). Sans eux : rien n'est trouvé, mais l'agent garde un droit root pour rien."),
   borgmatic: tx("borgmatic : la dernière archive de chaque dépôt, lue toutes les 6 h. Sans borgmatic : l'installation s'arrête et ne change rien."),
   npm: tx("Nginx Proxy Manager : ses hôtes et ses listes, sans compte NPM dans MyServices. Sans NPM qui répond : l'installation s'arrête et ne change rien."),

@@ -3,10 +3,10 @@
 // Gérés seulement depuis une session admin.
 import { AddBanner, AddWindow, PickBar, PickCell, type Pick } from "../components/AgentAdd";
 import { canAddSmart, hasSmart } from "../lib/agentAdd";
+import { MovesList, movesCount, useMoves } from "../components/AppsMoved";
 import { AgentPort } from "../components/AgentPort";
 import { AgentTodo } from "../components/AgentGaps";
-import { NpmScript } from "../components/NpmScript";
-import { ArrowUpCircle, Check, Download, MonitorUp, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowUpCircle, Check, Download, ListChecks, MonitorUp, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Overlay } from "../components/Overlay";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { read, send } from "../api";
@@ -97,7 +97,6 @@ function AgentUpdate({ a, down, onChanged }: Readonly<{ a: AgentInfo; down?: Dow
     if (auto !== !!a.auto_update) void run(() => send("PATCH", `agents/${a.id}`, { auto_update: auto }), auto ? tx("mise à jour automatique activée") : tx("mise à jour automatique coupée"));
   };
   const request = () => void run(() => send("POST", `agents/${a.id}/update`), tx("demandée : l'agent se mettra à jour à son prochain relevé"));
-  const requestNpm = () => void run(() => send("POST", `agents/${a.id}/update`), tx("demandée : l'agent mettra npm-api.sh à jour à son prochain relevé"));
   return (
     <span className="flex flex-col gap-1">
       <span className="flex flex-wrap items-center gap-1.5">
@@ -113,7 +112,6 @@ function AgentUpdate({ a, down, onChanged }: Readonly<{ a: AgentInfo; down?: Dow
         </span>}
         <UpdateState a={a} down={down} busy={busy} onRequest={request} />
       </span>
-      {a.npm && <NpmScript n={a.npm} path={a.options?.npm || undefined} busy={busy} onRequest={requestNpm} />}
       <NoteLine note={note} />
     </span>
   );
@@ -320,7 +318,7 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
   const reload = useCallback(() => { read<AgentsState>("agents").then(setSt).catch(() => undefined); }, []);
   useEffect(reload, [reload]);
-  const add = useAddSmart(st, list);
+  const add = useAddSmart(st, list), moves = useMoves();
   const [hours, setHours] = usePeriod(), s = agentSummary(st?.agents ?? []);
   const hist = useAgentsHistory(hours, `${s.active}.${s.outdated.length}`), now = Math.floor(Date.now() / 1000), ratio = (p: TilePoint) => `${p[1]}/${p[2]}`, late = (p: TilePoint) => p[2] - p[1];
   if (!st) return <Loading />;
@@ -359,6 +357,7 @@ export function AgentsOverview({ machines, list, open, npm = new Set() }: Readon
           <AgentsTable pick={add.pick} live={s.live} machines={machines} downOf={downOf} reload={reload} open={open} npm={npm} />
         )}
       </FoldPanel>
+      {moves && movesCount(moves) > 0 && <FoldPanel id="agents-moved" icon={ListChecks} title={tx("Applications passées aux connecteurs")} count={movesCount(moves)}><MovesList m={moves} /></FoldPanel>}
       <AgentPort />
       {add.target && <AddWindow agents={add.target} waiting={add.waiting} nameOf={(a) => machines[a.ip]?.name ?? a.name} page={location.origin} tls={st.tls} reload={reload} onClose={() => add.open(null)} />}
       {open === "new" && <NewAgentWindow machines={machines} onChanged={reload} />}

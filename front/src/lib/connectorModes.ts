@@ -24,6 +24,12 @@ export function configFor(type: ConnectorType, mode: string, conf: Record<string
 /** What the agent's install must read, by connector type, for its « Agent Machine » mode */
 const AGENT_OPTION: Record<string, (o: AgentOptions) => boolean> = { npm: (o) => o.npm !== undefined, adguard: (o) => o.dns === true };
 
+/** The machine whose agent reads a connector set this way, "" when no agent does (or none is chosen yet) */
+export function readByAgent(type: string, mode: string, conf: Record<string, ConnectorValue>): string {
+  if (type === "dns-agent") return String(conf.ip ?? "");
+  return mode === "agent" ? String(conf.agent ?? "") : "";
+}
+
 export const hasAgentMode = (type: string): boolean => type in AGENT_OPTION;
 
 /** The agent, among those in use, that already reads this service: on the machine named by the address, the SSH alias or the IP of the connector */

@@ -74,6 +74,11 @@ def agent_dns(ip: object) -> dict:
     return found if isinstance(found, dict) else {}
 
 
+def no_report(ip: object) -> ConnectorError:
+    from msv.machines.agent_reports import AGENT_ASKED, waiting
+    return ConnectorError(AGENT_ASKED if waiting(ip, "dns") else NO_REPORT)
+
+
 class LocalDns(Connector):
     """Local records of the DNS tools of a machine (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND, CoreDNS), read by its agent: no SSH, no account here."""
     type = "dns-agent"
@@ -88,7 +93,7 @@ class LocalDns(Connector):
     def collect(self) -> dict:
         tools = agent_dns(self.conf["ip"])
         if not tools:
-            raise ConnectorError(NO_REPORT)
+            raise no_report(self.conf["ip"])
         return {"tools": sorted(tools), "rewrites": [x for t in tools.values() for x in t.get("rewrites", [])],
                 "user_rules": [x for t in tools.values() for x in t.get("user_rules", [])]}
 
@@ -173,7 +178,7 @@ class AdGuard(Connector):
         if read := agent_dns(self.conf.get("ip")).get("adguard"):   # its agent sends it: no SSH connection
             return {"rewrites": read.get("rewrites", []), "user_rules": read.get("user_rules", [])}
         if self.conf.get("agent"):
-            raise ConnectorError(NO_REPORT)
+            raise no_report(self.conf["ip"])
         t, alias = self.conf["target"], self.conf["ssh"]
         if not t.startswith("/"):
             return parse_yaml(self.ctx.ssh(alias, f"docker exec {t} cat {CONF_IN_CONTAINER}", timeout=20))

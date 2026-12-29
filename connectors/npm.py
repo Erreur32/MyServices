@@ -6,7 +6,7 @@ résultat que la version d'avant les connecteurs. Version : GET /api/ (sans auth
 from __future__ import annotations
 
 from msv.remote import npmapi
-from connectors.base import Connector, ConnectorError, Field, Result
+from connectors.base import Connector, ConnectorError, Field, Result, refused
 
 
 class NPM(Connector):
@@ -70,7 +70,7 @@ class NPM(Connector):
             got = self.collect()
             v = self.version()
         except ConnectorError as e:
-            return Result(False, str(e))
+            return refused(e)
         return Result(True, f"{len(got['hosts'])} proxy hosts, {len(got['redirects'])} redirections, "
                             f"{len(got['streams'])} streams", v)
 

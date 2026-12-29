@@ -1,6 +1,6 @@
 // What a Linux agent may read beyond the basics, chosen before copying its command: each box adds an option of agent/install.sh to the command.
 import type { ReactNode } from "react";
-import { backupDirs, boxHelp, npmProblem, winBackupDirs, type AgentOptions } from "../lib/agentCommand";
+import { backupDirs, boxHelp, winBackupDirs, type AgentOptions } from "../lib/agentCommand";
 import { input } from "../lib/forms";
 import { InfoNote } from "./InfoNote";
 import { tx } from "../lib/i18n";
@@ -35,18 +35,9 @@ export function AgentLinuxOptions({ value, onChange }: Readonly<{ value: AgentOp
         <input className={input} aria-label={tx("Autres dossiers de sauvegarde")} placeholder={tx("Autres dossiers, séparés par des virgules (facultatif)")} value={dirs} onChange={(e) => set({ backupDirs: e.target.value })} />
         {wrongDirs && <p className="mt-1 text-sm text-warn">{tx("Chemins complets seulement, sans espace ni caractère spécial : les autres sont ignorés.")}</p>}
       </div>}
-      <p className="mb-1 text-sm font-bold">{tx("À cocher seulement si la machine les a :")}</p>
+      <p className="mb-1 text-sm font-bold">{tx("À cocher seulement si la machine l'a :")}</p>
       <Box on={!!value.docker} onChange={(docker) => set({ docker })}>{h.docker}</Box>
-      <Box on={value.npm !== undefined} onChange={(on) => set({ npm: on ? "" : undefined })}>{auto ? tx("Nginx Proxy Manager : avec « Détecter », il est proposé dans le terminal s'il tourne dans Docker sur la machine. Cochez seulement pour donner vous-même le chemin de npm-api.sh ou une autre adresse.") : h.npm}</Box>
-      {value.npm !== undefined && <div className="mb-2 ml-6 flex flex-col gap-1">
-        <input className={input} aria-label={tx("Chemin de npm-api.sh")} placeholder={tx("Chemin de npm-api.sh, vide pour l'installer")} value={value.npm} onChange={(e) => set({ npm: e.target.value })} />
-        {value.npm.trim() === "" && <>
-          <input className={input} aria-label={tx("Adresse de l'admin de NPM vue de la machine")} placeholder="http://127.0.0.1:81" value={value.npmUrl ?? ""} onChange={(e) => set({ npmUrl: e.target.value })} />
-          <p className="text-sm text-muted">{tx("Le script sera installé pour l'agent (jq requis). Le terminal demandera le compte et le mot de passe NPM : ils restent sur la machine.")}</p>
-          <Box on={value.npmAuto !== false} onChange={(npmAuto) => set({ npmAuto })}>{tx("Mettre à jour npm-api.sh automatiquement : l'agent prend la version de MyServices dès qu'elle est plus récente, garde l'ancienne à côté et la remet si NPM ne répond plus. Son npm-api.conf n'est jamais touché.")}</Box>
-        </>}
-        {npmProblem(value) && <p className="text-sm text-warn">{tx("Chemin complet ou adresse http://hôte:port attendus : NPM reste hors de la commande tant que ce n'est pas corrigé.")}</p>}
-      </div>}
+      <InfoNote className="mt-2">{tx("Nginx Proxy Manager se règle dans son connecteur (Réglages › Connecteurs, « Agent Machine ») : il donne la commande à coller. Le DNS local n'est lu que si un connecteur AdGuard Home ou « DNS local » le demande.")}</InfoNote>
     </div>
   );
 }

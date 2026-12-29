@@ -5,6 +5,23 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.75.1 → next version
+
+**Nothing to do for the update itself.** Applications are now read by connectors you can see, the agent reads the machine only. The reason: a reading that no page listed could stop without anyone knowing, and the agent held root rights for nothing.
+
+**Done by itself at the first start:**
+- each AdGuard Home declared by a machine becomes a connector, read as before (agent or SSH). Your settings are first copied to `config/config.json.avant-connecteurs`;
+- agents with automatic updates go from 24 to 25 (signed). The others stay at 24 and keep working.
+
+**To do, only if it applies to you:**
+1. **An agent in manual update:** Machines › Agents, click its update. If it refuses the scripts of the server, make a « New command » and paste it on the machine.
+2. **A Proxmox VE host read by the agent (advised, not required):** create the Proxmox VE connector with a read-only token (role PVEAuditor). The agent stops its own reading once the API answers. The API gives neither the temperature nor the fans.
+3. **Rights no longer needed (optional):** an automatic update cannot remove a sudo rule. Machines › Agents gives one command per machine (`MSV_DROP=…`).
+
+**Fail2ban:** when BanviewR follows a machine under the same name, the agent leaves Fail2ban to it, and takes over again if BanviewR is silent.
+
+**Going back to 0.75.1:** start the older image, nothing else. It reads the new connectors, and agents 25 go back to reading everything. To find your exact former settings again, `config/config.json.avant-connecteurs` is the copy made before the change.
+
 ## 0.75.0 → 0.75.1
 
 **Nothing to do.** No database change, no new setting and no agent update.

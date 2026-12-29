@@ -11,6 +11,29 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Why this version changes how applications are read
+Until now the agent, or SSH, read some applications by itself (AdGuard Home, Nginx Proxy Manager, Proxmox VE, Fail2ban). Nothing on the page listed these readings, so when one stopped, it vanished without a word, and the agent kept root rights that were sometimes of no use. The rule is now simple: **the agent reads the machine, connectors read the applications.** Each application has a connector you can see, test, turn off or remove, and the agent does less.
+
+### What you have to do
+- **Nothing for the update itself.** What was read before is taken over by itself, and a frame on the dashboard says what was done. It stays available in Machines › Agents.
+- **Agents set to manual updates, or that refuse the scripts of the server:** update them to v25 when you like. Agents v24 keep working meanwhile, they simply read as much as before.
+- **Advised, for a Proxmox VE host:** create its connector with a read-only API token (the frame opens it filled in). Until its API answers, the agent keeps reading it.
+- **Optional:** take back the root rights an agent no longer needs, with the command the frame gives for each machine.
+
+Step by step, with the way back: [MIGRATION.md](MIGRATION.md).
+
+### Changed
+- **AdGuard Home is always a connector.** The ones a machine declared become connectors by themselves, read the way they were (agent or SSH). An AdGuard Home found later is proposed, no longer wired without asking.
+- **The agent stops reading what nothing uses** (agent v25): local DNS and Nginx Proxy Manager without a connector, Proxmox VE once its API answers, Fail2ban when BanviewR follows the machine. It starts again at its next report as soon as that is no longer true.
+- **Nginx Proxy Manager read by the agent is set in its connector**: address, automatic updates and version of `npm-api.sh`, and the command to paste. Its box leaves the install page of the agent. What is in place keeps working.
+- **SSH is no longer advised** where the agent or an API is enough. Accesses already in place keep working.
+
+### Added
+- **AdGuard Home connector, « Machine agent » mode**: no password and no SSH.
+- **BIND, Unbound and CoreDNS** found on a machine propose the « Local DNS » connector.
+- **A backup folder the agent may not read** is said as such, no longer as « missing », with the command that allows it.
+- **Linux installer**: `MSV_ADD=dns`, `npm` or `backups` adds one reading, `MSV_DROP=dns,npm,pve,fail2ban` takes rights away. Both keep the token and the other options.
+
 ## v0.75.1 (2026-12-29)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

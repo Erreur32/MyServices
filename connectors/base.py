@@ -271,6 +271,12 @@ def _api_message(e: urllib.error.HTTPError) -> str:
     return f" : {str(msg)[:200]}" if msg else ""
 
 
+def refused(e: ConnectorError) -> Result:
+    """The result of a failed test. An agent that was just asked for the reading is no failure: the connector stays on."""
+    from msv.machines.agent_reports import AGENT_ASKED
+    return Result(AGENT_ASKED in str(e), str(e))
+
+
 class Connector:
     type = ""
     label = ""
@@ -306,7 +312,7 @@ class Connector:
             v = self.version()
             self.collect()
         except ConnectorError as e:
-            return Result(False, str(e))
+            return refused(e)
         return Result(True, "lecture OK", v)
 
     def collect(self) -> dict:
