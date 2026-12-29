@@ -67,7 +67,7 @@ signale ce qui demande votre attention.
 
 - **Lecture seule** : rien n'est écrit sur ce qu'il observe.
 - **Un seul conteneur** : collecte, veille, santé, sauvegardes, comptes, API et page web.
-- Un **assistant de démarrage** : une décision à la fois, qui recommande la façon la plus simple de lire chaque machine.
+- Un **assistant de démarrage** : une décision à la fois, qui recommande la façon la plus simple de lire chaque machine, puis les connecteurs des applications reconnues.
 - **Machines** lues par un petit agent (Linux et Windows), par SSH là où aucun agent ne peut être installé, par leur propre API (ESXi, NAS, box), ou simplement par ping.
 - **Une règle simple** : l'agent lit la machine, les connecteurs lisent les applications. AdGuard Home, Nginx Proxy Manager et les autres ont chacun un connecteur que vous voyez, testez et pouvez couper.
 - **Plus de 80 connecteurs** : Nginx Proxy Manager, AdGuard Home, Home Assistant, Proxmox, UniFi, MynetworK, Beszel, Ollama, Frigate… (lesquels sont éprouvés : voir [Connecteurs](docs/connectors.fr.md)).
@@ -109,7 +109,7 @@ docker compose up -d
 Ensuite :
 
 1. Ouvrez **`http://<IP>:8090/`** **dans les 30 minutes** et créez le compte admin (passé ce délai : `docker compose restart myservices`, puis recommencez).
-2. Suivez l'**assistant de démarrage**, qui s'ouvre tout seul la première fois : cinq courtes étapes (bienvenue, cette machine, le réseau, la façon de lire chaque machine, et la suite). Chaque étape se passe et se refait depuis le menu du compte, « Revoir l'assistant de démarrage ».
+2. Suivez l'**assistant de démarrage**, qui s'ouvre tout seul la première fois : cinq courtes étapes (bienvenue, cette machine, le réseau, la façon de lire chaque machine, vos applications et leurs connecteurs). Chaque étape se passe et se refait depuis le menu du compte, « Revoir l'assistant de démarrage ».
 3. Installez l'agent sur vos machines Linux et vos PC Windows : **Collecte › Agents et SSH › Agents**, bouton **+ Agent**, donne la commande à coller. Le SSH reste pour un Mac, un ESXi sans API, ou une machine où aucun agent ne peut être installé : la clé de l'app est dans **Connexions SSH**, juste à côté.
 4. Reliez vos applications (AdGuard Home, Nginx Proxy Manager, Proxmox…) : **Collecte › Connecteurs › Détectés à relier** propose celles qu'il a reconnues.
 5. La page **Aide** (menu du compte, en haut à droite) explique chaque page.

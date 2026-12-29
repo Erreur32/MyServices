@@ -26,6 +26,7 @@ Step by step, with the way back: [MIGRATION.md](MIGRATION.md).
 - **AdGuard Home is always a connector.** The ones a machine declared become connectors by themselves, read the way they were (agent or SSH). An AdGuard Home found later is proposed, no longer wired without asking.
 - **The agent stops reading what nothing uses** (agent v25): local DNS and Nginx Proxy Manager without a connector, Proxmox VE once its API answers, Fail2ban when BanviewR follows the machine. It starts again at its next report as soon as that is no longer true. A Proxmox VE connector that stops answering gives its host back to the agent or SSH, and the Fail2ban page says « Read by BanviewR » for the machines left to it.
 - **Nginx Proxy Manager read by the agent is set in its connector**: address, automatic updates and version of `npm-api.sh`, and the command to paste. Its box leaves the install page of the agent. What is in place keeps working.
+- **Setup assistant, in line with that rule**: the agent (or SSH) for the machine only, then « Your applications », where each application recognised opens its connector. The last frame is redone: what is read, and only what is left, each line opening the right place. Machines you chose to keep as they are no longer count as « to settle », and a machine read by both the agent and SSH counts for the agent.
 - **SSH is no longer advised** where the agent or an API is enough. Accesses already in place keep working.
 
 ### Added

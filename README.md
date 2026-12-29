@@ -66,7 +66,7 @@ tells you what needs your attention.
 
 - **Read-only**: nothing is ever written to what it observes.
 - **A single container**: collection, watcher, health checks, backups, accounts, API and web page.
-- A **setup assistant**: one decision at a time, and it recommends the simplest way to read each machine.
+- A **setup assistant**: one decision at a time, and it recommends the simplest way to read each machine, then the connectors for the applications it recognised.
 - **Machines** read by a small agent (Linux and Windows), over SSH where no agent can be installed, through their own API (ESXi, NAS, box), or simply by ping.
 - **One simple rule**: the agent reads the machine, connectors read the applications. AdGuard Home, Nginx Proxy Manager and the others each have a connector you can see, test and turn off.
 - **More than 80 connectors**: Nginx Proxy Manager, AdGuard Home, Home Assistant, Proxmox, UniFi, MynetworK, Beszel, Ollama, Frigate… (which ones are proven: see [Connectors](docs/connectors.md)).
@@ -108,7 +108,7 @@ docker compose up -d
 Then:
 
 1. Open **`http://<IP>:8090/`** **within 30 minutes** and create the admin account (after that delay: `docker compose restart myservices`, then try again).
-2. Follow the **setup assistant**, which opens by itself the first time: five short steps (welcome, this machine, the network, how to read each machine, what to do next). Every step can be skipped and redone from the account menu, « Review the setup assistant ».
+2. Follow the **setup assistant**, which opens by itself the first time: five short steps (welcome, this machine, the network, how to read each machine, your applications and their connectors). Every step can be skipped and redone from the account menu, « Review the setup assistant ».
 3. Install the agent on your Linux machines and Windows PCs: **Collection › Agents and SSH › Agents**, button **+ Agent**, gives the command to paste. SSH stays for a Mac, an ESXi without API, or a machine where no agent can be installed: the app's key is in **SSH connections**, next to it.
 4. Link your applications (AdGuard Home, Nginx Proxy Manager, Proxmox…): **Collection › Connectors › Found, to link** proposes the ones it recognised.
 5. The **Help** page (account menu, top right) explains each page.
