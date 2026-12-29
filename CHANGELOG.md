@@ -11,7 +11,14 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Added
+- **BIND, Unbound and CoreDNS are recognized** in the services, by their Docker image or their process.
+- **Local DNS read by the agent**: Unbound in Docker, and **CoreDNS** (native or in Docker; `hosts` and `file` plugins, `import` of a file or a snippet). An agent already installed with the DNS box needs its install command run once more to get the new script; nothing changes for the others.
+- **Technitium DNS on the DNS page**: with « DNS server IP » filled in its connector, it is asked about every domain and the A and AAAA records of its zones are read by its API. The account of the token needs the « View » permission on the zones. Without that address, the connector reads its figures only, as before.
+
 ### Fixed
+- **DNS, a change not copied yet by adguardhome-sync is no longer a fault**: the verdict of each domain (« different answers », « resolves outside the LAN ») and the « Sync » state now wait for one sync turn, like the lists of rewrites did. When the log does not tell the rhythm of the sync yet, they wait one hour.
+- **`home.arpa` zones** of a BIND read by the agent are no longer skipped as reverse zones.
 - **Fewer refused connections in the logs of `munin-node`**: its port (4949) no longer gets the web probe, so a node that does not allow the address of MyServices logs one denied connection per collection instead of seven. Any other service that closes the connection at once is no longer asked for a web page, nor tried again.
 
 ## v0.74.0 (2026-12-23)
