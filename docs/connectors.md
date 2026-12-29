@@ -8,7 +8,7 @@ A connector lets MyServices read a tool through its API, **read-only**: give it 
 |---|---|
 | **Web and proxies** | **Nginx Proxy Manager**, **Web-Check**, Traefik, Caddy, Apache (mod_status) |
 | **Apps** | **Home Assistant**, **Netatmo**, **Tapo**, **Nextcloud**, Jellyfin, **Tautulli**, Overseerr / Jellyseerr, Sonarr / Radarr / Prowlarr…, Bazarr, qBittorrent, Transmission, ntfy |
-| **DNS** | **AdGuard Home**, **Cloudflare**, Pi-hole, Technitium DNS, Local DNS through the agent (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND) |
+| **DNS** | **AdGuard Home**, **Cloudflare**, Pi-hole, Technitium DNS, Local DNS through the agent (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND, CoreDNS) |
 | **Monitoring** | **Beszel**, **Uptime Kuma**, **Dozzle**, **Glances**, **LogviewR**, Prometheus, Healthchecks, Netdata, Pulse, **Speedtest Tracker**, Webmin, Umami, **Rybbit** |
 | **Network** | **MynetworK** (UniFi and Freebox through it), **UniFi Network** (direct), Tailscale / Headscale, OPNsense, NetAlertX, Internet box (UPnP IGD), FRITZ!Box, SFR Box, Livebox, Vodafone Station, Sagemcom F@st, Bbox, Swisscom Internet-Box, Compal Connect Box, Telekom Speedport, Technicolor Homeware, T-Mobile Home Internet, Hitron CODA, Verizon Fios, Arris SURFboard, Virgin Media Hub 5 / Ziggo SmartWifi, OpenWrt, MikroTik RouterOS, Asus (AsusWRT / Merlin), TP-Link Archer (these four routers: not tested on a real router yet) |
 | **Security** | **Wazuh**, CrowdSec, BanviewR (Fail2ban: bans, 30-day statistics, firewall and ipset sets) |

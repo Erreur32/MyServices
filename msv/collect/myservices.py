@@ -44,10 +44,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import connectors
-from msv.collect import connector_hosts, dns_zones, netscan, readers, standby
+from msv.collect import connector_hosts, dns_probe, dns_zones, netscan, readers, standby
 from msv.core import address_print, docker_state, exposure, fail2ban
 from msv.core.docker_state import allowed_names, intended_stop
 import connectors.base as cbase
+from connectors.adguard import agent_dns
 from connectors.uptime_kuma import attach_monitors
 from connectors.logviewr import add_log_domains
 from connectors.docker_ssh import HOST_ADDR
@@ -130,7 +131,7 @@ def _load_config():
     META_RAW = cfg
     MACHINE_FLAGS = {ip: {k: True for k in ROLE_FLAGS if m.get(k)} for ip, m in cfg.get("machines", {}).items()}
     # AdGuard Home : connecteurs « dns » (machine avec SSH dans services-meta, ou API dans config.json)
-    ADGUARD = {c.conf["ip"]: c for c in connectors.instances(CFG, kind="dns", meta=cfg)}
+    ADGUARD = {c.conf["ip"]: c for c in connectors.instances(CFG, kind="dns", meta=cfg) if c.conf.get("ip")}   # Technitium without it: figures only
     # adguard_sync absent = détecté dans l'inventaire docker (adguard_sync_detect), false = jamais lu
     ADGUARD_SYNC = {ip: m.get("adguard_sync") for ip, m in cfg.get("machines", {}).items()
                     if m.get("adguard_sync") is not False}
@@ -490,9 +491,10 @@ def fingerprint(headers, body: bytes) -> str:
     return "\n".join(lines).lower()
 
 
-# Mail, DNS, SSH and the agent ports of Wazuh: never sent an HTTP request (a mail server logs each one as a syntax error, then the TLS hello
-# as a protocol error; Wazuh's enrolment port 1515 takes it for a wrong password, 1514 receives the agents' events)
-NOT_WEB_PORTS = frozenset((*netscan.SSH_PORTS, 25, 53, 110, 143, 465, 587, 993, 995, 1514, 1515))
+# Mail, DNS, SSH, munin-node and the agent ports of Wazuh: never sent an HTTP request (a mail server logs each one as a syntax error, then the TLS hello
+# as a protocol error; Wazuh's enrolment port 1515 takes it for a wrong password, 1514 receives the agents' events;
+# munin-node, 4949, logs a denied connection for every address it does not allow)
+NOT_WEB_PORTS = frozenset((*netscan.SSH_PORTS, 25, 53, 110, 143, 465, 587, 993, 995, 1514, 1515, 4949))
 BANNER_WAIT = 0.4   # s: a service that speaks first (SSH, SMTP, FTP, POP, IMAP) sends its banner at once on the LAN
 
 
@@ -501,12 +503,16 @@ def web_probed(r: dict) -> bool:
     return r["scheme"] != "tcp" and r["port"] not in NOT_WEB_PORTS
 
 
-def speaks_first(ip, port) -> bool:
-    """True when the server talks before the client: an HTTP server always waits for the request, so a banner means it is not web."""
+def not_web_at_once(ip, port) -> bool:
+    """True when the server acts before the client: an HTTP server always waits for the request, so a banner, or a connection closed at once
+    (a service that denies our address), means it is not web."""
     try:
         with socket.create_connection((ip, port), timeout=PROBE_TIMEOUT) as c:
             c.settimeout(BANNER_WAIT)
-            return bool(c.recv(1))
+            c.recv(1)   # a banner, or nothing: closed by the server
+            return True
+    except ConnectionResetError:   # closed at once too, the hard way
+        return True
     except OSError:   # refused, unreachable, or quiet until BANNER_WAIT (socket.timeout)
         return False
 
@@ -519,9 +525,9 @@ def probe_web(scheme, ip, port, host=None):
     none = port ouvert mais pas du HTTP (SSH, SMB, DNS…) ; None si injoignable.
     Réessaie dans l'autre schéma (http <-> https) si le premier échoue ou si le
     serveur répond « plain HTTP request sent to HTTPS port ». Un serveur qui parle le premier
-    (bannière SSH, SMTP…) n'est pas du web : aucune requête ne lui est envoyée.
+    (bannière SSH, SMTP…) ou qui raccroche aussitôt n'est pas du web : aucune requête ne lui est envoyée.
     """
-    if speaks_first(ip, port):
+    if not_web_at_once(ip, port):
         return {"web": "none", "title": None, "scheme": None}
     for sch in (scheme, "https" if scheme == "http" else "http"):
         try:
@@ -796,6 +802,47 @@ def rewrites_to_machines(rewrites: list[dict], machines: set[str]) -> dict[str, 
     return out
 
 
+def _disagree(ans, servers, name):
+    got = [v for v in (ans[(s, name)] for s in servers) if v is not None]
+    return any(not _same_answer(got[0], v) for v in got[1:])
+
+
+def confirm_answers(ans, servers, names):
+    """The names the servers disagree on are asked once more, a moment later: a server read while adguardhome-sync rewrites its configuration
+    knows none of its names for a few seconds, and the collection starts on the same minutes as the sync. No answer keeps the first one."""
+    doubtful = [d for d in names if _disagree(ans, servers, d)]
+    if not doubtful:
+        return
+    time.sleep(DNS_CONFIRM_S)
+    with ThreadPoolExecutor(len(servers)) as ex:
+        again = {s: ex.submit(dns_ask_all, s, doubtful) for s in servers}
+    ans.update({(s, d): v for s, f in again.items() for d, v in f.result().items() if v is not None})
+
+
+def _dns_access(conn):
+    """How a server is read (« via ») and where it is set: its connector, or the machine that declares it (page DNS, « Settings »)."""
+    declared = any((c.get("type"), c.get("name")) == (conn.type, conn.name) for c in CFG.get("connectors") or [])
+    via = "api"
+    if conn.type == "dns-agent" or conn.type == "adguard" and not conn.conf.get("url"):
+        via = "agent" if agent_dns(conn.conf.get("ip")) else "ssh"
+    return {"via": via, "set": {"type": conn.type, "name": conn.name} if declared else None}
+
+
+def _records(confs, report):
+    """Every record of the servers read, with the servers that hold it: [{"domain", "answer", "on": [ip], "state"}], at most MAX_RECORDS."""
+    held, active = {}, set()
+    for ip, c in confs.items():
+        for x in (c or {}).get("rewrites", []):
+            held.setdefault((x["domain"], x["answer"]), set()).add(ip)
+            if x["enabled"]:
+                active.add((x["domain"], x["answer"]))
+    state = {}   # the last one said wins: a wrong name before a missing host, before a difference
+    for kind, items in (("direct", report["direct"]), ("diff", report["rewrites_diff"]), ("orphan", report["orphans"]), ("invalid", report["invalid"])):
+        for x in items:
+            state[(x["domain"], x["answer"])] = "waiting" if x.get("waiting") else kind
+    return [{"domain": d, "answer": a, "on": sorted(on), "state": state.get((d, a), "npm" if (d, a) in active else "off")} for (d, a), on in sorted(held.items())[:MAX_RECORDS]]
+
+
 def dns_check(rows):
     """Contrôle DNS, lecture seule : chaque domaine NPM (et chaque nom de machine suivie) est demandé à chaque serveur DNS,
     les AdGuard branchés, sinon les résolveurs du conteneur ; les réécritures AdGuard sont comparées entre instances et aux
@@ -808,17 +855,19 @@ def dns_check(rows):
     names = sorted({d.lower() for r in npm_rows if r["enabled"] for d in r["domains"]})
     machine_names = sorted({n for ip, m in MACHINES.items() if ip not in DISABLED and HOST_RE.match(m[0].lower())
                             for n in [m[0].lower()] + [f"{m[0].lower()}.{d}" for d in search]})
-    with ThreadPoolExecutor(2 * len(servers) + len(ADGUARD_SYNC)) as ex:  # une file de requêtes par serveur DNS
+    with ThreadPoolExecutor(3 * len(servers) + len(ADGUARD_SYNC)) as ex:  # une file de requêtes par serveur DNS
         state = cbase.load_state(CONNECTORS_STATE)
         confs = {ip: ex.submit(cbase.run_isolated, c, state, 60) for ip, c in ADGUARD.items()}
         asked = {s: ex.submit(dns_ask_all, s, names + machine_names) for s in servers}
+        speed = {s: ex.submit(dns_probe.latency_ms, s) for s in servers}
         syncs = {ip: ex.submit(adguard_sync_state, MACHINES[ip][2] if ip in MACHINES else None, c, SYNC_LOGS.get(ip)) for ip, c in ADGUARD_SYNC.items()}
     confs = {ip: f.result() for ip, f in confs.items()}
     cbase.save_state(CONNECTORS_STATE, state)
-    CONNECTOR_STATUS.extend(st for _, st in confs.values())
+    CONNECTOR_STATUS.extend(st for ip, (_, st) in confs.items() if "status" not in ADGUARD[ip].kinds)   # Technitium: said once, by connector_rows
     # Illisible ce passage : pas de contrôle sur ses réécritures (comme avant), même si un résultat ancien existe
-    confs = {ip: (data if st.ok else None) for ip, (data, st) in confs.items()}
+    confs = {ip: (data if st.ok and "rewrites" in (data or {}) else None) for ip, (data, st) in confs.items()}
     ans = {(s, d): v for s, f in asked.items() for d, v in f.result().items()}
+    confirm_answers(ans, servers, names)
 
     # Réécritures actives, toutes instances : {domain, answer, on: [machines qui l'ont]}
     rewrites = {}
@@ -857,30 +906,38 @@ def dns_check(rows):
         r["dns"] = {"answers": per, "issues": issues, "rule": {d: blocked_by[d] for d in per if d in blocked_by},
                     "rewrites": [x for x in rewrites if any(_rewrite_hits(x["domain"], d) for d in per)]}
     sync = {ip: _sync_origin(f.result() or {"container": ADGUARD_SYNC[ip], "unreadable": True}, servers) for ip, f in syncs.items()}
-    report = _rewrites_report(confs, npm_rows, set(NPM_IPS.values()))
+    report = _rewrites_report(confs, npm_rows, set(NPM_IPS.values()), {ip for ip, c in ADGUARD.items() if c.type == "technitium"})
+    report["answers_diff"] = [{"domain": d} for d in sorted({d for r in npm_rows for k, d in (r.get("dns") or {}).get("issues", []) if k == "ecart"})]
     mark_waiting(report, sync)
+    spare_waiting(npm_rows, report.pop("answers_diff"))
     return {
         "npm_ip": next(iter(NPM_IPS.values()), None),
         "npm_ips": NPM_IPS,
         "resolver": None if ADGUARD else {"servers": resolv, "search": search},   # no DNS tool wired: the container's own resolvers
         "servers": {ip: ({"name": MACHINES[ip][0] if ip in MACHINES else ADGUARD[ip].conf.get("label", ip),
                           "container": ADGUARD[ip].conf.get("target") or ADGUARD[ip].conf.get("url"),
-                          "tool": ADGUARD[ip].type,   # adguard, or dns-agent (Pi-hole, dnsmasq, Unbound, BIND read by the agent): the page names and draws each one
+                          "tool": ADGUARD[ip].type,   # adguard, technitium, or dns-agent (Pi-hole, dnsmasq, Unbound, BIND, CoreDNS read by the agent): the page names and draws each one
                           "readable": confs[ip] is not None,
+                          "found": (confs[ip] or {}).get("tools"),   # what the agent read there: pihole, unbound, coredns…
+                          **_dns_access(ADGUARD[ip]),
                           "rewrites": len(confs[ip]["rewrites"]) if confs[ip] else None,
                           "user_rules": len(confs[ip]["user_rules"]) if confs[ip] else None}
                          if ip in ADGUARD else {"name": MACHINES[ip][0] if ip in MACHINES else "résolveur du conteneur", "resolver": True, "readable": False, "rewrites": None, "user_rules": None})
-                        | {"silent": sum(1 for d in names if ans[(ip, d)] is None)} for ip in servers},
+                        | {"silent": sum(1 for d in names if ans[(ip, d)] is None), "ms": speed[ip].result()} for ip in servers},
         "machines": machine_names_check(servers, search, ans),
         "rewrites_to": rewrites_to_machines(rewrites, set(MACHINES)),   # rewrites pointing to a followed machine, for its Network tab
         "sync": sync,
         "zones": dns_zones.zones(servers, names, DNS_ZONES),
+        "records": _records(confs, report),
         **report,
     }
 
 
 DNS_DIFF_SEEN = os.path.join(CFG["cache_dir"], "dns-diff-seen.json")
 DNS_ZONES = os.path.join(CFG["cache_dir"], "dns-zones.json")
+DNS_CONFIRM_S = 5   # seconds before asking again the names the servers disagree on
+MAX_RECORDS = 3000   # records published for the page
+SYNC_UNKNOWN_MIN = 60   # minutes a difference waits when adguardhome-sync is there but its log does not tell its rhythm yet (restarted, fewer than two runs)
 SYNC_GRACE_MIN = 3   # minutes added to the sync interval before a difference counts: the run itself takes a moment
 
 
@@ -889,10 +946,11 @@ def mark_waiting(report, sync, now=None):
     difference gets `since` (first seen, kept in a small cache file) and `waiting` (true until one sync interval plus a grace
     has passed since then). Without adguardhome-sync nothing replicates, so nothing waits."""
     now = now or time.time()
-    gaps = [s["interval_min"] for s in sync.values() if s.get("interval_min")]
+    gaps = [s.get("interval_min") or SYNC_UNKNOWN_MIN for s in sync.values()]
     wait_s = (max(gaps) + SYNC_GRACE_MIN) * 60 if gaps else 0
     items = {f"rw:{x['domain']}:{x['answer']}:{x['only']}": x for x in report["rewrites_diff"]}
     items.update({f"rule:{x['rule']}:{x['only']}": x for x in report["user_rules_diff"]})
+    items.update({f"answer:{x['domain']}": x for x in report.get("answers_diff", [])})
     try:
         with open(DNS_DIFF_SEEN, encoding="utf-8") as f:
             seen = json.load(f)
@@ -911,6 +969,16 @@ def mark_waiting(report, sync, now=None):
             pass   # no cache: the difference is simply shown as waiting again at the next pass
 
 
+def spare_waiting(rows, answers_diff):
+    """A domain whose servers disagree only since the last sync turn is no problem yet: neither the different answers, nor the public
+    address the replica still gives for a LAN host."""
+    waiting = {x["domain"] for x in answers_diff if x.get("waiting")}
+    for r in rows:
+        if r.get("dns"):
+            r["dns"]["waiting"] = [d for d in r["dns"].get("answers", {}) if d in waiting]
+            r["dns"]["issues"] = [i for i in r["dns"]["issues"] if i[0] not in ("ecart", "hors_lan") or i[1] not in waiting]
+
+
 def _sync_origin(s, servers):
     """Origine absente du journal : la seule instance AdGuard qui n'est pas une réplique, sinon inconnue."""
     if not s.get("origin"):
@@ -919,18 +987,29 @@ def _sync_origin(s, servers):
     return s
 
 
-def _rewrites_report(confs, npm_rows, npm_ips):
-    """Réécritures : écarts entre instances, puis rapprochement avec NPM (toutes instances confondues)."""
+def _only_here(sets, zoned):
+    """Sorted (entry, ip) of what a server holds and another one of its kind (whole zones or not) misses."""
+    def missed(ip, entry):
+        return any(entry not in held for other, held in sets.items() if (other in zoned) == (ip in zoned))
+    return sorted((entry, ip) for ip, held in sets.items() for entry in held if missed(ip, entry))
+
+
+def _npm_names(npm_rows):
+    """{domain of an NPM host: whether one of its hosts is enabled}."""
+    names = {}
+    for r in npm_rows:
+        for d in r["domains"]:
+            names[d.lower()] = names.get(d.lower(), False) or bool(r["enabled"])
+    return names
+
+
+def _rewrites_report(confs, npm_rows, npm_ips, zoned=frozenset()):
+    """Réécritures : écarts entre instances, puis rapprochement avec NPM (toutes instances confondues).
+    zoned: the servers that hold whole zones (Technitium), compared with each other only: they are no copy of an AdGuard."""
     ok = {ip: c for ip, c in confs.items() if c is not None}
     sets = {ip: {(x["domain"], x["answer"], x["enabled"]) for x in c["rewrites"]} for ip, c in ok.items()}
     rsets = {ip: set(c["user_rules"]) for ip, c in ok.items()}
-    rw_diff = sorted({(d, a, e, ip) for ip, s in sets.items() for d, a, e in s
-                      if any((d, a, e) not in o for o in sets.values())})
-    rules_diff = sorted({(x, ip) for ip, s in rsets.items() for x in s if any(x not in o for o in rsets.values())})
-    npm_state = {}
-    for r in npm_rows:
-        for d in r["domains"]:
-            npm_state[d.lower()] = npm_state.get(d.lower(), False) or bool(r["enabled"])
+    npm_state = _npm_names(npm_rows)
     orphans, direct, invalid = [], [], []
     for d, a, e in sorted(set().union(*sets.values()) if sets else set()):
         if not e:
@@ -946,8 +1025,8 @@ def _rewrites_report(confs, npm_rows, npm_ips):
         elif not any(hit):
             orphans.append({"domain": d, "answer": a, "why": "host NPM désactivé"})
     return {
-        "rewrites_diff": [{"domain": d, "answer": a, "enabled": e, "only": ip} for d, a, e, ip in rw_diff],
-        "user_rules_diff": [{"rule": x, "only": ip} for x, ip in rules_diff],
+        "rewrites_diff": [{"domain": d, "answer": a, "enabled": e, "only": ip} for (d, a, e), ip in _only_here(sets, zoned)],
+        "user_rules_diff": [{"rule": x, "only": ip} for x, ip in _only_here(rsets, zoned)],
         "orphans": orphans, "direct": direct, "invalid": invalid,
     }
 
@@ -1143,6 +1222,9 @@ def _in_reserve(conns: list, state: dict, heard: tuple[list[dict], set[str]]) ->
     return {key: (standby.card(who), standby.status(c, who, state)) for key, (c, who) in by.items() if who}
 
 
+DNS_KEYS = ("rewrites", "user_rules")   # shown by the DNS page, not repeated on the card of the connector
+
+
 def connector_rows(kinds: tuple[str, ...]) -> dict[str, list[dict]]:
     """Connecteurs de plusieurs apports (status : Home Assistant ; network : MynetworK ; security : LogviewR ; containers : Dockhand ;
     virtualization : Proxmox) : état de chaque instance et ses données, pour data.json, par apport ; une instance injoignable garde son
@@ -1171,7 +1253,7 @@ def connector_rows(kinds: tuple[str, ...]) -> dict[str, list[dict]]:
             st.direct = standby.direct(c, state, *heard)
         CONNECTOR_STATUS.append(st)
         out[k].append({"connector": c.type, "name": c.name, "label": c.label, "ok": st.ok, "stale": st.stale, "message": st.message,
-                       "version": st.version, "url": c.conf.get("url"), **(data or {}), "instance": c.name})   # instance: data may carry its own « name »
+                       "version": st.version, "url": c.conf.get("url"), **{x: v for x, v in (data or {}).items() if x not in DNS_KEYS}, "instance": c.name})   # instance: data may carry its own « name »
     cbase.merge_state(CONNECTORS_STATE, state, list(jobs))
     return out
 
@@ -1538,7 +1620,7 @@ def main():
         backend = {i: ex.submit(probe_tcp, rows[i]["ip"], rows[i]["port"]) for i in direct}
         public = {i: ex.submit(probe_https, rows[i]["domains"][0]) for i in named}
         web = {i: ex.submit(probe_web, rows[i]["scheme"], rows[i]["ip"], rows[i]["port"], rows[i]["domains"][0] if rows[i]["domains"] else None)
-               for i in direct if web_probed(rows[i])}   # tcp, mail, DNS, SSH, Wazuh agents: no web page, the TCP probe says it all
+               for i in direct if web_probed(rows[i])}   # tcp and NOT_WEB_PORTS: no web page, the TCP probe says it all
         follow = {i: ex.submit(probe_follow, rows[i]["domains"][0]) for i in redir}
         for f in (*backend.values(), *public.values(), *web.values(), *follow.values()):
             f.add_done_callback(tick)

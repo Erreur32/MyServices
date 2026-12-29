@@ -1,13 +1,14 @@
 // The comparison of the DNS page: for each name, what NPM, the DNS host, Cloudflare and the local DNS servers say about it, with one verdict.
 // The alerts of the page are its rows, so everything that asks for an action sits in one table. Cloudflare's own check of each name is reused.
+import type { Snapshot } from "../api";
 import type { CloudflareZone, Dns, Host } from "../types";
-import { CHECK_ORDER, cloudflareChecks, recordOf, zoneOf, type Check, type CheckTone } from "./cloudflare";
-import { ISSUE, npmPlace, npmWhere, type DnsRow } from "./dnsState";
+import { CHECK_ORDER, cloudflareChecks, cloudflareZones, recordOf, zoneOf, type Check, type CheckTone } from "./cloudflare";
+import { dnsWatch, ISSUE, npmPlace, npmWhere, type DnsRow } from "./dnsState";
 import { tx } from "./i18n";
 import { hostName } from "./status";
 
 export type CloudState = "proxied" | "dns" | "wildcard" | "none" | "outside";
-export interface CompareRow { key: string; name: string; note: string; npm: string; npmIp: string; manager: string; cloud: CloudState | null; answer: string; tone: CheckTone; verdict: string }
+export interface CompareRow { key: string; name: string; note: string; npm: string; npmIp: string; manager: string; cloud: CloudState | null; answer: string; tone: CheckTone; verdict: string; waiting?: boolean; servers?: Record<string, string[] | null> }
 
 type Machines = { ip: string; name: string }[];
 
@@ -37,17 +38,25 @@ function answerText(answers?: Record<string, string[] | null>): string {
   return ips.length ? ips.join(", ") : tx("aucune réponse");
 }
 
+/** Two servers that disagree: the ones that do not know a name the others answer are named, it is what to look at */
+function gapText(g: Dns, answers?: Record<string, string[] | null>): string {
+  const lost = Object.entries(answers ?? {}).filter(([, v]) => v?.length === 0).map(([ip]) => g.servers[ip]?.name ?? ip);
+  return lost.length ? tx("{0} ne connaît pas ce nom", lost.join(", ")) : ISSUE.ecart;
+}
+
 function nameRow(g: Dns, r: Host, name: string, machines: Machines, zones: CloudflareZone[], cloudCheck?: Check): CompareRow {
   const kinds = (r.dns?.issues ?? []).filter((i) => i[1] === name).map((i) => String(i[0]));
   const where = npmWhere(g, machines, r.npm), place = npmPlace(g, machines, r.npm), manager = managerOf(name, g, zones), cloud = cloudOf(name, zones);
   const check = cloud === "wildcard" ? undefined : cloudCheck;   // a name of a wildcard is not a record of its own: what the check finds there is about the site, not the DNS
-  const said = kinds.map((k) => ISSUE[k] ?? k);
+  const servers = r.dns?.answers?.[name], waiting = !!r.dns?.waiting?.includes(name);
+  const said = kinds.map((k) => (k === "ecart" ? gapText(g, servers) : ISSUE[k] ?? k));
+  if (waiting) said.push(tx("changement pas encore recopié par la synchro"));
   if (kinds.includes("absent")) said.push(tx("Retirer le nom du NPM {0}, ou créer l'enregistrement chez {1}", where, manager));
   let tone: CheckTone = check?.tone ?? (cloud === "outside" ? "info" : "ok");
   if (kinds.length) tone = kinds.includes("absent") ? "bad" : "warn";
   if (!said.length && cloud === "outside" && hostOf(name, g)) said.push(tx("Se change chez {0}", manager));
   const first = hostName(r);
-  return { key: `${r.type}${r.id}/${name}`, name, note: first === name ? "" : tx("autre nom du host {0}", first), npm: place.name, npmIp: place.ip, manager, cloud, answer: answerText(r.dns?.answers?.[name]), tone, verdict: [...said, ...(check?.notes ?? [])].join(" · ") };
+  return { key: `${r.type}${r.id}/${name}`, name, note: first === name ? "" : tx("autre nom du host {0}", first), npm: place.name, npmIp: place.ip, manager, cloud, answer: answerText(servers), tone, verdict: [...said, ...(check?.notes ?? [])].join(" · "), waiting, servers };
 }
 
 /** A Cloudflare name no active NPM host holds */
@@ -75,10 +84,12 @@ export function dnsCompare(g: Dns, hosts: Host[], machines: Machines, zones: Clo
 
 /** What each column of the table sorts on */
 export function compareKey(r: CompareRow, key: string): string | number {
+  if (key.startsWith("srv:")) return (r.servers?.[key.slice(4)] ?? []).join(", ");
   switch (key) {
     case "npm": return r.npm;
     case "manager": return r.manager;
     case "cloud": return r.cloud ?? "";
+    case "why": return r.verdict;
     case "answer": return r.answer;
     case "tone": return CHECK_ORDER.indexOf(r.tone);
     default: return r.name;
@@ -91,8 +102,38 @@ export function machineRanks(rows: CompareRow[]): Map<string, number> {
   return new Map(names.map((name, i) => [name, i]));
 }
 
-/** The figures of the Cloudflare card */
-export function cloudCounts(rows: CompareRow[]) {
-  const count = (s: CloudState) => rows.filter((r) => r.cloud === s).length;
-  return { proxied: count("proxied"), dns: count("dns"), wildcard: count("wildcard"), outside: count("outside"), alerts: rows.filter((r) => isAlert(r) && r.manager === "Cloudflare").length };
+export type DnsView = "todo" | "waiting" | "info" | "ok" | "all";
+
+/** The filter a row belongs to: what asks for an action first, whatever the sync still has to copy */
+export function viewOfRow(r: CompareRow): Exclude<DnsView, "all"> {
+  if (isAlert(r)) return "todo";
+  if (r.waiting) return "waiting";
+  return r.tone === "info" ? "info" : "ok";
 }
+
+/** Does this server give the name the address of its NPM, or at least an answer nobody complains about? null: it did not answer */
+export function answerFits(r: CompareRow, ip: string): boolean | null {
+  const got = r.servers?.[ip];
+  if (!got) return null;
+  if (r.npmIp && got.includes(r.npmIp)) return true;
+  return got.length > 0 && viewOfRow(r) !== "todo" && !r.waiting;
+}
+
+export interface TodoGroup { key: string; tone: CheckTone; verdict: string; rows: CompareRow[] }
+
+/** What asks for an action, one line per cause: a hundred names that fail for the same reason are one thing to look at */
+export function todoGroups(rows: CompareRow[]): TodoGroup[] {
+  const out = new Map<string, TodoGroup>();
+  for (const r of rows.filter(isAlert)) {
+    const key = `${r.tone}/${r.verdict || r.key}`, group = out.get(key);
+    if (group) group.rows.push(r);
+    else out.set(key, { key, tone: r.tone, verdict: r.verdict, rows: [r] });
+  }
+  return [...out.values()].sort((a, b) => CHECK_ORDER.indexOf(a.tone) - CHECK_ORDER.indexOf(b.tone) || b.rows.length - a.rows.length);
+}
+
+/** The rows of the page, from the snapshot */
+export const dnsRows = (s: Snapshot, g: Dns): CompareRow[] => dnsCompare(g, s.data.hosts, s.data.machine_list, cloudflareZones(s), dnsWatch(g, s.data.hosts, Date.parse(s.data.generated)));
+
+/** The dot of the side menu: how many names ask for an action */
+export const dnsCounts = (s: Snapshot): Record<string, number> => (s.data.dns ? { "dns-domains": dnsRows(s, s.data.dns).filter(isAlert).length } : {});

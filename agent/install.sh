@@ -15,7 +15,7 @@
 #                      account from MSV_NPM_USER and MSV_NPM_PASS or asked on the terminal; it stays in a file only the agent reads
 #   MSV_NPM_AUTO=0     with MSV_NPM=install: never update npm-api.sh by itself (by default the agent replaces it with the fixed version of
 #                      MyServices when it is older, npm-api.conf kept)
-#   MSV_DNS=1          read the local DNS records as root, through one script set here (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND, found on the machine)
+#   MSV_DNS=1          read the local DNS records as root, through one script set here (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND, CoreDNS, found on the machine)
 #   MSV_BACKUPS=1      read the backup folders as root, through one script set here; MSV_BACKUP_DIRS=/a,/b adds folders to the list it accepts
 #   MSV_BORGMATIC=1    read the last archive of each Borg repository: a root timer of its own runs borgmatic every 6 h (Borg needs to write its
 #                      cache and locks, which the agent's sandbox forbids) and leaves the list in /var/lib/myservices-agent

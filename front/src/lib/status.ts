@@ -237,7 +237,7 @@ export { exposure };
 /** Sync state of AdGuard. `at` is the moment of the reading (the data's generation time): the last sync is compared with it, not with the clock, because the page
  *  only learns the sync log at each collection (every 15 min) while the sync itself runs every few minutes. */
 export function dnsSync(g: Dns, at = Date.now()): { cls: "ok" | "warn" | "bad"; label: string } {
-  const srv = Object.keys(g.servers), diff = g.rewrites_diff.length + g.user_rules_diff.length;
+  const srv = Object.keys(g.servers), diff = [...g.rewrites_diff, ...g.user_rules_diff].filter((x) => !x.waiting).length;   // a fresh one waits for its sync turn
   const sync = Object.values(g.sync || {})[0];
   const last = sync?.last_done ? Object.values(sync.last_done).map((t) => new Date(t).getTime()) : [];
   const age = last.length ? Math.min(...last.map((t) => (at - t) / 60000)) : null;

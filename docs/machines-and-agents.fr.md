@@ -71,7 +71,7 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 
 **Proxmox VE, adguardhome-sync, borgmatic.** Sur un hôte Proxmox, la case sudo (`MSV_SUDO=1`) pose aussi un script root qui lance `pvesh` en lecture seule. adguardhome-sync demande seulement l'accès à Docker. `MSV_BORGMATIC=1`, ajouté à la main dans la commande, ajoute un minuteur root toutes les 6 h, car Borg ne peut pas tourner dans le bac à sable de l'agent ; choisissez ensuite « Par l'agent de la machine » dans le connecteur borgmatic.
 
-**DNS local.** Cochez la case DNS à la création de l'agent (`MSV_DNS=1`) : un script root trouve AdGuard Home, Pi-hole, dnsmasq, Unbound et BIND sur la machine, natifs ou en Docker, et n'envoie que leurs enregistrements et règles. Un AdGuard déjà suivi n'a alors plus besoin du SSH ; pour les autres, ajoutez le connecteur **DNS local (par l'agent)**. Technitium est lu par son API.
+**DNS local.** Cochez la case DNS à la création de l'agent (`MSV_DNS=1`) : un script root trouve AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND et CoreDNS sur la machine, natifs ou en Docker, et n'envoie que leurs enregistrements et règles. Un AdGuard déjà suivi n'a alors plus besoin du SSH ; pour les autres, ajoutez le connecteur **DNS local (par l'agent)**. Technitium est lu par son API.
 
 **Hyperviseurs.** Avec la case sudo cochée, l'agent lit KVM, Incus et LXD. VirtualBox, Proxmox et ESXi restent lus par SSH ou par leur API.
 
@@ -101,7 +101,7 @@ Cochées dans la page en faisant la commande (Réglages › Agents), ou posées 
 | `MSV_SUDO=1` | lectures root en lecture seule, chaque règle seulement si l'outil est là : ports (`ss`), needrestart, fail2ban, Proxmox (`pvesh`), KVM, Incus, LXD |
 | `MSV_BACKUPS=1`, `MSV_BACKUP_DIRS` | dossiers de sauvegarde, d'après la liste gardée sur la machine |
 | `MSV_BORGMATIC=1` | borgmatic, par un minuteur root toutes les 6 h (à la main seulement, plus de case dans la page) |
-| `MSV_DNS=1` | serveurs DNS locaux (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND) |
+| `MSV_DNS=1` | serveurs DNS locaux (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND, CoreDNS) |
 | `MSV_NPM`, `MSV_NPM_AUTO=0` | Nginx Proxy Manager par npm-api.sh, et sa mise à jour automatique |
 | `MSV_UNINSTALL=1` | retirer l'agent (Windows : `-Uninstall`) |
 

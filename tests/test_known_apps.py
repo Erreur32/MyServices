@@ -93,6 +93,14 @@ class Identify(unittest.TestCase):
         self.assertEqual(self.key(title="UniFi Network"), ("unifi", ka.PROBABLE))
         self.assertEqual(ka.APPS[[a.key for a in ka.APPS].index("unifi")].connector, "unifi")
 
+    def test_serveurs_dns_sans_page(self):
+        for image, key in (("ubuntu/bind9:latest", "bind9"), ("mvance/unbound:1.22", "unbound"), ("klutchell/unbound", "unbound"), ("coredns/coredns:1.12.0", "coredns")):
+            self.assertEqual(self.key(image=image), (key, ka.SURE), image)
+        for proc, key in (("named", "bind9"), ("unbound", "unbound"), ("coredns", "coredns")):
+            self.assertEqual(self.key(proc=proc), (key, ka.PROBABLE), proc)
+        self.assertIsNone(self.key(port=53))   # shared by all of them
+        self.assertIsNone(self.key(image="ar51an/unbound-exporter"))
+
     def test_liste_de_fichiers_generique_n_est_pas_apache(self):
         self.assertIsNone(self.key(title="Index of /"))
 

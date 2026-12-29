@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CloudflareZone, Dns, Host } from "../types";
 import { dnsHostIcon } from "./appIcons";
-import { cloudCounts, compareKey, dnsCompare, isAlert, machineRanks } from "./dnsCompare";
+import { answerFits, compareKey, dnsCompare, isAlert, machineRanks, todoGroups, viewOfRow } from "./dnsCompare";
 import type { DnsRow } from "./dnsState";
 
 const g = (o: Partial<Dns> = {}): Dns => ({ servers: {}, rewrites_diff: [], user_rules_diff: [], orphans: [], npm_ips: { home: "10.0.0.1", remote: "203.0.113.5" }, zones: { "serveur.fr": "OVH" }, ...o });
@@ -29,7 +29,6 @@ describe("DNS comparison", () => {
     const rows = dnsCompare(g(), [host(["blog.maison.fr"], "home"), host(["app.lan.maison.fr"], "home", [], { lan_only: true })], machines, zones, []);
     expect(find(rows, "blog.maison.fr")).toMatchObject({ cloud: "proxied", tone: "ok" });
     expect(find(rows, "app.lan.maison.fr")).toMatchObject({ cloud: "wildcard", tone: "ok" });
-    expect(cloudCounts(rows)).toMatchObject({ proxied: 2, wildcard: 1, alerts: 0 });
   });
   it("a site down behind a wildcard is no DNS alert, the same site behind its own proxied record is", () => {
     const down = { public: { code: 502 } } as Partial<Host>;
@@ -66,6 +65,22 @@ describe("DNS comparison", () => {
     const rows = dnsCompare(g(), [host(["a.maison.fr"], "home")], machines, [], watch);
     expect(rows.map((r) => r.name)).toEqual(["synchro en retard", "a.maison.fr"]);
     expect(find(rows, "a.maison.fr")).toMatchObject({ cloud: null, tone: "ok" });
+  });
+});
+
+describe("what to look at", () => {
+  const two = g({ servers: { "10.0.0.2": { name: "A", readable: true, rewrites: 1, silent: 0 }, "10.0.0.3": { name: "B", readable: true, rewrites: 0, silent: 0 } } });
+  const gap = (name: string, o: object = {}) => host([name], "home", [["ecart", name]], { dns: { issues: [["ecart", name]], answers: { [name]: { "10.0.0.2": ["10.0.0.1"], "10.0.0.3": [] } }, ...o } } as unknown as Partial<Host>);
+  it("names that fail for the same reason are one line, and the server that lost them is named", () => {
+    const rows = dnsCompare(two, [gap("a.lan"), gap("b.lan"), host(["c.lan"], "home", [["absent", "c.lan"]])], machines, [], []);
+    const groups = todoGroups(rows);
+    expect(groups.map((x) => [x.tone, x.rows.length])).toEqual([["bad", 1], ["warn", 2]]);
+    expect(groups[1].verdict).toBe("B ne connaît pas ce nom");
+    expect([answerFits(groups[1].rows[0], "10.0.0.2"), answerFits(groups[1].rows[0], "10.0.0.3"), answerFits(groups[0].rows[0], "10.0.0.3")]).toEqual([true, false, null]);
+  });
+  it("a change the sync has not copied yet waits apart from the problems", () => {
+    const [row] = dnsCompare(two, [gap("a.lan", { issues: [], waiting: ["a.lan"] })], machines, [], []);
+    expect([viewOfRow(row), isAlert(row), answerFits(row, "10.0.0.3")]).toEqual(["waiting", false, false]);
   });
 });
 

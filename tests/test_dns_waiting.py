@@ -43,6 +43,21 @@ class Waiting(unittest.TestCase):
         self.assertFalse(r["rewrites_diff"][0]["waiting"])
         self.assertEqual(r["rewrites_diff"][0]["since"], 1000)
 
+    def test_unknown_rhythm_waits_an_hour(self):
+        for now, waits in ((1000, True), (1000 + 62 * 60, True), (1000 + 64 * 60, False)):
+            r = report()
+            myservices.mark_waiting(r, {"10.0.0.2": {"interval_min": None}}, now=now)
+            self.assertEqual(r["rewrites_diff"][0]["waiting"], waits)
+
+    def test_domain_verdict_waits_too(self):
+        def rows():
+            return [{"dns": {"issues": [["ecart", "a.lan"], ["hors_lan", "a.lan"], ["hors_lan", "b.lan"], ["bloque", "a.lan"]]}}, {}]
+        for now, left in ((1000, [["hors_lan", "b.lan"], ["bloque", "a.lan"]]), (1000 + 14 * 60, rows()[0]["dns"]["issues"])):
+            r, found = {**report(), "answers_diff": [{"domain": "a.lan"}]}, rows()
+            myservices.mark_waiting(r, {"10.0.0.2": {"interval_min": 10}}, now=now)
+            myservices.spare_waiting(found, r["answers_diff"])
+            self.assertEqual(found[0]["dns"]["issues"], left)
+
     def test_without_sync_nothing_waits(self):
         r = report()
         myservices.mark_waiting(r, {}, now=1000)

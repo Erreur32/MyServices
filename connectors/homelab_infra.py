@@ -24,6 +24,7 @@ from msv.core.plural import plural
 UPDATES_LABEL = "Mises à jour"
 API_KEY_LABEL = "Clé d'API"
 
+MAX_ZONES = 50   # Technitium: one request per zone at each reading
 BATTERY_CHARGE = "battery.charge"
 
 VERIFY = Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=True, help="à décocher pour un certificat auto-signé")
@@ -139,27 +140,58 @@ class PiHole(StatusConnector):
 
 
 class Technitium(StatusConnector):
-    """Technitium DNS Server : requêtes, domaines bloqués, clients, sur 24 h. Jeton d'API (envoyé en POST, jamais dans l'adresse)."""
+    """Technitium DNS Server : requêtes, domaines bloqués, clients, sur 24 h. Jeton d'API (envoyé en POST, jamais dans l'adresse).
+    With the IP of the DNS server set, the A and AAAA records of its zones too: it then joins the DNS page, like an AdGuard Home."""
     type = "technitium"
     label = "Technitium DNS"
+    kinds = ("status", "dns")
     images = ("technitium/dns-server",)
     fields = (
         Field("url", "Adresse de Technitium", "url", required=True, help="http://<IP>:5380"),
         Field("token", "Jeton d'API", "password", required=True, secret=True, help="Administration → Sessions → Create API Token"),
+        Field("ip", "IP du serveur DNS", help="facultatif : l'ajoute à la page DNS et lit les enregistrements de ses zones"),
         VERIFY,
     )
     setup_fields = ("url", "token")
-    guide = ("Dans Technitium : Administration → Sessions → « Create API Token » avec un compte de lecture seule si possible.",)
+    guide = ("Dans Technitium : Administration → Sessions → « Create API Token » avec un compte de lecture seule si possible.",
+             "Pour la page DNS : remplir « IP du serveur DNS », et donner à ce compte le droit « View » sur la section Zones et sur chaque zone à lire.")
+
+    def _post(self, path: str, **params: str) -> object:
+        return post_form(self.base_url() + path, {"token": str(self.conf.get("token", "")), **params}, self.tls(), owner=self.ctx.owner)
+
+    def _zone_rows(self, path: str, key: str, **params: str) -> list[dict]:
+        d = self._post(path, **params)
+        if not isinstance(d, dict) or d.get("status") != "ok":
+            raise ConnectorError("zones DNS illisibles : droit « View » sur les zones à donner au compte du jeton")
+        return rows((d.get("response") or {}).get(key))
+
+    def _records(self) -> tuple[int, list[dict]]:
+        """How many zones are read here, and their A and AAAA records in the shape of AdGuard's rewrites."""
+        zones = [z for z in self._zone_rows("/api/zones/list", "zones")
+                 if z.get("type") in ("Primary", "Secondary") and z.get("name") and not z.get("internal") and not z.get("disabled") and not str(z["name"]).endswith(("in-addr.arpa", "ip6.arpa"))]
+        if len(zones) > MAX_ZONES:
+            raise ConnectorError(f"trop de zones DNS pour les lire toutes ({len(zones)}, {MAX_ZONES} au plus)")
+        found = [r for z in zones for r in self._zone_rows("/api/zones/records/get", "records", domain=str(z["name"]), zone=str(z["name"]), listZone="true")]
+        return len(zones), [{"domain": str(r.get("name", "")).rstrip(".").lower(), "answer": str(r["rData"]["ipAddress"]), "enabled": not r.get("disabled")}
+                            for r in found if r.get("type") in ("A", "AAAA") and (r.get("rData") or {}).get("ipAddress")]
 
     def collect(self) -> dict:
-        d = post_form(self.base_url() + "/api/dashboard/stats/get", {"token": str(self.conf.get("token", "")), "type": "LastDay"}, self.tls(), owner=self.ctx.owner)
+        d = self._post("/api/dashboard/stats/get", type="LastDay")
         if not isinstance(d, dict) or d.get("status") != "ok":
             raise ConnectorError("jeton refusé ou réponse inattendue" if isinstance(d, dict) and d.get("status") == "invalid-token" else f"réponse inattendue ({(d or {}).get('errorMessage', 'pas Technitium ?') if isinstance(d, dict) else 'pas Technitium ?'})")
         s = (d.get("response") or {}).get("stats") or {}
         tot, blocked = num(s.get("totalQueries"), 0), num(s.get("totalBlocked"), 0)
         facts = [fact("Requêtes 24 h", int(tot)), fact("Bloquées", f"{100 * blocked / tot:.0f} %" if tot else "0 %"), fact("Clients", int(num(s.get("totalClients"), 0))),
                  fact("Erreurs", int(num(s.get("totalServerFailure"), 0)), "warn" if num(s.get("totalServerFailure"), 0) > 0 and tot and num(s.get("totalServerFailure"), 0) / tot > 0.05 else None)]
-        return self.out(None, facts, [])
+        return self._with_zones(facts) if self.conf.get("ip") else self.out(None, facts, [])
+
+    def _with_zones(self, facts: list[dict]) -> dict:
+        try:
+            zones, records = self._records()
+        except ConnectorError as e:   # the figures stay good: only the DNS page misses its records
+            return self.out(None, facts, [str(e)])
+        facts.append(fact("Zones DNS lues", zones, None if zones else "warn"))   # Technitium hides the zones the account may not view, without an error
+        return {**self.out(None, facts, []), "rewrites": records, "user_rules": []}
 
 
 class TrueNAS(StatusConnector):

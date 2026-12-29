@@ -41,6 +41,14 @@ export function pointedHits<I extends { type: string }>(instances: I[], categori
   return instances.filter((i) => p.types.includes(i.type) || (!!p.category && of(i.type) === p.category));
 }
 
+/** What to show for it: the only match opened, or the list kept on its types. A tool of these types read by its machine (AdGuard over SSH) counts as a
+ *  match too, so that a single connector is not shown as the only one, nor the whole list when a machine reads them all */
+export function pointedTo<I extends { type: string }>(instances: I[], categories: { type: string; category?: string }[], elsewhere: { type: string }[], p: Pointed): { one?: I; only: string[] } {
+  const hits = pointedHits(instances, categories, p), others = elsewhere.filter((o) => p.types.includes(o.type)).length;
+  if (hits.length === 1 && !others) return { one: hits[0], only: [] };
+  return { only: hits.length + others > 0 ? p.types : [] };
+}
+
 export function takePrefill(): Prefill | null {
   const raw = sessionStorage.getItem(KEY);
   sessionStorage.removeItem(KEY);

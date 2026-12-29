@@ -723,6 +723,58 @@ class LinuxAgentScripts(unittest.TestCase):
                          [("home.lan", "10.0.0.1"), ("nas.home.lan", "10.0.0.2"), ("nas.home.lan", "fd00::2"), ("abs.other.lan", "10.0.0.3"), ("tv.sub.home.lan", "10.0.0.4")])
         self.assertEqual(base, "/var/cache/bind")
 
+    @staticmethod
+    def dns_scan(files):
+        """The DNS scan as served, with a Docker made of {path in the container: text or {name: text}}."""
+        import io
+        import tarfile
+        ns = {"__name__": "dns_test"}
+        exec(compile(agents.script("dns-scan.py"), "<dns-scan>", "exec"), ns)
+
+        def docker_raw(*args):
+            if args[0] == "inspect":
+                return b'[["-conf", "/conf/Corefile"], ""]'
+            found = files.get(args[2].split(":", 1)[1])
+            if args[0] != "cp" or found is None:
+                return None
+            buf = io.BytesIO()
+            with tarfile.open(fileobj=buf, mode="w") as tar:
+                for name, text in (found if isinstance(found, dict) else {"f": found}).items():
+                    info = tarfile.TarInfo(name)
+                    info.size = len(text.encode())
+                    tar.addfile(info, io.BytesIO(text.encode()))
+            return buf.getvalue()
+        ns.update(docker_raw=docker_raw, read=lambda path: None, conf_files=lambda *patterns: "")
+        return ns
+
+    @staticmethod
+    def pairs(got):
+        return [(x["domain"], x["answer"]) for x in got["rewrites"]]
+
+    def test_scan_dns_lit_unbound_dans_docker_sans_shell(self):
+        ns = self.dns_scan({"/etc/unbound": {"unbound/unbound.conf": 'server:\n', "unbound/a.conf": 'local-data: "nas.lan. A 10.0.0.2"\n', "unbound/root.key": 'local-data: "no.lan A 1.1.1.1"\n'}})
+        self.assertEqual(self.pairs(ns["unbound"]({"unbound": "dns"})), [("nas.lan", "10.0.0.2")])
+        self.assertIsNone(ns["unbound"]({}))
+        self.assertIsNone(self.dns_scan({})["unbound"]({"unbound": "dns"}))
+
+    def test_scan_dns_lit_coredns(self):
+        ns = self.dns_scan({
+            "/conf/Corefile": '# main\n(common) {\n  errors\n  hosts {\n    10.0.0.9 snip.lan\n    fallthrough\n  }\n}\n'
+                              'lan:53,\ndns://home.arpa {\n  import common\n  root /zones\n  hosts my.hosts lan {\n    10.0.0.3 tv.lan tv.other # note\n    ttl 60\n  }\n  file db.home home.arpa\n}\n'
+                              '. {\n  forward . 1.1.1.1 {\n    max_fails 2\n  }\n  import extra.conf\n}\n',
+            "/conf/extra.conf": "hosts {\n  10.0.0.8 any.example\n}\n",
+            "/zones/my.hosts": "10.0.0.2 nas.lan # disk\n# 10.0.0.7 off.lan\n",
+            "/zones/db.home": "@ IN SOA ns a 1 2 3 4 5\nprinter IN A 10.0.0.4\n"})
+        self.assertEqual(self.pairs(ns["coredns"]({"coredns": "dns"})),
+                         [("snip.lan", "10.0.0.9"), ("nas.lan", "10.0.0.2"), ("tv.lan", "10.0.0.3"), ("printer.home.arpa", "10.0.0.4"), ("any.example", "10.0.0.8")])
+        self.assertIsNone(ns["coredns"]({}))
+        self.assertEqual([ns["corefile_of"](a, "/") for a in (["-conf=/x"], ["--conf", "y"], ["-dns.port", "53"])], ["/x", "/y", "/Corefile"])
+
+    def test_scan_dns_ignore_les_exporters(self):
+        ns = self.dns_scan({})
+        ns["docker"] = lambda *a: "exp ar51an/unbound-exporter\ndns klutchell/unbound:1\ncore coredns/coredns\n"
+        self.assertEqual(ns["containers"](), {"unbound": "dns", "coredns": "core"})
+
     def test_connecteur_dns_agent_reunit_les_outils_et_adguard_passe_par_l_agent(self):
         from unittest import mock
         from connectors import adguard

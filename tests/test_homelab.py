@@ -204,6 +204,35 @@ class Technitium(Base):
         self.assertNotIn("T", urllib.parse.urlsplit(SEEN[0][1]).query)                     # jamais dans l'adresse
         self.assertEqual({f["label"]: f["value"] for f in d["facts"]}["Bloquées"], "25 %")
 
+    def zones(self, status="ok"):
+        self.route("/api/dashboard/stats/get", {"status": "ok", "response": {"stats": {"totalQueries": 2}}}, "POST")
+        self.route("/api/zones/list", {"status": status, "response": {"zones": [
+            {"name": "home.lan", "type": "Primary"}, {"name": "0.in-addr.arpa", "type": "Primary", "internal": True}, {"name": "10.in-addr.arpa", "type": "Primary"},
+            {"name": "fwd.lan", "type": "Forwarder"}, {"name": "off.lan", "type": "Primary", "disabled": True}]}}, "POST")
+        self.route("/api/zones/records/get", {"status": "ok", "response": {"records": [
+            {"name": "NAS.home.lan", "type": "A", "rData": {"ipAddress": "10.0.0.2"}}, {"name": "home.lan", "type": "NS", "rData": {"nameServer": "ns"}},
+            {"name": "old.home.lan", "type": "AAAA", "disabled": True, "rData": {"ipAddress": "fd00::2"}}]}}, "POST")
+
+    def test_enregistrements_des_zones_avec_l_ip_du_serveur(self):
+        self.zones()
+        d = self.conn("technitium", token="T", ip="10.0.0.1").collect()
+        self.assertEqual(d["rewrites"], [{"domain": "nas.home.lan", "answer": "10.0.0.2", "enabled": True}, {"domain": "old.home.lan", "answer": "fd00::2", "enabled": False}])
+        self.assertEqual([s[1] for s in SEEN].count("/api/zones/records/get"), 1)   # home.lan only
+        self.assertNotIn("rewrites", self.conn("technitium", token="T").collect())
+
+    def test_no_zone_shown_to_the_account_is_said(self):
+        self.zones()
+        self.route("/api/zones/list", {"status": "ok", "response": {"zones": []}}, "POST")
+        read = self.conn("technitium", token="T", ip="10.0.0.1").collect()["facts"][-1]
+        self.assertEqual((read["label"], read["value"], read["tone"]), ("Zones DNS lues", "0", "warn"))
+
+    def test_zones_refusees_gardent_les_chiffres(self):
+        self.zones(status="error")
+        d = self.conn("technitium", token="T", ip="10.0.0.1").collect()
+        self.assertNotIn("rewrites", d)
+        self.assertTrue(d["facts"])
+        self.assertIn("View", d["problems"][0])
+
     def test_jeton_invalide(self):
         self.route("/api/dashboard/stats/get", {"status": "invalid-token"}, "POST")
         box = self.conn("technitium", token="x")
