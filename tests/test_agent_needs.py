@@ -73,7 +73,8 @@ class Agent(unittest.TestCase):
         got = self.ns["collect"](["fail2ban"])
         self.assertIn(health.SYSTEM_CMD, got)
         self.assertNotIn(health.SYSTEM_CMD, ran)
-        self.assertEqual(sum("false && {" in c for c in ran), 1)
+        self.assertEqual(sum("echo ELSEWHERE; false && {" in c for c in ran), 1)
+        self.assertEqual(health.parse_fail2ban(["ELSEWHERE"], ""), {"available": False, "elsewhere": True})
 
     def test_main_leaves_out_what_is_skipped_and_says_so(self):
         sent = []

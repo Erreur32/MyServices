@@ -62,6 +62,13 @@ class Run(unittest.TestCase):
         self.meta.write_text(json.dumps({"machines": {**MACHINES, "10.0.0.8": {"name": "new", "adguard": "dns", "ssh": "new"}}}))
         self.assertEqual([c["name"] for c in self.run_it()], ["new"])
 
+    def test_the_copy_stays_the_one_of_before_the_first_change(self):
+        self.config.write_text('{"connectors": []}')
+        self.run_it()
+        self.meta.write_text(json.dumps({"machines": {**MACHINES, "10.0.0.8": {"name": "new", "adguard": "dns", "ssh": "new"}}}))
+        self.run_it()
+        self.assertEqual(self.config.with_name("config.json" + mig.SUFFIX).read_text(), '{"connectors": []}')
+
     def test_a_new_installation_is_only_marked(self):
         self.meta.unlink()
         self.assertEqual(self.run_it(), [])

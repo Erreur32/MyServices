@@ -1,7 +1,7 @@
 // The applications that moved from the agent (or SSH) to a connector: what was taken over, what is left to do, the root rights a machine can take
 // back. The page of the agents shows it all, the dashboard only what is left to do, until « Noted » is clicked. Admin only.
 import { Check, Info, ListChecks } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { read } from "../api";
 import { changeCommand } from "../lib/agentAdd";
 import type { AgentTls } from "../lib/agentCommand";
@@ -18,43 +18,63 @@ export interface Moves {
 }
 
 const RIGHT: Record<string, string> = { dns: tx("DNS local"), npm: "Nginx Proxy Manager", pve: "Proxmox VE" };
+const small = `${quiet} px-2.5 py-1 text-xs`;
 const how = (via: string) => (via === "agent" ? tx("par l'agent") : tx("par SSH"));
 
 export const movesCount = (m: Moves) => m.done.length + m.proxmox.length + m.unused.length;
 /** Without what was taken over by itself */
 export const movesToDo = (m: Moves): Moves => ({ ...m, done: [] });
 
-/** The three lists; an empty one is not shown */
+/** One group: its name, a sentence when there is something to decide, then its lines, all aligned on the same columns */
+function Group({ title, text, children }: Readonly<{ title: string; text?: string; children: ReactNode }>) {
+  return (
+    <section>
+      <h3 className="text-sm font-semibold text-txt">{title}</h3>
+      {text && <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-muted">{text}</p>}
+      <ul className="mt-2 divide-y divide-line/60 rounded-lg border border-line bg-bg">{children}</ul>
+    </section>
+  );
+}
+
+function Line({ app, machine, ip, state, action }: Readonly<{ app: string; machine: string; ip: string; state: string; action?: ReactNode }>) {
+  return (
+    <li className="grid items-center gap-x-4 gap-y-1 px-3 py-2 text-sm sm:grid-cols-[11rem_minmax(0,16rem)_minmax(0,1fr)_auto]">
+      <span className="truncate font-medium text-txt" title={app}>{app}</span>
+      <span className="truncate text-muted">{machine} <span className="text-xs text-dim">{ip}</span></span>
+      <span className="truncate text-xs text-dim" title={state}>{state}</span>
+      {action ?? <span />}
+    </li>
+  );
+}
+
+/** Root rights a machine can take back: the command shows on demand */
+function Unused({ u, tls }: Readonly<{ u: Moves["unused"][number]; tls?: AgentTls | null }>) {
+  const [open, setOpen] = useState(false);
+  const command = changeCommand(u.url || location.origin, `MSV_DROP=${u.drop.join(",")}`, tls);
+  return <>
+    <Line app={tx("Droits root")} machine={u.name} ip={u.ip} state={u.drop.map((d) => RIGHT[d] ?? d).join(", ")}
+      action={command && <button type="button" className={small} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? tx("Masquer") : tx("Voir la commande")}</button>} />
+    {open && command && <li className="px-3 py-2"><Copyable text={command} /></li>}
+  </>;
+}
+
+/** The three groups, what is left to do first; an empty one is not shown */
 export function MovesList({ m }: Readonly<{ m: Moves }>) {
   return (
-    <div className="flex flex-col gap-3 text-sm">
-      {m.done.length > 0 && <section>
-        <h3 className="font-bold text-ok">✓ {tx("Repris, rien à faire")}</h3>
-        <ul className="mt-1 flex flex-col gap-1">{m.done.map((d) => (
-          <li key={d.ip}><a href={`#settings/connectors/adguard/${encodeURIComponent(d.name)}`} className="text-link hover:underline">AdGuard Home · {d.name}</a> <span className="text-dim">{d.ip}, {tx("lu {0} comme avant", how(d.via))}</span></li>
-        ))}</ul>
-      </section>}
-      {m.proxmox.length > 0 && <section>
-        <h3 className="font-bold text-warn">{tx("Conseillé : lire Proxmox par son API")}</h3>
-        <p className="mt-1 text-muted">{tx("Un jeton en lecture seule remplace le script root. Rien n'est coupé tant que l'API ne répond pas. L'API ne donne ni la température ni les ventilateurs.")}</p>
-        <ul className="mt-1 flex flex-col gap-1.5">{m.proxmox.map((p) => (
-          <li key={p.ip} className="flex flex-wrap items-center gap-2"><b>{p.name}</b><span className="text-dim">{p.ip}, {tx("lu {0}", how(p.via))}</span>
-            <button type="button" className={quiet} onClick={() => openConnector({ type: "proxmox", name: p.name, url: `https://${p.ip}:8006` })}>{tx("Créer le connecteur")}</button></li>
-        ))}</ul>
-      </section>}
-      {m.unused.length > 0 && <section>
-        <h3 className="font-bold">{tx("Facultatif : retirer les droits devenus inutiles")}</h3>
-        <p className="mt-1 text-muted">{tx("L'agent ne lit plus ces applications, mais garde le droit de le faire. Pour le retirer, collez la commande sur la machine, en root ou avec sudo. Le reste est gardé.")}</p>
-        <ul className="mt-1 flex flex-col gap-2">{m.unused.map((u) => {
-          const command = changeCommand(u.url || location.origin, `MSV_DROP=${u.drop.join(",")}`, m.tls);
-          return (
-            <li key={u.ip}>
-              <details><summary className="cursor-pointer"><b>{u.name}</b> <span className="text-dim">{u.ip} · {u.drop.map((d) => RIGHT[d] ?? d).join(", ")}</span></summary>
-                {command && <div className="mt-1.5"><Copyable text={command} /></div>}</details>
-            </li>
-          );
-        })}</ul>
-      </section>}
+    <div className="flex flex-col gap-4">
+      {m.proxmox.length > 0 && <Group title={tx("Conseillé : lire Proxmox par son API")}
+        text={tx("Il faut un jeton en lecture seule. La lecture actuelle continue tant que l'API ne répond pas. Température et ventilateurs ne sont pas donnés par l'API.")}>
+        {m.proxmox.map((p) => <Line key={p.ip} app="Proxmox VE" machine={p.name} ip={p.ip} state={tx("lu {0}", how(p.via))}
+          action={<button type="button" className={small} onClick={() => openConnector({ type: "proxmox", name: p.name, url: `https://${p.ip}:8006` })}>{tx("Créer le connecteur")}</button>} />)}
+      </Group>}
+      {m.unused.length > 0 && <Group title={tx("Facultatif : retirer les droits devenus inutiles")}
+        text={tx("L'agent ne lit plus ces applications, mais garde le droit de le faire. La commande se colle sur la machine, en root ou avec sudo ; le reste est gardé.")}>
+        {m.unused.map((u) => <Unused key={u.ip} u={u} tls={m.tls} />)}
+      </Group>}
+      {m.done.length > 0 && <Group title={tx("Repris, rien à faire")}>
+        {m.done.map((d) => <Line key={d.ip} app="AdGuard Home" machine={d.name} ip={d.ip} state={tx("lu {0} comme avant", how(d.via))}
+          action={<a href={`#settings/connectors/adguard/${encodeURIComponent(d.name)}`} className="text-xs text-muted hover:text-txt hover:underline">{tx("Ouvrir")}</a>} />)}
+      </Group>}
     </div>
   );
 }
@@ -68,7 +88,7 @@ export function useMoves(): Moves | null {
 const HINT = "apps-moved";   // validated once, it leaves both pages in this browser; Appearance shows it again with the other hints
 
 function Noted() {
-  return <button type="button" className={`${quiet} shrink-0`} onClick={() => hideHint(HINT)}><Check size={14} aria-hidden />{tx("C'est noté")}</button>;
+  return <button type="button" className={`${small} shrink-0`} onClick={() => hideHint(HINT)}><Check size={14} aria-hidden />{tx("C'est noté")}</button>;
 }
 
 /** On Agents and SSH › Agents: a hint of one line (the look of InfoNote), opened for the detail; it is no section of the page */
@@ -76,12 +96,12 @@ export function MovesNote({ m }: Readonly<{ m: Moves }>) {
   const { hidden } = useHints(HINT), todo = movesCount(movesToDo(m));
   if (hidden || !movesCount(m)) return null;
   return (
-    <div role="note" className="flex items-start gap-3 rounded-lg border border-l-4 border-link/40 border-l-link bg-link/5 px-3 py-2 text-xs text-muted">
+    <div role="note" className="flex items-start gap-3 rounded-lg border border-line bg-bg2/40 px-3 py-2 text-xs text-muted">
       <details className="min-w-0 flex-1 py-1">
         <summary className="cursor-pointer">
           <Info size={14} className="mx-1 inline text-link" aria-hidden />{tx("Applications passées aux connecteurs")}{" · "}{todo ? <b className="text-txt">{plural(todo, "conseil")}</b> : tx("rien à faire")}
         </summary>
-        <div className="mt-2"><MovesList m={m} /></div>
+        <div className="mt-3 pb-1"><MovesList m={m} /></div>
       </details>
       <Noted />
     </div>
@@ -93,8 +113,8 @@ export function AppsMovedBanner() {
   const todo = moves && movesToDo(moves);
   if (hidden || !todo || !movesCount(todo)) return null;
   return (
-    <aside className="rounded-2xl border border-link/50 bg-link/5 px-4 py-3" aria-label={tx("À faire après la mise à jour")}>
-      <div className="mb-2 flex items-center gap-3">
+    <aside className="rounded-2xl border border-line bg-bg2/40 px-4 py-3" aria-label={tx("À faire après la mise à jour")}>
+      <div className="mb-3 flex items-center gap-3">
         <ListChecks size={18} className="shrink-0 text-link" aria-hidden />
         <b className="min-w-0 flex-1 text-sm">{tx("À faire après la mise à jour")}</b>
         <Noted />

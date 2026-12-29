@@ -69,7 +69,7 @@ signale ce qui demande votre attention.
 - **Un seul conteneur** : collecte, veille, santé, sauvegardes, comptes, API et page web.
 - Un **assistant de démarrage** : une décision à la fois, qui recommande la façon la plus simple de lire chaque machine.
 - **Machines** lues par un petit agent (Linux et Windows), par SSH là où aucun agent ne peut être installé, par leur propre API (ESXi, NAS, box), ou simplement par ping.
-- **Une règle simple** : l'agent lit la machine, les connecteurs lisent les applications. Une application n'est lue que par un connecteur que vous voyez, testez et pouvez couper.
+- **Une règle simple** : l'agent lit la machine, les connecteurs lisent les applications. AdGuard Home, Nginx Proxy Manager et les autres ont chacun un connecteur que vous voyez, testez et pouvez couper.
 - **Plus de 80 connecteurs** : Nginx Proxy Manager, AdGuard Home, Home Assistant, Proxmox, UniFi, MynetworK, Beszel, Ollama, Frigate… (lesquels sont éprouvés : voir [Connecteurs](docs/connectors.fr.md)).
 - **Cadres en direct avec historique** : joignabilité, santé, processeur et mémoire, services, sauvegardes, et le débit de votre accès Internet (Freebox et UniFi), sur 24 heures, 3 jours ou 7 jours.
 - **Un historique** de chaque événement, avec ce qui l'a détecté et d'où vient l'information.

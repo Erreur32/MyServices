@@ -3,13 +3,16 @@
 import type { Health } from "../types";
 import { splitHostName } from "./format";
 
-export type F2bState = "rising" | "usual" | "calm" | "unread" | "absent";
+export type F2bState = "rising" | "usual" | "calm" | "unread" | "elsewhere" | "absent";
 export interface MachineF2b {
   id: string; name: string; ip: string; via: string; state: F2bState;
   jails: { name: string; banned: number }[]; total: number; peak: number | null; usual: number | null; rule?: string;
 }
 
-export const STATE_ORDER: F2bState[] = ["rising", "usual", "unread", "calm", "absent"];
+export const STATE_ORDER: F2bState[] = ["rising", "usual", "unread", "calm", "elsewhere", "absent"];
+
+/** No figure of its own: refused, left to BanviewR, or not installed */
+export const NOT_READ = new Set<F2bState>(["unread", "elsewhere", "absent"]);
 
 /** One row per machine whose health pass looked for Fail2ban, the ones to look at first */
 export function machineFail2ban(health: Health | null): MachineF2b[] {
@@ -18,7 +21,7 @@ export function machineFail2ban(health: Health | null): MachineF2b[] {
     if (!f) return [];
     const [name, ip] = splitHostName(h.name);
     const total = f.total ?? 0;
-    let state: F2bState = "absent";
+    let state: F2bState = f.elsewhere ? "elsewhere" : "absent";
     if (f.available && (!f.access || f.down)) state = "unread";
     else if (f.available && f.rising) state = "rising";
     else if (f.available) state = total > 0 ? "usual" : "calm";
@@ -27,4 +30,4 @@ export function machineFail2ban(health: Health | null): MachineF2b[] {
 }
 
 /** Machines whose Fail2ban answers: the ones the table and the figures count */
-export const readF2b = (rows: MachineF2b[]): MachineF2b[] => rows.filter((r) => r.state !== "absent" && r.state !== "unread");
+export const readF2b = (rows: MachineF2b[]): MachineF2b[] => rows.filter((r) => !NOT_READ.has(r.state));

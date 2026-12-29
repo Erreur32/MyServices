@@ -63,8 +63,9 @@ def run(config: Path, meta: Path, read_by_agent: Callable[[str], bool]) -> list[
         return None
     added = adguards(raw.get("connectors") or [], todo, read_by_agent)
     if added:
-        if config.exists():
-            shutil.copy2(config, config.with_name(config.name + SUFFIX))
+        copy = config.with_name(config.name + SUFFIX)
+        if config.exists() and not copy.exists():   # the settings of before the first change, never those of a later one
+            shutil.copy2(config, copy)
         raw["connectors"] = [*(raw.get("connectors") or []), *added]
     raw["apps_moved"] = sorted({*(done or ()), *todo})
     from connectors.settings import _write

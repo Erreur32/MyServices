@@ -24,12 +24,13 @@ Step by step, with the way back: [MIGRATION.md](MIGRATION.md).
 
 ### Changed
 - **AdGuard Home is always a connector.** The ones a machine declared become connectors by themselves, read the way they were (agent or SSH). An AdGuard Home found later is proposed, no longer wired without asking.
-- **The agent stops reading what nothing uses** (agent v25): local DNS and Nginx Proxy Manager without a connector, Proxmox VE once its API answers, Fail2ban when BanviewR follows the machine. It starts again at its next report as soon as that is no longer true.
+- **The agent stops reading what nothing uses** (agent v25): local DNS and Nginx Proxy Manager without a connector, Proxmox VE once its API answers, Fail2ban when BanviewR follows the machine. It starts again at its next report as soon as that is no longer true. A Proxmox VE connector that stops answering gives its host back to the agent or SSH, and the Fail2ban page says « Read by BanviewR » for the machines left to it.
 - **Nginx Proxy Manager read by the agent is set in its connector**: address, automatic updates and version of `npm-api.sh`, and the command to paste. Its box leaves the install page of the agent. What is in place keeps working.
 - **SSH is no longer advised** where the agent or an API is enough. Accesses already in place keep working.
 
 ### Added
 - **AdGuard Home connector, « Machine agent » mode**: no password and no SSH.
+- **Proxmox VE and ESXi read over SSH** are now proposed in Connectors › Found, to link: their API is the better way.
 - **BIND, Unbound and CoreDNS** found on a machine propose the « Local DNS » connector.
 - **A backup folder the agent may not read** is said as such, no longer as « missing », with the command that allows it.
 - **Linux installer**: `MSV_ADD=dns`, `npm` or `backups` adds one reading, `MSV_DROP=dns,npm,pve,fail2ban` takes rights away. Both keep the token and the other options.

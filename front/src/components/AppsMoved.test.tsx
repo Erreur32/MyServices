@@ -28,7 +28,9 @@ describe("applications moved to their connector", () => {
   });
   it("gives each machine the command that takes back only what it no longer needs", () => {
     const out = html({ unused: [{ name: "pve", ip: "10.0.0.3", url: "http://10.0.0.1:8090", drop: ["dns", "pve"] }] });
-    expect(out).toContain("MSV_URL=http://10.0.0.1:8090 MSV_DROP=dns,pve bash");
+    expect(out).toContain("Voir la commande");
+    expect(out).toContain("DNS local, Proxmox VE");
+    expect(changeCommand("http://10.0.0.1:8090", "MSV_DROP=dns,pve")).toContain("MSV_URL=http://10.0.0.1:8090 MSV_DROP=dns,pve bash");
   });
 });
 

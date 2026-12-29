@@ -68,7 +68,7 @@ tells you what needs your attention.
 - **A single container**: collection, watcher, health checks, backups, accounts, API and web page.
 - A **setup assistant**: one decision at a time, and it recommends the simplest way to read each machine.
 - **Machines** read by a small agent (Linux and Windows), over SSH where no agent can be installed, through their own API (ESXi, NAS, box), or simply by ping.
-- **One simple rule**: the agent reads the machine, connectors read the applications. An application is read only through a connector you can see, test and turn off.
+- **One simple rule**: the agent reads the machine, connectors read the applications. AdGuard Home, Nginx Proxy Manager and the others each have a connector you can see, test and turn off.
 - **More than 80 connectors**: Nginx Proxy Manager, AdGuard Home, Home Assistant, Proxmox, UniFi, MynetworK, Beszel, Ollama, Frigate… (which ones are proven: see [Connectors](docs/connectors.md)).
 - **Live tiles with a history**: reachability, health, processor and memory, services, backups, and the speed of your Internet link (Freebox and UniFi), over 24 hours, 3 days or 7 days.
 - **A history** of every event, with what detected it and where the data came from.

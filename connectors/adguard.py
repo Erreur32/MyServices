@@ -196,7 +196,3 @@ class AdGuard(Connector):
             raise ConnectorError(f"SSH {alias} : {err.strip()[-200:]}")
         return parse_yaml(body)
 
-    @classmethod
-    def discover(cls, image: str, ip: str, ports: list) -> dict | None:
-        web = next((h for h, c in ports if c in (3000, 80)), None)
-        return {"url": f"http://{ip}:{web}", "ip": ip} if web else {"ip": ip}

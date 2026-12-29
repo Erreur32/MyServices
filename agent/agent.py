@@ -374,8 +374,8 @@ def smart_disks(out, allowed):
 def collect(skip=()):
     cmds, cache, now = {}, load_cache(), time.time()
     for cmd in COMMANDS:
-        if "fail2ban" in skip and FAIL2BAN_TEST in cmd:   # kept under the name the server knows, without its Fail2ban part
-            cmds[cmd] = list(run(cmd.replace(FAIL2BAN_TEST, "false"), 20))
+        if "fail2ban" in skip and FAIL2BAN_TEST in cmd:   # kept under the name the server knows, its Fail2ban part only says so
+            cmds[cmd] = list(run(cmd.replace(FAIL2BAN_TEST, FAIL2BAN_TEST + " && echo ELSEWHERE; false"), 20))
             continue
         cmds[cmd] = list(run_cached(cmd, 40 if any(s in cmd for s in SLOW) else 20, CACHED.get(cmd), cache, now))
     # SMART: one command per disk found (an NVMe namespace is asked through its controller), same rule as the SSH collection
