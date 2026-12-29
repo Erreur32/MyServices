@@ -34,6 +34,7 @@ Step by step, with the way back: [MIGRATION.md](MIGRATION.md).
 - **Filters are switches, on every page**: what filters a list now looks the same everywhere and shows at once that it turns on and off. A second click on a filter takes it off. The choices of display (cards or table, period, grouping) keep their look.
 - **Tabs of every page**: each tab has its own ground, and the open one a soft tint of the theme colour.
 - **Buttons in place of blue links**: every action and every way to another page is now a small button; a name, a count or an address stays plain text and takes the colour of the theme on hover.
+- **Notifications › Channels**: one compact card per channel, with its switch, the active rules that use it and its last sending, in place of lines across the page.
 - **Discovery**: the rhythm of the network search (« every 6 h ») opens its setting, ready to change.
 - **Side menu**: the version stands next to the logo, and the button that folds the menu is a plain icon.
 - **« Fleet in figures » is a tab of Availability**, no longer an entry of the menu; its address has not changed.
