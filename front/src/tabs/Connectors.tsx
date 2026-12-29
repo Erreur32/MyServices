@@ -26,6 +26,7 @@ import { tx } from "../lib/i18n";
 import { searchHit, useSort } from "../lib/filter";
 import { savedFor } from "../lib/savedFor";
 import { runningTip, stoppedTip } from "../lib/runState";
+import { fieldSize, ownLine, SIZE, type FieldSize } from "../lib/connectorFieldSize";
 import { fieldFrames } from "../lib/connectorGroups";
 import { serviceAt, setupCommand } from "../lib/connectorSetup";
 import { detectedValue, type DetectedValue } from "../lib/detectedValue";
@@ -587,8 +588,24 @@ function Required({ text }: Readonly<{ text: string }>) {
   return <span className="font-semibold text-txt">{text}<b className="ml-0.5 text-bad" title={tx("requis")} aria-label={tx("requis")}>*</b></span>;
 }
 
-function FieldGroup({ title, stacked, children }: Readonly<{ title: string; stacked: boolean; children: ReactNode }>) {
-  return <section><h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">{title}</h4><div className={`grid gap-x-4 gap-y-3 ${stacked ? "" : "sm:grid-cols-2"}`}>{children}</div></section>;
+/** A titled frame whose fields follow each other on a line, each as wide as what it holds */
+function FieldGroup({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
+  return (
+    <section className="overflow-hidden rounded-lg border border-line/60">
+      <h4 className="border-b border-line/60 bg-bg px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted">{title}</h4>
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-3 p-3">{children}</div>
+    </section>
+  );
+}
+
+/** One field in its frame: label on one line, input at its size, help under it */
+function SizedField({ size, line, label, help, children }: Readonly<{ size: FieldSize; line: boolean; label: ReactNode; help?: ReactNode; children: ReactNode }>) {
+  return (
+    <div className={`min-w-0 max-w-full ${line ? "basis-full" : ""}`}>
+      <Field label={<span className="sm:whitespace-nowrap">{label}</span>}><span className={`block ${SIZE[size]}`}>{children}</span></Field>
+      {help && <div className={`mt-1 ${line ? "max-w-[32rem]" : SIZE[size]}`}>{help}</div>}
+    </div>
+  );
 }
 
 function Figure({ f }: Readonly<{ f: CardView["figures"][number] }>) {
@@ -646,7 +663,7 @@ function FieldInput({ f, v, box, need, kept, inst, picksMachine, aliases, device
       reveal={reveal} />
   );
   if (f.name === "every") return (   // minutes, within what connectors/base.py period() keeps
-    <span className="flex items-center gap-2"><input className={`${box} !w-28`} type="number" inputMode="numeric" min={1} max={1440} step={1} value={text} placeholder={tx("défaut")} onChange={(e) => put(e.target.value)} /><span className="text-sm text-muted">{tx("minutes")}</span></span>
+    <span className="flex items-center gap-2"><input className={box} type="number" inputMode="numeric" min={1} max={1440} step={1} value={text} placeholder={tx("défaut")} onChange={(e) => put(e.target.value)} /><span className="text-sm text-muted">{tx("minutes")}</span></span>
   );
   return (
     <input className={box} type={f.kind === "number" ? "number" : "text"} autoComplete="off"
@@ -719,8 +736,9 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
     const need = needed(f), box = fieldBox(need, !kept && (v === undefined || v === ""));
     const input = <FieldInput f={f} v={v} box={box} need={need} kept={!!kept} inst={inst} picksMachine={!!modeDef} aliases={aliases} devices={devices} put={(x) => setConf({ ...conf, [f.name]: x })} />;
     const help = f.help && <span className="text-xs text-dim">{tx(f.help)}</span>;
-    if (f.kind === "bool") return <div key={f.name} className="flex flex-col gap-1"><label className="flex items-center gap-2 text-sm text-muted">{input}{tx(f.label)}</label>{help}</div>;
-    return <Field key={f.name} label={need ? <Required text={tx(f.label)} /> : tx(f.label)}>{input}{help}</Field>;
+    if (f.kind === "bool") return <div key={f.name} className="flex basis-full flex-col gap-1"><label className="flex items-center gap-2 text-sm text-muted">{input}{tx(f.label)}</label>{help}</div>;
+    const icons = f.choices.some((c) => appIcon([c]));   // a row of icon buttons takes the room it needs
+    return <SizedField key={f.name} size={icons ? "full" : fieldSize(f)} line={icons || ownLine(f)} label={need ? <Required text={tx(f.label)} /> : tx(f.label)} help={help}>{input}</SizedField>;
   };
   const fields = <>
       {modeDef && (
@@ -736,14 +754,14 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
           <InfoNote>{tx(modeDef.help)}</InfoNote>
         </div>
       )}
-      <FieldGroup title={tx("Obligatoire")} stacked={!!inst}>
-        <Field label={<Required text={tx("Nom de l'instance (unique pour ce type)")} />}>
+      <FieldGroup title={tx("Obligatoire")}>
+        <SizedField size="wide" line label={<Required text={tx("Nom de l'instance (unique pour ce type)")} />}>
           <input className={fieldBox(true, !name)} required maxLength={64} value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
+        </SizedField>
         {alone.filter(needed).map(renderField)}
       </FieldGroup>
-      {fieldFrames(shown).map((g) => <FieldGroup key={g.title} title={g.title} stacked={!!inst}>{g.fields.map(renderField)}</FieldGroup>)}
-      {alone.some((f) => !needed(f)) && <FieldGroup title={tx("Facultatif")} stacked={!!inst}>{alone.filter((f) => !needed(f)).map(renderField)}</FieldGroup>}
+      {fieldFrames(shown).map((g) => <FieldGroup key={g.title} title={g.title}>{g.fields.map(renderField)}</FieldGroup>)}
+      {alone.some((f) => !needed(f)) && <FieldGroup title={tx("Facultatif")}>{alone.filter((f) => !needed(f)).map(renderField)}</FieldGroup>}
       {type.type === "npm" && mode === "script" && <NpmScript conf={conf} setConf={setConf} version={type.script} />}
       {type.tested.length > 0 && <p className="text-xs text-dim">{tx("Versions testées :")} {type.tested.join(", ")}</p>}
   </>;
@@ -793,7 +811,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
         </div>
       )}
       {inst ? (
-        <div className="grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
+        <div className="grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-4">{fields}</div>
           <div className="flex min-w-0 flex-col gap-3">{aside}{extras}{buttons}</div>
         </div>
