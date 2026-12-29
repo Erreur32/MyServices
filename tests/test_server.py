@@ -217,6 +217,7 @@ class Http(unittest.TestCase):
             r = self.c.get(old, follow_redirects=False)
             self.assertEqual((r.status_code, r.headers["location"]), (302, new), old)       # pages and files: redirected to the root
         self.assertEqual(self.c.get("/myservices/api/v1/status").status_code, 200)           # API: answered in place (agents, tokens, scripts)
+        server.TASKS["collect"]["trigger"] = server.time.time()   # « too soon » for both: no real collection starts, whatever test ran before
         self.assertEqual(self.c.post("/myservices/api/v1/refresh", headers={"Origin": "http://testserver"}).status_code, self.c.post("/api/v1/refresh").status_code)
 
     def test_old_prefix_redirect_never_leaves_the_site(self):
