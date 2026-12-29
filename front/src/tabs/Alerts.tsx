@@ -4,7 +4,7 @@
 import { Bell, ChevronDown, ChevronUp, History, ListChecks, Pencil, Plus, Send, Trash2, Webhook } from "lucide-react";
 import { useCallback, useEffect, useState, type SubmitEvent } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
-import { Field, NoteLine, Switch } from "../components/form";
+import { Field, NoteLine } from "../components/form";
 import { IconChoice } from "../components/IconChoice";
 import { act, danger, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { Badge, Card, ChipButton, Count, Dim, Table, Td, Th } from "../components/ui";
@@ -16,6 +16,7 @@ import { InfoNote } from "../components/InfoNote";
 import { useOffKinds } from "../components/OffKinds";
 import { linkedFirst } from "../lib/alertKinds";
 import { Overlay } from "../components/Overlay";
+import { AddTile, Fact, TileCard, TileGrid, tileButton } from "../components/TileCard";
 import { FORMAT_DEFAULT, FormatEditor, FormatPreview } from "../components/ChannelFormat";
 
 /** Logo de chaque type de canal (public/icons, simple-icons) ; le webhook générique n'a pas de marque : icône d'objet */
@@ -76,22 +77,14 @@ export function Alerts({ part }: Readonly<{ part: "channels" | "rules" | "sent" 
 
 // ── Canaux ──
 
-/** Cards of a fixed width, side by side: a channel says little, a line across the page would be mostly empty */
-const CHANNEL_GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),23rem))] gap-4";
-
 function Channels({ st, reload }: Readonly<{ st: AlertsState; reload: () => void }>) {
   const [adding, setAdding] = useState(false);
   return (
     <>
-      <ul className={CHANNEL_GRID} aria-label={tx("Canaux")}>
+      <TileGrid label={tx("Canaux")}>
         {st.channels.map((c) => <ChannelCard key={c.id} c={c} st={st} reload={reload} />)}
-        <li>
-          <button type="button" onClick={() => setAdding(true)}
-            className="flex h-full min-h-[11rem] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line p-4 text-sm text-muted transition-colors hover:border-link hover:bg-link/5 hover:text-txt">
-            <Plus size={20} aria-hidden /><b>{tx("Ajouter un canal")}</b><span className="text-xs text-dim">{Object.values(TYPES).map((x) => x.label).join(" · ")}</span>
-          </button>
-        </li>
-      </ul>
+        <AddTile label={tx("Ajouter un canal")} hint={Object.values(TYPES).map((x) => x.label).join(" · ")} onClick={() => setAdding(true)} />
+      </TileGrid>
       {adding && <Overlay wide form title={<><Plus size={18} aria-hidden />{tx("Ajouter un canal")}</>} onClose={() => setAdding(false)}>
         <ChannelForm onDone={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />
       </Overlay>}
@@ -111,8 +104,7 @@ function LastSent({ s }: Readonly<{ s?: AlertSent }>) {
 }
 
 function ChannelCard({ c, st, reload }: Readonly<{ c: AlertChannel; st: AlertsState; reload: () => void }>) {
-  const [note, setNote] = useState<Note>(null);
-  const [edit, setEdit] = useState(false), [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<Note>(null), [edit, setEdit] = useState(false), [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<unknown>, done: string, again = true) => {
     setBusy(true);
     if (await act(fn, done, setNote) && again) reload();
@@ -120,35 +112,24 @@ function ChannelCard({ c, st, reload }: Readonly<{ c: AlertChannel; st: AlertsSt
   };
   const rules = st.rules.filter((r) => r.enabled && r.channels.includes(c.id));
   const last = st.sent.filter((s) => s.channel === c.name).reduce<AlertSent | undefined>((a, s) => (a && a.ts > s.ts ? a : s), undefined);
+  const path = `alerts/channels/${c.id}`;
   return (
-    <li className="flex min-h-[11rem] flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
-      <div className="flex items-center gap-3 border-b border-line/60 bg-bg px-4 py-3">
-        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-bg2 [&>*]:h-5 [&>*]:w-5 ${c.enabled ? "" : "opacity-50 grayscale"}`}>{CHANNEL_ICON[c.type]}</span>
-        <div className="min-w-0 flex-1"><b className="block truncate" title={c.name}>{c.name}</b><span className="block text-xs text-dim">{TYPES[c.type].label}</span></div>
-        <Switch on={c.enabled} disabled={busy} label={c.enabled ? tx("Couper ce canal") : tx("Réactiver ce canal")}
-          onChange={(on) => void run(() => send("PATCH", `alerts/channels/${c.id}`, { enabled: on }), on ? tx("canal réactivé") : tx("canal coupé"))} />
-      </div>
-      <dl className="grid flex-1 grid-cols-[auto_minmax(0,1fr)] content-start gap-x-4 gap-y-1.5 px-4 py-3 text-sm">
-        <dt className="text-dim">{tx("Envoi vers")}</dt><dd className="truncate" title={channelTarget(c)}>{channelTarget(c)}</dd>
-        <dt className="text-dim">{tx("Règles actives")}</dt><dd title={rules.map((r) => r.name).join("\n") || undefined}>{rules.length || <span className="text-warn">{tx("aucune")}</span>}</dd>
-        <dt className="text-dim">{tx("Dernier envoi")}</dt><dd className="truncate"><LastSent s={last} /></dd>
-      </dl>
-      <div className="flex items-center gap-1.5 border-t border-line/60 px-4 py-2.5">
-        {confirm ? <>
-          <span className="mr-auto text-sm">{tx("Supprimer ce canal ?")}</span>
-          <button type="button" className={`${danger} px-2.5 py-1 text-xs`} disabled={busy} onClick={() => void run(() => send("DELETE", `alerts/channels/${c.id}`), tx("canal supprimé"))}>{tx("Supprimer")}</button>
-          <button type="button" className={`${quiet} px-2.5 py-1 text-xs`} onClick={() => setConfirm(false)}>{tx("Annuler")}</button>
-        </> : <>
-          <button type="button" className={`${quiet} px-2.5 py-1 text-xs`} disabled={busy} onClick={() => void run(() => send("POST", `alerts/channels/${c.id}/test`), tx("message d'essai envoyé : vérifier qu'il est arrivé"), false)}><Send size={13} aria-hidden />{tx("Essayer")}</button>
-          <button type="button" className={`${quiet} px-2.5 py-1 text-xs`} onClick={() => setEdit(true)}><Pencil size={13} aria-hidden />{tx("Modifier")}</button>
-          <button type="button" className="ml-auto rounded-md p-1.5 text-dim hover:bg-bad/10 hover:text-bad" onClick={() => setConfirm(true)} aria-label={tx("Supprimer {0}", c.name)} title={tx("Supprimer {0}", c.name)}><Trash2 size={15} aria-hidden /></button>
-        </>}
-      </div>
-      {note && <div className="px-4 pb-2.5"><NoteLine note={note} /></div>}
+    <TileCard icon={CHANNEL_ICON[c.type]} name={c.name} kind={TYPES[c.type].label} on={c.enabled} busy={busy} note={note}
+      toggle={{ label: c.enabled ? tx("Couper ce canal") : tx("Réactiver ce canal"), run: (on) => void run(() => send("PATCH", path, { enabled: on }), on ? tx("canal réactivé") : tx("canal coupé")) }}
+      remove={{ ask: tx("Supprimer ce canal ?"), run: () => void run(() => send("DELETE", path), tx("canal supprimé")) }}
+      facts={<>
+        <Fact label={tx("Envoi vers")} title={channelTarget(c)}>{channelTarget(c)}</Fact>
+        <Fact label={tx("Règles actives")} title={rules.map((r) => r.name).join("\n") || undefined}>{rules.length || <span className="text-warn">{tx("aucune")}</span>}</Fact>
+        <Fact label={tx("Dernier envoi")}><LastSent s={last} /></Fact>
+      </>}
+      actions={<>
+        <button type="button" className={tileButton} disabled={busy} onClick={() => void run(() => send("POST", `${path}/test`), tx("message d'essai envoyé : vérifier qu'il est arrivé"), false)}><Send size={13} aria-hidden />{tx("Essayer")}</button>
+        <button type="button" className={tileButton} onClick={() => setEdit(true)}><Pencil size={13} aria-hidden />{tx("Modifier")}</button>
+      </>}>
       {edit && <Overlay wide form title={<><Pencil size={18} aria-hidden />{tx("Modifier « {0} »", c.name)}</>} onClose={() => setEdit(false)}>
         <ChannelForm channel={c} onDone={() => { setEdit(false); reload(); }} onCancel={() => setEdit(false)} />
       </Overlay>}
-    </li>
+    </TileCard>
   );
 }
 
@@ -216,60 +197,49 @@ export function ChannelForm({ channel, onDone, onCancel }: Readonly<{ channel?: 
 
 function Rules({ st, reload }: Readonly<{ st: AlertsState; reload: () => void }>) {
   const [adding, setAdding] = useState(false);
+  const ready = st.channels.length > 0;
   return (
-    <Card>
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-bold"><ListChecks size={16} aria-hidden />{tx("Règles")} <Count n={st.rules.length} /></h2>
-        {!adding && <button type="button" className={quiet} onClick={() => setAdding(true)} disabled={!st.channels.length} title={st.channels.length ? undefined : tx("ajouter d'abord un canal")}><Plus size={14} />{tx("Nouvelle règle")}</button>}
-      </div>
-      {st.rules.length === 0 && !adding && <p className="text-sm text-muted">{tx("Aucune règle : « Nouvelle règle » propose des modèles prêts à relire.")}</p>}
-      <ul className="flex flex-col gap-2">
-        {st.rules.map((r) => <RuleRow key={r.id} r={r} st={st} reload={reload} />)}
-      </ul>
+    <>
+      <TileGrid label={tx("Règles")}>
+        {st.rules.map((r) => <RuleCard key={r.id} r={r} st={st} reload={reload} />)}
+        <AddTile label={tx("Nouvelle règle")} hint={ready ? tx("vide ou depuis un modèle") : tx("ajouter d'abord un canal")} disabled={!ready} onClick={() => setAdding(true)} />
+      </TileGrid>
       {adding && <Overlay medium form title={<><Plus size={18} aria-hidden />{tx("Nouvelle règle")}</>} onClose={() => setAdding(false)}>
         <RuleForm st={st} onDone={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />
       </Overlay>}
-    </Card>
+    </>
   );
 }
 
 const kindLabel = (st: AlertsState, k: string) => st.kinds.find((x) => x.id === k)?.label || k;
 
-function RuleRow({ r, st, reload }: Readonly<{ r: AlertRule; st: AlertsState; reload: () => void }>) {
-  const [note, setNote] = useState<Note>(null), [edit, setEdit] = useState(false), [confirm, setConfirm] = useState(false);
+/** « 1 h », « 15 min »; "" for no delay */
+export function delayText(min: number): string {
+  if (!min) return "";
+  return min >= 60 ? `${min / 60} h` : `${min} min`;
+}
+
+function RuleCard({ r, st, reload }: Readonly<{ r: AlertRule; st: AlertsState; reload: () => void }>) {
+  const [note, setNote] = useState<Note>(null), [edit, setEdit] = useState(false);
   const run = async (fn: () => Promise<unknown>, done: string) => { if (await act(fn, done, setNote)) reload(); };
-  const names = r.channels.map((id) => st.channels.find((c) => c.id === id)?.name).filter(Boolean);
+  const names = r.channels.map((id) => st.channels.find((c) => c.id === id)?.name).filter(Boolean).join(", ");
+  const kinds = r.kinds.map((k) => kindLabel(st, k)), only = [r.machine, r.match].filter(Boolean).map((x) => `« ${x} »`).join(" · ");
+  const path = `alerts/rules/${r.id}`;
   return (
-    <li className={`rounded-xl border bg-bg2/30 px-3 py-2.5 ${r.enabled ? "border-line" : "border-line/60 opacity-75"}`}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-bg2"><Bell size={17} className={r.enabled ? "text-link" : "text-dim"} aria-hidden /></span>
-        <div className="min-w-[220px] flex-1">
-          <b>{r.name}</b>
-          <div className="mt-0.5 text-xs text-muted">{r.kinds.map((k) => kindLabel(st, k)).join(" · ")}</div>
-          <div className="mt-0.5 text-xs text-dim">
-            → {names.length ? names.join(", ") : tx("aucun canal")}
-            {r.machine && tx(" · machine « {0} »", r.machine)}{r.match && tx(" · contient « {0} »", r.match)}
-            {` · ${r.cooldown_min ? tx("pas plus d'une fois en {0}", r.cooldown_min >= 60 ? `${r.cooldown_min / 60} h` : `${r.cooldown_min} min`) : tx("sans délai")}`}
-            {r.resolved && tx(" · retours à la normale")}
-          </div>
-        </div>
-        <Badge tone={r.enabled ? "ok" : "off"}>{r.enabled ? tx("active") : tx("désactivée")}</Badge>
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          <button type="button" className={quiet} onClick={() => void run(() => send("PATCH", `alerts/rules/${r.id}`, { enabled: !r.enabled }), r.enabled ? tx("règle désactivée") : tx("règle activée"))}>
-            {r.enabled ? tx("Désactiver") : tx("Activer")}
-          </button>
-          <button type="button" className={quiet} onClick={() => setEdit(!edit)} aria-expanded={edit}><Pencil size={14} />{tx("Modifier")}</button>
-          {confirm ? <>
-            <button type="button" className={danger} onClick={() => void run(() => send("DELETE", `alerts/rules/${r.id}`), tx("règle supprimée"))}>{tx("Confirmer")}</button>
-            <button type="button" className={quiet} onClick={() => setConfirm(false)}>{tx("Annuler")}</button>
-          </> : <button type="button" className={danger} onClick={() => setConfirm(true)}><Trash2 size={14} />{tx("Supprimer")}</button>}
-        </div>
-      </div>
+    <TileCard icon={<Bell className="text-link" aria-hidden />} name={r.name} kind={r.resolved ? tx("avec les retours à la normale") : tx("sans les retours à la normale")} on={r.enabled} note={note}
+      toggle={{ label: r.enabled ? tx("Désactiver") : tx("Activer"), run: (on) => void run(() => send("PATCH", path, { enabled: on }), on ? tx("règle activée") : tx("règle désactivée")) }}
+      remove={{ ask: tx("Supprimer cette règle ?"), run: () => void run(() => send("DELETE", path), tx("règle supprimée")) }}
+      facts={<>
+        <Fact label={tx("Prévenir pour")} title={kinds.join("\n")}>{kinds.join(", ")}</Fact>
+        {only && <Fact label={tx("Seulement")} title={only}>{only}</Fact>}
+        <Fact label={tx("Au plus")}>{r.cooldown_min ? tx("une fois en {0}", delayText(r.cooldown_min)) : tx("sans délai")}</Fact>
+        <Fact label={tx("Canaux")} title={names || undefined}>{names || <span className="text-warn">{tx("aucun canal")}</span>}</Fact>
+      </>}
+      actions={<button type="button" className={tileButton} onClick={() => setEdit(true)}><Pencil size={13} aria-hidden />{tx("Modifier")}</button>}>
       {edit && <Overlay medium form title={<><Pencil size={18} aria-hidden />{tx("Modifier « {0} »", r.name)}</>} onClose={() => setEdit(false)}>
         <RuleForm st={st} rule={r} onDone={() => { setEdit(false); reload(); }} onCancel={() => setEdit(false)} />
       </Overlay>}
-      <NoteLine note={note} />
-    </li>
+    </TileCard>
   );
 }
 

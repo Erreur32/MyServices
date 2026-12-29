@@ -1,17 +1,18 @@
 // Réglages → Notifications : des messages que l'on compose soi-même (rapports de machines à heure fixe, événements en direct filtrés),
 // envoyés sur les mêmes canaux que les alertes. Des exemples fonctionnels s'ajoutent d'un clic ; « Envoyer maintenant » envoie un vrai message.
-import { BarChart3, Bell, CalendarClock, History, Pencil, Plus, Radio, Send, Sparkles, Trash2 } from "lucide-react";
+import { BarChart3, CalendarClock, History, Pencil, Plus, Radio, Send } from "lucide-react";
 import { useCallback, useEffect, useState, type SubmitEvent } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { Overlay } from "../components/Overlay";
-import { Field, NoteLine, Switch } from "../components/form";
+import { Field, NoteLine } from "../components/form";
 import { IconChoice } from "../components/IconChoice";
 import { Badge, Card, Count, Dim } from "../components/ui";
 import { dateTime } from "../lib/format";
-import { act, danger, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
+import { act, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
 import type { AlertChannel, NotificationItem, NotificationsState } from "../types";
-import { CHANNEL_ICON, NO_SOURCE } from "./Alerts";
+import { AddTile, Fact, TileCard, TileGrid, tileButton } from "../components/TileCard";
+import { CHANNEL_ICON, delayText, NO_SOURCE } from "./Alerts";
 import { useOffKinds } from "../components/OffKinds";
 import { linkedFirst } from "../lib/alertKinds";
 import { InfoNote } from "../components/InfoNote";
@@ -38,10 +39,10 @@ export function Notifications({ part }: Readonly<{ part: "notifications" | "exam
   if (!st) return <p className="text-sm text-muted">{error ? `⚠ ${error}` : tx("Chargement…")}</p>;
   return (
     <div className="flex flex-col gap-4">
-      {part === "notifications" && <Card>
-        <h2 className="flex items-center gap-2 font-bold"><Send size={16} />{tx("Notifications")}</h2>
-        {st.channels.filter((c) => c.enabled).length === 0 && <p className="mt-2 text-sm text-warn">{tx("Aucun canal actif : ajoutez-en un dans Alertes › Canaux pour recevoir quoi que ce soit.")}</p>}
-      </Card>}
+      {part === "notifications" && !st.channels.some((c) => c.enabled) && <InfoNote tone="warn" className="max-w-3xl">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">{tx("Aucun canal actif : rien ne peut partir.")}
+          <a href="#settings/alerts/channels" className={linkBtn}><Radio size={13} aria-hidden />{tx("Voir les canaux")}</a></span>
+      </InfoNote>}
       {part === "notifications" && <List st={st} reload={reload} />}
       {part === "examples" && <Examples st={st} reload={reload} />}
       {part === "sent" && <Sent st={st} />}
@@ -49,59 +50,69 @@ export function Notifications({ part }: Readonly<{ part: "notifications" | "exam
   );
 }
 
-function describe(n: NotificationItem, st: NotificationsState): string {
-  const c = n.config;
-  if (n.kind === "report") {
-    const days = c.days.length === 7 ? tx("tous les jours") : c.days.map((d) => DAYS[d]).join(" ");
-    const who = c.machines.length ? plural(c.machines.length, "machine") : tx("toutes les machines");
-    return `${days} · ${c.at.join(", ")} · ${who} · ${plural(c.sensors.length, "capteur")}`;
-  }
-  const kinds = c.kinds.length ? c.kinds.map((k) => st.kinds.find((x) => x.id === k)?.label ?? k).join(", ") : tx("tous les événements");
-  return [kinds, c.machine && `${tx("machine")} « ${c.machine} »`, c.match && `« ${c.match} »`, c.cooldown_min ? tx("au plus 1 fois / {0} min", c.cooldown_min) : null].filter(Boolean).join(" · ");
+/** What a report says: when it leaves, on which machines, with which readings */
+function ReportFacts({ n, st }: Readonly<{ n: NotificationItem; st: NotificationsState }>) {
+  const c = n.config, days = c.days.length === 7 ? tx("tous les jours") : c.days.map((d) => DAYS[d]).join(" ");
+  const machines = c.machines.map((ip) => st.machines.find((m) => m.ip === ip)?.name ?? ip).join(", ") || tx("toutes");
+  const sensors = c.sensors.map((id) => st.sensors.find((x) => x.id === id)?.label ?? id).join(", ");
+  return <>
+    <Fact label={tx("Départ")}>{days} · {c.at.join(", ")}</Fact>
+    <Fact label={tx("Machines")} title={machines}>{machines}</Fact>
+    <Fact label={tx("Capteurs")} title={sensors}>{sensors}</Fact>
+  </>;
+}
+
+/** What a live message follows: the kinds of events, its filter, its delay */
+function EventFacts({ n, st }: Readonly<{ n: NotificationItem; st: NotificationsState }>) {
+  const c = n.config, only = [c.machine, c.match].filter(Boolean).map((x) => `« ${x} »`).join(" · ");
+  const kinds = c.kinds.map((k) => st.kinds.find((x) => x.id === k)?.label ?? k).join(", ") || tx("tous les événements");
+  return <>
+    <Fact label={tx("Prévenir pour")} title={kinds}>{kinds}</Fact>
+    {only && <Fact label={tx("Seulement")} title={only}>{only}</Fact>}
+    <Fact label={tx("Au plus")}>{c.cooldown_min ? tx("une fois en {0}", delayText(c.cooldown_min)) : tx("sans délai")}</Fact>
+  </>;
+}
+
+const KIND_ICON = { report: <CalendarClock className="text-link" aria-hidden />, events: <Radio className="text-warn" aria-hidden /> };
+const kindName = (k: NotificationItem["kind"]) => (k === "report" ? tx("rapport à heure fixe") : tx("événements en direct"));
+
+function MessageCard({ n, st, reload, onEdit }: Readonly<{ n: NotificationItem; st: NotificationsState; reload: () => void; onEdit: () => void }>) {
+  const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    if (await act(fn, done, setNote)) reload();
+    setBusy(false);
+  };
+  const names = n.channels.map((id) => st.channels.find((c) => c.id === id)?.name).filter(Boolean).join(", "), path = `notifications/${n.id}`;
+  return (
+    <TileCard icon={KIND_ICON[n.kind]} name={n.name} kind={kindName(n.kind)} on={n.enabled} busy={busy} note={note}
+      toggle={{ label: n.enabled ? tx("Désactiver") : tx("Activer"), run: (on) => void run(() => send("PATCH", path, { enabled: on }), on ? tx("activée") : tx("désactivée")) }}
+      remove={{ ask: tx("Supprimer ce message ?"), run: () => void run(() => send("DELETE", path), tx("notification supprimée")) }}
+      facts={<>
+        {n.kind === "report" ? <ReportFacts n={n} st={st} /> : <EventFacts n={n} st={st} />}
+        <Fact label={tx("Canaux")} title={names || undefined}>{names || <span className="text-warn">{tx("aucun canal")}</span>}</Fact>
+        {n.last_sent && <Fact label={tx("Dernier envoi")}>{dateTime(n.last_sent * 1000)}</Fact>}
+      </>}
+      actions={<>
+        <button type="button" className={tileButton} disabled={busy} title={tx("Envoie un vrai message de cette notification, avec les valeurs du moment")}
+          onClick={() => void run(() => send("POST", `${path}/send`), tx("message envoyé : vérifiez le canal"))}><Send size={13} aria-hidden />{tx("Envoyer maintenant")}</button>
+        <button type="button" className={tileButton} onClick={onEdit}><Pencil size={13} aria-hidden />{tx("Modifier")}</button>
+      </>} />
+  );
 }
 
 function List({ st, reload }: Readonly<{ st: NotificationsState; reload: () => void }>) {
-  const [editing, setEditing] = useState<NotificationItem | "new" | null>(null), [note, setNote] = useState<Note>(null), [confirm, setConfirm] = useState(0), [busy, setBusy] = useState(0);
-  const chName = (id: number) => st.channels.find((c) => c.id === id)?.name;
+  const [editing, setEditing] = useState<NotificationItem | "new" | null>(null);
   return (
-    <Card>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-bold"><Bell size={16} aria-hidden />{tx("Mes notifications")} <Count n={st.notifications.length} /></h2>
-        {!editing && <button type="button" className={quiet} onClick={() => setEditing("new")}><Plus size={14} />{tx("Nouvelle notification")}</button>}
-      </div>
-      {st.notifications.length === 0 && !editing && <p className="text-sm text-muted">{tx("Aucune notification. Ajoutez un exemple ci-dessous ou créez la vôtre.")}</p>}
-      <ul className="flex flex-col gap-2">
-        {st.notifications.map((n) => (
-          <li key={n.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-bg2/30 px-3 py-2.5 ${n.enabled ? "border-line" : "border-line/60 opacity-75"}`}>
-            <Switch on={n.enabled} label={n.enabled ? tx("Désactiver") : tx("Activer")} onChange={(on) => void act(() => send("PATCH", `notifications/${n.id}`, { enabled: on }), on ? tx("activée") : tx("désactivée"), setNote).then(reload)} />
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-bg2">
-              {n.kind === "report" ? <CalendarClock size={17} className="text-link" aria-hidden /> : <Radio size={17} className="text-warn" aria-hidden />}
-            </span>
-            <div className="min-w-[220px] flex-1">
-              <div className="flex flex-wrap items-center gap-2"><b>{n.name}</b>
-                <Badge tone={n.kind === "report" ? "info" : "warn"}>{n.kind === "report" ? <CalendarClock size={11} aria-hidden /> : <Radio size={11} aria-hidden />}{n.kind === "report" ? tx("rapport") : tx("en direct")}</Badge>
-                {n.channels.map((c) => chName(c)).filter(Boolean).map((nm) => <Badge key={nm} tone="off">{nm}</Badge>)}
-                {n.channels.length === 0 && <Badge tone="warn">{tx("aucun canal")}</Badge>}
-              </div>
-              <p className="text-xs text-dim">{describe(n, st)}{n.last_sent && <> · {tx("dernier envoi")} {dateTime(n.last_sent * 1000)}</>}</p>
-            </div>
-            <div className="ml-auto flex flex-wrap items-center gap-1.5">
-              <button type="button" className={quiet} disabled={busy === n.id} onClick={() => { setBusy(n.id); void act(async () => { const r = await send<{ results: string[] }>("POST", `notifications/${n.id}/send`); return r; }, tx("message envoyé : vérifiez le canal"), setNote).then(() => { setBusy(0); reload(); }); }}
-                title={tx("Envoie un vrai message de cette notification, avec les valeurs du moment")}><Send size={13} aria-hidden />{tx("Envoyer maintenant")}</button>
-              <button type="button" className={quiet} onClick={() => setEditing(n)}><Pencil size={13} aria-hidden />{tx("Modifier")}</button>
-              {confirm === n.id ? <>
-                <button type="button" className={danger} onClick={() => void act(() => send("DELETE", `notifications/${n.id}`), tx("notification supprimée"), setNote).then(() => { setConfirm(0); reload(); })}>{tx("Confirmer")}</button>
-                <button type="button" className={quiet} onClick={() => setConfirm(0)}>{tx("Annuler")}</button>
-              </> : <button type="button" className={quiet} onClick={() => setConfirm(n.id)} aria-label={tx("Supprimer {0}", n.name)}><Trash2 size={13} aria-hidden /></button>}
-            </div>
-          </li>
-        ))}
-      </ul>
-      <NoteLine note={note} />
+    <>
+      <TileGrid label={tx("Mes notifications")}>
+        {st.notifications.map((n) => <MessageCard key={n.id} n={n} st={st} reload={reload} onEdit={() => setEditing(n)} />)}
+        <AddTile label={tx("Nouvelle notification")} hint={tx("rapport à heure fixe ou événements en direct")} onClick={() => setEditing("new")} />
+      </TileGrid>
       {editing && <Overlay medium form title={editing === "new" ? <><Plus size={18} aria-hidden />{tx("Nouvelle notification")}</> : <><Pencil size={18} aria-hidden />{tx("Modifier « {0} »", editing.name)}</>} onClose={() => setEditing(null)}>
         <Form key={editing === "new" ? "new" : editing.id} st={st} item={editing === "new" ? undefined : editing} onDone={() => { setEditing(null); reload(); }} onCancel={() => setEditing(null)} />
       </Overlay>}
-    </Card>
+    </>
   );
 }
 
@@ -226,23 +237,21 @@ function Examples({ st, reload }: Readonly<{ st: NotificationsState; reload: () 
   const have = new Set(st.notifications.map((n) => n.name));
   const todo = st.examples.filter((e) => !have.has(e.name));
   const [note, setNote] = useState<Note>(null);
-  if (!todo.length) return null;
+  const add = (names: string[], done: string) => void act(() => send("POST", "notifications/examples", { names }), done, setNote).then(reload);
+  if (!todo.length) return <Dim>{tx("Tous les exemples sont déjà dans Mes notifications.")}</Dim>;
   return (
-    <Card>
-      <h2 className="mb-1 flex items-center gap-2 font-bold"><Sparkles size={16} />{tx("Exemples prêts à l'emploi")}</h2>
-      <InfoNote className="mb-3">{tx("Ajoutés désactivés, sur vos canaux actifs : relisez-les, essayez-les avec « Envoyer maintenant », puis activez-les.")}</InfoNote>
-      <ul className="flex flex-col gap-1.5">
+    <>
+      <InfoNote className="max-w-3xl">{tx("Ajoutés désactivés, sur vos canaux actifs : relisez-les, essayez-les avec « Envoyer maintenant », puis activez-les.")}</InfoNote>
+      <TileGrid label={tx("Exemples prêts à l'emploi")}>
         {todo.map((e) => (
-          <li key={e.name} className="flex flex-wrap items-center gap-3 rounded-lg bg-bg2/50 px-3 py-2 text-sm">
-            <Badge tone={e.kind === "report" ? "info" : "warn"}>{e.kind === "report" ? tx("rapport") : tx("en direct")}</Badge>
-            <span className="min-w-0 flex-1">{e.name}</span>
-            <button type="button" className={quiet} onClick={() => void act(() => send("POST", "notifications/examples", { names: [e.name] }), tx("exemple ajouté (désactivé)"), setNote).then(reload)}><Plus size={13} aria-hidden />{tx("Ajouter")}</button>
-          </li>
+          <TileCard key={e.name} icon={KIND_ICON[e.kind]} name={e.name} kind={kindName(e.kind)}
+            facts={<dd className="col-span-2 text-muted">{KIND_CHOICE.find((k) => k.value === e.kind)?.hint}</dd>}
+            actions={<button type="button" className={tileButton} onClick={() => add([e.name], tx("exemple ajouté (désactivé)"))}><Plus size={13} aria-hidden />{tx("Ajouter")}</button>} />
         ))}
-      </ul>
-      {todo.length > 1 && <button type="button" className={`${quiet} mt-3`} onClick={() => void act(() => send("POST", "notifications/examples", { names: todo.map((e) => e.name) }), tx("exemples ajoutés (désactivés)"), setNote).then(reload)}>{tx("Tout ajouter")}</button>}
+      </TileGrid>
+      {todo.length > 1 && <div><button type="button" className={quiet} onClick={() => add(todo.map((e) => e.name), tx("exemples ajoutés (désactivés)"))}><Plus size={14} aria-hidden />{tx("Tout ajouter")}</button></div>}
       <NoteLine note={note} />
-    </Card>
+    </>
   );
 }
 
