@@ -5,7 +5,7 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
-## 0.75.1 → next version
+## 0.75.1 → 0.76.0
 
 **Nothing to do for the update itself.** Applications are now read by connectors you can see, the agent reads the machine only. The reason: a reading that no page listed could stop without anyone knowing, and the agent held root rights for nothing.
 

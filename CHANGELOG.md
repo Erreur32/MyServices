@@ -11,47 +11,68 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
-### Why this version changes how applications are read
-Until now the agent, or SSH, read some applications by itself (AdGuard Home, Nginx Proxy Manager, Proxmox VE, Fail2ban). Nothing on the page listed these readings, so when one stopped, it vanished without a word, and the agent kept root rights that were sometimes of no use. The rule is now simple: **the agent reads the machine, connectors read the applications.** Each application has a connector you can see, test, turn off or remove, and the agent does less.
+## v0.76.0 (2026-12-29)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### In short
+**The agent reads the machine, connectors read the applications.** Until now the agent, or SSH, also read some applications by itself (AdGuard Home, Nginx Proxy Manager, Proxmox VE, Fail2ban), and no page listed them: when one stopped, it vanished without a word. Each application now has a connector you can see, test and turn off, and the agent needs fewer rights on your machines.
 
 ### What you have to do
-- **Nothing for the update itself.** What was read before is taken over by itself. Collection › Agents and SSH › Agents lists it, and the dashboard shows a frame only when something is left to do.
-- **Agents set to manual updates, or that refuse the scripts of the server:** update them to v25 when you like. Agents v24 keep working meanwhile, they simply read as much as before.
-- **Advised, for a Proxmox VE host:** create its connector with a read-only API token (the frame opens it filled in). Until its API answers, the agent keeps reading it.
-- **Optional:** take back the root rights an agent no longer needs, with the command the frame gives for each machine.
+- **To update: nothing**, what was read before is taken over by itself.
+- **Agent set to manual updates:** update it to v25 when you like, v24 keeps working meanwhile.
+- **Proxmox VE host (advised):** create its connector with a read-only API token; until it answers, the agent keeps reading the host.
+- **Optional:** remove the rights an agent no longer needs, with the command shown in Collection › Agents and SSH › Agents.
 
 Step by step, with the way back: [MIGRATION.md](MIGRATION.md).
 
-### Changed
-- **AdGuard Home is always a connector.** The ones a machine declared become connectors by themselves, read the way they were (agent or SSH). An AdGuard Home found later is proposed, no longer wired without asking.
-- **The agent stops reading what nothing uses** (agent v25): local DNS and Nginx Proxy Manager without a connector, Proxmox VE once its API answers, Fail2ban when BanviewR follows the machine. It starts again at its next report as soon as that is no longer true. A Proxmox VE connector that stops answering gives its host back to the agent or SSH, and the Fail2ban page says « Read by BanviewR » for the machines left to it.
-- **Nginx Proxy Manager read by the agent is set in its connector**: address, automatic updates and version of `npm-api.sh`, and the command to paste. Its box leaves the install page of the agent. What is in place keeps working.
-- **Agents page**: « Local DNS » and « NPM » are no longer listed as options of an agent. They show only where the right is installed, marked « right not needed » when no connector uses it.
-- **Installing or redoing an agent starts clean**: the « Local DNS » box is gone and « Detect » no longer turns on local DNS nor offers Nginx Proxy Manager. A new command for an agent already there leaves out the rights no connector uses, and removes their sudo rules and root scripts. What a connector needs is kept. With the Docker box unticked, it also takes the agent out of the `docker` group (worth root), which it never did.
-- **« Install the agent » no longer creates it at the first click**: a form opens with the system (Windows or Linux) and the options, then « Create the agent » or « Cancel ». Once created, « Cancel this agent » erases it as long as the machine has sent nothing.
-- **Setup assistant, in line with that rule**: the agent (or SSH) for the machine only, then « Your applications », where each application recognised opens its connector. The network step shows three figures and one list to tick, the machines step lists every machine with the ones left to settle first. The summary is now a sixth step of its own: what is read, and only what is left, each line opening the right place. Machines you chose to keep as they are no longer count as « to settle », and a machine read by both the agent and SSH counts for the agent.
-- **Tasks and schedules** has two tabs: the tasks, then the other schedules and the searches with no schedule.
-- **Filters are switches, on every page**: what filters a list now looks the same everywhere and shows at once that it turns on and off. A second click on a filter takes it off. The choices of display (cards or table, period, grouping) keep their look.
-- **Tabs of every page**: each tab has its own ground, and the open one a soft tint of the theme colour.
-- **Buttons in place of blue links**: every action and every way to another page is now a small button; a name, a count or an address stays plain text and takes the colour of the theme on hover.
-- **Notifications, three pages in place of five**: Channels (where it goes), Messages (what is sent), Sent. « Messages » brings together the alert rules and « My notifications », in two parts: as soon as something happens, and at a set time. The examples are models in the window of a new message. Your rules and notifications are kept as they are, and the former addresses still work. Look there for a rule and a live notification about the same events: each sends its own message.
-- **Notifications, compact cards** in place of lines across the page, each with its switch and everything it follows. A channel shows the active rules that use it and its last sending.
-- **Notifications › Sent**: one table, filtered by channel; the reports no longer show twice.
-- **Accounts › Sessions and proxy**: the length of the sessions is saved as soon as it changes. The open sessions of every account are listed under their length (account, address, dates), and an administrator can close any of them.
-- **Discovery**: the rhythm of the network search (« every 6 h ») opens its setting, ready to change.
-- **Side menu**: the version stands next to the logo, and the button that folds the menu is a plain icon.
-- **« Fleet in figures » is a tab of Availability**, no longer an entry of the menu; its address has not changed.
-- **Discovery is now under Machines**, with the devices it finds: two tabs, « Devices found » (the former « Devices not followed ») and « Mode and suggestions ». The old addresses still work.
-- **Discovery**: « apps to activate » is a button inside the frame, no longer a link in its title.
-- **SSH connections page**: the panel of the app's key is redone, with its details and buttons inside the frame. « + SSH connection » is now three steps in one small window (the machine, the key, the test), and offers the agent first where one can be installed.
-- **SSH is no longer advised** where the agent or an API is enough. Accesses already in place keep working.
-
-### Added
-- **AdGuard Home connector, « Machine agent » mode**: no password and no SSH.
-- **Proxmox VE and ESXi read over SSH** are now proposed in Connectors › Found, to link: their API is the better way.
+### What changes for you: applications and machines
+- **AdGuard Home** is now always listed in the connectors, and yours are created for you.
+- **AdGuard Home** can be read by the agent of its machine, with no password and no SSH.
+- **Nginx Proxy Manager** is set entirely in its connector, no longer in the install page of the agent.
+- **Proxmox VE and ESXi** read over SSH are proposed in « Found, to link », because their API is the better way.
 - **BIND, Unbound and CoreDNS** found on a machine propose the « Local DNS » connector.
-- **A backup folder the agent may not read** is said as such, no longer as « missing », with the command that allows it.
-- **Linux installer**: `MSV_ADD=dns`, `npm` or `backups` adds one reading, `MSV_DROP=dns,npm,pve,fail2ban` takes rights away. Both keep the token and the other options.
+- **Installing an agent** starts with a form, and nothing is created before you click « Create the agent ».
+- **Setup assistant**: the network and machines steps are simpler, and a last step sums up what is read and what is left to do.
+- **SSH connections**: adding one takes three steps in one small window, and the agent is offered first when it can be installed.
+- **A backup folder the agent may not read** is now said as such, with the command that allows it, instead of « missing ».
+
+### What changes for you: pages and menu
+- **Notifications** go from five pages to three: Channels (where it goes), Messages (what is sent) and Sent.
+- **Your alert rules and notifications** are kept as they are, together on the Messages page.
+- **Channels, rules and messages** are compact cards, each with its switch.
+- **Accounts** lists the open sessions of everyone, and an administrator can close any of them.
+- **The length of the sessions** is saved as soon as you change it.
+- **Discovery** moves under Machines, in two tabs: the devices found, then the mode and the suggestions.
+- **Tasks and schedules** is split into two tabs: the tasks, then the other schedules.
+- **« Fleet in figures »** becomes a tab of Availability.
+- **Filters** are switches that look the same on every page.
+- **Actions and links to another page** are small buttons, no longer blue text.
+- **Tabs** look the same everywhere, with the open one tinted.
+- **The version** stands next to the logo in the side menu.
+
+### Fixed
+- **« Install the agent »** on the dashboard opens the window that installs one, no longer the page that adds a machine.
+- **The link at the end of a Discord summary** opens the events, no longer the home page.
+- **« See Backups »** in Discovery opens the backups, no longer the page that adds some.
+- **The Help page and the messages** name the pages as the menu does today.
+- **The Docker Compose example and the documentation** point to the right pages of the menu.
+
+### Technical details
+- **Agent v25** (Linux and Windows, signed): the server tells the Linux agent which applications to skip in its answer to each report (`skip`).
+- **What is skipped**: local DNS and Nginx Proxy Manager without a connector, Proxmox VE once its API answers, Fail2ban when BanviewR follows the machine.
+- **Fallback**: a skipped reading starts again at the next report as soon as the reason to skip it is gone, for instance a Proxmox VE API that stops answering.
+- **Migration**: each `adguard` flag of `services-meta.json` becomes an entry of `connectors` in `config.json`, once per machine, listed in `apps_moved`.
+- **Way back**: `config.json` is first copied to `config/config.json.avant-connecteurs`.
+- **AdGuard Home found later** is proposed, no longer connected without asking.
+- **Linux installer, add**: `MSV_ADD=dns`, `npm` or `backups` adds one reading and keeps the token and the other options.
+- **Linux installer, remove**: `MSV_DROP=dns,npm,pve,fail2ban` removes the sudo rules and the root scripts of these readings.
+- **A new command for an agent already installed** leaves out the rights no connector uses.
+- **Docker box unticked**: the installer now takes the agent out of the `docker` group, which is worth root.
+- **New API routes** (administrators): `GET /api/v1/agents/moves`, `GET /api/v1/security/sessions` and `DELETE /api/v1/security/sessions/{id}`.
+- **Old addresses** of the pages that moved still open the right page.
+- **New test**: every internal address written in the code must lead to a page of the menu.
+- **Not tried on real servers yet**: `MSV_ADD` and `MSV_DROP`, AdGuard Home and Proxmox VE read by their API.
 
 ## v0.75.1 (2026-12-29)
 
