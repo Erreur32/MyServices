@@ -12,6 +12,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### What changes for you
+- **Security › Overview becomes Diagnostic**, on the common page frame: what to look at on top (nothing at all when there is no finding), then the figures, each opening its page. The figures are no longer repeated above the other Security pages, which carry their own title.
 - **Smart home › Overview becomes Diagnostic**, on the common page frame: what to look at on top (a room to air, a device that does not answer, a low battery), the figures of the house, then every device in one list to search and sort. Netatmo and Tapo keep what only they show; their welcome sentences and repeated figures are gone.
 - **Video and cameras › Overview becomes Diagnostic**, on the common page frame: what to look at on top, one line per video service instead of a card, then the last 24 hours. Detectors stay on the Frigate page and the detection of each camera on Cameras, whose table gains the detected objects. Cameras and Streams can be searched.
 - **DNS › Overview becomes DNS › Diagnostic**, on the common page frame: what to look at on top (nothing when all is well), one line per server instead of a card, and the synchronisation detailed only when something is wrong with it. Domains and Records follow the same order.

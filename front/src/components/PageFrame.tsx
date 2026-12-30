@@ -27,13 +27,15 @@ function LookAt({ issues }: Readonly<{ issues: Issue[] }>) {
   );
 }
 
-export function PageFrame({ head, issues, figures, tabs, filters, children }: Readonly<{
-  head: ReactNode; issues?: Issue[]; figures?: ReactNode; tabs?: ReactNode; filters?: ReactNode; children: ReactNode;
+export function PageFrame({ head, issues, look, figures, tabs, filters, children }: Readonly<{
+  head: ReactNode; issues?: Issue[]; look?: ReactNode;   // look: the « to look at » frame of a page whose lines unfold and act (Security)
+  figures?: ReactNode; tabs?: ReactNode; filters?: ReactNode; children: ReactNode;
 }>) {
   return (
     <div className="flex flex-col gap-4 py-4">
       {head}
       {!!issues?.length && <LookAt issues={issues} />}
+      {look}
       {figures && <div className="flex flex-wrap gap-2.5">{figures}</div>}
       {tabs}
       {filters && <div className="[&>*]:my-0">{filters}</div>}

@@ -35,7 +35,7 @@ const scanShown = (s: Snapshot) => (s.data.network ?? []).some((c) => c.connecto
 /** The side menu, in five groups; an entry whose source is missing is left out, and so is a group left empty. The pages of
  *  Settings (#settings/<section>[/<part>]) are spread over the topic they set, the Collection group (connectors, discovery, tasks) and the Administration group. */
 export const NAV: NavGroup[] = [
-  { id: "overview", label: tx("En bref"), items: [   // « Vue d'ensemble » is Security's page alone
+  { id: "overview", label: tx("En bref"), items: [
     { id: "home", hash: "", tab: "home", icon: House, label: tx("Accueil"), subs: [
       { ...sub("home-overview", "", "home", LayoutDashboard, tx("Tableau de bord")), also: ["home", "stats"] },
       sub("history-events", "history/events", "home", ListOrdered, tx("Événements")),   // the History pages, under the dashboard (#history keeps its address)
@@ -100,7 +100,7 @@ export const NAV: NavGroup[] = [
   ] },
   { id: "protection", label: tx("Protection"), items: [
     { id: "security", hash: "security", tab: "security", icon: Shield, label: tx("Sécurité"), subs: [
-      sub("security-overview", "security/overview", "security", Eye, tx("Vue d'ensemble")),   // the findings of every page below, always shown
+      sub("security-overview", "security/overview", "security", Stethoscope, tx("Diagnostic")),   // the findings of every page below, always shown
       sub("security-sites", "security/sites", "security", Globe, tx("Sites exposés")),
       sub("security-access", "security/access", "security", KeyRound, tx("Accès SSH")),
       sub("security-ports", "security/network", "security", Radar, tx("Ports du réseau"), portsShown),   // a scanner (MynetworK, NetAlertX…) listed devices

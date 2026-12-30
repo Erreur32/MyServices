@@ -1,6 +1,6 @@
-// Security in « state » mode: a title line naming the tools read, six figures, then « To watch » (one row per problem, worst first, the
-// detail unfolding in the row) and, under it, one sub-tab per area (Fail2ban, public sites, SSH access, access to MyServices, network
-// ports, certificates). Read only.
+// Security, on the common page frame. Diagnostic: « To look at » (one row per problem, worst first, the detail unfolding in the row; nothing
+// when there is none), then the figures, each opening its page. Then one sub-page per area (public sites, SSH access, network ports,
+// certificates, Fail2ban, web traffic, Wazuh). Read only.
 import { Activity, Ban, Check, ChevronDown, ChevronUp, EyeOff, FileBadge, Globe, KeyRound, Radar, ShieldCheck, UserCog, Wrench, X, type LucideIcon } from "lucide-react";
 import { counted, f2bSources } from "../lib/fail2ban";
 import { Fragment, useEffect, useMemo, useState } from "react";
@@ -9,7 +9,7 @@ import { Certificates, CERT_SOON } from "../components/Certificates";
 import { FoldPanel } from "../components/FoldPanel";
 import { InfoNote } from "../components/InfoNote";
 import { Badge, Dim, Empty } from "../components/ui";
-import { pageViewTarget } from "../lib/route";
+import { goTo, pageViewTarget } from "../lib/route";
 import { StatTile } from "../components/StatTile";
 import { BarsTile } from "../components/HistoryTile";
 import { sumSeries } from "../lib/tileHistory";
@@ -23,6 +23,7 @@ import { risky } from "../lib/ssh";
 import { accessFindings } from "../lib/accessFindings";
 import { useAccessData } from "../components/SecurityAccess";
 import { HeadTags } from "../components/HeadTags";
+import { PageFrame } from "../components/PageFrame";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { WazuhPage } from "../components/WazuhPage";
 import { Fail2banPage } from "./Fail2banPage";
@@ -51,7 +52,7 @@ const AREA_SUB: Record<Area, Sub> = { fail2ban: "fail2ban", traffic: "traffic", 
 /** Sub-tab named by the address (#security/certs), if any: the side menu's Fail2ban entry opens #security/fail2ban */
 const routeSub = (route: string): Sub | null => { const v = route.split("/")[1]; return v === "overview" || v === "wazuh" || (v !== "members" && SUBS.some((s) => s.id === v)) ? (v as Sub) : null; };
 
-/** The six figures: one per area, the number in the colour of its findings, a fact read from the tools under it */
+/** The figures: one per area, a click opens its page, the number in the colour of its findings, a fact read from the tools under it */
 function Figures({ snap, findings, admin }: Readonly<{ snap: Snapshot; findings: Finding[]; admin: boolean }>) {
   const sources = counted(snap.data.security), f2b = readF2b(machineFail2ban(snap.health));   // a tile only for what is read; LogviewR's figures out when BanviewR reads the same fail2ban
   const bans24 = sources.reduce((n, c) => n + (c.stats?.hours ?? []).reduce((a, v) => a + v, 0), 0);
@@ -64,21 +65,20 @@ function Figures({ snap, findings, admin }: Readonly<{ snap: Snapshot; findings:
   const n = (area: Area) => findings.filter((f) => f.area === area).length;
   const tone = (area: Area) => worstTone(findings.some((f) => f.area === area && f.sev === "bad"), n(area) > 0);
   return (
-    <div className="flex gap-2.5 overflow-x-auto pb-1">
-      <StatTile n={sites.length} label={tx("Sites exposés")} tone={tone("sites")} sub={sites.length ? tx("{0} avec un manque · {1} « public voulu »", gaps, wanted) : tx("tous derrière une liste d'accès")} />
-      {sources.length > 0 && <BarsTile n={bans24} label={tx("Fail2ban, 24 h")} tone={tone("fail2ban")} values={sumSeries(sources.map((c) => c.stats?.hours ?? []))}
+    <>
+      <StatTile n={sites.length} onClick={goTo("security/sites")} label={tx("Sites exposés")} tone={tone("sites")} sub={sites.length ? tx("{0} avec un manque · {1} « public voulu »", gaps, wanted) : tx("tous derrière une liste d'accès")} />
+      {sources.length > 0 && <BarsTile n={bans24} onClick={goTo("security/fail2ban")} label={tx("Fail2ban, 24 h")} tone={tone("fail2ban")} values={sumSeries(sources.map((c) => c.stats?.hours ?? []))}
         sub={tx("bannissements · {0} · {1}", plural(jails, "prison"), plural(threats, "menace"))} />}
-      {!sources.length && f2b.length > 0 && <StatTile n={f2b.reduce((a, r) => a + r.total, 0)} label={tx("Fail2ban")} tone={tone("fail2ban")} sub={tx("bannis en ce moment · {0}", plural(f2b.length, "machine lue", "machines lues"))} />}
-      {ssh.length > 0 && <StatTile n={weakSsh} label={tx("Accès SSH")} tone={tone("ssh")} sub={tx("sur {0}, un réglage faible", plural(ssh.length, "machine"))} />}
-      <StatTile n={soon} label={tx("Certificats")} tone={tone("certs")} sub={certs[0] ? tx("le plus proche : {0}, {1} j", certs[0].name, certs[0].days) : tx("aucun certificat lu")} />
-      {portsShown(snap) && <StatTile n={ports} label={tx("Ports sensibles")} tone={tone("ports")} sub={ports ? byCount(ports, tx("appareil avec un port à fermer"), tx("appareils avec un port à fermer")) : tx("rien vu par le scanner")} />}
-      {admin && <StatTile n={access.length} label={tx("Accès à MyServices")} tone={tone("access")} sub={access[0]?.detail ?? tx("comptes, jetons, agents : rien à signaler")} />}
-    </div>
+      {!sources.length && f2b.length > 0 && <StatTile n={f2b.reduce((a, r) => a + r.total, 0)} onClick={goTo("security/fail2ban")} label={tx("Fail2ban")} tone={tone("fail2ban")} sub={tx("bannis en ce moment · {0}", plural(f2b.length, "machine lue", "machines lues"))} />}
+      {ssh.length > 0 && <StatTile n={weakSsh} onClick={goTo("security/access")} label={tx("Accès SSH")} tone={tone("ssh")} sub={tx("sur {0}, un réglage faible", plural(ssh.length, "machine"))} />}
+      <StatTile n={soon} onClick={goTo("security/certs")} label={tx("Certificats")} tone={tone("certs")} sub={certs[0] ? tx("le plus proche : {0}, {1} j", certs[0].name, certs[0].days) : tx("aucun certificat lu")} />
+      {portsShown(snap) && <StatTile n={ports} onClick={goTo("security/network")} label={tx("Ports sensibles")} tone={tone("ports")} sub={ports ? byCount(ports, tx("appareil avec un port à fermer"), tx("appareils avec un port à fermer")) : tx("rien vu par le scanner")} />}
+      {admin && <StatTile n={access.length} onClick={goTo("settings/accounts")} label={tx("Accès à MyServices")} tone={tone("access")} sub={access[0]?.detail ?? tx("comptes, jetons, agents : rien à signaler")} />}
+    </>
   );
 }
 
-/** « To watch »: one row per problem, the detail unfolding in the row with the things it covers and the way to the sub-tab or the machine */
-/** The detail of an overview row: a list of sites, each with its icon, or the text as it is */
+/** The detail of a row to look at: a list of sites, each with its icon, or the text as it is */
 function Detail({ text }: Readonly<{ text: string }>) {
   const sites = text.split(", ");
   if (!sites.every(isDomain)) return <>{text}</>;
@@ -89,55 +89,54 @@ function Detail({ text }: Readonly<{ text: string }>) {
   );
 }
 
-function Watch({ rows, open, ignore }: Readonly<{ rows: WatchRow[]; open: (s: Sub) => void; ignore?: (keys: string[]) => void }>) {
+/** « To look at »: one row per problem, the detail unfolding in the row with the things it covers and the way to the sub-page or the machine */
+function LookAt({ rows, open, ignore }: Readonly<{ rows: WatchRow[]; open: (s: Sub) => void; ignore?: (keys: string[]) => void }>) {
   const [on, setOn] = useState<string | null>(null);
-  const worst = worstTone(rows.some((r) => r.sev === "bad"), rows.length > 0);
+  if (!rows.length) return null;
   return (
-    <WatchPanel id="security" title={tx("Vue d'ensemble")} tone={worst} count={rows.length} pinned hint={tx("le plus grave en haut · un site n'apparaît qu'une fois par manque")}>
-      {rows.length === 0 ? <p className="px-4 py-3 text-sm text-ok">{tx("Aucune exposition ni réglage faible détecté par vos outils.")}</p> : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-sm">
-            <thead><tr className="border-b border-line text-left text-[11px] font-bold uppercase tracking-wider text-dim">
-              <th className="px-3 py-2">{tx("Domaine")}</th><th className="px-3 py-2">{tx("Quoi")}</th><th className="px-3 py-2">{tx("Détail")}</th><th className="w-1/3 px-3 py-2">{tx("Quoi faire")}</th><th className="w-24 px-3 py-2" />
-            </tr></thead>
-            <tbody>
-              {rows.map((r) => {
-                const bad = r.sev === "bad", isOn = on === r.key;
-                return (
-                  <Fragment key={r.key}>
-                    <tr className={`border-t border-line/60 ${isOn ? "bg-bg2/40" : "even:bg-bg/50 hover:bg-bg2/40"}`}>
-                      <td className="px-3 py-2"><Badge tone={bad ? "bad" : "warn"}>{AREA_LABEL[r.area]}</Badge></td>
-                      <td className="px-3 py-2"><span className="flex min-w-0 items-center gap-1.5">{isDomain(r.title) && <SiteFavicon name={r.title} />}<b className="font-semibold">{r.title}</b></span>{r.sub && <span className="block truncate font-mono text-[11px] text-dim" title={r.sub}>{r.sub}</span>}</td>
-                      <td className="px-3 py-2 text-muted"><Detail text={r.detail} /></td>
-                      <td className="px-3 py-2 text-xs text-muted"><span className="flex items-start gap-1.5"><Wrench size={12} className="mt-0.5 shrink-0" aria-hidden />{r.fix}</span></td>
-                      <td className="px-3 py-2"><span className="flex items-center justify-end gap-1">
-                        {ignore && <button type="button" onClick={() => ignore(r.items.map(findingKey))} className={`${quiet} py-1`} title={tx("Ne plus signaler ce point (il revient si son détail change)")} aria-label={tx("Ne plus signaler")}><EyeOff size={14} aria-hidden /></button>}
-                        <button type="button" onClick={() => setOn(isOn ? null : r.key)} aria-expanded={isOn} className={`${quiet} py-1`}>{isOn ? tx("Replier") : tx("Détail")}{isOn ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}</button></span></td>
-                    </tr>
-                    {isOn && (
-                      <tr><td colSpan={5} className="bg-link/5 px-4 py-3 shadow-[inset_3px_0_0_rgb(var(--link))]">
-                        <ul className="mb-2 flex flex-col gap-1 text-sm">
-                          {r.items.map((f) => (
-                            <li key={`${f.title}/${f.detail}`} className="flex flex-wrap items-center gap-x-2">
-                              {isDomain(f.title) && <SiteFavicon name={f.title} />}{f.href ? <a href={f.href} className={`${nameLink} font-semibold`}>{f.title}</a> : <b className="font-semibold">{f.title}</b>}
-                              {f.sub && <span className="font-mono text-xs text-dim">{f.sub}</span>}<span className="text-muted">{f.detail}</span>
-                            </li>
-                          ))}
-                        </ul>
-                        <div className="flex flex-wrap gap-2">
-                          <button type="button" className={`${quiet} py-1`} onClick={() => open(AREA_SUB[r.area])}>{tx("Voir dans {0}", SUBS.find((s) => s.id === AREA_SUB[r.area])?.label ?? "")}</button>
-                          {r.items.length === 1 && r.items[0].href && <a href={r.items[0].href} className={`${quiet} py-1`}>{tx("Ouvrir {0}", r.items[0].title)}</a>}
-                          {ignore && <button type="button" className={`${quiet} py-1`} onClick={() => ignore([areaKey(r.area)])} title={tx("Couper cette vérification : plus aucun point de ce type n'est signalé")}>{tx("Ne plus vérifier : {0}", AREA_LABEL[r.area])}</button>}
-                        </div>
-                      </td></tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+    <WatchPanel tone={rows.some((r) => r.sev === "bad") ? "bad" : "warn"} count={rows.length} hint={tx("le plus grave en haut · un site n'apparaît qu'une fois par manque")}>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] border-collapse text-sm">
+          <thead><tr className="border-b border-line text-left text-[11px] font-bold uppercase tracking-wider text-dim">
+            <th className="px-3 py-2">{tx("Domaine")}</th><th className="px-3 py-2">{tx("Quoi")}</th><th className="px-3 py-2">{tx("Détail")}</th><th className="w-1/3 px-3 py-2">{tx("Quoi faire")}</th><th className="w-24 px-3 py-2" />
+          </tr></thead>
+          <tbody>
+            {rows.map((r) => {
+              const bad = r.sev === "bad", isOn = on === r.key;
+              return (
+                <Fragment key={r.key}>
+                  <tr className={`border-t border-line/60 ${isOn ? "bg-bg2/40" : "even:bg-bg/50 hover:bg-bg2/40"}`}>
+                    <td className="px-3 py-2"><Badge tone={bad ? "bad" : "warn"}>{AREA_LABEL[r.area]}</Badge></td>
+                    <td className="px-3 py-2"><span className="flex min-w-0 items-center gap-1.5">{isDomain(r.title) && <SiteFavicon name={r.title} />}<b className="font-semibold">{r.title}</b></span>{r.sub && <span className="block truncate font-mono text-[11px] text-dim" title={r.sub}>{r.sub}</span>}</td>
+                    <td className="px-3 py-2 text-muted"><Detail text={r.detail} /></td>
+                    <td className="px-3 py-2 text-xs text-muted"><span className="flex items-start gap-1.5"><Wrench size={12} className="mt-0.5 shrink-0" aria-hidden />{r.fix}</span></td>
+                    <td className="px-3 py-2"><span className="flex items-center justify-end gap-1">
+                      {ignore && <button type="button" onClick={() => ignore(r.items.map(findingKey))} className={`${quiet} py-1`} title={tx("Ne plus signaler ce point (il revient si son détail change)")} aria-label={tx("Ne plus signaler")}><EyeOff size={14} aria-hidden /></button>}
+                      <button type="button" onClick={() => setOn(isOn ? null : r.key)} aria-expanded={isOn} className={`${quiet} py-1`}>{isOn ? tx("Replier") : tx("Détail")}{isOn ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}</button></span></td>
+                  </tr>
+                  {isOn && (
+                    <tr><td colSpan={5} className="bg-link/5 px-4 py-3 shadow-[inset_3px_0_0_rgb(var(--link))]">
+                      <ul className="mb-2 flex flex-col gap-1 text-sm">
+                        {r.items.map((f) => (
+                          <li key={`${f.title}/${f.detail}`} className="flex flex-wrap items-center gap-x-2">
+                            {isDomain(f.title) && <SiteFavicon name={f.title} />}{f.href ? <a href={f.href} className={`${nameLink} font-semibold`}>{f.title}</a> : <b className="font-semibold">{f.title}</b>}
+                            {f.sub && <span className="font-mono text-xs text-dim">{f.sub}</span>}<span className="text-muted">{f.detail}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" className={`${quiet} py-1`} onClick={() => open(AREA_SUB[r.area])}>{tx("Voir dans {0}", SUBS.find((s) => s.id === AREA_SUB[r.area])?.label ?? "")}</button>
+                        {r.items.length === 1 && r.items[0].href && <a href={r.items[0].href} className={`${quiet} py-1`}>{tx("Ouvrir {0}", r.items[0].title)}</a>}
+                        {ignore && <button type="button" className={`${quiet} py-1`} onClick={() => ignore([areaKey(r.area)])} title={tx("Couper cette vérification : plus aucun point de ce type n'est signalé")}>{tx("Ne plus vérifier : {0}", AREA_LABEL[r.area])}</button>}
+                      </div>
+                    </td></tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </WatchPanel>
   );
 }
@@ -328,7 +327,7 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
     const named = routeSub(route);
     if (named) { setSub(named); return; }
     if (route.split("/")[1] === "watch") { location.replace("#security/overview"); return; }   // its old address
-    const opening = "overview";   // opened bare (and by the menu's dot): the Overview, every finding of every page
+    const opening = "overview";   // opened bare (and by the menu's dot): the Diagnostic, every finding of every page
     const target = route === "#fail2ban" ? "#security/fail2ban" : pageViewTarget(route, "security", null, opening);
     if (target) location.replace(target);
   }, [route]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -351,27 +350,25 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
   if (sub === "traffic") {   // its own entry of the side menu, under Security: the web traffic of the NPM logs
     const web = webMachines(snap.health);
     return (
-      <div className="flex flex-col gap-4 py-4">
-        <PageHead icon={Activity} title={tx("Trafic web")} tags={<HeadTags counts={[plural(web.length, "machine lue", "machines lues")]} at={snap.data.generated} />} />
+      <PageFrame head={<PageHead icon={Activity} title={tx("Trafic web")} tags={<HeadTags counts={[plural(web.length, "machine lue", "machines lues")]} at={snap.data.generated} />} />}>
         {web.length ? <WebTraffic machines={web} hosts={snap.data.hosts} /> : <Empty>{tx("Aucun journal de Nginx Proxy Manager lu : il faut un agent Linux en version 11, ou l'accès SSH, sur la machine qui le fait tourner, avec Docker lisible par son compte.")}</Empty>}
-      </div>
+      </PageFrame>
     );
   }
   if (sub === "fail2ban") return <SiteHosts.Provider value={sites}><Fail2banPage snap={snap} route={route} admin={admin} tool={tools[0]} /></SiteHosts.Provider>;   // its own entry of the side menu, under Security, in tabs
+  const page = SUBS.find((x) => x.id === sub), overview = sub === "overview";
   return (
     <SiteHosts.Provider value={sites}>
-    <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={ShieldCheck} title={tx("Sécurité")} tags={<HeadTags counts={[bySsh]} sources={tools} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["wazuh", "crowdsec", "logviewr", "banviewr"]} />} />
-      <Figures snap={snap} findings={findings} admin={admin} />
-      {sub === "overview" && <Watch rows={rows} open={pick} ignore={admin ? ignore : undefined} />}
-      {sub === "overview" && admin && ignored.length > 0 && <Ignored keys={ignored} restore={restore} />}
+    <PageFrame look={overview && <LookAt rows={rows} open={pick} ignore={admin ? ignore : undefined} />} figures={overview && <Figures snap={snap} findings={findings} admin={admin} />}
+      head={<PageHead icon={page?.icon ?? ShieldCheck} title={page?.label ?? tx("Sécurité")} tags={<HeadTags counts={[bySsh]} sources={tools} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["wazuh", "crowdsec", "logviewr", "banviewr"]} />} />}>
+      {overview && admin && ignored.length > 0 && <Ignored keys={ignored} restore={restore} />}
       <NoteLine note={note} />
       {sub === "sites" && <SitesList snap={snap} ctl={ctl} />}
       {sub === "access" && <AccessList snap={snap} />}
       {sub === "network" && <PortsList snap={snap} ctl={ctl} />}
       {sub === "certs" && <Certificates snap={snap} />}
-      {sources.length === 0 && f2bMachines === 0 && <InfoNote>{tx("Aucun Fail2ban n'est lu : reliez LogviewR ou BanviewR (Réglages, Connecteurs), ou laissez l'agent ou SSH le lire sur chaque machine, pour voir les bannissements et les menaces.")}</InfoNote>}
-    </div>
+      {overview && sources.length === 0 && f2bMachines === 0 && <InfoNote>{tx("Aucun Fail2ban n'est lu : reliez LogviewR ou BanviewR (Réglages, Connecteurs), ou laissez l'agent ou SSH le lire sur chaque machine, pour voir les bannissements et les menaces.")}</InfoNote>}
+    </PageFrame>
     </SiteHosts.Provider>
   );
 }

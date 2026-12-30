@@ -105,7 +105,7 @@ export function HistoryTile({ label, n, tone, hint, fact, scale, dips = true, ki
 
 /** A tile whose history is a count per slot already given by the source (bans per hour or per day): bars right of the figure, the pointer reads one slot.
  *  `values`: oldest first, the last one being the slot in course. */
-export function BarsTile({ label, n, tone, sub, values, perDay = false }: Readonly<{ label: string; n: string | number; tone?: "ok" | "warn" | "bad"; sub: string; values: number[]; perDay?: boolean }>) {
+export function BarsTile({ label, n, tone, sub, values, perDay = false, onClick }: Readonly<{ label: string; n: string | number; tone?: "ok" | "warn" | "bad"; sub: string; values: number[]; perDay?: boolean; onClick?: () => void }>) {
   const [at, setAt] = useState<number | null>(null);
   const top = Math.max(1, ...values);
   const hot = at === null ? -1 : Math.min(values.length - 1, Math.floor(at * values.length));
@@ -119,6 +119,6 @@ export function BarsTile({ label, n, tone, sub, values, perDay = false }: Readon
     </div>
   );
   return (
-    <StatTile n={n} label={label} tone={tone} aside={values.length ? bars : null} sub={hot >= 0 ? tx("{0} : {1}", slotOf(hot), plural(values[hot], "bannissement")) : sub} />
+    <StatTile n={n} label={label} tone={tone} onClick={onClick} aside={values.length ? bars : null} sub={hot >= 0 ? tx("{0} : {1}", slotOf(hot), plural(values[hot], "bannissement")) : sub} />
   );
 }
