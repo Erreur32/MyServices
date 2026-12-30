@@ -3690,6 +3690,7 @@ export const EN: Record<string, string> = {
   "{0} modèles proposés": "{0} models offered",
   "reliée à {0}": "linked to {0}",
   "Services IA": "AI services",
+  "Son connecteur existe mais il est coupé : rien ne sera lu tant qu'il l'est.": "Its connector exists but is switched off: nothing is read while it is.",
   "logiciels arrêtés": "programs stopped",
   "logiciel arrêté": "program stopped",
   "logiciel": "program",

@@ -12,6 +12,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### What changes for you
+- **Discovery: a Home Assistant whose connector is switched off no longer keeps a frame that cannot be closed**, nor announces a first reading that never came. Just added, it says that its connector is off.
 - **Services and System binaries** follow the common page frame. **Services**: what to look at on top (services down, then with a warning, the hidden ones left out), then the figures, each filtering the list, then the cards as before. **System binaries**: what is stopped, failing or to update on top, figures that filter, and one table to sort; a click on a name opens its sheet. **New services** is a page of its own, without the figures of Services.
 - **Side menu: Collection becomes Data sources**, and gains **Discovery**, which brings together what MyServices found and waits for your choice: the machines found (it was under Machines) and the new services (it was under Services). Their addresses do not change.
 - **Home › Availability** follows the common page frame: what to look at on top (what is down now, what stayed under 95 %), then the figures, each filtering the list, then the rows in one table to sort, with the outages in their own column. A thing no longer read (removed, paused) is no longer counted as « down now ». Fleet in figures stays its second tab.
