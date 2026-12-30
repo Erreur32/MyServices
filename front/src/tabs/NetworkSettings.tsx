@@ -1,6 +1,6 @@
 // The discovery: what MyServices finds by itself and what needs a click. Each part is shown with its subject (DiscoveryPart):
-//   Machines › Discovery: the state and the automatic mode, what to do, the other suggestions, those forgotten
-//   Machines › Discovery: the machines found by the network search; the apps recognised: Connectors › Found, to link
+//   Data sources › Discovery: the state and the automatic mode, what to do, the other suggestions, those forgotten
+//   Data sources › Discovery: the machines found by the network search; the apps recognised: Connectors › Found, to link
 // No job setting here: the search frequency, networks and discreet mode live in Settings → Tasks and schedules, with every job.
 // Neutral frames, never a coloured frame inside another: the colour stays in the badges.
 import { Bell, EyeOff, Lightbulb, ListChecks, Pencil, Plug, Radar, RefreshCw, Search, Timer } from "lucide-react";
@@ -64,8 +64,8 @@ function Row({ x, reload, machines }: Readonly<{ x: DiscoveryItem; reload: () =>
 }
 
 
-/** The parts of the discovery, each shown with its subject: the machines found in Machines › Discovery, the mode, the other
- *  suggestions and those forgotten in Machines › Discovery; the apps (to activate, stopped, forgotten) are Connectors › Detected to link */
+/** The parts of the discovery, each shown with its subject: the machines found in Data sources › Discovery, the mode, the other
+ *  suggestions and those forgotten in Data sources › Discovery; the apps (to activate, stopped, forgotten) are Connectors › Detected to link */
 type DiscoveryPart = "mode" | "hosts" | "suggestions" | "forgotten";
 /** Where an old #settings/network/<part> address now lives: the apps in Connectors, the rest on Discovery */
 export const discoveryMoved = (hash: string): string => (hash.split("/")[2] === "services" ? "settings/connectors/detected" : "settings/discovery");
@@ -76,7 +76,7 @@ const PARTS: Record<DiscoveryView, DiscoveryPart[]> = { devices: ["hosts"], sugg
 /** The tab of an address: the devices found for #settings/discovery; any deeper one (/suggestions, a reminder's own link) the other tab */
 export const discoveryView = (route: string): DiscoveryView => (route.split("/")[2] ? "suggestions" : "devices");
 
-/** Machines › Discovery */
+/** Data sources › Discovery */
 export function Discovery({ snap }: Readonly<{ snap: Snapshot }>) {
   const view = discoveryView(useRoute()), [disc] = useDiscoveries();
   const todo = (disc?.items ?? []).filter(isTodo).length;

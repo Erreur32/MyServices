@@ -98,7 +98,7 @@ export function Network({ snap, onMachine, route, initial }: Readonly<{ snap: Sn
   const firstView = SUBS.find((v) => v !== "watch" && has[v])!;
   const view = usePageView(route.replace("#network/freebox", "#network/box"), "network", SUBS, initial?.alert ? "list" : firstView);   // the menu's dot: the list on « Alerts »
   const current = currentView(view, has, firstView);
-  if (!hasNetwork(snap)) return <Empty>{tx("Aucune source réseau : reliez MynetworK, UniFi, OPNsense ou NetAlertX dans Collecte › Connecteurs.")}</Empty>;
+  if (!hasNetwork(snap)) return <Empty>{tx("Aucune source réseau : reliez MynetworK, UniFi, OPNsense ou NetAlertX dans Sources de données › Connecteurs.")}</Empty>;
 
   const head = <PageHead icon={NetworkIcon} title={tx("Réseau")} tags={<HeadTags counts={gearWords} others={devAll.length > 0 ? [tx("{0} appareils", devAll.length)] : []} at={snap.data.generated} />} actions={<>{snap.me.role === "admin" && <ConnectorsLink category="Réseau / DNS" />}{current !== "box" && <PeriodSwitch value={hours} onChange={setHours} />}</>} />;
   if (current === "list") return <NetworkList snap={snap} rows={rows} cards={cards} head={head} route={route} hours={hours} alert={view === "watch" || !!initial?.alert} onMachine={onMachine} />;

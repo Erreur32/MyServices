@@ -2,7 +2,7 @@
 
 # Configuration
 
-Presque tout se règle dans la page (Collecte et Administration, dans le menu). Fichiers et variables, pour mémoire :
+Presque tout se règle dans la page (Sources de données et Administration, dans le menu). Fichiers et variables, pour mémoire :
 
 | | |
 |---|---|
@@ -19,13 +19,13 @@ Presque tout se règle dans la page (Collecte et Administration, dans le menu). 
 | `MYSERVICES_GITHUB_TOKEN` | jeton GitHub facultatif (à grain fin, « Public repositories (read-only) », aucun droit) pour les dernières versions des logiciels installés à la main ; sans lui, requêtes anonymes, peu nombreuses et gardées en cache. Mettre la valeur dans `.env` et décommenter sa ligne sous `environment:` dans le compose |
 | `TZ` | fuseau horaire |
 
-Le proxy inverse et les cookies en HTTPS seul se règlent aussi dans Administration › Comptes et accès › Sessions et proxy, aussitôt et sans redémarrage, quand leur variable n'est pas dans le compose (`MYSERVICES_COOKIE_SECURE=0` y coupe le réglage des cookies si vous ne pouvez plus vous connecter). Les horaires se modifient aussi à chaud dans Collecte › Tâches et horaires, sauf ceux fixés par une variable. Un exemple complet : [`deploy/compose.example.yaml`](../deploy/compose.example.yaml).
+Le proxy inverse et les cookies en HTTPS seul se règlent aussi dans Administration › Comptes et accès › Sessions et proxy, aussitôt et sans redémarrage, quand leur variable n'est pas dans le compose (`MYSERVICES_COOKIE_SECURE=0` y coupe le réglage des cookies si vous ne pouvez plus vous connecter). Les horaires se modifient aussi à chaud dans Sources de données › Tâches et horaires, sauf ceux fixés par une variable. Un exemple complet : [`deploy/compose.example.yaml`](../deploy/compose.example.yaml).
 
 ## Dépannage
 
 - **La page ne s'ouvre pas** : vérifiez le port (`MYSERVICES_PORT`, 8090 par défaut) et que votre réseau est autorisé (`MYSERVICES_ALLOW` : réseaux privés par défaut). `docker compose logs myservices` dit pourquoi il s'est arrêté.
 - **Impossible de créer le compte admin** : le premier compte doit être créé dans les 30 minutes après le démarrage. `docker compose restart myservices`, puis rouvrez la page.
-- **Une machine est « SSH refusé »** : la clé de l'app n'y est pas autorisée, ou le port est faux. Collecte › Agents et SSH › Connexions SSH donne la commande à coller sur la machine.
-- **Un agent reste muet** : sa carte (Collecte › Agents et SSH › Agents) dit quand il a parlé pour la dernière fois. Un PC renommé doit être confirmé une fois (« Confirmer ce nom ») ; un jeton révoqué demande une nouvelle commande d'installation.
-- **Un connecteur échoue** : Collecte › Connecteurs › Mes connecteurs, bouton **Tester** : le message dit quoi faire (clé refusée, adresse fausse, version non testée).
+- **Une machine est « SSH refusé »** : la clé de l'app n'y est pas autorisée, ou le port est faux. Sources de données › Agents et SSH › Connexions SSH donne la commande à coller sur la machine.
+- **Un agent reste muet** : sa carte (Sources de données › Agents et SSH › Agents) dit quand il a parlé pour la dernière fois. Un PC renommé doit être confirmé une fois (« Confirmer ce nom ») ; un jeton révoqué demande une nouvelle commande d'installation.
+- **Un connecteur échoue** : Sources de données › Connecteurs › Mes connecteurs, bouton **Tester** : le message dit quoi faire (clé refusée, adresse fausse, version non testée).
 - **Un bug** : ouvrez une issue avec le formulaire « Bug report », avec votre version (À propos, dans le menu du compte) et ce que la page a affiché.

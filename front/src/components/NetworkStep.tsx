@@ -1,4 +1,4 @@
-// Machines › Discovery: the list of devices, the progress of a search, and for a machine just followed, its access to set (SSH alias, command to allow, test).
+// Data sources › Discovery: the list of devices, the progress of a search, and for a machine just followed, its access to set (SSH alias, command to allow, test).
 // Read-only on the network; nothing is added unless the admin asks.
 import { Check, Circle, EyeOff, KeyRound, Loader2, Plug, Square } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -216,7 +216,7 @@ function HomeAssistantLink({ host, onLinked }: Readonly<{ host: NetHost; onLinke
       {!open && (
         <div className="mt-2 flex flex-wrap gap-2">
           <button type="button" className={primary} onClick={() => setOpen(true)}><Plug size={14} aria-hidden />{tx("Relier Home Assistant")}</button>
-          <span className="self-center text-sm text-dim">{tx("ou plus tard : Collecte › Connecteurs")}</span>
+          <span className="self-center text-sm text-dim">{tx("ou plus tard : Sources de données › Connecteurs")}</span>
         </div>
       )}
       {open && type && (

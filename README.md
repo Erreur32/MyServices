@@ -109,8 +109,8 @@ Then:
 
 1. Open **`http://<IP>:8090/`** **within 30 minutes** and create the admin account (after that delay: `docker compose restart myservices`, then try again).
 2. Follow the **setup assistant**, which opens by itself the first time: six short steps (welcome, this machine, the network, how to read each machine, your applications and their connectors, the summary). Every step can be skipped and redone from the account menu, « Review the setup assistant ».
-3. Install the agent on your Linux machines and Windows PCs: **Collection › Agents and SSH › Agents**, button **+ Agent**, gives the command to paste. SSH stays for a Mac, an ESXi without API, or a machine where no agent can be installed: the app's key is in **SSH connections**, next to it.
-4. Link your applications (AdGuard Home, Nginx Proxy Manager, Proxmox…): **Collection › Connectors › Found, to link** proposes the ones it recognised.
+3. Install the agent on your Linux machines and Windows PCs: **Data sources › Agents and SSH › Agents**, button **+ Agent**, gives the command to paste. SSH stays for a Mac, an ESXi without API, or a machine where no agent can be installed: the app's key is in **SSH connections**, next to it.
+4. Link your applications (AdGuard Home, Nginx Proxy Manager, Proxmox…): **Data sources › Connectors › Found, to link** proposes the ones it recognised.
 5. The **Help** page (account menu, top right) explains each page.
 
 > **The app listens on port `8090`.** It is a setting, not a fixed value: if 8090 is already taken on your machine, put **`MYSERVICES_PORT=8095`** (or any free port) in a `.env` file next to `docker-compose.yaml` (example: [`deploy/env.example`](deploy/env.example), downloaded by the second `curl` above), then run `docker compose up -d` and open `http://<IP>:8095/`. The container uses the host network, so editing a `ports:` mapping would do nothing.

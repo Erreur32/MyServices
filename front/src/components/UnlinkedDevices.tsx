@@ -1,4 +1,4 @@
-// Machines › Discovery: one list of what the network search and the tools see, with « Follow » and « Hide ».
+// Data sources › Discovery: one list of what the network search and the tools see, with « Follow » and « Hide ».
 import { useMemo, useState } from "react";
 import type { Device, DeviceGroup } from "../lib/devices";
 import { ipNum } from "../lib/format";

@@ -1,5 +1,5 @@
 """Every backup route that changes what is followed starts a new reading (backups, then collect), named after the page it came from;
-« Run now » of Collection › Tasks and schedules names that page and the user. The backup layer itself is replaced by a stub here.
+« Run now » of Data sources › Tasks and schedules names that page and the user. The backup layer itself is replaced by a stub here.
 
   À lancer dans l'image : python3 -m unittest discover -s tests
 """
@@ -69,7 +69,7 @@ class Reread(unittest.TestCase):
         with mock.patch.object(routes, "admin_write", return_value=None), mock.patch.object(routes.core, "enabled", return_value=True), \
                 mock.patch.object(routes.core, "run_task", run), mock.patch.object(routes, "store"), mock.patch.object(routes, "ip_of", return_value="10.0.0.9"):
             self.assertEqual(routes.system_run("collect", request), {"ok": True})
-        run.assert_called_once_with("collect", "Collecte › Tâches et horaires, ana")
+        run.assert_called_once_with("collect", "Sources de données › Tâches et horaires, ana")
 
 
 if __name__ == "__main__":

@@ -57,7 +57,7 @@ def backups_settings(request: Request):
 def backups_discover(request: Request):
     def go(b):
         out = b.discover()
-        try:  # date de la dernière recherche à la main, montrée dans « Découvertes » (Machines › Découverte)
+        try:  # date de la dernière recherche à la main, montrée dans « Découvertes » (Sources de données › Découverte)
             f = Path(core.CFG["state_dir"]) / "backups-discover.json"
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(json.dumps({"at": time.time()}), encoding="utf-8")
@@ -428,7 +428,7 @@ def system_run(name: str, request: Request):
         return deny(400, "tâche inconnue")
     if not core.enabled(name):
         return deny(409, "tâche non configurée (rien à faire pour l'instant)")
-    if not core.run_task(name, f"Collecte › Tâches et horaires, {request.state.user['username']}"):
+    if not core.run_task(name, f"Sources de données › Tâches et horaires, {request.state.user['username']}"):
         return deny(409, "déjà en cours")
     store().audit("tâche lancée", request.state.user["username"], ip_of(request), name)
     return {"ok": True}

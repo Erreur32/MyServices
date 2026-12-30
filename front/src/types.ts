@@ -748,7 +748,7 @@ export interface AlertsState {
   presets: { name: string; kinds: string[]; resolved: boolean; cooldown_min: number }[];
 }
 
-/** Collecte › Connecteurs (api/v1/connectors/settings) */
+/** Sources de données › Connecteurs (api/v1/connectors/settings) */
 export interface ConnectorField {
   name: string;
   label: string;

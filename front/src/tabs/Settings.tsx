@@ -31,7 +31,7 @@ function SectionPanel({ section, snap }: Readonly<{ section: string; snap: Snaps
     case "alerts": return <NotificationsHub snap={snap} />;
     case "connectors": return <Connectors snap={snap} part={connectorsPart(location.hash.split("/")[2])} />;
     case "machines": return <MachinesSection snap={snap} />;
-    case "discovery": return <Discovery snap={snap} />;   // Machines › Discovery
+    case "discovery": return <Discovery snap={snap} />;   // Data sources › Discovery
     case "updates": return <UpdatesSettings />;
     case "requests": return <ActivityHub />;
     case "api": return <ApiMcp />;

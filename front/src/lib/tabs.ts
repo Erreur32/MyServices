@@ -33,7 +33,7 @@ export const portsShown = (s: Snapshot) => (s.data.network ?? []).some((c) => (c
 const scanShown = (s: Snapshot) => (s.data.network ?? []).some((c) => c.connector === "mynetwork");
 
 /** The side menu, in five groups; an entry whose source is missing is left out, and so is a group left empty. The pages of
- *  Settings (#settings/<section>[/<part>]) are spread over the topic they set, the Collection group (connectors, discovery, tasks) and the Administration group. */
+ *  Settings (#settings/<section>[/<part>]) are spread over the topic they set, the Data sources group (connectors, discovery, tasks) and the Administration group. */
 export const NAV: NavGroup[] = [
   { id: "overview", label: tx("En bref"), items: [
     { id: "home", hash: "", tab: "home", icon: House, label: tx("Accueil"), subs: [
@@ -43,10 +43,7 @@ export const NAV: NavGroup[] = [
     ] },
   ] },
   { id: "infrastructure", label: tx("Infrastructure"), items: [   // the machines and what links them
-    { id: "machines", hash: "machines", tab: "machines", icon: Monitor, label: tx("Machines"), subs: [
-      { ...sub("machines-list", "machines", "machines", List, tx("Toutes les machines")), also: ["settings/machines"] },   // its « Add » and « Redetect » buttons open #settings/machines
-      sub("discovery", "settings/discovery", "settings", ScanSearch, tx("Découverte")),   // two tabs: the devices found, the mode and the suggestions
-    ] },
+    { id: "machines", hash: "machines", tab: "machines", icon: Monitor, label: tx("Machines"), also: ["settings/machines"] },   // its « Add » and « Redetect » buttons open #settings/machines
     { id: "network", hash: "network", tab: "network", icon: Router, label: tx("Réseau"), subs: [
       views("network-view", "network", [
         { ...sub("network-box", "network/box", "network", Router, tx("Box internet"), boxShown), also: ["network/freebox"] },   // the Freebox is read here now
@@ -80,7 +77,6 @@ export const NAV: NavGroup[] = [
   { id: "apps", label: tx("Applications"), items: [   // what runs on them
     { id: "services", hash: "services", tab: "services", icon: Globe, label: tx("Services"), subs: [
       { ...sub("services-all", "services/all", "services", Layers, tx("Tous les services")), also: ["services/manual", "services/new"] },   // services/new: its « + Service » button, no menu entry of its own
-      sub("services-fresh", "services/fresh", "services", Sparkles, tx("Nouveaux services"), (s) => s.me.role === "admin"),   // found these 7 days, to keep or pause
       sub("services-installed", "services/installed", "services", Package, tx("Binaires système")),   // programs put by hand on the machines (curl | bash): version, updates, service
     ] },
     { id: "stream", hash: "stream", tab: "stream", icon: Video, label: tx("Vidéo et caméras"), subs: [
@@ -119,7 +115,7 @@ export const NAV: NavGroup[] = [
       sub("backups-add", "settings/backups/add", "settings", Plus, tx("Ajouter des sauvegardes")),
     ] },
   ] },
-  { id: "collect", label: tx("Collecte"), items: [   // what feeds the app: the sources it reads, what it finds by itself, when it runs
+  { id: "collect", label: tx("Sources de données"), items: [   // what feeds the app: the sources it reads, what it finds by itself, when it runs
     { id: "connectors", hash: "settings/connectors", tab: "settings", icon: Plug, label: tx("Connecteurs"), subs: [
       sub("connectors-mine", "settings/connectors", "settings", Plug, tx("Mes connecteurs")),
       sub("connectors-available", "settings/connectors/available", "settings", Plus, tx("Disponibles")),
@@ -129,6 +125,10 @@ export const NAV: NavGroup[] = [
     { id: "machine-access", hash: "settings/machines/agents", tab: "settings", icon: KeyRound, label: tx("Agents et SSH"), subs: [   // how MyServices reads the machines themselves
       sub("machines-agents", "settings/machines/agents", "settings", Cpu, tx("Agents")),
       sub("machines-ssh", "settings/machines/ssh", "settings", KeyRound, tx("Connexions SSH")),
+    ] },
+    { id: "found", hash: "settings/discovery", tab: "settings", icon: ScanSearch, label: tx("Découverte"), subs: [   // what it found by itself, to follow or not
+      sub("discovery", "settings/discovery", "settings", Monitor, tx("Machines trouvées")),   // two tabs: the devices found, the mode and the suggestions
+      sub("services-fresh", "services/fresh", "settings", Sparkles, tx("Nouveaux services")),   // found these 7 days, to keep or pause (admins, like the whole group)
     ] },
     { id: "tasks", hash: "settings/tasks", tab: "settings", icon: Timer, label: tx("Tâches et horaires") },
   ] },
@@ -223,7 +223,7 @@ export function activeNav(hash: string, groups: NavGroup[]): string {
   return best?.id ?? firstUnder(h, groups);
 }
 
-/** The entry an address belongs to, and its page when it has sub-pages: the title of a page (« Collecte › Tâches et horaires ») */
+/** The entry an address belongs to, and its page when it has sub-pages: the title of a page (« Sources de données › Tâches et horaires ») */
 export function navTrail(hash: string): { item?: NavItem; sub?: NavItem } {
   const id = activeNav(hash, NAV);
   for (const i of NAV.flatMap((g) => g.items)) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { discoveryMoved, discoveryView } from "./NetworkSettings";
 
-describe("Machines › Discovery", () => {
+describe("Data sources › Discovery", () => {
   it("opens on the devices found; a deeper address is the other tab", () => {
     expect(discoveryView("#settings/discovery")).toBe("devices");
     expect(discoveryView("#settings/discovery/suggestions")).toBe("suggestions");

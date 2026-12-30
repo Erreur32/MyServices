@@ -235,7 +235,7 @@ def redetect(ips: list[str] | None = None) -> dict:
 
 def _connectors(ip: str, conts: list) -> list[dict]:
     """Services connus parmi les conteneurs (NPM, Beszel, Uptime Kuma…) : réglages proposés, à finir
-    dans Collecte › Connecteurs (compte, clé)."""
+    dans Sources de données › Connecteurs (compte, clé)."""
     from msv.core.config import CFG
     try:
         have = connectors.instances(CFG)
@@ -673,7 +673,7 @@ def _check_agent(ip: str, m: dict, store=None) -> tuple[list[str], int]:
         return [f"✓ {name} : agent actif, dernier relevé {age} (toutes les {a['interval'] // 60} min)"], 0
     if a["state"] == "silencieux":
         return [f"✗ {name} : l'agent ne répond plus (dernier relevé {age}) : PC éteint, ou tâche « MyServices Agent » arrêtée"], 1
-    return [f"⚠ {name} : agent créé, aucun relevé reçu : coller la commande d'installation sur le PC (Collecte › Connecteurs → Agents)"], 1
+    return [f"⚠ {name} : agent créé, aucun relevé reçu : coller la commande d'installation sur le PC (Sources de données › Connecteurs → Agents)"], 1
 
 
 def resolve(key: str) -> str:

@@ -110,8 +110,8 @@ Ensuite :
 
 1. Ouvrez **`http://<IP>:8090/`** **dans les 30 minutes** et créez le compte admin (passé ce délai : `docker compose restart myservices`, puis recommencez).
 2. Suivez l'**assistant de démarrage**, qui s'ouvre tout seul la première fois : six courtes étapes (bienvenue, cette machine, le réseau, la façon de lire chaque machine, vos applications et leurs connecteurs, le résumé). Chaque étape se passe et se refait depuis le menu du compte, « Revoir l'assistant de démarrage ».
-3. Installez l'agent sur vos machines Linux et vos PC Windows : **Collecte › Agents et SSH › Agents**, bouton **+ Agent**, donne la commande à coller. Le SSH reste pour un Mac, un ESXi sans API, ou une machine où aucun agent ne peut être installé : la clé de l'app est dans **Connexions SSH**, juste à côté.
-4. Reliez vos applications (AdGuard Home, Nginx Proxy Manager, Proxmox…) : **Collecte › Connecteurs › Détectés à relier** propose celles qu'il a reconnues.
+3. Installez l'agent sur vos machines Linux et vos PC Windows : **Sources de données › Agents et SSH › Agents**, bouton **+ Agent**, donne la commande à coller. Le SSH reste pour un Mac, un ESXi sans API, ou une machine où aucun agent ne peut être installé : la clé de l'app est dans **Connexions SSH**, juste à côté.
+4. Reliez vos applications (AdGuard Home, Nginx Proxy Manager, Proxmox…) : **Sources de données › Connecteurs › Détectés à relier** propose celles qu'il a reconnues.
 5. La page **Aide** (menu du compte, en haut à droite) explique chaque page.
 
 > **L'application écoute sur le port `8090`.** C'est un réglage, pas une valeur figée : si le 8090 est déjà pris sur votre machine, mettez **`MYSERVICES_PORT=8095`** (ou un autre port libre) dans un fichier `.env` à côté de `docker-compose.yaml` (exemple : [`deploy/env.example`](deploy/env.example), téléchargé par le second `curl` ci-dessus), puis lancez `docker compose up -d` et ouvrez `http://<IP>:8095/`. Le conteneur utilise le réseau de l'hôte : modifier un `ports:` ne servirait à rien.

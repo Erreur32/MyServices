@@ -147,7 +147,7 @@ export function BackupsVeeam({ state, reload }: Readonly<{ state: VeeamState; re
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <span className="text-dim">{tx("Compte du connecteur :")}</span><b>{state.user}</b><Dim>· {state.url}</Dim>
           <button type="button" className={quiet} onClick={() => setChange(true)}>{tx("Changer le compte")}</button>
-          <a className={linkBtn} href="#settings/connectors">{tx("Collecte › Connecteurs")}</a>
+          <a className={linkBtn} href="#settings/connectors">{tx("Sources de données › Connecteurs")}</a>
         </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-3">

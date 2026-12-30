@@ -1,5 +1,5 @@
 // « Découvertes » : ce que MyServices cherche tout seul, ce qui demande un clic, et ce qui reste à faire (GET /discoveries).
-// Liste complète en haut de Machines › Découverte ; rappel court sur l'accueil quand quelque chose est à faire.
+// Liste complète en haut de Sources de données › Découverte ; rappel court sur l'accueil quand quelque chose est à faire.
 import { DROP_PANEL, useDropdown } from "./Dropdown";
 import { Bell, Check, ChevronRight, EyeOff, Hand, Lightbulb, Play, RefreshCw, Repeat, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -76,7 +76,7 @@ export function MuteButton({ x, reload }: Readonly<{ x: DiscoveryItem; reload: (
   const [note, setNote] = useState<Note>(null);
   if (!x.mutable) return null;
   const mute = !x.muted;
-  const forgotWhere = x.id.startsWith("connector:") ? tx("oublié : rangé dans « Oubliés », sous Connecteurs › Détectés à relier") : tx("oublié : rangé dans « Suggestions oubliées », sous Machines › Découverte");
+  const forgotWhere = x.id.startsWith("connector:") ? tx("oublié : rangé dans « Oubliés », sous Connecteurs › Détectés à relier") : tx("oublié : rangé dans « Suggestions oubliées », sous Sources de données › Découverte");
   const done = mute ? forgotWhere : tx("rappelé : de nouveau proposé");
   return (
     <>
@@ -176,7 +176,7 @@ export function suggestionGroups(items: { id: string; state: string }[]): { href
 }
 
 /** Cloche de l'en-tête (admin) : ce qu'il reste à faire, dans un panneau qui s'ouvre au clic (chaque chose avec son bouton), puis le nombre
- *  de suggestions facultatives et un lien vers Machines › Découverte. Pastille orange = choses à faire ; cloche grise s'il n'y a que des suggestions. */
+ *  de suggestions facultatives et un lien vers Sources de données › Découverte. Pastille orange = choses à faire ; cloche grise s'il n'y a que des suggestions. */
 export function DiscoveryBell({ machines }: Readonly<{ machines?: Machine[] }>) {
   const [d, reload] = useDiscoveries();
   const { open, setOpen, box } = useDropdown();

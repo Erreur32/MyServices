@@ -5,14 +5,14 @@
 Une machine peut être suivie de trois façons, qui se combinent. La première source qui répond fait foi, les suivantes complètent ce qu'elle n'a pas lu (l'ordre se règle machine par machine).
 
 1. **MyServices lui-même**, rien d'autre à installer :
-   - **SSH** (Linux) : MyServices se connecte avec **sa propre clé** (montrée dans Collecte › Agents et SSH › Connexions SSH) et lit la santé, Docker, les services en écoute et les serveurs web. Vous l'autorisez sur chaque machine avec une commande. Un compte dédié non root, dans les groupes `docker` et `adm`, est le plus sûr.
+   - **SSH** (Linux) : MyServices se connecte avec **sa propre clé** (montrée dans Sources de données › Agents et SSH › Connexions SSH) et lit la santé, Docker, les services en écoute et les serveurs web. Vous l'autorisez sur chaque machine avec une commande. Un compte dédié non root, dans les groupes `docker` et `adm`, est le plus sûr.
    - **Agent** (Windows ou Linux) : un petit script en lecture seule (PowerShell en tâche planifiée, ou Python en minuteur systemd) envoie la santé de la machine, ses disques, ses ports, ses services, son matériel et ses conteneurs Docker. Rien à ouvrir côté PC.
 2. **Services externes déjà installés sur le réseau** (connecteurs) : si vous faites déjà tourner Beszel, Proxmox, Uptime Kuma, MynetworK… MyServices lit leur API avec une clé en lecture seule. Rien n'est installé sur la machine.
 3. **Ping et recherche réseau** : indiquent seulement si une machine est allumée et quelles applis y répondent. La première recherche sur le réseau local se lance toute seule, puis se répète à la fréquence choisie. En mode manuel, vous choisissez les machines à suivre ; en mode automatique, les plus utiles sont ajoutées pour vous.
 
 > **Lequel choisir ? Une règle simple.**
 > - **Un PC Windows ou une machine Linux** : l'agent. Il relit la machine toutes les 5 minutes par défaut et l'envoie lui-même, sans clé SSH sur la machine.
-> - **SSH** : pour un Mac (pas d'agent macOS), un ESXi sans API, ou si l'agent ne peut pas être installé. Un accès déjà en place continue de marcher. Collecte › Agents et SSH › Connexions SSH dit, machine par machine, si le SSH sert encore.
+> - **SSH** : pour un Mac (pas d'agent macOS), un ESXi sans API, ou si l'agent ne peut pas être installé. Un accès déjà en place continue de marcher. Sources de données › Agents et SSH › Connexions SSH dit, machine par machine, si le SSH sert encore.
 > - **Une box, une passerelle, une appli** (Freebox, UniFi, Home Assistant...) : le connecteur, pas d'agent.
 >
 > SSH, agent et connecteurs peuvent tourner ensemble sur une même machine. La santé vient de l'agent tant qu'il répond (le SSH prend le relais s'il se tait) ; un connecteur ajoute ce que lui seul connaît (machines virtuelles, clients réseau, GPU...), affiché en un badge par outil.
@@ -61,7 +61,7 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 
 **Mises à jour.** La carte de l'agent affiche sa version. **Mettre à jour maintenant** ou l'interrupteur **Automatique** par agent (coupé par défaut) fait récupérer le nouveau script à MyServices au prochain relevé. Avant de se remplacer, l'agent contrôle le SHA-256, la signature de l'auteur (la clé publique est dans le script avec lequel il a été installé) et que la version est plus récente : un script modifié sur le serveur, même piraté, est refusé.
 
-**Qui accepte les mises à jour.** « Mises à jour automatiques » est cochée par défaut dans la page (`MSV_UPDATES=1`) : l'agent prend les nouveaux scripts, signés par l'auteur, et refuse un script non signé. Décochée, ou dans une commande écrite à la main sans elle, un agent nouvellement installé les refuse. Sinon, ses mises à jour se font en lançant une nouvelle commande sur la machine (Collecte › Agents et SSH › Agents, « Régénérer le jeton », flèches en rond). Les agents installés avant ce choix continuent de les accepter ; `MSV_UPDATES=0` les fait refuser.
+**Qui accepte les mises à jour.** « Mises à jour automatiques » est cochée par défaut dans la page (`MSV_UPDATES=1`) : l'agent prend les nouveaux scripts, signés par l'auteur, et refuse un script non signé. Décochée, ou dans une commande écrite à la main sans elle, un agent nouvellement installé les refuse. Sinon, ses mises à jour se font en lançant une nouvelle commande sur la machine (Sources de données › Agents et SSH › Agents, « Régénérer le jeton », flèches en rond). Les agents installés avant ce choix continuent de les accepter ; `MSV_UPDATES=0` les fait refuser.
 
 **Cases de Windows.** « Disques » (`$env:MSV_SMART = '1'`, cochée par défaut pour un nouvel agent) ajoute les compteurs de fiabilité de chaque disque physique. « Sauvegardes » (`$env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save'`) liste ces dossiers toutes les 6 h (noms, tailles, dates, jamais le contenu) ; la page Sauvegardes les propose ensuite et applique elle-même le motif et la profondeur de chaque emplacement suivi : MyServices ne peut jamais demander un autre dossier au PC. `$env:MSV_BACKUPS = '0'` l'arrête. Relancer l'installateur sans elles garde les choix déjà faits.
 
@@ -101,7 +101,7 @@ Sur la machine, un script root trouve le DNS, natif ou en Docker, et n'envoie qu
 
 ## Options de la commande de l'agent
 
-Cochées dans la page en faisant la commande (Collecte › Agents et SSH › Agents), ou posées à la main devant la commande. Agent Linux sauf mention contraire.
+Cochées dans la page en faisant la commande (Sources de données › Agents et SSH › Agents), ou posées à la main devant la commande. Agent Linux sauf mention contraire.
 
 | Option | Ce qu'elle fait |
 |---|---|
@@ -120,7 +120,7 @@ Cochées dans la page en faisant la commande (Collecte › Agents et SSH › Age
 | `MSV_UNINSTALL=1` | retirer l'agent (Windows : `-Uninstall`) |
 
 
-Les machines trouvées mais pas suivies, les clés SSH à autoriser et les agents pas encore installés sont listés dans **Machines › Découverte** et comptés dans la cloche de l'en-tête.
+Les machines trouvées mais pas suivies, les clés SSH à autoriser et les agents pas encore installés sont listés dans **Sources de données › Découverte** et comptés dans la cloche de l'en-tête.
 
 ## Le réseau de chaque machine
 

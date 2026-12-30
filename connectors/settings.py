@@ -1,4 +1,4 @@
-"""Collecte › Connecteurs : lecture et écriture des instances dans config.json, essai sans enregistrer.
+"""Sources de données › Connecteurs : lecture et écriture des instances dans config.json, essai sans enregistrer.
 
 Seuls les connecteurs réglés par URL et compte sont modifiables ici (NPM, Beszel, Uptime Kuma, Dozzle,
 Web-Check…). Ceux lus par SSH (Docker, process, AdGuard) découlent des machines (services-meta.json :

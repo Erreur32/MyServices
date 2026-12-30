@@ -5,14 +5,14 @@
 A machine can be followed in three ways, which can be combined. The first source that answers is used, and the next ones fill in what it could not read (the order is set per machine).
 
 1. **MyServices itself**, nothing else to install:
-   - **SSH** (Linux): MyServices connects with its **own key** (shown in Collection › Agents and SSH › SSH connections) and reads health, Docker, listening services and web servers. The key is never sent anywhere; you authorize it on each machine with one command. A dedicated non-root account in the `docker` and `adm` groups is the safest.
+   - **SSH** (Linux): MyServices connects with its **own key** (shown in Data sources › Agents and SSH › SSH connections) and reads health, Docker, listening services and web servers. The key is never sent anywhere; you authorize it on each machine with one command. A dedicated non-root account in the `docker` and `adm` groups is the safest.
    - **Agent** (Windows or Linux): a small read-only script (PowerShell as a scheduled task, or Python as a systemd timer) sends the machine's own health, disks, ports, services, hardware and Docker containers. Nothing to open on the PC.
 2. **External services already on your network** (connectors): if you already run Beszel, Proxmox, Uptime Kuma, MynetworK… MyServices reads their API with a read-only key. Nothing is installed on the machine.
 3. **Ping and network scan**: only tell whether a machine is up and which apps answer on it. The first scan of your local network runs on its own, then repeats at the frequency you set. In manual mode you choose which machines to follow; in automatic mode the useful ones are added for you.
 
 > **Which one to use? A simple rule.**
 > - **A Windows PC or a Linux machine**: the agent. It reads the machine every 5 minutes by default and sends it itself, with no SSH key on the machine.
-> - **SSH**: for a Mac (no macOS agent), an ESXi without API, or when the agent cannot be installed. An access already in place keeps working. Collection › Agents and SSH › SSH connections tells, per machine, whether SSH is still useful.
+> - **SSH**: for a Mac (no macOS agent), an ESXi without API, or when the agent cannot be installed. An access already in place keeps working. Data sources › Agents and SSH › SSH connections tells, per machine, whether SSH is still useful.
 > - **A box, a gateway, an app** (Freebox, UniFi, Home Assistant...): the connector, no agent.
 >
 > SSH, agent and connectors can run together on the same machine. The health comes from the agent while it answers (SSH takes over if it goes silent); a connector adds what only it knows (virtual machines, network clients, GPU...), shown as one badge per tool.
@@ -61,7 +61,7 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 
 **Updates.** The agent card shows its version. **Update now** or the per-agent **Automatic** switch (off by default) makes the agent fetch the new script from MyServices at its next report. Before replacing itself, the agent checks the SHA-256, the signature of the author (the public key is in the script it was installed with) and that the version is newer: a script changed on the server, even a hacked one, is refused.
 
-**Who accepts updates.** « Automatic updates » is ticked by default in the page (`MSV_UPDATES=1`): the agent takes the new scripts, signed by the author, and refuses an unsigned one. Unticked, or in a command written by hand without it, a newly installed agent refuses them. Otherwise its updates are made by running a new command on it (Collection › Agents and SSH › Agents, « Regenerate the token », round arrows). Agents installed before this choice keep accepting them; `MSV_UPDATES=0` makes them refuse.
+**Who accepts updates.** « Automatic updates » is ticked by default in the page (`MSV_UPDATES=1`): the agent takes the new scripts, signed by the author, and refuses an unsigned one. Unticked, or in a command written by hand without it, a newly installed agent refuses them. Otherwise its updates are made by running a new command on it (Data sources › Agents and SSH › Agents, « Regenerate the token », round arrows). Agents installed before this choice keep accepting them; `MSV_UPDATES=0` makes them refuse.
 
 **Windows boxes.** « Disks » (`$env:MSV_SMART = '1'`, ticked by default for a new agent) adds the reliability counters of each physical disk. « Backups » (`$env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save'`) lists those folders every 6 h (names, sizes, dates, never the content); the Backups page then offers them, and applies the pattern and depth of each followed location itself: MyServices can never ask the PC for another folder. `$env:MSV_BACKUPS = '0'` stops it. Running the installer again without them keeps the choices already made.
 
@@ -101,7 +101,7 @@ On the machine, a root script finds the DNS, native or in Docker, and sends only
 
 ## Options of the agent's command
 
-Ticked in the page when making the command (Collection › Agents and SSH › Agents), or set by hand before the command. Linux agent unless said otherwise.
+Ticked in the page when making the command (Data sources › Agents and SSH › Agents), or set by hand before the command. Linux agent unless said otherwise.
 
 | Option | What it does |
 |---|---|
@@ -120,7 +120,7 @@ Ticked in the page when making the command (Collection › Agents and SSH › Ag
 | `MSV_UNINSTALL=1` | remove the agent (Windows: `-Uninstall`) |
 
 
-Machines found but not yet followed, SSH keys to authorize and agents not yet installed are listed under **Machines › Discovery** and counted in the bell of the header.
+Machines found but not yet followed, SSH keys to authorize and agents not yet installed are listed under **Data sources › Discovery** and counted in the bell of the header.
 
 ## Each machine's network
 

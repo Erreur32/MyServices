@@ -272,7 +272,7 @@ function AgentReading({ agent, hw }: Readonly<{ agent: AgentInfo; hw: ReturnType
     <>
     <p className="text-muted">{tx("Lu par l'agent MyServices, en lecture seule : système, disques, services, processeur, mémoire, mises à jour Windows, journal Système, ports en écoute. Pas de Docker.")}{" "}
       {agent.last_seen ? tx("Dernier relevé {0}.", dateTime(agent.last_seen * 1000)) : tx("Aucun relevé reçu pour l'instant.")}{" "}
-      <a className={linkBtn} href="#settings/connectors">{tx("Collecte › Connecteurs")}</a></p>
+      <a className={linkBtn} href="#settings/connectors">{tx("Sources de données › Connecteurs")}</a></p>
       {hw.length > 0 && <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
         {hw.map(([k, v]) => <Fragment key={k}><dt className="text-dim">{k}</dt><dd className="break-words text-txt">{v}</dd></Fragment>)}
       </dl>}
@@ -331,7 +331,7 @@ function UnfinishedNotice({ unfinished }: Readonly<{ unfinished: Unfinished }>) 
   return (
     <InfoNote tone="warn">
       <b className="text-warn">{tx("Non terminé")}</b>{passed} {" : "}
-      {tx("le jeton de Home Assistant manque : ")}<a className={linkBtn} href="#settings/connectors">{tx("Collecte › Connecteurs")}</a>
+      {tx("le jeton de Home Assistant manque : ")}<a className={linkBtn} href="#settings/connectors">{tx("Sources de données › Connecteurs")}</a>
     </InfoNote>
   );
 }
@@ -357,7 +357,7 @@ function RowActions({ ip, busy, confirm, setConfirm, setNote, reload, verify, ca
       <button type="button" className={quiet} disabled={busy} onClick={() => void verify()}><ShieldCheck size={14} />{busy ? tx("Vérification…") : tx("Vérifier")}</button>
       {canRemove && <span className="ml-auto flex items-center gap-1.5">
         {confirm ? <>
-          <button type="button" className={danger} onClick={() => void act(() => send("DELETE", `machines/settings/${ip}`), tx("machine retirée : la recherche réseau ne la proposera plus (Machines › Découverte pour la faire revenir)"), setNote).then((ok) => { if (ok) { reload(); location.hash = "machines"; } })}>{tx("Confirmer le retrait")}</button>
+          <button type="button" className={danger} onClick={() => void act(() => send("DELETE", `machines/settings/${ip}`), tx("machine retirée : la recherche réseau ne la proposera plus (Sources de données › Découverte pour la faire revenir)"), setNote).then((ok) => { if (ok) { reload(); location.hash = "machines"; } })}>{tx("Confirmer le retrait")}</button>
           <button type="button" className={quiet} onClick={() => setConfirm(false)}>{tx("Annuler")}</button>
         </> : <button type="button" className={`${danger} px-2`} onClick={() => setConfirm(true)} aria-label={tx("Retirer")}
           title={tx("Retirer : MyServices ne suit plus cette machine et la recherche réseau ne la propose plus (une confirmation est demandée)")}><Trash2 size={15} aria-hidden /></button>}
@@ -809,7 +809,7 @@ function AgentBody({ ip, v, windowsGuess, agent, agentMode, isNew, onAgent, conn
 }
 
 function ConnectorsBody({ linked }: Readonly<{ linked: Linked }>) {
-  if (linked.length === 0) return <p className="text-sm text-dim">{tx("Aucun connecteur ne voit cette machine pour l'instant.")} <a className={linkBtn} href="#settings/connectors">{tx("Collecte › Connecteurs")}</a></p>;
+  if (linked.length === 0) return <p className="text-sm text-dim">{tx("Aucun connecteur ne voit cette machine pour l'instant.")} <a className={linkBtn} href="#settings/connectors">{tx("Sources de données › Connecteurs")}</a></p>;
   return (
     <div className="flex flex-col gap-1.5 rounded-lg border border-line/60 bg-bg2/70 p-3 text-sm">
         <b>{tx("Connecteurs")}</b>

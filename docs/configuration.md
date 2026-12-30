@@ -2,7 +2,7 @@
 
 # Configuration
 
-Almost everything is set in the page (Collection and Administration, in the menu). Files and variables, for reference:
+Almost everything is set in the page (Data sources and Administration, in the menu). Files and variables, for reference:
 
 | | |
 |---|---|
@@ -19,13 +19,13 @@ Almost everything is set in the page (Collection and Administration, in the menu
 | `MYSERVICES_GITHUB_TOKEN` | optional GitHub token (fine-grained, « Public repositories (read-only) », no permission) for the latest releases of the programs installed by hand; without it, anonymous requests, few and cached. Put the value in `.env` and uncomment its line under `environment:` in the compose file |
 | `TZ` | time zone |
 
-The reverse proxy and the https-only cookies can also be set in Administration › Accounts and access › Sessions and proxy, at once and without a restart, when their variable is not in the compose file (`MYSERVICES_COOKIE_SECURE=0` there turns the cookies setting off again if you can no longer sign in). Schedules can also be edited live in Collection › Tasks and schedules, except one set by a variable. A full example is in [`deploy/compose.example.yaml`](../deploy/compose.example.yaml).
+The reverse proxy and the https-only cookies can also be set in Administration › Accounts and access › Sessions and proxy, at once and without a restart, when their variable is not in the compose file (`MYSERVICES_COOKIE_SECURE=0` there turns the cookies setting off again if you can no longer sign in). Schedules can also be edited live in Data sources › Tasks and schedules, except one set by a variable. A full example is in [`deploy/compose.example.yaml`](../deploy/compose.example.yaml).
 
 ## Troubleshooting
 
 - **The page does not open**: check the port (`MYSERVICES_PORT`, 8090 by default) and that your network is allowed (`MYSERVICES_ALLOW`: private networks by default). `docker compose logs myservices` shows why it stopped.
 - **The admin account cannot be created**: the first account must be created within 30 minutes of the start. `docker compose restart myservices`, then open the page again.
-- **A machine is « SSH refused »**: the app's key is not authorized on it, or the port is wrong. Collection › Agents and SSH › SSH connections gives the command to paste on the machine.
-- **An agent stays silent**: its card (Collection › Agents and SSH › Agents) says when it last reported. A renamed PC must be confirmed once (« Confirm this name »); a revoked token needs a new install command.
-- **A connector fails**: Collection › Connectors › My connectors, button **Test**: the message says what to do (key refused, address wrong, version not tested).
+- **A machine is « SSH refused »**: the app's key is not authorized on it, or the port is wrong. Data sources › Agents and SSH › SSH connections gives the command to paste on the machine.
+- **An agent stays silent**: its card (Data sources › Agents and SSH › Agents) says when it last reported. A renamed PC must be confirmed once (« Confirm this name »); a revoked token needs a new install command.
+- **A connector fails**: Data sources › Connectors › My connectors, button **Test**: the message says what to do (key refused, address wrong, version not tested).
 - **A bug**: open an issue with the « Bug report » form, with your version (About, in the account menu) and what the page said.
