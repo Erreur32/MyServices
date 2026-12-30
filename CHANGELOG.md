@@ -12,6 +12,8 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### What changes for you
+- **Network › Equipment and devices, redrawn**: two tabs (clients, devices), what needs a look on top, figures that filter the list when clicked. What other pages already show (Internet access, UniFi equipment, network tools) is no longer repeated there.
+- **Network › UniFi tells the updates on offer** above its cards, with the installed version and the new one when UniFi gives it, and the equipment offline.
 - **Network › Internet box, redrawn and now first in the menu**: the picture or logo of the box, its brand and model, its state and rates at the top, then the curves on one chart and a card per subject. A Freebox also shows its fibre, Wi-Fi, local network, disk and virtual machines there.
 - **Nginx Proxy Manager leaves the agent**: a new connector reads it through its API, directly or over SSH. One already read by an agent keeps working and shows « Move to the API »; the agent will stop reading it in a coming version. The API gives the same lists.
 - **Local DNS, said clearly**: the setup assistant and the install of an agent tell which way each one is read. AdGuard Home and Technitium: their connector. Pi-hole, dnsmasq, Unbound, BIND and CoreDNS: the agent, through the « Local DNS » connector.
@@ -27,6 +29,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 - New `connectors/cloudflare_edge.py`: when a setting is off, each proxied name is asked once in http and once in https through Cloudflare, with its address read from a public DNS over https.
 - `pve_ssh.place` finds the machine behind the name of a Proxmox VE connector, from NPM, else from the DNS.
 - Front: code that nothing used any more removed.
+- New `components/PageFrame.tsx`, the common frame of a data page (head, to look at, figures, tabs, filters, content); Network › Equipment and devices is the first page on it.
 
 ## v0.76.0 (2026-12-29)
 
