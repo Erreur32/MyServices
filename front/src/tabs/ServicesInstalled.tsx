@@ -1,4 +1,4 @@
-// Services › Installed by hand: programs put on the machines outside apt and Docker (curl | bash, a downloaded binary), their version against the
+// Services › System binaries (#services/installed), on the common page frame: programs put on the machines outside apt and Docker (curl | bash, a downloaded binary), their version against the
 // latest stable release of their repository and, for the ones that run all the time, whether their service runs. Read by each machine's agent or
 // over SSH (msv/collect/installed.py); nothing is ever updated from here: the official command is given, to run by hand.
 import { BellOff, EyeOff, Package, Plus, RotateCcw } from "lucide-react";
@@ -6,18 +6,19 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import type { Snapshot } from "../api";
 import type { Host } from "../types";
 import { Copyable } from "../components/form";
-import { FoldPanel } from "../components/FoldPanel";
 import { HeadTags } from "../components/HeadTags";
 import { InfoNote } from "../components/InfoNote";
 import { LetterAvatar } from "../components/LetterAvatar";
 import { Overlay } from "../components/Overlay";
+import { FilterRow, PageFrame, type Issue } from "../components/PageFrame";
 import { PageHead } from "../components/PageHead";
 import { RereadButton } from "../components/Reread";
-import { Badge, Cards, Empty, FilterSwitch, SearchBox, Table, Td, Th, type Tone } from "../components/ui";
+import { StatTile } from "../components/StatTile";
+import { Badge, Dim, FilterSwitch, TableCard, type Tone } from "../components/ui";
 import { searchHit, useSort } from "../lib/filter";
 import { input, linkBtn, nameLink, quiet, type Note } from "../lib/forms";
-import { tx } from "../lib/i18n";
-import { addLine, askedText, ownerFix, versionKey, githubNote, setToolPref, toolRows, toolText, unreadMachines, updatesCount, useToolPrefs, useToolRefresh, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
+import { plural, tx } from "../lib/i18n";
+import { addLine, askedText, ownerFix, versionKey, githubNote, setToolPref, toolRows, toolText, unreadMachines, useToolPrefs, useToolRefresh, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
 import { hubPage } from "../lib/hubAgents";
 import { sinceText } from "../lib/last24h";
 import { useStoredFlag } from "../lib/storedFlag";
@@ -93,40 +94,38 @@ const sortKey = (r: ToolRow, k: string): string | number => {
   }
 };
 
-/** The table and its filters */
-function ToolTable({ rows, hosts, pick, picked }: Readonly<{ rows: ToolRow[]; hosts: Host[]; pick: (id: string) => void; picked: string }>) {
-  const sort = useSort(rows, sortKey, "state");
+/** The table: a click on a program opens its sheet */
+function ToolTable({ rows, hosts, pick, empty }: Readonly<{ rows: ToolRow[]; hosts: Host[]; pick: (id: string) => void; empty: string }>) {
+  const { sorted, ...sort } = useSort(rows, sortKey, "state");
   const now = Date.now();
-  const read = (r: ToolRow) => (r.readAt ? sinceText(Date.parse(r.readAt), now) : "");
+  const cells = (r: ToolRow): ReactNode[] => [
+    <button key="n" type="button" onClick={() => pick(r.id)} title={tx("Ouvrir la fiche de {0}", r.label)} className={`block w-full min-w-0 text-left hover:text-link ${r.hidden ? "opacity-60" : ""}`}><Name r={r} /></button>,
+    <span key="m" className="block truncate" title={r.machine}>{r.machine}</span>,
+    <span key="k" className="text-muted"><KindCell r={r} hosts={hosts} /></span>,
+    <span key="v" className="block truncate font-mono" title={r.version ?? undefined}>{r.version ?? "-"}</span>,
+    <span key="l" className="block truncate font-mono text-muted" title={r.latest ?? undefined}>{r.latest ?? "-"}</span>,
+    <StateBadge key="s" r={r} />, <RunBadge key="r" r={r} />,
+    <span key="d" className="whitespace-nowrap text-muted">{r.readAt ? sinceText(Date.parse(r.readAt), now) : ""}</span>,
+  ];
   return (
-    <>
-      <Table head={<><Th k="label" sort={sort}>{tx("Logiciel")}</Th><Th k="machine" sort={sort}>{tx("Machine")}</Th><Th k="kind" sort={sort}>{tx("Type")}</Th><Th k="version" sort={sort}>{tx("Installé")}</Th>
-        <Th k="latest" sort={sort}>{tx("Dernière")}</Th><Th k="state" sort={sort}>{tx("État")}</Th><Th k="run" sort={sort}>{tx("Marche")}</Th><Th k="read" sort={sort}>{tx("Relu")}</Th></>}>
-        {sort.sorted.map((r) => (
-          <tr key={r.id} onClick={() => pick(r.id)} aria-current={r.id === picked || undefined} className={`cursor-pointer hover:!bg-link/10 ${r.id === picked ? "bg-link/15" : "even:bg-bg/50"} ${r.hidden ? "opacity-60" : ""}`}>
-            <Td className="max-w-[18rem]"><Name r={r} /></Td>
-            <Td className="whitespace-nowrap">{r.machine}</Td>
-            <Td className="whitespace-nowrap text-muted"><KindCell r={r} hosts={hosts} /></Td>
-            <Td className="whitespace-nowrap font-mono">{r.version ?? "-"}</Td>
-            <Td className="whitespace-nowrap font-mono text-muted">{r.latest ?? "-"}</Td>
-            <Td><StateBadge r={r} /></Td>
-            <Td><RunBadge r={r} /></Td>
-            <Td className="whitespace-nowrap text-muted">{read(r)}</Td>
-          </tr>
-        ))}
-      </Table>
-      <Cards>
-        {sort.sorted.map((r) => (
-          <button type="button" key={r.id} onClick={() => pick(r.id)} className={`flex flex-col gap-2 rounded-2xl border bg-card p-3.5 text-left ${r.id === picked ? "border-link" : "border-line"}`}>
-            <span className="flex items-start justify-between gap-2"><Name r={r} /><StateBadge r={r} /></span>
-            <span className="text-sm text-muted">{r.machine} · <span className="font-mono">{r.version ?? "-"}</span> → <span className="font-mono">{r.latest ?? "-"}</span></span>
-            <RunBadge r={r} />
-          </button>
-        ))}
-      </Cards>
-    </>
+    <TableCard title={tx("Logiciels")} tone="info" tableWidth="min-w-[1080px]" zebra sort={sort} empty={<Dim>{empty}</Dim>}
+      cols={[{ label: tx("Logiciel"), k: "label" }, { label: tx("Machine"), k: "machine", className: "w-32" }, { label: tx("Type"), k: "kind", className: "w-40" }, { label: tx("Installé"), k: "version", className: "w-28" },
+        { label: tx("Dernière"), k: "latest", className: "w-28" }, { label: tx("État"), k: "state", className: "w-36" }, { label: tx("Marche"), k: "run", className: "w-32" }, { label: tx("Relu"), k: "read", className: "w-32" }]}
+      rows={sorted.map(cells)} rowKeys={sorted.map((r) => r.id)} />
   );
 }
+
+/** What to look at, one line per kind: stopped, missing or failing, an update to install; each filters the list */
+export function toolIssues(rows: ToolRow[], show: (f: Filter) => void): Issue[] {
+  const line = (key: Filter, sev: Issue["sev"], title: (n: number) => string): Issue[] => {
+    const test = FILTERS.find(([k]) => k === key)![2], list = rows.filter((r) => !r.hidden && !r.muted && test(r));
+    return list.length ? [{ key, sev, title: title(list.length), detail: list.map((r) => tx("{0} sur {1}", r.label, r.machine)).join(", "), open: () => show(key) }] : [];
+  };
+  return [...line("down", "bad", (n) => plural(n, "logiciel arrêté", "logiciels arrêtés")), ...line("err", "warn", (n) => plural(n, "absent ou en erreur", "absents ou en erreur")),
+    ...line("maj", "warn", (n) => plural(n, "mise à jour disponible", "mises à jour disponibles"))];
+}
+
+const FIGURE_TONE: Record<Exclude<Filter, "all">, "ok" | "warn" | "bad"> = { maj: "warn", ok: "ok", down: "bad", err: "warn" };
 
 /** One row's sheet: versions, why, the update command to copy, and the admin's choices */
 function ToolSheet({ r, hosts, admin, ask, onClose }: Readonly<{ r: ToolRow; hosts: Host[]; admin: boolean; ask: Ask; onClose: () => void }>) {
@@ -218,35 +217,46 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
   const github = githubNote(snap.health?.tools_github);
   const pick = useCallback((id: string) => setPicked(id), []);
   const sel = all.find((r) => r.id === picked);
-  const kept = all.filter((r) => showHidden || !r.hidden);   // the header counts the whole page, whatever is typed in the search
-  const counts = [tx("{0} MAJ disponibles", updatesCount(all)), tx("{0} arrêtés", kept.filter((r) => r.down).length), tx("{0} à jour", kept.filter((r) => r.shown === "ok").length)];
+  const kept = all.filter((r) => showHidden || !r.hidden);   // the figures count the whole page, whatever is typed in the search
+  const show = (k: Filter) => { setQ(""); setMachine(ALL); setKind(ALL); setFilter(k); };
   const empty = all.length ? tx("Aucun logiciel pour ce filtre.") : tx("Aucun logiciel installé à la main n'a encore été relevé.");
-  return (
-    <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={Package} title={tx("Binaires système")} tags={<HeadTags counts={counts} at={snap.health?.timestamp ?? ""} />}
-        actions={admin && <>
-          <RereadButton label={scope ? tx("Relire {0}", scope) : tx("Relire maintenant")} tip={REFRESH_TIP} run={() => refresh.ask(scope)} onNote={setNote} />
-          <button type="button" className={quiet} onClick={() => setAdding(true)}><Plus size={14} aria-hidden />{tx("Ajouter un outil")}</button>
-        </>} />
+  const head = <PageHead icon={Package} title={tx("Binaires système")} tags={<HeadTags counts={[plural(kept.length, "logiciel", "logiciels"), plural(machines.length, "machine", "machines")]} at={snap.health?.timestamp} />}
+    actions={admin && <>
+      <RereadButton label={scope ? tx("Relire {0}", scope) : tx("Relire maintenant")} tip={REFRESH_TIP} run={() => refresh.ask(scope)} onNote={setNote} />
+      <button type="button" className={quiet} onClick={() => setAdding(true)}><Plus size={14} aria-hidden />{tx("Ajouter un outil")}</button>
+    </>} />;
+  const notes = (
+    <>
       {note && !note.ok && <InfoNote tone="warn">{note.text}</InfoNote>}
       {pending.length > 0 && <InfoNote>{askedText(pending)}</InfoNote>}
       {github && <InfoNote tone={github.tone}>{github.text}</InfoNote>}
       {unread.length > 0 && <InfoNote tone="warn">{tx("Agent à mettre à jour (version 12 ou plus) pour lire ses logiciels : {0}.", unread.join(", "))}</InfoNote>}
-      <FoldPanel id="tools-list" icon={Package} title={tx("Logiciels")} count={rows.length} pinned
-        center={all.length > 0 && <SearchBox value={q} onChange={setQ} placeholder={tx("Chercher un logiciel (nom, chemin, dépôt, machine…)")} count={[rows.length, all.length]} />}>
-        <div className="mb-3 flex flex-wrap items-center gap-1.5">
-          {FILTERS.map(([k, label, t]) => <FilterSwitch key={k} on={filter === k} count={visible.filter(t).length} label={label} onClick={() => setFilter(filter === k ? "all" : k)} />)}
-          <span className="mx-1 h-6 w-px bg-line" aria-hidden />
-          {[ALL, ...machines].map((m) => <FilterSwitch key={m} on={machine === m} label={m === ALL ? tx("Toutes les machines") : m} onClick={() => setMachine(machine === m ? ALL : m)} />)}
-          <span className="mx-1 h-6 w-px bg-line" aria-hidden />
-          {KINDS.map(([k, label]) => <FilterSwitch key={k} on={kind === k} count={k === ALL ? undefined : visible.filter((r) => kindOk(r, k)).length} label={label} onClick={() => setKind(kind === k ? ALL : k)} />)}
-          {(disabledCount > 0 || noDisabled) && <FilterSwitch on={noDisabled} count={disabledCount} label={tx("Sans les désactivés")} onClick={() => setNoDisabled(!noDisabled)} />}
-          {hiddenCount > 0 && <FilterSwitch on={showHidden} label={tx("{0} masqués", hiddenCount)} onClick={() => setShowHidden(!showHidden)} />}
-        </div>
-        {rows.length === 0 ? <Empty>{empty}</Empty> : <ToolTable rows={rows} hosts={snap.data.hosts} pick={pick} picked={picked} />}
-      </FoldPanel>
+    </>
+  );
+  const figures = all.length > 0 && FILTERS.map(([k, label, test]) => {
+    if (k === "all") return null;
+    const n = kept.filter(test).length;
+    return <StatTile key={k} n={n} label={label} tone={n || k === "ok" ? FIGURE_TONE[k] : undefined} pressed={filter === k} onClick={n ? () => show(filter === k ? "all" : k) : undefined} />;
+  });
+  const filters = all.length > 0 && (
+    <div className="flex flex-col gap-2.5">
+      <FilterRow query={q} setQuery={setQ} placeholder={tx("Chercher un logiciel (nom, chemin, dépôt, machine…)")} count={[rows.length, all.length]}>
+        {FILTERS.map(([k, label, t]) => <FilterSwitch key={k} on={filter === k} count={visible.filter(t).length} label={label} onClick={() => setFilter(filter === k ? "all" : k)} />)}
+      </FilterRow>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {[ALL, ...machines].map((m) => <FilterSwitch key={m} on={machine === m} label={m === ALL ? tx("Toutes les machines") : m} onClick={() => setMachine(machine === m ? ALL : m)} />)}
+        <span className="mx-1 h-6 w-px bg-line" aria-hidden />
+        {KINDS.map(([k, label]) => <FilterSwitch key={k} on={kind === k} count={k === ALL ? undefined : visible.filter((r) => kindOk(r, k)).length} label={label} onClick={() => setKind(kind === k ? ALL : k)} />)}
+        {(disabledCount > 0 || noDisabled) && <FilterSwitch on={noDisabled} count={disabledCount} label={tx("Sans les désactivés")} onClick={() => setNoDisabled(!noDisabled)} />}
+        {hiddenCount > 0 && <FilterSwitch on={showHidden} label={tx("{0} masqués", hiddenCount)} onClick={() => setShowHidden(!showHidden)} />}
+      </div>
+    </div>
+  );
+  return (
+    <PageFrame head={head} issues={toolIssues(all, show)} look={notes} figures={figures} filters={filters}>
+      <ToolTable rows={rows} hosts={snap.data.hosts} pick={pick} empty={empty} />
       {sel && <ToolSheet r={sel} hosts={snap.data.hosts} admin={admin} ask={refresh.ask} onClose={() => setPicked("")} />}
       {adding && <AddTool onClose={() => setAdding(false)} />}
-    </div>
+    </PageFrame>
   );
 }

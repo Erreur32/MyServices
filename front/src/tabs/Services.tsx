@@ -1,9 +1,9 @@
-// Services: a title line, the figures, the services newly seen on the machines (admin), then every real service as a compact card, by
-// application or by machine; a card opens its places (machine, address, domain, access, state) and, under them, the sheet of the place picked: read, or edited
-// with its pencil. The plumbing stays folded at the bottom.
+// Services, on the common page frame: what to look at, the figures (each filters the list), the filters, then every real service as a compact card, by
+// application or by machine; a card opens its places (machine, address, domain, access, state) and, under them, the sheet of the place picked: read, or
+// edited with its pencil. The plumbing stays folded at the bottom. #services/fresh (Data sources › Discovery): the services newly seen (admin).
 import { scoreTone } from "../lib/figureTones";
 import { usePageView } from "../lib/route";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ExternalLink, Eye, EyeOff, Globe, Layers, Plus, Server, SlidersHorizontal, Boxes } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ExternalLink, Eye, EyeOff, Globe, Layers, Plus, Server, SlidersHorizontal, Boxes, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { send, type Snapshot } from "../api";
 import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
@@ -14,7 +14,7 @@ import { LetterAvatar } from "../components/LetterAvatar";
 import { CHECK, CLEANUP, KIND_NAME, checks, exposure, hostName, openUrl, status, type Check } from "../lib/status";
 import { localVia } from "../lib/eventOrigin";
 import type { Host } from "../types";
-import { Badge, ChipButton, Empty, FilterBar, SearchBox, type Tone } from "../components/ui";
+import { Badge, ChipButton, Empty, FilterBar, type Tone } from "../components/ui";
 import { ServiceDetail } from "./ServiceDetail";
 import { RereadButton, testService } from "../components/Reread";
 import { ServiceEdit } from "../components/ServiceEdit";
@@ -27,7 +27,7 @@ import { chosenIcon } from "../lib/machineIcons";
 import { plural, tx } from "../lib/i18n";
 import { PublicIgnore } from "../components/PublicIgnore";
 import { CheckAccept } from "../components/CheckAccept";
-import { FoldPanel } from "../components/FoldPanel";
+import { PageFrame, type Issue } from "../components/PageFrame";
 import { NewServices } from "../components/NewServices";
 import { ManualActions, ManualService, type ManualInitial } from "../components/ManualService";
 import { StatTile } from "../components/StatTile";
@@ -408,20 +408,47 @@ export const alerting = (r: Host, hidden: HiddenMap): boolean => { const c = sta
 /** « dont 2 masqués » under a tile that counts services hidden from « To watch »; undefined when it counts none (the tile then says its change) */
 const hiddenNote = (n: number, why = ""): string | undefined => [why, n > 0 ? tx("dont {0}", plural(n, "masqué")) : ""].filter(Boolean).join(" · ") || undefined;
 
-/** The figure tiles above the list of services, with their history over the period. Online, down and warning count every service followed, as their
+/** What to look at, one line per kind: the services down, then the ones with a warning, those hidden from the alerts left out; each filters the list */
+export function serviceIssues(groups: ServiceGroup[], hidden: HiddenMap, show: (sel: Selected) => void): Issue[] {
+  const inState = (cls: string) => groups.filter((g) => g.hosts.some((r) => alerting(r, hidden) && status(r)[0] === cls));
+  const line = (cls: "bad" | "warn", title: (n: number) => string): Issue[] => {
+    const list = inState(cls);
+    return list.length ? [{ key: cls, sev: cls, title: title(list.length), detail: list.map((g) => g.name).join(", "), open: () => show({ alert: ["on"], status: [cls] }) }] : [];
+  };
+  return [...line("bad", (n) => plural(n, "service en panne", "services en panne")), ...line("warn", (n) => plural(n, "service en avertissement", "services en avertissement"))];
+}
+
+/** The figures, with their history over the period; each filters the list. Online, down and warning count every service followed, as their
  *  history and the health tile do, and say how many of them are hidden from « To watch »; « to check » leaves the hidden ones out. */
-function ServicesTiles({ hosts, hidden, generated, hours }: Readonly<{ hosts: Host[]; hidden: HiddenMap; generated: string; hours: Period }>) {
+function Figures({ hosts, hidden, generated, hours, show }: Readonly<{ hosts: Host[]; hidden: HiddenMap; generated: string; hours: Period; show: (sel: Selected) => void }>) {
   const hist = useServicesHistory(hours, generated), now = Math.floor(Date.now() / 1000);
   const every = figures(hosts), fig = figures(hosts.filter((r) => !isHidden(r, hidden)));
   const followed = every.ok + every.warn + every.bad, health = followed ? Math.round((every.ok / followed) * 100) : 0;
+  const pick = (n: number, sel: Selected) => (n ? () => show(sel) : undefined);
   return (
-    <div className="flex gap-2.5 overflow-x-auto pb-1">
-      <HistoryTile n={every.ok} label={tx("En ligne")} tone="ok" fact={hiddenNote(every.ok - fig.ok)} kind="curve" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]}/${p[2]}`} goodHigh />
-      <HistoryTile n={every.bad} label={tx("En panne")} tone={every.bad ? "bad" : undefined} fact={hiddenNote(every.bad - fig.bad)} kind="strip" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en panne", p[2] - p[1])} goodHigh={false} />
-      <HistoryTile n={every.warn} label={tx("Avertissement")} tone={every.warn ? "warn" : undefined} fact={hiddenNote(every.warn - fig.warn, every.warnWhy.join(", ")) ?? ""} kind="strip" points={hist?.warn ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en avertissement", p[2] - p[1])} goodHigh={false} />
+    <>
+      <HistoryTile n={every.ok} label={tx("En ligne")} tone="ok" fact={hiddenNote(every.ok - fig.ok)} kind="curve" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]}/${p[2]}`} goodHigh onClick={pick(every.ok, { status: ["ok"] })} />
+      <HistoryTile n={every.bad} label={tx("En panne")} tone={every.bad ? "bad" : undefined} fact={hiddenNote(every.bad - fig.bad)} kind="strip" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en panne", p[2] - p[1])} goodHigh={false} onClick={pick(every.bad, { status: ["bad"] })} />
+      <HistoryTile n={every.warn} label={tx("Avertissement")} tone={every.warn ? "warn" : undefined} fact={hiddenNote(every.warn - fig.warn, every.warnWhy.join(", ")) ?? ""} kind="strip" points={hist?.warn ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en avertissement", p[2] - p[1])} goodHigh={false} onClick={pick(every.warn, { status: ["warn"] })} />
       <HistoryTile n={followed ? `${health} %` : "-"} label={tx("Santé des services")} tone={followed ? scoreTone(health, 90, 70) : undefined} fact={tx("{0} en avertissement · {1} en panne", every.warn, every.bad)} scale={100} kind="curve" points={hist?.health ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]} %`} goodHigh />
-      <StatTile n={fig.toCheck} label={tx("À vérifier")} tone={fig.toCheck ? "warn" : undefined} sub={fig.checkWhy.map((k) => CHECK[k][0]).join(", ") || tx("rien à confirmer")} />
-    </div>
+      <StatTile n={fig.toCheck} label={tx("À vérifier")} tone={fig.toCheck ? "warn" : undefined} sub={fig.checkWhy.map((k) => CHECK[k][0]).join(", ") || tx("rien à confirmer")} onClick={pick(fig.toCheck, { todo: ["on"] })} />
+    </>
+  );
+}
+
+const GRID = "grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]";
+
+/** The parts that are no service by themselves (a proxy's database, a runner…), folded at the bottom; a filter opens them */
+function TechParts({ groups, open, onToggle, card }: Readonly<{ groups: ServiceGroup[]; open: boolean; onToggle: () => void; card: (g: ServiceGroup) => ReactNode }>) {
+  if (!groups.length) return null;
+  return (
+    <section aria-label={tx("Composants techniques")} className="rounded-xl border border-line">
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-link/10">
+        <span><b className="text-sm">{tx("Composants techniques")}</b> <span className="text-xs text-muted">{tx("{0} éléments utiles à tes services, mais qui n'en sont pas", groups.reduce((n, g) => n + g.hosts.length, 0))}</span></span>
+        <ChevronDown size={18} className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {open && <div className={`${GRID} p-3 pt-1`}>{groups.map(card)}</div>}
+    </section>
   );
 }
 
@@ -493,44 +520,38 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   const page = view === "manual" ? snap.data.hosts.find((r) => keyOfRow(r) === decodeURIComponent(pageKey)) : undefined;
   if (view === "new" || page) return <ServicePageSettings r={page} snap={snap} />;
   if (view === "all" && focused) return <ServicePage key={focused.key} g={focused} hosts={snap.data.hosts} agents={agentsOf(focused)} focusKey={focusKey} hiddenMap={hiddenMap} watchKeys={watchKeys} admin={admin} />;
-  if (view !== "watch" && view !== "all" && view !== "fresh") return <Empty>{tx("Ce service n'existe plus.")} <a href="#services/all" className={linkBtn}>{tx("Tous les services")}</a></Empty>;
+  if (view === "fresh" && admin) return (
+    <PageFrame head={<PageHead icon={Sparkles} title={tx("Nouveaux services")} tags={<HeadTags at={snap.data.generated} />} />}><NewServices generated={snap.data.generated} /></PageFrame>
+  );
+  if (view !== "watch" && view !== "all") return <Empty>{tx("Ce service n'existe plus.")} <a href="#services/all" className={linkBtn}>{tx("Tous les services")}</a></Empty>;
+  const show = (sel: Selected) => { f.setQuery(""); f.setSel(sel); };
+  const head = <PageHead icon={Boxes} title={tx("Services")} tags={<><HeadTags counts={[groupsTitle(groups), tx("{0} machines", every.machines)]} at={snap.data.generated} />{admin && <PublicIgnore />}</>}
+    actions={<>{admin && <a href="#services/new" className={`${primary} py-1 no-underline`} title={tx("Déclarer un service que la détection ne voit pas")}><Plus size={14} aria-hidden />{tx("Service")}</a>}<PeriodSwitch value={hours} onChange={setHours} /></>} />;
+  const filters = (
+    <FilterBar f={{ ...f, shown: shownReal, total: groups.filter((g) => !g.tech).length }} oneLine bare placeholder={tx("Nom, domaine, IP…")} primary={["todo", "domain"]}   // one line; the others behind « More filters »
+      extra={<>
+        <span className="inline-flex shrink-0 items-center gap-1">
+          <select aria-label={tx("Trier par")} value={sort.key} onChange={(e) => sort.by(e.target.value)} className={`${input.replace("w-full", "w-auto")} !px-2 !py-1.5`}>
+            {[["status", tx("État")], ["name", tx("Nom")], ["machine", tx("Machine")], ["target", tx("Adresse")]].map(([k, label]) => <option key={k} value={k}>{tx("Trier : {0}", label)}</option>)}
+          </select>
+          <button type="button" onClick={() => sort.by(sort.key)} className="rounded-lg border border-line p-2 text-link hover:bg-link/10" title={tx("Inverser l'ordre")} aria-label={tx("Inverser l'ordre")}>{sort.asc ? <ArrowUp size={14} aria-hidden /> : <ArrowDown size={14} aria-hidden />}</button>
+        </span>
+        <fieldset className="m-0 inline-flex gap-1.5 border-0 p-0" aria-label={tx("Affichage")}>
+          {viewButton(!byMachine, tx("Par application"), Layers, false)}{viewButton(byMachine, tx("Par machine"), Server, true)}
+        </fieldset></>} />
+  );
   return (
-    <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={Boxes} title={tx("Services")} tags={<><HeadTags counts={[groupsTitle(groups), tx("{0} machines", every.machines)]} at={snap.data.generated} />{(view === "all" || view === "watch") && admin && <PublicIgnore />}</>}
-        actions={<>{admin && <a href="#services/new" className={`${primary} py-1 no-underline`} title={tx("Déclarer un service que la détection ne voit pas")}><Plus size={14} aria-hidden />{tx("Service")}</a>}<PeriodSwitch value={hours} onChange={setHours} /></>} />
-      <ServicesTiles hosts={snap.data.hosts} hidden={hiddenMap} generated={snap.data.generated} hours={hours} />
-      {view === "fresh" && admin && <NewServices generated={snap.data.generated} />}
-      {(view === "all" || view === "watch") && <FoldPanel id="services-all" icon={Layers} title={tx("Tous les services")} count={groups.filter((g) => !g.tech).length} pinned
-        center={<SearchBox value={f.query} onChange={f.setQuery} placeholder={tx("Nom, domaine, IP…")} count={[shownReal.length, groups.filter((g) => !g.tech).length]} />}>
-        <FilterBar f={{ ...f, shown: shownReal, total: groups.filter((g) => !g.tech).length }} oneLine bare searchBox={false} placeholder=""   // one line in the panel's frame; the others behind « More filters »
-          primary={["todo", "domain"]}
-          extra={<>
-          <span className="inline-flex shrink-0 items-center gap-1">
-            <select aria-label={tx("Trier par")} value={sort.key} onChange={(e) => sort.by(e.target.value)} className={`${input.replace("w-full", "w-auto")} !px-2 !py-1.5`}>
-              {[["status", tx("État")], ["name", tx("Nom")], ["machine", tx("Machine")], ["target", tx("Adresse")]].map(([k, label]) => <option key={k} value={k}>{tx("Trier : {0}", label)}</option>)}
-            </select>
-            <button type="button" onClick={() => sort.by(sort.key)} className="rounded-lg border border-line p-2 text-link hover:bg-link/10" title={tx("Inverser l'ordre")} aria-label={tx("Inverser l'ordre")}>{sort.asc ? <ArrowUp size={14} aria-hidden /> : <ArrowDown size={14} aria-hidden />}</button>
-          </span>
-          <fieldset className="m-0 inline-flex gap-1.5 border-0 p-0" aria-label={tx("Affichage")}>
-            {viewButton(!byMachine, tx("Par application"), Layers, false)}{viewButton(byMachine, tx("Par machine"), Server, true)}
-          </fieldset></>} />
-        {f.shown.length === 0 ? <Empty>{tx("Aucun service pour ce filtre.")}</Empty> : <div className="mt-3 flex flex-col gap-4">
-          {sections(shownReal, byMachine).map((s) => (
-            <section key={s.title} aria-label={s.title}>
-              <h3 className="mb-2 flex items-baseline gap-2 text-sm font-bold">{s.title}<span className="text-xs font-normal text-muted">{s.groups.length}</span></h3>
-              <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">{s.groups.map(card)}</div>
-            </section>
-          ))}
-          {shownTech.length > 0 && <section aria-label={tx("Composants techniques")} className="rounded-xl border border-line">
-            <button type="button" onClick={() => setTechOpen(!techOpen)} aria-expanded={techOpen || f.active > 0} className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-link/10">
-              <span><b className="text-sm">{tx("Composants techniques")}</b> <span className="text-xs text-muted">{tx("{0} éléments utiles à tes services, mais qui n'en sont pas", shownTech.reduce((n, g) => n + g.hosts.length, 0))}</span></span>
-              <ChevronDown size={18} className={`shrink-0 text-muted transition-transform ${techOpen || f.active > 0 ? "rotate-180" : ""}`} aria-hidden />
-            </button>
-            {(techOpen || f.active > 0) && <div className="grid gap-2.5 p-3 pt-1 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">{shownTech.map(card)}</div>}
-          </section>}
-        </div>}
-      </FoldPanel>}
-    </div>
+    <PageFrame head={head} issues={serviceIssues(groups, hiddenMap, show)} filters={filters}
+      figures={<Figures hosts={snap.data.hosts} hidden={hiddenMap} generated={snap.data.generated} hours={hours} show={show} />}>
+      {f.shown.length === 0 && <Empty>{tx("Aucun service pour ce filtre.")}</Empty>}
+      {sections(shownReal, byMachine).map((s) => (
+        <section key={s.title} aria-label={s.title}>
+          <h2 className="mb-2 flex items-baseline gap-2 text-sm font-bold">{s.title}<span className="text-xs font-normal text-muted">{s.groups.length}</span></h2>
+          <div className={GRID}>{s.groups.map(card)}</div>
+        </section>
+      ))}
+      <TechParts groups={shownTech} open={techOpen || f.active > 0} onToggle={() => setTechOpen(!techOpen)} card={card} />
+    </PageFrame>
   );
 }
 
