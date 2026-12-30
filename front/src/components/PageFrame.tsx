@@ -1,8 +1,9 @@
 // The common frame of a data page: head, what to look at, figures, tabs, filters, content, always in that order. A page gives the parts it has.
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { quiet } from "../lib/forms";
 import { tx } from "../lib/i18n";
-import { Badge } from "./ui";
+import { Badge, SearchBox } from "./ui";
 
 /** One line of « to look at »: same kind of trouble on one line, with the way to where it shows (another page, or a filter of this one) */
 export interface Issue { key: string; sev: "bad" | "warn"; title: string; detail: string; href?: string; open?: () => void }
@@ -38,5 +39,20 @@ export function PageFrame({ head, issues, figures, tabs, filters, children }: Re
       {filters && <div className="[&>*]:my-0">{filters}</div>}
       {children}
     </div>
+  );
+}
+
+/** The filters of a list: the search first, then the switches */
+export function FilterRow({ query, setQuery, placeholder, count, children }: Readonly<{ query: string; setQuery: (q: string) => void; placeholder: string; count: [number, number]; children: ReactNode }>) {
+  return <div className="flex flex-wrap items-center gap-x-3 gap-y-2"><SearchBox value={query} onChange={setQuery} placeholder={placeholder} count={count} />{children}</div>;
+}
+
+/** First cell of a table of services or devices: the logo (else an icon), the name, and a line under it */
+export function NameCell({ logo, icon: Icon, name, sub }: Readonly<{ logo?: string | null; icon: LucideIcon; name: string; sub?: string | null }>) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      {logo ? <img src={logo} alt="" className="h-5 w-5 shrink-0" /> : <Icon size={18} className="shrink-0 text-muted" aria-hidden />}
+      <span className="min-w-0"><b className="block truncate font-semibold" title={name}>{name}</b>{sub && <span className="block truncate text-xs text-dim">{sub}</span>}</span>
+    </span>
   );
 }

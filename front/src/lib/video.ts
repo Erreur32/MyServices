@@ -116,7 +116,7 @@ export function streamAlerts(cards: StreamCard[]): WatchLine[] {
     if (s.pct >= STORAGE_FULL) out.push({ tone: "warn", title: tx("Enregistrements de {0} à {1} %", s.card.title, s.pct), detail: s.card.machine, hash: "#stream/recordings" });
   for (const c of cards) {
     const ms = c.conn?.stream?.detector_ms;
-    if (ms != null && ms > SLOW_DETECTOR_MS) out.push({ tone: "warn", title: tx("Détecteur de {0} lent : {1} ms par image", c.title, Math.round(ms)), detail: c.machine, hash: "#stream/cameras" });
+    if (ms != null && ms > SLOW_DETECTOR_MS) out.push({ tone: "warn", title: tx("Détecteur de {0} lent : {1} ms par image", c.title, Math.round(ms)), detail: c.machine, hash: c.conn?.frigate ? "#stream/frigate" : "#stream/cameras" });
     for (const s of (c.conn?.stream?.streams ?? []).filter((x) => x.ready === false))
       out.push({ tone: "warn", title: tx("Flux « {0} » sans source", s.name), detail: tx("{0} sur {1}", c.title, c.machine ?? c.ip ?? "?"), hash: "#stream/flows" });
   }
@@ -135,9 +135,4 @@ export interface RecentEvent { camera: string; label: string; t: number; by: str
 export function streamRecent(cards: StreamCard[], n = 5): RecentEvent[] {
   return cards.flatMap((c) => (c.conn?.stream?.recent ?? []).flatMap((e) => (e.t == null ? [] : [{ camera: e.camera, label: e.label, t: e.t, by: c.title }])))
     .sort((a, b) => b.t - a.t).slice(0, n);
-}
-
-/** The detectors read by Frigate (name, inference time in ms, CPU %), all recorders together */
-export function streamDetectors(cards: StreamCard[]): { name: string; ms?: number | null; cpu?: number | null; by: string }[] {
-  return cards.flatMap((c) => (c.conn?.frigate?.detectors ?? []).map((d) => ({ name: d.name, ms: d.ms, cpu: d.cpu, by: c.title })));
 }

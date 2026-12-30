@@ -79,7 +79,7 @@ export const NAV: NavGroup[] = [
       sub("services-installed", "services/installed", "services", Package, tx("Binaires système")),   // programs put by hand on the machines (curl | bash): version, updates, service
     ] },
     { id: "stream", hash: "stream", tab: "stream", icon: Video, label: tx("Vidéo et caméras"), subs: [
-      sub("stream-overview", "stream/overview", "stream", LayoutDashboard, tx("Vue d'ensemble")),
+      sub("stream-overview", "stream/overview", "stream", Stethoscope, tx("Diagnostic")),
       sub("stream-cameras", "stream/cameras", "stream", Camera, tx("Caméras"), (s) => streamCameras(streamCards(s)).length > 0),
       sub("stream-flows", "stream/flows", "stream", Radio, tx("Flux"), (s) => streamFlows(streamCards(s)).length > 0),
       sub("stream-recordings", "stream/recordings", "stream", Film, tx("Enregistrements"), (s) => streamCards(s).some((c) => c.role === "nvr" && !c.unread)),

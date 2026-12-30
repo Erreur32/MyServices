@@ -35,3 +35,6 @@ export function usePageView<V extends string>(route: string, base: string, views
   useEffect(() => { if (target) location.replace(target); }, [target]);
   return named ?? fallback;
 }
+
+/** The click of a figure that opens the page behind it */
+export const goTo = (hash: string) => () => { location.hash = hash; };

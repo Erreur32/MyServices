@@ -40,13 +40,12 @@ export function WatchPanel({ id, lines, admin }: Readonly<{ id: string; lines: W
 }
 
 /** One service: its state, its figures (only what was read), the way to its Services page, and what else it leads to (`links`) */
-export function FamilyCard<R extends string>({ c, role, facts, links, icon: Fallback, admin, wide = false }: Readonly<{
+export function FamilyCard<R extends string>({ c, role, facts, links, icon: Fallback, admin }: Readonly<{
   c: ServiceCard<R>; role: string; facts: [string, string][]; links?: ReactNode; icon: LucideIcon; admin: boolean;
-  wide?: boolean;   // alone in its grid: takes the whole width, its facts on two columns
 }>) {
   const icon = appIcon([c.title, c.engine ?? "", c.conn?.label ?? ""]);
   return (
-    <article className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm ${wide ? "md:col-span-2" : "h-56"} ${c.unread ? "border-dashed border-line" : "border-line"}`}>
+    <article className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm h-56 ${c.unread ? "border-dashed border-line" : "border-line"}`}>
       <div className="flex items-center gap-2 border-b border-line/60 bg-bg px-4 py-2.5">
         <Dot tone={c.tone} />
         {icon ? <Logo src={icon} /> : <Fallback size={14} className="text-muted" aria-hidden />}
@@ -54,7 +53,7 @@ export function FamilyCard<R extends string>({ c, role, facts, links, icon: Fall
         <Badge tone="off" outline>{role}</Badge>
         <span className="ml-auto truncate text-xs text-dim" title={c.state}>{c.state}</span>
       </div>
-      <dl className={`relative grid flex-1 grid-cols-[9.5rem_minmax(0,1fr)] content-start py-2 text-sm before:absolute before:inset-y-0 before:left-0 before:w-[9.5rem] before:border-r before:border-line/60 before:bg-bg ${wide ? "md:grid-cols-[9.5rem_minmax(0,1fr)_9.5rem_minmax(0,1fr)]" : ""}`}>
+      <dl className="relative grid flex-1 grid-cols-[9.5rem_minmax(0,1fr)] content-start py-2 text-sm before:absolute before:inset-y-0 before:left-0 before:w-[9.5rem] before:border-r before:border-line/60 before:bg-bg">
         {facts.map(([k, v]) => <div key={k} className="contents"><dt className={`relative ${LABEL_BAND} px-4 py-1 text-muted`}>{k}</dt><dd className="truncate px-4 py-1 tabular-nums" title={v}>{v}</dd></div>)}
       </dl>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line/60 px-4 py-2 text-sm">

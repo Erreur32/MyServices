@@ -8,18 +8,18 @@ import type { Snapshot } from "../api";
 import type { Dns, DnsRecord, DnsServer } from "../types";
 import { dnsSync } from "../lib/status";
 import type { Selected } from "../lib/filter";
-import { Badge, Count, Dim, Empty, FilterSwitch, SearchBox, TableCard, type Tone } from "../components/ui";
+import { Badge, Count, Dim, Empty, FilterSwitch, TableCard, type Tone } from "../components/ui";
 import { LABEL_BAND } from "../components/DetailSection";
 import { appIcon, dnsHostIcon } from "../lib/appIcons";
 import { plural, tx } from "../lib/i18n";
 import { hm, ipKey } from "../lib/format";
-import { usePageView, useRoute } from "../lib/route";
+import { goTo, usePageView, useRoute } from "../lib/route";
 import { StatTile } from "../components/StatTile";
 import { HistoryTile, useDnsHistory } from "../components/HistoryTile";
 import { BandwidthTile } from "../components/BandwidthTile";
 import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
 import type { Period, TilePoint } from "../lib/tileHistory";
-import { PageFrame, type Issue } from "../components/PageFrame";
+import { FilterRow, NameCell, PageFrame, type Issue } from "../components/PageFrame";
 import { dnsFigures, npmList, serverList, serverUp, type DnsFigures } from "../lib/dnsState";
 import { answerFits, compareKey, dnsRows, machineRanks, todoGroups, viewOfRow, type CloudState, type CompareRow, type DnsView } from "../lib/dnsCompare";
 import { searchHit, useSort } from "../lib/filter";
@@ -94,8 +94,6 @@ function answeredShare(points: TilePoint[] | undefined): string | null {
   return asked ? (Math.round((answered / asked) * 1000) / 10).toString().replace(".", ",") : null;
 }
 
-const goTo = (hash: string) => () => { location.hash = hash; };
-
 /** The figures: resolution, DNS servers, machine names, sync, latency. A click opens the page behind the figure */
 function Figures({ g, fig, st, last, stamp, hours }: Readonly<{ g: Dns; fig: DnsFigures; st: { cls: RowTone; label: string }; last: number | null; stamp: string; hours: Period }>) {
   const hist = useDnsHistory(hours, stamp), now = Math.floor(Date.now() / 1000), share = answeredShare(hist?.local);
@@ -160,10 +158,8 @@ function serverKey([ip, v]: ServerRow, key: string): string | number {
 function Servers({ g, sync, admin, lit }: Readonly<{ g: Dns; sync?: DnsSync; admin: boolean; lit?: string }>) {
   const { sorted, ...sort } = useSort(Object.entries(g.servers), serverKey, "state");
   const cells = ([ip, v]: ServerRow): ReactNode[] => {
-    const logo = serverLogo(v);
     return [
-      <span key="n" className="flex min-w-0 items-center gap-2">{logo ? <img src={logo} alt="" className="h-5 w-5 shrink-0" /> : <NetworkIcon size={18} className="shrink-0 text-muted" aria-hidden />}
-        <span className="min-w-0"><b className="block truncate font-semibold" title={v.name}>{v.name}</b><span className="block truncate text-xs text-dim">{toolName(v)}{v.via ? ` · ${VIA[v.via]}` : ""}</span></span></span>,
+      <NameCell key="n" logo={serverLogo(v)} icon={NetworkIcon} name={v.name} sub={[toolName(v), v.via && VIA[v.via]].filter(Boolean).join(" · ")} />,
       <span key="i" className="font-mono text-xs">{ip}</span>,
       <span key="s" className="flex flex-wrap items-center gap-1.5"><Badge tone={serverUp(v) ? "ok" : "bad"}>{serverState(v)}</Badge>{!!v.silent && <span className="whitespace-nowrap text-xs text-bad">{tx("{0} sans réponse", v.silent)}</span>}</span>,
       <span key="m" className="whitespace-nowrap font-mono text-xs">{v.ms ? `${v.ms} ms` : "-"}</span>,
@@ -244,11 +240,6 @@ function AnswerCell({ r, ip }: Readonly<{ r: CompareRow; ip: string }>) {
 const VIEW_LABEL: Record<DnsView, string> = { todo: tx("À traiter"), waiting: tx("Attend la synchro"), info: tx("Info"), ok: tx("OK"), all: tx("Tout") };
 const VIEW_ORDER: DnsView[] = ["todo", "waiting", "info", "ok", "all"];
 const MAX_COLUMNS = 3;   // servers shown in a column of their own; beyond, their answers share one
-
-/** The filters of a list: the search first, then the switches */
-function FilterRow({ query, setQuery, placeholder, count, children }: Readonly<{ query: string; setQuery: (q: string) => void; placeholder: string; count: [number, number]; children: ReactNode }>) {
-  return <div className="flex flex-wrap items-center gap-x-3 gap-y-2"><SearchBox value={query} onChange={setQuery} placeholder={placeholder} count={count} />{children}</div>;
-}
 
 /** Every name with what NPM, each server and Cloudflare say of it: it opens on what asks for an action, or on all the names when nothing does */
 function Domains({ head, g, rows, cloud, lit }: Readonly<{ head: ReactNode; g: Dns; rows: CompareRow[]; cloud: boolean; lit?: string }>) {
