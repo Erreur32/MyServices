@@ -420,18 +420,20 @@ export function serviceIssues(groups: ServiceGroup[], hidden: HiddenMap, show: (
 
 /** The figures, with their history over the period; each filters the list. Online, down and warning count every service followed, as their
  *  history and the health tile do, and say how many of them are hidden from « To watch »; « to check » leaves the hidden ones out. */
-function Figures({ hosts, hidden, generated, hours, show }: Readonly<{ hosts: Host[]; hidden: HiddenMap; generated: string; hours: Period; show: (sel: Selected) => void }>) {
+function Figures({ hosts, hidden, generated, hours, sel, show }: Readonly<{ hosts: Host[]; hidden: HiddenMap; generated: string; hours: Period; sel: Selected; show: (sel: Selected) => void }>) {
   const hist = useServicesHistory(hours, generated), now = Math.floor(Date.now() / 1000);
   const every = figures(hosts), fig = figures(hosts.filter((r) => !isHidden(r, hidden)));
   const followed = every.ok + every.warn + every.bad, health = followed ? Math.round((every.ok / followed) * 100) : 0;
-  const pick = (n: number, sel: Selected) => (n ? () => show(sel) : undefined);
+  const picked = (key: string, value: string) => Object.keys(sel).length === 1 && sel[key]?.length === 1 && sel[key][0] === value;
+  /** A click filters the list on the figure, a second one shows everything again */
+  const tile = (n: number, key: string, value: string) => { const on = picked(key, value); return { pressed: on, onClick: n || on ? () => show(on ? {} : { [key]: [value] }) : undefined }; };
   return (
     <>
-      <HistoryTile n={every.ok} label={tx("En ligne")} tone="ok" fact={hiddenNote(every.ok - fig.ok)} kind="curve" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]}/${p[2]}`} goodHigh onClick={pick(every.ok, { status: ["ok"] })} />
-      <HistoryTile n={every.bad} label={tx("En panne")} tone={every.bad ? "bad" : undefined} fact={hiddenNote(every.bad - fig.bad)} kind="strip" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en panne", p[2] - p[1])} goodHigh={false} onClick={pick(every.bad, { status: ["bad"] })} />
-      <HistoryTile n={every.warn} label={tx("Avertissement")} tone={every.warn ? "warn" : undefined} fact={hiddenNote(every.warn - fig.warn, every.warnWhy.join(", ")) ?? ""} kind="strip" points={hist?.warn ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en avertissement", p[2] - p[1])} goodHigh={false} onClick={pick(every.warn, { status: ["warn"] })} />
+      <HistoryTile n={every.ok} label={tx("En ligne")} tone="ok" fact={hiddenNote(every.ok - fig.ok)} kind="curve" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]}/${p[2]}`} goodHigh {...tile(every.ok, "status", "ok")} />
+      <HistoryTile n={every.bad} label={tx("En panne")} tone={every.bad ? "bad" : undefined} fact={hiddenNote(every.bad - fig.bad)} kind="strip" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en panne", p[2] - p[1])} goodHigh={false} {...tile(every.bad, "status", "bad")} />
+      <HistoryTile n={every.warn} label={tx("Avertissement")} tone={every.warn ? "warn" : undefined} fact={hiddenNote(every.warn - fig.warn, every.warnWhy.join(", ")) ?? ""} kind="strip" points={hist?.warn ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en avertissement", p[2] - p[1])} goodHigh={false} {...tile(every.warn, "status", "warn")} />
       <HistoryTile n={followed ? `${health} %` : "-"} label={tx("Santé des services")} tone={followed ? scoreTone(health, 90, 70) : undefined} fact={tx("{0} en avertissement · {1} en panne", every.warn, every.bad)} scale={100} kind="curve" points={hist?.health ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]} %`} goodHigh />
-      <StatTile n={fig.toCheck} label={tx("À vérifier")} tone={fig.toCheck ? "warn" : undefined} sub={fig.checkWhy.map((k) => CHECK[k][0]).join(", ") || tx("rien à confirmer")} onClick={pick(fig.toCheck, { todo: ["on"] })} />
+      <StatTile n={fig.toCheck} label={tx("À vérifier")} tone={fig.toCheck ? "warn" : undefined} sub={fig.checkWhy.map((k) => CHECK[k][0]).join(", ") || tx("rien à confirmer")} {...tile(fig.toCheck, "todo", "on")} />
     </>
   );
 }
@@ -542,7 +544,7 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   );
   return (
     <PageFrame head={head} issues={serviceIssues(groups, hiddenMap, show)} filters={filters}
-      figures={<Figures hosts={snap.data.hosts} hidden={hiddenMap} generated={snap.data.generated} hours={hours} show={show} />}>
+      figures={<Figures hosts={snap.data.hosts} hidden={hiddenMap} generated={snap.data.generated} hours={hours} sel={f.sel} show={show} />}>
       {f.shown.length === 0 && <Empty>{tx("Aucun service pour ce filtre.")}</Empty>}
       {sections(shownReal, byMachine).map((s) => (
         <section key={s.title} aria-label={s.title}>

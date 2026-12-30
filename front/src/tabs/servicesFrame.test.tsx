@@ -25,6 +25,10 @@ describe("Services on the page frame", () => {
   it("what to look at, the figures, the filters, then the cards", () => {
     inOrder(show("#services/all"), ['aria-label="À regarder"', "Santé des services", "Nom, domaine, IP…", "Ouvrir la page du service"]);
   });
+  it("the figure that filters the list is shown pressed", () => {
+    const html = renderToStaticMarkup(<Services snap={snap()} route="#services/all" initial={{ status: ["ok"] }} />);
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*><div[^>]*>En ligne</);
+  });
   it("a service down is told once, with the way to it; one hidden from the alerts is not", () => {
     const groups = groupServices(HOSTS, [], () => false), picked: unknown[] = [];
     const got = serviceIssues(groups, {}, (sel) => picked.push(sel));
