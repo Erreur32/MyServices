@@ -9,15 +9,18 @@ import { ROOT, type Snapshot } from "../api";
 import { useSort } from "../lib/filter";
 import { bytes, hm } from "../lib/format";
 import { pictureReason, pictureText } from "../lib/picture";
-import { byCount, plural, tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import { sinceText } from "../lib/last24h";
 import { goTo, usePageView } from "../lib/route";
-import { cameraPlace, type CameraPlace, SLOW_DETECTOR_MS, STORAGE_FULL, streamAlerts, streamCameras, streamCards, streamFigures, streamFlows, streamHourly, streamRecent, streamStorage, type CameraRow, type FlowRow, type StreamCard, type StreamRole } from "../lib/video";
+import { cameraPlace, type CameraPlace, SLOW_DETECTOR_MS, STORAGE_FULL, streamAlerts, streamCameras, streamCards, streamFigures, streamFlows, streamHourly, streamRecent, streamRecorders, type CameraRow, type FlowRow, type StreamCard, type StreamRole, type RecorderRow, type StorageRow } from "../lib/video";
+import type { WatchLine } from "../lib/serviceCards";
+import { tapoUnseen } from "../lib/tapo";
 import { Badge, Chip, Dim, Empty, FilterSwitch, GradientFill, TableCard, Td, Th } from "../components/ui";
 import { Dot } from "../components/marks";
 import { FoldPanel } from "../components/FoldPanel";
 import { AddConnector } from "../components/FamilyCards";
 import { FilterRow, NameCell, PageFrame, type Issue } from "../components/PageFrame";
+import { InfoNote } from "../components/InfoNote";
 import { HeadTags } from "../components/HeadTags";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { appIcon } from "../lib/appIcons";
@@ -44,7 +47,7 @@ export function Video({ snap, route }: Readonly<{ snap: Snapshot; route: string 
   if (!cards.length) return <PageFrame head={head}><Empty>{tx("Aucun service vidéo pour l'instant : un service de catégorie « Stream » dans Services, ou un connecteur vidéo (Frigate, Shinobi, go2rtc, MediaMTX, Owncast), fait apparaître cette page.")}</Empty></PageFrame>;
   if (view === "cameras") return <Cameras head={head} cams={cams} cards={cards} />;
   if (view === "flows") return <Flows head={head} cards={cards} />;
-  if (view === "recordings") return <PageFrame head={head}><Recordings cards={cards} cams={cams} /></PageFrame>;
+  if (view === "recordings") return <Recordings head={head} snap={snap} cards={cards} cams={cams} />;
   if (view === "frigate") return <PageFrame head={head}><FrigateStats statuses={snap.data.services_status ?? []} /></PageFrame>;
   return <Diagnostic head={head} cards={cards} cams={cams} admin={admin} at={snap.data.generated} />;
 }
@@ -93,6 +96,8 @@ function RecentPanel({ recent }: Readonly<{ recent: ReturnType<typeof streamRece
   );
 }
 
+const toIssue = (a: WatchLine): Issue => ({ key: a.title, sev: a.tone === "bad" ? "bad" : "warn", title: a.title, detail: a.detail ?? "", href: a.hash });
+
 function Diagnostic({ head, cards, cams, admin, at }: Readonly<{ head: ReactNode; cards: StreamCard[]; cams: CameraRow[]; admin: boolean; at: string }>) {
   const f = streamFigures(cards, cams);
   const hourly = streamHourly(cards), recent = streamRecent(cards);
@@ -104,7 +109,7 @@ function Diagnostic({ head, cards, cams, admin, at }: Readonly<{ head: ReactNode
   const hourOf = (i: number) => new Date(stamp - (23 - i) * 3_600_000).getHours();   // bin 23 is the hour just gone
   const last = recent[0];
   const now = Date.now();
-  const issues = streamAlerts(cards).filter((a) => a.tone !== "off").map((a): Issue => ({ key: a.title, sev: a.tone === "bad" ? "bad" : "warn", title: a.title, detail: a.detail ?? "", href: a.hash }));   // off: seen but not read, told on its line of the table
+  const issues = streamAlerts(cards).filter((a) => a.tone !== "off").map(toIssue);   // off: seen but not read, told on its line of the table
   return (
     <PageFrame head={head} issues={issues} figures={<>
         {f.cameras > 0 && <StatTile n={`${f.filming}/${f.cameras}`} onClick={goTo("stream/cameras")} label={tx("Caméras qui filment")} tone={f.filming < f.cameras ? "warn" : undefined} sub={filmingSub(f.cameras, silent)} />}
@@ -416,37 +421,52 @@ function Flows({ head, cards }: Readonly<{ head: ReactNode; cards: StreamCard[] 
   );
 }
 
-function Recordings({ cards, cams }: Readonly<{ cards: StreamCard[]; cams: CameraRow[] }>) {
-  const storage = streamStorage(cards);
-  const recorders = cards.filter((c) => c.role === "nvr" && !c.unread);
-  if (!recorders.length) return <Empty>{tx("Aucun enregistreur lu : reliez un connecteur Frigate ou Shinobi dans Connecteurs.")}</Empty>;
+/** What a column of the recorders sorts on */
+function recorderKey(r: RecorderRow, k: string): string | number {
+  switch (k) {
+    case "cams": return r.cams.length;
+    case "rec": return r.recording ?? -1;
+    case "events": return r.card.conn?.stream?.events ?? -1;
+    case "storage": return r.storage?.pct ?? -1;
+    default: return r.card.title.toLowerCase();
+  }
+}
+
+/** Does it record: how many of its cameras, else the recorder that films them, else nothing known */
+function recordText(r: RecorderRow): ReactNode {
+  if (r.recording !== null) return tx("{0} sur {1}", r.recording, r.cams.length);
+  if (r.by.length) return tx("par {0}", r.by.join(", "));
+  return <span className="text-dim" title={tx("Cet outil ne dit pas s'il enregistre : carte SD ou cloud de la marque")}>{tx("non indiqué")}</span>;
+}
+
+function StorageBar({ st }: Readonly<{ st?: StorageRow }>) {
+  if (!st) return <span className="text-dim">-</span>;
   return (
-      <div className="grid gap-3 lg:grid-cols-2">
-        {recorders.map((c) => {
-          const st = storage.find((s) => s.key === c.key), s = c.conn?.stream, mine = cams.filter((x) => x.card.key === c.key), rec = mine.filter((x) => x.record).length;
-          return (
-            <FoldPanel key={c.key} id={`stream-rec-${c.key}`} icon={HardDrive} title={c.title} tone={st && st.pct >= STORAGE_FULL ? "warn" : "off"}
-              extra={<><Dot tone={c.tone} /><Dim>{[c.machine, c.version].filter(Boolean).join(" · ")}</Dim></>}>
-              <div className="flex flex-col gap-2 text-sm">
-                {st ? (
-                  <div className="grid grid-cols-[6rem_minmax(0,1fr)_10rem] items-center gap-3">
-                    <span className="text-muted">{tx("Utilisé")}</span>
-                    <span className="block h-2.5 overflow-hidden rounded-full border border-line bg-bg2"><GradientFill pct={st.pct} /></span>
-                    <span className="text-right tabular-nums">{tx("{0} sur {1} ({2} %)", bytes(st.used), bytes(st.total), st.pct)}</span>
-                  </div>
-                ) : <Dim>{tx("Place prise non lue : cet outil ne la donne pas par son API.")}</Dim>}
-                <span className="text-muted">{byCount(rec, tx("{0} caméra qui enregistre sur {1}", rec, mine.length), tx("{0} caméras qui enregistrent sur {1}", rec, mine.length))}{s?.events != null && ` · ${tx("{0} événements en 24 h", s.events)}`}</span>
-                {mine.some((x) => x.events != null) && (
-                  <ul className="flex flex-col border-t border-line/60 pt-2 [&>li:nth-child(even)]:bg-bg/50">
-                    {mine.filter((x) => x.events != null).sort((a, b) => (b.events ?? 0) - (a.events ?? 0)).map((x) => (
-                      <li key={x.key} className="grid grid-cols-[minmax(0,1fr)_5rem] gap-4 rounded px-2 py-1"><span className="truncate">{x.name}</span><span className="text-right tabular-nums">{x.events}</span></li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </FoldPanel>
-          );
-        })}
-      </div>
+    <span className="flex items-center gap-3">
+      <span className="block h-2.5 min-w-16 flex-1 overflow-hidden rounded-full border border-line bg-bg2"><GradientFill pct={st.pct} /></span>
+      <span className="whitespace-nowrap tabular-nums">{tx("{0} sur {1} ({2} %)", bytes(st.used), bytes(st.total), st.pct)}</span>
+    </span>
+  );
+}
+
+function Recordings({ head, snap, cards, cams }: Readonly<{ head: ReactNode; snap: Snapshot; cards: StreamCard[]; cams: CameraRow[] }>) {
+  const rows = useMemo(() => streamRecorders(cards, cams), [cards, cams]), noAccount = tapoUnseen(snap);
+  const { sorted, ...sort } = useSort(rows, recorderKey, "");
+  const issues = streamAlerts(cards).filter((a) => a.hash === "#stream/recordings").map((a) => ({ ...toIssue(a), href: undefined }));
+  const cells = (r: RecorderRow): ReactNode[] => [
+    <NameCell key="n" logo={appIcon([r.card.title])} icon={HardDrive} name={r.card.title} sub={r.card.machine} />,
+    <span key="c"><b className="font-semibold">{r.cams.length}</b><span className="block text-xs text-dim">{r.cams.map((c) => c.name).join(", ")}</span></span>,
+    <span key="r">{recordText(r)}</span>,
+    <span key="e" className="tabular-nums">{r.card.conn?.stream?.events ?? "-"}</span>,
+    <StorageBar key="s" st={r.storage} />,
+  ];
+  return (
+    <PageFrame head={head} issues={issues}>
+      {rows.length > 0 ? <TableCard title={tx("Enregistreurs et caméras")} tone="info" tableWidth="min-w-[860px]" zebra sort={sort}
+        cols={[{ label: tx("Enregistreur"), k: "name", className: "w-[20%]" }, { label: tx("Caméras"), k: "cams" }, { label: tx("Enregistre"), k: "rec", className: "w-36" }, { label: tx("Événements 24 h"), k: "events", className: "w-40" }, { label: tx("Stockage"), k: "storage", className: "w-[28%]" }]}
+        rows={sorted.map(cells)} rowKeys={sorted.map((r) => r.card.key)} />
+        : <Empty>{tx("Aucun enregistreur lu : reliez un connecteur Frigate ou Shinobi dans Connecteurs.")}</Empty>}
+      {noAccount.length > 0 && <InfoNote>{tx("Caméras Tapo absentes : {0}. Il leur faut leur compte caméra (créé dans l'appli Tapo), à renseigner dans le connecteur Tapo.", noAccount.join(", "))}</InfoNote>}
+    </PageFrame>
   );
 }

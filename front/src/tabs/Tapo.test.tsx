@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
+import { tapoUnseen } from "../lib/tapo";
 import { Tapo } from "./Tapo";
 
 // The Tapo page rendered without a browser, from a connector row in the shape of data.json
@@ -13,6 +14,8 @@ const snap = {
 } as unknown as Snapshot;
 
 describe("Tapo page", () => {
+  it("names the cameras without a camera account", () => { expect(tapoUnseen(snap)).toEqual(["C310"]); });
+
   it("shows the plug figures and the table, the cameras only as a link to the Video page", () => {
     const html = renderToStaticMarkup(<Tapo snap={snap} />);
     for (const text of ["Prise bureau", "86", "1,84 kWh", "142 W", "192.0.2.21", "2 appareils", "1 caméra : voir Vidéo et caméras", "#stream/cameras"]) expect(html).toContain(text);

@@ -74,3 +74,9 @@ export const wifiBars = (rssi: number | null | undefined): number => {
   const step = [-55, -65, -75].findIndex((limit) => rssi >= limit);
   return step < 0 ? 1 : 4 - step;
 };
+
+/** The Tapo cameras without a camera account: seen on the network, but without a picture nor a place on the Video page */
+export function tapoUnseen(snap: Snapshot): string[] {
+  const seen = new Set(tapoRows(snap).flatMap((c) => c.stream?.cameras ?? []).map((c) => c.name));
+  return tapoDevices(snap).filter((d) => d.kind === "camera" && !seen.has(d.name)).map((d) => d.name);
+}

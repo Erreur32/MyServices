@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
 import type { Host, ServiceStatus } from "../types";
-import { cameraPlace, hasStream, recorderAt, streamAlerts, streamCameras, streamCards, streamFigures, streamFlows, streamStorage } from "./video";
+import { cameraPlace, hasStream, recorderAt, streamAlerts, streamCameras, streamCards, streamFigures, streamFlows, streamRecorders, streamStorage } from "./video";
 
 const host = (h: Partial<Host>): Host => ({ id: 1, type: "local", enabled: true, domains: [], backend: { up: true, ms: 1 }, ...h } as Host);
 const conn = (c: Partial<ServiceStatus>): ServiceStatus => ({ connector: "x", name: "x", label: "X", ok: true, stale: false, message: "OK", ...c });
@@ -81,6 +81,17 @@ describe("Video page", () => {
       ["Détecteur de Frigate lent : 140 ms par image", "#stream/cameras"],
       ["Flux « portail » sans source", "#stream/flows"],
     ]);
+  });
+});
+
+describe("Recordings page", () => {
+  const tapo = conn({ connector: "tapo", name: "t", stream: { role: "nvr", engine: "Tapo", cameras: [{ name: "Cour", up: true, record: null, ip: "10.0.0.61" }] } });
+  const filmedBy = (record: boolean) => conn({ connector: "frigate", name: "f", stream: { role: "nvr", engine: "Frigate", cameras: [{ name: "cam32", up: true, record, ip: "10.0.0.61" }] } });
+  const said = (list: ServiceStatus[]) => { const cards = streamCards(snap([], list)); return streamRecorders(cards, streamCameras(cards)).map((r) => [r.card.title, r.recording, r.by]); };
+  it("a tool that does not say whether it records is not counted as not recording", () => { expect(said([tapo])).toEqual([["Tapo", null, []]]); });
+  it("a camera recorded by another tool names it, by its address", () => {
+    expect(said([tapo, filmedBy(true)])).toEqual(expect.arrayContaining([["Tapo", null, ["Frigate"]], ["Frigate", 1, []]]));
+    expect(said([tapo, filmedBy(false)])).toEqual(expect.arrayContaining([["Tapo", null, []], ["Frigate", 0, []]]));
   });
 });
 

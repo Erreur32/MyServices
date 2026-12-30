@@ -95,6 +95,19 @@ export function streamStorage(cards: StreamCard[]): StorageRow[] {
   });
 }
 
+/** One line of the Recordings page: `recording` is null when the tool does not say whether its cameras record; `by`: who records them instead */
+export interface RecorderRow { card: StreamCard; cams: CameraRow[]; recording: number | null; by: string[]; storage?: StorageRow }
+
+/** The recorders and the camera brands, one line each. A camera whose own tool says nothing may be recorded by another one (a Tapo filmed by Frigate): its address tells */
+export function streamRecorders(cards: StreamCard[], cams: CameraRow[]): RecorderRow[] {
+  const storage = new Map(streamStorage(cards).map((s) => [s.key, s])), recorded = cams.filter((c) => c.record && c.ip);
+  return cards.filter((c) => c.role === "nvr" && !c.unread).map((card) => {
+    const mine = cams.filter((c) => c.card.key === card.key), said = mine.some((c) => c.record != null);
+    const others = said ? [] : recorded.filter((r) => mine.some((c) => c.ip === r.ip)).map((r) => r.card.title);
+    return { card, cams: mine, recording: said ? mine.filter((c) => c.record).length : null, by: [...new Set(others)], storage: storage.get(card.key) };
+  });
+}
+
 export interface StreamFigures { cameras: number; filming: number; recording: number; detecting: number; events: number | null; labels: Record<string, number>; fullest: StorageRow | null }
 
 export function streamFigures(cards: StreamCard[], cams = streamCameras(cards)): StreamFigures {
