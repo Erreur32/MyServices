@@ -12,7 +12,7 @@ const noop = () => undefined;
 describe("Sidebar", () => {
   it("les groupes et leurs entrées, dans l'ordre", () => {
     const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
-    const order = ["MyServices", "En bref", ">Accueil<", "Infrastructure", "Machines", "Réseau", "Applications", ">Services<", "Protection", "Sécurité", "Sauvegardes", "Collecte", "Connecteurs", "Agents et SSH", "Tâches et horaires", "Administration", "Notifications", "Comptes et accès", ">Application<"].map((l) => html.indexOf(l));
+    const order = ["MyServices", "En bref", ">Accueil<", "Infrastructure", "Machines", "Réseau", "Applications", ">Services<", "Protection", "Sécurité", "Sauvegardes", "Collecte", "Connecteurs", "Agents et SSH", "Tâches et horaires", "Administration"].map((l) => html.indexOf(l));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(html).toContain('href="#security/overview"');   // Security opens its Overview, even with nothing to report
@@ -21,9 +21,11 @@ describe("Sidebar", () => {
     expect(html).toContain('href="#settings/connectors"');   // a category of the Collection group: its name opens its first page
     expect(html).toContain('href="#settings/tasks"');
   });
-  it("the title of each group stands on its own band, apart from the pages", () => {
-    const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
-    expect([...html.matchAll(/<p class="[^"]*bg-line\/50[^"]*">([^<]+)</g)].map((m) => m[1])).toEqual(["En bref", "Infrastructure", "Applications", "Protection", "Collecte", "Administration"]);
+  it("the title of each group folds its pages; Administration is folded at first, its dots on its title", () => {
+    const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{ access: { crit: ["x"] } }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
+    const titles = [...html.matchAll(/<button[^>]*aria-expanded="(true|false)"[^>]*bg-line\/50[^>]*><span[^>]*>([^<]+)<\/span>(.*?)<\/button>/g)].map((m) => [m[2], m[1], m[3].includes("bg-bad")]);
+    expect(titles).toEqual([["En bref", "true", false], ["Infrastructure", "true", false], ["Applications", "true", false], ["Protection", "true", false], ["Collecte", "true", false], ["Administration", "false", true]]);
+    expect(html).not.toContain("Comptes et accès");
   });
   it("the version next to the logo for a release only; the fold button has no text", () => {
     const draw = (version: string) => renderToStaticMarkup(<Sidebar snap={{ ...snap(), me: { role: "admin", version } } as unknown as Snapshot} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);

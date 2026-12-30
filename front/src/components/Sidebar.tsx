@@ -1,10 +1,10 @@
-// Side menu, always on the left: five groups of pages, an alert dot per page, the sub-pages of the open page under it. Folded to
+// Side menu, always on the left: groups of pages that fold on a click on their title (Administration at first), an alert dot per page, the sub-pages of the open page under it. Folded to
 // icons on demand (kept by this browser): the sub-pages of an icon then open in a small panel, on hover or on a click (Profile → Appearance).
 // On a phone it is a drawer opened from the header.
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from "react";
 import { ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { read, type Snapshot } from "../api";
-import { activeNav, leaves, navGroups, type NavItem } from "../lib/tabs";
+import { activeNav, leaves, navGroups, type NavGroup, type NavItem } from "../lib/tabs";
 import { cloudflareCounts } from "../lib/cloudflare";
 import { dnsCounts } from "../lib/dnsCompare";
 import { appVersion, isRelease } from "../lib/format";
@@ -243,9 +243,43 @@ function NavEntry({ item, active, narrow, dots, counts, picked, onPick, onNaviga
   );
 }
 
-/** The title of a group, on a band across the menu: a fixed heading, told apart from the pages under it (it neither opens nor folds) */
-function GroupTitle({ label }: Readonly<{ label: string }>) {
-  return <p className="-mx-1 mb-1 mt-4 truncate border-y border-line bg-line/50 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-txt">{label}</p>;
+const GROUPS_KEY = "ms.nav.groups";
+type Folds = Record<string, boolean>;
+const FOLDED_AT_FIRST: Folds = { admin: true };   // seldom opened: folded, the menu fits a usual screen without scrolling
+
+/** The groups folded or not: the choices kept by this browser over the first state */
+function savedFolds(): Folds {
+  try {
+    return { ...FOLDED_AT_FIRST, ...(JSON.parse(localStorage.getItem(GROUPS_KEY) ?? "{}") as Folds) };
+  } catch { return FOLDED_AT_FIRST; }
+}
+
+/** Which groups are open: the ones not folded, and the one of the page being read (`active`), until it is folded by hand */
+function useGroupFolds(groups: NavGroup[], active: string) {
+  const here = groups.find((g) => g.items.some((i) => leaves(i).some((x) => x.id === active)))?.id ?? "";
+  const [folds, setFolds] = useState(savedFolds);
+  const [reading, setReading] = useState(here);
+  useEffect(() => setReading(here), [here, active]);
+  const isOpen = (id: string) => id === reading || !folds[id];
+  const toggle = (id: string) => {
+    const next = { ...folds, [id]: isOpen(id) };
+    if (id === reading) setReading("");
+    setFolds(next);
+    try { localStorage.setItem(GROUPS_KEY, JSON.stringify(next)); } catch { /* storage refused: the choice lasts this visit */ }
+  };
+  return { isOpen, toggle };
+}
+
+/** The title of a group, on a band across the menu, told apart from the pages under it: a click folds or unfolds them; folded, it carries their dots */
+function GroupTitle({ label, open, levels, onToggle }: Readonly<{ label: string; open: boolean; levels: Level[]; onToggle: () => void }>) {
+  return (
+    <button type="button" onClick={onToggle} aria-expanded={open} title={open ? tx("Replier") : tx("Déplier")}
+      className="-mx-1 mb-1 mt-4 flex items-center gap-2 border-y border-line bg-line/50 px-3 py-1.5 text-left text-xs font-bold uppercase tracking-wider text-txt hover:bg-line">
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {!open && levels.map((l) => <span key={l} role="img" aria-label={levelText(l)} className={`h-2.5 w-2.5 shrink-0 rounded-full ${l === "crit" ? "bg-bad" : "bg-warn"}`} />)}
+      <ChevronRight size={14} aria-hidden className={`shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
+    </button>
+  );
 }
 
 export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose }: Readonly<{
@@ -257,6 +291,7 @@ export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose
   const active = activeNav(route, groups);
   const [picked, setPicked] = useState<string | null>(null);   // one category open at a time: the one opened by hand, else the one of the open page
   useEffect(() => setPicked(null), [active]);   // a page opened: only its category stays open
+  const folds = useGroupFolds(groups, active);
   const narrow = collapsed && !mobileOpen;   // the phone drawer always shows the names
   const [todo, setTodo] = useState(0), [fresh, setFresh] = useState(0);
   const security = useMemo(() => securityCounts(snap), [snap]);
@@ -284,8 +319,9 @@ export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose
             <div key={g.id} className="flex flex-col gap-0.5">
               {narrow
                 ? <span aria-hidden className="mx-auto my-2.5 h-0.5 w-9 rounded-full bg-muted/50" />
-                : <GroupTitle label={g.label} />}
-              {g.items.map((i) => (
+                : <GroupTitle label={g.label} open={folds.isOpen(g.id)} onToggle={() => folds.toggle(g.id)}
+                  levels={(["crit", "warn"] as const).filter((l) => g.items.some((i) => badges[i.id]?.[l]?.length))} />}
+              {(narrow || folds.isOpen(g.id)) && g.items.map((i) => (
                 <NavEntry key={i.id} item={i} active={active} narrow={narrow} dots={badges[i.id]} counts={counts}
                   picked={picked} onPick={setPicked} onNavigate={onNavigate} onBadge={onBadge} />
               ))}
