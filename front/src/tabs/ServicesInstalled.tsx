@@ -10,12 +10,13 @@ import { HeadTags } from "../components/HeadTags";
 import { InfoNote } from "../components/InfoNote";
 import { LetterAvatar } from "../components/LetterAvatar";
 import { Overlay } from "../components/Overlay";
-import { FilterRow, PageFrame, type Issue } from "../components/PageFrame";
+import { HeadChip, useListFilters } from "../components/ListFilters";
+import { PageFrame, type Issue } from "../components/PageFrame";
 import { PageHead } from "../components/PageHead";
 import { RereadButton } from "../components/Reread";
 import { StatTile } from "../components/StatTile";
-import { Badge, Dim, FilterSwitch, TableCard, type Tone } from "../components/ui";
-import { searchHit, useSort } from "../lib/filter";
+import { Badge, Dim, TableCard, type Tone } from "../components/ui";
+import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
 import { input, linkBtn, nameLink, quiet, type Note } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
 import { addLine, askedText, ownerFix, versionKey, githubNote, setToolPref, toolRows, toolText, unreadMachines, useToolPrefs, useToolRefresh, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
@@ -36,15 +37,14 @@ const STATE_TIP: Partial<Record<ToolState, string>> = {
 export const RUN: Record<Exclude<RunState, null>, [Tone, string]> = {
   active: ["ok", tx("en marche")], failed: ["bad", tx("en échec")], stopped: ["bad", tx("arrêté")], disabled: ["off", tx("désactivé")], absent: ["off", tx("pas de service")],
 };
-type Filter = "all" | "maj" | "ok" | "down" | "err";
+type Filter = "maj" | "ok" | "down" | "err";
 const FILTERS: [Filter, string, (r: ToolRow) => boolean][] = [
-  ["all", tx("Tous"), () => true], ["maj", tx("MAJ disponible"), (r) => r.shown === "maj"], ["ok", tx("À jour"), (r) => r.shown === "ok"],
+  ["maj", tx("MAJ disponible"), (r) => r.shown === "maj"], ["ok", tx("À jour"), (r) => r.shown === "ok"],
   ["down", tx("Arrêtés"), (r) => r.down], ["err", tx("Absents ou en erreur"), (r) => r.shown === "err" || r.shown === "absent"],
 ];
-const ALL = "all";
 const AGENT = "agent";
-const KINDS: [string, string][] = [[ALL, tx("Tous les types")], ["outil", tx("Outils")], ["continu", tx("En continu")], [AGENT, tx("Agents de service")]];
-const kindOk = (r: ToolRow, kind: string): boolean => kind === ALL || (kind === AGENT ? Boolean(r.hub) : r.kind === kind);
+const KINDS: [string, string][] = [["outil", tx("Outils")], ["continu", tx("En continu")], [AGENT, tx("Agents de service")]];
+const kindOk = (r: ToolRow, kind: string): boolean => (kind === AGENT ? Boolean(r.hub) : r.kind === kind);
 const NOTES_PATH = "/releases";
 const REFRESH_TIP = tx("Relire maintenant les logiciels installés, sans attendre leurs 6 h : en SSH en une minute environ, par l'agent à son prochain relevé (15 min au plus)");
 type Ask = (machine: string | null) => Promise<{ ok: boolean; text: string }>;
@@ -95,7 +95,7 @@ const sortKey = (r: ToolRow, k: string): string | number => {
 };
 
 /** The table: a click on a program opens its sheet */
-function ToolTable({ rows, hosts, pick, empty }: Readonly<{ rows: ToolRow[]; hosts: Host[]; pick: (id: string) => void; empty: string }>) {
+function ToolTable({ rows, hosts, pick, empty, filters }: Readonly<{ rows: ToolRow[]; hosts: Host[]; pick: (id: string) => void; empty: string; filters: ReturnType<typeof useListFilters> }>) {
   const { sorted, ...sort } = useSort(rows, sortKey, "state");
   const now = Date.now();
   const cells = (r: ToolRow): ReactNode[] => [
@@ -108,7 +108,7 @@ function ToolTable({ rows, hosts, pick, empty }: Readonly<{ rows: ToolRow[]; hos
     <span key="d" className="whitespace-nowrap text-muted">{r.readAt ? sinceText(Date.parse(r.readAt), now) : ""}</span>,
   ];
   return (
-    <TableCard title={tx("Logiciels")} tone="info" tableWidth="min-w-[1080px]" zebra sort={sort} empty={<Dim>{empty}</Dim>}
+    <TableCard title={tx("Logiciels")} tone="info" tableWidth="min-w-[1080px]" zebra sort={sort} tools={filters.tools} panel={filters.panel} empty={<Dim>{empty}</Dim>}
       cols={[{ label: tx("Logiciel"), k: "label" }, { label: tx("Machine"), k: "machine", className: "w-32" }, { label: tx("Type"), k: "kind", className: "w-40" }, { label: tx("Installé"), k: "version", className: "w-28" },
         { label: tx("Dernière"), k: "latest", className: "w-28" }, { label: tx("État"), k: "state", className: "w-36" }, { label: tx("Marche"), k: "run", className: "w-32" }, { label: tx("Relu"), k: "read", className: "w-32" }]}
       rows={sorted.map(cells)} rowKeys={sorted.map((r) => r.id)} />
@@ -125,7 +125,7 @@ export function toolIssues(rows: ToolRow[], show: (f: Filter) => void): Issue[] 
     ...line("maj", "warn", (n) => plural(n, "mise à jour disponible", "mises à jour disponibles"))];
 }
 
-const FIGURE_TONE: Record<Exclude<Filter, "all">, "ok" | "warn" | "bad"> = { maj: "warn", ok: "ok", down: "bad", err: "warn" };
+const FIGURE_TONE: Record<Filter, "ok" | "warn" | "bad"> = { maj: "warn", ok: "ok", down: "bad", err: "warn" };
 
 /** One row's sheet: versions, why, the update command to copy, and the admin's choices */
 function ToolSheet({ r, hosts, admin, ask, onClose }: Readonly<{ r: ToolRow; hosts: Host[]; admin: boolean; ask: Ask; onClose: () => void }>) {
@@ -190,37 +190,45 @@ function AddTool({ onClose }: Readonly<{ onClose: () => void }>) {
   );
 }
 
-/** The chips of the list: state, machine, type, and the hidden rows on demand */
+const FACETS: Facet<ToolRow>[] = [
+  { key: "state", label: tx("État"), get: (r) => FILTERS.filter(([, , test]) => test(r)).map(([k]) => k), name: (v) => FILTERS.find(([k]) => k === v)?.[1] ?? v, order: ["down", "err", "maj", "ok"], tone: (v) => FIGURE_TONE[v as Filter] },
+  { key: "kind", label: tx("Type"), get: (r) => KINDS.filter(([k]) => kindOk(r, k)).map(([k]) => k), name: (v) => KINDS.find(([k]) => k === v)?.[1] ?? v, order: KINDS.map(([k]) => k) },
+  { key: "machine", label: tx("Machine"), get: (r) => r.machine },
+];
+
+/** The filters of the list: state, type, machine, the hidden rows on demand, the switched-off ones left out on demand */
 function useToolFilters(all: ToolRow[]) {
-  const [filter, setFilter] = useState<Filter>(ALL), [machine, setMachine] = useState(ALL), [kind, setKind] = useState(ALL), [showHidden, setShowHidden] = useState(false);
-  const [q, setQ] = useState(""), [noDisabled, setNoDisabled] = useStoredFlag("myservices.tools.noDisabled", false);
-  const visible = useMemo(() => all.filter((r) => (showHidden || !r.hidden) && !(noDisabled && r.unit_state === "disabled") && searchHit(toolText(r), q)),
-    [all, showHidden, noDisabled, q]);
-  const test = FILTERS.find(([k]) => k === filter)?.[2] ?? (() => true);
-  const anyMachine = machine === ALL;
-  const rows = visible.filter((r) => test(r) && (anyMachine || r.machine === machine) && kindOk(r, kind));
-  const machines = [...new Set(all.map((r) => r.machine))].sort((a, b) => a.localeCompare(b));
-  const disabledCount = all.filter((r) => (showHidden || !r.hidden) && r.unit_state === "disabled").length;
-  return { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, noDisabled, setNoDisabled, disabledCount, q, setQ, visible, rows, machines,
-    hiddenCount: all.filter((r) => r.hidden).length };
+  const [showHidden, setShowHidden] = useState(false), [noDisabled, setNoDisabled] = useStoredFlag("myservices.tools.noDisabled", false);
+  const base = useMemo(() => all.filter((r) => (showHidden || !r.hidden) && !(noDisabled && r.unit_state === "disabled")), [all, showHidden, noDisabled]);
+  const f = useFilter(base, FACETS, toolText);
+  const nDisabled = all.filter((r) => (showHidden || !r.hidden) && r.unit_state === "disabled").length, nHidden = all.filter((r) => r.hidden).length;
+  const without = tx("Sans les désactivés");
+  const filters = useListFilters(f, { placeholder: tx("Chercher un logiciel (nom, chemin, dépôt, machine…)"), menus: ["machine"], optionsLabel: tx("Affichage"),
+    options: [
+      ...(nDisabled > 0 || noDisabled ? [{ id: "disabled", label: without, on: noDisabled, count: nDisabled, toggle: () => setNoDisabled(!noDisabled) }] : []),
+      ...(nHidden > 0 ? [{ id: "hidden", label: tx("Masqués"), on: showHidden, count: nHidden, toggle: () => setShowHidden(!showHidden) }] : []),
+    ],
+    extra: noDisabled && <HeadChip label={without} onRemove={() => setNoDisabled(false)} /> });
+  return { f, filters, showHidden, machines: new Set(all.map((r) => r.machine)).size };
 }
 
 export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
   const prefs = useToolPrefs(), admin = snap.me.role === "admin";
   const all = useMemo(() => toolRows(snap.health, prefs), [snap.health, prefs]);
-  const { filter, setFilter, machine, setMachine, kind, setKind, showHidden, setShowHidden, noDisabled, setNoDisabled, disabledCount, q, setQ, visible, rows, machines, hiddenCount } = useToolFilters(all);
+  const { f, filters, showHidden, machines } = useToolFilters(all);
   const [picked, setPicked] = useState(""), [adding, setAdding] = useState(false), [note, setNote] = useState<Note>(null);
   const refresh = useToolRefresh();
   const pending = refresh.state?.readings.filter((x) => x.pending) ?? [];
-  const scope = machine === ALL ? null : machine;
+  const scope = f.sel.machine?.length === 1 ? f.sel.machine[0] : null;
   const unread = unreadMachines(snap.health);
   const github = githubNote(snap.health?.tools_github);
   const pick = useCallback((id: string) => setPicked(id), []);
   const sel = all.find((r) => r.id === picked);
   const kept = all.filter((r) => showHidden || !r.hidden);   // the figures count the whole page, whatever is typed in the search
-  const show = (k: Filter) => { setQ(""); setMachine(ALL); setKind(ALL); setFilter(k); };
+  const alone = (k: Filter) => Object.keys(f.sel).length === 1 && f.sel.state?.length === 1 && f.sel.state[0] === k;
+  const only = (sel: Selected) => { f.setQuery(""); f.setSel(sel); }, show = (k: Filter) => only({ state: [k] });
   const empty = all.length ? tx("Aucun logiciel pour ce filtre.") : tx("Aucun logiciel installé à la main n'a encore été relevé.");
-  const head = <PageHead icon={Package} title={tx("Binaires système")} tags={<HeadTags counts={[plural(kept.length, "logiciel", "logiciels"), plural(machines.length, "machine", "machines")]} at={snap.health?.timestamp} />}
+  const head = <PageHead icon={Package} title={tx("Binaires système")} tags={<HeadTags counts={[plural(kept.length, "logiciel", "logiciels"), plural(machines, "machine", "machines")]} at={snap.health?.timestamp} />}
     actions={admin && <>
       <RereadButton label={scope ? tx("Relire {0}", scope) : tx("Relire maintenant")} tip={REFRESH_TIP} run={() => refresh.ask(scope)} onNote={setNote} />
       <button type="button" className={quiet} onClick={() => setAdding(true)}><Plus size={14} aria-hidden />{tx("Ajouter un outil")}</button>
@@ -234,27 +242,12 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
     </>
   );
   const figures = all.length > 0 && FILTERS.map(([k, label, test]) => {
-    if (k === "all") return null;
     const n = kept.filter(test).length;
-    return <StatTile key={k} n={n} label={label} tone={n || k === "ok" ? FIGURE_TONE[k] : undefined} pressed={filter === k} onClick={n ? () => show(filter === k ? "all" : k) : undefined} />;
+    return <StatTile key={k} n={n} label={label} tone={n || k === "ok" ? FIGURE_TONE[k] : undefined} pressed={alone(k)} onClick={n || alone(k) ? () => only(alone(k) ? {} : { state: [k] }) : undefined} />;
   });
-  const filters = all.length > 0 && (
-    <div className="flex flex-col gap-2.5">
-      <FilterRow query={q} setQuery={setQ} placeholder={tx("Chercher un logiciel (nom, chemin, dépôt, machine…)")} count={[rows.length, all.length]}>
-        {FILTERS.map(([k, label, t]) => <FilterSwitch key={k} on={filter === k} count={visible.filter(t).length} label={label} onClick={() => setFilter(filter === k ? "all" : k)} />)}
-      </FilterRow>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {[ALL, ...machines].map((m) => <FilterSwitch key={m} on={machine === m} label={m === ALL ? tx("Toutes les machines") : m} onClick={() => setMachine(machine === m ? ALL : m)} />)}
-        <span className="mx-1 h-6 w-px bg-line" aria-hidden />
-        {KINDS.map(([k, label]) => <FilterSwitch key={k} on={kind === k} count={k === ALL ? undefined : visible.filter((r) => kindOk(r, k)).length} label={label} onClick={() => setKind(kind === k ? ALL : k)} />)}
-        {(disabledCount > 0 || noDisabled) && <FilterSwitch on={noDisabled} count={disabledCount} label={tx("Sans les désactivés")} onClick={() => setNoDisabled(!noDisabled)} />}
-        {hiddenCount > 0 && <FilterSwitch on={showHidden} label={tx("{0} masqués", hiddenCount)} onClick={() => setShowHidden(!showHidden)} />}
-      </div>
-    </div>
-  );
   return (
-    <PageFrame head={head} issues={toolIssues(all, show)} look={notes} figures={figures} filters={filters}>
-      <ToolTable rows={rows} hosts={snap.data.hosts} pick={pick} empty={empty} />
+    <PageFrame head={head} issues={toolIssues(all, show)} look={notes} figures={figures}>
+      <ToolTable rows={f.shown} filters={filters} hosts={snap.data.hosts} pick={pick} empty={empty} />
       {sel && <ToolSheet r={sel} hosts={snap.data.hosts} admin={admin} ask={refresh.ask} onClose={() => setPicked("")} />}
       {adding && <AddTool onClose={() => setAdding(false)} />}
     </PageFrame>

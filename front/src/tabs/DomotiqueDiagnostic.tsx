@@ -1,16 +1,17 @@
 // « Domotique › Diagnostic »: what to look at in the house, its figures (each opens the page of its brand), then every device on one list.
 // No camera: one line leads to the Video page, where they are.
 import { Home, Plug } from "lucide-react";
-import { useState } from "react";
+import { useMemo } from "react";
 import type { Snapshot } from "../api";
 import { CamerasLink } from "../components/CamerasLink";
-import { FilterRow, NameCell, PageFrame } from "../components/PageFrame";
+import { useListFilters } from "../components/ListFilters";
+import { NameCell, PageFrame } from "../components/PageFrame";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { StatTile } from "../components/StatTile";
-import { Badge, Empty, FilterSwitch, TableCard } from "../components/ui";
+import { Badge, Empty, TableCard } from "../components/ui";
 import { appIcon } from "../lib/appIcons";
 import { deviceRows, house, houseIssues, openCount, type DeviceRow } from "../lib/domotique";
-import { useSort } from "../lib/filter";
+import { useFilter, useSort, type Facet } from "../lib/filter";
 import { LOCALE, tx } from "../lib/i18n";
 import { goTo } from "../lib/route";
 import { tapoIssues, tapoSummary, type TapoSummary } from "../lib/tapo";
@@ -43,19 +44,17 @@ function Figures({ h, tapo }: Readonly<{ h: ReturnType<typeof house>; tapo: Tapo
   );
 }
 
+const FACETS: Facet<DeviceRow>[] = [{ key: "brand", label: tx("Marque"), get: (r) => r.brand }, { key: "room", label: tx("Pièce"), get: (r) => r.room || "" }];
+const deviceText = (r: DeviceRow) => `${r.name} ${r.room} ${r.kind}`;
+
 export function DomotiqueDiagnostic({ snap }: Readonly<{ snap: Snapshot }>) {
-  const h = house(snap), tapo = tapoSummary(snap), all = deviceRows(snap);
-  const [query, setQuery] = useState(""), [brand, setBrand] = useState("");
-  const brands = [...new Set(all.map((r) => r.brand))], q = query.trim().toLowerCase();
-  const shown = all.filter((r) => (!brand || r.brand === brand) && `${r.name} ${r.room} ${r.kind}`.toLowerCase().includes(q));
-  const { sorted, ...sort } = useSort(shown, deviceKey, "state");
+  const h = house(snap), tapo = tapoSummary(snap), all = useMemo(() => deviceRows(snap), [snap]);
+  const f = useFilter(all, FACETS, deviceText), filters = useListFilters(f, { placeholder: tx("Chercher un appareil ou une pièce"), menus: ["room"] });
+  const { sorted, ...sort } = useSort(f.shown, deviceKey, "state");
   return (
     <PageFrame issues={[...houseIssues(h, `#${HOUSE}`), ...tapoIssues(snap, `#${TAPO}`)]} figures={<Figures h={h} tapo={tapo} />}
-      head={<PageHead icon={Home} title={tx("Domotique")} tags={null} actions={snap.me.role === "admin" ? <ConnectorsLink category="Domotique" /> : undefined} />}
-      filters={all.length > 0 && <FilterRow query={query} setQuery={setQuery} placeholder={tx("Chercher un appareil ou une pièce")} count={[shown.length, all.length]}>
-        {brands.length > 1 && brands.map((b) => <FilterSwitch key={b} label={b} count={all.filter((r) => r.brand === b).length} on={brand === b} onClick={() => setBrand(brand === b ? "" : b)} />)}
-      </FilterRow>}>
-      {all.length > 0 ? <TableCard zebra title={tx("Appareils")} tone="info" sort={sort} empty={tx("Aucun appareil avec ce filtre.")} tableWidth="min-w-[640px]"
+      head={<PageHead icon={Home} title={tx("Domotique")} tags={null} actions={snap.me.role === "admin" ? <ConnectorsLink category="Domotique" /> : undefined} />}>
+      {all.length > 0 ? <TableCard zebra title={tx("Appareils")} tone="info" tools={filters.tools} panel={filters.panel} sort={sort} empty={tx("Aucun appareil avec ce filtre.")} tableWidth="min-w-[640px]"
         cols={[{ label: tx("Appareil"), k: "name", className: "w-[34%]" }, { label: tx("Type"), k: "kind" }, { label: tx("Pièce"), k: "room" }, { label: tx("État"), k: "state" }, { label: tx("Pile"), k: "battery", className: "w-24" }]}
         rowKeys={sorted.map((r) => r.key)} rows={sorted.map((r) => [
           <NameCell key="n" logo={appIcon([r.brand])} icon={Plug} name={r.name} sub={r.brand} />,

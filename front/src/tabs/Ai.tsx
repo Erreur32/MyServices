@@ -3,22 +3,23 @@
 // Connectors, and every row leads to the page of its service. Every sub-page is on the common page frame; the first one is the Diagnostic:
 // what to look at, the figures, one line per service. Four sub-pages of the side menu: #ai/overview, models, agents, gpu.
 import { Bot, Cpu, Fan, Gauge, MemoryStick, Thermometer, Workflow, Zap } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { Snapshot } from "../api";
 import { levelTone, shareTone } from "../lib/figureTones";
 import { aiAlerts, aiCards, aiFigures, aiGpus, aiLinks, aiModels, GPU_FULL, memPct, type AiAlert, type AiCard, type AiLink, type AiRole, type GpuCard, type ModelRow } from "../lib/ai";
 import type { GpuRead } from "../types";
 import { appIcon } from "../lib/appIcons";
-import { useSort } from "../lib/filter";
+import { useFilter, useSort, type Facet } from "../lib/filter";
 import { bytes } from "../lib/format";
 import { plural, tx } from "../lib/i18n";
 import { goTo, usePageView } from "../lib/route";
-import { Badge, Dim, Empty, FilterSwitch, GradientFill, Pct, TableCard, Td, Th } from "../components/ui";
+import { Badge, Dim, Empty, GradientFill, Pct, TableCard, Td, Th } from "../components/ui";
 import { Dot } from "../components/marks";
 import { LABEL_BAND } from "../components/DetailSection";
 import { FoldPanel } from "../components/FoldPanel";
 import { FamilyTable, familyIssues, issuesHere, ServiceName, StateCell, troubleKey } from "../components/FamilyCards";
-import { FilterRow, NameCell, PageFrame } from "../components/PageFrame";
+import { ListCard, useListFilters } from "../components/ListFilters";
+import { NameCell, PageFrame } from "../components/PageFrame";
 import { HeadTags } from "../components/HeadTags";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { InfoNote } from "../components/InfoNote";
@@ -118,18 +119,12 @@ function agentModel(c: AiCard): string | undefined {
   return use && "model" in use ? use.model : undefined;
 }
 
-type ModelFilter = { kind: "all" | "loaded" | "engine" | "machine"; value?: string };
+const MODEL_FACETS: Facet<ModelRow>[] = [
+  { key: "loaded", label: tx("Seulement"), get: (m) => (m.loaded ? "on" : ""), name: () => tx("Chargés"), tone: () => "ok" },
+  { key: "engine", label: tx("Moteur"), get: (m) => m.engine }, { key: "machine", label: tx("Machine"), get: (m) => m.machine ?? "" },
+];
+const modelText = (m: ModelRow) => m.name;
 
-function matchesFilter(m: ModelRow, f: ModelFilter): boolean {
-  switch (f.kind) {
-    case "all": return true;
-    case "loaded": return !!m.loaded;
-    case "engine": return m.engine === f.value;
-    default: return m.machine === f.value;
-  }
-}
-
-/** The sort key of a model for a column of the table: numbers for the sizes and the state, lower case text for the rest */
 function modelKey(m: ModelRow, k: string): string | number {
   switch (k) {
     case "size": return m.size ?? -1;
@@ -157,27 +152,14 @@ function modelState(m: ModelRow): string {
 }
 
 function Models({ head, rows, cards }: Readonly<{ head: ReactNode; rows: ModelRow[]; cards: AiCard[] }>) {
-  const [f, setF] = useState<ModelFilter>({ kind: "all" });
-  const [query, setQuery] = useState("");
-  const shown = rows.filter((m) => matchesFilter(m, f) && m.name.toLowerCase().includes(query.trim().toLowerCase()));
-  const sort = useSort(shown, modelKey, "name");
-  const engines = [...new Set(rows.map((m) => m.engine))].sort((a, b) => a.localeCompare(b)), machines = [...new Set(rows.map((m) => m.machine).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b));
+  const f = useFilter(rows, MODEL_FACETS, modelText), filters = useListFilters(f, { placeholder: tx("Chercher un modèle") });
+  const sort = useSort(f.shown, modelKey, "name");
   const unread = cards.filter((c) => c.unread && c.role === "engine").map((c) => c.title);
-  const chip = (label: string, v: ModelFilter, count?: number) => {
-    const on = f.kind === v.kind && f.value === v.value;
-    return <FilterSwitch key={`${v.kind}${v.value ?? ""}`} on={on} label={label} count={count} onClick={() => setF(on ? { kind: "all" } : v)} />;
-  };
   if (!rows.length) return <PageFrame head={head}><Empty>{tx("Aucun modèle lu : reliez un connecteur Ollama, llama.cpp ou « API compatible OpenAI » dans Connecteurs.")}</Empty></PageFrame>;
   return (
-    <PageFrame head={head} filters={
-      <FilterRow query={query} setQuery={setQuery} placeholder={tx("Chercher un modèle")} count={[shown.length, rows.length]}>
-        {chip(tx("Tous"), { kind: "all" }, rows.length)}{chip(tx("Chargés"), { kind: "loaded" }, rows.filter((m) => m.loaded).length)}
-        {engines.length > 1 && engines.map((e) => chip(e, { kind: "engine", value: e }))}
-        {machines.length > 1 && machines.map((m) => chip(m, { kind: "machine", value: m }))}
-        {unread.length > 0 && <span className="ml-auto"><Dim>{tx("{0} : non lus, absents du tableau", unread.join(", "))}</Dim></span>}
-      </FilterRow>}>
-      <div className="overflow-x-auto rounded-2xl border border-line bg-card">
-        <table className="w-full border-collapse text-sm">
+    <PageFrame head={head}>
+      <ListCard title={tx("Modèles")} n={f.shown.length} tools={filters.tools} panel={filters.panel} footer={unread.length > 0 && tx("{0} : non lus, absents du tableau", unread.join(", "))}>
+        <div className="overflow-x-auto"><table className="w-full border-collapse text-sm">
           <thead><tr>
             <Th k="name" sort={sort}>{tx("Modèle")}</Th><Th k="engine" sort={sort}>{tx("Moteur")}</Th><Th k="machine" sort={sort}>{tx("Machine")}</Th>
             <Th k="size" sort={sort} className="text-right">{tx("Taille")}</Th><Th k="quant" sort={sort}>{tx("Quantif.")}</Th><Th k="family" sort={sort}>{tx("Famille")}</Th>
@@ -198,8 +180,8 @@ function Models({ head, rows, cards }: Readonly<{ head: ReactNode; rows: ModelRo
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </table></div>
+      </ListCard>
       <Dim>{tx("Un clic sur une ligne ouvre la fiche du moteur dans Services. Un même modèle sur deux moteurs apparaît deux fois, une ligne par moteur.")}</Dim>
     </PageFrame>
   );

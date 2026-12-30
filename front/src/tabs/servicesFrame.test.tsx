@@ -47,7 +47,7 @@ describe("Services on the page frame", () => {
 
 describe("System binaries on the page frame", () => {
   it("the head, the filters, then one table to sort, whose names open the sheet", () => {
-    inOrder(show("#services/installed"), ["Binaires système", "Chercher un logiciel", "aria-sort", "Ouvrir la fiche de croc"]);
+    inOrder(show("#services/installed"), ["Binaires système", 'aria-label="Rechercher"', "aria-sort", "Ouvrir la fiche de croc"]);
   });
   it("one line per kind of trouble, the hidden and muted ones left out", () => {
     const row = (id: string, o: object) => ({ id, label: id, machine: "srv", shown: "ok", down: false, hidden: false, muted: false, ...o }) as unknown as ToolRow;

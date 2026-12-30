@@ -7,10 +7,11 @@ import { Archive, ChevronDown, ChevronUp, Copy, Eye, EyeOff, HardDrive, Layers, 
 import { openEditor } from "../lib/editors";
 import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
 import { type Snapshot } from "../api";
+import { ListCard, useListFilters } from "../components/ListFilters";
 import { useFilter, type Facet, type Selected, useSort } from "../lib/filter";
 import { ageDays, bytes, dateTime } from "../lib/format";
 import type { BackupHost, BackupSet, Backups as BackupsData, Machine } from "../types";
-import { Badge, ChipButton, Count, Dim, Empty, Fill, FilterBar, FilterSwitch, Level, Pct, SortTh, TableCard } from "../components/ui";
+import { Badge, ChipButton, Dim, Empty, Fill, Level, Pct, SortTh, TableCard, type Tone } from "../components/ui";
 import { PageFrame, type Issue } from "../components/PageFrame";
 import { LEVEL } from "../lib/level";
 import { Dot } from "../components/marks";
@@ -236,19 +237,19 @@ function Diagnostic({ frame, b, snap, initial, openSets, hours }: Readonly<{ fra
   const sets = useMemo(() => new Map((b.sets ?? []).map((s) => [s.id, s])), [b]);
   const machines = new Map(snap.data.machine_list.map((m) => [m.ip, m]));
   const facets = useMemo((): Facet<BackupHost>[] => [
-    { key: "state", label: tx("État"), get: stateOf, name: (v) => LEVEL[v]?.[1] || v, order: ["crit", "down", "warn", "ok", "off", "na"], mark: (v) => <Dot tone={LEVEL[v]?.[0] ?? "off"} /> },
+    { key: "state", label: tx("État"), get: stateOf, name: (v) => LEVEL[v]?.[1] || v, order: ["crit", "down", "warn", "ok", "off", "na"], tone: (v) => LEVEL[v]?.[0] ?? "off" },
     { key: "kind", label: tx("Type"), get: (h) => h.kind || "" },
   ], []);
   const text = useCallback((h: BackupHost) => [h.label, h.ip, h.kind, ...h.sets.map((id) => sets.get(id)?.label), ...h.copies.map((c) => c.label), ...h.local.map((x) => x.path)].join(" "), [sets]);
   const f = useFilter(b.hosts ?? [], facets, text, initial);
-  const { sorted, ...sort } = useSort(f.shown, hostKey, "state", false);
+  const { sorted, ...sort } = useSort(f.shown, hostKey, "state", false), filters = useListFilters(f, { placeholder: tx("Machine, jeu, dossier…") });
   const cells = (h: BackupHost): ReactNode[] => [
     <HostName key="n" h={h} m={machines.get(h.ip)} />, <Level key="s" level={stateOf(h)} />, <HostDisks key="d" h={h} />, <HostLast key="l" h={h} />, <HostCopies key="c" h={h} />,
     <HostSets key="p" own={h.sets.flatMap((id) => sets.get(id) ?? [])} onOpen={() => openSets({ machine: [h.id] })} />,
   ];
   return (
-    <PageFrame {...frame} figures={<Figures b={b} hours={hours} openSets={openSets} />} filters={<FilterBar f={f} placeholder={tx("Machine, jeu, dossier…")} primary={["state", "kind"]} oneLine bare />}>
-      <TableCard title={tx("Par machine")} tone="info" tableWidth="min-w-[1020px]" zebra sort={sort} empty={<Dim>{tx("Aucune machine pour ce filtre.")}</Dim>}
+    <PageFrame {...frame} figures={<Figures b={b} hours={hours} openSets={openSets} />}>
+      <TableCard title={tx("Par machine")} tone="info" tableWidth="min-w-[1020px]" zebra sort={sort} tools={filters.tools} panel={filters.panel} empty={<Dim>{tx("Aucune machine pour ce filtre.")}</Dim>}
         cols={[{ label: tx("Machine"), k: "machine", className: "w-[17%]" }, { label: tx("État"), k: "state", className: "w-28" }, { label: tx("Disques"), k: "disks" }, { label: tx("Dernier backup local"), k: "last", className: "w-[19%]" },
           { label: tx("Copié ailleurs"), k: "copies", className: "w-[17%]" }, { label: tx("Jeux produits"), k: "sets", className: "w-36" }]}
         rows={sorted.map(cells)} rowKeys={sorted.map((h) => h.id)} />
@@ -357,32 +358,29 @@ const SET_FILTERS: { id: SetFilter; label: string; keep: (s: BackupSet) => boole
   { id: "archived", label: tx("Archivés"), keep: (s) => s.archived },
 ];
 
-/** Sets: every set, a search (set, machine, folder, schedule…) with a machine filter (set by the link of a machine), three switches (in use, flagged,
- *  archived); each row unfolds its detail, its settings open in a window */
+const SET_TONE: Record<SetFilter, Tone> = { live: "ok", alerts: "warn", archived: "off" };
+
+/** Sets: every set, a search (set, machine, folder, schedule…), a filter on what is in use, flagged or archived (in use at first), one on the
+ *  machine (set by the link of a machine); each row unfolds its detail, its settings open in a window */
 function SetsView({ frame, sets, b, snap, initial, alerts }: Readonly<{ frame: Frame; sets: BackupSet[]; b: BackupsData; snap: Snapshot; initial: Selected; alerts: boolean }>) {
-  const [pick, setPick] = useState<SetFilter>(alerts ? "alerts" : "live");   // alerts: opened from the menu's dot, the home page or a figure
   const [grouped, setGrouped] = useStoredFlag("myservices.backups.setsByMachine", true);   // by machine unless turned off
   const facets = useMemo((): Facet<BackupSet>[] => {
     const hosts = b.hosts ?? [], names = new Map(hosts.map((h) => [h.id, h.label]));
-    return [{ key: "machine", label: tx("Machine"), get: (s) => hosts.filter((h) => h.sets.includes(s.id)).map((h) => h.id), name: (v) => names.get(v) || v }];
+    return [
+      { key: "status", label: tx("État"), get: (s) => SET_FILTERS.filter((x) => x.keep(s)).map((x) => x.id), name: (v) => SET_FILTERS.find((x) => x.id === v)?.label ?? v, order: SET_FILTERS.map((x) => x.id), tone: (v) => SET_TONE[v as SetFilter] },
+      { key: "machine", label: tx("Machine"), get: (s) => hosts.filter((h) => h.sets.includes(s.id)).map((h) => h.id), name: (v) => names.get(v) || v },
+    ];
   }, [b]);
   const text = useCallback((s: BackupSet) => [s.label, s.origin_label, s.origin, s.schedule, s.mode, s.retention, ...(s.why ?? []),
     ...s.locations.flatMap((l) => [l.label, l.host, l.path, l.via])].join(" "), []);
-  const f = useFilter(sets, facets, text, initial);
-  const shown = f.shown.filter(SET_FILTERS.find((x) => x.id === pick)!.keep);
+  const f = useFilter(sets, facets, text, { status: [alerts ? "alerts" : "live"], ...initial }), shown = f.shown;   // alerts: opened from the menu's dot, the home page or a figure
+  const filters = useListFilters(f, { placeholder: tx("Jeu, machine, dossier, horaire…"), menus: ["machine"],
+    aside: <ChipButton on={grouped} mark={<Monitor size={14} aria-hidden />} label={tx("Par machine")} title={tx("Regrouper les jeux sous le nom de leur machine")} onClick={() => setGrouped(!grouped)} /> });
   return (
-    <PageFrame {...frame} filters={
-      <div className="flex flex-col gap-2.5">
-        <FilterBar f={f} placeholder={tx("Jeu, machine, dossier, horaire…")} primary={["machine"]} oneLine bare
-          side={<ChipButton on={grouped} mark={<Monitor size={14} aria-hidden />} label={tx("Par machine")} title={tx("Regrouper les jeux sous le nom de leur machine")} onClick={() => setGrouped(!grouped)} />} />
-        <div className="flex flex-wrap gap-1.5">
-          {SET_FILTERS.map((x) => <FilterSwitch key={x.id} on={x.id === pick} count={f.shown.filter(x.keep).length} label={x.label} onClick={() => setPick(x.id === pick ? "live" : x.id)} />)}
-        </div>
-      </div>}>
-      <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm" aria-label={tx("Jeux")}>
-        <h2 className="flex items-center gap-2 border-b border-line/60 bg-bg px-4 py-3 font-bold"><Layers size={16} aria-hidden />{tx("Jeux")}<Count n={shown.length} /></h2>
+    <PageFrame {...frame}>
+      <ListCard title={tx("Jeux")} n={shown.length} tools={filters.tools} panel={filters.panel}>
         {shown.length ? <SetsTable sets={shown} b={b} snap={snap} grouped={grouped} /> : <p className="px-4 py-3 text-sm text-dim">{tx("Aucun jeu dans ce filtre.")}</p>}
-      </section>
+      </ListCard>
     </PageFrame>
   );
 }

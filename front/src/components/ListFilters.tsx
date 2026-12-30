@@ -55,7 +55,7 @@ function HeadSearch({ value, onChange, placeholder }: Readonly<{ value: string; 
 const picked = <T,>(chips: Group<T>[]): { facet: Facet<T>; chip: Chip }[] => chips.flatMap(({ facet, chips: all }) => all.filter((c) => c.on).map((chip) => ({ facet, chip })));
 
 /** The right side of the header strip: what filters (while the filters are closed), then the search and the « Filters » button */
-export function HeadTools<T>({ f, placeholder, open, setOpen, extra }: Readonly<{ f: Filter<T>; placeholder: string; open: boolean; setOpen: (v: boolean) => void; extra?: ReactNode }>) {
+export function HeadTools<T>({ f, placeholder, open, setOpen, extra, aside }: Readonly<{ f: Filter<T>; placeholder: string; open: boolean; setOpen: (v: boolean) => void; extra?: ReactNode; aside?: ReactNode }>) {
   const on = picked(f.chips), named = open ? [] : on.slice(0, CHIPS_SHOWN), more = open ? 0 : on.length - named.length;
   return (
     <>
@@ -66,6 +66,7 @@ export function HeadTools<T>({ f, placeholder, open, setOpen, extra }: Readonly<
       ))}
       {more > 0 && <button type="button" onClick={() => setOpen(true)} className={`${TAG} border-line bg-bg2 text-muted hover:text-txt`}>+{more}</button>}
       <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+        {aside}
         {f.active > 0 && <button type="button" onClick={f.reset} className={linkBtn}>{tx("Tout effacer")}</button>}
         <HeadSearch value={f.query} onChange={f.setQuery} placeholder={placeholder} />
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${TOOL} ${open ? "bg-link/20 text-txt ring-1 ring-link/50" : "text-muted"}`}>
@@ -112,7 +113,8 @@ function PanelRow({ label, children }: Readonly<{ label: string; children: React
 
 /** Under the header, once open, on a blue ground so that it stands apart from the list: one row of labels per question, then the long ones as menus */
 export function FilterPanel<T>({ f, menus = [], options = [], optionsLabel = "" }: Readonly<{ f: Filter<T>; menus?: string[]; options?: FilterOption[]; optionsLabel?: string }>) {
-  const groups = f.chips.filter((g) => g.chips.length > 0), long = groups.filter((g) => menus.includes(g.facet.key));
+  const says = ({ chips: [first, ...rest] }: Group<T>) => !!first && (rest.length > 0 || first.on || first.count < f.shown.length);   // a lone answer that every row gives filters nothing
+  const groups = f.chips.filter(says), long = groups.filter((g) => menus.includes(g.facet.key));
   return (
     <div className="-mt-px flex flex-col gap-2.5 border-y border-link/50 bg-link/10 px-4 py-3">
       {groups.filter((g) => !menus.includes(g.facet.key)).map(({ facet, chips }) => (
@@ -127,19 +129,21 @@ export function FilterPanel<T>({ f, menus = [], options = [], optionsLabel = "" 
 }
 
 /** The two parts a card takes: `tools` in its header strip, `panel` under it (null while closed). `menus`: the questions with many answers;
- *  `extra`: what else narrows the list (HeadChip) */
-export function useListFilters<T>(f: Filter<T>, { placeholder, extra, ...panel }: Readonly<{ placeholder: string; extra?: ReactNode; menus?: string[]; options?: FilterOption[]; optionsLabel?: string }>): { tools: ReactNode; panel: ReactNode } {
+ *  `extra`: what else narrows the list (HeadChip); `aside`: how it is shown (cards or table, grouping) */
+export function useListFilters<T>(f: Filter<T>, { placeholder, extra, aside, ...panel }: Readonly<{ placeholder: string; extra?: ReactNode; aside?: ReactNode; menus?: string[]; options?: FilterOption[]; optionsLabel?: string }>): { tools: ReactNode; panel: ReactNode } {
   const [open, setOpen] = useState(false);
-  return { tools: <HeadTools f={f} placeholder={placeholder} open={open} setOpen={setOpen} extra={extra} />, panel: open ? <FilterPanel f={f} {...panel} /> : null };
+  return { tools: <HeadTools f={f} placeholder={placeholder} open={open} setOpen={setOpen} extra={extra} aside={aside} />, panel: open ? <FilterPanel f={f} {...panel} /> : null };
 }
 
 /** The same card for a list that is not a table: the header strip, the filters, then the list */
-export function ListCard({ title, n, tools, panel, children }: Readonly<{ title: string; n: number; tools: ReactNode; panel: ReactNode; children: ReactNode }>) {
+export function ListCard({ title, n, tools, panel, footer, children }: Readonly<{ title: string; n: number; tools: ReactNode; panel: ReactNode; footer?: ReactNode; children: ReactNode }>) {
   const edge = clip(!!panel);
   return (
     <section className={`${edge.card} rounded-2xl border border-line bg-card shadow-sm`}>
       <div className={`${edge.head} flex flex-wrap items-center gap-3 border-b border-line/60 bg-bg px-4 py-3`}><h3 className="font-bold">{title}</h3><Count n={n} tone="off" />{tools}</div>
-      {panel}{children}
+      {panel}
+      <div className={panel ? `overflow-hidden ${edge.body}` : ""}>{children}</div>
+      {footer && <div className="border-t border-line/60 px-4 py-2 text-xs text-dim">{footer}</div>}
     </section>
   );
 }

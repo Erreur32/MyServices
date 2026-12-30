@@ -34,7 +34,7 @@ describe("sub-pages of Security", () => {
     const html = show("#security/certs", full());
     before(html, "late.example.test", "broken.example.test");
     before(html, "broken.example.test", "fine.example.test");
-    for (const t of ["certificat invalide", "Chercher un site", 'aria-sort="ascending"']) expect(html, t).toContain(t);
+    for (const t of ["certificat invalide", 'aria-label="Rechercher"', 'aria-sort="ascending"']) expect(html, t).toContain(t);
   });
   it("Wazuh: what to look at first, then the figures, then the machines", () => {
     const html = show("#security/wazuh", full());

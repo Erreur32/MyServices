@@ -3,12 +3,12 @@
 // verdict. Records: everything the servers hold, and the names of the followed machines.
 // Without a DNS tool wired the page stays: the server asks the resolvers of the container.
 import { Cloud, List, ListChecks, Monitor, Network as NetworkIcon, RefreshCw, Server } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Snapshot } from "../api";
 import type { Dns, DnsRecord, DnsServer } from "../types";
 import { dnsSync } from "../lib/status";
 import type { Selected } from "../lib/filter";
-import { Badge, Count, Dim, Empty, FilterSwitch, TableCard, type Tone } from "../components/ui";
+import { Badge, Count, Dim, Empty, TableCard, type Tone } from "../components/ui";
 import { LABEL_BAND } from "../components/DetailSection";
 import { appIcon, dnsHostIcon } from "../lib/appIcons";
 import { plural, tx } from "../lib/i18n";
@@ -19,10 +19,11 @@ import { HistoryTile, useDnsHistory } from "../components/HistoryTile";
 import { BandwidthTile } from "../components/BandwidthTile";
 import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
 import type { Period, TilePoint } from "../lib/tileHistory";
-import { FilterRow, NameCell, PageFrame, type Issue } from "../components/PageFrame";
+import { useListFilters } from "../components/ListFilters";
+import { NameCell, PageFrame, type Issue } from "../components/PageFrame";
 import { dnsFigures, npmList, serverList, serverUp, type DnsFigures } from "../lib/dnsState";
 import { answerFits, compareKey, dnsRows, machineRanks, todoGroups, viewOfRow, type CloudState, type CompareRow, type DnsView } from "../lib/dnsCompare";
-import { searchHit, useSort } from "../lib/filter";
+import { useFilter, useSort, type Facet } from "../lib/filter";
 import { openEditor } from "../lib/editors";
 import { cloudflareZones } from "../lib/cloudflare";
 import { HeadTags } from "../components/HeadTags";
@@ -237,17 +238,17 @@ function AnswerCell({ r, ip }: Readonly<{ r: CompareRow; ip: string }>) {
   return <span className={`block min-w-0 break-words font-mono text-xs ${color}`}>{fits ? "✓" : "≠"} {got.length ? got.join(", ") : tx("aucune")}</span>;
 }
 
+const VIEW_TONE: Record<DnsView, Tone> = { todo: "warn", waiting: "info", info: "off", ok: "ok", all: "off" };
 const VIEW_LABEL: Record<DnsView, string> = { todo: tx("À traiter"), waiting: tx("Attend la synchro"), info: tx("Info"), ok: tx("OK"), all: tx("Tout") };
-const VIEW_ORDER: DnsView[] = ["todo", "waiting", "info", "ok", "all"];
+const NAME_FACETS: Facet<CompareRow>[] = [{ key: "view", label: tx("Verdict"), get: viewOfRow, name: (v) => VIEW_LABEL[v as DnsView], order: ["todo", "waiting", "info", "ok"], tone: (v) => VIEW_TONE[v as DnsView] }];
+const nameText = (r: CompareRow) => [r.name, r.verdict, r.npm, r.answer].join(" ");
 const MAX_COLUMNS = 3;   // servers shown in a column of their own; beyond, their answers share one
 
 /** Every name with what NPM, each server and Cloudflare say of it: it opens on what asks for an action, or on all the names when nothing does */
 function Domains({ head, g, rows, cloud, lit }: Readonly<{ head: ReactNode; g: Dns; rows: CompareRow[]; cloud: boolean; lit?: string }>) {
-  const [picked, setPicked] = useState<DnsView | null>(null), [query, setQuery] = useState("");
-  const count = (v: DnsView) => (v === "all" ? rows.length : rows.filter((r) => viewOfRow(r) === v).length);
-  const view = picked ?? (count("todo") ? "todo" : "all");
-  const shown = rows.filter((r) => (view === "all" || viewOfRow(r) === view) && searchHit([r.name, r.verdict, r.npm, r.answer].join(" "), query));
-  const { sorted, ...sort } = useSort(shown, compareKey, "tone");
+  const todo = rows.some((r) => viewOfRow(r) === "todo");
+  const f = useFilter(rows, NAME_FACETS, nameText, todo ? { view: ["todo"] } : {}), filters = useListFilters(f, { placeholder: tx("Chercher un domaine") });
+  const { sorted, ...sort } = useSort(f.shown, compareKey, "tone");
   const ranks = machineRanks(rows), servers = Object.entries(g.servers), split = servers.length <= MAX_COLUMNS;
   const colorOf = (r: CompareRow) => { const rank = ranks.get(r.npm); return rank === undefined ? "text-muted" : MACHINE_COLORS[rank % MACHINE_COLORS.length]; };
   const answers = split ? servers.map(([ip, v]) => ({ label: v.name, k: `srv:${ip}`, className: "w-[12%] truncate" })) : [{ label: tx("Réponses"), k: "answer", className: "w-[16%]" }];
@@ -262,11 +263,9 @@ function Domains({ head, g, rows, cloud, lit }: Readonly<{ head: ReactNode; g: D
     cloud && r.cloud && r.cloud !== "outside" ? <CloudCell key="c" state={r.cloud} /> : <ManagerCell key="m" name={r.manager} />,
   ];
   return (
-    <PageFrame head={head} filters={<FilterRow query={query} setQuery={setQuery} placeholder={tx("Chercher un domaine")} count={[shown.length, rows.length]}>
-      {VIEW_ORDER.filter((v) => v === "todo" || v === "all" || count(v) > 0).map((v) => <FilterSwitch key={v} on={view === v} count={count(v)} label={VIEW_LABEL[v]} onClick={() => setPicked(view === v ? "all" : v)} />)}
-    </FilterRow>}>
-      <DataCard id="domains" lit={lit} title={tx("Domaines")} tone={count("todo") ? "warn" : "ok"} tableWidth="min-w-[1040px]" zebra sort={sort} cols={cols}
-        rows={sorted.map(cells)} rowKeys={sorted.map((r) => r.key)} empty={query ? tx("Aucun domaine ne correspond.") : tx("Aucune alerte DNS : tout répond et résout comme attendu.")} />
+    <PageFrame head={head}>
+      <DataCard id="domains" lit={lit} title={tx("Domaines")} tone={todo ? "warn" : "ok"} tools={filters.tools} panel={filters.panel} tableWidth="min-w-[1040px]" zebra sort={sort} cols={cols}
+        rows={sorted.map(cells)} rowKeys={sorted.map((r) => r.key)} empty={f.query ? tx("Aucun domaine ne correspond.") : tx("Aucune alerte DNS : tout répond et résout comme attendu.")} />
     </PageFrame>
   );
 }
@@ -295,23 +294,23 @@ const recordKey = (r: DnsRecord, key: string): string => {
   return key === "state" ? RECORD_STATE[r.state][1] : r.domain;
 };
 
-/** Every record of the servers, filtered by server */
+const recordText = (r: DnsRecord) => [r.domain, r.answer].join(" ");
+
+/** Every record of the servers, filtered by server and state */
 function Records({ g, start, lit }: Readonly<{ g: Dns; start: string; lit?: string }>) {
-  const [server, setServer] = useState(start), [query, setQuery] = useState("");
-  useEffect(() => setServer(start), [start]);
   const all = g.records ?? [], name = (ip: string) => g.servers[ip]?.name ?? ip;
-  const { sorted, ...sort } = useSort(all.filter((r) => (!server || r.on.includes(server)) && searchHit([r.domain, r.answer].join(" "), query)), recordKey, "domain");
+  const facets = useMemo((): Facet<DnsRecord>[] => [
+    { key: "server", label: tx("Serveur"), get: (r) => r.on, name: (ip) => g.servers[ip]?.name ?? ip },
+    { key: "state", label: tx("État"), get: (r) => r.state, name: (v) => RECORD_STATE[v as DnsRecord["state"]][1], tone: (v) => RECORD_STATE[v as DnsRecord["state"]][0] },
+  ], [g.servers]);
+  const f = useFilter(all, facets, recordText, start ? { server: [start] } : {}), { setSel } = f, filters = useListFilters(f, { placeholder: tx("Chercher un nom ou une adresse") });
+  useEffect(() => setSel(start ? { server: [start] } : {}), [start, setSel]);
+  const { sorted, ...sort } = useSort(f.shown, recordKey, "domain");
   return (
-    <>
-      <FilterRow query={query} setQuery={setQuery} placeholder={tx("Chercher un nom ou une adresse")} count={[sorted.length, all.length]}>
-        <FilterSwitch on={!server} count={all.length} label={tx("Tous les serveurs")} onClick={() => setServer("")} />
-        {Object.keys(g.servers).map((ip) => <FilterSwitch key={ip} on={server === ip} count={all.filter((r) => r.on.includes(ip)).length} label={name(ip)} onClick={() => setServer(server === ip ? "" : ip)} />)}
-      </FilterRow>
-      <DataCard id="records" lit={lit} title={tx("Enregistrements")} tone="info" tableWidth="min-w-[720px]" zebra sort={sort}
-        cols={[{ label: tx("Nom"), k: "domain", className: "w-[36%]" }, { label: tx("Réponse"), k: "answer", className: "w-[20%]" }, { label: tx("Présent sur"), k: "on", className: "w-[22%]" }, { label: tx("État"), k: "state" }]}
-        rows={sorted.map((r) => [<b key="d" className="font-medium">{r.domain}</b>, <span key="a">{code(r.answer)}</span>, <span key="o" className="text-muted">{r.on.map(name).join(", ")}</span>, <Badge key="s" tone={RECORD_STATE[r.state][0]} outline>{RECORD_STATE[r.state][1]}</Badge>])}
-        rowKeys={sorted.map((r) => `${r.domain}/${r.answer}`)} empty={g.records ? tx("Aucun enregistrement.") : tx("Les enregistrements arrivent à la prochaine collecte.")} />
-    </>
+    <DataCard id="records" lit={lit} title={tx("Enregistrements")} tone="info" tools={filters.tools} panel={filters.panel} tableWidth="min-w-[720px]" zebra sort={sort}
+      cols={[{ label: tx("Nom"), k: "domain", className: "w-[36%]" }, { label: tx("Réponse"), k: "answer", className: "w-[20%]" }, { label: tx("Présent sur"), k: "on", className: "w-[22%]" }, { label: tx("État"), k: "state" }]}
+      rows={sorted.map((r) => [<b key="d" className="font-medium">{r.domain}</b>, <span key="a">{code(r.answer)}</span>, <span key="o" className="text-muted">{r.on.map(name).join(", ")}</span>, <Badge key="s" tone={RECORD_STATE[r.state][0]} outline>{RECORD_STATE[r.state][1]}</Badge>])}
+      rowKeys={sorted.map((r) => `${r.domain}/${r.answer}`)} empty={g.records ? tx("Aucun enregistrement.") : tx("Les enregistrements arrivent à la prochaine collecte.")} />
   );
 }
 

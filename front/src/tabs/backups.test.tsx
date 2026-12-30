@@ -29,12 +29,12 @@ const snap = {
 } as unknown as Snapshot;
 
 const show = (route: string, initial?: Record<string, string[]>) => renderToStaticMarkup(<Backups snap={snap} route={route} initial={initial} />);
-const ALERTS_ON = /aria-pressed="true"[^>]*>(?:<span[^>]*>|<\/span>)*Alertes</;
+const ALERTS_ON = /title="État : Alertes\./;   // named in the header of the list
 
 describe("Backups", () => {
   it("Diagnostic: what to look at, the figures, then every machine in one table to sort, the worst first", () => {
     for (const route of ["#backups", "#backups/overview", "#backups/machines"]) {   // machines: its former address
-      const html = show(route), at = ['aria-label="À regarder"', "Dernière archive", "Machine, jeu, dossier…", "Par machine</h3>"].map((t) => html.indexOf(t));
+      const html = show(route), at = ['aria-label="À regarder"', "Dernière archive", "Par machine</h3>", 'aria-label="Rechercher"'].map((t) => html.indexOf(t));
       expect(at.every((i) => i >= 0), route).toBe(true);
       expect(at).toEqual([...at].sort((a, b) => a - b));
     }
@@ -56,9 +56,9 @@ describe("Backups", () => {
       expect(html).not.toContain(">old<");   // an archived set is no alert
     }
   });
-  it("Sets: the ones in use, the archived ones behind their switch, no figures", () => {
+  it("Sets: the ones in use, the archived ones behind the filter named in the header, no figures", () => {
     const html = show("#backups/all");
-    for (const t of ["Jeux<", ">base<", ">ha<", "Archivés<", "Chercher les copies"]) expect(html, t).toContain(t);
+    for (const t of ["Jeux<", ">base<", ">ha<", "État : En service.", "Chercher les copies"]) expect(html, t).toContain(t);
     expect(html).not.toMatch(ALERTS_ON);
     expect(html).not.toContain(">old<");
     expect(html).not.toContain("Dernière archive</div>");

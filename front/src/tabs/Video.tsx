@@ -6,7 +6,7 @@
 import { BarChart3, Clock, HardDrive, ImageOff, Play, Radio, RefreshCw, ScanEye, Square, Video as VideoIcon, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ROOT, type Snapshot } from "../api";
-import { useSort } from "../lib/filter";
+import { useFilter, useSort, type Facet } from "../lib/filter";
 import { bytes, hm } from "../lib/format";
 import { pictureReason, pictureText } from "../lib/picture";
 import { plural, tx } from "../lib/i18n";
@@ -14,11 +14,12 @@ import { sinceText } from "../lib/last24h";
 import { goTo, usePageView } from "../lib/route";
 import { cameraPlace, type CameraPlace, SLOW_DETECTOR_MS, STORAGE_FULL, streamAlerts, streamCameras, streamCards, streamFigures, streamFlows, streamHourly, streamRecent, streamRecorders, type CameraRow, type FlowRow, type StreamCard, type StreamRole, type RecorderRow, type StorageRow } from "../lib/video";
 import { tapoUnseen } from "../lib/tapo";
-import { Badge, Chip, Dim, Empty, FilterSwitch, GradientFill, TableCard, Td, Th } from "../components/ui";
+import { Badge, Chip, Dim, Empty, GradientFill, TableCard, Td, Th } from "../components/ui";
 import { Dot } from "../components/marks";
 import { FoldPanel } from "../components/FoldPanel";
 import { FamilyTable, familyIssues, issuesHere } from "../components/FamilyCards";
-import { FilterRow, NameCell, PageFrame } from "../components/PageFrame";
+import { ListCard, useListFilters } from "../components/ListFilters";
+import { NameCell, PageFrame } from "../components/PageFrame";
 import { InfoNote } from "../components/InfoNote";
 import { HeadTags } from "../components/HeadTags";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
@@ -218,15 +219,6 @@ function camKey(c: CameraRow, k: string): string | number {
   }
 }
 
-/** Is a camera shown by the filter: "all", "silent" or the key of one recorder */
-function camShown(c: CameraRow, f: string): boolean {
-  if (f === "all") return true;
-  if (f === "silent") return c.up === false;
-  return c.card.key === f || c.also.some((x) => x.card.key === f);
-}
-
-const nameHas = (name: string, query: string): boolean => name.toLowerCase().includes(query.trim().toLowerCase());
-
 const PLACES = { int: tx("Intérieur"), ext: tx("Extérieur"), other: tx("Autre") };
 
 /** The other tools that read this camera, with the name they give it */
@@ -264,7 +256,7 @@ function CameraLine({ c, now }: Readonly<{ c: CameraRow; now: number }>) {
 
 function CameraTable({ sort, now }: Readonly<{ sort: ReturnType<typeof useSort<CameraRow>>; now: number }>) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-line bg-card">
+    <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">
         <thead><tr>
           <Th k="name" sort={sort}>{tx("Caméra")}</Th><Th k="up" sort={sort}>{tx("État")}</Th><Th k="place" sort={sort}>{tx("Emplacement")}</Th><Th k="by" sort={sort}>{tx("Marque ou enregistreur")}</Th><Th k="machine" sort={sort}>{tx("Machine")}</Th>
@@ -279,41 +271,35 @@ function CameraTable({ sort, now }: Readonly<{ sort: ReturnType<typeof useSort<C
   );
 }
 
+const camText = (c: CameraRow) => c.name;
+
 function Cameras({ head, cams, cards }: Readonly<{ head: ReactNode; cams: CameraRow[]; cards: StreamCard[] }>) {
   const [layout, setLayout] = useState<"tiles" | "table">("tiles");
-  const [f, setF] = useState("all");   // "all", "silent" or the key of one recorder
-  const [query, setQuery] = useState("");
-  const [place, setPlace] = useState<CameraPlace | "all">("all");
-  const inFilter = cams.filter((c) => camShown(c, f));
-  const shown = inFilter.filter((c) => (place === "all" || cameraPlace(c) === place) && nameHas(c.name, query));
-  const silent = cams.filter((c) => c.up === false).length;
-  const sort = useSort(shown, camKey, "up");
-  const recorders = cards.filter((c) => c.conn?.stream?.cameras?.length);
+  const facets = useMemo((): Facet<CameraRow>[] => {
+    const titles = new Map(cards.filter((c) => c.conn?.stream?.cameras?.length).map((c) => [c.key, c.title]));
+    const recorder: Facet<CameraRow> = { key: "recorder", label: tx("Enregistreur"), get: (c) => [c.card.key, ...c.also.map((x) => x.card.key)].filter((k) => titles.has(k)), name: (k) => titles.get(k) ?? k };
+    return [
+      { key: "silent", label: tx("Seulement"), get: (c) => (c.up === false ? "on" : ""), name: () => tx("Muettes"), tone: () => "bad" },
+      { key: "place", label: tx("Emplacement"), get: cameraPlace, name: (p) => PLACES[p as CameraPlace], order: ["int", "ext", "other"] },
+      ...(titles.size > 1 ? [recorder] : []),
+    ];
+  }, [cards]);
+  const f = useFilter(cams, facets, camText), sort = useSort(f.shown, camKey, "up");
+  const filters = useListFilters(f, { placeholder: tx("Chercher une caméra"), aside: <>
+    <Chip label={tx("Vignettes")} on={layout === "tiles"} act={() => setLayout("tiles")} /><Chip label={tx("Tableau")} on={layout === "table"} act={() => setLayout("table")} />
+  </> });
   const unread = cards.filter((c) => c.unread && c.role === "nvr").map((c) => c.title);
   const now = Date.now();
   if (!cams.length) return <PageFrame head={head}><Empty>{tx("Aucune caméra lue : reliez un connecteur Frigate ou Shinobi dans Connecteurs.")}</Empty></PageFrame>;
   return (
-    <PageFrame head={head} filters={
-      <FilterRow query={query} setQuery={setQuery} placeholder={tx("Chercher une caméra")} count={[shown.length, cams.length]}>
-        <FilterSwitch label={tx("Toutes")} on={f === "all"} count={cams.length} onClick={() => setF("all")} />
-        {(silent > 0 || f === "silent") && <FilterSwitch label={tx("Muettes")} count={silent} on={f === "silent"} onClick={() => setF(f === "silent" ? "all" : "silent")} />}
-        {recorders.length > 1 && recorders.map((r) => <FilterSwitch key={r.title} label={r.title} on={f === r.key} onClick={() => setF(f === r.key ? "all" : r.key)} />)}
-        <span className="mx-1 h-5 w-px bg-line" aria-hidden />
-        <FilterSwitch label={tx("Tous les lieux")} on={place === "all"} onClick={() => setPlace("all")} />
-        {(["int", "ext", "other"] as const).map((p) => {
-          const n = inFilter.filter((c) => cameraPlace(c) === p).length;
-          return n > 0 && <FilterSwitch key={p} count={n} label={PLACES[p]} on={place === p} onClick={() => setPlace(place === p ? "all" : p)} />;
-        })}
-        <span className="ml-auto flex items-center gap-2">
-          {unread.length > 0 && <Dim>{tx("{0} : non lus, absents de la liste", unread.join(", "))}</Dim>}
-          <Chip label={tx("Vignettes")} on={layout === "tiles"} act={() => setLayout("tiles")} /><Chip label={tx("Tableau")} on={layout === "table"} act={() => setLayout("table")} />
-        </span>
-      </FilterRow>}>
+    <PageFrame head={head}>
+      <ListCard title={tx("Caméras")} n={f.shown.length} tools={filters.tools} panel={filters.panel} footer={unread.length > 0 && tx("{0} : non lus, absents de la liste", unread.join(", "))}>
       {layout === "tiles" ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-4">
           {sort.sorted.map((c) => <CameraTile key={c.key} c={c} now={now} />)}
         </div>
       ) : <CameraTable sort={sort} now={now} />}
+      </ListCard>
     </PageFrame>
   );
 }
@@ -363,24 +349,23 @@ function FlowLine({ r }: Readonly<{ r: FlowRow }>) {
   );
 }
 
+const FLOW_FACETS: Facet<FlowRow>[] = [
+  { key: "lost", label: tx("Seulement"), get: (r) => (flowTone(r) === "bad" ? "on" : ""), name: () => tx("Sans source"), tone: () => "bad" },
+];
+const flowText = (r: FlowRow) => r.name;
+
 function Flows({ head, cards }: Readonly<{ head: ReactNode; cards: StreamCard[] }>) {
   const rows = useMemo(() => streamFlows(cards), [cards]);
-  const [query, setQuery] = useState("");
-  const [lost, setLost] = useState(false);   // only the streams without a source
-  const noSource = rows.filter((r) => flowTone(r) === "bad"), shown = (lost ? noSource : rows).filter((r) => nameHas(r.name, query));
-  const sort = useSort(shown, flowKey, "ready");
+  const f = useFilter(rows, FLOW_FACETS, flowText), filters = useListFilters(f, { placeholder: tx("Chercher un flux") });
+  const sort = useSort(f.shown, flowKey, "ready");
   const unread = cards.filter((c) => c.unread && (c.role === "relay" || c.role === "live")).map((c) => c.title);
   const readers = rows.reduce((t, r) => t + r.readers, 0);
   if (!rows.length) return <PageFrame head={head}><Empty>{tx("Aucun flux lu : reliez un connecteur go2rtc, MediaMTX ou Owncast dans Connecteurs.")}</Empty></PageFrame>;
   return (
-    <PageFrame head={head} filters={
-      <FilterRow query={query} setQuery={setQuery} placeholder={tx("Chercher un flux")} count={[shown.length, rows.length]}>
-        {(noSource.length > 0 || lost) && <FilterSwitch label={tx("Sans source")} count={noSource.length} on={lost} onClick={() => setLost(!lost)} />}
-        <Dim>{plural(readers, "lecteur")}</Dim>
-        {unread.length > 0 && <span className="ml-auto"><Dim>{tx("{0} : non lus, absents du tableau", unread.join(", "))}</Dim></span>}
-      </FilterRow>}>
-      <div className="overflow-x-auto rounded-2xl border border-line bg-card">
-        <table className="w-full border-collapse text-sm">
+    <PageFrame head={head}>
+      <ListCard title={tx("Flux")} n={f.shown.length} tools={filters.tools} panel={filters.panel}
+        footer={[plural(readers, "lecteur"), unread.length > 0 && tx("{0} : non lus, absents du tableau", unread.join(", "))].filter(Boolean).join(" · ")}>
+        <div className="overflow-x-auto"><table className="w-full border-collapse text-sm">
           <thead><tr>
             <Th k="name" sort={sort}>{tx("Flux")}</Th><Th k="ready" sort={sort}>{tx("État")}</Th><Th k="by" sort={sort}>{tx("Relais")}</Th><Th k="camera" sort={sort}>{tx("Source")}</Th>
             <Th k="codec" sort={sort}>{tx("Format")}</Th><Th k="readers" sort={sort} className="text-right">{tx("Lecteurs")}</Th><Th k="kinds" sort={sort}>{tx("Lus en")}</Th>
@@ -388,8 +373,8 @@ function Flows({ head, cards }: Readonly<{ head: ReactNode; cards: StreamCard[] 
           <tbody className="[&>tr]:border-b [&>tr]:border-line/60 [&>tr:nth-child(even)]:bg-bg/50">
             {sort.sorted.map((r) => <FlowLine key={r.key} r={r} />)}
           </tbody>
-        </table>
-      </div>
+        </table></div>
+      </ListCard>
     </PageFrame>
   );
 }

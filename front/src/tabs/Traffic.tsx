@@ -2,9 +2,9 @@
 // sub-pages of the side menu: #traffic/overview (Diagnostic: what to look at, the figures, the requests per hour of each machine against its
 // usual hour with its load beside, the limits of the alerts), sites, ips (the busiest addresses of the last hour).
 import { Activity, Globe, SlidersHorizontal } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { Snapshot } from "../api";
-import { useSort } from "../lib/filter";
+import { useFilter, useSort, type Facet } from "../lib/filter";
 import { plural, tx } from "../lib/i18n";
 import { goTo, usePageView } from "../lib/route";
 import { kept, trafficFindings, type Finding } from "../lib/securityFindings";
@@ -13,11 +13,12 @@ import type { Host } from "../types";
 import { DetailRow, DetailSection } from "../components/DetailSection";
 import { FoldPanel } from "../components/FoldPanel";
 import { HeadTags } from "../components/HeadTags";
-import { FilterRow, PageFrame, type Issue } from "../components/PageFrame";
+import { useListFilters } from "../components/ListFilters";
+import { PageFrame, type Issue } from "../components/PageFrame";
 import { PageHead } from "../components/PageHead";
 import { SiteIcon } from "../components/SiteIcon";
 import { StatTile } from "../components/StatTile";
-import { Badge, Dim, Empty, FilterSwitch, TableCard } from "../components/ui";
+import { Badge, Dim, Empty, TableCard } from "../components/ui";
 
 const VIEWS = ["overview", "sites", "ips"] as const;
 /** What the three sub-pages share: their head and what to look at */
@@ -89,13 +90,17 @@ function VerdictCell({ r }: Readonly<{ r: SiteRow }>) {
   return <><Badge tone={tone}>{label}</Badge>{r.verdict === "diffuse" && <span className="mt-0.5 block text-xs text-dim">{tx("{0} IP à 50 à 400 requêtes chacune ; Fail2ban ne les voit pas", r.dip)}</span>}</>;
 }
 
+const LOOK: Facet<SiteLine> = { key: "look", label: tx("Seulement"), get: (r) => (toLook(r) ? "on" : ""), name: () => tx("À regarder"), tone: () => "warn" };
+const SITE_FACETS: Facet<SiteLine>[] = [LOOK, { key: "machine", label: tx("Machine"), get: (r) => r.machine }];
+const ONE_MACHINE = [LOOK];
+const siteText = (r: SiteLine) => r.site;
+
 /** Sites: every site the NPM of each machine serves, the ones to look at first, to search, filter and sort */
 function Sites({ frame, machines, hostOf }: Readonly<{ frame: Frame; machines: WebMachine[]; hostOf: HostOf }>) {
   const rows = useMemo(() => machines.flatMap((m) => m.sites.map((r): SiteLine => ({ ...r, machine: m.name }))), [machines]);
-  const [query, setQuery] = useState(""), [lookOnly, setLookOnly] = useState(false), [machine, setMachine] = useState("");
-  const look = rows.filter(toLook), wanted = query.trim().toLowerCase(), several = machines.length > 1;
-  const shown = (lookOnly ? look : rows).filter((r) => (!machine || r.machine === machine) && r.site.toLowerCase().includes(wanted));
-  const { sorted, ...sort } = useSort(shown, siteKey, "look");
+  const several = machines.length > 1;
+  const f = useFilter(rows, several ? SITE_FACETS : ONE_MACHINE, siteText), filters = useListFilters(f, { placeholder: tx("Chercher un site") });
+  const { sorted, ...sort } = useSort(f.shown, siteKey, "look");
   const cells = (r: SiteLine): ReactNode[] => [
     <span key="s" className="flex min-w-0 items-center gap-2"><SiteIcon site={r.site} host={hostOf(r.site)} /><span className="min-w-0"><b className="block truncate font-semibold" title={r.site}>{r.site}</b>{several && <span className="block truncate text-xs text-dim">{r.machine}</span>}</span></span>,
     <span key="l" className="whitespace-nowrap tabular-nums"><b>{int(r.last)}</b><Delta r={r} /></span>,
@@ -107,12 +112,8 @@ function Sites({ frame, machines, hostOf }: Readonly<{ frame: Frame; machines: W
     <VerdictCell key="v" r={r} />,
   ];
   return (
-    <PageFrame head={frame.head} issues={frame.issues} filters={
-      <FilterRow query={query} setQuery={setQuery} placeholder={tx("Chercher un site")} count={[shown.length, rows.length]}>
-        {(look.length > 0 || lookOnly) && <FilterSwitch label={tx("À regarder")} count={look.length} on={lookOnly} onClick={() => setLookOnly(!lookOnly)} />}
-        {several && machines.map((m) => <FilterSwitch key={m.id} label={m.name} count={m.sites.length} on={machine === m.name} onClick={() => setMachine(machine === m.name ? "" : m.name)} />)}
-      </FilterRow>}>
-      <TableCard title={tx("Sites")} tone="info" tableWidth="min-w-[1020px]" zebra sort={sort} empty={<Dim>{tx("Aucun site avec ces filtres.")}</Dim>}
+    <PageFrame head={frame.head} issues={frame.issues}>
+      <TableCard title={tx("Sites")} tone="info" tableWidth="min-w-[1020px]" zebra sort={sort} tools={filters.tools} panel={filters.panel} empty={<Dim>{tx("Aucun site avec ces filtres.")}</Dim>}
         cols={[{ label: tx("Site"), k: "site" }, { label: tx("Dernière heure"), k: "last", className: "w-40" }, { label: tx("Habituel"), k: "usual", className: "w-28" }, { label: tx("24 h"), k: "total", className: "w-24" }, { label: tx("IP 24 h"), k: "ips", className: "w-24" },
           { label: tx("Part diffuse"), k: "share", className: "w-40" }, { label: tx("5xx 24 h"), k: "errors", className: "w-28" }, { label: tx("Verdict"), k: "look", className: "w-56" }]}
         rows={sorted.map(cells)} rowKeys={sorted.map((r) => `${r.machine}/${r.site}`)}

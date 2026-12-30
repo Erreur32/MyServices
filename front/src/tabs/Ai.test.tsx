@@ -26,7 +26,7 @@ describe("AI and agents page", () => {
   it("nothing to look at: no frame for it", () => expect(show("#ai/overview", snapOf([ollama]))).not.toContain("À regarder"));
   it("Models: searched, sortable", () => {
     const html = show("#ai/models");
-    for (const t of ["Chercher un modèle", "qwen3:8b", "gemma3:12b", "aria-sort"]) expect(html, t).toContain(t);
+    for (const t of ['aria-label="Rechercher"', "qwen3:8b", "gemma3:12b", "aria-sort"]) expect(html, t).toContain(t);
   });
   it("Agents: platforms with their error, MCP servers, links, no link of the page to itself", () => {
     const html = show("#ai/agents");

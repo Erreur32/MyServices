@@ -29,7 +29,7 @@ describe("DNS page", () => {
   });
   it("records: each one with its servers and its state, the sections of a former address included", () => {
     const html = page(gap, "orphans");
-    for (const text of ["Tous les serveurs", "manque sur un serveur", "Règles perso", "Sources du contrôle"]) expect(html).toContain(text);
+    for (const text of ["Enregistrements</h3>", "manque sur un serveur", "Règles perso", "Sources du contrôle"]) expect(html).toContain(text);
     expect(html).not.toContain("Noms des machines suivies");   // on its own tab
     expect(page(gap, "machines")).toContain("Noms des machines suivies");
   });

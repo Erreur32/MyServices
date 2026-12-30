@@ -23,7 +23,7 @@ describe("web traffic pages", () => {
   it("Sites: every machine in one table, the ones to look at first, no link to itself", () => {
     const html = show("sites"), at = ["Aspiration diffuse", "Erreurs 5xx", "Habituel</span>"].map((t) => html.lastIndexOf(t));
     expect(at).toEqual([...at].sort((a, b) => a - b));
-    for (const t of ["calm.test", "broken.test", "Chercher un site", "aria-sort"]) expect(html, t).toContain(t);
+    for (const t of ["calm.test", "broken.test", 'aria-label="Rechercher"', "aria-sort"]) expect(html, t).toContain(t);
     expect(html).not.toContain('href="#traffic/sites"');
   });
   it("Active addresses: the busiest ones", () => expect(show("ips")).toContain("198.51.100.38"));
