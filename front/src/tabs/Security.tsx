@@ -3,12 +3,13 @@
 // certificates, Fail2ban, web traffic, Wazuh). Read only.
 import { Activity, Ban, Check, ChevronDown, ChevronUp, EyeOff, FileBadge, Globe, KeyRound, Radar, ShieldCheck, UserCog, Wrench, X, type LucideIcon } from "lucide-react";
 import { counted, f2bSources } from "../lib/fail2ban";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { send, type Snapshot } from "../api";
 import { Certificates, CERT_SOON } from "../components/Certificates";
 import { FoldPanel } from "../components/FoldPanel";
 import { InfoNote } from "../components/InfoNote";
-import { Badge, Dim, Empty } from "../components/ui";
+import { Badge, Dim, Empty, TableCard } from "../components/ui";
+import { useSort } from "../lib/filter";
 import { goTo, pageViewTarget } from "../lib/route";
 import { StatTile } from "../components/StatTile";
 import { BarsTile } from "../components/HistoryTile";
@@ -204,69 +205,92 @@ const checkTone = (ok: boolean | null): "off" | "ok" | "warn" => {
   if (ok === null) return "off";
   return ok ? "ok" : "warn";
 };
-const checkMark = (ok: boolean | null): React.ReactNode => {
+const checkMark = (ok: boolean | null): ReactNode => {
   if (ok === null) return "?";
   return ok ? <Check size={11} aria-hidden /> : <X size={11} aria-hidden />;
 };
 
+/** A cell of a row: greyed when its point is ignored */
+const Faded = ({ off, children }: Readonly<{ off: boolean; children: ReactNode }>) => <div className={off ? "opacity-50" : ""}>{children}</div>;
+
+interface SiteRow { r: Host; f: Finding; gaps: number; checks: ReturnType<typeof siteChecks>; ok: number; read: number; pct: number }
+
+function siteRow(r: Host): SiteRow {
+  const issues = siteIssues(r), checks = siteChecks(r), read = checks.filter((c) => c.ok !== null), ok = read.filter((c) => c.ok).length;
+  return { r, f: siteFinding(r, issues), gaps: issues.length, checks, ok, read: read.length, pct: read.length ? Math.round((ok / read.length) * 100) : 0 };
+}
+
+/** What a column of the public sites sorts on */
+function siteKey(x: SiteRow, k: string): string | number {
+  if (k === "gaps") return x.gaps;
+  if (k === "pct") return x.pct;
+  return (k === "machine" ? x.r.machine ?? "" : x.r.domains[0] ?? "").toLowerCase();
+}
+
 function SitesList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>) {
-  const rows = useMemo(() => exposedSites(snap.data.hosts).map((r) => ({ r, issues: siteIssues(r), checks: siteChecks(r) })).sort((a, b) => b.issues.length - a.issues.length), [snap.data.hosts]);
+  const rows = useMemo(() => exposedSites(snap.data.hosts).map(siteRow), [snap.data.hosts]);
+  const { sorted, ...sort } = useSort(rows, siteKey, "gaps", false);
   if (!rows.length) return <Empty>{tx("Aucun site public : tous les hôtes de Nginx Proxy Manager sont derrière une liste d'accès.")}</Empty>;
-  return (
-    <FoldPanel id="security.sites" icon={Globe} title={tx("Sites exposés à Internet")} count={rows.length}>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <AreaSwitch ctl={ctl} area="sites" />
-      </div>
-      <ul className="flex flex-col divide-y divide-line/60 text-sm">
-        {rows.map(({ r, issues, checks }) => {
-          const f = siteFinding(r, issues), off = isOff(ctl, f), read = checks.filter((c) => c.ok !== null), ok = read.filter((c) => c.ok).length, pct = read.length ? Math.round((ok / read.length) * 100) : 0;
-          return (
-            <li key={`${r.npm}-${r.id}`} className={`flex flex-col gap-2 px-3 py-3 md:grid md:grid-cols-[minmax(0,18rem)_minmax(0,9rem)_6.5rem_8rem_minmax(0,1fr)_auto] md:items-center md:gap-4 ${off ? "opacity-50" : "even:bg-bg/50"}`}>
-              <span className="flex min-w-0 items-center gap-2"><SiteIcon site={r.domains[0]} host={r} />
-                <a href={`https://${r.domains[0]}`} target="_blank" rel="noopener" className={`${nameLink} min-w-0 truncate font-semibold`} title={r.domains[0]}>{r.domains[0]}</a></span>
-              <span className="truncate text-xs text-dim" title={r.machine ?? undefined}>{r.machine ?? ""}</span>
-              <span className="flex flex-wrap gap-1">   {/* marks in their own column, aligned from one row to the next */}
-                {r.public_ok && <Badge tone="info" title={tx("Marqué « site public voulu » dans Services")}>{tx("public voulu")}</Badge>}{off && <Badge tone="off">{tx("ignoré")}</Badge>}
-              </span>
-              <span className="flex items-center gap-2" title={byCount(ok, tx("{0} contrôle sur {1} passe", ok, read.length), tx("{0} contrôles sur {1} passent", ok, read.length))}>
-                <span className="h-2 flex-1 overflow-hidden rounded-full bg-line/60"><span className={`block h-full rounded-full ${barTone(pct)}`} style={{ width: `${pct}%` }} /></span>
-                <span className="w-8 text-right font-mono text-xs text-muted">{ok}/{read.length}</span>
-              </span>
-              <span className="flex flex-wrap gap-1">{checks.map((c) => <Badge key={c.label} tone={checkTone(c.ok)}>{checkMark(c.ok)} {c.label}</Badge>)}</span>
-              <span className="flex justify-end">{issues.length > 0 && <IgnoreButton ctl={ctl} f={f} />}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </FoldPanel>
-  );
+  const cells = ({ r, f, gaps, checks, ok, read, pct }: SiteRow): ReactNode[] => {
+    const off = isOff(ctl, f);
+    return [
+      <Faded key="n" off={off}>
+        <span className="flex min-w-0 items-center gap-2"><SiteIcon site={r.domains[0]} host={r} />
+          <a href={`https://${r.domains[0]}`} target="_blank" rel="noopener" className={`${nameLink} min-w-0 truncate font-semibold`} title={r.domains[0]}>{r.domains[0]}</a>
+          {r.public_ok && <Badge tone="info" title={tx("Marqué « site public voulu » dans Services")}>{tx("public voulu")}</Badge>}{off && <Badge tone="off">{tx("ignoré")}</Badge>}</span>
+      </Faded>,
+      <Faded key="m" off={off}><span className="block truncate text-muted" title={r.machine ?? undefined}>{r.machine ?? "-"}</span></Faded>,
+      <Faded key="g" off={off}><span className="tabular-nums">{gaps}</span></Faded>,
+      <Faded key="p" off={off}>
+        <span className="flex items-center gap-2" title={byCount(ok, tx("{0} contrôle sur {1} passe", ok, read), tx("{0} contrôles sur {1} passent", ok, read))}>
+          <span className="h-2 flex-1 overflow-hidden rounded-full bg-line/60"><span className={`block h-full rounded-full ${barTone(pct)}`} style={{ width: `${pct}%` }} /></span>
+          <span className="w-8 text-right font-mono text-xs text-muted">{ok}/{read}</span>
+        </span>
+      </Faded>,
+      <Faded key="c" off={off}><span className="flex flex-wrap gap-1">{checks.map((c) => <Badge key={c.label} tone={checkTone(c.ok)}>{checkMark(c.ok)} {c.label}</Badge>)}</span></Faded>,
+      <span key="i" className="flex justify-end">{gaps > 0 && <IgnoreButton ctl={ctl} f={f} />}</span>,
+    ];
+  };
+  return <TableCard title={tx("Sites exposés à Internet")} tone="info" tableWidth="min-w-[1040px]" zebra sort={sort} note={ctl && <AreaSwitch ctl={ctl} area="sites" />}
+    cols={[{ label: tx("Site"), k: "name" }, { label: tx("Machine"), k: "machine", className: "w-[13%]" }, { label: tx("Manques"), k: "gaps", className: "w-28" }, { label: tx("Contrôles"), k: "pct", className: "w-36" }, { label: tx("Détail"), className: "w-[34%]" }, { label: "", className: "w-28" }]}
+    rows={sorted.map(cells)} rowKeys={sorted.map(({ r }) => `${r.npm}-${r.id}`)} />;
+}
+
+interface SshRow { name: string; ip: string; known: boolean; rootLogin?: string; password?: string; root: boolean; pwd: boolean; fails: number | null }
+
+/** What a column of the SSH access sorts on; "weak": the settings to change first, then the failures */
+function sshKey(x: SshRow, k: string): string | number {
+  switch (k) {
+    case "weak": return (Number(x.root) + Number(x.pwd)) * 1e9 + (x.fails ?? 0);
+    case "root": return x.rootLogin ?? "";
+    case "pwd": return x.password ?? "";
+    case "fails": return x.fails ?? -1;
+    default: return x.name.toLowerCase();
+  }
+}
+
+function sshRows(snap: Snapshot): SshRow[] {
+  const health = new Map((snap.health?.hosts ?? []).map((h) => [splitHostName(h.name)[1], h]));
+  return snap.data.machine_list.filter((m) => !m.disabled && (m.info?.sshd || health.get(m.ip)?.ssh_auth?.available)).map((m) => {
+    const d = m.info?.sshd, a = health.get(m.ip)?.ssh_auth;
+    return { name: m.name, ip: m.ip, known: !!d, rootLogin: d?.permitrootlogin, password: d?.passwordauthentication,
+      root: risky(d?.permitrootlogin), pwd: !!d?.passwordauthentication?.startsWith("yes"), fails: a?.available ? a.failed_24h : null };
+  });
 }
 
 function AccessList({ snap }: Readonly<{ snap: Snapshot }>) {
-  const health = useMemo(() => new Map((snap.health?.hosts ?? []).map((h) => [splitHostName(h.name)[1], h])), [snap.health]);
-  const rows = snap.data.machine_list.filter((m) => !m.disabled && (m.info?.sshd || health.get(m.ip)?.ssh_auth?.available)).map((m) => {
-    const d = m.info?.sshd, a = health.get(m.ip)?.ssh_auth;
-    return { m, d, root: risky(d?.permitrootlogin), pwd: !!d?.passwordauthentication?.startsWith("yes"), fails: a?.available ? a.failed_24h : null };
-  }).sort((a, b) => Number(b.root) + Number(b.pwd) - Number(a.root) - Number(a.pwd) || (b.fails ?? 0) - (a.fails ?? 0));
+  const rows = useMemo(() => sshRows(snap), [snap]);
+  const { sorted, ...sort } = useSort(rows, sshKey, "weak", false);
   if (!rows.length) return <Empty>{tx("Aucune machine lue par SSH : l'accès SSH n'a rien à montrer.")}</Empty>;
-  return (
-    <FoldPanel id="security.ssh" icon={KeyRound} title={tx("Accès SSH des machines")} count={rows.length}>
-      <div className={`${SSH_COLS} mb-1 hidden border-b border-line px-1 pb-2 text-xs font-semibold uppercase tracking-wide text-dim md:grid`} aria-hidden>
-        <span>{tx("Machine")}</span><span>{tx("Connexion root")}</span><span>{tx("Mot de passe")}</span><span>{tx("Échecs sur 24 h")}</span>
-      </div>
-      <ul className="flex flex-col divide-y divide-line/60 text-sm [&>li:nth-child(even)]:bg-bg/50">
-        {rows.map(({ m, d, root, pwd, fails }) => (
-          <li key={m.ip} className={`${SSH_COLS} items-center px-2 py-2`}>
-            <span className="truncate font-semibold">{m.name} <Dim>{m.ip}</Dim></span>
-            <SshCell label={tx("Connexion root")} value={d?.permitrootlogin} warn={root} known={!!d} />
-            <SshCell label={tx("Mot de passe")} value={d?.passwordauthentication} warn={pwd} known={!!d} />
-            <span className="flex items-center gap-2 md:block"><span className="text-xs text-dim md:hidden">{tx("Échecs sur 24 h")}</span>
-              {fails == null ? <Dim>-</Dim> : <Badge outline tone={failTone(fails)}>{fails}</Badge>}</span>
-          </li>
-        ))}
-      </ul>
-    </FoldPanel>
-  );
+  const cells = (x: SshRow): ReactNode[] => [
+    <span key="n" className="block truncate font-semibold">{x.name} <Dim>{x.ip}</Dim></span>,
+    <SshSetting key="r" value={x.rootLogin} warn={x.root} known={x.known} />,
+    <SshSetting key="p" value={x.password} warn={x.pwd} known={x.known} />,
+    x.fails == null ? <Dim key="f">-</Dim> : <Badge key="f" outline tone={failTone(x.fails)}>{x.fails}</Badge>,
+  ];
+  return <TableCard title={tx("Accès SSH des machines")} tone="info" tableWidth="min-w-[720px]" zebra sort={sort}
+    cols={[{ label: tx("Machine"), k: "name", className: "w-[34%]" }, { label: tx("Connexion root"), k: "root" }, { label: tx("Mot de passe"), k: "pwd" }, { label: tx("Échecs sur 24 h"), k: "fails" }]}
+    rows={sorted.map(cells)} rowKeys={sorted.map((x) => x.ip)} />;
 }
 
 /** Refused SSH logins in 24 h: none is fine, a few is a note, many means someone is trying */
@@ -275,40 +299,38 @@ function failTone(n: number): "ok" | "warn" | "bad" {
   return n ? "warn" : "ok";
 }
 
-const SSH_COLS = "grid gap-x-6 gap-y-1 md:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]";   // the machine gets the most room, the three settings share the rest evenly
-
-/** One setting of a machine's SSH server: the label on a phone, the value as an outlined badge (no filled background) */
-function SshCell({ label, value, warn, known }: Readonly<{ label: string; value?: string; warn: boolean; known: boolean }>) {
-  return (
-    <span className="flex items-center gap-2 md:block">
-      <span className="text-xs text-dim md:hidden">{label}</span>
-      {known ? <Badge outline tone={warn ? "warn" : "ok"}>{value || "?"}</Badge> : <Dim>-</Dim>}
-    </span>
-  );
+/** One setting of a machine's SSH server, as an outlined badge (no filled background) */
+function SshSetting({ value, warn, known }: Readonly<{ value?: string; warn: boolean; known: boolean }>) {
+  return known ? <Badge outline tone={warn ? "warn" : "ok"}>{value || "?"}</Badge> : <Dim>-</Dim>;
 }
 
+interface PortRow { name: string; ip: string; hit: number[]; f: Finding }
+
+/** The devices of the network with a sensitive port open */
+function portRows(snap: Snapshot): PortRow[] {
+  return (snap.data.network ?? []).flatMap((c) => c.devices ?? []).flatMap((d) => {
+    const hit = d.ports.filter((p) => SENSITIVE[p]);
+    return hit.length ? [{ name: d.hostname || d.vendor || d.ip, ip: d.ip, hit, f: portFinding(d, hit) }] : [];
+  });
+}
+
+const portKey = (x: PortRow, k: string): string | number => (k === "ports" ? x.hit.length : x.name.toLowerCase());
+
 function PortsList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>) {
-  const rows = (snap.data.network ?? []).flatMap((c) => c.devices ?? []).map((d) => ({ d, hit: d.ports.filter((p) => SENSITIVE[p]) })).filter((x) => x.hit.length).sort((a, b) => b.hit.length - a.hit.length);
+  const rows = useMemo(() => portRows(snap), [snap]);
+  const { sorted, ...sort } = useSort(rows, portKey, "ports", false);
   if (!rows.length) return <Empty>{tx("Aucun port sensible ouvert vu sur le réseau.")}</Empty>;
-  return (
-    <FoldPanel id="security.ports" icon={Radar} title={tx("Ports sensibles ouverts sur le réseau")} count={rows.length} tone="warn">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <AreaSwitch ctl={ctl} area="ports" />
-      </div>
-      <ul className="flex flex-col divide-y divide-line/60 text-sm">
-        {rows.map(({ d, hit }) => {
-          const f = portFinding(d, hit), off = isOff(ctl, f);
-          return (
-            <li key={d.ip} className={`grid items-center gap-x-4 gap-y-1 px-2 py-2 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto] ${off ? "opacity-50" : "even:bg-bg/50"}`}>
-              <span className="truncate font-semibold">{d.hostname || d.vendor || d.ip} <Dim>{d.ip}</Dim>{off && <Badge tone="off">{tx("ignoré")}</Badge>}</span>
-              <span className="flex flex-wrap gap-1">{hit.map((p) => <Badge key={p} tone="warn">{p} · {SENSITIVE[p]}</Badge>)}</span>
-              <span className="flex justify-end"><IgnoreButton ctl={ctl} f={f} /></span>
-            </li>
-          );
-        })}
-      </ul>
-    </FoldPanel>
-  );
+  const cells = ({ name, ip, hit, f }: PortRow): ReactNode[] => {
+    const off = isOff(ctl, f);
+    return [
+      <Faded key="n" off={off}><span className="block truncate font-semibold">{name} <Dim>{ip}</Dim>{off && <Badge tone="off">{tx("ignoré")}</Badge>}</span></Faded>,
+      <Faded key="p" off={off}><span className="flex flex-wrap gap-1">{hit.map((p) => <Badge key={p} tone="warn">{p} · {SENSITIVE[p]}</Badge>)}</span></Faded>,
+      <span key="i" className="flex justify-end"><IgnoreButton ctl={ctl} f={f} /></span>,
+    ];
+  };
+  return <TableCard title={tx("Ports sensibles ouverts sur le réseau")} tone="warn" tableWidth="min-w-[640px]" zebra sort={sort} note={ctl && <AreaSwitch ctl={ctl} area="ports" />}
+    cols={[{ label: tx("Appareil"), k: "name", className: "w-[34%]" }, { label: tx("Ports ouverts"), k: "ports" }, { label: "", className: "w-28" }]}
+    rows={sorted.map(cells)} rowKeys={sorted.map((x) => x.ip)} />;
 }
 
 /** The tools this page reads (for its tags and its note): Fail2ban by BanviewR, else on the machines, NPM, SSH, MynetworK */

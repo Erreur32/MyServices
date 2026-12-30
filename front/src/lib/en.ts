@@ -3703,6 +3703,8 @@ export const EN: Record<string, string> = {
   "{0} modèles proposés": "{0} models offered",
   "reliée à {0}": "linked to {0}",
   "Services IA": "AI services",
+  "Manques": "Gaps",
+  "Contrôles": "Checks",
   "Chercher un modèle": "Search a model",
   "Aucun autre serveur MCP dans Services.": "No other MCP server in Services.",
   "Parle à": "Talks to",

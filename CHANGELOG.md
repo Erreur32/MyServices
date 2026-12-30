@@ -12,6 +12,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### What changes for you
+- **Security › Exposed sites, SSH access and Network ports** are now tables to sort by any column, the weakest still first.
 - **AI and agents › Overview becomes Diagnostic**, on the common page frame: what to look at on top, the figures with their history, each opening its page, then one line per AI service instead of a card. **Agents and MCP** is now three tables to sort (agents with their platforms, MCP servers, who talks to whom), and models can be searched.
 - **Tapo: the last 24 hours of the plugs, always empty until now, are read**: the curve shows, and the « 24 h maximum » is the real one instead of the power of the moment.
 - **Security › Overview becomes Diagnostic**, on the common page frame: what to look at on top (nothing at all when there is no finding), then the figures, each opening its page. The figures are no longer repeated above the other Security pages, which carry their own title.
