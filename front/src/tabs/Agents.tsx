@@ -141,6 +141,7 @@ function AgentOptionBoxes({ a }: Readonly<{ a: AgentInfo }>) {
   return (
     <span className="flex flex-wrap gap-1">
       {a.redo && <Badge tone="warn" title={tx("La mise à jour automatique ne remplace que l'agent : une nouvelle installation pose en plus des scripts ou des droits. Créer une « Nouvelle commande » pour cet agent, puis la coller en root sur la machine.")}>{tx("Commande à refaire")}</Badge>}
+      {a.kind === "linux" && !a.options?.sudo && <Badge tone="warn" title={tx("L'agent n'a pas ses droits de lecture par sudo : il ne voit ni le programme derrière chaque port, ni les services à relancer. Créer une « Nouvelle commande » pour cet agent, puis la coller en root sur la machine.")}>{tx("sudo manquant")}</Badge>}
       {agentBoxes(a.options, a.kind === "linux" ? "linux" : "windows").map((b) => <Badge key={b.label} tone={b.on ? "ok" : "off"} outline title={boxTitle(b)}>{b.label}</Badge>)}
       {appRights(a.options, a.unused).map((r) => <Badge key={r.label} tone={r.used ? "ok" : "warn"} outline title={r.title}>{r.label}</Badge>)}
     </span>
@@ -176,7 +177,7 @@ function AgentActions({ a, kind, onChanged, onInstall }: Readonly<{ a: AgentInfo
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           {!confirm && <>
             <button type="button" aria-label={tx("Régénérer le jeton")} title={tx("Régénérer le jeton : une nouvelle commande à relancer sur la machine, l'ancien jeton cesse de marcher. Sert aussi à changer les options de l'agent.")}
-              onClick={() => onInstall({ ip: a.ip, name: a.name, kind: a.kind ?? kind, renew: true, sudo: !!a.rights?.length || !!a.gaps?.includes("sudo"), options: { ...stillUsed(a.options, a.unused), updates: a.updates === true }, url: a.url ?? undefined })} className={`${iconBtn} border-txt/30 bg-bg2 text-txt hover:border-link hover:bg-link/10`}><RefreshCw size={14} aria-hidden /></button>
+              onClick={() => onInstall({ ip: a.ip, name: a.name, kind: a.kind ?? kind, renew: true, options: { ...stillUsed(a.options, a.unused), updates: a.updates === true }, url: a.url ?? undefined })} className={`${iconBtn} border-txt/30 bg-bg2 text-txt hover:border-link hover:bg-link/10`}><RefreshCw size={14} aria-hidden /></button>
             <button type="button" aria-label={tx("Révoquer")} title={tx("Révoquer")} onClick={() => setConfirm(true)}
               className={`${iconBtn} border-bad/50 text-bad hover:bg-bad/10`}><Trash2 size={14} aria-hidden /></button>
           </>}

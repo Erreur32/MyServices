@@ -607,7 +607,11 @@ class LinuxAgentScripts(unittest.TestCase):
                 self.assertEqual((got["NPM"], got["NPM_URL"], got["NPM_AUTO"]), ("install", "http://10.0.0.2:81", "0"))   # the refusal of updates is kept
                 self.assertEqual(said(MSV_ADD="dns")["DNS"], "1")
                 self.assertEqual(said()["NO_PVE"], "1")   # no such rule in place: not given by the way
+                (d / "npm").mkdir()
+                for name in ("npm-api.sh", "npm-api.sh.bak", "npm-api.conf"):
+                    (d / "npm" / name).write_text("")
                 got = said(MSV_ADD="", MSV_DROP="fail2ban,npm")
+                self.assertEqual([p.name for p in (d / "npm").iterdir()], ["npm-api.conf"])   # its script goes, the NPM account is never deleted
                 self.assertEqual((got["NO_FAIL2BAN"], got["NPM"], got["BACKUPS"], got["SMART"]), ("1", "", "1", ""))
                 self.assertIn("MSV_BACKUP_DIRS", run(MSV_ADD="backups").stderr)
                 self.assertIn("only smart", run(MSV_ADD="docker").stderr)

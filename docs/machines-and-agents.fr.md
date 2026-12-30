@@ -71,13 +71,23 @@ Pour les machines Linux, l'agent Linux (Python 3.6+, systemd) donne les mêmes i
 
 **Sauvegardes.** Cochez la case sauvegardes à la création de l'agent (`MSV_BACKUPS=1` dans la commande) : un script root posé par l'installation lit les dossiers suivis (noms, tailles, dates, jamais le contenu) et refuse tout dossier absent de la liste gardée sur la machine, `/etc/myservices-agent/backup-dirs`. `/home/backup`, `/var/backups`, `/backup` et `/backups` y sont ; `MSV_BACKUP_DIRS=/a,/b` en ajoute d'autres. Nouveaux dossiers, sauvegardes Proxmox et copies sont trouvés de la même façon, et le SSH reste le relais.
 
-**Proxmox VE, adguardhome-sync, borgmatic.** Sur un hôte Proxmox, la case sudo (`MSV_SUDO=1`) pose aussi un script root qui lance `pvesh` en lecture seule. adguardhome-sync demande seulement l'accès à Docker. `MSV_BORGMATIC=1`, ajouté à la main dans la commande, ajoute un minuteur root toutes les 6 h, car Borg ne peut pas tourner dans le bac à sable de l'agent ; choisissez ensuite « Par l'agent de la machine » dans le connecteur borgmatic.
+**Proxmox VE, adguardhome-sync, borgmatic.** Sur un hôte Proxmox, `MSV_SUDO=1` (toujours dans la commande) pose aussi un script root qui lance `pvesh` en lecture seule. adguardhome-sync demande seulement l'accès à Docker. `MSV_BORGMATIC=1`, ajouté à la main dans la commande, ajoute un minuteur root toutes les 6 h, car Borg ne peut pas tourner dans le bac à sable de l'agent ; choisissez ensuite « Par l'agent de la machine » dans le connecteur borgmatic.
 
-**DNS local.** Créez son connecteur : il donne la commande qui permet à l'agent de le lire (`MSV_ADD=dns`). Un script root trouve AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND et CoreDNS sur la machine, natifs ou en Docker, et n'envoie que leurs enregistrements et règles. Il ne tourne que si un connecteur le demande : **AdGuard Home** en mode « Agent Machine », ou **DNS local (par l'agent)** pour les autres. Technitium est lu par son API.
+**DNS local.** Qui lit quoi :
 
-**Hyperviseurs.** Avec la case sudo cochée, l'agent lit KVM, Incus et LXD. Proxmox et ESXi se lisent mieux par leur connecteur (API, accès en lecture seule) ; l'agent ne lit un hôte Proxmox que tant que cette API ne répond pas. VirtualBox est lu par SSH.
+| Votre DNS | Lu par | Ce qu'il faut |
+|---|---|---|
+| AdGuard Home | son connecteur (API) | le compte de son interface |
+| Technitium | son connecteur (API) | un jeton |
+| Pi-hole, dnsmasq, Unbound, BIND, CoreDNS | l'agent de la machine, par le connecteur **DNS local (par l'agent)** | la commande que donne le connecteur (`MSV_ADD=dns`) |
 
-**Nginx Proxy Manager.** Sur une machine qui a [npm-api.sh](https://github.com/Erreur32/nginx-proxy-manager-Bash-API), ajoutez le connecteur Nginx Proxy Manager en mode **Agent Machine** : il donne la commande à coller sur la machine, qui installe npm-api.sh (`MSV_ADD=npm` ; le compte NPM est demandé dans le terminal et gardé sur la machine ; donnez l'adresse de NPM si ce n'est pas `127.0.0.1:81`, l'installation vérifie que NPM y répond). Un script que vous avez déjà peut servir, avec `MSV_NPM=<chemin>` dans la commande d'installation de l'agent. L'agent lit alors NPM avec le compte propriétaire du script (règles sudo exactes), MyServices n'a besoin ni du SSH ni d'un compte NPM, et seules les lignes des configurations avancées utiles aux contrôles quittent la machine.
+Sur la machine, un script root trouve le DNS, natif ou en Docker, et n'envoie que ses enregistrements et ses règles. Il ne tourne que si un connecteur le demande. AdGuard Home peut aussi être lu par l'agent, ou par SSH, si vous ne voulez pas donner son compte. Le connecteur **Pi-hole** (version 6) donne ses statistiques, pas ses enregistrements.
+
+**Hyperviseurs.** L'agent lit KVM, Incus et LXD. Proxmox et ESXi se lisent mieux par leur connecteur (API, accès en lecture seule) ; l'agent ne lit un hôte Proxmox que tant que cette API ne répond pas. VirtualBox est lu par SSH.
+
+**Nginx Proxy Manager.** Il se lit par son connecteur, avec son API : directement quand MyServices joint le port d'administration (81), sinon par SSH. Il faut un compte NPM réservé à MyServices, en « View Only », sans double authentification. Le trafic web est une autre lecture : il vient des journaux, par le droit Docker de l'agent.
+
+**NPM déjà lu par un agent.** La lecture continue, mais l'agent ne le lira plus dans une prochaine version : ouvrez son connecteur et choisissez « Passer à l'API » (les listes sont les mêmes). Le tableau de bord donne ensuite la commande qui retire le droit (`MSV_DROP=npm`).
 
 **Garder npm-api.sh à jour** (script posé par l'agent, chemin laissé vide) :
 - Rien à faire : quand une nouvelle version de MyServices embarque un npm-api.sh plus récent, l'agent le remplace à son relevé suivant (toutes les 5 min par défaut), du moment que l'agent lui-même est à jour (mise à jour automatique, ou « Mettre à jour maintenant »).
@@ -97,16 +107,16 @@ Cochées dans la page en faisant la commande (Collecte › Agents et SSH › Age
 |---|---|
 | `MSV_MINUTES` | minutes entre deux relevés (5 par défaut ; Windows : `-Minutes`) |
 | `MSV_UPDATES=1` | accepter les nouveaux scripts proposés par le serveur (signés par l'auteur) |
-| `MSV_AUTO=1` | coché par défaut : active sudo, santé des disques et sauvegardes seulement si la machine les a (aucun droit root donné pour rien) ; une application (DNS local, Nginx Proxy Manager) s'ajoute par la commande que donne son connecteur ; Docker reste à cocher à la main |
+| `MSV_AUTO=1` | coché par défaut : active sudo, santé des disques et sauvegardes seulement si la machine les a (aucun droit root donné pour rien) ; un DNS local s'ajoute par la commande que donne son connecteur ; Docker reste à cocher à la main |
 | `MSV_DOCKER=1` | ajouter le compte de l'agent au groupe `docker`, pour lire les conteneurs |
 | `MSV_SMART=1` | santé des disques par `smartctl` (règle sudo exacte par disque) ; `MSV_ADD=smart` l'ajoute à un agent déjà installé |
-| `MSV_ADD=dns`, `npm` ou `backups` | ajoute une lecture à un agent déjà installé, jeton et options gardés (`backups` avec `MSV_BACKUP_DIRS=/a,/b` : dossiers ajoutés à ceux qu'il peut lire) |
+| `MSV_ADD=dns` ou `backups` | ajoute une lecture à un agent déjà installé, jeton et options gardés (`backups` avec `MSV_BACKUP_DIRS=/a,/b` : dossiers ajoutés à ceux qu'il peut lire) |
 | `MSV_DROP=dns,npm,pve,fail2ban` | retire ces droits à un agent déjà installé, le reste est gardé |
-| `MSV_SUDO=1` | lectures root en lecture seule, chaque règle seulement si l'outil est là : ports (`ss`), needrestart, fail2ban, Proxmox (`pvesh`), KVM, Incus, LXD |
+| `MSV_SUDO=1` | toujours dans la commande de la page : lectures root en lecture seule, chaque règle seulement si l'outil est là : ports (`ss`), needrestart, fail2ban, Proxmox (`pvesh`), KVM, Incus, LXD |
 | `MSV_BACKUPS=1`, `MSV_BACKUP_DIRS` | dossiers de sauvegarde, d'après la liste gardée sur la machine |
 | `MSV_BORGMATIC=1` | borgmatic, par un minuteur root toutes les 6 h (à la main seulement, plus de case dans la page) |
 | `MSV_DNS=1` | serveurs DNS locaux (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND, CoreDNS) |
-| `MSV_NPM`, `MSV_NPM_AUTO=0` | Nginx Proxy Manager par npm-api.sh, et sa mise à jour automatique |
+| `MSV_NPM`, `MSV_NPM_AUTO=0` | l'ancienne façon de lire Nginx Proxy Manager, bientôt retirée : passer par son connecteur |
 | `MSV_UNINSTALL=1` | retirer l'agent (Windows : `-Uninstall`) |
 
 

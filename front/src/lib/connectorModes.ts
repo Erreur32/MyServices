@@ -1,6 +1,6 @@
 // Connecteurs qui se relient de plusieurs façons (NPM : API directe, API par SSH, script npm-api.sh) : le mode choisi décide des champs
 // montrés, de ceux qui sont requis et de ce qui est envoyé. Même règle que le serveur (connectors/npm.py : mode_of).
-import type { AgentInfo, ConnectorType, SshAlias } from "../types";
+import type { AgentInfo, ConnectorMode, ConnectorType, SshAlias } from "../types";
 import type { AgentOptions } from "./agentCommand";
 
 type ConnectorValue = string | number | boolean;
@@ -13,6 +13,15 @@ export function modeOf(type: ConnectorType, config: Record<string, unknown> | un
   const id = ([["agent", "agent"], ["api", "script"], ["ssh", "ssh"]] as const).find(([key]) => has(key))?.[1] ?? "direct";
   return modes.some((m) => m.id === id) ? id : modes[0].id;
 }
+
+/** The ways to offer: one that is on its way out only shows on a connector already set so */
+export function offeredModes(type: ConnectorType, config: Record<string, unknown> | undefined): ConnectorMode[] {
+  const now = modeOf(type, config);
+  return (type.modes ?? []).filter((m) => !m.legacy || m.id === now);
+}
+
+/** The address to start from when NPM leaves the agent for its API: the admin of NPM on that machine */
+export const npmAdmin = (agent: ConnectorValue | undefined): string => (agent ? `http://${agent}:81` : "");  // NOSONAR S5332: the admin port of NPM, on the local network
 
 /** Réglages à envoyer : seulement les champs du mode (les autres, d'un mode abandonné, ne doivent pas rester enregistrés) */
 export function configFor(type: ConnectorType, mode: string, conf: Record<string, ConnectorValue>): Record<string, ConnectorValue> {

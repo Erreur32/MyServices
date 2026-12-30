@@ -13,6 +13,7 @@ import { AssistantRecap } from "../components/AssistantRecap";
 import { useTools } from "../components/assistantTools";
 import { Badge, Card, Dim } from "../components/ui";
 import { appIcon } from "../lib/appIcons";
+import { DnsChoice } from "../components/DnsChoice";
 import { STEPS, advance, finish, isFinished, type AssistantStep, loadProgress, normalizeProgress, previousStep, resetProgress, saveProgress, thisMachine, type AssistantProgress, reopened } from "../lib/assistant";
 import { STATUS_RANK, describeAdvice, isActive } from "../lib/access";
 import { linkBtn, primary, quiet } from "../lib/forms";
@@ -255,6 +256,7 @@ function Apps({ snap, open, rev }: Readonly<{ snap: Snapshot; open: Open; rev: n
         {more > 0 && <a href="#settings/connectors/detected" className={`${linkBtn} mt-2`}>{tx("Voir les {0} autres", more)}</a>}
       </>}
       {tools && found.length === 0 && <p className="mt-4 rounded-lg border border-line bg-bg2/60 px-3 py-2 text-sm text-muted">{tools.linked > 0 ? tx("Toutes les applications reconnues ont leur connecteur.") : tx("Aucune application reconnue pour l'instant : elles apparaissent après la première lecture de vos machines.")}</p>}
+      {tools && <DnsChoice linked={tools.types} onOpen={(type, name) => open({ kind: "connector", ip: "", name, type })} />}
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <a href="#settings/connectors/available" className={`${quiet} no-underline`}><Plug size={14} aria-hidden />{tx("Choisir un autre connecteur")}</a>
         <button type="button" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-txt" onClick={() => open({ kind: "machine" })}><Plus size={14} aria-hidden />{tx("Ajouter une machine")}</button>

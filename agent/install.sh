@@ -128,7 +128,7 @@ print(c["token"], int(c.get("interval") or 300) // 60, int(n.get("path") == sys.
   for d in ${MSV_DROP//,/ }; do
     case "$d" in
       dns) MSV_DNS="" ; rm -f "$DNS_SCAN" ;;
-      npm) MSV_NPM="" ;;
+      npm) MSV_NPM="" ; rm -f "$DIR/npm/npm-api.sh" "$DIR/npm/npm-api.sh.bak" ;;   # the copy set by this installer; the NPM account next to it stays, said at the end
       pve) NO_PVE=1 ; rm -f "$PVE_SCAN" ;;
       fail2ban) NO_FAIL2BAN=1 ;;
       *) ;;   # any other value was refused above
@@ -408,7 +408,7 @@ rm -f "$OLD_SUDOERS"
 if [[ "${MSV_DOCKER:-}" != 1 ]] && in_docker_group; then
   gpasswd -d "$USER_NAME" docker >/dev/null 2>&1 && ok "Docker is no longer read: the agent left the docker group" || echo "! the agent is still in the docker group (gpasswd -d $USER_NAME docker)"
 fi
-[[ -z "$NPM" && -d "$DIR/npm" ]] && echo "! NPM is no longer read. Its script and its account stay in $DIR/npm: delete that folder if nothing else uses it"
+[[ -z "$NPM" && -d "$DIR/npm" ]] && echo "! NPM is no longer read. Its NPM account stays in $DIR/npm: delete that folder if nothing else uses it"
 if (( ${#RULES[@]} )) || [[ -n "$NPM_USER" ]]; then
   {
     for r in ${RULES[@]+"${RULES[@]}"}; do echo "$USER_NAME ALL=(root) NOPASSWD: $r"; done

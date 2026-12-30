@@ -4,12 +4,12 @@ import { tx } from "../lib/i18n";
 import type { AgentInfo } from "../types";
 
 const GAP: Record<string, () => string> = {
-  sudo: () => tx("L'agent voit les ports ouverts, mais il lui manque sudo pour savoir quel programme les tient : relancez la commande d'installation avec MSV_SUDO=1 après « sudo env »."),
+  sudo: () => tx("L'agent voit les ports ouverts, mais il lui manque sudo pour savoir quel programme les tient : faites une « Nouvelle commande », puis lancez-la sur la machine."),
   docker: () => tx("Le compte de l'agent ne lit pas Docker : ni conteneurs par l'agent, ni trafic web de Nginx Proxy Manager. Nouvelle commande, cochez « Lire Docker », puis lancez-la sur la machine (ce groupe donne les droits de root)."),
   info: () => tx("Le relevé de l'agent ne contient pas les informations de la machine : mettez l'agent à jour."),
-  needrestart: () => tx("Sans sudo, l'agent ne voit pas les services à relancer : Nouvelle commande, cochez la case sudo, puis lancez-la sur la machine."),
-  hypervisors: () => tx("Sans sudo, l'agent ne voit pas les machines virtuelles : Nouvelle commande, cochez la case sudo, puis lancez-la sur la machine."),
-  fail2ban: () => tx("Sans sudo, l'agent ne voit pas les adresses bloquées par fail2ban : Nouvelle commande, cochez la case sudo, puis lancez-la sur la machine."),
+  needrestart: () => tx("Sans sudo, l'agent ne voit pas les services à relancer : faites une « Nouvelle commande », puis lancez-la sur la machine."),
+  hypervisors: () => tx("Sans sudo, l'agent ne voit pas les machines virtuelles : faites une « Nouvelle commande », puis lancez-la sur la machine."),
+  fail2ban: () => tx("Sans sudo, l'agent ne voit pas les adresses bloquées par fail2ban : faites une « Nouvelle commande », puis lancez-la sur la machine."),
 };
 
 // Docker unread: the box is worth its root rights only where Nginx Proxy Manager runs (its web traffic needs it); elsewhere SSH reads the containers

@@ -20,7 +20,7 @@ import type { AgentInfo, AgentsState, ConnectorField, ConnectorInstance, Connect
 import { cardNotice, cardsTitle, cardView, directLine, noticeTip, READ, TOOL, type CardNotice, type CardTone, type CardView } from "../lib/connectorCards";
 import { agentSummary } from "../lib/accessLists";
 import { AgentReading } from "../components/AgentRight";
-import { configFor, hasAgentMode, modeOf, readByAgent, readingAgent } from "../lib/connectorModes";
+import { configFor, hasAgentMode, modeOf, npmAdmin, offeredModes, readByAgent, readingAgent } from "../lib/connectorModes";
 import { readConnector, RereadButton } from "../components/Reread";
 import { pointedTo, prefilled, takeFocus, takePointed, takePrefill, type Prefill } from "../lib/connectorPrefill";
 import { tx } from "../lib/i18n";
@@ -703,11 +703,13 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
   useEffect(() => { if (type.modes?.length) read<MachinesSettings>("machines/settings").then((m) => setAliases(m.aliases)).catch(() => undefined); }, [type.modes]);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   useEffect(() => { if (hasAgentMode(type.type)) read<AgentsState>("agents").then((a) => setAgents(agentSummary(a.agents).live)).catch(() => undefined); }, [type.type]);
-  const reader = mode === "agent" ? undefined : readingAgent(type.type, agents, conf, aliases);   // its machine's agent already reads it: the better way
+  const modes = offeredModes(type, inst?.config);
+  const reader = mode === "agent" || !modes.some((m) => m.id === "agent") ? undefined : readingAgent(type.type, agents, conf, aliases);   // its machine's agent already reads it: the better way
   const agentIp = readByAgent(type.type, mode, conf);
   const pickMode = (id: string) => {
     setMode(id);
     if (id === "ssh" && !conf.url) setConf((c) => ({ ...c, url: "http://127.0.0.1:81" }));  // vu de la machine de NPM
+    if (id === "direct" && modeDef?.legacy && !conf.url) setConf((c) => ({ ...c, url: npmAdmin(c.agent) }));
     if (id === "agent" && reader) setConf((c) => ({ ...c, agent: reader.ip }));
   };
   const body = (collect = true) => ({ name, config: configFor(type, mode, conf), original: inst?.name ?? null, collect });
@@ -752,13 +754,17 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
         <div className="flex flex-col gap-2.5">
           <span className="text-sm text-muted">{tx("Comment MyServices lit ce service")}</span>
           <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={tx("Comment MyServices lit ce service")}>
-            {(type.modes ?? []).map((m) => (
+            {modes.map((m) => (
               <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} onClick={() => pickMode(m.id)}
                 className={`flex-1 whitespace-nowrap rounded-lg border px-3 py-1.5 text-center text-sm font-semibold ${modeLook(mode === m.id, m.id === "agent", !!reader)}`}>{tx(m.label)}</button>
             ))}
           </div>
           {reader && <p className="rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-sm">{tx("L'agent de {0} sait déjà lire ce service. Choisissez « Agent Machine » : ni SSH ni compte ici.", reader.name)}</p>}
           <InfoNote>{tx(modeDef.help)}</InfoNote>
+          {modeDef.legacy && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-warn/40 bg-warn/5 px-3 py-2 text-sm">
+            <p className="min-w-0 flex-1">{tx("L'agent ne lira plus Nginx Proxy Manager dans une prochaine version. L'API donne les mêmes listes : il faut un compte NPM en lecture seule, sans double authentification.")}</p>
+            <button type="button" className={quiet} onClick={() => pickMode("direct")}>{tx("Passer à l'API")}</button>
+          </div>}
         </div>
       )}
       <FieldGroup title={tx("Obligatoire")}>

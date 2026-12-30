@@ -7,7 +7,7 @@ import { RecapView } from "./AssistantRecap";
 
 const r: AssistantRecap = { active: 10, off: 0, ways: [{ way: "ssh", n: 6 }, { way: "connector", n: 4 }], todo: [] };
 const html = (o: Partial<AssistantRecap>, found = 0, skipped: AssistantStep[] = []) =>
-  renderToStaticMarkup(<RecapView r={{ ...r, ...o }} tools={{ linked: 12, found: Array.from({ length: found }, () => ({}) as Proposal) }} skipped={skipped} onMachine={() => undefined} onStep={() => undefined} />);
+  renderToStaticMarkup(<RecapView r={{ ...r, ...o }} tools={{ linked: 12, types: [], found: Array.from({ length: found }, () => ({}) as Proposal) }} skipped={skipped} onMachine={() => undefined} onStep={() => undefined} />);
 
 describe("last frame of the assistant", () => {
   it("nothing left: says so, with no empty count", () => {

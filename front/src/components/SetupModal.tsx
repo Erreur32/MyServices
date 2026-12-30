@@ -20,7 +20,7 @@ import type { ConnectorsState, MachinesSettings, Proposal } from "../types";
 export type Setup =
   | { kind: "ssh"; ip: string; name: string }
   | { kind: "agent"; ip: string; name: string; agent: AgentKind | null }
-  | { kind: "connector"; ip: string; name: string; proposal?: Proposal }
+  | { kind: "connector"; ip: string; name: string; proposal?: Proposal; type?: string }   // type: this connector, its address still to be typed
   | { kind: "channel" }
   | { kind: "machine" };
 
@@ -59,9 +59,14 @@ function SshSetup({ ip, onClose }: Readonly<{ ip: string; onClose: () => void }>
     onReady={async (alias) => { await saveSshAlias(ip, alias); onClose(); }} onCancel={onClose} />;
 }
 
+function firstPick({ proposal, type }: Extract<Setup, { kind: "connector" }>): { type: string; url: string } | undefined {
+  if (proposal) return { type: proposal.connector, url: proposal.url };
+  return type ? { type, url: "" } : undefined;
+}
+
 /** Formulaire du connecteur de l'outil reconnu ; sans outil précis, les outils reconnus sur cette machine */
 function ConnectorSetup({ setup, snap, onClose }: Readonly<{ setup: Extract<Setup, { kind: "connector" }>; snap: Snapshot; onClose: () => void }>) {
-  const [types, setTypes] = useState<ConnectorsState["types"] | null>(null), [picked, setPicked] = useState<{ type: string; url: string } | undefined>(setup.proposal && { type: setup.proposal.connector, url: setup.proposal.url });
+  const [types, setTypes] = useState<ConnectorsState["types"] | null>(null), [picked, setPicked] = useState<{ type: string; url: string } | undefined>(firstPick(setup));
   useEffect(() => { read<ConnectorsState>("connectors/settings").then((c) => setTypes(c.types)).catch(() => setTypes([])); }, []);
   if (!types) return <Loading />;
   const type = picked && types.find((t) => t.type === picked.type);

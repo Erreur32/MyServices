@@ -26,7 +26,6 @@ export function AgentLinuxOptions({ value, onChange }: Readonly<{ value: AgentOp
       </InfoNote>
       <Box on={auto} onChange={(on) => set({ auto: on })}>{h.auto}</Box>
       {!auto && <div className="ml-6">
-        <Box on={!!value.sudo} onChange={(sudo) => set({ sudo })}>{h.sudo}</Box>
         <Box on={!!value.smart} onChange={(smart) => set({ smart })}>{h.smart}</Box>
         <Box on={!!value.backups} onChange={(backups) => set({ backups })}>{h.backups}</Box>
       </div>}
@@ -36,7 +35,11 @@ export function AgentLinuxOptions({ value, onChange }: Readonly<{ value: AgentOp
       </div>}
       <p className="mb-1 text-sm font-bold">{tx("À cocher seulement si la machine l'a :")}</p>
       <Box on={!!value.docker} onChange={(docker) => set({ docker })}>{h.docker}</Box>
-      <InfoNote className="mt-2">{tx("Les applications (AdGuard Home, DNS local, Nginx Proxy Manager) se règlent dans leur connecteur : si l'agent doit les lire, il donne la commande à coller.")}</InfoNote>
+      <p className="mb-1 mt-3 text-sm font-bold">{tx("Un DNS local sur cette machine ?")}</p>
+      <ul className="list-disc space-y-0.5 pl-5 text-sm text-muted">
+        <li>{tx("AdGuard Home, Technitium : rien à faire ici, ajoutez leur connecteur.")}</li>
+        <li>{tx("Pi-hole, dnsmasq, Unbound, BIND, CoreDNS : c'est l'agent qui les lit. Une fois l'agent installé, ajoutez le connecteur « DNS local » : il donne la commande à coller.")}</li>
+      </ul>
     </div>
   );
 }

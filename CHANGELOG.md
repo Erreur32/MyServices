@@ -12,6 +12,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### What changes for you
+- **Nginx Proxy Manager leaves the agent**: a new connector reads it through its API, directly or over SSH. One already read by an agent keeps working and shows « Move to the API »; the agent will stop reading it in a coming version. The API gives the same lists.
+- **Local DNS, said clearly**: the setup assistant and the install of an agent tell which way each one is read. AdGuard Home and Technitium: their connector. Pi-hole, dnsmasq, Unbound, BIND and CoreDNS: the agent, through the « Local DNS » connector.
+- **sudo is no longer a choice** in the install of a Linux agent: it is always asked, and each rule is written only when its tool is there. Only « sudo missing » shows, in orange.
 - **Cloudflare, « HTTPS not forced »** now shows only when a site really stays in http: your server may already redirect by itself.
 - **Cloudflare, « HSTS off »** no longer names a domain whose server already sends HSTS.
 - **Cloudflare, « Almost no cache »** is now for information: Cloudflare does not keep HTML pages by default.
@@ -19,6 +22,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 - **Agents page**: the local DNS and NPM rights are green when a connector may use them, orange when they are no longer needed (both were grey, like an option that is not installed).
 
 ### Technical details
+- Connector modes can be `legacy` (offered only to a connector already set so); `/agents/moves` lists the NPM still read by an agent; `MSV_DROP=npm` also removes the npm-api.sh of the agent (its NPM account stays, and the installer says where).
 - New `connectors/cloudflare_edge.py`: when a setting is off, each proxied name is asked once in http and once in https through Cloudflare, with its address read from a public DNS over https.
 - `pve_ssh.place` finds the machine behind the name of a Proxmox VE connector, from NPM, else from the DNS.
 - Front: code that nothing used any more removed.

@@ -394,8 +394,10 @@ def agents_moves(request: Request):
     reports = store.fresh_reports()
     rows = [(a, agent_needs.unused(agents.skipped(reports.get(a["ip"], {}).get("report")))) for a in store.listing() if not a["revoked"]]
     virt = (read_produced(core.DATA_FILE) or {}).get("virtualization") or []
+    names = {a["ip"]: a["name"] for a in store.listing()}
     return {"done": apps_migration.made(Path(core.CFG["state_dir"]) / apps_migration.STATE_FILE),
             "proxmox": [{"name": r.get("name"), "ip": r.get("ip"), "via": r["via"]} for r in virt if r.get("connector") == "proxmox" and r.get("via") in ("agent", "ssh")],
+            "npm": [{"name": names.get(c["agent"], c["agent"]), "ip": c["agent"], "connector": c.get("name")} for c in core.CFG.get("npm") or [] if c.get("agent")],
             "unused": [{"name": a["name"], "ip": a["ip"], "url": a["url"], "drop": drop} for a, drop in rows if drop], "tls": agent_tls.offer()}
 
 

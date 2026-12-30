@@ -4,7 +4,7 @@ import { npmEnv, changeCommand } from "../lib/agentAdd";
 import { readByAgent } from "../lib/connectorModes";
 import { MovesList, MovesNote, movesCount, movesToDo, type Moves } from "./AppsMoved";
 
-const none: Moves = { done: [], proxmox: [], unused: [] };
+const none: Moves = { done: [], proxmox: [], npm: [], unused: [] };
 const html = (m: Partial<Moves>) => renderToStaticMarkup(<MovesList m={{ ...none, ...m }} />);
 
 describe("applications moved to their connector", () => {
@@ -25,6 +25,11 @@ describe("applications moved to their connector", () => {
     expect(note).toContain("rien à faire");
     expect(note).toContain("role=\"note\"");
     expect(note).toContain("C&#x27;est noté");
+  });
+  it("sends a NPM read by an agent to its connector, as something to do", () => {
+    const m = { ...none, npm: [{ name: "web", ip: "10.0.0.2", connector: "npm 1" }] };
+    expect(movesCount(movesToDo(m))).toBe(1);
+    expect(html(m)).toContain("#settings/connectors/npm/npm%201");
   });
   it("gives each machine the command that takes back only what it no longer needs", () => {
     const out = html({ unused: [{ name: "pve", ip: "10.0.0.3", url: "http://10.0.0.1:8090", drop: ["dns", "pve"] }] });

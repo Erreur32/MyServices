@@ -14,6 +14,7 @@ import { Copyable } from "./form";
 interface Machine { name: string; ip: string }
 export interface Moves {
   done: (Machine & { via: "agent" | "ssh" })[]; proxmox: (Machine & { via: "agent" | "ssh" })[];
+  npm: (Machine & { connector: string })[];   // Nginx Proxy Manager still read by an agent: it leaves the agent for its API
   unused: (Machine & { url?: string | null; drop: string[] })[]; tls?: AgentTls | null;
 }
 
@@ -21,7 +22,7 @@ const RIGHT: Record<string, string> = { dns: tx("DNS local"), npm: "Nginx Proxy 
 const small = `${quiet} px-2.5 py-1 text-xs`;
 const how = (via: string) => (via === "agent" ? tx("par l'agent") : tx("par SSH"));
 
-export const movesCount = (m: Moves) => m.done.length + m.proxmox.length + m.unused.length;
+export const movesCount = (m: Moves) => m.done.length + m.proxmox.length + m.npm.length + m.unused.length;
 /** Without what was taken over by itself */
 export const movesToDo = (m: Moves): Moves => ({ ...m, done: [] });
 
@@ -58,7 +59,7 @@ function Unused({ u, tls }: Readonly<{ u: Moves["unused"][number]; tls?: AgentTl
   </>;
 }
 
-/** The three groups, what is left to do first; an empty one is not shown */
+/** The groups, what is left to do first; an empty one is not shown */
 export function MovesList({ m }: Readonly<{ m: Moves }>) {
   return (
     <div className="flex flex-col gap-4">
@@ -66,6 +67,11 @@ export function MovesList({ m }: Readonly<{ m: Moves }>) {
         text={tx("Il faut un jeton en lecture seule. La lecture actuelle continue tant que l'API ne répond pas. Température et ventilateurs ne sont pas donnés par l'API.")}>
         {m.proxmox.map((p) => <Line key={p.ip} app="Proxmox VE" machine={p.name} ip={p.ip} state={tx("lu {0}", how(p.via))}
           action={<button type="button" className={small} onClick={() => openConnector({ type: "proxmox", name: p.name, url: `https://${p.ip}:8006` })}>{tx("Créer le connecteur")}</button>} />)}
+      </Group>}
+      {m.npm.length > 0 && <Group title={tx("Conseillé : lire Nginx Proxy Manager par son API")}
+        text={tx("L'agent ne le lira plus dans une prochaine version. Rien ne se perd : l'API donne les mêmes listes. Il faut un compte NPM en lecture seule, sans double authentification.")}>
+        {m.npm.map((n) => <Line key={`${n.ip}/${n.connector}`} app="Nginx Proxy Manager" machine={n.name} ip={n.ip} state={tx("lu {0}", how("agent"))}
+          action={<a href={`#settings/connectors/npm/${encodeURIComponent(n.connector)}`} className={`${small} no-underline`}>{tx("Passer à l'API")}</a>} />)}
       </Group>}
       {m.unused.length > 0 && <Group title={tx("Facultatif : retirer les droits devenus inutiles")}
         text={tx("L'agent ne lit plus ces applications, mais garde le droit de le faire. La commande se colle sur la machine, en root ou avec sudo ; le reste est gardé.")}>
@@ -85,7 +91,7 @@ export function useMoves(): Moves | null {
   return moves;
 }
 
-const HINT = "apps-moved";   // validated once, it leaves both pages in this browser; Appearance shows it again with the other hints
+const HINT = "apps-moved-npm";   // validated once, it leaves both pages in this browser; Appearance shows it again with the other hints
 
 function Noted() {
   return <button type="button" className={`${small} shrink-0`} onClick={() => hideHint(HINT)}><Check size={14} aria-hidden />{tx("C'est noté")}</button>;

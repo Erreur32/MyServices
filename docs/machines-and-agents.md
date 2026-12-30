@@ -71,13 +71,23 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 
 **Backups.** Tick the backups box when creating the agent (`MSV_BACKUPS=1` in the command): a root script set by the installer reads the followed folders (names, sizes, dates, never the content) and refuses any folder outside the list kept on the machine, `/etc/myservices-agent/backup-dirs`. `/home/backup`, `/var/backups`, `/backup` and `/backups` are in it; `MSV_BACKUP_DIRS=/a,/b` adds others. New folders, Proxmox dumps and copies are found the same way, and SSH stays the fallback.
 
-**Proxmox VE, adguardhome-sync, borgmatic.** On a Proxmox host, the sudo box (`MSV_SUDO=1`) also sets one root script running read-only `pvesh` calls. adguardhome-sync needs only Docker access. `MSV_BORGMATIC=1`, added by hand to the command, adds a root timer running every 6 h, because Borg cannot run in the agent's sandbox; then pick « Through the machine's agent » in the borgmatic connector.
+**Proxmox VE, adguardhome-sync, borgmatic.** On a Proxmox host, `MSV_SUDO=1` (always in the command) also sets one root script running read-only `pvesh` calls. adguardhome-sync needs only Docker access. `MSV_BORGMATIC=1`, added by hand to the command, adds a root timer running every 6 h, because Borg cannot run in the agent's sandbox; then pick « Through the machine's agent » in the borgmatic connector.
 
-**Local DNS.** Create its connector: it gives the command that lets the agent read it (`MSV_ADD=dns`). A root script finds AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND and CoreDNS on the machine, native or in Docker, and sends only their records and rules. It runs only when a connector asks for it: **AdGuard Home** in « Machine agent » mode, or **Local DNS (through the agent)** for the others. Technitium is read through its API.
+**Local DNS.** Which way each one is read:
 
-**Hypervisors.** With the sudo box ticked, the agent reads KVM, Incus and LXD. Proxmox and ESXi are best read by their connector (API, read-only access); the agent reads a Proxmox host only until that API answers. VirtualBox is read over SSH.
+| Your DNS | Read by | What it takes |
+|---|---|---|
+| AdGuard Home | its connector (API) | the account of its interface |
+| Technitium | its connector (API) | a token |
+| Pi-hole, dnsmasq, Unbound, BIND, CoreDNS | the agent of the machine, through the connector **Local DNS (through the agent)** | the command the connector gives (`MSV_ADD=dns`) |
 
-**Nginx Proxy Manager.** On a machine that has [npm-api.sh](https://github.com/Erreur32/nginx-proxy-manager-Bash-API), add the Nginx Proxy Manager connector in **Machine agent** mode: it gives the command to paste on the machine, which sets up npm-api.sh (`MSV_ADD=npm`; the NPM account is asked on the terminal and kept on the machine; give the NPM address when it is not `127.0.0.1:81`, the install checks that NPM answers there). A script you already have can be used with `MSV_NPM=<path>` in the agent's install command. The agent then reads NPM as the owner of the script (exact sudo rules), MyServices needs neither SSH nor an NPM account, and only the lines of the advanced configs its checks use leave the machine.
+On the machine, a root script finds the DNS, native or in Docker, and sends only its records and rules. It runs only when a connector asks for it. AdGuard Home can also be read by the agent, or over SSH, when you do not want to give its account. The **Pi-hole** connector (version 6) gives its statistics, not its records.
+
+**Hypervisors.** The agent reads KVM, Incus and LXD. Proxmox and ESXi are best read by their connector (API, read-only access); the agent reads a Proxmox host only until that API answers. VirtualBox is read over SSH.
+
+**Nginx Proxy Manager.** It is read by its connector, through its API: directly when MyServices reaches the admin port (81), else over SSH. It takes a NPM account kept for MyServices, « View Only », without two-factor authentication. Its web traffic is another reading: it comes from the logs, through the Docker right of the agent.
+
+**NPM already read by an agent.** It keeps working, but the agent will stop reading it in a coming version: open its connector and choose « Move to the API » (the lists are the same). The dashboard then gives the command that takes the right back (`MSV_DROP=npm`).
 
 **Keeping npm-api.sh up to date** (script set up by the agent, path left empty):
 - Nothing to do: when a new MyServices version carries a newer npm-api.sh, the agent replaces it at its next report (every 5 min by default), as long as the agent itself is updated (automatic update, or « Update now »).
@@ -97,16 +107,16 @@ Ticked in the page when making the command (Collection › Agents and SSH › Ag
 |---|---|
 | `MSV_MINUTES` | minutes between two reports (default 5; Windows: `-Minutes`) |
 | `MSV_UPDATES=1` | accept the new scripts offered by the server (signed by the author) |
-| `MSV_AUTO=1` | ticked by default: turns on sudo, disk health and backups only if the machine has them (no root right given for nothing); an application (local DNS, Nginx Proxy Manager) is added by the command its connector gives; Docker stays ticked by hand |
+| `MSV_AUTO=1` | ticked by default: turns on sudo, disk health and backups only if the machine has them (no root right given for nothing); a local DNS is added by the command its connector gives; Docker stays ticked by hand |
 | `MSV_DOCKER=1` | add the agent's account to the `docker` group, to read the containers |
 | `MSV_SMART=1` | disk health with `smartctl` (exact sudo rule per disk); `MSV_ADD=smart` adds it to an agent already installed |
-| `MSV_ADD=dns`, `npm` or `backups` | add one reading to an agent already installed, token and options kept (`backups` with `MSV_BACKUP_DIRS=/a,/b`: folders added to the ones it may read) |
+| `MSV_ADD=dns` or `backups` | add one reading to an agent already installed, token and options kept (`backups` with `MSV_BACKUP_DIRS=/a,/b`: folders added to the ones it may read) |
 | `MSV_DROP=dns,npm,pve,fail2ban` | take these rights away from an agent already installed, the rest kept |
-| `MSV_SUDO=1` | read-only root reads, each rule only when its tool is there: ports (`ss`), needrestart, fail2ban, Proxmox (`pvesh`), KVM, Incus, LXD |
+| `MSV_SUDO=1` | always in the command of the page: read-only root reads, each rule only when its tool is there: ports (`ss`), needrestart, fail2ban, Proxmox (`pvesh`), KVM, Incus, LXD |
 | `MSV_BACKUPS=1`, `MSV_BACKUP_DIRS` | backup folders, from the list kept on the machine |
 | `MSV_BORGMATIC=1` | borgmatic, through a root timer every 6 h (by hand only, no longer a box of the page) |
 | `MSV_DNS=1` | local DNS servers (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND, CoreDNS) |
-| `MSV_NPM`, `MSV_NPM_AUTO=0` | Nginx Proxy Manager through npm-api.sh, and its automatic update |
+| `MSV_NPM`, `MSV_NPM_AUTO=0` | the old way to read Nginx Proxy Manager, on its way out: use its connector |
 | `MSV_UNINSTALL=1` | remove the agent (Windows: `-Uninstall`) |
 
 

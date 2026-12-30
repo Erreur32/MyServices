@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { configFor, modeOf, readingAgent } from "./connectorModes";
+import { configFor, modeOf, npmAdmin, offeredModes, readingAgent } from "./connectorModes";
 import type { AgentInfo } from "../types";
 import type { ConnectorType } from "../types";
 
@@ -9,9 +9,22 @@ const npm = {
     { id: "direct", label: "API directe", help: "", fields: ["url", "user", "password", "ip"], required: ["url", "user", "password"] },
     { id: "ssh", label: "API par SSH", help: "", fields: ["ssh", "url", "user", "password", "ip"], required: ["ssh", "url", "user", "password"] },
     { id: "script", label: "Script", help: "", fields: ["ssh", "api", "ip"], required: ["api"] },
-    { id: "agent", label: "Agent", help: "", fields: ["agent", "ip"], required: ["agent"] },
+    { id: "agent", label: "Agent", help: "", fields: ["agent", "ip"], required: ["agent"], legacy: true },
   ],
 } as unknown as ConnectorType;
+
+describe("a way on its way out", () => {
+  const ids = (config?: Record<string, unknown>) => offeredModes(npm, config).map((m) => m.id);
+  it("is offered only to a connector already set so", () => {
+    expect(ids()).toEqual(["direct", "ssh", "script"]);
+    expect(ids({ url: "http://10.0.0.5:81" })).toEqual(["direct", "ssh", "script"]);
+    expect(ids({ agent: "10.0.0.5" })).toEqual(["direct", "ssh", "script", "agent"]);
+  });
+  it("gives the API the address of the machine the agent was on", () => {
+    expect(npmAdmin("10.0.0.5")).toBe("http://10.0.0.5:81");
+    expect(npmAdmin("")).toBe("");
+  });
+});
 
 describe("modes d'un connecteur", () => {
   it("déduit le mode des réglages enregistrés", () => {
