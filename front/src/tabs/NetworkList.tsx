@@ -154,6 +154,20 @@ function tabOf(route: string, clients: Row[], devices: Row[]): Tab {
   return clients.length ? "clients" : "devices";
 }
 
+/** The list of the tab, as it is asked for */
+function Rows({ tab, flat, rows, onMachine }: Readonly<{ tab: Tab; flat: boolean; rows: Row[]; onMachine: OnMachine }>) {
+  if (!rows.length) return <p className="px-4 py-6 text-sm text-muted">{tx("Rien pour ce filtre.")}</p>;
+  if (tab === "devices") return <DeviceTable rows={rows} onMachine={onMachine} />;
+  return flat ? <ClientTable rows={rows} onMachine={onMachine} /> : <ClientGroups rows={rows} onMachine={onMachine} />;
+}
+
+/** The sources that list neither clients nor devices; the box and UniFi have their own page */
+function SourceCards({ cards }: Readonly<{ cards: ServiceStatus[] }>) {
+  const alone = cards.filter((c) => !c.box && c.connector !== "unifi");
+  if (!alone.length) return <Empty>{tx("Aucun client ni appareil lu pour l'instant.")}</Empty>;
+  return <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">{alone.map((c) => <ServiceCard key={`${c.connector}/${c.name}`} s={c} />)}</div>;
+}
+
 /** The figures of the page, each one filtering the list it counts */
 function Figures({ clients, devices, at, hours, on, pick }: Readonly<{
   clients: Row[]; devices: Row[]; at: string; hours: Period; on: (t: Tab, sel: Selected) => boolean; pick: (t: Tab, sel: Selected) => void;
@@ -186,17 +200,12 @@ export function NetworkList({ snap, rows, cards, head, route, hours, alert, onMa
   };
   const on = (t: Tab, sel: Selected) => tab === t && sameSel((t === "clients" ? fc : fd).sel, sel);
   const issues = networkIssues(rows, snap, cards, () => { fc.setQuery(""); fc.setSel(WEAK); open("clients"); });
-  const alone = cards.filter((c) => !c.box && c.connector !== "unifi");   // those have their own page
   if (!clients.length && !devices.length)   // a source with neither (OPNsense, Tailscale…): its card is all there is to show
-    return <PageFrame head={head} issues={issues}>{alone.length ? <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">{alone.map((c) => <ServiceCard key={`${c.connector}/${c.name}`} s={c} />)}</div> : <Empty>{tx("Aucun client ni appareil lu pour l'instant.")}</Empty>}</PageFrame>;
-  let content: ReactNode;
-  if (!f.shown.length) content = <p className="px-4 py-6 text-sm text-muted">{tx("Rien pour ce filtre.")}</p>;
-  else if (tab === "devices") content = <DeviceTable rows={f.shown} onMachine={onMachine} />;
-  else content = flat ? <ClientTable rows={f.shown} onMachine={onMachine} /> : <ClientGroups rows={f.shown} onMachine={onMachine} />;
+    return <PageFrame head={head} issues={issues}><SourceCards cards={cards} /></PageFrame>;
   return (
     <PageFrame head={head} issues={issues} figures={<Figures clients={clients} devices={devices} at={snap.data.generated} hours={hours} on={on} pick={pick} />}
       tabs={clients.length > 0 && devices.length > 0 && <ViewTabs label={tx("Équipements et appareils")} views={TABS} view={tab} dots={weak ? { clients: "warn" } : {}} marks={{ clients: <Count n={clients.length} tone="off" />, devices: <Count n={devices.length} tone="off" /> }} onPick={open} />}>
-      <ListCard title={tab === "clients" ? tx("Clients") : tx("Appareils")} n={f.shown.length} tools={filters.tools} panel={filters.panel}>{content}</ListCard>
+      <ListCard title={tab === "clients" ? tx("Clients") : tx("Appareils")} n={f.shown.length} tools={filters.tools} panel={filters.panel}><Rows tab={tab} flat={flat} rows={f.shown} onMachine={onMachine} /></ListCard>
     </PageFrame>
   );
 }
