@@ -82,7 +82,7 @@ export function needsLink(h: { ip: string; name?: string; title?: string | null;
 
 /** The saved Home Assistant connector of a machine, even switched off (the collection then says nothing of it): its access is set, nothing is left to do */
 export const haConnector = <T extends { type: string; config: Record<string, unknown> }>(ip: string, saved: T[]): T | undefined =>
-  saved.find((i) => i.type === "home-assistant" && String(i.config.url ?? "").includes(ip));
+  saved.find(({ type, config: { url } }) => type === "home-assistant" && typeof url === "string" && url.includes(ip));
 
 /** Équipement lu plus tard par l'API MynetworK (UniFi) : SSH n'est pas nécessaire à sa surveillance, il reste possible.
  *  Reconnu par l'appli, ou, pour un ancien résultat de scan, par son nom ou le titre de sa page. */

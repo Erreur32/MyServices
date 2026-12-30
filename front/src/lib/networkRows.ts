@@ -11,7 +11,9 @@ type Gear = { name?: string | null; model?: string | null; type?: string | null;
   clients?: number | null; uptime?: number | null; online?: boolean; updatable?: boolean; upgradable?: boolean | null; upgrade_to_firmware?: string | null };
 type Client = { name?: string | null; ip?: string | null; mac?: string | null; wired?: boolean | null; essid?: string | null; signal_dbm?: number | null;
   ap_mac?: string | null; switch_mac?: string | null; switch_port?: number | null };
-type UnifiLists = { clients?: Client[]; devices?: Gear[] } | null | undefined;
+type UnifiLists = { clients?: Client[]; devices?: Gear[] } | null;
+type Read<T> = Map<string, T & { source: string }>;   // by MAC, with the source that told it last
+type Followed = Map<string, string>;                  // address -> followed machine
 
 /** One line of the page, whatever its source: the filters apply to all of them */
 export interface Row {
@@ -31,35 +33,60 @@ export const WEAK_DBM = -75;   // a Wi-Fi link under this is poor (drops, low ra
 const mac = (m?: string | null) => (m || "").toLowerCase();
 const gearUp = (g: Gear) => g.online ?? !/offline|disconnect|interrupt|isolat/i.test(String(g.state ?? "online"));
 
+/** What each source says of UniFi: MynetworK first, then the UniFi connector (direct, so fresher) */
+function unifiLists(snap: Snapshot, cards: ServiceStatus[]): [string, UnifiLists | undefined][] {
+  const byNetwork = (snap.data.network ?? []).map((c): [string, UnifiLists] => [c.label,
+    { clients: c.unifi?.clients as Client[] | undefined, devices: c.unifi?.devices?.map((d) => withSystem(d, c.unifi?.system ?? undefined)) }]);   // the gateway's own update is in the system summary
+  const direct = cards.filter((c) => c.connector === "unifi").map((c): [string, UnifiLists | undefined] => [c.label, (c as ServiceStatus & { unifi?: UnifiLists }).unifi]);
+  return [...byNetwork, ...direct];
+}
+
+/** The equipment and the clients of these lists, merged by MAC: the last source wins */
+function mergeUnifi(lists: [string, UnifiLists | undefined][]): { gear: Read<Gear>; clients: Read<Client> } {
+  const gear: Read<Gear> = new Map(), clients: Read<Client> = new Map();
+  for (const [source, u] of lists) {
+    for (const d of u?.devices ?? []) {
+      const k = mac(d.mac) || `${source}/${d.name}`, before = gear.get(k);
+      gear.set(k, { ...before, ...d, updatable: d.updatable ?? d.upgradable ?? before?.updatable, source });
+    }
+    for (const c of u?.clients ?? []) { const k = mac(c.mac) || `${c.ip}/${c.name}`; clients.set(k, { ...clients.get(k), ...c, source }); }
+  }
+  return { gear, clients };
+}
+
+const machineAt = (followed: Followed, ip?: string | null): string | null => (ip && followed.get(ip)) || null;
+
+const gearRow = (k: string, g: Gear & { source: string }, followed: Followed): Row => ({
+  key: `g/${k}`, kind: "gear", name: g.name || g.mac || "?", ip: g.ip || "", mac: g.mac || "", up: gearUp(g), source: g.source,
+  vendor: [g.model, g.type].filter(Boolean).join(" · "), via: "", detail: "", machine: machineAt(followed, g.ip), gear: g,
+});
+
+type Link = Pick<Row, "kind" | "via" | "signal" | "ssid" | "port" | "detail">;
+type NameOf = (m?: string | null) => string;   // the equipment behind a MAC, "" when it is not known
+
+const wiredLink = (c: Client, nameOf: NameOf): Link => ({ kind: "wired", via: nameOf(c.switch_mac) || tx("switch inconnu"), signal: null, ssid: undefined, port: c.switch_port ?? undefined,
+  detail: c.switch_port == null ? "" : tx("port {0}", c.switch_port) });
+
+const wifiLink = (c: Client, nameOf: NameOf): Link => ({ kind: "wifi", via: nameOf(c.ap_mac) || tx("borne inconnue"), signal: c.signal_dbm, ssid: c.essid ?? undefined, port: undefined,
+  detail: [c.essid, c.signal_dbm == null ? "" : `${c.signal_dbm} dBm`].filter(Boolean).join(" · ") });
+
+const clientRow = (k: string, c: Client & { source: string }, followed: Followed, nameOf: NameOf): Row => ({
+  key: `c/${k}`, name: c.name || c.mac || "?", ip: c.ip || "", mac: c.mac || "", up: true, source: c.source, vendor: "", machine: machineAt(followed, c.ip),
+  ...(c.wired ? wiredLink(c, nameOf) : wifiLink(c, nameOf)),
+});
+
+/** The devices a scanner of the network found */
+const deviceRows = (snap: Snapshot, followed: Followed): Row[] => (snap.data.network ?? []).flatMap((c) => (c.devices ?? []).map((d): Row => (
+  { key: `d/${c.name}/${d.ip}`, kind: "device", name: d.hostname || "", ip: d.ip, mac: d.mac || "", up: d.status === "online", source: c.label,
+    vendor: d.vendor || "", via: "", detail: d.ping_ms == null ? "" : `${Math.round(d.ping_ms)} ms`, machine: machineAt(followed, d.ip) })));
+
 /** Rows of every source: UniFi equipment and clients (MynetworK and the UniFi connector merged by MAC, the direct connector last: fresher)
  * and the devices of the network inventory */
 export function buildRows(snap: Snapshot, cards: ServiceStatus[]): Row[] {
-  const net = snap.data.network ?? [];
-  const followed = new Map(snap.data.machine_list.map((m) => [m.ip, m.name]));
-  const lists: [string, UnifiLists][] = [...net.map((c): [string, UnifiLists] => [c.label, { clients: c.unifi?.clients as Client[] | undefined, devices: c.unifi?.devices?.map((d) => withSystem(d, c.unifi?.system ?? undefined)) }]),   // the gateway's own update is in the system summary
-    ...cards.filter((c) => c.connector === "unifi").map((c): [string, UnifiLists] => [c.label, (c as ServiceStatus & { unifi?: UnifiLists }).unifi])];
-  const gear = new Map<string, Gear & { source: string }>(), clients = new Map<string, Client & { source: string }>();
-  for (const [source, u] of lists) {
-    for (const d of u?.devices ?? []) { const k = mac(d.mac) || `${source}/${d.name}`; gear.set(k, { ...gear.get(k), ...d, updatable: d.updatable ?? d.upgradable ?? gear.get(k)?.updatable, source }); }
-    for (const c of u?.clients ?? []) { const k = mac(c.mac) || `${c.ip}/${c.name}`; clients.set(k, { ...clients.get(k), ...c, source }); }
-  }
-  const nameOf = (m?: string | null) => (m && gear.get(mac(m))?.name) || "";
-  const rows: Row[] = [...gear.entries()].map(([k, g]) => ({
-    key: `g/${k}`, kind: "gear", name: g.name || g.mac || "?", ip: g.ip || "", mac: g.mac || "", up: gearUp(g), source: g.source,
-    vendor: [g.model, g.type].filter(Boolean).join(" · "), via: "", detail: "", machine: (g.ip && followed.get(g.ip)) || null, gear: g,
-  }));
-  for (const [k, c] of clients) {
-    const via = nameOf(c.wired ? c.switch_mac : c.ap_mac);
-    rows.push({ key: `c/${k}`, kind: c.wired ? "wired" : "wifi", name: c.name || c.mac || "?", ip: c.ip || "", mac: c.mac || "", up: true, source: c.source,
-      vendor: "", via: via || (c.wired ? tx("switch inconnu") : tx("borne inconnue")), machine: (c.ip && followed.get(c.ip)) || null, signal: c.wired ? null : c.signal_dbm,
-      ssid: c.wired ? undefined : c.essid ?? undefined, port: c.wired ? c.switch_port ?? undefined : undefined,
-      detail: c.wired ? (c.switch_port != null ? tx("port {0}", c.switch_port) : "") : [c.essid, c.signal_dbm != null ? `${c.signal_dbm} dBm` : ""].filter(Boolean).join(" · ") });
-  }
-  for (const c of net) for (const d of c.devices ?? []) {
-    rows.push({ key: `d/${c.name}/${d.ip}`, kind: "device", name: d.hostname || "", ip: d.ip, mac: d.mac || "", up: d.status === "online", source: c.label,
-      vendor: d.vendor || "", via: "", detail: d.ping_ms != null ? `${Math.round(d.ping_ms)} ms` : "", machine: followed.get(d.ip) || null });
-  }
-  return rows;
+  const followed: Followed = new Map(snap.data.machine_list.map((m) => [m.ip, m.name]));
+  const { gear, clients } = mergeUnifi(unifiLists(snap, cards));
+  const nameOf: NameOf = (m) => (m && gear.get(mac(m))?.name) || "";
+  return [...[...gear].map(([k, g]) => gearRow(k, g, followed)), ...[...clients].map(([k, c]) => clientRow(k, c, followed, nameOf)), ...deviceRows(snap, followed)];
 }
 
 export const isWeak = (r: Row): boolean => r.kind === "wifi" && r.signal != null && r.signal < WEAK_DBM;

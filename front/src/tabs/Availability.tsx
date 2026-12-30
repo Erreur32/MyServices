@@ -130,10 +130,10 @@ function Legend() {
 function List({ rows, step, latest, filters }: Readonly<{ rows: Item[]; step: Report["step"]; latest: number; filters: ReturnType<typeof useListFilters> }>) {
   const { sorted, ...sort } = useSort(rows, rowKey, "uptime");
   const cells = (x: Item): ReactNode[] => {
-    const [kind, Icon] = KIND[rowKind(x)], sub = [x.machine, x.target].filter(Boolean).join(" · ");
+    const [kind, Icon] = KIND[rowKind(x)], sub = [x.machine, x.target].filter(Boolean).join(" · "), now = `${answers(x, latest)}` as const;
     return [
       <span key="n" className="flex min-w-0 items-center gap-2">
-        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${NOW_COLOR[`${answers(x, latest)}`]}`} title={lastSeen(x)} />
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${NOW_COLOR[now]}`} title={lastSeen(x)} />
         <span className="min-w-0 flex-1"><b className="block truncate font-semibold" title={nameOf(x)}>{nameOf(x)}</b><span className="block truncate text-xs text-dim" title={sub}>{sub}</span></span>
         <span title={kind} className="shrink-0 text-dim"><Icon size={14} aria-label={kind} /></span>
       </span>,

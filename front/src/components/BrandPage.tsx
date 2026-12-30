@@ -13,7 +13,7 @@ import { Count } from "./ui";
 import { ViewTabs, type TabDef } from "./ViewTabs";
 
 /** One kind of device: its tab (shown when there is something in it) and its content */
-export interface BrandTab { id: string; label: string; icon: LucideIcon; n: number; body: () => ReactNode }
+export interface BrandTab { id: string; label: string; icon: LucideIcon; n: number; body: ReactNode }
 
 export function BrandPage({ snap, name, logo, connector, base, part, devices, cameras, issues, figures, tabs, empty }: Readonly<{
   snap: Snapshot; name: string; logo: string; connector: string; base: string; part: string;   // base/part: the address of the page and of its tab
@@ -25,7 +25,7 @@ export function BrandPage({ snap, name, logo, connector, base, part, devices, ca
     <PageFrame issues={issues} figures={figures}
       head={<PageHead icon={House} logo={appIcon([logo])} title={name} tags={<HeadTags counts={[plural(devices, "appareil")]} at={snap.data.generated} />} actions={snap.me.role === "admin" ? <ConnectorsLink types={[connector]} /> : undefined} />}
       tabs={shown.length > 1 && <ViewTabs label={tx("Rubriques de {0}", name)} views={views} view={tab.id} marks={marks} onPick={(v) => { location.hash = `${base}/${v}`; }} />}>
-      {tab ? tab.body() : empty}
+      {tab ? tab.body : empty}
       <CamerasLink n={cameras} />
     </PageFrame>
   );

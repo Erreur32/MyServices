@@ -114,7 +114,7 @@ function State({ m }: Readonly<{ m: NetatmoModule }>) {
 }
 
 const battery = (m: NetatmoModule): string => (m.battery == null ? "-" : `${Math.round(m.battery)} %`);
-const OWN_COLUMN = ["temperature", "humidity", "co2"];
+const OWN_COLUMN = new Set(["temperature", "humidity", "co2"]);
 
 function Sensors({ list, curves }: Readonly<{ list: NetatmoModule[]; curves: Curves }>) {
   const { sorted, ...sort } = useSort(list, moduleKey, "");
@@ -126,7 +126,7 @@ function Sensors({ list, curves }: Readonly<{ list: NetatmoModule[]; curves: Cur
       <SparkLine key="c" points={curves[m.id ?? ""]?.temperature} label={(lo, hi) => tx("{0} sur 24 h : de {1} à {2}", m.name, lo, hi)} />,
       said.get("humidity") ?? "-",
       <span key="o" className={co2 === null ? "" : TONE_TEXT[co2Tone(co2)]}>{said.get("co2") ?? "-"}</span>,
-      <span key="r" className="text-xs text-muted">{measures(m).filter((x) => !OWN_COLUMN.includes(x.key)).map((x) => `${x.label} ${x.value}`).join(" · ") || "-"}</span>,
+      <span key="r" className="text-xs text-muted">{measures(m).filter((x) => !OWN_COLUMN.has(x.key)).map((x) => `${x.label} ${x.value}`).join(" · ") || "-"}</span>,
       battery(m), <State key="s" m={m} />,
     ];
   };
@@ -185,12 +185,12 @@ export function Netatmo({ snap, part = "" }: Readonly<{ snap: Snapshot; part?: s
     <BrandPage snap={snap} name={src.name} logo={src.logo} connector="netatmo" base="domotique/netatmo" part={part} issues={houseIssues(h)}
       devices={h.sensors.length + covers + h.others.length} cameras={h.cameras.length}
       tabs={[
-        { id: "sensors", label: tx("Capteurs"), icon: Thermometer, n: h.sensors.length, body: () => <Sensors list={h.sensors} curves={curves} /> },
-        { id: "curves", label: tx("Courbes sur 24 h"), icon: ChartLine, n: measured.length, body: () => (
+        { id: "sensors", label: tx("Capteurs"), icon: Thermometer, n: h.sensors.length, body: <Sensors list={h.sensors} curves={curves} /> },
+        { id: "curves", label: tx("Courbes sur 24 h"), icon: ChartLine, n: measured.length, body: (
           <div className="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">{measured.map((mt) => <Chart key={mt.key} metric={mt} sensors={h.sensors.filter((m) => numberOf(m, mt.key) !== null)} curves={curves} colors={colors} />)}</div>) },
-        { id: "covers", label: tx("Volets et stores"), icon: Blinds, n: covers, body: () => <Covers shutters={h.shutters} blinds={h.blinds} /> },
-        { id: "heating", label: tx("Chauffage"), icon: Flame, n: h.rooms.length, body: () => <Heating rooms={h.rooms} /> },
-        { id: "others", label: tx("Autres appareils"), icon: Cpu, n: h.others.length, body: () => <Others list={h.others} /> },
+        { id: "covers", label: tx("Volets et stores"), icon: Blinds, n: covers, body: <Covers shutters={h.shutters} blinds={h.blinds} /> },
+        { id: "heating", label: tx("Chauffage"), icon: Flame, n: h.rooms.length, body: <Heating rooms={h.rooms} /> },
+        { id: "others", label: tx("Autres appareils"), icon: Cpu, n: h.others.length, body: <Others list={h.others} /> },
       ]}
       empty={<Empty>{tx("Aucun appareil lu : relie le connecteur Netatmo ou Home Assistant dans Connecteurs.")}</Empty>} />
   );

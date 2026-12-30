@@ -276,7 +276,7 @@ function GroupTitle({ label, open, levels, onToggle }: Readonly<{ label: string;
     <button type="button" onClick={onToggle} aria-expanded={open} title={open ? tx("Replier") : tx("Déplier")}
       className="-mx-1 mb-1 mt-4 flex items-center gap-2 border-y border-line bg-line/50 px-3 py-1.5 text-left text-xs font-bold uppercase tracking-wider text-txt hover:bg-line">
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {!open && levels.map((l) => <span key={l} role="img" aria-label={levelText(l)} className={`h-2.5 w-2.5 shrink-0 rounded-full ${l === "crit" ? "bg-bad" : "bg-warn"}`} />)}
+      {!open && levels.map((l) => <span key={l} className={`relative h-2.5 w-2.5 shrink-0 rounded-full ${l === "crit" ? "bg-bad" : "bg-warn"}`}><span className="sr-only">{levelText(l)}</span></span>)}
       <ChevronRight size={14} aria-hidden className={`shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
     </button>
   );

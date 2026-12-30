@@ -78,7 +78,7 @@ class Analytics(StatusConnector):
     def points(self, h: dict, site: str, minutes: int) -> list[tuple[str, float]]:
         raise NotImplementedError
 
-    def parts(self, h: dict, site: str, minutes: int) -> dict[str, list[tuple[str, float]]]:
+    def visits_by(self, h: dict, site: str, minutes: int) -> dict[str, list[tuple[str, float]]]:
         """{"pages", "sources", "countries", "devices"}: (name, visits)"""
         raise NotImplementedError
 
@@ -103,7 +103,7 @@ class Analytics(StatusConnector):
 
     def breakdown(self, site: str, minutes: int) -> dict:
         h = self.headers()
-        found = self.parts(h, site, minutes)
+        found = self.visits_by(h, site, minutes)
         if len(found["sources"]) < ASKED_ROWS:   # both tools leave out the visits without a source: the rest of what they count
             known = sum(n for _, n in found["sources"])
             found["sources"].append(("", self.figures(h, site, minutes)[self.counted] - known))
@@ -182,7 +182,7 @@ class Rybbit(Analytics):
         d = self.get_opt(self._path(site, "/overview/time-series", bucket="hour" if minutes <= DAY else "day", **self._window(minutes)), h)
         return [(str(x.get("time")), num(x.get("users"), 0)) for x in rows(d)]
 
-    def parts(self, h: dict, site: str, minutes: int) -> dict[str, list[tuple[str, float]]]:
+    def visits_by(self, h: dict, site: str, minutes: int) -> dict[str, list[tuple[str, float]]]:
         out = {}
         for part, name in self.PARTS.items():
             d = self.get(self._path(site, "/metric", parameter=name, limit=ASKED_ROWS, **self._window(minutes)), h)
@@ -255,7 +255,7 @@ class Umami(Analytics):
         d = self.get_opt(self._path(site, "pageviews", minutes, unit="hour" if minutes <= DAY else "day", timezone="UTC"), h)
         return [(str(p.get("x")), num(p.get("y"), 0)) for p in rows(d.get("sessions") if isinstance(d, dict) else None)]
 
-    def parts(self, h: dict, site: str, minutes: int) -> dict[str, list[tuple[str, float]]]:
+    def visits_by(self, h: dict, site: str, minutes: int) -> dict[str, list[tuple[str, float]]]:
         out = {}
         for part, names in self.PARTS.items():
             found = next((r for n in names if (r := rows(self.get_opt(self._path(site, "metrics", minutes, type=n, limit=ASKED_ROWS), h)))), [])

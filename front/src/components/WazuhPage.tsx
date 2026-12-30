@@ -155,7 +155,8 @@ function Figures({ w, rows }: Readonly<{ w: ServiceStatus; rows: WazuhRow[] }>) 
 export function WazuhPage({ snap, admin }: Readonly<{ snap: Snapshot; admin: boolean }>) {
   const list = (snap.data.services_status ?? []).filter((s) => s.connector === "wazuh");
   const w = list[0], rows = wazuhRows(list, snap.data.machine_list), a = w?.alerts;
-  const head = <PageHead icon={ShieldCheck} title="Wazuh" tags={w && <HeadTags sources={[`${w.instance ?? w.name}${w.version ? ` ${w.version}` : ""}`]} others={w.stale ? [tx("relevé périmé")] : []} at={snap.data.generated} />}
+  const version = w?.version ? ` ${w.version}` : "";
+  const head = <PageHead icon={ShieldCheck} title="Wazuh" tags={w && <HeadTags sources={[`${w.instance ?? w.name}${version}`]} others={w.stale ? [tx("relevé périmé")] : []} at={snap.data.generated} />}
     actions={admin && <ConnectorsLink types={["wazuh"]} />} />;
   if (!w) return <PageFrame head={head}><Empty>{tx("Aucun Wazuh n'est relié : ajoutez le connecteur Wazuh dans Réglages, Connecteurs.")}</Empty></PageFrame>;
   return (

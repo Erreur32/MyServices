@@ -97,8 +97,8 @@ export function Tapo({ snap, part = "" }: Readonly<{ snap: Snapshot; part?: stri
         {s.month_kwh !== null && <StatTile n={`${n(s.month_kwh, 1)} kWh`} label={tx("Ce mois")} sub={tx("depuis le 1er")} />}
       </>}
       tabs={[
-        { id: "plugs", label: tx("Prises"), icon: Plug, n: g.plugs.length, body: () => <Plugs list={g.plugs} /> },
-        { id: "others", label: tx("Autres appareils"), icon: Lightbulb, n: g.others.length, body: () => <Others list={g.others} /> },
+        { id: "plugs", label: tx("Prises"), icon: Plug, n: g.plugs.length, body: <Plugs list={g.plugs} /> },
+        { id: "others", label: tx("Autres appareils"), icon: Lightbulb, n: g.others.length, body: <Others list={g.others} /> },
       ]}
       empty={<Empty>{tx("Aucun appareil Tapo lu pour le moment.")}</Empty>} />
   );

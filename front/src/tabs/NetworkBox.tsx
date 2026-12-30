@@ -75,7 +75,7 @@ function Hero({ c, b, publicIp, uptime }: Readonly<{ c: ServiceStatus; b: BoxRea
 }
 
 /** Every sensor and fan: the strip at the top only gives the hottest */
-function HeatSection({ sys }: Readonly<{ sys?: FreeboxInfo["system"] }>) {
+function HeatSection({ sys }: Readonly<{ sys: FreeboxInfo["system"] }>) {
   const sensors = sys?.sensors ?? [], fans = sys?.fans ?? [];
   if (!sensors.length && !fans.length) return null;
   return (

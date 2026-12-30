@@ -47,7 +47,7 @@ function keyOf(r: Row, k: string): string | number {
   if (k === "signal") return r.signal ?? 0;
   if (k === "port") return r.port ?? 999;   // no port told: last
   if (k === "machine") return r.machine ?? "~";
-  return String(r[k as keyof Row] ?? "").toLowerCase();
+  return (r[k as "name" | "kind" | "via" | "vendor" | "mac" | "ssid"] ?? "").toLowerCase();
 }
 
 const open = (t: Tab) => { location.hash = `network/list/${t}`; };
@@ -154,11 +154,25 @@ function tabOf(route: string, clients: Row[], devices: Row[]): Tab {
   return clients.length ? "clients" : "devices";
 }
 
+/** The figures of the page, each one filtering the list it counts */
+function Figures({ clients, devices, at, hours, on, pick }: Readonly<{
+  clients: Row[]; devices: Row[]; at: string; hours: Period; on: (t: Tab, sel: Selected) => boolean; pick: (t: Tab, sel: Selected) => void;
+}>) {
+  const weak = clients.filter(isWeak).length, wifi = clients.filter((r) => r.kind === "wifi").length, up = devices.filter((r) => r.up).length, unfollowed = devices.filter((r) => r.up && !r.machine).length;
+  const hist = useNetworkHistory(hours, at), now = Math.floor(Date.now() / 1000), first = (p: TilePoint) => p[1];
+  return <>
+    {clients.length > 0 && <HistoryTile n={clients.length} label={tx("Clients")} fact={tx("{0} wifi · {1} filaires", wifi, clients.length - wifi)} kind="curve" points={hist?.clients ?? null} hours={hours} now={now} figure={first} fmt={(p) => plural(p[1], "client")} goodHigh onClick={() => pick("clients", {})} pressed={on("clients", {})} />}
+    {wifi > 0 && <StatTile n={weak} label={tx("Wi-Fi faible")} sub={tx("sous {0} dBm", WEAK_DBM)} tone={weak ? "warn" : "ok"} onClick={() => pick("clients", WEAK)} pressed={on("clients", WEAK)} />}
+    {devices.length > 0 && <HistoryTile n={`${up}/${devices.length}`} label={tx("Appareils en ligne")} fact={tx("{0} hors ligne", devices.length - up)} kind="curve" dips={false} points={hist?.devices ?? null} hours={hours} now={now} figure={first} fmt={(p) => `${p[1]}/${p[2]}`} goodHigh onClick={() => pick("devices", OFFLINE)} pressed={on("devices", OFFLINE)} />}
+    {devices.length > 0 && <StatTile n={unfollowed} label={tx("Pas suivis")} sub={tx("en ligne, sans machine")} onClick={() => pick("devices", UNFOLLOWED)} pressed={on("devices", UNFOLLOWED)} />}
+  </>;
+}
+
 export function NetworkList({ snap, rows, cards, head, route, hours, alert, onMachine }: Readonly<{
   snap: Snapshot; rows: Row[]; cards: ServiceStatus[]; head: ReactNode; route: string; hours: Period; alert: boolean; onMachine: OnMachine;
 }>) {
   const clients = useMemo(() => rows.filter((r) => r.kind === "wifi" || r.kind === "wired"), [rows]), devices = useMemo(() => rows.filter((r) => r.kind === "device"), [rows]);
-  const weak = clients.filter(isWeak).length, wifi = clients.filter((r) => r.kind === "wifi").length, up = devices.filter((r) => r.up).length, unfollowed = devices.filter((r) => r.up && !r.machine).length;
+  const weak = clients.filter(isWeak).length;
   const fc = useFilter(clients, CLIENT_FACETS, textOf, alert && weak ? WEAK : {}), fd = useFilter(devices, DEVICE_FACETS, textOf);
   const [flat, setFlat] = useStoredFlag("ms.network.clientsFlat", false);
   const tab = tabOf(route, clients, devices), f = tab === "clients" ? fc : fd;
@@ -171,23 +185,16 @@ export function NetworkList({ snap, rows, cards, head, route, hours, alert, onMa
     open(t);
   };
   const on = (t: Tab, sel: Selected) => tab === t && sameSel((t === "clients" ? fc : fd).sel, sel);
-  const hist = useNetworkHistory(hours, snap.data.generated), now = Math.floor(Date.now() / 1000), first = (p: TilePoint) => p[1];
   const issues = networkIssues(rows, snap, cards, () => { fc.setQuery(""); fc.setSel(WEAK); open("clients"); });
   const alone = cards.filter((c) => !c.box && c.connector !== "unifi");   // those have their own page
   if (!clients.length && !devices.length)   // a source with neither (OPNsense, Tailscale…): its card is all there is to show
     return <PageFrame head={head} issues={issues}>{alone.length ? <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">{alone.map((c) => <ServiceCard key={`${c.connector}/${c.name}`} s={c} />)}</div> : <Empty>{tx("Aucun client ni appareil lu pour l'instant.")}</Empty>}</PageFrame>;
-  const figures = <>
-    {clients.length > 0 && <HistoryTile n={clients.length} label={tx("Clients")} fact={tx("{0} wifi · {1} filaires", wifi, clients.length - wifi)} kind="curve" points={hist?.clients ?? null} hours={hours} now={now} figure={first} fmt={(p) => plural(p[1], "client")} goodHigh onClick={() => pick("clients", {})} pressed={on("clients", {})} />}
-    {wifi > 0 && <StatTile n={weak} label={tx("Wi-Fi faible")} sub={tx("sous {0} dBm", WEAK_DBM)} tone={weak ? "warn" : "ok"} onClick={() => pick("clients", WEAK)} pressed={on("clients", WEAK)} />}
-    {devices.length > 0 && <HistoryTile n={`${up}/${devices.length}`} label={tx("Appareils en ligne")} fact={tx("{0} hors ligne", devices.length - up)} kind="curve" dips={false} points={hist?.devices ?? null} hours={hours} now={now} figure={first} fmt={(p) => `${p[1]}/${p[2]}`} goodHigh onClick={() => pick("devices", OFFLINE)} pressed={on("devices", OFFLINE)} />}
-    {devices.length > 0 && <StatTile n={unfollowed} label={tx("Pas suivis")} sub={tx("en ligne, sans machine")} onClick={() => pick("devices", UNFOLLOWED)} pressed={on("devices", UNFOLLOWED)} />}
-  </>;
   let content: ReactNode;
   if (!f.shown.length) content = <p className="px-4 py-6 text-sm text-muted">{tx("Rien pour ce filtre.")}</p>;
   else if (tab === "devices") content = <DeviceTable rows={f.shown} onMachine={onMachine} />;
   else content = flat ? <ClientTable rows={f.shown} onMachine={onMachine} /> : <ClientGroups rows={f.shown} onMachine={onMachine} />;
   return (
-    <PageFrame head={head} issues={issues} figures={figures}
+    <PageFrame head={head} issues={issues} figures={<Figures clients={clients} devices={devices} at={snap.data.generated} hours={hours} on={on} pick={pick} />}
       tabs={clients.length > 0 && devices.length > 0 && <ViewTabs label={tx("Équipements et appareils")} views={TABS} view={tab} dots={weak ? { clients: "warn" } : {}} marks={{ clients: <Count n={clients.length} tone="off" />, devices: <Count n={devices.length} tone="off" /> }} onPick={open} />}>
       <ListCard title={tab === "clients" ? tx("Clients") : tx("Appareils")} n={f.shown.length} tools={filters.tools} panel={filters.panel}>{content}</ListCard>
     </PageFrame>

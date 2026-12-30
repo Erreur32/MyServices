@@ -19,8 +19,9 @@ const TOOL = "inline-flex h-8 min-w-8 items-center justify-center gap-1.5 whites
 /** One filter: a label with its dot and its number, tinted once on; a second click turns it off */
 export function FilterTag({ on, count, tone = "info", mark, label, title, onClick }: Readonly<{ on: boolean; count?: number; tone?: Tone; mark?: ReactNode; label: ReactNode; title?: string; onClick: () => void }>) {
   const idle = `border-line bg-bg2 text-muted hover:border-link hover:text-txt ${count === 0 ? "opacity-50" : ""}`;
+  const lit = `${TONE[tone]} !text-txt`;
   return (
-    <button type="button" aria-pressed={on} title={title} onClick={onClick} className={`${TAG} ${on ? `${TONE[tone]} !text-txt` : idle}`}>
+    <button type="button" aria-pressed={on} title={title} onClick={onClick} className={`${TAG} ${on ? lit : idle}`}>
       {mark ?? <Dot tone={tone} />}{label}{count !== undefined && <span className="font-mono text-[11px] font-normal text-dim">{count}</span>}
     </button>
   );
@@ -136,8 +137,8 @@ export function FilterPanel<T>({ f, menus = [], options = [], optionsLabel = "" 
  *  `extra`: what else narrows the list (HeadChip); `aside`: how it is shown (cards or table, grouping);
  *  `searchOpen`: a page one comes to in order to search */
 export function useListFilters<T>(f: Filter<T>, { placeholder, extra, aside, searchOpen, ...panel }: Readonly<{ placeholder: string; extra?: ReactNode; aside?: ReactNode; searchOpen?: boolean; menus?: string[]; options?: FilterOption[]; optionsLabel?: string }>): { tools: ReactNode; panel: ReactNode } {
-  const [wanted, setOpen] = useState(false), anyFilter = !!panel.options?.length || f.chips.some((g) => filtersBy(f, g)), open = wanted && anyFilter;   // nothing to filter by: no button
-  return { tools: <HeadTools f={f} anyFilter={anyFilter} placeholder={placeholder} open={open} setOpen={setOpen} extra={extra} aside={aside} searchOpen={searchOpen} />, panel: open ? <FilterPanel f={f} {...panel} /> : null };
+  const [wanted, setWanted] = useState(false), anyFilter = !!panel.options?.length || f.chips.some((g) => filtersBy(f, g)), open = wanted && anyFilter;   // nothing to filter by: no button
+  return { tools: <HeadTools f={f} anyFilter={anyFilter} placeholder={placeholder} open={open} setOpen={setWanted} extra={extra} aside={aside} searchOpen={searchOpen} />, panel: open ? <FilterPanel f={f} {...panel} /> : null };
 }
 
 /** The same card for a list that is not a table: the header strip, the filters, then the list */
