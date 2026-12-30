@@ -44,7 +44,10 @@ function Figures({ h, tapo }: Readonly<{ h: ReturnType<typeof house>; tapo: Tapo
   );
 }
 
-const FACETS: Facet<DeviceRow>[] = [{ key: "brand", label: tx("Marque"), get: (r) => r.brand }, { key: "room", label: tx("Pièce"), get: (r) => r.room || "" }];
+const FACETS: Facet<DeviceRow>[] = [
+  { key: "look", label: tx("Seulement"), get: (r) => (r.tone === "bad" || r.tone === "warn" ? "on" : ""), name: () => tx("À regarder"), tone: () => "warn" },
+  { key: "kind", label: tx("Type"), get: (r) => r.kind }, { key: "brand", label: tx("Marque"), get: (r) => r.brand }, { key: "room", label: tx("Pièce"), get: (r) => r.room || "" },
+];
 const deviceText = (r: DeviceRow) => `${r.name} ${r.room} ${r.kind}`;
 
 export function DomotiqueDiagnostic({ snap }: Readonly<{ snap: Snapshot }>) {

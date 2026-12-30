@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { useFilter, type Facet, type Selected } from "../lib/filter";
+import { splits, useFilter, type Facet, type Selected } from "../lib/filter";
 import { FilterPanel, HeadTools } from "./ListFilters";
 
 interface Row { name: string; state: string; machine: string }
@@ -30,6 +30,13 @@ describe("the search and filters of a list, in its header", () => {
     const sel = { state: ["bad"] }, shut = tools(sel);
     for (const t of ["State : Down", "sur", "Tout effacer"]) expect(shut, t).toContain(t);
     expect(tools(sel, true)).not.toContain("State : Down");
+  });
+  it("nothing to filter by: no button; a search does not take it away", () => {
+    const same: Row[] = [{ name: "a", state: "ok", machine: "srv" }, { name: "b", state: "ok", machine: "srv" }];
+    const Same = ({ rows }: Readonly<{ rows: Row[] }>) => <HeadTools f={useFilter(rows, FACETS.slice(0, 2), (r) => r.name)} placeholder="Name…" open={false} setOpen={nothing} />;
+    expect(renderToStaticMarkup(<Same rows={same} />)).not.toContain("Filtres");
+    expect(renderToStaticMarkup(<Same rows={ROWS} />)).toContain("Filtres");
+    expect([splits(FACETS[0], same), splits(FACETS[0], ROWS), splits({ ...FACETS[0], get: (r) => (r.state === "bad" ? "on" : "") }, ROWS)]).toEqual([false, true, true]);
   });
   it("past four, the filters are counted", () => {
     const html = tools({ state: ["ok", "bad"], machine: ["srv", "nas"], name: ["grafana", "wiki"] });
