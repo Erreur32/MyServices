@@ -15,6 +15,7 @@ import { pointConnectors } from "./lib/connectorPrefill";
 import { Backups } from "./tabs/Backups";
 import { Dns } from "./tabs/Dns";
 import { Security } from "./tabs/Security";
+import { Traffic } from "./tabs/Traffic";
 import { Virtualization } from "./tabs/Virtualization";
 import { Network } from "./tabs/Network";
 import { Cloudflare } from "./tabs/Cloudflare";
@@ -154,6 +155,7 @@ export default function App() {
       {!profile && !side && current === "home" && <Home snap={snap} items={items} go={go} goFilter={goFilter} now={now} sub={homeSub} />}
       {current === "machines" && <Machines key={pending.tab === "machines" ? pending.n : 0} snap={snap} initial={initialFor("machines")} onMachine={(ip) => goFilter("services", { machine: [ip] })} onFilter={(sel) => goFilter("services", sel)} />}
       {current === "services" && <Services key={pending.tab === "services" ? pending.n : 0} snap={snap} initial={initialFor("services")} route={hash} />}
+      {current === "traffic" && <Traffic snap={snap} route={hash} />}
       {current === "cloudflare" && <Cloudflare snap={snap} route={hash} />}
       {current === "domotique" && <Domotique snap={snap} route={hash} />}
       {current === "ai" && <Ai snap={snap} route={hash} />}

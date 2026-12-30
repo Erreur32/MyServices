@@ -1,6 +1,6 @@
 // Security, on the common page frame. Diagnostic: « To look at » (one row per problem, worst first, the detail unfolding in the row; nothing
 // when there is none), then the figures, each opening its page. Then one sub-page per area (public sites, SSH access, network ports,
-// certificates, Fail2ban, web traffic, Wazuh). Read only.
+// certificates, Fail2ban, Wazuh). Read only.
 import { Activity, Ban, Check, ChevronDown, ChevronUp, EyeOff, FileBadge, Globe, KeyRound, Radar, ShieldCheck, UserCog, Wrench, X, type LucideIcon } from "lucide-react";
 import { counted, f2bSources } from "../lib/fail2ban";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -31,7 +31,7 @@ import { Fail2banPage } from "./Fail2banPage";
 import type { Host } from "../types";
 import { NoteLine } from "../components/form";
 import { machineFail2ban, readF2b } from "../lib/machineFail2ban";
-import { SiteIcon, WebTraffic } from "../components/WebTraffic";
+import { SiteIcon } from "../components/SiteIcon";
 import { SiteFavicon, SiteHosts } from "../components/SiteFavicon";
 import { isDomain, siteIndex } from "../lib/siteHost";
 import { webMachines } from "../lib/webTraffic";
@@ -50,8 +50,11 @@ const SUBS: { id: Sub; label: string; icon: LucideIcon; area: Area }[] = [
 const AREA_LABEL: Record<Area, string> = { fail2ban: tx("Fail2ban"), traffic: tx("Trafic web"), sites: tx("Site"), certs: tx("Certificat"), ssh: tx("SSH"), access: tx("Accès"), ports: tx("Port") };
 const AREA_SUB: Record<Area, Sub> = { fail2ban: "fail2ban", traffic: "traffic", sites: "sites", certs: "certs", ssh: "access", access: "members", ports: "network" };
 
+/** The areas whose page is elsewhere in the menu */
+const APART: Partial<Record<Sub, string>> = { members: "settings/accounts", traffic: "traffic" };
+
 /** Sub-tab named by the address (#security/certs), if any: the side menu's Fail2ban entry opens #security/fail2ban */
-const routeSub = (route: string): Sub | null => { const v = route.split("/")[1]; return v === "overview" || v === "wazuh" || (v !== "members" && SUBS.some((s) => s.id === v)) ? (v as Sub) : null; };
+const routeSub = (route: string): Sub | null => { const v = route.split("/")[1]; return v === "overview" || v === "wazuh" || (!APART[v as Sub] && SUBS.some((s) => s.id === v)) ? (v as Sub) : null; };
 
 /** The figures: one per area, a click opens its page, the number in the colour of its findings, a fact read from the tools under it */
 function Figures({ snap, findings, admin }: Readonly<{ snap: Snapshot; findings: Finding[]; admin: boolean }>) {
@@ -74,7 +77,7 @@ function Figures({ snap, findings, admin }: Readonly<{ snap: Snapshot; findings:
       {!sources.length && f2b.length > 0 && <StatTile n={f2b.reduce((a, r) => a + r.total, 0)} onClick={goTo("security/fail2ban")} label={tx("Fail2ban")} tone={tone("fail2ban")} sub={tx("bannis en ce moment · {0}", plural(f2b.length, "machine lue", "machines lues"))} />}
       {ssh.length > 0 && <StatTile n={weakSsh} onClick={goTo("security/access")} label={tx("Accès SSH")} tone={tone("ssh")} sub={tx("sur {0}, un réglage faible", plural(ssh.length, "machine"))} />}
       <StatTile n={soon} onClick={goTo("security/certs")} label={tx("Certificats")} tone={tone("certs")} sub={certs[0] ? tx("le plus proche : {0}, {1} j", certs[0].name, certs[0].days) : tx("aucun certificat lu")} />
-      {web.length > 0 && <StatTile n={web.reduce((t, m) => t + (m.web.last ?? 0), 0).toLocaleString()} onClick={goTo("security/traffic")} label={tx("Trafic web")} tone={tone("traffic")} sub={tx("requêtes, dernière heure")} />}
+      {web.length > 0 && <StatTile n={web.reduce((t, m) => t + (m.web.last ?? 0), 0).toLocaleString()} onClick={goTo("traffic")} label={tx("Trafic web")} tone={tone("traffic")} sub={tx("requêtes, dernière heure")} />}
       {wazuh?.agents && <StatTile n={`${wazuh.agents.active}/${wazuh.agents.total}`} onClick={goTo("security/wazuh")} label="Wazuh" tone={wazuh.agents.disconnected ? "bad" : undefined} sub={tx("agents actifs")} />}
       {portsShown(snap) && <StatTile n={ports} onClick={goTo("security/network")} label={tx("Ports sensibles")} tone={tone("ports")} sub={ports ? byCount(ports, tx("appareil avec un port à fermer"), tx("appareils avec un port à fermer")) : tx("rien vu par le scanner")} />}
       {admin && <StatTile n={access.length} onClick={goTo("settings/accounts")} label={tx("Accès à MyServices")} tone={tone("access")} sub={access[0]?.detail ?? tx("comptes, jetons, agents : rien à signaler")} />}
@@ -357,13 +360,15 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
   useEffect(() => {   // the address follows the sub-tab (the side menu lights the right entry); a menu link sets the sub-tab
     const named = routeSub(route);
     if (named) { setSub(named); return; }
+    if (route.split("/")[1] === "traffic") { location.replace("#traffic"); return; }   // now a page of its own, under Infrastructure
     if (route.split("/")[1] === "watch") { location.replace("#security/overview"); return; }   // its old address
     const opening = "overview";   // opened bare (and by the menu's dot): the Diagnostic, every finding of every page
     const target = route === "#fail2ban" ? "#security/fail2ban" : pageViewTarget(route, "security", null, opening);
     if (target) location.replace(target);
   }, [route]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const pick = (s: Sub) => {   // a finding's « See in »: accounts and tokens are in Administration
-    if (s === "members") { location.hash = "settings/accounts"; return; }
+  const pick = (s: Sub) => {   // a finding's « See in »: some areas have their page elsewhere
+    const apart = APART[s];
+    if (apart) { location.hash = apart; return; }
     setSub(s); location.hash = `security/${s}`;
   };
   const admin = snap.me.role === "admin", access = useAccessData(admin), now = Math.floor(Date.now() / 1000);
@@ -378,7 +383,6 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
   const sources = f2bSources(snap.data.security), { tools, f2bMachines } = toolsRead(snap);
   const bySsh = plural(snap.data.machine_list.filter((m) => !m.disabled && m.info?.sshd).length, "machine lue par SSH", "machines lues par SSH");
   if (sub === "wazuh") return <WazuhPage snap={snap} admin={admin} />;   // its own entry of the side menu, shown when a Wazuh is read
-  if (sub === "traffic") return <WebTraffic snap={snap} />;   // its own entry of the side menu, under Security: the web traffic of the NPM logs
   if (sub === "fail2ban") return <SiteHosts.Provider value={sites}><Fail2banPage snap={snap} route={route} admin={admin} tool={tools[0]} /></SiteHosts.Provider>;   // its own entry of the side menu, under Security, in tabs
   const page = SUBS.find((x) => x.id === sub), overview = sub === "overview";
   return (

@@ -61,6 +61,11 @@ export const NAV: NavGroup[] = [
       sub("dns-domains", "dns/domains", "dns", Globe, tx("Domaines")),
       sub("dns-records", "dns/records", "dns", List, tx("Enregistrements")),
     ] },
+    { id: "traffic", hash: "traffic/overview", tab: "traffic", icon: Activity, label: tx("Trafic web"), subs: [   // what the NPM received, between the names (DNS) and what Cloudflare saw
+      sub("traffic-overview", "traffic/overview", "traffic", Stethoscope, tx("Diagnostic")),
+      sub("traffic-sites", "traffic/sites", "traffic", Globe, tx("Sites")),
+      sub("traffic-ips", "traffic/ips", "traffic", Network, tx("Adresses actives")),
+    ] },
     { id: "cloudflare", hash: "cloudflare/overview", tab: "cloudflare", icon: Cloud, label: "Cloudflare", subs: [
       sub("cloudflare-overview", "cloudflare/overview", "cloudflare", LayoutDashboard, tx("Vue d'ensemble")),
       sub("cloudflare-traffic", "cloudflare/traffic", "cloudflare", Activity, tx("Trafic")),
@@ -106,7 +111,6 @@ export const NAV: NavGroup[] = [
       sub("security-ports", "security/network", "security", Radar, tx("Ports du réseau"), portsShown),   // a scanner (MynetworK, NetAlertX…) listed devices
       sub("security-certs", "security/certs", "security", FileBadge, tx("Certificats")),
       sub("fail2ban", "security/fail2ban", "security", Ban, tx("Fail2ban"), (s) => f2bSources(s.data.security).length > 0 || readF2b(machineFail2ban(s.health)).length > 0),   // a Fail2ban read (BanviewR, or a machine's own)
-      sub("security-traffic", "security/traffic", "security", Activity, tx("Trafic web"), (s) => webMachines(s.health).length > 0),   // NPM logs read by an agent or SSH
       sub("security-wazuh", "security/wazuh", "security", ShieldCheck, "Wazuh", (s) => (s.data.services_status ?? []).some((c) => c.connector === "wazuh")),   // a Wazuh connector
     ] },
     { id: "backups", hash: "backups", tab: "backups", icon: HardDrive, label: tx("Sauvegardes"), subs: [
@@ -171,6 +175,7 @@ export function visible(id: TabId, s: Snapshot): boolean {
     case "stream": return hasStream(s);   // a « Stream » service in Services or a video connector
     case "backups": return !!s.backups;
     case "dns": return !!s.data.dns;
+    case "traffic": return webMachines(s.health).length > 0;   // NPM logs read by an agent or SSH
     case "virtualization": return (s.data.virtualization ?? []).length > 0; // a hypervisor (Proxmox, ESXi, vCenter) or a Proxmox Backup Server ; Dockhand is in Infra
     case "network": return hasNetwork(s);   // MynetworK, UniFi, Freebox, OPNsense, NetAlertX… answer, or devices were found
     case "security": return f2bSources(s.data.security).length > 0 || s.data.hosts.some((r) => r.type === "proxy") || s.data.machine_list.some((m) => !!m.info?.sshd);

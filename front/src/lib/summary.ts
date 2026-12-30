@@ -11,7 +11,7 @@ import type { Editor } from "./editors";
 import { machineTag } from "./richText";
 import { localVia } from "./eventOrigin";
 
-export type TabId = "home" | "history" | "machines" | "services" | "domotique" | "cloudflare" | "ai" | "stream" | "security" | "virtualization" | "network" | "dns" | "backups" | "diagrams" | "settings";
+export type TabId = "home" | "history" | "machines" | "services" | "domotique" | "cloudflare" | "ai" | "stream" | "security" | "virtualization" | "network" | "dns" | "traffic" | "backups" | "diagrams" | "settings";
 
 /** The families the attention card is sorted into */
 export type Category = "machines" | "services" | "sante" | "dns" | "sauvegardes" | "connecteurs";

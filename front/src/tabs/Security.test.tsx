@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
 import { firewallFindings, findingKey, portFinding, trafficFindings } from "../lib/securityFindings";
-import { trafficIssues } from "../components/WebTraffic";
+import { Traffic, trafficIssues } from "./Traffic";
 import { Security } from "./Security";
 
 // The lists of Security rendered without a browser: sortable tables, the weakest first
@@ -72,7 +72,7 @@ describe("sub-pages of Security", () => {
     const f = (title: string) => ({ sev: "warn" as const, area: "traffic" as const, title, detail: "plus de 5 %", fix: "" });
     expect(trafficIssues([f("a.test"), f("b.test")])).toMatchObject([{ title: "Plus de 5 %", detail: "a.test, b.test" }]);
     expect(trafficFindings(full())).toEqual([]);
-    expect(show("#security/traffic", full())).toContain("Aucun journal de Nginx Proxy Manager lu");
+    expect(renderToStaticMarkup(<Traffic snap={full()} route="#traffic/overview" />)).toContain("Aucun journal de Nginx Proxy Manager lu");
   });
   it("Diagnostic: every sub-page that is read has its figure", () => {
     const html = show("#security/overview", full());

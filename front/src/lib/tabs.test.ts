@@ -9,6 +9,12 @@ const snap = (over: Record<string, unknown> = {}, meOver: Record<string, unknown
   ({ me: { role: "admin", ...meOver }, backups: null, data: { machine_list: [], hosts: [], services_status: [], containers: [], network: [], virtualization: [], security: [], dns: null, ...over } } as unknown as Snapshot);
 
 describe("lib/tabs", () => {
+  it("web traffic: its own entry between DNS and Cloudflare, only when NPM logs are read", () => {
+    const ids = NAV.find((g) => g.id === "infrastructure")!.items.map((x) => x.id);
+    expect(ids.slice(ids.indexOf("dns"), ids.indexOf("cloudflare") + 1)).toEqual(["dns", "traffic", "cloudflare"]);
+    expect(visible("traffic", snap())).toBe(false);
+    expect(activeNav("#traffic", NAV)).toBe("traffic-overview");
+  });
   it("NAV : six groupes, dans l'ordre ; Fail2ban est une sous-page de Sécurité, Réglages réparti", () => {
     expect(NAV.map((g) => g.id)).toEqual(["overview", "infrastructure", "apps", "protection", "collect", "admin"]);
     const collect = NAV.find((g) => g.id === "collect")!.items;   // what feeds the app, apart from the Administration

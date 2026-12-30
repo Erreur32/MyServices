@@ -29,9 +29,9 @@ describe("web traffic", () => {
     const snap = { data: { hosts: [], machine_list: [], security: [], network: [] }, health: health(OVH) } as unknown as Snapshot;
     const got = securityFindings(snap).filter((f) => f.area === "traffic");
     expect(got.map((f) => [f.title, f.detail, f.href])).toEqual([
-      ["Pic de trafic web sur le NPM de ovh", "plus de 3 fois l'heure habituelle", "#security/traffic"],
-      ["rss.test", "aspiration diffuse, sous les seuils de Fail2ban", "#security/traffic"],
-      ["api.test", "plus de 5 % d'erreurs 5xx sur 10 min", "#security/traffic"],
+      ["Pic de trafic web sur le NPM de ovh", "plus de 3 fois l'heure habituelle", "#traffic/overview"],
+      ["rss.test", "aspiration diffuse, sous les seuils de Fail2ban", "#traffic/sites"],
+      ["api.test", "plus de 5 % d'erreurs 5xx sur 10 min", "#traffic/sites"],
     ]);
     expect(got[1].sub).toBe("ovh · 62 % des requêtes du jour, 184 IP");
   });
