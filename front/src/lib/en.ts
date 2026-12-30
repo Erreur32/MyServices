@@ -3676,6 +3676,8 @@ export const EN: Record<string, string> = {
   "{0} modèles proposés": "{0} models offered",
   "reliée à {0}": "linked to {0}",
   "Services IA": "AI services",
+  "Aucun nom avec ces filtres.": "No name with these filters.",
+  "Chercher un nom": "Search a name",
   "Sites connus à la prochaine lecture": "Sites known at the next reading",
   "Suivi web": "Web tracking",
   "Ne répond pas": "Not answering",

@@ -1,6 +1,6 @@
 // « Cloudflare »: what to improve, the domains side by side, their traffic, what the firewall did, what the server behind answered, the DNS queries,
 // and each name checked against the reverse proxy that serves it.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Plug } from "lucide-react";
 import type { Snapshot } from "../api";
 import { InfoNote } from "../components/InfoNote";
@@ -8,10 +8,10 @@ import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { readConnector, RereadButton } from "../components/Reread";
 import { StatTile } from "../components/StatTile";
 import { Badge, Chip, Empty, TableCard } from "../components/ui";
-import { FilterTag } from "../components/ListFilters";
+import { FilterTag, useListFilters } from "../components/ListFilters";
 import { appIcon } from "../lib/appIcons";
 import { actionLine, advice, answerLines, bestZone, cacheLine, CHECK_ORDER, cloudflareChecks, cloudflareZones, countryName, dnsOnly, isTrouble, LINES, niceMax, originLine, pathLine, queryTypeName, settingText, SETTINGS, sourceName, trafficOf, trendOf, type AnswerLine, type Check } from "../lib/cloudflare";
-import { useSort } from "../lib/filter";
+import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
 import { bytes } from "../lib/format";
 import { LOCALE, tx } from "../lib/i18n";
 import { usePageView } from "../lib/route";
@@ -386,30 +386,42 @@ const TONE: Record<Check["tone"], "ok" | "warn" | "bad" | "off"> = { ok: "ok", i
 const CHECK_SORT: Record<string, (c: Check) => string | number> = { name: (c) => c.name, record: (c) => c.record, via: (c) => c.via ?? "", machine: (c) => c.machine ?? "", code: (c) => c.code ?? 0, tone: (c) => CHECK_ORDER.indexOf(c.tone) };
 const checkKey = (c: Check, key: string) => CHECK_SORT[key](c);
 
+const TONE_LABEL: Record<Check["tone"], string> = { ok: tx("OK"), info: tx("pour info"), warn: tx("à vérifier"), bad: tx("en panne") };
+const RECORD_LABEL: Record<Check["record"], string> = { proxied: tx("Proxifié"), dns: tx("DNS seul"), none: tx("Absent") };
+const CHECK_FACETS: Facet<Check>[] = [
+  { key: "tone", label: tx("État"), get: (c) => c.tone, name: (v) => TONE_LABEL[v as Check["tone"]], order: CHECK_ORDER, tone: (v) => TONE[v as Check["tone"]] },
+  { key: "zone", label: tx("Domaine"), get: (c) => c.zone },
+  { key: "record", label: "Cloudflare", get: (c) => c.record, name: (v) => RECORD_LABEL[v as Check["record"]] },
+  { key: "via", label: tx("Servi par"), get: (c) => c.via ?? "" },
+  { key: "machine", label: tx("Machine"), get: (c) => c.machine ?? "" },
+];
+const checkText = (c: Check) => [c.name, c.via, c.machine, c.code, ...c.notes].join(" ");
+const TROUBLE: Check["tone"][] = ["bad", "warn"];
+
 function Checks({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZone[] }>) {
-  const [alerts, setAlerts] = useState(false);
-  const all = cloudflareChecks(zones, snap.data.hosts), trouble = all.filter(isTrouble);
-  const count = (t: Check["tone"]) => all.filter((c) => c.tone === t).length;
-  const sort = useSort(alerts ? trouble : all, checkKey, "tone");
-  const toneLabel: Record<Check["tone"], string> = { ok: tx("OK"), info: tx("pour info"), warn: tx("à vérifier"), bad: tx("en panne") };
-  const recordLabel: Record<Check["record"], string> = { proxied: tx("Proxifié"), dns: tx("DNS seul"), none: tx("Absent") };
+  const all = useMemo(() => cloudflareChecks(zones, snap.data.hosts), [zones, snap.data.hosts]);
+  const count = (t: Check["tone"]) => all.filter((c) => c.tone === t).length, trouble = all.filter(isTrouble).length;
+  const f = useFilter(all, CHECK_FACETS, checkText), filters = useListFilters(f, { placeholder: tx("Chercher un nom") });
+  const sort = useSort(f.shown, checkKey, "tone");
+  const show = (sel: Selected) => { f.setQuery(""); f.setSel(sel); };   // a figure clicked: the lines it counts, nothing else narrowing them
+  const picked = (f.sel.tone ?? []).join(), tile = (tones: Check["tone"][]) => ({ pressed: picked === tones.join(), onClick: () => show({ tone: tones }) });
   return (
     <>
       <Head title={tx("Vérification")} snap={snap} />
       <div className="flex flex-wrap gap-2.5">
-        <StatTile n={all.length} label={tx("noms vérifiés")} pressed={!alerts} onClick={() => setAlerts(false)} />
-        <StatTile n={trouble.length} label={tx("Alertes")} tone={trouble.length ? "warn" : "ok"} pressed={alerts} onClick={() => setAlerts(true)} />
-        <StatTile n={count("bad")} label={tx("en panne")} tone={count("bad") ? "bad" : "ok"} />
-        <StatTile n={count("ok")} label={tx("sans souci")} tone="ok" />
+        <StatTile n={all.length} label={tx("noms vérifiés")} pressed={!f.active} onClick={() => show({})} />
+        <StatTile n={trouble} label={tx("Alertes")} tone={trouble ? "warn" : "ok"} {...tile(TROUBLE)} />
+        <StatTile n={count("bad")} label={tx("en panne")} tone={count("bad") ? "bad" : "ok"} {...tile(["bad"])} />
+        <StatTile n={count("ok")} label={tx("sans souci")} tone="ok" {...tile(["ok"])} />
       </div>
       {!snap.data.hosts.some((h) => h.type === "proxy" || h.vhost_domains?.length) && <InfoNote tone="warn" open>{tx("Aucun reverse proxy lu : relie NPM, ou lis la machine Apache ou nginx par SSH ou agent, pour que cette vérification serve vraiment.")}</InfoNote>}
-      <TableCard zebra title={tx("Noms")} tone="info" count={sort.sorted.length} sort={sort} empty={<Empty>{tx("Rien à signaler.")}</Empty>}
+      <TableCard zebra title={tx("Noms")} tone="info" count={sort.sorted.length} sort={sort} tools={filters.tools} panel={filters.panel} empty={<Empty>{f.active ? tx("Aucun nom avec ces filtres.") : tx("Rien à signaler.")}</Empty>}
         cols={[{ label: tx("Nom"), k: "name" }, { label: "Cloudflare", k: "record" }, { label: tx("Servi par"), k: "via" }, { label: tx("Machine"), k: "machine" }, { label: tx("Réponse"), k: "code" }, { label: tx("État"), k: "tone" }]}
         rows={sort.sorted.map((c) => [
           <div key="n" className="min-w-0"><b className="font-semibold">{c.name}</b>{c.notes.map((n) => <div key={n} className="whitespace-normal text-xs text-muted">{n}</div>)}</div>,
-          <Badge key="r" outline tone={c.record === "proxied" ? "ok" : "off"}>{recordLabel[c.record]}</Badge>,
+          <Badge key="r" outline tone={c.record === "proxied" ? "ok" : "off"}>{RECORD_LABEL[c.record]}</Badge>,
           c.via ?? "-", c.machine ?? "-", <span key="c" className="font-mono">{c.code ?? "-"}</span>,
-          <Badge key="t" outline tone={TONE[c.tone]}>{toneLabel[c.tone]}</Badge>,
+          <Badge key="t" outline tone={TONE[c.tone]}>{TONE_LABEL[c.tone]}</Badge>,
         ])} />
     </>
   );
