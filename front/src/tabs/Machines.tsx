@@ -19,7 +19,7 @@ import { appIcon, modelIcon } from "../lib/appIcons";
 import { MachinePage, type PageCards } from "./MachinePage";
 import { MSTATE, ORDER, OS_LABEL, OS_ORDER, mState, networkTool, osOfMachine, stateBadge, type MState, type OsKind } from "../lib/machines";
 import { OsGlyph } from "../components/OsGlyph";
-import { FoldPanel } from "../components/FoldPanel";
+import { ListCard, useListFilters } from "../components/ListFilters";
 import { shortOs } from "../lib/osName";
 import { chosenIcon } from "../lib/machineIcons";
 import { ViewToggle, useStoredView } from "../components/ViewToggle";
@@ -47,7 +47,7 @@ import { flash } from "../lib/flash";
 import { SHARE_STATE, UU_STALE_DAYS, WATCH_SECTION, ZFS_BAD, healthHelp, healthItems, kernelHours, kernelLine, watchItems, worst, type WatchItem, type WatchKind, type WatchTone } from "../lib/machineWatch";
 import { MachineIcon } from "../components/MachineIcon";
 import { FollowAsk, FollowIcon } from "../components/MachineFollow";
-import { Badge, Cards, Count, Dim, Empty, Fill, FilterBar, GradientFill, Level, Pct, SearchBox, Table, Td, Th, type Tone } from "../components/ui";
+import { Badge, Cards, Count, Dim, Fill, GradientFill, Level, Pct, Table, Td, Th, type Tone } from "../components/ui";
 import { byCount, plural, tx } from "../lib/i18n";
 import { hardwareRows } from "../lib/hardware";
 import { dropMarks } from "../lib/textScan";
@@ -2037,6 +2037,9 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
   };
   const [view, pickView] = useStoredView("ms.machines.view", "table");  // Tableau ou Cartes, retenu
   const cardGroups = useMemo(() => groupByHost(sort.sorted), [sort.sorted]);   // the cards: a hypervisor node and its VMs together
+  const filters = useListFilters(f, { placeholder: tx("Nom, IP, rôle, système, compte SSH…"), menus: ["os", "role", "user"], optionsLabel: tx("Afficher aussi"), aside: <ViewToggle view={view} onPick={pickView} />,
+    options: nOff > 0 ? [{ id: "off", label: tx("Éteintes et non suivies"), on: !hideOff, count: nOff, toggle: () => setHideOff(!hideOff) }] : [],
+    extra: hideOff && nOff > 0 && <button type="button" onClick={() => setHideOff(false)} className={linkBtn} title={tx("Les machines éteintes ou non suivies sont masquées")}>{tx("{0} : tout afficher", plural(nOff, "masquée"))}</button> });
   const [asking, setAsking] = useState("");   // the line that asks « no longer follow? »
   const cards = (list: Machine[], always: boolean) => (   // « Cartes » view: on every width; table view: only the phone fallback (the table is hidden below md)
     <Cards always={always} dense>
@@ -2069,17 +2072,10 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
         if (sel.state?.includes("off")) setHideOff(false);
         f.setSel(sel);
       }} />
-      <FoldPanel id="machines-all" icon={Monitor} title={tx("Toutes les machines")} count={sort.sorted.length} pinned
-        center={<SearchBox value={f.query} onChange={f.setQuery} placeholder={tx("Nom, IP, rôle, système, compte SSH…")} count={[f.shown.length, f.total]} />}>
-      <FilterBar bare searchBox={false} f={f} placeholder=""
-        primary={["alert", "kind"]} oneLine optionsLabel={tx("Affichage")}
-        options={[
-          ...(nOff > 0 ? [{ id: "off", label: tx("Masquer éteintes et non suivies"), on: hideOff, toggle: () => setHideOff(!hideOff), count: nOff }] : []),
-        ]}
-        extra={<ViewToggle view={view} onPick={pickView} />} />
-      {sort.sorted.length === 0 ? <Empty>{tx("Aucune machine pour ce filtre.")}</Empty> : (
+      <ListCard title={tx("Toutes les machines")} n={sort.sorted.length} tools={filters.tools} panel={filters.panel}>
+      {sort.sorted.length === 0 ? <p className="px-4 py-6 text-sm text-muted">{tx("Aucune machine pour ce filtre.")}</p> : (
         <>
-          {view === "table" && <Table fit head={<>
+          {view === "table" && <Table bare fit head={<>
             <Th className="w-14 !pl-4 !pr-2"><span className="sr-only">{tx("Icône")}</span></Th><Th k="name" sort={sort}>{tx("Machine")}</Th><Th k="ip" sort={sort}>IP</Th><Th k="state" sort={sort}>{tx("Sources")}</Th><Th k="os" sort={sort}>{tx("Système")}</Th>
             <Th k="svc" sort={sort}>{tx("Services")}</Th><Th k="watch" sort={sort}>{tx("Santé")}</Th>{snap.health && <><Th k="cpu" sort={sort} className="!px-1.5">{tx("CPU")}</Th><Th k="mem" sort={sort} className="!px-1.5">{tx("Mémoire")}</Th><Th k="disk" sort={sort} className="!px-1.5">{tx("Disque")}</Th></>}{anyGpu && <Th k="gpu" sort={sort} className="!px-1.5">GPU</Th>}
             <Th k="up" sort={sort} className="w-px !pl-2 !pr-1 !text-right" title={tx("Temps depuis le dernier démarrage de la machine")}>Uptime</Th>
@@ -2113,15 +2109,15 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
               );
             })}
           </Table>}
-          {view === "cards" ? cardGroups.map((g) => (
+          <div className={view === "cards" ? "p-4" : "p-3 md:hidden"}>{view === "cards" ? cardGroups.map((g) => (
             <section key={g.key} className="mb-4 last:mb-0">
               {cardGroups.length > 1 && <h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-muted">{g.key ? <Server size={14} className="text-dim" aria-hidden /> : null}{g.key ? `${tx("Nœud")} ${g.title}` : tx("Autres machines")}<Count n={g.list.length} /></h3>}
               {cards(g.list, true)}
             </section>
-          )) : cards(sort.sorted, false)}
+          )) : cards(sort.sorted, false)}</div>
         </>
       )}
-      </FoldPanel>
+      </ListCard>
     </div>}
     </KernelIgnore.Provider>
     </PickWatch.Provider>

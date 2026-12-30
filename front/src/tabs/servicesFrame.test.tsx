@@ -23,7 +23,7 @@ const inOrder = (html: string, texts: string[]) => {
 
 describe("Services on the page frame", () => {
   it("what to look at, the figures, the filters, then the cards", () => {
-    inOrder(show("#services/all"), ['aria-label="À regarder"', "Santé des services", "Nom, domaine, IP…", "Ouvrir la page du service"]);
+    inOrder(show("#services/all"), ['aria-label="À regarder"', "Santé des services", 'aria-label="Rechercher"', "Ouvrir la page du service"]);
   });
   it("the figure that filters the list is shown pressed", () => {
     const html = renderToStaticMarkup(<Services snap={snap()} route="#services/all" initial={{ status: ["ok"] }} />);

@@ -6,6 +6,7 @@ import { usePageView } from "../lib/route";
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ExternalLink, Eye, EyeOff, Globe, Layers, Plus, Server, SlidersHorizontal, Boxes, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { send, type Snapshot } from "../api";
+import { ListCard, useListFilters } from "../components/ListFilters";
 import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
 import { ipNum } from "../lib/format";
 import { Dot, Logo } from "../components/marks";
@@ -14,7 +15,7 @@ import { LetterAvatar } from "../components/LetterAvatar";
 import { CHECK, CLEANUP, KIND_NAME, checks, exposure, hostName, openUrl, status, type Check } from "../lib/status";
 import { localVia } from "../lib/eventOrigin";
 import type { Host } from "../types";
-import { Badge, ChipButton, Empty, FilterBar, type Tone } from "../components/ui";
+import { Badge, ChipButton, Empty, type Tone } from "../components/ui";
 import { ServiceDetail } from "./ServiceDetail";
 import { RereadButton, testService } from "../components/Reread";
 import { ServiceEdit } from "../components/ServiceEdit";
@@ -479,7 +480,7 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
     { key: "domain", label: tx("Domaine"), get: domainFacet, name: (v) => (v === "with" ? tx("avec domaine") : tx("sans domaine")), order: ["with", "without"],
       mark: domainMark },
     { key: "cloud", label: "Cloud", get: (g) => (g.cloud ? "on" : ""), name: () => "Cloud", mark: cloudMark },
-    { key: "alert", label: tx("Alertes"), get: (g) => (g.hosts.some((r) => alerting(r, hiddenMap)) ? "on" : ""), name: () => tx("en alerte"), mark: alertMark },   // ticked by the menu's dot (DOT_FILTER) and the old « To watch » address
+    { key: "alert", label: tx("Seulement"), get: (g) => (g.hosts.some((r) => alerting(r, hiddenMap)) ? "on" : ""), name: () => tx("en alerte"), mark: alertMark },   // ticked by the menu's dot (DOT_FILTER) and the old « To watch » address
     { key: "src", label: tx("Source"), get: (g) => [...new Set(g.hosts.map((r) => (r.type === "local" ? "local" : "npm")))], name: (v) => (v === "npm" ? "NPM" : tx("Services")), order: ["npm", "local"],
       mark: (v) => (v === "npm" ? <Logo src={`${import.meta.env.BASE_URL}icons/nginx-proxy-manager.svg`} /> : <Dot tone="info" />) },
     { key: "status", label: tx("État"), get: (g) => [...new Set(g.hosts.map((r) => status(r)[0]))], name: (v) => ST_NAME[v] || v, order: ["bad", "warn", "ok", "off"], mark: statusMark },
@@ -515,6 +516,17 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   const [hours, setHours] = usePeriod();
   const every = figures(snap.data.hosts), watchAll = toWatch(snap.data.hosts), admin = snap.me.role === "admin";   // the tiles leave out the services hidden from « To watch », the header counts them all
   const watchKeys = new Set(watchAll.map(keyOfRow));
+  const real = groups.filter((g) => !g.tech).length;
+  const filters = useListFilters({ ...f, shown: shownReal, total: real }, { placeholder: tx("Nom, domaine, IP…"), menus: ["machine", "cat", "app", "kind", "check"], aside: <>
+    <span className="inline-flex shrink-0 items-center gap-1">
+      <select aria-label={tx("Trier par")} value={sort.key} onChange={(e) => sort.by(e.target.value)} className={`${input.replace("w-full", "w-auto")} h-8 !px-2 !py-0`}>
+        {[["status", tx("État")], ["name", tx("Nom")], ["machine", tx("Machine")], ["target", tx("Adresse")]].map(([k, label]) => <option key={k} value={k}>{tx("Trier : {0}", label)}</option>)}
+      </select>
+      <button type="button" onClick={() => sort.by(sort.key)} className="rounded-lg border border-line p-2 text-link hover:bg-link/10" title={tx("Inverser l'ordre")} aria-label={tx("Inverser l'ordre")}>{sort.asc ? <ArrowUp size={14} aria-hidden /> : <ArrowDown size={14} aria-hidden />}</button>
+    </span>
+    <fieldset className="m-0 inline-flex gap-1.5 border-0 p-0" aria-label={tx("Affichage")}>
+      {viewButton(!byMachine, tx("Par application"), Layers, false)}{viewButton(byMachine, tx("Par machine"), Server, true)}
+    </fieldset></> });
   const view = usePageView(route, "services", SERVICE_VIEWS, "all");   // « To watch » is no longer a page: the alerts are a filter of the list
   const pageKey = route.split("/")[2] ?? "", moved = view === "item" || view === "edit";
   useEffect(() => { if (moved) location.replace(`#services/all/${pageKey}`); }, [moved, pageKey]);
@@ -529,30 +541,19 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   const show = (sel: Selected) => { f.setQuery(""); f.setSel(sel); };
   const head = <PageHead icon={Boxes} title={tx("Services")} tags={<><HeadTags counts={[groupsTitle(groups), tx("{0} machines", every.machines)]} at={snap.data.generated} />{admin && <PublicIgnore />}</>}
     actions={<>{admin && <a href="#services/new" className={`${primary} py-1 no-underline`} title={tx("Déclarer un service que la détection ne voit pas")}><Plus size={14} aria-hidden />{tx("Service")}</a>}<PeriodSwitch value={hours} onChange={setHours} /></>} />;
-  const filters = (
-    <FilterBar f={{ ...f, shown: shownReal, total: groups.filter((g) => !g.tech).length }} oneLine bare placeholder={tx("Nom, domaine, IP…")} primary={["todo", "domain"]}   // one line; the others behind « More filters »
-      extra={<>
-        <span className="inline-flex shrink-0 items-center gap-1">
-          <select aria-label={tx("Trier par")} value={sort.key} onChange={(e) => sort.by(e.target.value)} className={`${input.replace("w-full", "w-auto")} !px-2 !py-1.5`}>
-            {[["status", tx("État")], ["name", tx("Nom")], ["machine", tx("Machine")], ["target", tx("Adresse")]].map(([k, label]) => <option key={k} value={k}>{tx("Trier : {0}", label)}</option>)}
-          </select>
-          <button type="button" onClick={() => sort.by(sort.key)} className="rounded-lg border border-line p-2 text-link hover:bg-link/10" title={tx("Inverser l'ordre")} aria-label={tx("Inverser l'ordre")}>{sort.asc ? <ArrowUp size={14} aria-hidden /> : <ArrowDown size={14} aria-hidden />}</button>
-        </span>
-        <fieldset className="m-0 inline-flex gap-1.5 border-0 p-0" aria-label={tx("Affichage")}>
-          {viewButton(!byMachine, tx("Par application"), Layers, false)}{viewButton(byMachine, tx("Par machine"), Server, true)}
-        </fieldset></>} />
-  );
   return (
-    <PageFrame head={head} issues={serviceIssues(groups, hiddenMap, show)} filters={filters}
+    <PageFrame head={head} issues={serviceIssues(groups, hiddenMap, show)}
       figures={<Figures hosts={snap.data.hosts} hidden={hiddenMap} generated={snap.data.generated} hours={hours} sel={f.sel} show={show} />}>
-      {f.shown.length === 0 && <Empty>{tx("Aucun service pour ce filtre.")}</Empty>}
-      {sections(shownReal, byMachine).map((s) => (
-        <section key={s.title} aria-label={s.title}>
-          <h2 className="mb-2 flex items-baseline gap-2 text-sm font-bold">{s.title}<span className="text-xs font-normal text-muted">{s.groups.length}</span></h2>
-          <div className={GRID}>{s.groups.map(card)}</div>
-        </section>
-      ))}
-      <TechParts groups={shownTech} open={techOpen || f.active > 0} onToggle={() => setTechOpen(!techOpen)} card={card} />
+      <ListCard title={tx("Services")} n={shownReal.length} tools={filters.tools} panel={filters.panel}><div className="flex flex-col gap-4 p-4">
+        {f.shown.length === 0 && <p className="text-sm text-muted">{tx("Aucun service pour ce filtre.")}</p>}
+        {sections(shownReal, byMachine).map((s) => (
+          <section key={s.title} aria-label={s.title}>
+            <h2 className="mb-2 flex items-baseline gap-2 text-sm font-bold">{s.title}<span className="text-xs font-normal text-muted">{s.groups.length}</span></h2>
+            <div className={GRID}>{s.groups.map(card)}</div>
+          </section>
+        ))}
+        <TechParts groups={shownTech} open={techOpen || f.active > 0} onToggle={() => setTechOpen(!techOpen)} card={card} />
+      </div></ListCard>
     </PageFrame>
   );
 }

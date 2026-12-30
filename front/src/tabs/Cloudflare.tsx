@@ -7,7 +7,8 @@ import { InfoNote } from "../components/InfoNote";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { readConnector, RereadButton } from "../components/Reread";
 import { StatTile } from "../components/StatTile";
-import { Badge, Chip, Empty, FilterSwitch, TableCard } from "../components/ui";
+import { Badge, Chip, Empty, TableCard } from "../components/ui";
+import { FilterTag } from "../components/ListFilters";
 import { appIcon } from "../lib/appIcons";
 import { actionLine, advice, answerLines, bestZone, cacheLine, CHECK_ORDER, cloudflareChecks, cloudflareZones, countryName, dnsOnly, isTrouble, LINES, niceMax, originLine, pathLine, queryTypeName, settingText, SETTINGS, sourceName, trafficOf, trendOf, type AnswerLine, type Check } from "../lib/cloudflare";
 import { useSort } from "../lib/filter";
@@ -102,7 +103,7 @@ function Compare({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZo
       <section className={FRAME}>
         <div className={STRIP}>
           <h3 className="font-bold">{tx("Réglages")}</h3>
-          <FilterSwitch on={onlyGaps} count={gaps.length} label={tx("Écarts seulement")} onClick={() => setOnlyGaps(!onlyGaps)} />
+          <FilterTag on={onlyGaps} count={gaps.length} label={tx("Écarts seulement")} onClick={() => setOnlyGaps(!onlyGaps)} />
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm tabular-nums">
@@ -273,8 +274,8 @@ function useScope(zones: CloudflareZone[], title: string, snap: Snapshot) {
     <>
       <Head title={title} snap={snap} />
       <div className="flex flex-wrap items-center gap-2">
-        <FilterSwitch label={tx("Tous")} on={!domain} onClick={() => setDomain("")} />
-        {zones.map((z) => <FilterSwitch key={z.name} label={z.name} on={domain === z.name} onClick={() => setDomain(domain === z.name ? "" : z.name)} />)}
+        <FilterTag label={tx("Tous")} on={!domain} onClick={() => setDomain("")} />
+        {zones.map((z) => <FilterTag key={z.name} label={z.name} on={domain === z.name} onClick={() => setDomain(domain === z.name ? "" : z.name)} />)}
         <span className="mx-1 h-5 w-px bg-line" aria-hidden />
         {PERIODS.map((x) => <Chip key={x.key} label={x.label} on={period === x.key} act={() => setPeriod(x.key)} />)}
       </div>

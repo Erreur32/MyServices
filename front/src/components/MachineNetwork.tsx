@@ -10,7 +10,8 @@ import { DNS_SOURCE, dnsKey, dnsRows, ifaceKey, ifaceRows, localIp, publicIp, re
 import { DetailRow, DetailSection } from "./DetailSection";
 import { Dot } from "./marks";
 import { COLOR } from "./StatTile";
-import { Count, FilterSwitch, SortTh } from "./ui";
+import { Count, SortTh } from "./ui";
+import { FilterTag } from "./ListFilters";
 import { linkBtn } from "../lib/forms";
 
 const PUBLIC_SOURCE: Record<PublicSource, string> = { machine: tx("adresse de la machine"), freebox: tx("lien Internet, lu sur la Freebox"), unifi: tx("lien Internet, lu par UniFi") };
@@ -44,7 +45,7 @@ function IfaceTable({ rows }: Readonly<{ rows: IfaceRow[] }>) {
     <div className="flex flex-col gap-2 pt-2">
       {hidden > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          <FilterSwitch on={virtual} count={hidden} label={tx("Interfaces virtuelles")} title={tx("Ponts Docker, veth des conteneurs, tap des VM")} onClick={() => setVirtual(!virtual)} />
+          <FilterTag on={virtual} count={hidden} label={tx("Interfaces virtuelles")} title={tx("Ponts Docker, veth des conteneurs, tap des VM")} onClick={() => setVirtual(!virtual)} />
         </div>
       )}
       <div className="overflow-x-auto">
@@ -158,8 +159,8 @@ export function DnsCard({ snap, m }: Readonly<{ snap: Snapshot; m: Machine }>) {
       <div className="flex flex-col gap-2">
         {present.length > 1 && (
           <div className="flex flex-wrap gap-1.5">
-            <FilterSwitch on={filter === "all"} count={rows.length} label={tx("Tout")} onClick={() => setPicked("all")} />
-            {present.map((s) => <FilterSwitch key={s} on={filter === s} count={rows.filter((r) => r.source === s).length} label={DNS_SOURCE[s]} onClick={() => setPicked(filter === s ? "all" : s)} />)}
+            <FilterTag on={filter === "all"} count={rows.length} label={tx("Tout")} onClick={() => setPicked("all")} />
+            {present.map((s) => <FilterTag key={s} on={filter === s} count={rows.filter((r) => r.source === s).length} label={DNS_SOURCE[s]} onClick={() => setPicked(filter === s ? "all" : s)} />)}
           </div>
         )}
         <div className="max-h-[32rem] overflow-auto">

@@ -6,7 +6,8 @@ import { useSort } from "../lib/filter";
 import { primary, quiet } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import { tagsOf } from "../lib/netScan";
-import { Badge, Cards, Dim, FilterSwitch, Table, Th } from "./ui";
+import { Badge, Cards, Dim, Table, Th } from "./ui";
+import { FilterTag } from "./ListFilters";
 
 const SMALL = "px-2 py-0.5 text-xs";
 
@@ -56,7 +57,7 @@ export function UnlinkedDevices({ devices, fresh, ...actions }: Readonly<{ devic
     <>
       <fieldset className="flex flex-wrap gap-1.5">
         <legend className="sr-only">{tx("Filtrer les appareils")}</legend>
-        {groups().map(([id, label]) => <FilterSwitch key={id} on={group === id} count={devices.filter((d) => d.group === id).length} label={label} onClick={() => setGroup(group === id ? "look" : id)} />)}
+        {groups().map(([id, label]) => <FilterTag key={id} on={group === id} count={devices.filter((d) => d.group === id).length} label={label} onClick={() => setGroup(group === id ? "look" : id)} />)}
       </fieldset>
       {shown.length === 0 ? <Dim>{tx("Aucun appareil ici.")}</Dim> : <>
         <Table head={<>

@@ -1,10 +1,10 @@
 // Réglages → Requêtes et journaux → Journaux : ce que le conteneur écrit (le même texte que « docker logs »), depuis son démarrage, relu toutes les 5 s.
 // Filtré par origine (serveur ou tâche : collecte, veille, santé, sauvegardes), erreurs seulement, texte ; téléchargeable.
-import { Download, Pause, Play, ScrollText } from "lucide-react";
+import { Download, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LOGIN, LoginRequired, read } from "../api";
-import { Card, Count, FilterSwitch, SearchBox } from "../components/ui";
-import { searchHit } from "../lib/filter";
+import { ListCard, useListFilters } from "../components/ListFilters";
+import { useFilter, type Facet } from "../lib/filter";
 import { quiet } from "../lib/forms";
 import { LOCALE, tx } from "../lib/i18n";
 import { isProblem, sourceOf } from "../lib/logs";
@@ -20,10 +20,13 @@ const storedSize = (): number => { try { const n = Number(localStorage.getItem(S
 const SOURCES: Record<string, string> = { server: tx("Serveur"), collect: tx("Collecte"), watch: tx("Veille"), health: tx("Santé"), backups: tx("Sauvegardes") };
 const chip = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${on ? "border-link bg-link/15 text-txt" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`;
 
+const sourceRank = (a: string, b: string) => Number(b === "server") - Number(a === "server") || a.localeCompare(b);
+const lineText = (l: Line) => l.text;
+
 export function Logs() {
   const [lines, setLines] = useState<Line[] | null>(null);
   const [error, setError] = useState("");
-  const [src, setSrc] = useState(""), [problems, setProblems] = useState(false), [q, setQ] = useState(""), [follow, setFollow] = useState(true);
+  const [follow, setFollow] = useState(true);
   const [size, setSize] = useState(storedSize);
   const pickSize = (n: number) => { setSize(n); try { localStorage.setItem(SIZE_KEY, String(n)); } catch { /* private browsing: for this visit */ } };
   const last = useRef(0), box = useRef<HTMLDivElement>(null);
@@ -39,12 +42,11 @@ export function Logs() {
   }, []);
   usePoll(load, follow ? 5_000 : 60_000);
   const all = useMemo(() => lines ?? [], [lines]);
-  const sources = useMemo(() => [...new Set(all.map((l) => sourceOf(l.text)))].sort((a, b) => (a === "server" ? -1 : b === "server" ? 1 : a.localeCompare(b))), [all]);
-  const shown = useMemo(() => {
-    const hits = all.filter((l) => (!src || sourceOf(l.text) === src) && (!problems || isProblem(l)) && searchHit(l.text, q));
-    return size ? hits.slice(-size) : hits;
-  }, [all, src, problems, q, size]);
-  const nProblems = useMemo(() => all.filter(isProblem).length, [all]);
+  const facets = useMemo((): Facet<Line>[] => [
+    { key: "problem", label: tx("Seulement"), get: (l) => (isProblem(l) ? "on" : ""), name: () => tx("Erreurs et avertissements"), tone: () => "warn" },
+    { key: "source", label: tx("Source"), get: (l) => sourceOf(l.text), name: (s) => SOURCES[s] ?? s, order: [...new Set(all.map((l) => sourceOf(l.text)))].sort(sourceRank) },
+  ], [all]);
+  const f = useFilter(all, facets, lineText), shown = useMemo(() => (size ? f.shown.slice(-size) : f.shown), [f.shown, size]);
   useEffect(() => { if (follow && box.current) box.current.scrollTop = box.current.scrollHeight; }, [shown, follow]);
   const download = () => {
     const a = document.createElement("a");
@@ -53,28 +55,21 @@ export function Logs() {
     a.click();
     URL.revokeObjectURL(a.href);
   };
+  const filters = useListFilters(f, { placeholder: tx("Chercher dans les journaux"), aside: <>
+    <button type="button" className={`${quiet} py-1`} onClick={() => setFollow(!follow)} title={follow ? tx("Arrêter de suivre les nouvelles lignes") : tx("Suivre les nouvelles lignes (relu toutes les 5 s)")}>
+      {follow ? <Pause size={14} /> : <Play size={14} />}{follow ? tx("Pause") : tx("Suivre")}
+    </button>
+    <button type="button" className={`${quiet} py-1`} disabled={!shown.length} onClick={download}><Download size={14} />{tx("Télécharger (.txt)")}</button>
+  </> });
   if (!lines) return <p className="text-sm text-muted">{error ? `⚠ ${error}` : tx("Chargement…")}</p>;
+  const sizes = (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <span className="font-semibold">{tx("Lignes")}</span>
+      {SIZES.map((n) => <button key={n} type="button" className={chip(size === n)} aria-pressed={size === n} onClick={() => pickSize(n)}>{n ? n.toLocaleString(LOCALE) : tx("Toutes")}</button>)}
+    </span>
+  );
   return (
-    <Card>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-bold"><ScrollText size={16} aria-hidden />{tx("Journaux du conteneur")} <Count n={`${shown.length} / ${all.length}`} /></h2>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={quiet} onClick={() => setFollow(!follow)} title={follow ? tx("Arrêter de suivre les nouvelles lignes") : tx("Suivre les nouvelles lignes (relu toutes les 5 s)")}>
-            {follow ? <Pause size={14} /> : <Play size={14} />}{follow ? tx("Pause") : tx("Suivre")}
-          </button>
-          <button type="button" className={quiet} disabled={!shown.length} onClick={download}><Download size={14} />{tx("Télécharger (.txt)")}</button>
-        </div>
-      </div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <FilterSwitch on={!src} label={tx("Tout")} onClick={() => setSrc("")} />
-        {sources.map((s) => <FilterSwitch key={s} on={src === s} label={SOURCES[s] ?? s} onClick={() => setSrc(src === s ? "" : s)} />)}
-        <FilterSwitch on={problems} count={nProblems} mark={nProblems > 0 && <span aria-hidden className="h-2 w-2 rounded-full bg-warn" />} label={tx("Erreurs et avertissements")} onClick={() => setProblems(!problems)} />
-        <span className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-semibold uppercase tracking-wide text-dim">{tx("Lignes")}</span>
-          {SIZES.map((n) => <button key={n} type="button" className={chip(size === n)} aria-pressed={size === n} onClick={() => pickSize(n)}>{n ? n.toLocaleString(LOCALE) : tx("Toutes")}</button>)}
-        </span>
-        <SearchBox value={q} onChange={setQ} placeholder={tx("Chercher dans les journaux")} count={[shown.length, all.length]} className="ml-auto" />
-      </div>
+    <ListCard title={tx("Journaux du conteneur")} n={shown.length} tools={filters.tools} panel={filters.panel} footer={sizes}><div className="p-3">
       {error && <p className="mb-2 text-xs text-warn">⚠ {error}</p>}
       <div ref={box} onScroll={(e) => { const el = e.currentTarget; if (follow && el.scrollHeight - el.scrollTop - el.clientHeight > 40) setFollow(false); }}
         className="max-h-[65vh] overflow-auto rounded-lg border border-line bg-bg2/60 p-2 font-mono text-[12px] leading-relaxed">
@@ -82,6 +77,6 @@ export function Logs() {
           <div key={l.n} className={`whitespace-pre-wrap break-all ${isProblem(l) ? "text-warn" : "text-muted"}`}>{l.text}</div>
         )) : <p className="p-2 text-dim">{tx("Aucune ligne.")}</p>}
       </div>
-    </Card>
+    </div></ListCard>
   );
 }

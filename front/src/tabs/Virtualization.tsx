@@ -10,7 +10,8 @@ import { appIcon } from "../lib/appIcons";
 import { bytes, dur } from "../lib/format";
 import { plural, tx } from "../lib/i18n";
 import type { BackupSet, Machine, VirtualizationConnector } from "../types";
-import { Badge, Card, Count, Dim, Empty, FilterSwitch, GradientFill, SortTh } from "../components/ui";
+import { Badge, Card, Count, Dim, Empty, GradientFill, SortTh } from "../components/ui";
+import { FilterTag } from "../components/ListFilters";
 import { PbsCard } from "../components/InfraCards";
 import { HistoryTile, useVirtHistory } from "../components/HistoryTile";
 import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
@@ -235,7 +236,7 @@ export function Virtualization({ snap, onMachine }: Readonly<{ snap: Snapshot; o
         tags={<HeadTags counts={[plural(nHosts, "hôte"), plural(fig.guests, "machine")]} sources={tools.map((t) => t.label)} at={snap.data.generated} />}
         actions={<>
           {stopped > 0 && (
-            <FilterSwitch on={hideStopped} count={stopped} label={tx("Masquer les arrêtées")} title={tx("Cache les machines virtuelles arrêtées")} onClick={toggleHide} />
+            <FilterTag on={hideStopped} count={stopped} label={tx("Masquer les arrêtées")} title={tx("Cache les machines virtuelles arrêtées")} onClick={toggleHide} />
           )}
           {pve.length > 0 && <PeriodSwitch value={hours} onChange={setHours} />}
         </>} />

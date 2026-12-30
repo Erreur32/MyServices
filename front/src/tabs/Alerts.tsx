@@ -7,7 +7,8 @@ import { LOGIN, LoginRequired, read, send } from "../api";
 import { Field, NoteLine } from "../components/form";
 import { IconChoice } from "../components/IconChoice";
 import { act, danger, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
-import { Badge, Card, ChipButton, Count, FilterSwitch, Dim, Table, Td, Th } from "../components/ui";
+import { Badge, Card, ChipButton, Count, Dim, Table, Td, Th } from "../components/ui";
+import { FilterTag } from "../components/ListFilters";
 import { useSort } from "../lib/filter";
 import { dateTime } from "../lib/format";
 import type { AlertChannel, AlertRule, AlertSent, AlertsState, ChannelType } from "../types";
@@ -363,7 +364,7 @@ function Sent({ st, reload }: Readonly<{ st: AlertsState; reload: () => void }>)
       <h2 className="mb-2 flex items-center gap-2 font-bold"><History size={16} aria-hidden />{tx("Envois")} <Count n={st.sent.length} />{st.sent.length > 0 && <ClearSent reload={reload} />}</h2>
       {names.length > 1 && (
         <fieldset className="mb-2 flex flex-wrap items-center gap-1.5" aria-label={tx("Canal")}>
-          {names.map((n) => <FilterSwitch key={n} on={channel === n} label={n} count={st.sent.filter((s) => s.channel === n).length} onClick={() => setChannel(channel === n ? "" : n)} />)}
+          {names.map((n) => <FilterTag key={n} on={channel === n} label={n} count={st.sent.filter((s) => s.channel === n).length} onClick={() => setChannel(channel === n ? "" : n)} />)}
         </fieldset>
       )}
       {st.sent.length === 0 ? <p className="text-sm text-muted">{tx("Rien envoyé pour l'instant.")}</p> : (<>

@@ -67,8 +67,8 @@ export function searchHit(text: string, query: string): boolean {
   return words.every((w) => hay.includes(w));
 }
 
-export function useFilter<T>(items: T[], facets: Facet<T>[], text: (item: T) => string, initial: Selected = {}) {
-  const [query, setQuery] = useState("");
+export function useFilter<T>(items: T[], facets: Facet<T>[], text: (item: T) => string, initial: Selected = {}, initialQuery = "") {
+  const [query, setQuery] = useState(initialQuery);
   const [sel, setSel] = useState<Selected>(initial);
 
   const found = useMemo(() => items.filter((it) => searchHit(text(it), query)), [items, query, text]);

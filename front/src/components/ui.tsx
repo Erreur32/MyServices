@@ -1,12 +1,10 @@
-// Éléments communs des onglets : barre de recherche et pastilles, en-têtes triables, badges d'état.
-import { ChevronDown, ChevronsUpDown, ChevronUp, Search, SlidersHorizontal, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { Chip, Facet } from "../lib/filter";
+// Éléments communs des onglets : pastilles, cartes, en-têtes triables, badges d'état (recherche et filtres : ListFilters.tsx).
+import { ChevronDown, ChevronsUpDown, ChevronUp } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import { LEVEL, type Tone } from "../lib/level";
 import { tx } from "../lib/i18n";
 import { FOLD_HEADER, foldHeaderProps } from "../lib/foldHeader";
-import { fieldFrame, fieldText, linkBtn } from "../lib/forms";
 
 export type { Tone };
 
@@ -17,20 +15,6 @@ export const TONE: Record<Tone, string> = {
   off: "border-line bg-bg2 text-muted",
   info: "border-link/40 bg-link/10 text-link",
 };
-
-/** The search field of every list (all the words, in any order, without accents nor case: searchHit), then « N of M » when given */
-export function SearchBox({ value, onChange, placeholder, count, className = "" }: Readonly<{ value: string; onChange: (q: string) => void; placeholder: string; count?: [number, number]; className?: string }>) {
-  return (
-    <>
-      <label className={`flex min-w-[220px] max-w-sm flex-1 items-center gap-2 px-3 py-1.5 ${fieldFrame} ${className}`}>
-        <Search size={16} className="text-field-txt/75" aria-hidden />
-        <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} type="search"
-          className={`w-full bg-transparent ${fieldText}`} />
-      </label>
-      {count && <span className="whitespace-nowrap text-sm text-muted" title={tx("Lignes affichées sur le total, après la recherche et les filtres")}><b className="text-txt">{count[0]}</b> {tx("sur")} {count[1]}</span>}
-    </>
-  );
-}
 
 export function Badge({ tone, children, title, outline = false, plainText = false }: Readonly<{ tone: Tone; children: ReactNode; title?: string; outline?: boolean; plainText?: boolean }>) {   // outline: the border and the text colour only, no filled background ; plainText: the text in the normal colour (white on dark), the state is carried by the border
   return (
@@ -136,29 +120,13 @@ export function Card({ children, className = "", tone }: Readonly<{ children: Re
   return <section className={`rounded-2xl border ${tone ? "" : "border-line"} bg-card p-4 shadow-sm ${TITLE} ${tone ? CARD_TONE[tone] : ""} ${className}`}>{children}</section>;
 }
 
-/** Barre d'un onglet : recherche, compteur, pastilles de filtre. */
-/** Réglage d'affichage rangé avec les filtres (ex. « Désactivées ») : une pastille qui s'allume et s'éteint, comptée dans le bouton « Filtres » */
-export interface FilterOption { id: string; label: string; on: boolean; toggle: () => void; mark?: ReactNode; count?: number; tucked?: boolean }   // tucked: behind the « Filtres » button even with an optionsLabel
+/** What a list can show besides (« Also show »), kept with its filters */
+export interface FilterOption { id: string; label: string; on: boolean; toggle: () => void; mark?: ReactNode; count?: number }
 
 /** Pastille d'un filtre : active, disponible (avec son nombre) ou vide */
 function chipTone(on: boolean, count?: number): string {
   if (on) return "border-link bg-link/15 text-txt";
   return count !== 0 ? "border-line bg-bg2 text-muted hover:border-link hover:text-txt" : "border-line bg-bg2 text-dim opacity-60";
-}
-
-/** A filter of a list: a small switch, the same on every page. Only what filters: a choice of display (cards or table, period, grouping) or a
- *  value of a form stays a ChipButton */
-export function FilterSwitch({ on, count, mark, label, title, onClick }: Readonly<{ on: boolean; count?: number; mark?: ReactNode; label: ReactNode; title?: string; onClick: () => void }>) {
-  const idle = count === 0 ? "text-dim opacity-60" : "text-muted hover:bg-bg2 hover:text-txt";
-  return (
-    <button type="button" onClick={onClick} aria-pressed={on} title={title}
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-1 text-xs font-semibold transition-colors ${on ? "text-txt hover:bg-bg2" : idle}`}>
-      <span aria-hidden className={`relative h-[15px] w-[26px] shrink-0 rounded-full transition-colors ${on ? "bg-accent" : "bg-dim/50"}`}>
-        <span className={`absolute left-0.5 top-0.5 h-[11px] w-[11px] rounded-full bg-white shadow transition-transform ${on ? "translate-x-[11px]" : ""}`} />
-      </span>
-      {mark}{label}{count !== undefined && <span className="font-mono text-[11px] font-normal text-dim">{count}</span>}
-    </button>
-  );
 }
 
 export function ChipButton({ on, count, mark, label, title, onClick }: Readonly<{ on: boolean; count?: number; mark?: ReactNode; label: string; title?: string; onClick: () => void }>) {
@@ -167,137 +135,6 @@ export function ChipButton({ on, count, mark, label, title, onClick }: Readonly<
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${chipTone(on, count)}`}>
       {mark}{label}{count !== undefined && <span className="font-mono text-[11px] text-dim">{count}</span>}
     </button>
-  );
-}
-
-export function FilterBar<T>({ f, placeholder, extra, side, options: allOptions = [], optionsLabel, primary: primaryProp = [], primaryBeside = false, oneLine = false, bare = false, searchBox = true }: Readonly<{
-  f: { query: string; setQuery: (q: string) => void; shown: unknown[]; total: number; active: number; reset: () => void;
-       chips: { facet: Facet<T>; chips: Chip[] }[]; toggle: (k: string, v: string) => void };
-  placeholder: string; extra?: ReactNode; side?: ReactNode; options?: FilterOption[];   // side : à droite, sous le bouton « Filtres »
-  /** Clés des filtres toujours visibles sous la recherche ; les autres restent derrière le bouton « Filtres » */
-  primary?: string[];
-  primaryBeside?: boolean;   // those filters stand on the search line, after the options, and wrap with it
-  /** Filtres visibles sur la même ligne que la recherche ; au-delà de 10 pastilles ou si la ligne déborde, ils passent derrière le bouton « Filtres » */
-  oneLine?: boolean; bare?: boolean   // bare: no frame of its own (the page's list right under it has one);
-  searchBox?: boolean;   // false: the field lives in the title of the panel (FoldPanel center)
-  /** Given: the options are toggles shown on the search line under this caption (« Afficher aussi »), not behind the « Filtres » button */
-  optionsLabel?: string;
-}>) {
-  const options = allOptions.filter((o) => !optionsLabel || o.tucked);
-  const lineOptions = optionsLabel ? allOptions.filter((o) => !o.tucked) : [];
-  const shownOptions = options.filter((o) => !o.tucked);   // a tucked option stays out of sight even when on
-  // Filtres repliés d'office (sur tous les écrans) : la barre de recherche suffit le plus souvent ; ce qui est actif
-  // reste visible en pastilles retirables, et le bouton « Filtres » déplie le reste.
-  const [open, setOpen] = useState(false);
-  const shownGroups = f.chips.filter((g) => g.chips.length > 1 || g.chips.some((c) => c.on) || (g.chips.length > 0 && primaryProp.includes(g.facet.key)));
-  // Une seule ligne : si les pastilles demandées sont trop nombreuses (plus de 10) ou ne tiennent pas, elles vont derrière le bouton « Filtres »
-  const wanted = shownGroups.filter((g) => primaryProp.includes(g.facet.key));
-  const rowRef = useRef<HTMLDivElement>(null);
-  const measureRef = useRef<HTMLDivElement>(null);
-  const sideRef = useRef<HTMLDivElement>(null);
-  const [tooWide, setTooWide] = useState(false);
-  useLayoutEffect(() => {
-    const row = rowRef.current;
-    if (!oneLine || !row) return;
-    // 220 = search field, 400 = counter, buttons and gaps; no field here: only what stands on the right, and a gap
-    const taken = () => (searchBox ? 620 : (sideRef.current?.offsetWidth ?? 400) + 24);
-    const check = () => setTooWide(taken() + (measureRef.current?.scrollWidth ?? 0) > row.clientWidth);
-    check();
-    const ro = new ResizeObserver(check);
-    ro.observe(row);
-    return () => ro.disconnect();
-  }, [oneLine, searchBox, wanted.length]);
-  const collapsed = oneLine && (tooWide || wanted.reduce((n, g) => n + g.chips.length, 0) > 10);
-  const primary = collapsed ? [] : primaryProp;
-  const inline = shownGroups.filter((g) => primary.includes(g.facet.key));
-  const groups = shownGroups.filter((g) => !primary.includes(g.facet.key));
-  const active = f.chips.filter((g) => !primary.includes(g.facet.key)).flatMap((g) => g.chips.filter((c) => c.on).map((c) => ({ facet: g.facet, chip: c })));
-  const nActive = active.length + shownOptions.filter((o) => o.on).length;
-  // Les filtres déjà actifs un jour sur cette page restent affichés en pastilles, même retirés : un clic les désactive, un autre clic les réactive
-  const keyOf = (facet: Facet<T>, chip: Chip) => `${facet.key}\u0000${chip.value}`;
-  const [seen, setSeen] = useState<string[]>([]);
-  const fresh = active.map((a) => keyOf(a.facet, a.chip)).filter((k) => !seen.includes(k));
-  if (fresh.length) setSeen([...seen, ...fresh]);   // mise à jour pendant le rendu : autorisée pour un état de ce composant
-  const toggles = seen.flatMap((k) => f.chips.flatMap((g) => g.chips.filter((c) => keyOf(g.facet, c) === k).map((c) => ({ facet: g.facet, chip: c }))));
-  const renderInline = (list: typeof inline, nowrap: boolean) => list.length > 0 && (
-    <div className={`flex items-center gap-x-5 gap-y-2 ${nowrap ? "flex-nowrap whitespace-nowrap" : "flex-wrap"}`}>
-      {list.map(({ facet, chips }) => (
-        <div key={facet.key} className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-semibold uppercase tracking-wide text-dim">{facet.label}</span>
-          {chips.map((c) => <FilterSwitch key={c.value} on={c.on} count={c.count} mark={facet.mark?.(c.value)} label={c.label} onClick={() => f.toggle(facet.key, c.value)} />)}
-        </div>
-      ))}
-    </div>
-  );
-  const inlineFilters = renderInline(inline, oneLine);
-  return (
-    <div className={`${searchBox ? "my-4" : "mb-4"} flex flex-col gap-3 ${bare ? "" : "rounded-2xl border border-line bg-card/70 p-3"}`}>
-      <div ref={rowRef} className={`flex items-center gap-3 ${oneLine && !collapsed ? "flex-nowrap" : "flex-wrap"}`}>
-        {searchBox && <SearchBox value={f.query} onChange={f.setQuery} placeholder={placeholder} count={[f.shown.length, f.total]} />}
-        {oneLine && inlineFilters}
-        {lineOptions.length > 0 && (
-          <span className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-semibold uppercase tracking-wide text-dim">{optionsLabel}</span>
-            {lineOptions.map((o) => <FilterSwitch key={o.id} on={o.on} count={o.count ?? 0} mark={o.mark} label={o.label} onClick={o.toggle} />)}
-          </span>
-        )}
-        {primaryBeside && inlineFilters}
-        {oneLine && <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute h-0 overflow-hidden">{renderInline(wanted, true)}</div>}
-        {f.active > 0 && (
-          <button type="button" onClick={f.reset} className={`${linkBtn} shrink-0`}>
-            <X size={14} />{tx("Tout effacer")}
-          </button>
-        )}
-        {((groups.length > 0 || options.length > 0) || side || extra) && (
-          <div ref={sideRef} className="ml-auto flex flex-col items-end gap-1.5">
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              {extra}
-              {(groups.length > 0 || options.length > 0) && (
-                <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm font-semibold text-link transition-colors hover:bg-link/10 ${open || nActive ? "border-link bg-link/10" : "border-link/50"}`}>
-                  <SlidersHorizontal size={14} />{primary.length ? tx("Plus de filtres") : tx("Filtres")}{nActive > 0 && <b className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] leading-none text-white">{nActive}</b>}
-                  {open ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
-                </button>
-              )}
-            </div>
-            {side}
-          </div>
-        )}
-      </div>
-      {!oneLine && !primaryBeside && inlineFilters}
-      {!open && (toggles.length > 0 || shownOptions.some((o) => o.on)) && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {shownOptions.filter((o) => o.on).map((o) => (
-            <FilterSwitch key={o.id} on mark={o.mark} label={<><span className="font-normal text-dim">{tx("Affichage")} :</span>{o.label}</>} title={tx("Désactiver ce filtre")} onClick={o.toggle} />
-          ))}
-          {toggles.map(({ facet, chip }) => (
-            <FilterSwitch key={`${facet.key}/${chip.value}`} on={chip.on} mark={facet.mark?.(chip.value)} label={<><span className="font-normal text-dim">{facet.label} :</span>{chip.label}</>}
-              title={chip.on ? tx("Désactiver ce filtre") : tx("Réactiver ce filtre")} onClick={() => f.toggle(facet.key, chip.value)} />
-          ))}
-        </div>
-      )}
-      {open && (
-        // Une colonne par catégorie de filtre, de largeur fixe : toutes les pastilles sont visibles (rien n'est replié derrière un « +N »)
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {options.length > 0 && (
-            <div className="flex flex-col gap-1.5 rounded-xl border border-line/60 bg-bg2/40 p-2.5">
-              <span className="text-xs font-semibold uppercase tracking-wide text-dim">{tx("Affichage")}</span>
-              <div className="flex flex-wrap gap-1.5">
-                {options.map((o) => <FilterSwitch key={o.id} on={o.on} count={o.count} mark={o.mark} label={o.label} onClick={o.toggle} />)}
-              </div>
-            </div>
-          )}
-          {groups.map(({ facet, chips }) => (
-            <div key={facet.key} className="flex flex-col gap-1.5 rounded-xl border border-line/60 bg-bg2/40 p-2.5">
-              <span className="text-xs font-semibold uppercase tracking-wide text-dim">{facet.label}</span>
-              <div className="flex flex-wrap gap-1.5">
-                {chips.map((c) => <FilterSwitch key={c.value} on={c.on} count={c.count} mark={facet.mark?.(c.value)} label={c.label} onClick={() => f.toggle(facet.key, c.value)} />)}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 

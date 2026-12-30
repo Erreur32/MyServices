@@ -32,9 +32,9 @@ export function HeadChip({ label, tone = "info", mark, title, onRemove }: Readon
 }
 
 /** The magnifier; a click opens the field, Escape, its cross or leaving it empty closes it. It stays open as long as something is typed */
-function HeadSearch({ value, onChange, placeholder }: Readonly<{ value: string; onChange: (q: string) => void; placeholder: string }>) {
-  const [open, setOpen] = useState(false), shown = open || value !== "";
-  const field = useRef<HTMLInputElement>(null), glass = useRef<HTMLButtonElement>(null), follow = useRef(false);   // follow: the focus goes where the click led
+function HeadSearch({ value, onChange, placeholder, startOpen }: Readonly<{ value: string; onChange: (q: string) => void; placeholder: string; startOpen: boolean }>) {
+  const [open, setOpen] = useState(startOpen), shown = open || value !== "";
+  const field = useRef<HTMLInputElement>(null), glass = useRef<HTMLButtonElement>(null), follow = useRef(startOpen);   // follow: the focus goes where the click led
   useEffect(() => {
     if (follow.current) (shown ? field.current : glass.current)?.focus();
     follow.current = false;
@@ -58,7 +58,7 @@ const picked = <T,>(chips: Group<T>[]): { facet: Facet<T>; chip: Chip }[] => chi
 const filtersBy = <T,>(f: Filter<T>, { facet, chips }: Group<T>): boolean => f.useful.includes(facet.key) || chips.some((c) => c.on);
 
 /** The right side of the header strip: what filters (while the filters are closed), then the search and the « Filters » button */
-export function HeadTools<T>({ f, placeholder, open, setOpen, extra, aside, anyFilter = f.chips.some((g) => filtersBy(f, g)) }: Readonly<{ f: Filter<T>; placeholder: string; anyFilter?: boolean; open: boolean; setOpen: (v: boolean) => void; extra?: ReactNode; aside?: ReactNode }>) {
+export function HeadTools<T>({ f, placeholder, open, setOpen, extra, aside, searchOpen = false, anyFilter = f.chips.some((g) => filtersBy(f, g)) }: Readonly<{ f: Filter<T>; placeholder: string; anyFilter?: boolean; searchOpen?: boolean; open: boolean; setOpen: (v: boolean) => void; extra?: ReactNode; aside?: ReactNode }>) {
   const on = picked(f.chips), named = open ? [] : on.slice(0, CHIPS_SHOWN), more = open ? 0 : on.length - named.length;
   return (
     <>
@@ -71,7 +71,7 @@ export function HeadTools<T>({ f, placeholder, open, setOpen, extra, aside, anyF
       <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
         {aside}
         {f.active > 0 && <button type="button" onClick={f.reset} className={linkBtn}>{tx("Tout effacer")}</button>}
-        <HeadSearch value={f.query} onChange={f.setQuery} placeholder={placeholder} />
+        <HeadSearch value={f.query} onChange={f.setQuery} placeholder={placeholder} startOpen={searchOpen} />
         {anyFilter && <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${TOOL} ${open ? "bg-link/20 text-txt ring-1 ring-link/50" : "text-muted"}`}>
           <SlidersHorizontal size={15} aria-hidden />{tx("Filtres")}{on.length > 0 && <Count n={on.length} />}
         </button>}
@@ -117,8 +117,9 @@ function PanelRow({ label, children }: Readonly<{ label: string; children: React
 /** Under the header, once open, on a blue ground so that it stands apart from the list: one row of labels per question, then the long ones as menus */
 export function FilterPanel<T>({ f, menus = [], options = [], optionsLabel = "" }: Readonly<{ f: Filter<T>; menus?: string[]; options?: FilterOption[]; optionsLabel?: string }>) {
   const groups = f.chips.filter((g) => g.chips.length > 0 && filtersBy(f, g)), long = groups.filter((g) => menus.includes(g.facet.key));
+  const wide = groups.length - long.length > 4 ? "xl:grid xl:grid-cols-2 xl:gap-x-8" : "";   // many questions: two columns
   return (
-    <div className="-mt-px flex flex-col gap-2.5 border-y border-link/50 bg-link/10 px-4 py-3">
+    <div className={`-mt-px flex flex-col gap-2.5 border-y border-link/50 bg-link/10 px-4 py-3 ${wide}`}>
       {groups.filter((g) => !menus.includes(g.facet.key)).map(({ facet, chips }) => (
         <PanelRow key={facet.key} label={facet.label}>
           {chips.map((c) => <FilterTag key={c.value} on={c.on} count={c.count} tone={facet.tone?.(c.value)} mark={facet.mark?.(c.value)} label={c.label} onClick={() => f.toggle(facet.key, c.value)} />)}
@@ -132,10 +133,11 @@ export function FilterPanel<T>({ f, menus = [], options = [], optionsLabel = "" 
 }
 
 /** The two parts a card takes: `tools` in its header strip, `panel` under it (null while closed). `menus`: the questions with many answers;
- *  `extra`: what else narrows the list (HeadChip); `aside`: how it is shown (cards or table, grouping) */
-export function useListFilters<T>(f: Filter<T>, { placeholder, extra, aside, ...panel }: Readonly<{ placeholder: string; extra?: ReactNode; aside?: ReactNode; menus?: string[]; options?: FilterOption[]; optionsLabel?: string }>): { tools: ReactNode; panel: ReactNode } {
+ *  `extra`: what else narrows the list (HeadChip); `aside`: how it is shown (cards or table, grouping);
+ *  `searchOpen`: a page one comes to in order to search */
+export function useListFilters<T>(f: Filter<T>, { placeholder, extra, aside, searchOpen, ...panel }: Readonly<{ placeholder: string; extra?: ReactNode; aside?: ReactNode; searchOpen?: boolean; menus?: string[]; options?: FilterOption[]; optionsLabel?: string }>): { tools: ReactNode; panel: ReactNode } {
   const [wanted, setOpen] = useState(false), anyFilter = !!panel.options?.length || f.chips.some((g) => filtersBy(f, g)), open = wanted && anyFilter;   // nothing to filter by: no button
-  return { tools: <HeadTools f={f} anyFilter={anyFilter} placeholder={placeholder} open={open} setOpen={setOpen} extra={extra} aside={aside} />, panel: open ? <FilterPanel f={f} {...panel} /> : null };
+  return { tools: <HeadTools f={f} anyFilter={anyFilter} placeholder={placeholder} open={open} setOpen={setOpen} extra={extra} aside={aside} searchOpen={searchOpen} />, panel: open ? <FilterPanel f={f} {...panel} /> : null };
 }
 
 /** The same card for a list that is not a table: the header strip, the filters, then the list */
