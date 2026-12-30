@@ -68,7 +68,7 @@ export function HeadTools<T>({ f, placeholder, open, setOpen, extra }: Readonly<
       <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
         {f.active > 0 && <button type="button" onClick={f.reset} className={linkBtn}>{tx("Tout effacer")}</button>}
         <HeadSearch value={f.query} onChange={f.setQuery} placeholder={placeholder} />
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${TOOL} ${open ? "bg-link/10 text-txt" : "text-muted"}`}>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${TOOL} ${open ? "bg-link/20 text-txt ring-1 ring-link/50" : "text-muted"}`}>
           <SlidersHorizontal size={15} aria-hidden />{tx("Filtres")}{on.length > 0 && <Count n={on.length} />}
         </button>
       </span>
@@ -82,7 +82,7 @@ function FacetMenu<T>({ group: { facet, chips }, toggle }: Readonly<{ group: Gro
   return (
     <div ref={box} className="relative">
       <button type="button" aria-haspopup="menu" aria-expanded={open} title={on || undefined} onClick={() => setOpen(!open)}
-        className={`${TAG} max-w-72 ${on ? "border-link bg-link/10 text-txt" : "border-dashed border-dim bg-transparent text-muted hover:border-link hover:text-txt"}`}>
+        className={`${TAG} max-w-72 ${on ? "border-link bg-link/25 text-txt" : "border-dashed border-dim bg-bg2 text-muted hover:border-link hover:text-txt"}`}>
         {!on && <Plus size={12} aria-hidden />}<span className="truncate">{on ? `${facet.label} : ${on}` : facet.label}</span>
       </button>
       {open && (
@@ -105,16 +105,16 @@ function FacetMenu<T>({ group: { facet, chips }, toggle }: Readonly<{ group: Gro
 function PanelRow({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
   return (
     <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
-      <span className="w-28 shrink-0 whitespace-nowrap pt-0.5 text-xs font-semibold text-dim">{label}</span><div className="flex flex-wrap items-center gap-1.5">{children}</div>
+      <span className="w-28 shrink-0 whitespace-nowrap pt-0.5 text-xs font-semibold text-muted">{label}</span><div className="flex flex-wrap items-center gap-1.5">{children}</div>
     </div>
   );
 }
 
-/** Under the header, once open: one row of labels per question, then the long ones as menus */
+/** Under the header, once open, on a blue ground so that it stands apart from the list: one row of labels per question, then the long ones as menus */
 export function FilterPanel<T>({ f, menus = [], options = [], optionsLabel = "" }: Readonly<{ f: Filter<T>; menus?: string[]; options?: FilterOption[]; optionsLabel?: string }>) {
   const groups = f.chips.filter((g) => g.chips.length > 0), long = groups.filter((g) => menus.includes(g.facet.key));
   return (
-    <div className="flex flex-col gap-2.5 border-b border-line/60 px-4 py-3">
+    <div className="-mt-px flex flex-col gap-2.5 border-y border-link/50 bg-link/10 px-4 py-3">
       {groups.filter((g) => !menus.includes(g.facet.key)).map(({ facet, chips }) => (
         <PanelRow key={facet.key} label={facet.label}>
           {chips.map((c) => <FilterTag key={c.value} on={c.on} count={c.count} tone={facet.tone?.(c.value)} mark={facet.mark?.(c.value)} label={c.label} onClick={() => f.toggle(facet.key, c.value)} />)}
