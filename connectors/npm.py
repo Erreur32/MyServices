@@ -25,16 +25,15 @@ class NPM(Connector):
         Field("agent", "IP de la machine de NPM (celle de son agent)", help="agent installé avec MSV_NPM=<chemin de npm-api.sh> ou MSV_NPM=install"),
     )
     # Façons de lire NPM : la page ne montre que les champs utiles à celle choisie, et marque ceux qui sont requis. « legacy » : proposée
-    # seulement au connecteur déjà réglé ainsi (NPM quitte l'agent)
+    # seulement au connecteur déjà réglé ainsi (npm-api.sh, lancé par SSH ou par l'agent, double l'API) ; « recommended » : badge
     modes = (
-        {"id": "direct", "label": "API directe", "fields": ["url", "user", "password", "ip"], "required": ["url", "user", "password"],
-         "help": "MyServices joint l'admin de NPM (port 81) depuis le conteneur, avec le compte NPM. Le plus simple si ce port est joignable."},
+        {"id": "direct", "label": "API directe", "recommended": True, "fields": ["url", "user", "password", "ip"], "required": ["url", "user", "password"],
+         "help": "Le plus simple et le plus sûr : MyServices joint l'admin de NPM (port 81 en général) avec un compte NPM en lecture seule. Aucun accès à la machine, mot de passe chiffré."},
         {"id": "ssh", "label": "API par SSH", "fields": ["ssh", "url", "user", "password", "ip"], "required": ["ssh", "url", "user", "password"],
          "help": "Le port 81 de NPM n'est pas joignable depuis le conteneur : MyServices lance curl sur la machine de NPM (URL vue de cette machine, "
                  "souvent http://127.0.0.1:81)."},
-        {"id": "script", "label": "Script npm-api.sh", "fields": ["ssh", "api", "ip"], "required": ["api"],
-         "help": "MyServices lance npm-api.sh (--json) sur la machine où il est installé (le script et son npm-api.conf gardent le compte NPM). "
-                 "Le conteneur n'a pas ce script : choisissez la machine, ou installez-le d'ici."},
+        {"id": "script", "label": "Script npm-api.sh", "legacy": True, "fields": ["ssh", "api", "ip"], "required": ["api"],
+         "help": "Ancienne façon, gardée pour ce connecteur : MyServices lance npm-api.sh par SSH. L'API donne les mêmes listes, avec moins de requêtes et sans mot de passe en clair sur la machine."},
         {"id": "agent", "label": "Agent Machine", "legacy": True, "fields": ["agent", "ip"], "required": ["agent"],
          "help": "Ancienne façon, gardée pour ce connecteur le temps de passer à l'API : l'agent lance npm-api.sh et envoie les mêmes listes."},
     )

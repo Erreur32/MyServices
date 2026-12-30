@@ -15,7 +15,8 @@ interface Machine { name: string; ip: string }
 export interface Moves {
   done: (Machine & { via: "agent" | "ssh" })[]; proxmox: (Machine & { via: "agent" | "ssh" })[];
   npm: (Machine & { connector: string })[];   // Nginx Proxy Manager still read by an agent: it leaves the agent for its API
-  unused: (Machine & { url?: string | null; drop: string[] })[]; tls?: AgentTls | null;
+  unused: (Machine & { url?: string | null; drop: string[]; npm_by?: string | null })[]   // npm_by: the connector that answered in place of the agent
+ ; tls?: AgentTls | null;
 }
 
 const RIGHT: Record<string, string> = { dns: tx("DNS local"), npm: "Nginx Proxy Manager", pve: "Proxmox VE" };
@@ -53,7 +54,7 @@ function Unused({ u, tls }: Readonly<{ u: Moves["unused"][number]; tls?: AgentTl
   const [open, setOpen] = useState(false);
   const command = changeCommand(u.url || location.origin, `MSV_DROP=${u.drop.join(",")}`, tls);
   return <>
-    <Line app={tx("Droits root")} machine={u.name} ip={u.ip} state={u.drop.map((d) => RIGHT[d] ?? d).join(", ")}
+    <Line app={tx("Droits root")} machine={u.name} ip={u.ip} state={u.drop.map((d) => (d === "npm" && u.npm_by ? tx("{0} (connecteur « {1} » vérifié ✓)", RIGHT.npm, u.npm_by) : RIGHT[d] ?? d)).join(", ")}
       action={command && <button type="button" className={small} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? tx("Masquer") : tx("Voir la commande")}</button>} />
     {open && command && <li className="px-3 py-2"><Copyable text={command} /></li>}
   </>;

@@ -392,13 +392,20 @@ def agents_moves(request: Request):
     from msv.machines import agent_needs, agents
     store = agents_store()
     reports = store.fresh_reports()
-    rows = [(a, agent_needs.unused(agents.skipped(reports.get(a["ip"], {}).get("report")))) for a in store.listing() if not a["revoked"]]
-    virt = (read_produced(core.DATA_FILE) or {}).get("virtualization") or []
+    data = read_produced(core.DATA_FILE) or {}
+    npm = [{**c, "type": "npm"} for c in core.CFG.get("npm") or []]
+    unused = []
+    for a in store.listing():
+        reader = agent_needs.npm_reader(a["ip"], npm, data)   # no command as long as nothing proves that NPM is read without the agent
+        drop = [w for w in agent_needs.unused(agents.skipped(reports.get(a["ip"], {}).get("report"))) if w != "npm" or reader]
+        if drop and not a["revoked"]:
+            unused.append({"name": a["name"], "ip": a["ip"], "url": a["url"], "drop": drop, "npm_by": reader if "npm" in drop else None})
+    virt = data.get("virtualization") or []
     names = {a["ip"]: a["name"] for a in store.listing()}
     return {"done": apps_migration.made(Path(core.CFG["state_dir"]) / apps_migration.STATE_FILE),
             "proxmox": [{"name": r.get("name"), "ip": r.get("ip"), "via": r["via"]} for r in virt if r.get("connector") == "proxmox" and r.get("via") in ("agent", "ssh")],
             "npm": [{"name": names.get(c["agent"], c["agent"]), "ip": c["agent"], "connector": c.get("name")} for c in core.CFG.get("npm") or [] if c.get("agent")],
-            "unused": [{"name": a["name"], "ip": a["ip"], "url": a["url"], "drop": drop} for a, drop in rows if drop], "tls": agent_tls.offer()}
+            "unused": unused, "tls": agent_tls.offer()}
 
 
 class AgentPortConf(BaseModel):

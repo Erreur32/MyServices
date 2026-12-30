@@ -731,13 +731,8 @@ class NpmScriptCheck(BaseModel):
     ssh: str | None = Field(default=None, max_length=64)
 
 
-class NpmScriptInstall(BaseModel):
-    ssh: str = Field(max_length=64)
-    directory: str = Field(default="npm-api", max_length=120)
-    ip: str = Field(default="127.0.0.1", max_length=120)
-    port: int = 81
-    user: str = Field(max_length=120)
-    password: str = Field(max_length=200)  # écrit dans npm-api.conf de la machine (600), jamais gardé par MyServices
+class NpmToApi(BaseModel):
+    name: str = Field(max_length=64)
 
 
 @router.post(API + "/connectors/settings/{type_}/{name}/read", tags=["connecteurs"], summary="Lire ce connecteur maintenant, puis publier par une collecte (admin)")
@@ -760,13 +755,18 @@ def npm_script_check(body: NpmScriptCheck, request: Request):
     return connector_call(request, "", "", lambda s: s.npm_script_check(body.api, body.ssh))
 
 
-@router.post(API + "/connectors/settings/npm/script/install", tags=["connecteurs"],
-          summary="Installer npm-api.sh (version figée, empreinte vérifiée) sur une machine par SSH (admin)")
-def npm_script_install(body: NpmScriptInstall, request: Request):
-    if (request.state.user or {}).get("token"):  # écrit sur une machine : session d'administrateur seulement, jamais un jeton d'API
-        return deny(403, "installation sur une machine : session requise")
-    return connector_call(request, "npm-api.sh installé", f"{body.ssh} : {body.directory}",
-                          lambda s: s.npm_script_install(body.ssh, body.directory, body.ip, body.port, body.user, body.password))
+@router.post(API + "/connectors/settings/npm/script/to-api", tags=["connecteurs"],
+          summary="Passer un connecteur NPM du script npm-api.sh à l'API, avec le compte de npm-api.conf (session admin ; testé avant d'enregistrer)")
+def npm_script_to_api(body: NpmToApi, request: Request):
+    if (request.state.user or {}).get("token"):   # reads a password on a machine: an administrator's session only, never an API token
+        return deny(403, "lecture d'un compte sur une machine : session requise")
+    out = connector_call(request, "connecteur NPM passé à l'API", body.name, lambda s: s.npm_to_api(body.name))
+    if isinstance(out, dict) and out.get("ok"):
+        from connectors import settings
+        if body.name in settings.names("npm"):   # switched off: it stays so
+            reread_connector("npm", body.name, f"connecteur npm « {body.name} » passé à l'API")
+            remember_test("npm", body.name, {"ok": True, "message": out["message"]})
+    return out
 
 
 @router.post(API + "/connectors/settings/{type_}/test", tags=["connecteurs"], summary="Essayer des réglages sans les enregistrer (admin)")

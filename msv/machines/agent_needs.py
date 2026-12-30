@@ -16,6 +16,7 @@ from datetime import datetime
 from msv.api.api_link import machine_ip
 from msv.machines.matching import norm_name
 
+AGENT_DIR = "/opt/myservices-agent/"   # DIR of agent/install.sh: the npm-api.sh it set there is erased with the right to read NPM
 DATA_MAX_AGE = 2 * 3600   # s: past this, the last collection no longer proves that a connector answers
 
 
@@ -57,3 +58,14 @@ def skip(ip: str, names: list, connectors: list[dict], data: dict | None, now: f
 def unused(skipped: list[str]) -> list[str]:
     """The root rights a machine can take back, out of what its agent leaves. Not Fail2ban: the agent reads it again when BanviewR is silent."""
     return [w for w in skipped if w != "fail2ban"]
+
+
+def npm_reader(ip: str, connectors: list[dict], data: dict | None, now: float | None = None) -> str | None:
+    """The connector that reads the NPM of this machine in place of its agent and answered at the last collection: only then is the right of
+    the agent offered to be taken back. None as long as a connector runs the script the agent installed."""
+    npm = [c for c in connectors if c.get("type") == "npm" and not c.get("agent")]
+    if not data or not _recent(data, time.time() if now is None else now) or any(str(c.get("api") or "").startswith(AGENT_DIR) for c in npm):
+        return None
+    answers = {r.get("name") for r in data.get("connectors") or [] if r.get("type") == "npm" and r.get("ok") and not r.get("stale")}
+    where = data.get("npm_instances") or {}
+    return next((c["name"] for c in npm if c.get("name") in answers and where.get(c["name"]) == ip), None)

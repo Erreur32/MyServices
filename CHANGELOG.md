@@ -11,6 +11,11 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### What changes for you
+- **Nginx Proxy Manager: the direct API is advised**, and a new connector only offers it and the API over SSH. A connector read by `npm-api.sh` keeps working; « Move to the API » takes over the address and the account of its `npm-api.conf`, tests the API, and saves only if NPM answers. MyServices no longer installs `npm-api.sh` on a machine over SSH.
+- **The window of a connector stays open when its test fails**, with the reason, so that it can be corrected and saved again; it used to close by itself.
+- **Dashboard, rights to take back from an agent**: the command for Nginx Proxy Manager shows only once a connector has read the NPM of that machine at the last collection, and names it. It never shows while a connector runs the script of the agent, which the command erases.
+
 ### Fixed
 - **Nginx Proxy Manager read by `npm-api.sh`**: the first test after installing the script no longer fails. The script tells about its new token before its answer, which MyServices could not read. An unreadable answer no longer shows the configuration of the sites in the error.
 

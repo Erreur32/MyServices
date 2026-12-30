@@ -8,7 +8,7 @@ const npm = {
   modes: [
     { id: "direct", label: "API directe", help: "", fields: ["url", "user", "password", "ip"], required: ["url", "user", "password"] },
     { id: "ssh", label: "API par SSH", help: "", fields: ["ssh", "url", "user", "password", "ip"], required: ["ssh", "url", "user", "password"] },
-    { id: "script", label: "Script", help: "", fields: ["ssh", "api", "ip"], required: ["api"] },
+    { id: "script", label: "Script", help: "", fields: ["ssh", "api", "ip"], required: ["api"], legacy: true },
     { id: "agent", label: "Agent", help: "", fields: ["agent", "ip"], required: ["agent"], legacy: true },
   ],
 } as unknown as ConnectorType;
@@ -16,9 +16,10 @@ const npm = {
 describe("a way on its way out", () => {
   const ids = (config?: Record<string, unknown>) => offeredModes(npm, config).map((m) => m.id);
   it("is offered only to a connector already set so", () => {
-    expect(ids()).toEqual(["direct", "ssh", "script"]);
-    expect(ids({ url: "http://10.0.0.5:81" })).toEqual(["direct", "ssh", "script"]);
-    expect(ids({ agent: "10.0.0.5" })).toEqual(["direct", "ssh", "script", "agent"]);
+    expect(ids()).toEqual(["direct", "ssh"]);
+    expect(ids({ url: "http://10.0.0.5:81" })).toEqual(["direct", "ssh"]);
+    expect(ids({ api: "/a/npm-api.sh", ssh: "nas" })).toEqual(["direct", "ssh", "script"]);
+    expect(ids({ agent: "10.0.0.5" })).toEqual(["direct", "ssh", "agent"]);
   });
   it("gives the API the address of the machine the agent was on", () => {
     expect(npmAdmin("10.0.0.5")).toBe("http://10.0.0.5:81");

@@ -106,6 +106,17 @@ class Agents(unittest.TestCase):
         self.assertEqual([(n["ip"], n["connector"]) for n in moved], [("192.168.1.70", "sites")])
         self.assertEqual([(u["ip"], u["drop"]) for u in got["unused"]], [("192.168.1.70", ["dns"])])
 
+    def test_the_npm_command_waits_for_a_connector_that_answers(self):
+        made = self.c.post(BASE + "/agents", json={"ip": "192.168.1.70", "name": "web", "kind": "linux"}, headers=self.h)
+        said = json.dumps({"npm": "", "skipped": ["npm"]})
+        body = {"version": "25", "os": "Debian", "host": "web", "interval": 300, "data": {"kind": "linux", "cmds": {"options": [0, said]}}}
+        with mock.patch.dict(server.CFG, {"connectors": [], "npm": [], "apps_moved": [], "state_dir": self.tmp.name}):
+            self.send(self.enrolled(made), body)
+            self.assertEqual(self.c.get(BASE + "/agents/moves").json()["unused"], [])
+            with mock.patch("msv.machines.agent_needs.npm_reader", return_value="sites"):
+                got = self.c.get(BASE + "/agents/moves").json()["unused"]
+        self.assertEqual([(u["drop"], u["npm_by"]) for u in got], [(["npm"], "sites")])
+
     def test_revoquer_efface_l_agent(self):
         token, info = self.create()
         url = BASE + f"/agents/{info['id']}"

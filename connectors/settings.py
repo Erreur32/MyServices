@@ -50,17 +50,9 @@ def editable() -> dict:
     return {t: c for t, c in TYPES.items() if t not in SSH_TYPES | ALERT_TYPES}
 
 
-def _script_of(type_: str) -> dict:
-    """NPM: the npm-api.sh version MyServices installs, said by its install form."""
-    if type_ != "npm":
-        return {}
-    from msv.remote import npmapi
-    return {"script": npmapi.SCRIPT_VERSION}
-
-
 def schema() -> list[dict]:
     """Types réglables et leurs champs : la page en génère les formulaires."""
-    return [{"type": t, "label": c.label, "category": category(t), "kinds": list(c.kinds), "tested": list(c.tested), "guide": list(getattr(c, "guide", ())), "modes": list(c.modes), **_script_of(t),
+    return [{"type": t, "label": c.label, "category": category(t), "kinds": list(c.kinds), "tested": list(c.tested), "guide": list(getattr(c, "guide", ())), "modes": list(c.modes),
              "fields": [{"name": f.name, "label": f.label, "kind": f.kind, "required": f.required, "secret": f.secret,
                          "default": f.default, "help": f.help, "choices": list(f.choices), "group": f.group} for f in fields(t)]}
             for t, c in editable().items()]
@@ -258,18 +250,39 @@ def npm_script_check(api: str, ssh: str | None) -> dict:
     return {"ok": all(t["level"] != "bad" for t in tips), "tips": tips}
 
 
-def npm_script_install(ssh: str, directory: str, ip: str, port: int, user: str, password: str) -> dict:
-    """Installe npm-api.sh (version figée, empreinte vérifiée) sur la machine, avec son npm-api.conf ; rend le chemin et les conseils."""
+def _npm_api_ways(old: dict, account: dict, alias: str | None) -> list[tuple[str, dict]]:
+    """The settings to try in place of the script: the API reached from here, then through the machine (its port closed to the network)."""
+    from msv.machines import machines_admin
+    kept = {k: v for k, v in old.items() if k not in ("type", "name", "api", "ssh", "enabled")}
+    host, port = account["NGINX_IP"], account["NGINX_PORT"]
+    seen_here = host
+    if alias and (host.startswith("127.") or host == "localhost"):   # its own address, seen from the machine
+        machine = next((a for a in machines_admin.aliases() if a["alias"] == alias), {})
+        seen_here = machine.get("ip") or machine.get("host") or host
+    login = {**kept, "user": account["API_USER"], "password": account["API_PASS"]}
+    ways = [("direct", {**login, "url": f"http://{seen_here}:{port}"})]   # NOSONAR S5332: the admin port of NPM, on the local network, as the script reads it
+    return ways + ([("ssh", {**login, "ssh": alias, "url": f"http://{host}:{port}"})] if alias else [])   # NOSONAR S5332: same, from the machine itself
+
+
+def npm_to_api(name: str) -> dict:
+    """Moves a connector read by npm-api.sh to the API, with the account of its npm-api.conf; saved only once NPM answered."""
     from msv.remote import npmapi
-    alias = _known_alias(ssh)
-    if alias is None and ssh != "local":
-        raise SettingsError("choisir la machine où installer le script")
+    old = get("npm", name, plain=True)
+    if not old or not old.get("api"):
+        raise SettingsError(f"connecteur NPM « {name} » lu par npm-api.sh introuvable")
+    alias = _known_alias(old.get("ssh"))
     try:
-        got = npmapi.install_script(alias, directory, ip, port, user, password)
+        account = npmapi.account_of(old["api"], alias)
     except npmapi.NPMError as e:
         raise SettingsError(str(e)) from None
-    got["tips"] = npmapi.check_script(got["path"], alias)
-    return got
+    why = ""
+    for mode, conf in _npm_api_ways(old, account, alias):
+        tried = test("npm", name, conf)
+        if tried["ok"]:
+            save("npm", name, conf, name)
+            return {"ok": True, "mode": mode, "message": tried["message"]}
+        why = why or tried["message"]   # the direct way is the one to explain
+    raise SettingsError(f"rien n'est changé, NPM n'a pas répondu par l'API : {why}")
 
 
 def check_saved(type_: str, name: str) -> tuple[bool, str]:

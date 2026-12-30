@@ -5,6 +5,12 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.77.0 → next version
+
+**Nothing to do.** No agent update.
+
+**Nginx Proxy Manager read by `npm-api.sh` over SSH (advised):** open its connector, « Move to the API ». Nothing changes if NPM does not answer that way. The script and its `npm-api.conf` stay on the machine: delete them if nothing else uses them.
+
 ## 0.76.0 → 0.77.0
 
 **Nothing to do for the update itself.** No agent update.
