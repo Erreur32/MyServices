@@ -48,7 +48,7 @@ export function Video({ snap, route }: Readonly<{ snap: Snapshot; route: string 
   if (view === "cameras") return <Cameras head={head} cams={cams} cards={cards} />;
   if (view === "flows") return <Flows head={head} cards={cards} />;
   if (view === "recordings") return <Recordings head={head} snap={snap} cards={cards} cams={cams} />;
-  if (view === "frigate") return <PageFrame head={head}><FrigateStats statuses={snap.data.services_status ?? []} /></PageFrame>;
+  if (view === "frigate") return <PageFrame head={head}><FrigateStats statuses={cards.flatMap((c) => c.conn ?? [])} /></PageFrame>;
   return <Diagnostic head={head} cards={cards} cams={cams} admin={admin} at={snap.data.generated} />;
 }
 
@@ -253,12 +253,15 @@ function camKey(c: CameraRow, k: string): string | number {
 function camShown(c: CameraRow, f: string): boolean {
   if (f === "all") return true;
   if (f === "silent") return c.up === false;
-  return c.card.key === f;
+  return c.card.key === f || c.also.some((x) => x.card.key === f);
 }
 
 const nameHas = (name: string, query: string): boolean => name.toLowerCase().includes(query.trim().toLowerCase());
 
 const PLACES = { int: tx("Intérieur"), ext: tx("Extérieur"), other: tx("Autre") };
+
+/** The other tools that read this camera, with the name they give it */
+const alsoText = (c: CameraRow): string => tx("aussi dans {0}", c.also.map((x) => `${x.card.title} (${x.name})`).join(", "));
 
 function CameraTile({ c, now }: Readonly<{ c: CameraRow; now: number }>) {
   const what = camWhat(c, now);
@@ -267,6 +270,7 @@ function CameraTile({ c, now }: Readonly<{ c: CameraRow; now: number }>) {
     <article className="flex min-w-0 flex-col gap-1 rounded-2xl border border-line bg-card px-4 py-3 shadow-sm">
       <div className="flex items-center gap-2"><Dot tone={camTone(c)} /><b className="min-w-0 flex-1 truncate">{c.name}</b>{logo ? <img src={logo} alt={c.card.title} title={c.card.title} className="h-5 w-5 shrink-0" /> : <Badge tone="off" outline>{c.card.title}</Badge>}</div>
       <span className="text-sm text-muted">{PLACES[cameraPlace(c)]} · {camState(c)}{what && ` · ${what}`}</span>
+      {c.also.length > 0 && <Dim>{alsoText(c)}</Dim>}
       {c.relays.length > 0 && <Dim>{tx("relayée par {0}", c.relays.join(", "))}</Dim>}
       <Picture cam={c} />
     </article>
@@ -276,7 +280,7 @@ function CameraTile({ c, now }: Readonly<{ c: CameraRow; now: number }>) {
 function CameraLine({ c, now }: Readonly<{ c: CameraRow; now: number }>) {
   return (
     <tr className={c.card.serviceHash ? "cursor-pointer hover:bg-bg2" : ""} onClick={() => { if (c.card.serviceHash) location.hash = c.card.serviceHash; }}>
-      <Td className="font-semibold">{c.name}</Td>
+      <Td className="font-semibold">{c.name}{c.also.length > 0 && <span className="block text-xs font-normal text-dim">{alsoText(c)}</span>}</Td>
       <Td><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Dot tone={camTone(c)} />{camState(c)}</span></Td>
       <Td>{PLACES[cameraPlace(c)]}</Td><Td>{c.card.title}</Td><Td>{c.card.machine ?? "-"}</Td>
       <Td className="text-right tabular-nums">{c.fps == null ? "-" : Math.round(c.fps)}</Td>
@@ -432,10 +436,9 @@ function recorderKey(r: RecorderRow, k: string): string | number {
   }
 }
 
-/** Does it record: how many of its cameras, else the recorder that films them, else nothing known */
+/** Does it record: how many of its cameras, or nothing known */
 function recordText(r: RecorderRow): ReactNode {
   if (r.recording !== null) return tx("{0} sur {1}", r.recording, r.cams.length);
-  if (r.by.length) return tx("par {0}", r.by.join(", "));
   return <span className="text-dim" title={tx("Cet outil ne dit pas s'il enregistre : carte SD ou cloud de la marque")}>{tx("non indiqué")}</span>;
 }
 
@@ -455,7 +458,7 @@ function Recordings({ head, snap, cards, cams }: Readonly<{ head: ReactNode; sna
   const issues = streamAlerts(cards).filter((a) => a.hash === "#stream/recordings").map((a) => ({ ...toIssue(a), href: undefined }));
   const cells = (r: RecorderRow): ReactNode[] => [
     <NameCell key="n" logo={appIcon([r.card.title])} icon={HardDrive} name={r.card.title} sub={r.card.machine} />,
-    <span key="c"><b className="font-semibold">{r.cams.length}</b><span className="block text-xs text-dim">{r.cams.map((c) => c.name).join(", ")}</span></span>,
+    <span key="c"><b className="font-semibold">{r.cams.length}</b><span className="block text-xs text-dim">{r.cams.map((c) => (c.also.length ? `${c.name} (${c.also.map((x) => x.name).join(", ")})` : c.name)).join(", ")}</span></span>,
     <span key="r">{recordText(r)}</span>,
     <span key="e" className="tabular-nums">{r.card.conn?.stream?.events ?? "-"}</span>,
     <StorageBar key="s" st={r.storage} />,

@@ -87,11 +87,18 @@ describe("Video page", () => {
 describe("Recordings page", () => {
   const tapo = conn({ connector: "tapo", name: "t", stream: { role: "nvr", engine: "Tapo", cameras: [{ name: "Cour", up: true, record: null, ip: "10.0.0.61" }] } });
   const filmedBy = (record: boolean) => conn({ connector: "frigate", name: "f", stream: { role: "nvr", engine: "Frigate", cameras: [{ name: "cam32", up: true, record, ip: "10.0.0.61" }] } });
-  const said = (list: ServiceStatus[]) => { const cards = streamCards(snap([], list)); return streamRecorders(cards, streamCameras(cards)).map((r) => [r.card.title, r.recording, r.by]); };
-  it("a tool that does not say whether it records is not counted as not recording", () => { expect(said([tapo])).toEqual([["Tapo", null, []]]); });
-  it("a camera recorded by another tool names it, by its address", () => {
-    expect(said([tapo, filmedBy(true)])).toEqual(expect.arrayContaining([["Tapo", null, ["Frigate"]], ["Frigate", 1, []]]));
-    expect(said([tapo, filmedBy(false)])).toEqual(expect.arrayContaining([["Tapo", null, []], ["Frigate", 0, []]]));
+  const read = (list: ServiceStatus[]) => { const cards = streamCards(snap([], list)), cams = streamCameras(cards); return { cards, cams, rows: streamRecorders(cards, cams).map((r) => [r.card.title, r.recording, r.cams.length]) }; };
+  it("a tool that does not say whether it records is not counted as not recording", () => { expect(read([tapo]).rows).toEqual([["Tapo", null, 1]]); });
+  it("a camera read by two tools is one camera, on the line of the one that records", () => {
+    const { cams, rows } = read([tapo, filmedBy(true)]);
+    expect(cams.map((c) => [c.name, c.card.title, c.also.map((x) => x.name)])).toEqual([["cam32", "Frigate", ["Cour"]]]);
+    expect(cams[0].place).toBe("ext");   // told by the name Tapo gives it
+    expect(rows).toEqual([["Frigate", 1, 1]]);
+  });
+  it("a tool wired twice shows once, two tools of the same kind on two machines show both", () => {
+    const at = (name: string, url: string) => ({ ...filmedBy(true), name, instance: name, url });
+    expect(read([at("a", "http://10.0.0.20:5000"), at("b", "http://10.0.0.20:8971")]).rows).toEqual([["Frigate", 1, 1]]);
+    expect(read([at("a", "http://10.0.0.20:5000"), at("b", "http://10.0.0.21:5000")]).cards).toHaveLength(2);
   });
 });
 
