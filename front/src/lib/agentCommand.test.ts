@@ -123,6 +123,7 @@ describe("cases d'un agent", () => {
     expect(labels()).toEqual([]);
     expect(labels({ dns: true, npm: "" })).toEqual(["DNS local", "NPM"]);
     expect(labels({ dns: true, npm: "/a/npm-api.sh" }, ["dns", "pve"])).toEqual(["DNS local : droit inutile", "NPM"]);
+    expect(appRights({ dns: true, npm: "" }, ["dns"]).map((r) => r.used)).toEqual([false, true]);
   });
   it("a new command leaves out what no connector asks for, and keeps the rest", () => {
     const now = { sudo: true, dns: true, npm: "", npmAuto: false };

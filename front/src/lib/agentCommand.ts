@@ -111,11 +111,11 @@ export function agentBoxes(o: AgentOptions = {}, kind: "windows" | "linux" = "li
 
 /** The applications an agent may still read: they are set by their connector, so nothing shows where the machine gave no right.
  *  `unused` (agent_needs.unused): no connector asks for it, the right can be taken back */
-export function appRights(o: AgentOptions = {}, unused: string[] = []): { label: string; title: string }[] {
+export function appRights(o: AgentOptions = {}, unused: string[] = []): { label: string; used: boolean; title: string }[] {
   const rights = [{ key: "dns", label: tx("DNS local"), on: !!o.dns }, { key: "npm", label: "NPM", on: o.npm !== undefined }].filter((r) => r.on);
   return rights.map(({ key, label }) => (unused.includes(key)
-    ? { label: tx("{0} : droit inutile", label), title: tx("Aucun connecteur ne s'en sert : la prochaine commande de cet agent (flèches rondes) retire ce droit.") }
-    : { label, title: tx("Droit gardé pour un connecteur : l'agent ne lit cette application que si un connecteur le demande.") }));
+    ? { label: tx("{0} : droit inutile", label), used: false, title: tx("Aucun connecteur ne s'en sert : la prochaine commande de cet agent (flèches rondes) retire ce droit.") }
+    : { label, used: true, title: tx("Droit gardé pour un connecteur : l'agent ne lit cette application que si un connecteur le demande.") }));
 }
 
 /** The tooltip of a box badge: installed or not, its detail, then what it reads */

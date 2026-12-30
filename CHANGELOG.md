@@ -16,6 +16,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 - **Cloudflare, « HSTS off »** no longer names a domain whose server already sends HSTS.
 - **Cloudflare, « Almost no cache »** is now for information: Cloudflare does not keep HTML pages by default.
 - **Proxmox VE connector set with a name** instead of an IP address: the dashboard no longer keeps advising to create it.
+- **Agents page**: the local DNS and NPM rights are green when a connector may use them, orange when they are no longer needed (both were grey, like an option that is not installed).
 
 ### Technical details
 - New `connectors/cloudflare_edge.py`: when a setting is off, each proxied name is asked once in http and once in https through Cloudflare, with its address read from a public DNS over https.
