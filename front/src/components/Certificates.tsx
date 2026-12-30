@@ -14,7 +14,7 @@ const CERT_URGENT = 7;
 interface CertRow { name: string; days: number; by: string; machine: string; issue: string }
 
 /** One row per site: the shortest time left that a tool gives, and what is wrong with its certificate */
-export function certRows(snap: Snapshot): CertRow[] {
+export function expiryRows(snap: Snapshot): CertRow[] {
   const out = new Map<string, CertRow>();
   for (const r of snap.data.hosts) {
     const name = r.domains?.[0];
@@ -39,7 +39,7 @@ const FACETS: Facet<CertRow>[] = [
 const certText = (c: CertRow) => c.name;
 
 export function Certificates({ snap }: Readonly<{ snap: Snapshot }>) {
-  const rows = useMemo(() => certRows(snap), [snap]);
+  const rows = useMemo(() => expiryRows(snap), [snap]);
   const f = useFilter(rows, FACETS, certText), filters = useListFilters(f, { placeholder: tx("Chercher un site"), menus: ["machine"] });
   const { sorted, ...sort } = useSort(f.shown, certKey, "days");
   if (!rows.length) return <Empty>{tx("Aucun certificat lu : Web-Check ou Uptime Kuma donnent la date d'expiration de chaque site.")}</Empty>;

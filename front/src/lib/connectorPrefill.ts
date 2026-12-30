@@ -11,8 +11,8 @@ export function prefilled(type: { fields: { name: string }[] }, field: string, p
   return field === "ip" && !type.fields.some((f) => f.name === "url") ? /^https?:\/\/([^:/]+)/.exec(p.url)?.[1] : undefined;
 }
 
-export function openConnector(p: Prefill): void {
-  sessionStorage.setItem(KEY, JSON.stringify(p));
+export function openConnector({ type, name, url }: Prefill): void {
+  sessionStorage.setItem(KEY, JSON.stringify({ type, name, url }));   // these three only, whatever else the caller's object holds
   location.hash = "settings/connectors";
 }
 
