@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.78.0 (2026-12-30)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### What changes for you
 - **Nginx Proxy Manager: the direct API is advised**, and a new connector only offers it and the API over SSH. A connector read by `npm-api.sh` keeps working; « Move to the API » takes over the address and the account of its `npm-api.conf`, tests the API, and saves only if NPM answers. MyServices no longer installs `npm-api.sh` on a machine over SSH.
 - **The window of a connector stays open when its test fails**, with the reason, so that it can be corrected and saved again; it used to close by itself.
