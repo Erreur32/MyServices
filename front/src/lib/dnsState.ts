@@ -39,12 +39,6 @@ export function npmWhere(g: Dns, machines: { ip: string; name: string }[], npm?:
   return name && ip ? `${name} (${ip})` : name || ip;
 }
 
-/** The NPM read, each with its machine */
-export const npmList = (g: Dns, machines: { ip: string; name: string }[]): string => Object.keys(g.npm_ips ?? {}).map((k) => npmWhere(g, machines, k)).join(", ");
-
-/** The DNS servers asked, each with its address */
-export const serverList = (g: Dns): string => Object.entries(g.servers).map(([ip, s]) => `${s.name} (${ip})`).join(", ");
-
 /** Rewrites to look at: differences between instances, orphans, invalid names (one row each) */
 function rewriteRows(g: Dns): DnsRow[] {
   const out: DnsRow[] = [];

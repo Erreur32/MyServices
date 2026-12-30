@@ -21,7 +21,8 @@ import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
 import type { Period, TilePoint } from "../lib/tileHistory";
 import { useListFilters } from "../components/ListFilters";
 import { NameCell, PageFrame, type Issue } from "../components/PageFrame";
-import { dnsFigures, npmList, serverList, serverUp, type DnsFigures } from "../lib/dnsState";
+import { dnsSources, type DnsSource, type SourceRole } from "../lib/dnsSources";
+import { dnsFigures, serverUp, type DnsFigures } from "../lib/dnsState";
 import { answerFits, compareKey, dnsRows, machineRanks, todoGroups, viewOfRow, type CloudState, type CompareRow, type DnsView } from "../lib/dnsCompare";
 import { useFilter, useSort, type Facet } from "../lib/filter";
 import { openEditor } from "../lib/editors";
@@ -317,12 +318,46 @@ function Records({ g, start, lit }: Readonly<{ g: Dns; start: string; lit?: stri
   );
 }
 
-/** What the check asks and reads */
-function SourcesCard({ g, machineList }: Readonly<{ g: Dns; machineList: { ip: string; name: string }[] }>) {
-  const npm = npmList(g, machineList);
-  return <InfoCard icon={<Server size={18} className="text-muted" aria-hidden />} title={tx("Sources du contrôle")} sub={tx("ce qui est interrogé et lu")} tone="ok"
-    rows={[[tx("Serveurs DNS"), serverList(g)], ...(npm ? [[tx("NPM lus"), npm] as Row] : [])]}
-    note={g.resolver ? tx("Chaque domaine des hosts NPM actifs est demandé au résolveur que MyServices utilise.") : tx("Chaque domaine des hosts NPM actifs est demandé à chaque serveur DNS ; réécritures et règles perso lues dans la configuration de chacun.")} />;
+const ROLE: Record<SourceRole, [string, typeof Server]> = { dns: [tx("Serveur DNS"), NetworkIcon], npm: [tx("Proxy (noms attendus)"), Server], cloud: [tx("DNS public"), Cloud] };
+const ROLE_ORDER: SourceRole[] = ["dns", "npm", "cloud"];
+
+const sourceKey = (r: DnsSource, k: string): string | number => {
+  switch (k) {
+    case "name": return r.name.toLowerCase();
+    case "ip": return ipKey(r.ip);
+    case "state": return Number(r.up ?? true);
+    case "ms": return r.ms ?? -1;
+    default: return ROLE_ORDER.indexOf(r.role);
+  }
+};
+
+const sourceLogo = (r: DnsSource): string | null => {
+  if (r.server) return serverLogo(r.server);
+  return appIcon([r.role === "npm" ? "Nginx Proxy Manager" : "Cloudflare"]);
+};
+
+function sourceTool(r: DnsSource): string {
+  if (r.server) return [toolName(r.server), r.server.via && VIA[r.server.via]].filter(Boolean).join(" · ");
+  return r.role === "npm" ? "Nginx Proxy Manager" : tx("Connecteur");
+}
+
+function SourceState({ r }: Readonly<{ r: DnsSource }>) {
+  if (r.server) return <Badge tone={r.up ? "ok" : "bad"}>{serverState(r.server)}</Badge>;
+  if (r.up === null) return <Dim>-</Dim>;
+  return <Badge tone={r.up ? "ok" : "bad"}>{r.up ? tx("lu") : tx("non lu")}</Badge>;
+}
+
+/** What the check asks and reads, one line per source; how it works under the table */
+function Sources({ g, sources }: Readonly<{ g: Dns; sources: DnsSource[] }>) {
+  const { sorted, ...sort } = useSort(sources, sourceKey, "role"), down = sources.some((r) => r.up === false);
+  return <DataCard title={tx("Sources du contrôle")} tone={down ? "warn" : "info"} tableWidth="min-w-[820px]" zebra sort={sort}
+    cols={[{ label: tx("Source"), k: "name" }, { label: tx("Rôle"), k: "role", className: "w-52" }, { label: "IP", k: "ip", className: "w-36" }, { label: tx("État"), k: "state", className: "w-40" }, { label: tx("Réponse"), k: "ms", className: "w-28" }, { label: tx("Ce qui est lu"), className: "w-[26%]" }]}
+    rows={sorted.map((r) => [
+      <NameCell key="n" logo={sourceLogo(r)} icon={ROLE[r.role][1]} name={r.name} sub={sourceTool(r)} />, <span key="r" className="whitespace-nowrap text-muted">{ROLE[r.role][0]}</span>,
+      <span key="i" className="font-mono text-xs">{r.ip || "-"}</span>, <SourceState key="s" r={r} />,
+      <span key="m" className="whitespace-nowrap font-mono text-xs">{r.ms ? `${r.ms} ms` : "-"}</span>, <span key="l">{r.reads}</span>,
+    ])} rowKeys={sorted.map((r) => r.key)}
+    footer={g.resolver ? tx("Chaque domaine des hosts NPM actifs est demandé au résolveur que MyServices utilise.") : tx("Chaque domaine des hosts NPM actifs est demandé à chaque serveur DNS ; réécritures et règles perso lues dans la configuration de chacun.")} />;
 }
 
 /** The custom rules only one of the servers holds */
@@ -335,18 +370,18 @@ const RECORD_TABS = [["list", tx("Enregistrements"), List], ["rules", tx("Règle
 type RecordTab = (typeof RECORD_TABS)[number][0];
 
 /** The records page and its tabs. The open tab stays in the address (#dns/records/<tab>); an address of a server there opens its records */
-function RecordsPage({ head, g, machineList, part, lit }: Readonly<{ head: ReactNode; g: Dns; machineList: { ip: string; name: string }[]; part: string; lit?: string }>) {
+function RecordsPage({ head, g, sources, part, lit }: Readonly<{ head: ReactNode; g: Dns; sources: DnsSource[]; part: string; lit?: string }>) {
   const views = g.resolver ? RECORD_TABS.filter(([id]) => id === "machines" || id === "sources") : RECORD_TABS;   // no DNS tool: neither records nor rules to read
   const wanted = lit === "machines" ? "machines" : part, tab: RecordTab = views.find(([id]) => id === wanted)?.[0] ?? views[0][0];
   const rules = g.user_rules_diff.filter((x) => !x.waiting);
   return (
     <PageFrame head={head} tabs={<ViewTabs label={tx("Rubriques des enregistrements")} views={views} view={tab} dots={rules.length ? { rules: "warn" } : {}}
-        marks={{ list: <Count n={g.records?.length ?? 0} />, rules: rules.length ? <Count n={rules.length} tone="warn" /> : undefined, machines: <Count n={g.machines?.length ?? 0} /> }}
+        marks={{ list: <Count n={g.records?.length ?? 0} />, rules: rules.length ? <Count n={rules.length} tone="warn" /> : undefined, machines: <Count n={g.machines?.length ?? 0} />, sources: <Count n={sources.length} /> }}
         onPick={(v) => { location.hash = `dns/records/${v}`; }} />}>
       {tab === "list" && <Records g={g} start={g.servers[part] ? part : ""} lit={lit} />}
       {tab === "rules" && <Rules g={g} rules={rules} />}
       {tab === "machines" && <MachineNames g={g} lit={lit} />}
-      {tab === "sources" && <SourcesCard g={g} machineList={machineList} />}
+      {tab === "sources" && <Sources g={g} sources={sources} />}
     </PageFrame>
   );
 }
@@ -398,7 +433,7 @@ export function Dns({ snap, initial }: Readonly<{ snap: Snapshot; initial?: Sele
   const head = <PageHead icon={NetworkIcon} title={tx("DNS")} tags={<HeadTags sources={[tools]} at={snap.data.generated} />}
     actions={<>{admin && <ConnectorsLink types={DNS_CONNECTORS} />}{view === "servers" && <PeriodSwitch value={hours} onChange={setHours} />}</>} />;
   if (view === "domains" || view === "watch") return <Domains head={head} g={g} rows={rows} cloud={zones.length > 0} lit={lit} />;
-  if (view === "records" || view === "all") return <RecordsPage head={head} g={g} machineList={snap.data.machine_list} part={route.split("/")[2] ?? ""} lit={lit} />;
+  if (view === "records" || view === "all") return <RecordsPage head={head} g={g} sources={dnsSources(g, snap.data, zones)} part={route.split("/")[2] ?? ""} lit={lit} />;
   return (
     <PageFrame head={head} issues={dnsIssues(rows)} figures={<Figures g={g} fig={fig} st={st} last={last} stamp={String(at ?? "")} hours={hours} />}>
       <Servers g={g} sync={sync} admin={admin} lit={lit} />
