@@ -21,6 +21,10 @@ describe("Sidebar", () => {
     expect(html).toContain('href="#settings/connectors"');   // a category of the Collection group: its name opens its first page
     expect(html).toContain('href="#settings/tasks"');
   });
+  it("the title of each group stands on its own band, apart from the pages", () => {
+    const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
+    expect([...html.matchAll(/<p class="[^"]*bg-line\/50[^"]*">([^<]+)</g)].map((m) => m[1])).toEqual(["En bref", "Infrastructure", "Applications", "Protection", "Collecte", "Administration"]);
+  });
   it("the version next to the logo for a release only; the fold button has no text", () => {
     const draw = (version: string) => renderToStaticMarkup(<Sidebar snap={{ ...snap(), me: { role: "admin", version } } as unknown as Snapshot} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
     expect(draw("v0.76.0-8bb46cc")).toContain(">v0.76.0<");

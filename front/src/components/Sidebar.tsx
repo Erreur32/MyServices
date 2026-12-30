@@ -243,6 +243,11 @@ function NavEntry({ item, active, narrow, dots, counts, picked, onPick, onNaviga
   );
 }
 
+/** The title of a group, on a band across the menu: a fixed heading, told apart from the pages under it (it neither opens nor folds) */
+function GroupTitle({ label }: Readonly<{ label: string }>) {
+  return <p className="-mx-1 mb-1 mt-4 truncate border-y border-line bg-line/50 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-txt">{label}</p>;
+}
+
 export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose }: Readonly<{
   snap: Snapshot; badges: Partial<Record<string, Dots>>; onNavigate: () => void; onBadge: (item: NavItem) => void; mobileOpen: boolean; onClose: () => void;   // badges: by menu entry id, the alerts behind its red and yellow dots
 }>) {
@@ -274,12 +279,12 @@ export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose
           {narrow ? <span className="sr-only">{tx("MyServices")}</span> : tx("MyServices")}
           {version && !narrow && <span className="ml-auto whitespace-nowrap rounded-md border border-line bg-card px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-normal text-dim">{version}</span>}
         </a>
-        <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1 pb-2 pt-1">
+        <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1 pb-2">
           {groups.map((g) => (
             <div key={g.id} className="flex flex-col gap-0.5">
               {narrow
-                ? <span aria-hidden className="mx-auto my-2 h-px w-8 bg-line" />
-                : <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-widest text-dim">{g.label}</p>}
+                ? <span aria-hidden className="mx-auto my-2.5 h-0.5 w-9 rounded-full bg-muted/50" />
+                : <GroupTitle label={g.label} />}
               {g.items.map((i) => (
                 <NavEntry key={i.id} item={i} active={active} narrow={narrow} dots={badges[i.id]} counts={counts}
                   picked={picked} onPick={setPicked} onNavigate={onNavigate} onBadge={onBadge} />
