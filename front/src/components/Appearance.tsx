@@ -1,13 +1,15 @@
-// Apparence (thème, logo de l'en-tête, langue, menu replié), retenue par le navigateur : dans le profil de chaque compte,
+// Apparence (thème et sa couleur principale, logo de l'en-tête, langue, menu replié), retenue par le navigateur : dans le profil de chaque compte,
 // lecture seule comprise (c'est un choix personnel, pas un réglage de l'application).
-import { Check, Image, Info, Languages, Moon, MousePointer2, MousePointerClick, Palette, PanelLeft, Sun } from "lucide-react";
-import { setFlyout, setHeaderLogo, useFlyout, useHeaderLogo, type FlyoutMode, type HeaderLogo, type Theme } from "../theme";
+import { Check, Image, Pipette, Info, Languages, Moon, MousePointer2, MousePointerClick, Palette, PanelLeft, Sun } from "lucide-react";
+import { setFlyout, setHeaderLogo, setPrimary, useFlyout, useHeaderLogo, usePrimaries, type FlyoutMode, type HeaderLogo, type Theme } from "../theme";
 import { byCount, LANG, setLang, tx, type Lang } from "../lib/i18n";
 import { Flag } from "./Flag";
 import { Panel, PanelNotes } from "./Panel";
 import { IconChoice, type IconOption } from "./IconChoice";
 import { showAllHints, useHints } from "../lib/hints";
 import { quiet } from "../lib/forms";
+import { primaryVars } from "../lib/primaryColor";
+import type { CSSProperties } from "react";
 
 /** Réglages d'apparence tenus par App (appliqués à toute la page). */
 export interface Look {
@@ -32,12 +34,41 @@ const THEME_CHOICES: { id: Theme; label: string; light?: boolean }[] = [
   { id: "light", label: tx("Clair"), light: true },
 ];
 
+/** The main colours offered; none is the green, yellow or red of the states */
+const PRIMARIES: [string, string][] = [
+  ["#3b82f6", tx("Bleu")], ["#06b6d4", tx("Cyan")], ["#14b8a6", tx("Turquoise")], ["#6366f1", tx("Indigo")],
+  ["#8b5cf6", tx("Violet")], ["#ec4899", tx("Rose")], ["#f97316", tx("Orange")], ["#94a3b8", tx("Gris")],
+];
+/** The colours of a theme drawn apart from the page (its preview, a swatch), with the main colour chosen for it */
+const painted = (hex: string | undefined, id: Theme): CSSProperties | undefined => (hex ? primaryVars(hex, id === "light") as CSSProperties : undefined);
+
+/** The main colour of the theme in use: its own, one of a few, or any other; kept for this theme only */
+function PrimaryChoice({ theme, name }: Readonly<{ theme: Theme; name: string }>) {
+  const chosen = usePrimaries()[theme], other = !!chosen && !PRIMARIES.some(([hex]) => hex === chosen);
+  const look = (on: boolean) => `inline-flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border px-2.5 text-sm font-semibold transition-colors ${on ? "border-link bg-link/15 text-txt" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`;
+  const swatch = (hex?: string) => <span className={`theme-${theme} inline-flex`} style={painted(hex, theme)} aria-hidden><span className="h-4 w-4 rounded-full bg-link" /></span>;
+  return (
+    <fieldset className="m-0 mt-4 border-0 border-t border-line p-0 pt-3">
+      <legend className="sr-only">{tx("Couleur principale")}</legend>
+      <p className="mb-2 text-sm"><b>{tx("Couleur principale")}</b> <span className="text-muted">{tx("pour le thème {0} : menu, liens et boutons", name)}</span></p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" aria-pressed={!chosen} onClick={() => setPrimary(theme, null)} className={look(!chosen)}>{swatch()}{tx("Celle du thème")}</button>
+        {PRIMARIES.map(([hex, label]) => <button key={hex} type="button" aria-pressed={chosen === hex} onClick={() => setPrimary(theme, hex)} className={look(chosen === hex)}>{swatch(hex)}{label}</button>)}
+        <label className={`relative ${look(other)}`} title={tx("Choisir n'importe quelle couleur ; elle est éclaircie ou foncée si besoin pour rester lisible")}>
+          {other ? swatch(chosen) : <Pipette size={15} aria-hidden />}{tx("Autre couleur")}
+          <input type="color" value={chosen ?? PRIMARIES[0][0]} onChange={(e) => setPrimary(theme, e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+        </label>
+      </div>
+    </fieldset>
+  );
+}
+
 /** A small page in the theme's colours: a card with two lines of text, a link and the four state colours */
-function ThemeCard({ id, label, light, on, pick }: Readonly<{ id: Theme; label: string; light?: boolean; on: boolean; pick: () => void }>) {
+function ThemeCard({ id, label, light, primary, on, pick }: Readonly<{ primary?: string; id: Theme; label: string; light?: boolean; on: boolean; pick: () => void }>) {
   return (
     <button type="button" onClick={pick} aria-pressed={on}
       className={`group flex flex-col gap-2 rounded-xl border p-2 text-left transition-colors ${on ? "border-link bg-link/10" : "border-line hover:border-link"}`}>
-      <span className={`theme-${id} block rounded-lg border border-line bg-bg p-2`} aria-hidden>
+      <span className={`theme-${id} block rounded-lg border border-line bg-bg p-2`} style={painted(primary, id)} aria-hidden>
         <span className="block rounded-md border border-line bg-card p-2">
           <span className="block h-1.5 w-3/4 rounded-full bg-txt" />
           <span className="mt-1.5 block h-1.5 w-1/2 rounded-full bg-muted" />
@@ -67,13 +98,15 @@ function HintsCard() {
 }
 
 export function Appearance({ look }: Readonly<{ look: Look }>) {
+  const primaries = usePrimaries();
   return (
     <div className="flex flex-col gap-4">
       <Panel icon={Palette} title={tx("Thème")}>
         <PanelNotes>
           <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 2xl:grid-cols-8">
-            {THEME_CHOICES.map((t) => <ThemeCard key={t.id} {...t} on={look.theme === t.id} pick={() => look.setTheme(t.id)} />)}
+            {THEME_CHOICES.map((t) => <ThemeCard key={t.id} {...t} primary={primaries[t.id]} on={look.theme === t.id} pick={() => look.setTheme(t.id)} />)}
           </div>
+          <PrimaryChoice theme={look.theme} name={THEME_CHOICES.find((t) => t.id === look.theme)!.label} />
         </PanelNotes>
       </Panel>
       <div className="grid gap-4 xl:grid-cols-2">
