@@ -157,7 +157,7 @@ class AgentSide(unittest.TestCase):
 class SshMode(unittest.TestCase):
     def test_version_tip(self):
         self.assertEqual(npmapi._version_tip(["EXEC", "VER 3.4.2"])["level"], "warn")
-        self.assertIn("compte NPM inutile", npmapi._version_tip(["VER 3.4.2"])["text"])
+        self.assertIn("Passez à l'API", npmapi._version_tip(["VER 3.4.2"])["text"])
         self.assertEqual(npmapi._version_tip([f"VER {npmapi.SCRIPT_VERSION}"])["level"], "ok")
         self.assertIsNone(npmapi._version_tip(["EXEC"]))
 
@@ -166,18 +166,6 @@ class SshMode(unittest.TestCase):
         self.assertFalse(npmapi.behind(npmapi.SCRIPT_VERSION))
         self.assertFalse(npmapi.behind("9.0.0"))
         self.assertFalse(npmapi.behind(None))
-
-    def test_update_without_account_sends_no_conf(self):
-        self.assertEqual(npmapi._new_conf("127.0.0.1", 81, "", ""), "")
-        self.assertIn("API_USER='a@b'", npmapi._new_conf("127.0.0.1", 81, "a@b", "pw"))
-        with self.assertRaises(npmapi.NPMError):
-            npmapi._new_conf("127.0.0.1", 81, "a@b", "")
-        with self.assertRaises(npmapi.NPMError):
-            npmapi._new_conf("127.0.0.1", 81, "", "pw")
-
-    def test_install_stops_before_anything_without_conf(self):
-        self.assertIn('[ ! -e "$DIR/npm-api.conf" ] && [ -z "$CONF" ]', npmapi._INSTALL)
-        self.assertLess(npmapi._INSTALL.index("exit 4"), npmapi._INSTALL.index('mkdir -p "$DIR"'))
 
 
 class Image(unittest.TestCase):

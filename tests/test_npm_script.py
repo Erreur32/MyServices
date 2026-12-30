@@ -1,5 +1,5 @@
-"""NPM : modes de lecture (API directe, API par SSH, script npm-api.sh), script lancé par SSH, conseils sur son chemin et installation
-(version figée, empreinte vérifiée, mot de passe jamais en ligne de commande), sur de faux « ssh » et « sh ».
+"""NPM : modes de lecture (API directe, API par SSH, script npm-api.sh), script lancé par SSH, conseils sur son chemin et passage
+à l'API avec le compte de npm-api.conf, sur de faux « ssh » et « sh ».
 
   python3 -m unittest discover -s tests
 """
@@ -80,6 +80,10 @@ class Modes(unittest.TestCase):
         self.assertIn("« Mot de passe NPM » requis", NPM.validate({"url": "http://x", "user": "a@b", "ssh": "nas"}))  # mode SSH : même exigence
         self.assertEqual(len(NPM.validate({})), 3)  # mode direct : url, compte, mot de passe
 
+    def test_script_on_its_way_out_and_direct_api_advised(self):
+        self.assertEqual([m["id"] for m in NPM.modes if not m.get("legacy")], ["direct", "ssh"])
+        self.assertEqual([m["id"] for m in NPM.modes if m.get("recommended")], ["direct"])
+
     def test_schema_expose_les_modes_a_la_page(self):
         from connectors import settings
         npm = next(t for t in settings.schema() if t["type"] == "npm")
@@ -112,6 +116,32 @@ class ScriptParSsh(unittest.TestCase):
         self.assertTrue(all(c.args[2] == "nas" for c in sc.call_args_list))
 
 
+class FirstRun(unittest.TestCase):
+    """npm-api.sh v3.7.2 without a valid token (first run after its install) writes its progress on stdout, before the JSON, with code 0."""
+    INST = {"name": "lan", "api": "/opt/npm-api/npm-api.sh", "ssh": "nas"}
+    PREAMBLE = ("\n \U0001f504 \x1b[93mGenerating a new API token...\x1b[0m\n \u2705 \x1b[32mNew token successfully generated and stored.\x1b[0m\n"
+                " \U0001f4c5 Token expiry date: \x1b[93m2027-12-01T00:00:00Z\x1b[0m\n")   # recorded from the real script
+
+    def fetch(self, *outputs, code=0):
+        runs = [mock.Mock(returncode=code, stdout=o, stderr="") for o in outputs]
+        with mock.patch.object(npmapi.subprocess, "run", side_effect=runs):
+            return npmapi.fetch(self.INST)
+
+    def test_new_token_message_does_not_hide_the_hosts(self):
+        got = self.fetch(self.PREAMBLE + '[\n  {\n    "id": 1\n  }\n]\n', "[]", "[]", "[]", "[]")
+        self.assertEqual(got["hosts"], [{"id": 1}])
+
+    def test_unreadable_answer_does_not_show_the_configuration_of_the_sites(self):
+        with self.assertRaises(npmapi.NPMError) as e:
+            self.fetch('[ { "id": 1, "advanced_config": "proxy_set_header X-Key factice;" ')
+        self.assertNotIn("factice", str(e.exception))
+        self.assertIn("--host-list", str(e.exception))
+
+    def test_refused_login_keeps_its_reason(self):
+        with self.assertRaisesRegex(npmapi.NPMError, "Status: 401"):
+            self.fetch("\n \u274c \x1b[31mFailed to generate temporary token. Status: 401\x1b[0m\n", code=1)
+
+
 class Conseils(unittest.TestCase):
     def tips(self, out, code=0, ssh="nas", path="/home/u/npm-api/npm-api.sh"):
         with mock.patch.object(npmapi, "_run_remote", return_value=(code, out)):
@@ -134,11 +164,10 @@ class Conseils(unittest.TestCase):
         t = self.tips("MISSING", ssh=None, path="/opt/npm-api/npm-api.sh")
         self.assertEqual(self.levels(t), ["bad"])
         self.assertIn("conteneur", t[0]["text"])
-        self.assertIn("Installer", t[0]["text"])
 
     def test_introuvable_sur_la_machine(self):
         t = self.tips("MISSING")
-        self.assertIn("Installer npm-api.sh", t[0]["text"])
+        self.assertIn("corrigez le chemin", t[0]["text"])
 
     def test_non_executable_conf_et_outils_manquants(self):
         self.assertIn("chmod +x", self.tips("NOEXEC")[0]["text"])
@@ -156,76 +185,61 @@ class Conseils(unittest.TestCase):
             self.assertEqual(self.levels(npmapi.check_script(bad, "nas")), ["bad"], bad)
 
 
-class Installation(unittest.TestCase):
-    ARGS = dict(ssh="nas", directory="npm-api", ip="127.0.0.1", port=81, user="admin@example.test", password="-".join(["mdp", "factice", "1"]))
+class ToTheApi(unittest.TestCase):
+    """« Move to the direct API »: the account of npm-api.conf is taken over, and nothing changes unless NPM answers."""
+    CONF = "NGINX_IP='127.0.0.1'\nNGINX_PORT=\"8090\"\nAPI_USER='a@example.test'  # account\nAPI_PASS='fac'\\''tice'\n"
 
-    def run_install(self, out="OK /home/u/npm-api/npm-api.sh\nOK /home/u/npm-api/npm-api.conf", code=0, **over):
-        calls = []
-
-        def fake(ssh, script, stdin=None, timeout=60):
-            calls.append((ssh, script, stdin))
-            return code, out
-        with mock.patch.object(npmapi, "_run_remote", fake):
-            args = {**self.ARGS, **over}
-            return npmapi.install_script(**args), calls
-
-    def test_installe_la_version_figee_et_ecrit_la_conf_par_stdin(self):
-        got, calls = self.run_install()
-        ssh, script, stdin = calls[0]
-        self.assertEqual((got["ok"], got["path"], got["version"]), (True, "/home/u/npm-api/npm-api.sh", npmapi.SCRIPT_VERSION))
-        self.assertIn(f"v{npmapi.SCRIPT_VERSION}/npm-api.sh", script)          # le tag, jamais « main »
-        self.assertIn(npmapi.SCRIPT_SHA256, script)                              # empreinte vérifiée avant installation
-        self.assertNotIn("mdp-factice-1", script)                                # le mot de passe ne figure pas dans la commande
-        self.assertTrue(stdin.startswith("npm-api\n"))
-        self.assertIn("API_PASS='mdp-factice-1'", stdin)
-        self.assertIn("API_USER='admin@example.test'", stdin)
-        self.assertEqual(got["lines"], ["✓ /home/u/npm-api/npm-api.sh", "✓ /home/u/npm-api/npm-api.conf"])
-
-    def test_conf_existante_conservee_et_outils_manquants_signales(self):
-        got, _ = self.run_install(out="OK /home/u/npm-api/npm-api.sh\nKEEP npm-api.conf existant conservé\nWARN jq absent")
-        self.assertEqual(got["lines"][1:], ["= npm-api.conf existant conservé", "⚠ jq absent (apt install curl jq)"])
-
-    def test_guillemet_dans_le_mot_de_passe_est_protege(self):
-        _, calls = self.run_install(password="a'b$c`d")
-        self.assertIn("API_PASS='a'\\''b$c`d'", calls[0][2])
-
-    def test_echec_lisible(self):
-        with self.assertRaises(npmapi.NPMError) as e:
-            self.run_install(out="ERR empreinte du script téléchargé différente de celle attendue : rien n'est installé", code=3)
-        self.assertIn("empreinte", str(e.exception))
-        with self.assertRaises(npmapi.NPMError) as e:
-            self.run_install(out="ERR ni curl ni wget sur la machine", code=2)
-        self.assertIn("curl", str(e.exception))
-
-    def test_entrees_refusees_avant_toute_connexion(self):
-        for over in ({"directory": "../x; rm"}, {"directory": ""}, {"ip": "1.2.3.4; id"}, {"port": 0}, {"port": 70000},
-                     {"user": "a b"}, {"user": "a'b"}, {"password": ""}, {"password": "a\nb"}, {"password": "x" * 201}):
-            with self.assertRaises(npmapi.NPMError, msg=str(over)):
-                self.run_install(**over)
-
-    def test_le_fichier_de_conf_est_relu_tel_quel_par_bash(self):
-        """npm-api.sh lit son npm-api.conf avec `source` : on le relit avec un vrai bash, mot de passe piégé compris."""
-        import shutil
-        import subprocess
+    def setUp(self):
+        import json
         import tempfile
-        if not shutil.which("bash"):
-            self.skipTest("bash absent")
-        pw = "a'b\"c$HOME`id`\\d é"
-        with tempfile.TemporaryDirectory() as d:
-            f = Path(d) / "npm-api.conf"
-            f.write_text(npmapi.conf_text("192.168.1.10", 81, "admin@example.test", pw), encoding="utf-8")
-            out = subprocess.run(["bash", "-c", f'source "{f}"; printf "%s|%s|%s|%s" "$NGINX_IP" "$NGINX_PORT" "$API_USER" "$API_PASS"'],
-                                 capture_output=True, text=True, timeout=10).stdout
-        self.assertEqual(out, f"192.168.1.10|81|admin@example.test|{pw}")
+        from connectors import settings
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.file = Path(d.name) / "config.json"
+        self.file.write_text(json.dumps({"npm": [{"name": "lan", "ssh": "nas", "api": "/opt/npm-api/npm-api.sh", "ip": "192.168.1.9"}]}), encoding="utf-8")
+        for target, value in ((settings, {"config_file": lambda: self.file}),):
+            for name, v in value.items():
+                p = mock.patch.object(target, name, v)
+                p.start()
+                self.addCleanup(p.stop)
+        p = mock.patch("msv.machines.machines_admin.aliases", return_value=[{"alias": "nas", "host": "nas.lan", "ip": "192.168.1.20"}])
+        p.start()
+        self.addCleanup(p.stop)
+        self.settings = settings
 
-    def test_conf_au_format_du_modele(self):
-        c = npmapi.conf_text("127.0.0.1", 81, "admin@example.test", "mdp-factice-1")
-        for line in ("NGINX_IP='127.0.0.1'", "NGINX_PORT='81'", "API_USER='admin@example.test'", "API_PASS='mdp-factice-1'", "# DATA_DIR="):
-            self.assertIn(line, c)
-        self.assertTrue(c.isascii())  # commentaires en ASCII : aucun risque d'encodage sur la machine
+    def move(self, answers, conf=CONF, code=0):
+        """answers(inst) says whether NPM can be read this way."""
+        def request(inst, path, body=None, token=None):
+            if not answers(inst):
+                raise npmapi.NPMError("NPM lan : injoignable")
+            return {"token": "t"} if body else []
+        with mock.patch.object(npmapi, "_run_remote", return_value=(code, conf)), mock.patch.object(npmapi, "_request", request), \
+                mock.patch.object(NPM, "version", return_value="2.13.0"):
+            return self.settings.npm_to_api("lan")
 
-    def test_empreinte_attendue_est_un_sha256(self):
-        self.assertRegex(npmapi.SCRIPT_SHA256, r"^[0-9a-f]{64}$")
+    def test_direct_api_with_the_account_of_the_script(self):
+        self.assertEqual(self.move(lambda i: not i.get("ssh"))["mode"], "direct")
+        got = self.settings.get("npm", "lan", plain=True)
+        self.assertEqual(got, {"name": "lan", "type": "npm", "url": "http://192.168.1.20:8090", "user": "a@example.test", "password": "fac'tice", "ip": "192.168.1.9"})
+        self.assertNotIn("tice", self.file.read_text(encoding="utf-8"))   # encrypted, as any password typed in the form
+
+    def test_port_closed_to_the_network_goes_through_ssh(self):
+        self.assertEqual(self.move(lambda i: i.get("ssh"))["mode"], "ssh")
+        got = self.settings.get("npm", "lan", plain=True)
+        self.assertEqual((got["url"], got["ssh"], "api" in got), ("http://127.0.0.1:8090", "nas", False))
+
+    def test_nothing_changes_when_npm_does_not_answer(self):
+        before = self.file.read_text(encoding="utf-8")
+        with self.assertRaisesRegex(self.settings.SettingsError, "injoignable"):
+            self.move(lambda i: False)
+        self.assertEqual(self.file.read_text(encoding="utf-8"), before)
+
+    def test_unreadable_conf_says_what_to_do_and_never_the_password(self):
+        for conf, code in (("", 0), ("API_PASS='tice'\n", 0), ("API_PASS='tice'\n", 1)):
+            with self.assertRaises(self.settings.SettingsError) as e:
+                self.move(lambda i: True, conf, code)
+            self.assertIn("npm-api.conf", str(e.exception))
+            self.assertNotIn("tice", str(e.exception))
 
 
 class ReglagesEtRoutes(unittest.TestCase):
@@ -240,15 +254,10 @@ class ReglagesEtRoutes(unittest.TestCase):
                 settings.npm_script_check("/x/npm-api.sh", "")
                 self.assertIsNone(ck.call_args.args[1])  # vide = dans le conteneur
 
-    def test_installer_exige_une_machine(self):
-        from connectors import settings
-        with self.assertRaises(settings.SettingsError):
-            settings.npm_script_install("", "npm-api", "127.0.0.1", 81, "a", "b")
-
 
 @unittest.skipIf(api is None, "FastAPI absent : tests à lancer dans l'image")
 class Droits(unittest.TestCase):
-    def test_installation_refusee_a_un_jeton_d_api_meme_admin(self):
+    def test_bascule_refusee_a_un_jeton_d_api_meme_admin(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:
             server.STATIC = server.WEB = Path(d)
@@ -259,12 +268,12 @@ class Droits(unittest.TestCase):
             c = TestClient(api.app, client=("192.168.1.50", 50000))
             c.post("/myservices/api/v1/login", json={"username": "admin", "password": "un mot de passe long"})
             raw, _ = common.TOKENS.create("api", "ci", "admin", 30, "admin")
-            body = {"ssh": "nas", "user": "a@b", "password": "-".join(["mdp", "factice", "1"])}
-            url = "/myservices/api/v1/connectors/settings/npm/script/install"
+            body = {"name": "lan"}
+            url = "/myservices/api/v1/connectors/settings/npm/script/to-api"
             r = TestClient(api.app, client=("192.168.1.51", 50000)).post(url, json=body, headers={"Authorization": f"Bearer {raw}"})
             self.assertEqual(r.status_code, 403)
             self.assertIn("session requise", r.text)
-            r = c.post(url, json={"ssh": "nas"}, headers={"X-CSRF-Token": c.cookies["ms_csrf"]})  # corps incomplet
+            r = c.post(url, json={}, headers={"X-CSRF-Token": c.cookies["ms_csrf"]})  # corps incomplet
             self.assertEqual(r.status_code, 422)
 
 

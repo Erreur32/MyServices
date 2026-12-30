@@ -294,7 +294,7 @@ class ToolError(Exception):
 
 
 # Settings reachable by the *_config tools: action -> (method, REST route under api/v1). Left out on purpose: showing a
-# saved secret, installing npm-api.sh on a machine, accounts, tokens, the configuration export and import, the container log, the app's SSH key.
+# saved secret, moving NPM from npm-api.sh to its API (it reads a password on a machine), accounts, tokens, the configuration export and import, the container log, the app's SSH key.
 CONFIG = {
     "connectors_config": {
         "list": ("GET", "/connectors/settings"),

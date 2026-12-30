@@ -9,7 +9,7 @@ Un connecteur déclare :
   tested    versions du service vérifiées (préfixes « 2.16 », « 2 ») : une autre version marche, mais
             est signalée « version non testée » par --check et la page
   modes     (facultatif) façons de relier le service quand elles demandent des champs différents (NPM : API directe, API par SSH,
-            script npm-api.sh) : [{"id", "label", "help", "fields", "required"}] ; la page ne montre que les champs du mode choisi,
+            script npm-api.sh) : [{"id", "label", "help", "fields", "required", "legacy", "recommended"}] ; la page ne montre que les champs du mode choisi,
             marque ceux qui sont requis, et n'envoie que ceux-là
   fields    réglages (Field) : la page Réglages en génère le formulaire ; secret=True = jamais renvoyé
             au navigateur ni écrit dans un journal ; setup_fields : ceux que setup.py demande à la détection

@@ -1,7 +1,7 @@
 // Sources de données › Connecteurs : services lus par leur API (NPM, Beszel, Uptime Kuma, Dozzle, Web-Check…), en
 // lecture seule. Formulaire généré depuis les champs déclarés par chaque connecteur, bouton Tester (sans
 // enregistrer), état au dernier passage. Ce qui est lu par SSH (Docker, process, AdGuard) : section Machines.
-import { AlertTriangle, Check, ChevronDown, ExternalLink, EyeOff, HelpCircle, Loader2, Package, Plug, Plus, RotateCcw, ScanSearch, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, ExternalLink, EyeOff, HelpCircle, Loader2, Package, Plug, Plus, RotateCcw, ScanSearch, ShieldCheck, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type SubmitEvent, type ReactNode } from "react";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { Overlay } from "../components/Overlay";
@@ -263,6 +263,25 @@ async function runTest(type: string, body: unknown): Promise<TestOut> {
     if (e instanceof LoginRequired) location.replace(LOGIN);
     return { ok: false, message: (e as Error).message, version: null, version_tested: null };
   }
+}
+
+/** Saves a connector: `off`, why its collection is off (empty: it is read), `failed` when its test did not pass. again: saved once already
+ *  with a failed test, which had turned its collection off: tested, then on again */
+async function sendConnector(type: string, name: string, body: object, collect: boolean, again: boolean): Promise<{ off: string; failed: boolean }> {
+  const r = await send<{ enabled?: boolean; failed?: boolean; message?: string }>("PUT", `connectors/settings/${type}`, body);
+  if (r?.failed) {   // the reason comes from the test route (the saved settings: secrets left empty are the saved ones)
+    const why = await runTest(type, { ...body, original: name });
+    return { off: [r.message, why.message && `(${why.message})`].filter(Boolean).join(" "), failed: true };
+  }
+  if (again && collect) {
+    try {
+      await send("PATCH", `connectors/settings/${type}/${encodeURIComponent(name)}`, { enabled: true });
+    } catch (e) {
+      if (e instanceof LoginRequired) throw e;
+      return { off: (e as Error).message, failed: true };
+    }
+  }
+  return { off: r?.enabled === false || (again && !collect) ? r?.message ?? "" : "", failed: false };
 }
 
 /** Résultat d'un essai : cadre vert ou rouge, version, puis une pastille par type d'information lue */
@@ -672,7 +691,8 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
   const [note, setNote] = useState<Note>(null), [busy, setBusy] = useState(false), [help, setHelp] = useState(false);  // help folded: opened by its button, under the buttons
   // Façon de relier le service (NPM : API directe, par SSH, script) : décide des champs montrés, requis et envoyés
   const [mode, setMode] = useState(() => modeOf(type, inst?.config));
-  const [start] = useState(() => JSON.stringify([name, conf, mode]));   // what was there on opening: anything else is unsaved
+  const [savedAs, setSavedAs] = useState("");   // saved while its test failed: the form stays open, on what is now an existing connector
+  const [start, setStart] = useState(() => JSON.stringify([name, conf, mode]));   // what was there on opening: anything else is unsaved
   useEffect(() => onDirty?.(JSON.stringify([name, conf, mode]) !== start), [name, conf, mode, start, onDirty]);
   const modeDef: ConnectorMode | undefined = (type.modes ?? []).find((m) => m.id === mode);
   const noCertificate = !!conf.url && !/^https:/i.test(String(conf.url));   // nothing to verify on a plain address
@@ -690,7 +710,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
     if (id === "direct" && modeDef?.legacy && !conf.url) setConf((c) => ({ ...c, url: npmAdmin(c.agent) }));
     if (id === "agent" && reader) setConf((c) => ({ ...c, agent: reader.ip }));
   };
-  const body = (collect = true) => ({ name, config: configFor(type, mode, conf), original: inst?.name ?? null, collect });
+  const body = (collect = true) => ({ name, config: configFor(type, mode, conf), original: (savedAs || inst?.name) ?? null, collect });
   const [report, setReport] = useState<TestOut | null>(null);
   const tryIt = async () => {
     setBusy(true); setNote(null);
@@ -700,19 +720,24 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
   // collect false: « Save without collection » (service down, set up ahead): no test, the collection stays off
   const save = async (collect: boolean) => {
     setBusy(true);
-    let off = "";   // saved with the collection off (test failed, or asked): server message
+    let off = "", failed = false;   // saved with the collection off (test failed, or asked): server message
     const ok = await act(async () => {
-      const r = await send<{ enabled?: boolean; failed?: boolean; message?: string }>("PUT", `connectors/settings/${type.type}`, body(collect));
-      if (r?.enabled === false) off = r.message ?? "";
-      if (r?.failed) {   // the reason comes from the test route (the saved settings: secrets left empty are the saved ones)
-        const why = await runTest(type.type, { ...body(collect), original: name });
-        if (why.message) off = `${off} (${why.message})`;
-      }
+      ({ off, failed } = await sendConnector(type.type, name, body(collect), collect, !!savedAs));
     }, quietSave ? "" : tx("enregistré : relecture lancée, l'état se met à jour dans une minute"), setNote);
     setBusy(false);
-    if (ok) onSaved?.();   // saved: the lists update now, without waiting for the form to close
-    if (ok && off) { setNote({ ok: !collect, text: off }); setTimeout(onDone, 4000); }
-    else if (ok) quietSave ? onDone() : setTimeout(onDone, 900);
+    if (failed) { setSavedAs(name); setStart(JSON.stringify([name, conf, mode])); setNote({ ok: false, text: off }); }
+    if (ok && (!inst || name === inst.name || !failed)) onSaved?.();   // the lists update now; renamed and failed: at closing, its window is found by its name
+    if (!ok || failed) return;   // something is left to correct: the form stays, with the reason
+    if (off) { setNote({ ok: true, text: off }); setTimeout(onDone, 4000); }
+    else if (quietSave) onDone();
+    else setTimeout(onDone, 900);
+  };
+  // NPM read by npm-api.sh: the server takes the account of its npm-api.conf, tests the API, and saves only if it answers
+  const scriptToApi = async () => {
+    setBusy(true);
+    const ok = await act(() => send("POST", "connectors/settings/npm/script/to-api", { name: inst?.name }), tx("NPM est maintenant lu par son API, le script ne sert plus à MyServices"), setNote);
+    setBusy(false);
+    if (ok) { onSaved?.(); setTimeout(onDone, 2500); }
   };
   const submit = (e: SubmitEvent) => { e.preventDefault(); void save(true); };
   const needed = (f: ConnectorField) => (modeDef ? modeDef.required.includes(f.name) : f.required);
@@ -733,16 +758,13 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
           <span className="text-sm text-muted">{tx("Comment MyServices lit ce service")}</span>
           <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={tx("Comment MyServices lit ce service")}>
             {modes.map((m) => (
-              <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} onClick={() => pickMode(m.id)}
-                className={`flex-1 whitespace-nowrap rounded-lg border px-3 py-1.5 text-center text-sm font-semibold ${modeLook(mode === m.id, m.id === "agent", !!reader)}`}>{tx(m.label)}</button>
+              <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} onClick={() => pickMode(m.id)} title={tx(m.help)}
+                className={`flex-1 whitespace-nowrap rounded-lg border px-3 py-1.5 text-center text-sm font-semibold ${modeLook(mode === m.id, m.id === "agent", !!reader)}`}>{tx(m.label)}{m.recommended && <span className="ml-2 rounded-full border border-ok/60 px-2 text-xs text-ok">★ {tx("Conseillé")}</span>}</button>
             ))}
           </div>
           {reader && <p className="rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-sm">{tx("L'agent de {0} sait déjà lire ce service. Choisissez « Agent Machine » : ni SSH ni compte ici.", reader.name)}</p>}
           <InfoNote>{tx(modeDef.help)}</InfoNote>
-          {modeDef.legacy && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-warn/40 bg-warn/5 px-3 py-2 text-sm">
-            <p className="min-w-0 flex-1">{tx("L'agent ne lira plus Nginx Proxy Manager dans une prochaine version. L'API donne les mêmes listes : il faut un compte NPM en lecture seule, sans double authentification.")}</p>
-            <button type="button" className={quiet} onClick={() => pickMode("direct")}>{tx("Passer à l'API")}</button>
-          </div>}
+          {modeDef.legacy && <LegacyMode script={mode === "script"} busy={busy} onMove={() => (mode === "script" && inst ? void scriptToApi() : pickMode("direct"))} />}
         </div>
       )}
       <FieldGroup title={tx("Obligatoire")}>
@@ -753,7 +775,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
       </FieldGroup>
       {fieldFrames(shown).map((g) => <FieldGroup key={g.title} title={g.title}>{g.fields.map(renderField)}</FieldGroup>)}
       {alone.some((f) => !needed(f)) && <FieldGroup title={tx("Facultatif")}>{alone.filter((f) => !needed(f)).map(renderField)}</FieldGroup>}
-      {type.type === "npm" && mode === "script" && <NpmScript conf={conf} setConf={setConf} version={type.script} />}
+      {type.type === "npm" && mode === "script" && <NpmScript conf={conf} />}
       {agentIp && <AgentReading key={agentIp} type={type.type} ip={agentIp} />}
       {type.tested.length > 0 && <p className="text-xs text-dim">{tx("Versions testées :")} {type.tested.join(", ")}</p>}
   </>;
@@ -763,7 +785,7 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
         <button type="submit" className={primary} disabled={busy}><Plus size={14} />{inst ? tx("Enregistrer") : tx("Ajouter")}</button>
         <button type="button" className={quiet} disabled={busy} title={tx("Service arrêté ou pas encore prêt : réglages gardés, sans test ni collecte ; l'allumer plus tard")}
           onClick={() => void save(false)}>{tx("Enregistrer sans collecte")}</button>
-        <button type="button" className={quiet} onClick={onCancel}>{tx("Annuler")}</button>
+        <button type="button" className={quiet} onClick={savedAs ? onDone : onCancel}>{savedAs ? tx("Fermer") : tx("Annuler")}</button>
         {onDelete && <span className={`flex flex-wrap gap-1.5 ${inst ? "" : "ml-auto"}`}>{confirm ? <>
           <button type="button" className={danger} onClick={onDelete}>{tx("Confirmer")}</button>
           <button type="button" className={quiet} onClick={() => setConfirm(false)}>{tx("Annuler")}</button>
@@ -814,69 +836,38 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
 
 const TIP = { ok: ["text-ok", "✓"], warn: ["text-warn", "⚠"], bad: ["text-bad", "✗"] } as const;
 
-/** Mode « script npm-api.sh » : conseils sur le chemin (vu de la machine qui l'exécutera) et installation du script sur cette machine */
-function NpmScript({ conf, setConf, version }: Readonly<{ conf: Conf; setConf: (c: Conf) => void; version?: string }>) {
+/** A way on its way out: why, and the button that moves the connector to the API. By script, the server takes over its account by itself */
+function LegacyMode({ script, busy, onMove }: Readonly<{ script: boolean; busy: boolean; onMove: () => void }>) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-warn/40 bg-warn/5 px-3 py-2 text-sm">
+      <p className="min-w-0 flex-1 basis-60">{script
+        ? tx("Le script fait double emploi avec l'API. MyServices peut reprendre l'adresse et le compte de npm-api.conf : il teste l'API et n'enregistre que si NPM répond. Le script reste sur la machine.")
+        : tx("L'agent ne lira plus Nginx Proxy Manager dans une prochaine version. L'API donne les mêmes listes : il faut un compte NPM en lecture seule, sans double authentification.")}</p>
+      <button type="button" className={quiet} disabled={busy} onClick={onMove}>{tx("Passer à l'API")}</button>
+    </div>
+  );
+}
+
+/** Mode « script npm-api.sh » : conseils sur le chemin, vu de la machine qui l'exécutera */
+function NpmScript({ conf }: Readonly<{ conf: Conf }>) {
   const api = String(conf.api ?? ""), ssh = String(conf.ssh ?? "");
-  const [tips, setTips] = useState<ScriptTip[] | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const [install, setInstall] = useState(false), [done, setDone] = useState<string[]>([]);
-  const [f, setF] = useState({ directory: "npm-api", ip: "127.0.0.1", port: "81", user: "", password: "" });
-  const guard = async (fn: () => Promise<void>) => {
-    setBusy(true); setError("");
-    try { await fn(); } catch (e) {
-      if (e instanceof LoginRequired) location.replace(LOGIN); else setError((e as Error).message);
-    }
+  const [tips, setTips] = useState<ScriptTip[] | null>(null), [busy, setBusy] = useState(false), [note, setNote] = useState<Note>(null);
+  const check = async () => {
+    setBusy(true);
+    await act(async () => setTips((await send<{ tips: ScriptTip[] }>("POST", "connectors/settings/npm/script/check", { api, ssh: ssh || null })).tips), "", setNote);
     setBusy(false);
   };
-  const check = () => guard(async () => {
-    setTips((await send<{ tips: ScriptTip[] }>("POST", "connectors/settings/npm/script/check", { api, ssh: ssh || null })).tips);
-  });
-  const run = () => guard(async () => {
-    const r = await send<{ path: string; lines: string[]; tips: ScriptTip[] }>("POST", "connectors/settings/npm/script/install",
-      { ssh, directory: f.directory, ip: f.ip, port: Number(f.port), user: f.user, password: f.password });
-    setDone(r.lines); setTips(r.tips); setConf({ ...conf, api: r.path });
-    setF({ ...f, password: "" }); setInstall(false);
-  });
-  const where = ssh || tx("le conteneur");
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-line/70 bg-bg2/60 p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={quiet} disabled={busy || !api} onClick={() => void check()}>
-          {busy && !install ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <ShieldCheck size={14} aria-hidden />}{tx("Vérifier le chemin")}
-        </button>
-        <button type="button" className={quiet} disabled={busy || !ssh} aria-expanded={install} onClick={() => setInstall(!install)}
-          title={ssh ? undefined : tx("Choisissez d'abord la machine ci-dessus")}>
-          <Plus size={14} aria-hidden />{tx("Installer npm-api.sh sur cette machine")}
-        </button>
-        {!ssh && <span className="text-xs text-dim">{tx("Sans machine, le chemin est cherché dans le conteneur, qui ne contient pas le script.")}</span>}
-      </div>
+    <div className="flex flex-col items-start gap-2">
+      <button type="button" className={quiet} disabled={busy || !api} onClick={() => void check()}>
+        {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <ShieldCheck size={14} aria-hidden />}{tx("Vérifier le chemin")}
+      </button>
       {tips && (
         <ul className="flex flex-col gap-1 text-sm" aria-label={tx("Résultat de la vérification")}>
-          {tips.map((t, i) => <li key={i} className={TIP[t.level][0]}><b>{TIP[t.level][1]}</b> {t.text}</li>)}
+          {tips.map((t) => <li key={t.text} className={TIP[t.level][0]}><b>{TIP[t.level][1]}</b> {t.text}</li>)}
         </ul>
       )}
-      {done.length > 0 && <ul className="text-sm text-ok">{done.map((l, i) => <li key={i}>{l}</li>)}</ul>}
-      {install && (
-        <div className="flex flex-col gap-2 rounded-lg border border-link/40 bg-link/5 p-3">
-          <InfoNote>
-            {tx("MyServices va, sur")} <b className="text-txt">{where}</b>{tx(" : télécharger npm-api.sh")} <b className="text-txt">v{version ?? "?"}</b> {tx("(dépôt Erreur32/nginx-proxy-manager-Bash-API, empreinte SHA-256 vérifiée avant installation), l'installer dans le dossier ci-dessous, et écrire à côté un fichier npm-api.conf (droits 600) avec le compte NPM saisi ici. Rien d'autre n'est modifié. Un npm-api.conf déjà présent est conservé. Le mot de passe n'est pas gardé par MyServices.")}{" "}
-            {tx("Pour mettre à jour un script déjà installé, laissez le compte et le mot de passe vides : seul le script est remplacé, son npm-api.conf reste.")}
-          </InfoNote>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Field label={<>{tx("Dossier d'installation")}<b className="ml-0.5 text-bad">*</b></>}><input className={input} value={f.directory} onChange={(e) => setF({ ...f, directory: e.target.value })} /></Field>
-            <Field label={<>{tx("Adresse de NPM vue de la machine")}<b className="ml-0.5 text-bad">*</b></>}><input className={input} value={f.ip} onChange={(e) => setF({ ...f, ip: e.target.value })} /></Field>
-            <Field label={<>{tx("Port de NPM")}<b className="ml-0.5 text-bad">*</b></>}><input className={input} inputMode="numeric" value={f.port} onChange={(e) => setF({ ...f, port: e.target.value })} /></Field>
-            <Field label={tx("Compte NPM (e-mail)")}><input className={input} autoComplete="off" value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })} /></Field>
-            <Field label={tx("Mot de passe NPM")}><SecretInput value={f.password} autoComplete="new-password" onChange={(x) => setF({ ...f, password: x })} /></Field>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={primary} disabled={busy || !f.directory || !f.ip || Boolean(f.user) !== Boolean(f.password)} onClick={() => void run()}>
-              {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Check size={14} aria-hidden />}{tx("Installer")}
-            </button>
-            <button type="button" className={quiet} onClick={() => setInstall(false)}>{tx("Annuler")}</button>
-          </div>
-        </div>
-      )}
-      {error && <p className="text-sm text-bad">⚠ {error}</p>}
+      <NoteLine note={note} />
     </div>
   );
 }

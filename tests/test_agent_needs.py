@@ -49,6 +49,21 @@ class Skip(unittest.TestCase):
         self.assertNotIn("fail2ban", skip(found=data(security=[{**row, "ok": False}])))
 
 
+    def test_npm_right_is_taken_back_only_once_its_connector_answers(self):
+        npm = {"type": "npm", "name": "sites", "url": "http://10.0.0.2:81"}
+        row = {"type": "npm", "name": "sites", "ok": True}
+
+        def read_by(connector=npm, age=60, ip=IP, **over):
+            return needs.npm_reader(IP, [connector], data(age, npm_instances={"sites": ip}, connectors=[{**row, **over}]), NOW)
+        self.assertEqual(read_by(), "sites")
+        self.assertIsNone(read_by(ok=False))
+        self.assertIsNone(read_by(stale=True))
+        self.assertIsNone(read_by(ip="10.0.0.9"))   # the NPM of another machine
+        self.assertIsNone(read_by(age=3 * 3600))    # the collection stopped: nothing is proved
+        self.assertIsNone(read_by({"type": "npm", "name": "sites", "agent": IP}))
+        self.assertIsNone(read_by({"type": "npm", "name": "sites", "ssh": "web", "api": "/opt/myservices-agent/npm/npm-api.sh"}))   # the command would erase the script it runs
+        self.assertIsNone(needs.npm_reader(IP, [], None, NOW))
+
     def test_fail2ban_stays_as_a_reserve(self):
         self.assertEqual(needs.unused(["dns", "pve", "fail2ban"]), ["dns", "pve"])
 
