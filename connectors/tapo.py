@@ -112,6 +112,8 @@ def _power_series(entries: list) -> list[list]:
     for e in entries:
         e = _dict(e)
         w, t = e.get("power"), e.get("start_date_time")
+        if isinstance(t, str):   # to_dict() of the library writes the dates as text (« 2026-12-30T08:00:00Z »)
+            t = datetime.fromisoformat(t)
         if w is not None and isinstance(t, datetime):
             out.append([int(t.timestamp()), w])
     return out

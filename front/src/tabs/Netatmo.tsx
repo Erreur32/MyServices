@@ -131,7 +131,7 @@ function Sensors({ list, curves }: Readonly<{ list: NetatmoModule[]; curves: Cur
     ];
   };
   return <TableCard title={tx("Pièce par pièce")} tone="info" zebra sort={sort} tableWidth="min-w-[960px]"
-    cols={[{ label: tx("Capteur"), k: "name", className: "w-[18%]" }, { label: tx("Température"), k: "temperature", className: "w-32" }, { label: tx("Sur 24 h") }, { label: tx("Humidité"), k: "humidity", className: "w-28" },
+    cols={[{ label: tx("Capteur"), k: "name", className: "w-[18%]" }, { label: tx("Température"), k: "temperature", className: "w-32" }, { label: tx("Courbe 24 h") }, { label: tx("Humidité"), k: "humidity", className: "w-28" },
       { label: "CO2", k: "co2", className: "w-28" }, { label: tx("Autres mesures"), className: "w-[20%]" }, { label: tx("Pile"), k: "battery", className: "w-20" }, { label: tx("État"), k: "state", className: "w-28" }]}
     rows={sorted.map(cells)} rowKeys={sorted.map(keyOf)} />;
 }

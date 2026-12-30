@@ -38,13 +38,13 @@ function Address({ d }: Readonly<{ d: TapoDevice }>) {
   );
 }
 
-/** The power now, and how it compares with the peak of the last 24 hours */
-function Power({ d }: Readonly<{ d: TapoDevice }>) {
+/** The power now, its bar on the same scale for every plug: `top` is the one that draws the most */
+function Power({ d, top }: Readonly<{ d: TapoDevice; top: number }>) {
   if (d.power_w == null) return <span className="text-dim">-</span>;
   return (
-    <span className="flex flex-col gap-1">
-      <b className="font-mono text-base tabular-nums">{n(d.power_w)} W</b>
-      {!!d.peak_w && <span className="block h-1.5 overflow-hidden rounded-full bg-bg2"><GradientFill pct={Math.min(100, (100 * d.power_w) / d.peak_w)} /></span>}
+    <span className="flex items-center gap-3" title={tx("Barre pleine : {0} W", n(top))}>
+      <b className="w-16 shrink-0 text-right font-mono text-base tabular-nums">{n(d.power_w)} W</b>
+      <span className="block h-3 flex-1 overflow-hidden rounded-full border border-line bg-bg2"><GradientFill pct={(100 * d.power_w) / top} /></span>
     </span>
   );
 }
@@ -64,16 +64,19 @@ function tapoKey(d: TapoDevice, k: string): string | number {
 
 const deviceCell = (d: TapoDevice, icon: LucideIcon) => <NameCell key="n" icon={icon} name={d.name} sub={[d.model, d.parent, d.fw && tx("micrologiciel {0}", d.fw.split(" ")[0])].filter(Boolean).join(" · ")} />;
 
+const MIN_SCALE_W = 100;   // a few watts alone do not fill the bar
+
 function Plugs({ list }: Readonly<{ list: TapoDevice[] }>) {
   const { sorted, ...sort } = useSort(list, tapoKey, "");
+  const top = Math.max(MIN_SCALE_W, ...list.map((d) => d.power_w ?? 0));
   const cells = (d: TapoDevice): ReactNode[] => [
-    deviceCell(d, Plug), <State key="s" d={d} />, <Power key="w" d={d} />,
+    deviceCell(d, Plug), <State key="s" d={d} />, <Power key="w" d={d} top={top} />,
     <SparkLine key="c" points={d.series} label={(lo, hi) => tx("Puissance de {0} sur 24 h : de {1} à {2} W", d.name, n(lo), n(hi))} />,
     energy(d.today_wh, 2), energy(d.month_wh, 1), d.peak_w == null ? "-" : `${n(d.peak_w)} W`, <Address key="a" d={d} />,
   ];
   return <TableCard title={tx("Prises connectées")} tone="info" zebra sort={sort} tableWidth="min-w-[960px]"
-    cols={[{ label: tx("Prise"), k: "name", className: "w-[22%]" }, { label: tx("État"), k: "state", className: "w-28" }, { label: tx("Maintenant"), k: "power_w", className: "w-32" }, { label: tx("Sur 24 h") },
-      { label: tx("Aujourd'hui"), k: "today_wh", className: "w-28" }, { label: tx("Ce mois"), k: "month_wh", className: "w-28" }, { label: tx("Pic 24 h"), k: "peak_w", className: "w-24" }, { label: tx("Adresse"), k: "ip", className: "w-44" }]}
+    cols={[{ label: tx("Prise"), k: "name", className: "w-[18%]" }, { label: tx("État"), k: "state", className: "w-28" }, { label: tx("Puissance"), k: "power_w", className: "w-[26%]" }, { label: tx("Courbe 24 h"), className: "w-[16%]" },
+      { label: tx("Aujourd'hui"), k: "today_wh", className: "w-28" }, { label: tx("Ce mois"), k: "month_wh", className: "w-28" }, { label: tx("Maximum 24 h"), k: "peak_w", className: "w-24" }, { label: tx("Adresse"), k: "ip", className: "w-44" }]}
     rows={sorted.map(cells)} rowKeys={sorted.map((d) => d.id)} />;
 }
 
