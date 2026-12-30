@@ -371,12 +371,12 @@ export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose
           {narrow ? <span className="sr-only">{tx("MyServices")}</span> : tx("MyServices")}
         </a>
         <div className={`flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto ${narrow ? "-mx-2 px-2" : "-mx-3 px-3"} pb-4`}>
-          {groups.filter((g) => !g.zone).map(drawGroup)}
+          {groups.filter((g) => !g.zone).map((g, n, list) => drawGroup(g, n, list))}
           <span aria-hidden className="min-h-4 flex-1" />{/* pushes the settings to the bottom of the menu when the groups leave room (folded) */}
           {settings.length > 0 && (
             <section aria-label={tx("Réglages application")} className={`zone-app flex shrink-0 flex-col gap-0.5 pb-2 ${narrow ? "-mx-2 px-2" : "-mx-3 px-3"}`}>
               {!narrow && <p className="flex items-center gap-2 whitespace-nowrap px-2 pt-3 text-sm font-bold text-txt"><Settings size={16} strokeWidth={1.75} aria-hidden className="shrink-0 text-link" />{tx("Réglages application")}</p>}
-              {settings.map(drawGroup)}
+              {settings.map((g, n, list) => drawGroup(g, n, list))}
             </section>
           )}
         </div>

@@ -3,6 +3,8 @@ export type Rgb = [number, number, number];
 
 const HEX = /^#[0-9a-f]{6}$/i;
 export const isHex = (v: unknown): v is string => typeof v === "string" && HEX.test(v);
+/** The colour written again from its number: what is kept in the browser is never the text that was received */
+export const cleanHex = (hex: string): string => `#${Number.parseInt(hex.slice(1), 16).toString(16).padStart(6, "0")}`;
 const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as Rgb;
 
 const channel = (v: number): number => {

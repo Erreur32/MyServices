@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrast, isHex, primaryVars } from "./primaryColor";
+import { cleanHex, contrast, isHex, primaryVars } from "./primaryColor";
 
 const rgb = (v: string) => v.split(" ").map(Number) as [number, number, number];
 
@@ -11,5 +11,9 @@ describe("main colour of a theme", () => {
   });
   it("takes a full hexadecimal colour only", () => {
     expect([isHex("#3b82f6"), isHex("#fff"), isHex("red"), isHex(null)]).toEqual([true, false, false, false]);
+  });
+  it("writes a colour again from its number, zeros kept", () => {
+    expect(cleanHex("#00AbCd")).toBe("#00abcd");
+    expect(cleanHex("#000000")).toBe("#000000");
   });
 });

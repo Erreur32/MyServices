@@ -1,6 +1,6 @@
 // Apparence retenue par le navigateur : thème (sombre par défaut), sa couleur principale et logo. La page prend toute la largeur de l'écran.
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { isHex, primaryVars } from "./lib/primaryColor";
+import { cleanHex, isHex, primaryVars } from "./lib/primaryColor";
 
 /** "dark" is the original palette; the other dark themes each get a class « theme-<id> » on <html> (colours in index.css). */
 export type Theme = "dark" | "light" | "github-dark" | "night-owl" | "ayu-mirage" | "one-dark" | "nord" | "dracula";
@@ -37,7 +37,7 @@ function applyPrimary(t: Theme): void {
 
 /** A colour for the theme in use, null: its own again */
 export function setPrimary(t: Theme, hex: string | null): void {
-  primaries = { ...primaries, [t]: hex ?? undefined };
+  primaries = { ...primaries, [t]: isHex(hex) ? cleanHex(hex) : undefined };
   applyPrimary(t);
   try { localStorage.setItem(PRIMARY_KEY, JSON.stringify(primaries)); } catch { /* storage refused: the choice lasts this visit */ }
   primarySubs.forEach((f) => f());
