@@ -20,8 +20,8 @@ const Nothing = ({ children, admin }: Readonly<{ children: React.ReactNode; admi
 );
 
 export function Domotique({ snap, route }: Readonly<{ snap: Snapshot; route: string }>) {
-  const view = usePageView(route, "domotique", VIEWS, "overview"), admin = snap.me.role === "admin";
+  const view = usePageView(route, "domotique", VIEWS, "overview"), part = route.split("/")[2], admin = snap.me.role === "admin";
   if (view === "overview") return <DomotiqueDiagnostic snap={snap} />;
-  if (view === "tapo") return hasTapo(snap) ? <Tapo snap={snap} /> : <Nothing admin={admin}>{tx("Aucun appareil Tapo lu : relie le connecteur Tapo dans Connecteurs.")}</Nothing>;
-  return hasDomotique(snap) ? <Netatmo snap={snap} /> : <Nothing admin={admin}>{tx("Aucun appareil lu : relie le connecteur Netatmo ou Home Assistant dans Connecteurs.")}</Nothing>;
+  if (view === "tapo") return hasTapo(snap) ? <Tapo snap={snap} part={part} /> : <Nothing admin={admin}>{tx("Aucun appareil Tapo lu : relie le connecteur Tapo dans Connecteurs.")}</Nothing>;
+  return hasDomotique(snap) ? <Netatmo snap={snap} part={part} /> : <Nothing admin={admin}>{tx("Aucun appareil lu : relie le connecteur Netatmo ou Home Assistant dans Connecteurs.")}</Nothing>;
 }

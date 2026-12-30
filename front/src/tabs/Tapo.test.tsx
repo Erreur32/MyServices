@@ -14,6 +14,13 @@ const snap = {
 } as unknown as Snapshot;
 
 describe("Tapo page", () => {
+  it("one tab per kind of device: the plugs first, the others on their own address", () => {
+    const plugs = renderToStaticMarkup(<Tapo snap={snap} />), others = renderToStaticMarkup(<Tapo snap={snap} part="others" />);
+    expect(plugs).toContain("Allumée");
+    expect(plugs).not.toContain("19,4°");
+    for (const text of ["Chambre", "19,4° · 52 %", "En ligne"]) expect(others).toContain(text);
+  });
+
   it("names the cameras without a camera account", () => { expect(tapoUnseen(snap)).toEqual(["C310"]); });
 
   it("shows the plug figures and the table, the cameras only as a link to the Video page", () => {

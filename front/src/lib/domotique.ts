@@ -73,7 +73,7 @@ const span = (ns: number[], unit: string) => {
 
 const numbers = (ms: NetatmoModule[], key: string) => ms.map((m) => m.values[key]).filter((n): n is number => typeof n === "number");
 
-function co2Tone(ppm: number): HouseTone {
+export function co2Tone(ppm: number): HouseTone {
   if (ppm > 1400) return "bad";
   return ppm > 1000 ? "warn" : "ok";
 }
@@ -135,13 +135,6 @@ export function linePath(p: Point[], s: Scale, w: number, h: number, pad = 0): s
   const x = (t: number) => ((t - s.t0) / (s.t1 - s.t0 || 1)) * w, y = (v: number) => h - pad - ((v - s.lo) / (s.hi - s.lo)) * (h - pad * 2);
   return p.map(([t, v], i) => `${i ? "L" : "M"}${x(t).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
 }
-
-/** Where a CO2 reading falls on the bar (400 to 1500 ppm: green to 800, orange to 1000... red above) and a battery level's colour */
-export const co2Pin = (ppm: number): number => Math.min(100, Math.max(0, ((ppm - 400) / 1100) * 100));
-export const batteryTone = (pct: number): "low" | "mid" | "hi" => {
-  if (pct < 30) return "low";
-  return pct < 60 ? "mid" : "hi";
-};
 
 /** How many covers (shutters or blinds) are open at least a little */
 export const openCount = (ms: NetatmoModule[]): number => ms.filter((m) => typeof m.values.current_position === "number" && m.values.current_position > 0).length;

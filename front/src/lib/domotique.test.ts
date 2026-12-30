@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
 import type { NetatmoModule } from "../types";
-import { batteryTone, deviceRows, notCameras, co2Pin, curveRows, hasDomotique, house, houseIssues, houseSource, linePath, measures, moduleState, scaleOf, shutterState } from "./domotique";
+import { deviceRows, notCameras, curveRows, hasDomotique, house, houseIssues, houseSource, linePath, measures, moduleState, scaleOf, shutterState } from "./domotique";
 
 const mod = (o: Partial<NetatmoModule>): NetatmoModule => ({ name: "x", reachable: true, battery: null, low: false, values: {}, ...o });
 const snap = (modules: NetatmoModule[], problems: string[] = []) => ({ data: { services_status: [{ connector: "netatmo", modules, problems }] } }) as unknown as Snapshot;
@@ -83,11 +83,6 @@ describe("house page", () => {
     expect(linePath(b, sc!, 100, 12)).toBe("M0.0 12.0 L100.0 10.0");
     expect(scaleOf([[[0, 1]]])).toBeNull();
     expect(scaleOf([[[0, 5], [1, 5]]])?.hi).toBe(6);
-  });
-
-  it("places a CO2 reading and a battery on their bars", () => {
-    expect([co2Pin(300), co2Pin(950), co2Pin(2000)]).toEqual([0, 50, 100]);
-    expect([batteryTone(10), batteryTone(45), batteryTone(90)]).toEqual(["low", "mid", "hi"]);
   });
 
   it("keeps the outdoor blinds apart from the roller shutters", () => {
