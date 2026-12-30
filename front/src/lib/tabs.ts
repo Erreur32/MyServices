@@ -8,6 +8,7 @@ import { hasNetwork } from "./network";
 import { aiCards, aiGpus, aiModels, hasAi } from "./ai";
 import { hasCloudflare } from "./cloudflare";
 import { machineFail2ban, readF2b } from "./machineFail2ban";
+import { hasVisitors } from "./visitors";
 import { webMachines } from "./webTraffic";
 import { hasDomotique } from "./domotique";
 import { tapoInDomotique } from "./tapo";
@@ -26,6 +27,7 @@ const sub = (id: string, hash: string, tab: TabId, icon: LucideIcon, label: stri
 /** A sub-page made of pages (« Vue », « Réglages »): no page of its own, it opens its first one */
 const group = (id: string, tab: TabId, icon: LucideIcon, label: string, subs: NavItem[]): NavItem => ({ id, hash: subs[0].hash, tab, icon, label, subs });
 const views = (id: string, tab: TabId, subs: NavItem[]): NavItem => group(id, tab, Eye, tx("Vue"), subs);
+const npmRead = (s: Snapshot) => webMachines(s.health).length > 0;   // NPM logs read by an agent or SSH
 const unifiShown = (s: Snapshot) => (s.data.services_status ?? []).some((c) => c.connector === "unifi") || (s.data.network ?? []).some((c) => !!c.unifi);
 const boxShown = (s: Snapshot) => (s.data.services_status ?? []).some((c) => !!c.box);
 /** Sensitive ports come from the devices a network tool listed with their open ports: without one, nothing was looked at */
@@ -59,9 +61,10 @@ export const NAV: NavGroup[] = [
       sub("dns-records", "dns/records", "dns", List, tx("Enregistrements")),
     ] },
     { id: "traffic", hash: "traffic/overview", tab: "traffic", icon: Activity, label: tx("Trafic web"), subs: [   // what the NPM received, between the names (DNS) and what Cloudflare saw
-      sub("traffic-overview", "traffic/overview", "traffic", Stethoscope, tx("Diagnostic")),
-      sub("traffic-sites", "traffic/sites", "traffic", Globe, tx("Sites")),
-      sub("traffic-ips", "traffic/ips", "traffic", Network, tx("Adresses actives")),
+      sub("traffic-overview", "traffic/overview", "traffic", Stethoscope, tx("Diagnostic"), npmRead),
+      sub("traffic-visitors", "traffic/visitors", "traffic", Users, tx("Visiteurs"), hasVisitors),
+      sub("traffic-sites", "traffic/sites", "traffic", Globe, tx("Sites"), npmRead),
+      sub("traffic-ips", "traffic/ips", "traffic", Network, tx("Adresses actives"), npmRead),
     ] },
     { id: "cloudflare", hash: "cloudflare/overview", tab: "cloudflare", icon: Cloud, label: "Cloudflare", subs: [
       sub("cloudflare-overview", "cloudflare/overview", "cloudflare", LayoutDashboard, tx("Vue d'ensemble")),
@@ -173,7 +176,7 @@ export function visible(id: TabId, s: Snapshot): boolean {
     case "stream": return hasStream(s);   // a « Stream » service in Services or a video connector
     case "backups": return !!s.backups;
     case "dns": return !!s.data.dns;
-    case "traffic": return webMachines(s.health).length > 0;   // NPM logs read by an agent or SSH
+    case "traffic": return npmRead(s) || hasVisitors(s);
     case "virtualization": return (s.data.virtualization ?? []).length > 0; // a hypervisor (Proxmox, ESXi, vCenter) or a Proxmox Backup Server ; Dockhand is in Infra
     case "network": return hasNetwork(s);   // MynetworK, UniFi, Freebox, OPNsense, NetAlertX… answer, or devices were found
     case "security": return f2bSources(s.data.security).length > 0 || s.data.hosts.some((r) => r.type === "proxy") || s.data.machine_list.some((m) => !!m.info?.sshd);

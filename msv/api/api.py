@@ -17,7 +17,7 @@ the order they were declared in (the page catch-all comes last).
 from __future__ import annotations
 
 from msv.api.common import app
-from msv.api.routes import accounts, access, alerts, backups, history, machines, notifications, page, services, system, v1
+from msv.api.routes import accounts, access, alerts, backups, history, machines, notifications, page, services, system, v1, visitors
 
-for _module in (v1, services, machines, access, system, backups, history, accounts, alerts, notifications, page):
+for _module in (v1, services, machines, access, system, backups, history, accounts, alerts, notifications, visitors, page):   # page last: it answers every address left
     app.include_router(_module.router)

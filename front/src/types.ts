@@ -285,6 +285,9 @@ export interface CloudflarePeriod extends CloudflareTotals, Partial<CloudflareDe
   countries: CloudflareLine[]; content: CloudflareLine[]; tls: CloudflareLine[]; http: CloudflareLine[]; browsers: CloudflareLine[]; hosts: { name: string; code: number; requests: number }[];
 }
 
+/** A site as Rybbit or Umami counts it over a period; null = not known (no visit, or an older tool) */
+export interface SiteVisits { id: string; name: string; domain?: string | null; visitors: number; sessions: number; pageviews: number; bounce: number | null; duration: number | null; before: number | null }
+
 export interface ServiceStatus {
   connector: string;
   name: string;
@@ -300,6 +303,7 @@ export interface ServiceStatus {
   cloudflare?: { days: number; zones: CloudflareZone[] };
   box?: BoxReading | null;               // Internet box connectors: what the box tells
   modules?: NetatmoModule[];             // Netatmo only: every device of the account
+  visits?: SiteVisits[];                 // Rybbit and Umami only: each site over the last 24 hours
   rooms?: { name: string; temperature: number | null; setpoint: number | null }[];   // Netatmo only: the heated rooms
   devices?: TapoDevice[];                // Tapo only: every device found on the network
   netatmo?: HouseRead | null;            // Home Assistant only: the Netatmo devices it reads

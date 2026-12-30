@@ -13,12 +13,24 @@ const snap = { me: { role: "admin" }, health: { hosts: [
 ] }, data: { generated: "2026-12-30T10:00:00", hosts: [] } } as unknown as Snapshot;
 const show = (view: string) => renderToStaticMarkup(<Traffic snap={snap} route={`#traffic/${view}`} />);
 
+const visit = (id: string, domain: string, o: object = {}) => ({ id, name: id, domain, visitors: 37, sessions: 40, pageviews: 90, bounce: 41, duration: 65, before: 25, ...o });
+const analytics = { data: { ...snap.data, services_status: [{ connector: "rybbit", name: "stats", visits: [
+  visit("1", "www.calm.test"), visit("2", "scraped.test", { visitors: 0, sessions: 0, pageviews: 0, bounce: null, duration: null, before: 0 }),
+] }] } } as unknown as Partial<Snapshot>;
+const page = (view: string, more: object) => renderToStaticMarkup(<Traffic snap={{ ...snap, ...more } as Snapshot} route={`#traffic/${view}`} />);
+
 describe("web traffic pages", () => {
   it("Diagnostic: what to look at with the way to the sites, the figures, one panel per machine, no list of sites", () => {
     const html = show("overview");
     for (const t of ["À regarder", 'href="#traffic/sites"', "Requêtes, dernière heure", "Nginx Proxy Manager de front", "Nginx Proxy Manager de second", "Seuils des alertes"]) expect(html, t).toContain(t);
     expect(html.indexOf("À regarder")).toBeLessThan(html.indexOf("Requêtes, dernière heure"));
     expect(html).not.toContain("calm.test");
+  });
+  it("Diagnostic: the tools that follow the web, with their state", () => {
+    expect(show("overview")).toContain("ajoute Rybbit ou Umami");
+    const tools = [...(analytics.data?.services_status ?? []).map((c) => ({ ...c, ok: true })), { connector: "umami", name: "u", ok: false, stale: false, message: "injoignable" }, { connector: "cloudflare", name: "cf", ok: true, cloudflare: { zones: [{}] } }];
+    const html = page("overview", { data: { ...snap.data, services_status: tools } });
+    for (const t of ["Suivi web", "Rybbit", "Umami", "Cloudflare", "Ne répond pas", 'title="injoignable"', "2 sites · 37 visiteurs", 'href="#traffic/sites"', 'href="#traffic/visitors"', 'href="#cloudflare/traffic"']) expect(html, t).toContain(t);
   });
   it("Sites: every machine in one table, the ones to look at first, no link to itself", () => {
     const html = show("sites"), at = ["Aspiration diffuse", "Erreurs 5xx", "Habituel</span>"].map((t) => html.lastIndexOf(t));
@@ -27,4 +39,25 @@ describe("web traffic pages", () => {
     expect(html).not.toContain('href="#traffic/sites"');
   });
   it("Active addresses: the busiest ones", () => expect(show("ips")).toContain("198.51.100.38"));
+  it("Sites: the visitors of a site beside its requests, only with an analytics tool", () => {
+    expect(show("sites")).not.toContain("Visiteurs");
+    const html = page("sites", analytics);
+    for (const t of ["Visiteurs", ">37</b>", "site non suivi"]) expect(html, t).toContain(t);
+  });
+  it("Sites: the domain in its own column, to sort", () => {
+    const html = page("sites", { health: { hosts: [host("front", { "photos.blog.test": site(), "blog.test": site() })] } });
+    expect(html).toContain("Domaine");
+    expect(html.split('title="blog.test"').length - 1).toBe(3);   // the domain of both sites, and the name of the second
+  });
+  it("Visitors: the 24 h of the collection at once, the site without a visitor on top, a site never followed left out", () => {
+    const html = page("visitors", analytics);
+    for (const t of ["À regarder", "script de suivi absent", "calm.test", "Rybbit", "+48 %", "1 min 05", "Requêtes reçues, 24 h", "30 j"]) expect(html, t).toContain(t);
+    expect(html).not.toContain("broken.test");
+  });
+  it("Visitors: without any NPM log, no column of requests; without a tool, how to add one", () => {
+    const html = page("visitors", { ...analytics, health: { hosts: [] } });
+    expect(html).toContain("calm.test");
+    expect(html).not.toContain("Requêtes reçues");
+    expect(show("visitors")).toContain("ajoute Rybbit ou Umami");
+  });
 });
