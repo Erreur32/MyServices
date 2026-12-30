@@ -165,7 +165,7 @@ function MachineLink({ r, onMachine }: { r: Row; onMachine: (ip: string) => void
 
 
 /** The views of the page, sub-pages of « Réseau › Vue » in the side menu (#network/<view>); UniFi, Freebox, Box and Scan only when their source is there */
-const SUBS = ["watch", "unifi", "box", "scan", "list", "diagnostic"] as const;
+const SUBS = ["watch", "box", "unifi", "scan", "list", "diagnostic"] as const;
 type Sub = (typeof SUBS)[number];
 
 type Tone3 = "ok" | "warn" | "bad" | undefined;
@@ -191,8 +191,8 @@ function devFigure(devAll: Row[], unfollowed: number): Fig {
 }
 
 /** The five figures above the sub-menu */
-function Figures({ box, boxFact, gearAll, gearDown, updates, wifi, wired, devAll, unfollowed, hours, stamp, onlyFreebox }: Readonly<{
-  box?: ServiceStatus; boxFact?: { label: string; value: string }; gearAll: Row[]; gearDown: number; updates: number; wifi: number; wired: number; devAll: Row[]; unfollowed: number; hours: Period; stamp: string; onlyFreebox: boolean;
+function Figures({ box, boxFact, gearAll, gearDown, updates, wifi, wired, devAll, unfollowed, hours, stamp }: Readonly<{
+  box?: ServiceStatus; boxFact?: { label: string; value: string }; gearAll: Row[]; gearDown: number; updates: number; wifi: number; wired: number; devAll: Row[]; unfollowed: number; hours: Period; stamp: string;
 }>) {
   const b = boxFigure(box, boxFact), g = gearFigure(gearAll, gearDown, updates), d = devFigure(devAll, unfollowed);
   const hist = useNetworkHistory(hours, stamp), now = Math.floor(Date.now() / 1000), ratio = (p: TilePoint) => `${p[1]}/${p[2]}`;
@@ -204,7 +204,7 @@ function Figures({ box, boxFact, gearAll, gearDown, updates, wifi, wired, devAll
       <HistoryTile n={d.n} label={tx("Appareils en ligne")} tone={d.tone} fact={d.sub} kind="curve" dips={false} points={hist?.devices ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={ratio} goodHigh />
       {(["down", "up"] as const).map((dir) => {
         const sources = [{ id: "fbx", name: "Freebox", color: "rgb(var(--bad))", points: hist?.bw?.[`fbx.${dir}`] ?? null },
-          ...(onlyFreebox ? [] : [{ id: "unifi", name: "UniFi", color: "rgb(var(--link))", points: hist?.bw?.[`unifi.${dir}`] ?? null }])];
+          { id: "unifi", name: "UniFi", color: "rgb(var(--link))", points: hist?.bw?.[`unifi.${dir}`] ?? null }];
         return sources.some((s) => s.points?.length) && <BandwidthTile key={dir} label={dir === "down" ? tx("Download") : tx("Upload")} sources={sources} hours={hours} now={now} />;
       })}
     </div>
@@ -310,11 +310,11 @@ export function Network({ snap, onMachine, route, initial }: Readonly<{ snap: Sn
 
   return (
     <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={NetworkIcon} title={tx("Réseau")} tags={<HeadTags counts={gearWords} others={devAll.length > 0 ? [tx("{0} appareils", devAll.length)] : []} at={snap.data.generated} />} actions={<>{snap.me.role === "admin" && <ConnectorsLink category="Réseau / DNS" />}<PeriodSwitch value={hours} onChange={setHours} /></>} />
-      <Figures box={box} boxFact={boxFact} gearAll={gearAll} gearDown={gearDown} updates={updates} wifi={all("wifi").length} wired={all("wired").length} devAll={devAll} unfollowed={unfollowed} hours={hours} stamp={snap.data.generated} onlyFreebox={current === "box"} />
+      <PageHead icon={NetworkIcon} title={tx("Réseau")} tags={<HeadTags counts={gearWords} others={devAll.length > 0 ? [tx("{0} appareils", devAll.length)] : []} at={snap.data.generated} />} actions={<>{snap.me.role === "admin" && <ConnectorsLink category="Réseau / DNS" />}{current !== "box" && <PeriodSwitch value={hours} onChange={setHours} />}</>} />
+      {current !== "box" && <Figures box={box} boxFact={boxFact} gearAll={gearAll} gearDown={gearDown} updates={updates} wifi={all("wifi").length} wired={all("wired").length} devAll={devAll} unfollowed={unfollowed} hours={hours} stamp={snap.data.generated} />}   {/* the box page has its own figures and curves, with the period next to them */}
 
       {current === "unifi" && <><UnifiCards /><UnifiSfp admin={snap.me.role === "admin"} /></>}
-      {current === "box" && <NetworkBox cards={boxes} stamp={snap.data.generated} />}
+      {current === "box" && <NetworkBox cards={boxes} network={net} stamp={snap.data.generated} hours={hours} setHours={setHours} />}
       {current === "scan" && <NetworkScanStats />}
 
       {current === "diagnostic" && <NetworkDiagnostic admin={snap.me.role === "admin"} />}

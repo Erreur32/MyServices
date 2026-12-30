@@ -1441,7 +1441,7 @@ function FreeboxLineSection({ fb, from, stamp }: Readonly<{ fb: FreeboxInfo; fro
 }
 
 /** The fibre: the SFP module of the box (present, light seen, link), the light received and sent with what it means */
-function FreeboxFibreSection({ fb, from }: Readonly<{ fb: FreeboxInfo; from: Origin[] }>) {
+export function FreeboxFibreSection({ fb, from }: Readonly<{ fb: FreeboxInfo; from?: Origin[] }>) {
   const f = fb.ftth;
   if (!f) return null;
   const light = fibreLight(f.sfp_pwr_rx), yesNo = (v: boolean | null, yes: string, no: string, badWhenNo = true) =>
@@ -1542,7 +1542,7 @@ export function FreeboxAccessSection({ fb, from }: Readonly<{ fb: FreeboxInfo; f
 }
 
 /** The Freebox has no software or services to list: its section is about the virtual machines it runs */
-function FreeboxVmSection({ fb, from }: Readonly<{ fb: FreeboxInfo; from: Origin[] }>) {
+export function FreeboxVmSection({ fb, from }: Readonly<{ fb: FreeboxInfo; from?: Origin[] }>) {
   const none = !(fb.vms ?? []).length && !fb.vm_system?.total_memory_mb && !fb.vm_system?.total_cpus;
   return (
     <Section icon={Boxes} title={tx("Infos VM")} tone="warn" from={from}>

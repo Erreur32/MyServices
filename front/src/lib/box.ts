@@ -4,7 +4,7 @@ import { dur } from "./format";
 import { tx } from "./i18n";
 import type { BoxReading } from "../types";
 
-export interface BoxFigure { label: string; value: string }
+export interface BoxFigure { label: string; value: string; tone?: "warn" }
 
 const LINES = (): Record<NonNullable<BoxReading["line"]>, string> => ({ fibre: tx("fibre"), dsl: "DSL", cable: tx("câble"), mobile: "4G/5G", satellite: tx("satellite") });
 
@@ -30,17 +30,28 @@ export function lineShare(rate: number | null, max: number | null): number | nul
   return rate == null || !max ? null : Math.min(100, (100 * rate) / max);
 }
 
-/** The tiles at the top of the page */
-export function boxTiles(b: BoxReading): BoxFigure[] {
-  const [down, up] = currentRates(b);
-  const all: [string, string | undefined][] = [
-    [tx("Descendant"), down], [tx("Montant"), up],
-    [tx("Connectée depuis"), b.uptime_s == null ? undefined : dur(b.uptime_s)],
-    [tx("Appareils"), b.devices == null ? undefined : String(b.devices)],
-    [tx("Wi-Fi"), wifiWord(b)],
-    [tx("Température"), temperatureWord(b)],
-  ];
-  return all.flatMap(([label, value]) => (value == null ? [] : [{ label, value }]));
+/** The strip of facts under the top of the sheet. `uptime`: how long the box itself has been on, when it does not tell how long the line has been up */
+export function boxFacts(b: BoxReading, publicIp: string | null = b.public_ip, uptime?: number): BoxFigure[] {
+  const all: BoxFigure[] = [];
+  const add = (label: string, value: string | null | undefined, tone?: "warn") => { if (value) all.push({ label, value, ...(tone ? { tone } : {}) }); };
+  add(tx("IP publique"), publicIp);
+  if (b.uptime_s != null) add(tx("Connectée depuis"), dur(b.uptime_s));
+  else if (uptime != null) add(tx("Allumée depuis"), dur(uptime));
+  add(tx("Appareils actifs"), b.devices == null ? undefined : String(b.devices));
+  add(tx("Wi-Fi"), wifiWord(b));
+  add(tx("Température"), temperatureWord(b));
+  add("Firmware", b.firmware);
+  if (b.update_available != null) add(tx("Mise à jour"), updateWord(b) ?? tx("à jour"), b.update_available ? "warn" : undefined);
+  return all;
+}
+
+/** The brand of the box: from its model first (the generic UPnP connector reads any box), then from its connector */
+const BRANDS: [RegExp, string][] = [
+  [/freebox/i, "Free"], [/livebox/i, "Orange"], [/bbox/i, "Bouygues Telecom"], [/sfr/i, "SFR"], [/fritz/i, "FRITZ!"], [/swisscom/i, "Swisscom"], [/connect.?box/i, "Compal"],
+];
+export function boxBrand(connector: string, model: string | null): string | null {
+  const of = (text: string) => BRANDS.find(([rx]) => rx.test(text))?.[1];
+  return of(model ?? "") ?? of(connector) ?? null;
 }
 
 export const temperatureWord = (b: BoxReading): string | undefined => (b.temperature == null ? undefined : `${Math.round(b.temperature)} °C`);
@@ -55,7 +66,3 @@ export function updateWord(b: BoxReading): string | undefined {
   if (!b.update_available) return undefined;
   return b.latest_firmware ? `→ ${b.latest_firmware}` : tx("disponible");
 }
-
-/** Something to put in the « System » section */
-export const hasSystem = (b: BoxReading): boolean =>
-  b.firmware != null || !!b.update_available || b.devices != null || b.wifi != null || b.temperature != null;

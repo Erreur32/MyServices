@@ -12,6 +12,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### What changes for you
+- **Network › Internet box, redrawn and now first in the menu**: the picture or logo of the box, its brand and model, its state and rates at the top, then the curves on one chart and a card per subject. A Freebox also shows its fibre, Wi-Fi, local network, disk and virtual machines there.
 - **Nginx Proxy Manager leaves the agent**: a new connector reads it through its API, directly or over SSH. One already read by an agent keeps working and shows « Move to the API »; the agent will stop reading it in a coming version. The API gives the same lists.
 - **Local DNS, said clearly**: the setup assistant and the install of an agent tell which way each one is read. AdGuard Home and Technitium: their connector. Pi-hole, dnsmasq, Unbound, BIND and CoreDNS: the agent, through the « Local DNS » connector.
 - **sudo is no longer a choice** in the install of a Linux agent: it is always asked, and each rule is written only when its tool is there. Only « sudo missing » shows, in orange.

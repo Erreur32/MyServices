@@ -982,7 +982,7 @@ export interface NetworkConnector extends InfraConnector {
 }
 /** The Freebox as MynetworK relays it (no address given: matched to the machine whose name contains « Freebox ») */
 export interface FreeboxInfo {
-  connection?: { state?: string; media?: string; rate_down?: number; rate_up?: number; bandwidth_down?: number; bandwidth_up?: number } | null;
+  connection?: { state?: string; media?: string; ipv4?: string | null; rate_down?: number; rate_up?: number; bandwidth_down?: number; bandwidth_up?: number } | null;
   system?: { model?: string; firmware?: string; latest_firmware?: string | null; update_available?: boolean | null; uptime?: number; lan_ip?: string | null;
     sensors?: { id?: string; name?: string; value: number }[]; fans?: { id?: string; name?: string; value: number }[] } | null;
   // MynetworK 0.10.69+: null = the paired app lacks the right (see missing_rights), absent = the box does not have it
