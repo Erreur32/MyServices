@@ -4,15 +4,20 @@
 import { Activity, Globe, Network, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { faviconUrl, serviceIcon } from "../lib/appIcons";
+import type { Snapshot } from "../api";
 import type { Host } from "../types";
+import { kept, trafficFindings, type Finding } from "../lib/securityFindings";
 import { LetterAvatar } from "./LetterAvatar";
 import { useSort } from "../lib/filter";
 import { plural, tx } from "../lib/i18n";
-import { LOAD_DISK, loadReading, toLook, topIps, VERDICT_ORDER, type SiteRow, type SiteVerdict, type WebMachine } from "../lib/webTraffic";
+import { LOAD_DISK, loadReading, toLook, topIps, VERDICT_ORDER, webMachines, type SiteRow, type SiteVerdict, type WebMachine } from "../lib/webTraffic";
 import { DetailRow, DetailSection } from "./DetailSection";
 import { FoldPanel } from "./FoldPanel";
 import { StatTile } from "./StatTile";
-import { Badge, Dim, FilterSwitch, Th } from "./ui";
+import { HeadTags } from "./HeadTags";
+import { PageFrame, type Issue } from "./PageFrame";
+import { PageHead } from "./PageHead";
+import { Badge, Dim, Empty, FilterSwitch, Th } from "./ui";
 
 const int = (n: number): string => n.toLocaleString();
 const VERDICT: Record<SiteVerdict, [string, "warn" | "off"]> = {
@@ -200,27 +205,43 @@ function Limits() {
   );
 }
 
-/** The page: the figures of every machine together, one panel per machine, the busiest addresses and the limits */
-export function WebTraffic({ machines, hosts }: Readonly<{ machines: WebMachine[]; hosts: Host[] }>) {
-  const byDomain = useMemo(() => new Map(hosts.flatMap((h) => h.domains.map((d): [string, Host] => [d.toLowerCase(), h]))), [hosts]);
-  const hostOf = (site: string) => byDomain.get(site.toLowerCase());
+/** What to look at, one line per kind of trouble: a peak, sites scraped, sites answering 5xx */
+export function trafficIssues(findings: Finding[]): Issue[] {
+  const by = new Map<string, Finding[]>();
+  for (const f of findings) by.set(f.detail, [...(by.get(f.detail) ?? []), f]);
+  return [...by].map(([detail, list]) => ({ key: detail, sev: list[0].sev, title: detail.charAt(0).toUpperCase() + detail.slice(1), detail: list.map((f) => f.title).join(", ") }));
+}
+
+/** The figures of every machine together */
+function Figures({ machines }: Readonly<{ machines: WebMachine[] }>) {
   const last = machines.reduce((n, m) => n + (m.web.last ?? 0), 0), ips = machines.reduce((n, m) => n + m.web.ips, 0);
   const usual = machines.every((m) => m.web.usual != null) ? machines.reduce((n, m) => n + (m.web.usual ?? 0), 0) : null;
   const scrapers = machines.reduce((n, m) => n + m.sites.filter((r) => r.verdict === "diffuse").reduce((a, r) => a + r.dip, 0), 0);
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-3">
-        <StatTile n={int(last)} label={tx("Requêtes, dernière heure")} tone={machines.some((m) => m.web.rising) ? "warn" : undefined} />
-        <StatTile n={usual == null ? "-" : int(usual)} label={tx("Heure habituelle")} sub={usual == null ? tx("connue après 6 h d'historique") : undefined} />
-        <StatTile n={int(ips)} label={tx("IP distinctes, 24 h")} />
-        <StatTile n={int(scrapers)} label={tx("IP d'aspiration diffuse")} tone={scrapers ? "warn" : undefined} />
-      </div>
+    <>
+      <StatTile n={int(last)} label={tx("Requêtes, dernière heure")} tone={machines.some((m) => m.web.rising) ? "warn" : undefined} />
+      <StatTile n={usual == null ? "-" : int(usual)} label={tx("Heure habituelle")} sub={usual == null ? tx("connue après 6 h d'historique") : undefined} />
+      <StatTile n={int(ips)} label={tx("IP distinctes, 24 h")} />
+      <StatTile n={int(scrapers)} label={tx("IP d'aspiration diffuse")} tone={scrapers ? "warn" : undefined} />
+    </>
+  );
+}
+
+/** The page: what to look at, the figures, one panel per machine, the busiest addresses and the limits */
+export function WebTraffic({ snap }: Readonly<{ snap: Snapshot }>) {
+  const machines = webMachines(snap.health), hosts = snap.data.hosts;
+  const byDomain = useMemo(() => new Map(hosts.flatMap((h) => h.domains.map((d): [string, Host] => [d.toLowerCase(), h]))), [hosts]);
+  const hostOf = (site: string) => byDomain.get(site.toLowerCase());
+  const head = <PageHead icon={Activity} title={tx("Trafic web")} tags={<HeadTags counts={[plural(machines.length, "machine lue", "machines lues")]} at={snap.data.generated} />} />;
+  if (!machines.length) return <PageFrame head={head}><Empty>{tx("Aucun journal de Nginx Proxy Manager lu : il faut un agent Linux en version 11, ou l'accès SSH, sur la machine qui le fait tourner, avec Docker lisible par son compte.")}</Empty></PageFrame>;
+  return (
+    <PageFrame head={head} issues={trafficIssues(kept(snap, trafficFindings(snap)))} figures={<Figures machines={machines} />}>
       {machines.map((m) => <MachinePanel key={m.id} m={m} hostOf={hostOf} />)}
       <div className="grid items-start gap-4 xl:grid-cols-2">   {/* side by side on a wide screen */}
         <TopIps machines={machines} hostOf={hostOf} />
         <Limits />
       </div>
       <p className="flex items-center gap-1.5 text-xs text-dim"><Globe size={12} aria-hidden />{tx("Lu dans les journaux de Nginx Proxy Manager de chaque machine, par son agent ou par SSH, toutes les 10 à 15 min.")}</p>
-    </div>
+    </PageFrame>
   );
 }

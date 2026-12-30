@@ -1,9 +1,10 @@
 // Security › Fail2ban: the statistics of the bans of the last 7 days (worked out by the connector), one piece per tab: the figures and the bans
-// per hour and per day (Overview), per jail and the domains aimed at (Statistics), the IPs banned most (Bans).
+// per hour and per day (Diagnostic), per jail and the domains aimed at (Statistics), the IPs banned most (Bans).
 import { CountryFlag } from "./CountryFlag";
 import { SiteFavicon } from "./SiteFavicon";
 import { countryName } from "../lib/cloudflare";
-import { CalendarDays, Clock, Globe, Radar, ShieldAlert } from "lucide-react";
+import { CalendarDays, Clock, Globe, ShieldAlert } from "lucide-react";
+import type { ReactNode } from "react";
 import type { DomainBans, Fail2banStats as Stats, SecurityConnector } from "../types";
 import { dateTime } from "../lib/format";
 import { byCount, plural, tx } from "../lib/i18n";
@@ -11,7 +12,8 @@ import { InfoNote } from "./InfoNote";
 import { ChartToggle } from "./ChartToggle";
 import { FoldPanel } from "./FoldPanel";
 import { MiniBars } from "./MiniBars";
-import { Badge } from "./ui";
+import { useSort } from "../lib/filter";
+import { Badge, TableCard } from "./ui";
 import { StatTile } from "./StatTile";
 import { BarsTile } from "./HistoryTile";
 import { Fail2banWideStats } from "./Fail2banWide";
@@ -45,10 +47,6 @@ export function mergeStats(list: Stats[]): Stats {
     repeat: list.reduce((n, s) => n + s.repeat, 0), failures_1d: list.reduce((n, s) => n + s.failures_1d, 0),
     by_domain: mergeDomains(list.flatMap((s) => s.by_domain ?? [])),
   };
-}
-
-function Tile({ value, label, tone }: Readonly<{ value: number; label: string; tone: "ok" | "warn" | "bad" }>) {
-  return <StatTile n={value} label={label} tone={tone} />;
 }
 
 function JailBars({ jails }: Readonly<{ jails: Stats["by_jail"] }>) {
@@ -100,24 +98,33 @@ function Domains({ rows, bans }: Readonly<{ rows: DomainBans[]; bans: boolean }>
   );
 }
 
-function TopIps({ ips }: Readonly<{ ips: Stats["top_ips"] }>) {
-  return (
-    <ul className="flex flex-col divide-y divide-line/50 text-sm [&>li:nth-child(even)]:bg-bg/50">
-      {ips.map((w) => (
-        <li key={w.ip} className="grid grid-cols-[minmax(0,13rem)_4rem_minmax(0,1fr)_auto] items-center gap-3 px-2 py-1.5">
-          <span className="flex min-w-0 items-center gap-1.5"><code className="truncate font-mono text-xs">{w.ip}</code>
-            {w.country && <Badge outline tone="off" title={[countryName(w.country), w.asn, w.org].filter(Boolean).join(" · ")}><CountryFlag code={w.country} className="h-2.5 w-[15px]" />{w.country}</Badge>}</span>
-          <Badge tone={w.bans > 2 ? "bad" : "warn"}>{plural(w.bans, "ban")}</Badge>
-          <span className="flex min-w-0 flex-wrap gap-1">
-            {w.jails.map((j) => <Badge key={j} outline tone="off">{j}</Badge>)}
-            {(w.org || w.asn) && <Badge outline tone="off" title={w.asn ?? undefined}>{w.org ?? w.asn}</Badge>}
-            {(w.domains ?? []).map((d) => <Badge key={d.domain} outline tone="info" title={plural(d.hits, "ligne de journal", "lignes de journal")}><Globe size={11} aria-hidden />{d.domain}</Badge>)}
-          </span>
-          <span className="whitespace-nowrap text-xs text-dim">{w.failures ? `${w.failures} ${tx("échecs")} · ` : ""}{dateTime(w.last * 1000)}</span>
-        </li>
-      ))}
-    </ul>
-  );
+type TopIp = Stats["top_ips"][number];
+
+function topIpKey(w: TopIp, k: string): string | number {
+  switch (k) {
+    case "bans": return w.bans;
+    case "failures": return w.failures ?? 0;
+    case "last": return w.last;
+    case "org": return (w.org ?? w.asn ?? "").toLowerCase();
+    default: return w.ip;
+  }
+}
+
+function TopIps({ ips }: Readonly<{ ips: TopIp[] }>) {
+  const { sorted, ...sort } = useSort(ips, topIpKey, "bans", false);
+  const cells = (w: TopIp): ReactNode[] => [
+    <span key="i" className="flex min-w-0 items-center gap-1.5"><code className="truncate font-mono text-xs" title={w.ip}>{w.ip}</code>
+      {w.country && <Badge outline tone="off" title={countryName(w.country)}><CountryFlag code={w.country} className="h-2.5 w-[15px]" />{w.country}</Badge>}</span>,
+    <Badge key="b" tone={w.bans > 2 ? "bad" : "warn"}>{w.bans}</Badge>,
+    <span key="f" className="tabular-nums">{w.failures || "-"}</span>,
+    <span key="j" className="flex flex-wrap gap-1">{w.jails.map((j) => <Badge key={j} outline tone="off">{j}</Badge>)}</span>,
+    <span key="d" className="flex flex-col gap-0.5">{(w.domains ?? []).map((d) => <span key={d.domain} className="flex min-w-0 items-center gap-1.5" title={plural(d.hits, "ligne de journal", "lignes de journal")}><SiteFavicon name={d.domain} /><span className="truncate">{d.domain}</span></span>)}</span>,
+    <span key="o" className="block truncate text-muted" title={[w.asn, w.org].filter(Boolean).join(" · ")}>{w.org ?? w.asn ?? "-"}</span>,
+    <span key="l" className="text-xs text-dim">{dateTime(w.last * 1000)}</span>,
+  ];
+  return <TableCard title={tx("Adresses les plus bannies")} tone="info" tableWidth="min-w-[1040px]" zebra sort={sort}
+    cols={[{ label: tx("Adresse"), k: "ip", className: "w-[19%]" }, { label: tx("Bannissements"), k: "bans", className: "w-36" }, { label: tx("Échecs"), k: "failures", className: "w-24" }, { label: tx("Jails") }, { label: tx("Domaines visés"), className: "w-[19%]" }, { label: tx("Opérateur"), k: "org", className: "w-[15%]" }, { label: tx("Dernier"), k: "last", className: "w-36" }]}
+    rows={sorted.map(cells)} rowKeys={sorted.map((w) => w.ip)} />;
 }
 
 type Merged = Stats & { by_domain: NonNullable<Stats["by_domain"]> };
@@ -137,30 +144,38 @@ export const hasDeepStats = (s: Merged | null): boolean => !!s && (s.by_jail.len
 
 const NO_STATS = tx("Pas de statistiques : elles demandent LogviewR ou BanviewR avec l'historique des bannissements (7 jours).");
 
-/** The Overview tab: the five figures, the bans per hour over 24 h and per day over 7 days */
-export function Fail2banSummary({ sources }: Readonly<{ sources: SecurityConnector[] }>) {
+const total = (values: number[]): number => values.reduce((n, v) => n + v, 0);
+
+/** The five figures above the tabs; nothing without statistics */
+export function Fail2banFigures({ sources }: Readonly<{ sources: SecurityConnector[] }>) {
+  const s = mergedStats(sources);
+  if (!s) return null;
+  const bans24 = total(s.hours), bans7 = total(s.days);
+  return (
+    <>
+      <BarsTile n={bans24} label={tx("bannissements en 24 h")} tone={bans24 ? "warn" : undefined} sub={tx("par heure")} values={s.hours} />
+      <BarsTile n={bans7} label={tx("bannissements en 7 jours")} tone={bans7 ? "warn" : undefined} sub={tx("par jour")} values={s.days} perDay />
+      <StatTile n={s.unique_1d} label={tx("adresses différentes en 24 h")} />
+      <StatTile n={s.repeat} label={tx("adresses revenues (7 jours)")} tone={s.repeat ? "bad" : undefined} />
+      <StatTile n={s.failures_1d} label={tx("échecs de connexion en 24 h")} tone={s.failures_1d ? "warn" : undefined} />
+    </>
+  );
+}
+
+/** The Diagnostic tab: the bans per hour over 24 h and per day over 7 days */
+export function Fail2banCurves({ sources }: Readonly<{ sources: SecurityConnector[] }>) {
   const s = mergedStats(sources);
   if (!s) return <InfoNote>{NO_STATS}</InfoNote>;
-  const bans24 = s.hours.reduce((n, v) => n + v, 0), bans7 = s.days.reduce((n, v) => n + v, 0);
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-        <BarsTile n={bans24} label={tx("bannissements en 24 h")} tone={bans24 ? "warn" : "ok"} sub={tx("par heure")} values={s.hours} />
-        <BarsTile n={bans7} label={tx("bannissements en 7 jours")} tone={bans7 ? "warn" : "ok"} sub={tx("par jour")} values={s.days} perDay />
-        <Tile value={s.unique_1d} label={tx("adresses différentes en 24 h")} tone="ok" />
-        <Tile value={s.repeat} label={tx("adresses revenues (7 jours)")} tone={s.repeat ? "bad" : "ok"} />
-        <Tile value={s.failures_1d} label={tx("échecs de connexion en 24 h")} tone={s.failures_1d ? "warn" : "ok"} />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <FoldPanel id="f2b.hours" icon={Clock} title={tx("Par heure, sur 24 h")}>
-          <MiniBars values={s.hours} color="bg-warn" label={tx("Bannissements par heure sur 24 h")} from={tx("il y a 24 h")} to={tx("maintenant")}
-            titleOf={(i, n) => tx("{0}, il y a {1} h", plural(n, "bannissement"), 23 - i)} />
-        </FoldPanel>
-        <FoldPanel id="f2b.days" icon={CalendarDays} title={tx("Par jour, sur 7 jours")}>
-          <MiniBars values={s.days} color="bg-bad/80" label={tx("Bannissements par jour sur 7 jours")} from={tx("il y a 7 j")} to={tx("aujourd'hui")}
-            titleOf={(i, n) => tx("{0}, il y a {1} j", plural(n, "bannissement"), 6 - i)} />
-        </FoldPanel>
-      </div>
+    <div className="grid gap-4 lg:grid-cols-2">
+      <FoldPanel id="f2b.hours" icon={Clock} title={tx("Par heure, sur 24 h")}>
+        <MiniBars values={s.hours} color="bg-warn" label={tx("Bannissements par heure sur 24 h")} from={tx("il y a 24 h")} to={tx("maintenant")}
+          titleOf={(i, n) => tx("{0}, il y a {1} h", plural(n, "bannissement"), 23 - i)} />
+      </FoldPanel>
+      <FoldPanel id="f2b.days" icon={CalendarDays} title={tx("Par jour, sur 7 jours")}>
+        <MiniBars values={s.days} color="bg-bad/80" label={tx("Bannissements par jour sur 7 jours")} from={tx("il y a 7 j")} to={tx("aujourd'hui")}
+          titleOf={(i, n) => tx("{0}, il y a {1} j", plural(n, "bannissement"), 6 - i)} />
+      </FoldPanel>
     </div>
   );
 }
@@ -192,5 +207,5 @@ export function Fail2banStats({ sources, all = sources }: Readonly<{ sources: Se
 export function Fail2banTopIps({ sources, all = sources }: Readonly<{ sources: SecurityConnector[]; all?: SecurityConnector[] }>) {
   const s = mergedStats(sources, all);
   if (!s?.top_ips.length) return null;
-  return <FoldPanel id="f2b.ips" icon={Radar} title={tx("Adresses les plus bannies")} count={s.top_ips.length}><TopIps ips={s.top_ips} /></FoldPanel>;
+  return <TopIps ips={s.top_ips} />;
 }

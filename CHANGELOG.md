@@ -13,6 +13,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 ### What changes for you
 - **Security › Exposed sites, SSH access and Network ports** are now tables to sort by any column, the weakest still first.
+- **Security › Certificates, Fail2ban, Web traffic and Wazuh** follow the common page frame too: what to look at on top (nothing when all is well, ignored points left out), then the figures. Certificates lists every site, to search and sort, and tells an invalid certificate. Fail2ban › Overview becomes Diagnostic, its figures stay above the tabs, and its threats, latest bans and most banned addresses are tables to sort. The Diagnostic of Security gains the figures of Web traffic and Wazuh.
 - **AI and agents › Overview becomes Diagnostic**, on the common page frame: what to look at on top, the figures with their history, each opening its page, then one line per AI service instead of a card. **Agents and MCP** is now three tables to sort (agents with their platforms, MCP servers, who talks to whom), and models can be searched.
 - **Tapo: the last 24 hours of the plugs, always empty until now, are read**: the curve shows, and the « 24 h maximum » is the real one instead of the power of the moment.
 - **Security › Overview becomes Diagnostic**, on the common page frame: what to look at on top (nothing at all when there is no finding), then the figures, each opening its page. The figures are no longer repeated above the other Security pages, which carry their own title.

@@ -8,7 +8,7 @@ import { send, type Snapshot } from "../api";
 import { Certificates, CERT_SOON } from "../components/Certificates";
 import { FoldPanel } from "../components/FoldPanel";
 import { InfoNote } from "../components/InfoNote";
-import { Badge, Dim, Empty, TableCard } from "../components/ui";
+import { Badge, Dim, Empty, SortTh, TableCard } from "../components/ui";
 import { useSort } from "../lib/filter";
 import { goTo, pageViewTarget } from "../lib/route";
 import { StatTile } from "../components/StatTile";
@@ -63,6 +63,7 @@ function Figures({ snap, findings, admin }: Readonly<{ snap: Snapshot; findings:
   const certs = snap.data.hosts.filter((r) => r.enabled && !r.paused && r.webcheck?.cert_days != null).map((r) => ({ name: r.domains[0] ?? "", days: r.webcheck!.cert_days as number })).sort((a, b) => a.days - b.days);
   const soon = certs.filter((c) => c.days <= CERT_SOON).length;
   const ports = findings.filter((f) => f.area === "ports").length, access = findings.filter((f) => f.area === "access");
+  const web = webMachines(snap.health), wazuh = (snap.data.services_status ?? []).find((c) => c.connector === "wazuh");
   const n = (area: Area) => findings.filter((f) => f.area === area).length;
   const tone = (area: Area) => worstTone(findings.some((f) => f.area === area && f.sev === "bad"), n(area) > 0);
   return (
@@ -73,6 +74,8 @@ function Figures({ snap, findings, admin }: Readonly<{ snap: Snapshot; findings:
       {!sources.length && f2b.length > 0 && <StatTile n={f2b.reduce((a, r) => a + r.total, 0)} onClick={goTo("security/fail2ban")} label={tx("Fail2ban")} tone={tone("fail2ban")} sub={tx("bannis en ce moment · {0}", plural(f2b.length, "machine lue", "machines lues"))} />}
       {ssh.length > 0 && <StatTile n={weakSsh} onClick={goTo("security/access")} label={tx("Accès SSH")} tone={tone("ssh")} sub={tx("sur {0}, un réglage faible", plural(ssh.length, "machine"))} />}
       <StatTile n={soon} onClick={goTo("security/certs")} label={tx("Certificats")} tone={tone("certs")} sub={certs[0] ? tx("le plus proche : {0}, {1} j", certs[0].name, certs[0].days) : tx("aucun certificat lu")} />
+      {web.length > 0 && <StatTile n={web.reduce((t, m) => t + (m.web.last ?? 0), 0).toLocaleString()} onClick={goTo("security/traffic")} label={tx("Trafic web")} tone={tone("traffic")} sub={tx("requêtes, dernière heure")} />}
+      {wazuh?.agents && <StatTile n={`${wazuh.agents.active}/${wazuh.agents.total}`} onClick={goTo("security/wazuh")} label="Wazuh" tone={wazuh.agents.disconnected ? "bad" : undefined} sub={tx("agents actifs")} />}
       {portsShown(snap) && <StatTile n={ports} onClick={goTo("security/network")} label={tx("Ports sensibles")} tone={tone("ports")} sub={ports ? byCount(ports, tx("appareil avec un port à fermer"), tx("appareils avec un port à fermer")) : tx("rien vu par le scanner")} />}
       {admin && <StatTile n={access.length} onClick={goTo("settings/accounts")} label={tx("Accès à MyServices")} tone={tone("access")} sub={access[0]?.detail ?? tx("comptes, jetons, agents : rien à signaler")} />}
     </>
@@ -90,19 +93,25 @@ function Detail({ text }: Readonly<{ text: string }>) {
   );
 }
 
+const watchKey = (r: WatchRow, k: string): string => {
+  if (k === "area") return AREA_LABEL[r.area].toLowerCase();
+  return (k === "detail" ? r.detail : r.title).toLowerCase();
+};
+
 /** « To look at »: one row per problem, the detail unfolding in the row with the things it covers and the way to the sub-page or the machine */
 function LookAt({ rows, open, ignore }: Readonly<{ rows: WatchRow[]; open: (s: Sub) => void; ignore?: (keys: string[]) => void }>) {
   const [on, setOn] = useState<string | null>(null);
+  const { sorted, ...sort } = useSort(rows, watchKey, "");   // as given: the worst first
   if (!rows.length) return null;
   return (
     <WatchPanel tone={rows.some((r) => r.sev === "bad") ? "bad" : "warn"} count={rows.length} hint={tx("le plus grave en haut · un site n'apparaît qu'une fois par manque")}>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] border-collapse text-sm">
           <thead><tr className="border-b border-line text-left text-[11px] font-bold uppercase tracking-wider text-dim">
-            <th className="px-3 py-2">{tx("Domaine")}</th><th className="px-3 py-2">{tx("Quoi")}</th><th className="px-3 py-2">{tx("Détail")}</th><th className="w-1/3 px-3 py-2">{tx("Quoi faire")}</th><th className="w-24 px-3 py-2" />
+            <SortTh k="area" sort={sort} className="px-3 py-2">{tx("Domaine")}</SortTh><SortTh k="title" sort={sort} className="px-3 py-2">{tx("Quoi")}</SortTh><SortTh k="detail" sort={sort} className="px-3 py-2">{tx("Détail")}</SortTh><th className="w-1/3 px-3 py-2">{tx("Quoi faire")}</th><th className="w-24 px-3 py-2" />
           </tr></thead>
           <tbody>
-            {rows.map((r) => {
+            {sorted.map((r) => {
               const bad = r.sev === "bad", isOn = on === r.key;
               return (
                 <Fragment key={r.key}>
@@ -369,14 +378,7 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
   const sources = f2bSources(snap.data.security), { tools, f2bMachines } = toolsRead(snap);
   const bySsh = plural(snap.data.machine_list.filter((m) => !m.disabled && m.info?.sshd).length, "machine lue par SSH", "machines lues par SSH");
   if (sub === "wazuh") return <WazuhPage snap={snap} admin={admin} />;   // its own entry of the side menu, shown when a Wazuh is read
-  if (sub === "traffic") {   // its own entry of the side menu, under Security: the web traffic of the NPM logs
-    const web = webMachines(snap.health);
-    return (
-      <PageFrame head={<PageHead icon={Activity} title={tx("Trafic web")} tags={<HeadTags counts={[plural(web.length, "machine lue", "machines lues")]} at={snap.data.generated} />} />}>
-        {web.length ? <WebTraffic machines={web} hosts={snap.data.hosts} /> : <Empty>{tx("Aucun journal de Nginx Proxy Manager lu : il faut un agent Linux en version 11, ou l'accès SSH, sur la machine qui le fait tourner, avec Docker lisible par son compte.")}</Empty>}
-      </PageFrame>
-    );
-  }
+  if (sub === "traffic") return <WebTraffic snap={snap} />;   // its own entry of the side menu, under Security: the web traffic of the NPM logs
   if (sub === "fail2ban") return <SiteHosts.Provider value={sites}><Fail2banPage snap={snap} route={route} admin={admin} tool={tools[0]} /></SiteHosts.Provider>;   // its own entry of the side menu, under Security, in tabs
   const page = SUBS.find((x) => x.id === sub), overview = sub === "overview";
   return (

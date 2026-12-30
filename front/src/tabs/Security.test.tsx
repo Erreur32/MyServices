@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
-import { findingKey, portFinding } from "../lib/securityFindings";
+import { firewallFindings, findingKey, portFinding, trafficFindings } from "../lib/securityFindings";
+import { trafficIssues } from "../components/WebTraffic";
 import { Security } from "./Security";
 
 // The lists of Security rendered without a browser: sortable tables, the weakest first
@@ -14,6 +15,56 @@ const snapOf = (role: string, ignore: string[] = []) => ({ me: { role }, health:
 } }) as unknown as Snapshot;
 const show = (route: string, snap = snapOf("admin")) => renderToStaticMarkup(<Security snap={snap} route={route} />);
 const before = (html: string, a: string, b: string) => { expect(html).toContain(a); expect(html).toContain(b); expect(html.indexOf(a)).toBeLessThan(html.indexOf(b)); };
+
+/** The snapshot with every tool of the sub-pages: BanviewR, web logs, Wazuh, certificates */
+const full = (ignore: string[] = []): Snapshot => {
+  const s = snapOf("admin", ignore) as unknown as { data: Record<string, unknown>; health: unknown };
+  const now = Math.floor(Date.now() / 1000);
+  s.data.hosts = [site({ id: 1, domains: ["late.example.test"], webcheck: { cert_days: 5 } }), site({ id: 2, domains: ["fine.example.test"], webcheck: { cert_days: 80 } }), site({ id: 3, domains: ["broken.example.test"], webcheck: { cert_days: 60, cert_valid: false } })];
+  s.data.security = [{ connector: "banviewr", name: "bv", label: "BanviewR", ok: true, jails: ["sshd"], bans: Array.from({ length: 20 }, (_, i) => ({ ip: `203.0.113.${i}`, jail: "sshd", time: now - i * 60 })),
+    threats: [{ key: "t", kind: "ip_escalation", ips: ["203.0.113.5"], ip_count: 1, jails: ["sshd", "npm"], bans: 4 }], firewall: [{ host: "web1", issues: [{ severity: "warning", kind: "orphan-set", target: "old" }] }],
+    stats: { hours: Array(24).fill(1), days: Array(7).fill(2), by_jail: [], top_ips: [{ ip: "198.51.100.7", bans: 3, jails: ["sshd"], failures: 9, last: now }], unique_1d: 1, unique_7d: 1, repeat: 0, failures_1d: 0 } }];
+  s.data.services_status = [{ connector: "wazuh", name: "w", label: "Wazuh", ok: true, stale: false, message: "OK", agents: { active: 1, total: 2, disconnected: 1 },
+    machines: { "10.0.0.2": { agent: "open", status: "active", vulns: { critical: 2, high: 1, medium: 0, low: 0 } }, "10.0.0.7": { agent: "gone", status: "disconnected" } } }];
+  return s as unknown as Snapshot;
+};
+
+describe("sub-pages of Security", () => {
+  it("certificates: the first to expire on top, an invalid one told", () => {
+    const html = show("#security/certs", full());
+    before(html, "late.example.test", "broken.example.test");
+    before(html, "broken.example.test", "fine.example.test");
+    for (const t of ["certificat invalide", "Chercher un site", 'aria-sort="ascending"']) expect(html, t).toContain(t);
+  });
+  it("Wazuh: what to look at first, then the figures, then the machines", () => {
+    const html = show("#security/wazuh", full());
+    before(html, "À regarder", "Agents actifs");
+    before(html, "Agents actifs", "Machines vues par Wazuh");
+    for (const t of ["agent déconnecté", "gone", "Vulnérabilités critiques sur", "open (2)", "indexeur de Wazuh"]) expect(html, t).toContain(t);
+  });
+  it("Fail2ban: the same troubles and figures on every tab, no link of a tab to itself", () => {
+    const first = show("#security/fail2ban", full()), bans = show("#security/fail2ban/bannissements", full());
+    for (const html of [first, bans]) for (const t of ["1 menace active", "1 problème du pare-feu", 'href="#security/fail2ban/pare-feu"', "bannissements en 24 h"]) expect(html, t).toContain(t);
+    expect(first).toContain("Menaces actives");
+    expect(first).not.toContain('href="#security/fail2ban/apercu"');
+    expect(bans).toContain('href="#security/fail2ban/apercu"');
+    for (const t of ["198.51.100.7", "Voir les 5 suivants"]) expect(bans, t).toContain(t);
+  });
+  it("Fail2ban: an ignored point is not told again", () => {
+    const [fw] = firewallFindings(full());
+    expect(show("#security/fail2ban", full([findingKey(fw)]))).not.toContain("problème du pare-feu");
+  });
+  it("web traffic: sites with the same trouble share one line", () => {
+    const f = (title: string) => ({ sev: "warn" as const, area: "traffic" as const, title, detail: "plus de 5 %", fix: "" });
+    expect(trafficIssues([f("a.test"), f("b.test")])).toMatchObject([{ title: "Plus de 5 %", detail: "a.test, b.test" }]);
+    expect(trafficFindings(full())).toEqual([]);
+    expect(show("#security/traffic", full())).toContain("Aucun journal de Nginx Proxy Manager lu");
+  });
+  it("Diagnostic: every sub-page that is read has its figure", () => {
+    const html = show("#security/overview", full());
+    for (const t of ["Wazuh", "agents actifs", "Sites exposés", "Certificats", "Quoi faire"]) expect(html, t).toContain(t);
+  });
+});
 
 describe("lists of Security", () => {
   it("exposed sites: the one with the most gaps first, sorted by a column", () => {
