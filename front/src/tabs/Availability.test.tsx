@@ -23,7 +23,7 @@ describe("availability page", () => {
     expect(availabilityIssues([item("fine")], () => undefined)).toEqual([]);
   });
   it("the frame in order: to look at, figures, tabs, filters, then the rows to sort, the lowest first", () => {
-    const html = show(), at = ['aria-label="À regarder"', "moyenne sur la période", "TABS", "Nom, machine, adresse…", "aria-sort"].map((t) => html.indexOf(t));
+    const html = show(), at = ['aria-label="À regarder"', "moyenne sur la période", "TABS", 'aria-label="Rechercher"', "aria-sort"].map((t) => html.indexOf(t));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
     const table = html.slice(html.indexOf("<tbody")), rows = [">off<", ">shaky<", ">removed<", ">fine<"].map((t) => table.indexOf(t));
@@ -33,7 +33,7 @@ describe("availability page", () => {
   it("the second tab keeps the figures and the tabs, its content in place of the list; its content shows before the report", () => {
     const html = show({ instead: <p>FLEET</p> });
     for (const t of ["FLEET", "TABS", "moyenne sur la période"]) expect(html, t).toContain(t);
-    expect(html).not.toContain("Nom, machine, adresse…");
+    expect(html).not.toContain('aria-label="Rechercher"');
     expect(show({ rep: null, instead: <p>FLEET</p> })).toContain("FLEET");
   });
   it("before the report: loading, or why it cannot be read", () => {

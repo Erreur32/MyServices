@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { norm } from "./format";
+import type { Tone } from "./level";
 
 export interface Facet<T> {
   key: string;
@@ -18,6 +19,8 @@ export interface Facet<T> {
   quiet?: string[];
   /** Repère visuel devant la pastille d'une valeur : point de couleur, logo ou icône du service */
   mark?: (v: string) => ReactNode;
+  /** Colour of the label of a value (its dot, and its tint once on) */
+  tone?: (v: string) => Tone;
 }
 
 export interface Chip {

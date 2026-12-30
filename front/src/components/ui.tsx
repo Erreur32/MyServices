@@ -10,7 +10,7 @@ import { fieldFrame, fieldText, linkBtn } from "../lib/forms";
 
 export type { Tone };
 
-const TONE: Record<Tone, string> = {
+export const TONE: Record<Tone, string> = {
   ok: "border-ok/40 bg-ok/10 text-ok",
   warn: "border-warn/40 bg-warn/10 text-warn",
   bad: "border-bad/40 bg-bad/10 text-bad",
@@ -60,24 +60,28 @@ function cardLook(tone: CardTone, vivid: boolean): { frame: string; bubble: "inf
   return { frame: info ? "border-link/35" : FRAME[tone], bubble: info ? "info" : BUBBLE[tone], head: "bg-bg2 text-muted" };
 }
 
+/** A card clips its content at its round corners, except while its filters are open: their menus go over its edge */
+export const clip = (open: boolean) => (open ? { card: "", head: "rounded-t-2xl", body: "rounded-b-2xl" } : { card: "overflow-hidden", head: "", body: "" });
+
 /** Card with a coloured header strip (title, count in a round bubble) over a table with fixed columns and headers. Nothing is shown without a row,
- *  unless `empty` (the "all good" message) is given. `footer` goes under the table. */
-export function TableCard({ title, tone, count, cols, rows, rowKeys, sort, note, empty, footer, className = "", zebra = false, foldable = false, folded = false, vivid = false, tableWidth = "min-w-[420px]" }: Readonly<{
-  title: ReactNode; tone: CardTone; count?: number; cols: { label: string; className?: string; k?: string }[]; rows: ReactNode[][]; rowKeys?: string[]; sort?: ColumnSort; note?: ReactNode; empty?: ReactNode; footer?: ReactNode; className?: string; zebra?: boolean; foldable?: boolean; folded?: boolean; vivid?: boolean; tableWidth?: string;   // rowKeys: one per row, needed as soon as a cell keeps something typed (it would stay in place when the rows are sorted); zebra: every other row darker; foldable: the header strip folds the frame, `folded` is its starting state; vivid: blue frame and count, column labels on a dark band
+ *  unless `empty` (the "all good" message) is given. `tools` and `panel`: its search and filters (useListFilters). `footer` goes under the table. */
+export function TableCard({ title, tone, count, cols, rows, rowKeys, sort, note, tools, panel, empty, footer, className = "", zebra = false, foldable = false, folded = false, vivid = false, tableWidth = "min-w-[420px]" }: Readonly<{
+  title: ReactNode; tone: CardTone; count?: number; cols: { label: string; className?: string; k?: string }[]; rows: ReactNode[][]; rowKeys?: string[]; sort?: ColumnSort; note?: ReactNode; tools?: ReactNode; panel?: ReactNode; empty?: ReactNode; footer?: ReactNode; className?: string; zebra?: boolean; foldable?: boolean; folded?: boolean; vivid?: boolean; tableWidth?: string;   // rowKeys: one per row, needed as soon as a cell keeps something typed (it would stay in place when the rows are sorted); zebra: every other row darker; foldable: the header strip folds the frame, `folded` is its starting state; vivid: blue frame and count, column labels on a dark band
 }>) {
   const [shut, setShut] = useState(foldable && folded);
   const n = count ?? rows.length;
-  const clickable = foldable ? FOLD_HEADER + " hover:bg-bg2/40" : "", look = cardLook(tone, vivid);
+  const clickable = foldable ? FOLD_HEADER + " hover:bg-bg2/40" : "", look = cardLook(tone, vivid), edge = clip(!!panel);
   if (!n && !empty) return null;
   return (
-    <section className={`overflow-hidden rounded-2xl border bg-card shadow-sm ${look.frame} ${className}`}>
-      <div className={`flex flex-wrap items-center gap-3 px-4 py-3 ${STRIP[tone]} ${clickable}`} {...(foldable ? foldHeaderProps(() => setShut(!shut)) : {})}>
-        <h3 className="font-bold">{title}</h3><Count n={n} tone={look.bubble} />
+    <section className={`${edge.card} rounded-2xl border bg-card shadow-sm ${look.frame} ${className}`}>
+      <div className={`flex flex-wrap items-center gap-3 px-4 py-3 ${edge.head} ${STRIP[tone]} ${clickable}`} {...(foldable ? foldHeaderProps(() => setShut(!shut)) : {})}>
+        <h3 className="font-bold">{title}</h3><Count n={n} tone={look.bubble} />{tools}
         {foldable && <button type="button" className="ml-auto text-dim hover:text-txt" aria-expanded={!shut} onClick={() => setShut(!shut)} title={shut ? tx("Déplier") : tx("Replier")}>{shut ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}</button>}
       </div>
+      {panel}
       {!shut && note && <p className="border-b border-line/60 px-4 py-2 text-sm text-muted">{note}</p>}
       {shut ? null : rows.length ? (
-        <div className="overflow-x-auto">
+        <div className={`overflow-x-auto ${edge.body}`}>
           <table className={`w-full ${tableWidth} table-fixed border-collapse text-sm`}>
             <thead>
               <tr className={`border-b border-line text-left text-[11px] font-bold uppercase tracking-wider ${look.head}`}>

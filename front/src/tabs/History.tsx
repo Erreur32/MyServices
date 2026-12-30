@@ -12,7 +12,8 @@ import { localVia, originOf } from "../lib/eventOrigin";
 import { eventHref } from "../lib/eventLinks";
 import type { StoredEvent } from "../types";
 import { AreaChart, BarsChart, HeatChart, PointsChart, heatDays, type HeatCell, type Range } from "../components/HistoryCharts";
-import { Badge, ChipButton, Count, Empty, FilterBar, FilterSwitch } from "../components/ui";
+import { Badge, ChipButton, Count, Empty } from "../components/ui";
+import { FilterTag, HeadChip, ListCard, useListFilters } from "../components/ListFilters";
 import { StatTile } from "../components/StatTile";
 import type { Open } from "../components/StatGroup";
 import { Counters } from "../components/StatsPage";
@@ -157,6 +158,18 @@ function Events({ snap, middle, route }: Readonly<{ snap: Snapshot; middle: Reac
   ], [label, snap.severity]);
   const text = useCallback((e: StoredEvent) => [e.label, e.machine, e.target, e.detail, label(e.kind)].join(" "), [label]);
   const f = useFilter(all, facets, text);  // les graphiques suivent la recherche et les pastilles
+  const filters = useListFilters(f, {
+    placeholder: tx("Service, machine, détail…"), menus: ["kind", "method", "via", "machine", "service"], optionsLabel: tx("Afficher aussi"),
+    options: NOISE.filter(([k]) => k !== "appareil").map(([k, l]) => ({ id: k, label: l, on: !hidden.includes(k), count: masked.counts[k],
+      toggle: () => setHide(hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k]) })),
+    extra: <>
+      {pinKey && <HeadChip label={tx("Seulement : {0}", pinned?.[0]?.label || pinKey)} onRemove={() => { location.hash = "#history/events"; }} />}
+      {range && <HeadChip label={range.label} onRemove={() => setRange(null)} />}
+      {cell && <HeadChip label={<span className="capitalize">{heatDays()[cell.d]} {cell.h} h</span>} onRemove={() => setCell(null)} />}
+      {nHidden > 0 && <button type="button" onClick={() => setHide([])} className={linkBtn} title={tx("Les menaces fail2ban, les connecteurs revenus vite et les appareils de la recherche réseau sont masqués")}>
+        {tx("{0} : tout afficher", plural(nHidden, "masqué"))}</button>}
+    </>,
+  });
   const listed = useMemo(() => {
     const inRange = range ? f.shown.filter((e) => e.ts >= range.from && e.ts < range.to) : f.shown;
     return cell ? inRange.filter((e) => { const d = new Date(e.ts * 1000); return (d.getDay() + 6) % 7 === cell.d && d.getHours() === cell.h; }) : inRange;
@@ -194,7 +207,7 @@ function Events({ snap, middle, route }: Readonly<{ snap: Snapshot; middle: Reac
         {fig.top && <StatTile n={fig.top.machine} label={tx("Machine la plus touchée")} sub={plural(fig.top.n, "événement")} />}
       </div>
 
-      <div className="rounded-2xl border border-line bg-card p-4">
+      <div className="mb-4 rounded-2xl border border-line bg-card p-4">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="flex items-center gap-2 font-bold"><Count n={f.shown.length} />{tx("événement")}{f.shown.length > 1 ? "s" : ""} {tx("sur la période")}</h2>
           {/* the points chart has its own legend on its left, with the counts */}
@@ -209,78 +222,63 @@ function Events({ snap, middle, route }: Readonly<{ snap: Snapshot; middle: Reac
           <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-3 text-xs">
             <span className="text-dim">{tx("Les plus actifs :")}</span>
             {busiest.map((c) => (
-              <FilterSwitch key={c.value} on={c.on} count={c.count} label={c.label} title={tx("Filtrer sur ce service")} onClick={() => f.toggle("service", c.value)} />
+              <FilterTag key={c.value} on={c.on} count={c.count} label={c.label} title={tx("Filtrer sur ce service")} onClick={() => f.toggle("service", c.value)} />
             ))}
           </div>
         )}
         {truncated && style !== "bars" && <p className="mt-2 text-xs text-warn">{tx("Les {0} événements les plus récents seulement : choisissez une période plus courte pour tout voir.", EVENT_LIMIT)}</p>}
       </div>
 
-      <FilterBar f={f} placeholder={tx("Service, machine, détail…")} primary={["scope"]} primaryBeside
-        optionsLabel={tx("Afficher aussi")}
-        options={NOISE.filter(([k]) => k !== "appareil").map(([k, l]) => ({ id: k, label: l, on: !hidden.includes(k), count: masked.counts[k], tucked: k === "flap",
-          toggle: () => setHide(hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k]) }))}
-        extra={<>
-          {pinKey && <button type="button" onClick={() => { location.hash = "#history/events"; }} className="rounded-lg border border-link px-2.5 py-1.5 text-sm text-txt">
-            {tx("Seulement : {0}", pinned?.[0]?.label || pinKey)} ✕</button>}
-          {range && <button type="button" onClick={() => setRange(null)} className="rounded-lg border border-link px-2.5 py-1.5 text-sm text-txt">{range.label} ✕</button>}
-          {cell && <button type="button" onClick={() => setCell(null)} className="rounded-lg border border-link px-2.5 py-1.5 text-sm capitalize text-txt">{heatDays()[cell.d]} {cell.h} h ✕</button>}
-          {nHidden > 0 && <button type="button" onClick={() => setHide([])} className={linkBtn} title={tx("Les menaces fail2ban, les connecteurs revenus vite et les appareils de la recherche réseau sont masqués")}>
-            {tx("{0} : tout afficher", plural(nHidden, "masqué"))}</button>}
-        </>} />
-      {listed.length === 0 ? (
-        <Empty>{emptyText(!!pinKey && !pinned?.length, ready.events.length)}</Empty>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {byDay.map(([k, evs]) => (
-            <section key={k}>
-              <h3 className="mb-1.5 text-sm font-bold capitalize text-muted">
-                {longDay(new Date(k + "T12:00"))} <span className="font-normal text-dim">· {evs.length} {tx("événement")}{evs.length > 1 ? "s" : ""}</span>
-              </h3>
-              <ol className="overflow-hidden rounded-2xl border border-line bg-card">
-                {collapse(evs).map((it, i) => "events" in it ? (
-                  <li key={`g-${it.ts}-${i}`} className="border-b border-line/60 last:border-0">
-                    <details className="group">
-                      <summary className="flex cursor-pointer gap-3 px-4 py-2.5 hover:bg-bg2/50">
-                        <span className="w-12 shrink-0 font-mono text-xs text-dim">{hm(it.ts * 1000)}</span>
-                        <span className="flex w-52 shrink-0 flex-wrap content-start items-start gap-1"><Badge tone={(snap.severity[it.kind] || 0) >= 2 ? "warn" : it.kind === "connecteur_ok" ? "ok" : "off"}>{label(it.kind)}</Badge><Badge tone="off">×{it.events.length}</Badge></span>
-                        <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${GROUP_COLOR[groupOf(it.kind)]}`} />
-                        <span className="min-w-0 flex-1 text-sm"><b className="font-semibold">{it.title}</b><span className="block truncate text-xs text-dim">{it.detail} · {tx("cliquer pour le détail")}</span></span>
-                      </summary>
-                      <ul className="border-t border-line/40 bg-bg2/30 px-4 py-1.5 text-xs">
-                        {it.events.map((e, j) => <li key={`${e.ts}-${j}`} className="flex gap-3 py-0.5"><span className="w-12 shrink-0 font-mono text-dim">{hm(e.ts * 1000)}</span><EventName e={e} href={hrefOf(e)} className="text-txt" /><span className="truncate text-dim">{[e.target, e.detail].filter(Boolean).join(" · ")}</span></li>)}
-                      </ul>
-                    </details>
-                  </li>
-                ) : (() => {
-                  const e = it.one;
-                  const sev = snap.severity[e.kind] || 0;
-                  const o = originOf(e, e.kind.startsWith("health_") ? sources.get(e.target ?? "") : undefined, viaOf(e));
-                  return (
-                    <li key={`${e.ts}-${e.key}-${i}`} className="flex gap-3 border-b border-line/60 px-4 py-2.5 last:border-0">
-                      <span className="w-12 shrink-0 font-mono text-xs text-dim">{hm(e.ts * 1000)}</span>
-                      <span className="flex w-52 shrink-0 flex-wrap content-start items-start gap-1" aria-label={tx("Type et méthode")}>
-                        <Badge tone={sev >= 3 ? "bad" : sev === 2 ? "warn" : groupOf(e.kind) === "retours" ? "ok" : "off"} title={tx("Type d'événement")}>{label(e.kind)}</Badge>
-                        <Badge tone="info" title={tx("Méthode de détection")}>{o.method}</Badge>
-                      </span>
-                      <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${GROUP_COLOR[groupOf(e.kind)]}`} />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                          <EventName e={e} href={hrefOf(e)} className="font-semibold" bold />
-                          {o.via.map((v) => <Badge key={v} tone="off" title={tx("Lu par")}>{v}</Badge>)}
-                        </div>
-                        <div className="truncate text-xs text-dim" title={[e.machine, e.target, e.detail].filter(Boolean).join(" · ")}>
-                          {[e.machine, e.target, e.detail].filter(Boolean).join(" · ")}
-                        </div>
+      <ListCard title={tx("Événements")} n={listed.length} tools={filters.tools} panel={filters.panel}>
+        {listed.length === 0 && <p className="px-4 py-6 text-sm text-muted">{emptyText(!!pinKey && !pinned?.length, ready.events.length)}</p>}
+        {byDay.map(([k, evs]) => (
+          <section key={k} className="border-b border-line last:border-0">
+            <h4 className="border-b border-line/60 bg-bg2/60 px-4 py-1.5 text-sm font-bold capitalize text-muted">
+              {longDay(new Date(k + "T12:00"))} <span className="font-normal text-dim">· {evs.length} {tx("événement")}{evs.length > 1 ? "s" : ""}</span>
+            </h4>
+            <ol>
+              {collapse(evs).map((it, i) => "events" in it ? (
+                <li key={`g-${it.ts}-${i}`} className="border-b border-line/60 last:border-0">
+                  <details className="group">
+                    <summary className="flex cursor-pointer gap-3 px-4 py-2.5 hover:bg-bg2/50">
+                      <span className="w-12 shrink-0 font-mono text-xs text-dim">{hm(it.ts * 1000)}</span>
+                      <span className="flex w-52 shrink-0 flex-wrap content-start items-start gap-1"><Badge tone={(snap.severity[it.kind] || 0) >= 2 ? "warn" : it.kind === "connecteur_ok" ? "ok" : "off"}>{label(it.kind)}</Badge><Badge tone="off">×{it.events.length}</Badge></span>
+                      <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${GROUP_COLOR[groupOf(it.kind)]}`} />
+                      <span className="min-w-0 flex-1 text-sm"><b className="font-semibold">{it.title}</b><span className="block truncate text-xs text-dim">{it.detail} · {tx("cliquer pour le détail")}</span></span>
+                    </summary>
+                    <ul className="border-t border-line/40 bg-bg2/30 px-4 py-1.5 text-xs">
+                      {it.events.map((e, j) => <li key={`${e.ts}-${j}`} className="flex gap-3 py-0.5"><span className="w-12 shrink-0 font-mono text-dim">{hm(e.ts * 1000)}</span><EventName e={e} href={hrefOf(e)} className="text-txt" /><span className="truncate text-dim">{[e.target, e.detail].filter(Boolean).join(" · ")}</span></li>)}
+                    </ul>
+                  </details>
+                </li>
+              ) : (() => {
+                const e = it.one;
+                const sev = snap.severity[e.kind] || 0;
+                const o = originOf(e, e.kind.startsWith("health_") ? sources.get(e.target ?? "") : undefined, viaOf(e));
+                return (
+                  <li key={`${e.ts}-${e.key}-${i}`} className="flex gap-3 border-b border-line/60 px-4 py-2.5 last:border-0">
+                    <span className="w-12 shrink-0 font-mono text-xs text-dim">{hm(e.ts * 1000)}</span>
+                    <span className="flex w-52 shrink-0 flex-wrap content-start items-start gap-1" aria-label={tx("Type et méthode")}>
+                      <Badge tone={sev >= 3 ? "bad" : sev === 2 ? "warn" : groupOf(e.kind) === "retours" ? "ok" : "off"} title={tx("Type d'événement")}>{label(e.kind)}</Badge>
+                      <Badge tone="info" title={tx("Méthode de détection")}>{o.method}</Badge>
+                    </span>
+                    <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${GROUP_COLOR[groupOf(e.kind)]}`} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                        <EventName e={e} href={hrefOf(e)} className="font-semibold" bold />
+                        {o.via.map((v) => <Badge key={v} tone="off" title={tx("Lu par")}>{v}</Badge>)}
                       </div>
-                    </li>
-                  );
-                })())}
-              </ol>
-            </section>
-          ))}
-        </div>
-      )}
+                      <div className="truncate text-xs text-dim" title={[e.machine, e.target, e.detail].filter(Boolean).join(" · ")}>
+                        {[e.machine, e.target, e.detail].filter(Boolean).join(" · ")}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })())}
+            </ol>
+          </section>
+        ))}
+      </ListCard>
     </div>
   );
 }

@@ -4,16 +4,15 @@ import { Activity, Boxes, Globe, Monitor } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { read, type Snapshot } from "../api";
 import { eventKeyOf, outagesHref, rootDomain, rowKind, type RowKind } from "../lib/availability";
-import { useFilter, useSort, type Chip, type Facet, type Selected } from "../lib/filter";
-import { input, linkBtn } from "../lib/forms";
+import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
 import { dateTime, hm, longDay } from "../lib/format";
 import { LANG, plural, tx } from "../lib/i18n";
-import { Dot } from "../components/marks";
-import { FilterRow, PageFrame, type Issue } from "../components/PageFrame";
+import { useListFilters } from "../components/ListFilters";
+import { PageFrame, type Issue } from "../components/PageFrame";
 import { HeadTags } from "../components/HeadTags";
 import { PageHead } from "../components/PageHead";
 import { StatTile } from "../components/StatTile";
-import { ChipButton, Dim, Empty, FilterSwitch, TableCard } from "../components/ui";
+import { ChipButton, Dim, Empty, TableCard } from "../components/ui";
 
 export interface Cell { t: number; pct: number | null; boot?: boolean }   // boot: the machine restarted in it (counted as up)
 export interface Item { key: string; kind: "service" | "machine" | "kuma"; label: string | null; machine: string | null; target: string | null;
@@ -46,8 +45,6 @@ const lastSeen = (x: Item) => {
   if (!x.last) return "";
   return tx("dernier relevé {0} : {1}", dateTime(x.last.ts * 1000), x.last.up ? tx("répond") : tx("ne répond pas"));
 };
-const BOX = `${input.replace("w-full", "w-auto")} !py-1 text-sm`;
-const CAPTION = "text-[11px] font-bold uppercase tracking-wide text-dim";
 const DAYS_KEY = "ms.availability.days", FILTERS_KEY = "ms.availability.filters";
 /** The machines first; what the user picks after that is kept in this browser */
 const FIRST_FILTERS: Selected = { kind: ["machine"] };
@@ -130,7 +127,7 @@ function Legend() {
 }
 
 /** The rows, the lowest availability first until a column is picked */
-function List({ rows, step, latest }: Readonly<{ rows: Item[]; step: Report["step"]; latest: number }>) {
+function List({ rows, step, latest, filters }: Readonly<{ rows: Item[]; step: Report["step"]; latest: number; filters: ReturnType<typeof useListFilters> }>) {
   const { sorted, ...sort } = useSort(rows, rowKey, "uptime");
   const cells = (x: Item): ReactNode[] => {
     const [kind, Icon] = KIND[rowKind(x)], sub = [x.machine, x.target].filter(Boolean).join(" · ");
@@ -147,7 +144,7 @@ function List({ rows, step, latest }: Readonly<{ rows: Item[]; step: Report["ste
     ];
   };
   return (
-    <TableCard title={tx("Disponibilité")} tone="info" tableWidth="min-w-[880px]" zebra sort={sort} empty={<Dim>{tx("Rien pour ce filtre.")}</Dim>}
+    <TableCard title={tx("Disponibilité")} tone="info" tableWidth="min-w-[880px]" zebra sort={sort} tools={filters.tools} panel={filters.panel} empty={<Dim>{tx("Rien pour ce filtre.")}</Dim>}
       cols={[{ label: tx("Nom"), k: "name", className: "w-[27%]" }, { label: tx("Dispo."), k: "uptime", className: "w-28" }, { label: tx("Réponse"), k: "ms", className: "w-28" }, { label: tx("Coupures"), k: "down", className: "w-40" }, { label: step === "hour" ? tx("Par quart d'heure") : tx("Par jour") }]}
       rows={sorted.map(cells)} rowKeys={sorted.map((x) => x.key)} footer={<Legend />} />
   );
@@ -169,7 +166,7 @@ export function AvailabilityPage({ rep, error = "", at, period, tabs, instead }:
   const items = useMemo(() => rep?.items ?? [], [rep]), latest = useMemo(() => freshest(items), [items]);
   const facets = useMemo((): Facet<Item>[] => [
     { key: "kind", label: tx("Voir"), get: rowKind, name: (v) => KIND[v as RowKind][2], order: KINDS },
-    { key: "state", label: tx("État"), get: (x) => stateOf(x, latest), name: (v) => STATES[v as State], order: Object.keys(STATES) },
+    { key: "state", label: tx("État"), get: (x) => stateOf(x, latest), name: (v) => STATES[v as State], order: Object.keys(STATES), tone: (v) => STATE_DOT[v as State] },
     { key: "machine", label: tx("Machine"), get: (x) => x.machine || "" },
     { key: "domain", label: tx("Domaine"), get: (x) => rootDomain(x) },
   ], [latest]);
@@ -178,14 +175,14 @@ export function AvailabilityPage({ rep, error = "", at, period, tabs, instead }:
   const f = useFilter(items, facets, text, firstFilters);
   useEffect(() => { try { localStorage.setItem(FILTERS_KEY, JSON.stringify(f.sel)); } catch { /* stockage refusé */ } }, [f.sel]);
   const show = (sel: Selected) => { f.setQuery(""); f.setSel(sel); if (instead) location.hash = "history/availability"; };   // a figure clicked on the other tab: back to the list
-  const list = !instead && items.length > 0;
+  const filters = useListFilters(f, { placeholder: tx("Nom, machine, adresse…"), menus: ["machine", "domain"] });
   let content = instead;
-  if (!content && rep && items.length) content = <List rows={f.shown} step={rep.step} latest={latest} />;
+  if (!content && rep && items.length) content = <List rows={f.shown} step={rep.step} latest={latest} filters={filters} />;
   else if (!content && rep) content = <Empty>{tx("Pas encore de relevé : la disponibilité se remplit à chaque collecte (toutes les 15 minutes par défaut).")}</Empty>;
   else if (!content && error) content = <Empty>{tx("Disponibilité illisible :")} {error}</Empty>;
   return (
     <PageFrame head={<PageHead icon={Activity} title={tx("Disponibilité")} tags={<HeadTags at={at} />} actions={period} />} issues={availabilityIssues(items, (s) => show({ state: [s] }))}
-      figures={items.length > 0 && <Figures items={items} sel={f.sel} show={show} />} tabs={tabs} filters={list && <Filters f={f} />}>
+      figures={items.length > 0 && <Figures items={items} sel={f.sel} show={show} />} tabs={tabs}>
       {content ?? <p className="py-8 text-muted">{tx("Chargement…")}</p>}
     </PageFrame>
   );
@@ -212,40 +209,4 @@ function Restarts({ x }: Readonly<{ x: Item }>) {
   return href
     ? <a href={href} title={title} className="block whitespace-nowrap text-dim no-underline hover:brightness-125">{label}</a>
     : <span title={title} className="block whitespace-nowrap text-dim">{label}</span>;
-}
-
-/** The filters that matter, always in sight: what to see and the search, then the machine, the domain and the state */
-function Filters({ f }: Readonly<{ f: ReturnType<typeof useFilter<Item>> }>) {
-  const chips = (key: string): Chip[] => f.chips.find((g) => g.facet.key === key)?.chips ?? [];
-  const one = (key: string, value: string) => f.setSel((s) => {
-    const next = { ...s };
-    if (value) {
-      next[key] = [value];
-    } else {
-      delete next[key];
-    }
-    return next;
-  });
-  const choice = (key: string, label: string, all: string) => (
-    <label className="inline-flex items-center gap-1.5 text-xs text-muted">{label}
-      <select className={BOX} value={f.sel[key]?.[0] ?? ""} onChange={(e) => one(key, e.target.value)}>
-        <option value="">{all}</option>
-        {[...chips(key)].sort((a, b) => a.label.localeCompare(b.label)).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-      </select>
-    </label>
-  );
-  return (
-    <div className="flex flex-col gap-2.5">
-      <FilterRow query={f.query} setQuery={f.setQuery} placeholder={tx("Nom, machine, adresse…")} count={[f.shown.length, f.total]}>
-        {chips("kind").map((c) => <FilterSwitch key={c.value} on={c.on} count={c.count} label={c.label} onClick={() => f.toggle("kind", c.value)} />)}
-      </FilterRow>
-      <div className="flex flex-wrap items-center gap-2">
-        {choice("machine", tx("Machine"), tx("Toutes"))}
-        {choice("domain", tx("Domaine"), tx("Tous"))}
-        <span className={`${CAPTION} sm:ml-1.5`}>{tx("État")}</span>
-        {chips("state").map((c) => <FilterSwitch key={c.value} on={c.on} count={c.count} mark={<Dot tone={STATE_DOT[c.value as State]} />} label={c.label} onClick={() => f.toggle("state", c.value)} />)}
-        {f.active > 0 && <button type="button" className={`${linkBtn} ml-auto`} onClick={f.reset}>{tx("Tout effacer")}</button>}
-      </div>
-    </div>
-  );
 }
