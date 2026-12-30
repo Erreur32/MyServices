@@ -112,6 +112,32 @@ class ScriptParSsh(unittest.TestCase):
         self.assertTrue(all(c.args[2] == "nas" for c in sc.call_args_list))
 
 
+class FirstRun(unittest.TestCase):
+    """npm-api.sh v3.7.2 without a valid token (first run after its install) writes its progress on stdout, before the JSON, with code 0."""
+    INST = {"name": "lan", "api": "/opt/npm-api/npm-api.sh", "ssh": "nas"}
+    PREAMBLE = ("\n \U0001f504 \x1b[93mGenerating a new API token...\x1b[0m\n \u2705 \x1b[32mNew token successfully generated and stored.\x1b[0m\n"
+                " \U0001f4c5 Token expiry date: \x1b[93m2027-12-01T00:00:00Z\x1b[0m\n")   # recorded from the real script
+
+    def fetch(self, *outputs, code=0):
+        runs = [mock.Mock(returncode=code, stdout=o, stderr="") for o in outputs]
+        with mock.patch.object(npmapi.subprocess, "run", side_effect=runs):
+            return npmapi.fetch(self.INST)
+
+    def test_new_token_message_does_not_hide_the_hosts(self):
+        got = self.fetch(self.PREAMBLE + '[\n  {\n    "id": 1\n  }\n]\n', "[]", "[]", "[]", "[]")
+        self.assertEqual(got["hosts"], [{"id": 1}])
+
+    def test_unreadable_answer_does_not_show_the_configuration_of_the_sites(self):
+        with self.assertRaises(npmapi.NPMError) as e:
+            self.fetch('[ { "id": 1, "advanced_config": "proxy_set_header X-Key factice;" ')
+        self.assertNotIn("factice", str(e.exception))
+        self.assertIn("--host-list", str(e.exception))
+
+    def test_refused_login_keeps_its_reason(self):
+        with self.assertRaisesRegex(npmapi.NPMError, "Status: 401"):
+            self.fetch("\n \u274c \x1b[31mFailed to generate temporary token. Status: 401\x1b[0m\n", code=1)
+
+
 class Conseils(unittest.TestCase):
     def tips(self, out, code=0, ssh="nas", path="/home/u/npm-api/npm-api.sh"):
         with mock.patch.object(npmapi, "_run_remote", return_value=(code, out)):

@@ -132,6 +132,17 @@ def _request(inst: dict, path: str, body: dict | None = None, token: str | None 
         raise NPMError(f"{what} : réponse non JSON : {raw[:200]}") from e
 
 
+def _script_json(out: str, code: int):
+    """The JSON of npm-api.sh: without a valid token (first run after its install), it writes its progress on stdout before it, with code 0."""
+    try:
+        return json.loads(out)
+    except ValueError:
+        start = re.search(r"^[\[{]", out, re.M) if code == 0 else None
+        if not start:
+            raise
+        return json.loads(out[start.start():])
+
+
 def _script(path: str, opt: str, ssh: str | None = None):
     cmd = f"npm-api.sh {opt}" + (f" (via ssh {ssh})" if ssh else "")
     argv = [path, "--json", opt] if not ssh else ["ssh", *SSH_MUX, "-o", SSH_BATCH, "-o", SSH_CONNECT_TIMEOUT, ssh, shlex.join([path, "--json", opt])]
@@ -140,9 +151,12 @@ def _script(path: str, opt: str, ssh: str | None = None):
     except (OSError, subprocess.TimeoutExpired) as e:
         raise NPMError(f"{cmd} : {e}") from e
     try:
-        return json.loads(r.stdout)
+        return _script_json(r.stdout, r.returncode)
     except ValueError as e:
-        err = (r.stderr.strip() or r.stdout.strip() or "sortie vide")[-500:]
+        said = r.stdout.strip()
+        if r.returncode == 0 and said:   # a list cut or damaged: it holds the configuration of the sites, never shown
+            said = "réponse illisible, JSON attendu"
+        err = (r.stderr.strip() or said or "sortie vide")[-500:]
         raise NPMError(f"{cmd} a échoué (code {r.returncode}) : {err}") from e
 
 

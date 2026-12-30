@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Fixed
+- **Nginx Proxy Manager read by `npm-api.sh`**: the first test after installing the script no longer fails. The script tells about its new token before its answer, which MyServices could not read. An unreadable answer no longer shows the configuration of the sites in the error.
+
 ## v0.77.0 (2026-12-30)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
