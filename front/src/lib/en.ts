@@ -3693,6 +3693,8 @@ export const EN: Record<string, string> = {
   "{0} modèles proposés": "{0} models offered",
   "reliée à {0}": "linked to {0}",
   "Services IA": "AI services",
+  "Seul le Fail2ban lu sur chaque machine est montré. Les onglets Diagnostic, Bannissements, Statistiques et Pare-feu demandent le connecteur BanviewR (Collecte, Connecteurs).": "Only the Fail2ban read on each machine is shown. The Diagnostic, Bans, Statistics and Firewall tabs need the BanviewR connector (Collection, Connectors).",
+  "{0} ne répond pas : ses chiffres manquent": "{0} does not answer: its figures are missing",
   "Aucun certificat lu : Web-Check ou Uptime Kuma donnent la date d'expiration de chaque site.": "No certificate read: Web-Check or Uptime Kuma give the expiry date of each site.",
   "Aucun site avec ces filtres.": "No site with these filters.",
   "Chercher un site": "Search a site",

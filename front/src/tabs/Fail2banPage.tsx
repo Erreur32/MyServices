@@ -14,6 +14,7 @@ import { HeadTags } from "../components/HeadTags";
 import { MachineFail2ban } from "../components/MachineFail2ban";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { ViewTabs, worseDot, type TabDef, type TabDot } from "../components/ViewTabs";
+import { InfoNote } from "../components/InfoNote";
 import { PageFrame, type Issue } from "../components/PageFrame";
 import { firewallFindings, kept, machineJailFindings, threatFindings, type Finding } from "../lib/securityFindings";
 import { Empty } from "../components/ui";
@@ -72,7 +73,10 @@ export function f2bIssues(snap: Snapshot, view?: F2bView): Issue[] {
     if (!found.length) return [];
     return [{ key: tab, sev: found.some((f) => f.sev === "bad") ? "bad" : "warn", title: titleOf(found.length), detail: [...new Set(found.map(nameOf))].join(", "), href: tab === view ? undefined : `#security/fail2ban/${tab}` }];
   };
+  const silent = f2bSources(snap.data.security).filter((c) => !c.ok).map((c): Issue => ({   // no figure comes from it: said here, else its frames are simply missing
+    key: `source/${c.connector}/${c.name}`, sev: "bad", title: tx("{0} ne répond pas : ses chiffres manquent", c.label), detail: c.message, href: "#settings/connectors" }));
   return [
+    ...silent,
     ...line(threatFindings(snap), "apercu", (n) => plural(n, "menace active", "menaces actives"), (f) => f.title),
     ...line(firewallFindings(snap), "pare-feu", (n) => plural(n, "problème du pare-feu", "problèmes du pare-feu"), (f) => f.sub ?? f.title),
     ...line(machineJailFindings(snap), "machines", (n) => tx("Bannissements en hausse sur {0}", plural(n, "machine")), (f) => f.title),
@@ -89,6 +93,7 @@ export function Fail2banPage({ snap, route, admin, tool }: Readonly<{ snap: Snap
   return (
     <PageFrame head={head} issues={f2bIssues(snap, view)} figures={mergedStats(read.used) && <Fail2banFigures sources={read.used} />}
       tabs={tabs.length > 1 && <ViewTabs label={tx("Rubriques de Fail2ban")} views={tabs} view={view} dots={f2bDots(read)} onPick={(v) => { location.hash = `security/fail2ban/${v}`; }} />}>
+      {!sources.length && <InfoNote>{tx("Seul le Fail2ban lu sur chaque machine est montré. Les onglets Diagnostic, Bannissements, Statistiques et Pare-feu demandent le connecteur BanviewR (Collecte, Connecteurs).")}</InfoNote>}
       <ViewBody view={view} read={read} />
     </PageFrame>
   );

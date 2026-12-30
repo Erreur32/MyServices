@@ -50,6 +50,20 @@ describe("sub-pages of Security", () => {
     expect(bans).toContain('href="#security/fail2ban/apercu"');
     for (const t of ["198.51.100.7", "Voir les 5 suivants"]) expect(bans, t).toContain(t);
   });
+  it("Fail2ban: a source that does not answer is told, with the way to its connector", () => {
+    const s = full();
+    Object.assign(s.data.security![0], { ok: false, stale: true, message: "injoignable", stats: null, threats: [], firewall: [] });
+    const html = show("#security/fail2ban", s);
+    for (const t of ["BanviewR ne répond pas", "injoignable", 'href="#settings/connectors"']) expect(html, t).toContain(t);
+  });
+  it("Fail2ban: without BanviewR, the page tells which tabs need it", () => {
+    const s = full();
+    Object.assign(s.data, { security: [] });
+    Object.assign(s, { health: { hosts: [{ id: "calm", name: "calm · 10.0.0.3", source: "agent", system: { fail2ban: { available: true, access: true, total: 0, jails: [{ name: "sshd", banned: 0 }] } } }] } });
+    const html = show("#security/fail2ban", s);
+    for (const t of ["Fail2ban des machines", "demandent le connecteur BanviewR"]) expect(html, t).toContain(t);
+    expect(show("#security/fail2ban", full())).not.toContain("demandent le connecteur BanviewR");
+  });
   it("Fail2ban: an ignored point is not told again", () => {
     const [fw] = firewallFindings(full());
     expect(show("#security/fail2ban", full([findingKey(fw)]))).not.toContain("problème du pare-feu");
