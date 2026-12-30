@@ -2,7 +2,7 @@
 
 # Health checks
 
-Each followed machine gets a level (OK, to watch, critical) and, on its page, a « To watch » frame that says why in plain words, worst first. Read over SSH every 2 hours by default (Collection › Tasks and schedules), or by its agent every 5 minutes.
+Each followed machine gets a level (OK, to watch, critical) and, on its page, a « To watch » frame that says why in plain words, worst first. Read over SSH every 2 hours by default (Data sources › Tasks and schedules), or by its agent every 5 minutes.
 
 | Checked | Becomes « to watch » or « critical » when |
 |---|---|

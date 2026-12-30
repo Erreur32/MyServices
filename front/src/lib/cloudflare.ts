@@ -37,20 +37,23 @@ export interface Advice { key: string; tone: AdviceTone; title: string; who: str
 export function advice(zones: CloudflareZone[]): Advice[] {
   const live = zones.filter((z) => !dnsOnly(z)), names = (list: CloudflareZone[]) => list.map((z) => z.name);
   const lowCache = live.filter((z) => z.traffic && z.traffic.requests >= ENOUGH_REQUESTS && z.traffic.cached / z.traffic.requests < LOW_CACHE);
-  const noHsts = live.filter((z) => z.settings.security_header === false);
+  const noHsts = live.filter((z) => z.settings.security_header === false && z.live?.hsts !== true);   // a server can send it by itself
+  const notForced = live.filter((z) => z.settings.always_use_https === "off");
   const list: Advice[] = [
     { key: "clear", tone: "warn", title: tx("Liaison vers le serveur non chiffrée"), who: names(live.filter((z) => z.settings.ssl === "flexible" || z.settings.ssl === "off")),
       why: tx("Cloudflare parle à ton serveur en clair : le visiteur voit un cadenas, mais la fin du trajet n'est pas protégée."), fix: tx("SSL/TLS, Overview : Full (strict)."), care: tx("Un certificat valide doit être installé sur le serveur avant de changer.") },
-    { key: "https", tone: "warn", title: tx("HTTPS non forcé"), who: names(live.filter((z) => z.settings.always_use_https === "off")),
+    { key: "https", tone: "warn", title: tx("HTTPS non forcé"), who: names(notForced.filter((z) => z.live?.https === false)),
       why: tx("Un visiteur arrivé par http:// reste sur une liaison non chiffrée."), fix: tx("SSL/TLS, Edge Certificates, Always Use HTTPS : On."), care: tx("Vérifier d'abord que le site répond bien en https://.") },
     { key: "tls", tone: "warn", title: tx("Ancien TLS encore accepté"), who: names(live.filter((z) => OLD_TLS.has(String(z.settings.min_tls_version)))),
       why: tx("Les versions 1.0 et 1.1 sont abandonnées et affaiblissent la connexion."), fix: tx("SSL/TLS, Edge Certificates, Minimum TLS Version : 1.2."), care: tx("De très vieux appareils ne pourront plus se connecter.") },
     { key: "full", tone: "warn", title: tx("SSL full, certificat non vérifié"), who: names(live.filter((z) => z.settings.ssl === "full")),
       why: tx("La liaison vers le serveur est chiffrée, mais Cloudflare accepte n'importe quel certificat."), fix: tx("SSL/TLS, Overview : Full (strict)."), care: tx("Un certificat valide doit être installé sur le serveur avant de changer.") },
-    { key: "cache", tone: "warn", title: tx("Cache presque nul"), who: names(lowCache),
-      why: tx("Moins de 1 % des requêtes sont servies par Cloudflare : tout repart vers ton serveur."), fix: tx("Regarder les en-têtes de cache du site, puis les règles de cache."), care: tx("Ne jamais mettre en cache une page privée ou connectée.") },
+    { key: "https-unread", tone: "info", title: tx("HTTPS forcé, à vérifier"), who: names(notForced.filter((z) => typeof z.live?.https !== "boolean")),
+      why: tx("Cloudflare ne force pas HTTPS. Ton serveur le fait peut-être déjà, mais tous les noms n'ont pas pu être vérifiés."), fix: tx("SSL/TLS, Edge Certificates, Always Use HTTPS : On."), care: tx("Vérifier d'abord que le site répond bien en https://.") },
+    { key: "cache", tone: "info", title: tx("Cache presque nul"), who: names(lowCache),
+      why: tx("Moins de 1 % des requêtes sont servies par Cloudflare. C'est courant : il ne garde pas les pages HTML par défaut, seulement les images, styles et scripts."), fix: tx("Regarder les en-têtes de cache du site, puis les règles de cache."), care: tx("Ne jamais mettre en cache une page privée ou connectée.") },
     { key: "hsts", tone: "info", title: tx("HSTS coupé"), who: names(noHsts),
-      why: tx("C'est le réglage par défaut, pas une panne."), fix: tx("À activer seulement une fois HTTPS stable partout."), care: tx("Un souci de certificat peut alors bloquer les navigateurs qui l'ont mémorisé.") },
+      why: tx("Cloudflare ne l'ajoute pas, et tous les noms du domaine ne l'envoient pas d'eux-mêmes, ou n'ont pas pu être vérifiés. Ce n'est pas une panne."), fix: tx("À activer seulement une fois HTTPS stable partout."), care: tx("Un souci de certificat peut alors bloquer les navigateurs qui l'ont mémorisé.") },
     { key: "unused", tone: "info", title: tx("Réglages sans effet"), who: names(zones.filter(dnsOnly)),
       why: tx("Aucun enregistrement n'est proxifié : rien ne passe par Cloudflare."), fix: tx("Rien à faire aujourd'hui."), care: tx("Passer en Full (strict) et forcer HTTPS avant d'activer le proxy.") },
   ];

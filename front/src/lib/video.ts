@@ -30,27 +30,24 @@ const STREAM: Family<StreamRole> = {
   roleOfApp: (key) => ROLE_OF_APP[key ?? ""] ?? "other",
 };
 
+const contentOf = (c: StreamCard): string => [...(c.conn?.stream?.cameras ?? []), ...(c.conn?.stream?.streams ?? [])].map((x) => x.name).sort((a, b) => a.localeCompare(b)).join("|");
+
+/** One tool wired twice (Frigate by its two ports): same type, same machine, same content */
+const sameTool = (a: StreamCard, b: StreamCard): boolean =>
+  !!a.ip && a.ip === b.ip && !!a.conn && a.conn.connector === b.conn?.connector && !!contentOf(a) && contentOf(a) === contentOf(b);
+
 export function streamCards(snap: Snapshot): StreamCard[] {
   const cards = serviceCards(snap, STREAM), direct = cards.some((c) => c.conn?.connector === "netatmo");
   // Home Assistant reads the same Netatmo cameras: the connector wins, as on the Domotique page
-  return sortCards(direct ? cards.filter((c) => c.conn?.connector !== "home-assistant") : cards, ROLE_ORDER);
-}
-
-/** The recorder that films the device at this address, for a page that only knows the device; the Tapo connector's own picture comes last, as a fallback */
-export function recorderAt(snap: Snapshot, ip?: string) {
-  const rows = [...(snap.data.services_status ?? [])].sort((a, b) => Number(a.connector === "tapo") - Number(b.connector === "tapo"));
-  for (const c of rows) {
-    const camera = ip && c.stream?.snapshot ? c.stream.cameras?.find((x) => x.ip === ip) : undefined;
-    if (camera) return { connector: c.connector ?? "", name: c.instance ?? c.name, camera: camera.name, engine: c.stream?.engine ?? "" };
-  }
-  return null;
+  const own = direct ? cards.filter((c) => c.conn?.connector !== "home-assistant") : cards;
+  return sortCards(own.filter((c, i) => !own.slice(0, i).some((o) => sameTool(o, c))), ROLE_ORDER);
 }
 
 export const hasStream = (snap: Snapshot): boolean =>
   (snap.data.services_status ?? []).some((c) => !!STREAM.conn(c)) || (snap.data.hosts ?? []).some(STREAM.row);
 
-/** One camera row, with the recorder that films it and the relays that carry a stream of the same name */
-export interface CameraRow extends StreamCamera { key: string; card: StreamCard; relays: string[] }
+/** One camera row, with the recorder that films it, the relays that carry a stream of the same name, and the other tools that read the same camera */
+export interface CameraRow extends StreamCamera { key: string; card: StreamCard; relays: string[]; also: { card: StreamCard; name: string }[] }
 
 const OUTDOOR = /(^|[^a-z])(ext|exterieur|extérieur|outdoor|jardin|terrasse|garage|portail|cour|rue|parking|facade|façade|garden|street)([^a-z]|$)/i;
 const INDOOR = /(^|[^a-z])(int|interieur|intérieur|indoor|salon|chambre|couloir|cuisine|bureau|sejour|séjour|bedroom|kitchen)([^a-z]|$)/i;
@@ -65,11 +62,27 @@ export const cameraPlace = (c: { name: string; place?: "int" | "ext" }): CameraP
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
+/** The same camera read by several tools (a Tapo filmed by Frigate) is one row: its address tells. The tool that says whether it records is kept, the
+ *  others are named in `also`. Two cameras of one tool at one address (the channels of a recorder) stay two */
+function mergeCameras(rows: CameraRow[]): CameraRow[] {
+  const kept: CameraRow[] = [];
+  for (const row of [...rows].sort((x, y) => Number(y.record != null) - Number(x.record != null))) {
+    const twin = row.ip ? kept.find((k) => k.ip === row.ip && k.card.key !== row.card.key) : undefined;
+    if (!twin) { kept.push(row); continue; }
+    twin.also.push({ card: row.card, name: row.name });
+    if (cameraPlace(twin) === "other") {
+      const place = cameraPlace(row);   // « cam32 » does not say where it films, « Tapo_C310_int » does
+      if (place !== "other") twin.place = place;
+    }
+  }
+  return kept;
+}
+
 export function streamCameras(cards: StreamCard[]): CameraRow[] {
   const relays = cards.filter((c) => c.role === "relay").flatMap((c) => (c.conn?.stream?.streams ?? []).map((s) => ({ s, by: c.title })));
-  return cards.flatMap((c) => (c.conn?.stream?.cameras ?? []).map((cam) => ({
-    ...cam, key: `${c.key}/${cam.name}`, card: c, relays: [...new Set(relays.filter((x) => same(x.s.name, cam.name)).map((x) => x.by))],
-  }))).sort((x, y) => Number(x.up !== false) - Number(y.up !== false) || x.name.localeCompare(y.name));
+  return mergeCameras(cards.flatMap((c) => (c.conn?.stream?.cameras ?? []).map((cam) => ({
+    ...cam, key: `${c.key}/${cam.name}`, card: c, also: [], relays: [...new Set(relays.filter((x) => same(x.s.name, cam.name)).map((x) => x.by))],
+  })))).sort((x, y) => Number(x.up !== false) - Number(y.up !== false) || x.name.localeCompare(y.name));
 }
 
 /** One line of the Flows page: a relayed stream, or a live broadcast */
@@ -95,6 +108,19 @@ export function streamStorage(cards: StreamCard[]): StorageRow[] {
   });
 }
 
+/** One line of the Recordings page: `recording` is null when the tool does not say whether its cameras record */
+export interface RecorderRow { card: StreamCard; cams: CameraRow[]; recording: number | null; storage?: StorageRow }
+
+/** The recorders and the camera brands, one line each; a brand whose cameras are all recorded by another tool has no line of its own */
+export function streamRecorders(cards: StreamCard[], cams: CameraRow[]): RecorderRow[] {
+  const storage = new Map(streamStorage(cards).map((s) => [s.key, s]));
+  return cards.filter((c) => c.role === "nvr" && !c.unread).flatMap((card) => {
+    const mine = cams.filter((c) => c.card.key === card.key), said = mine.some((c) => c.record != null);
+    if (!mine.length && cams.some((c) => c.also.some((x) => x.card.key === card.key))) return [];
+    return [{ card, cams: mine, recording: said ? mine.filter((c) => c.record).length : null, storage: storage.get(card.key) }];
+  });
+}
+
 export interface StreamFigures { cameras: number; filming: number; recording: number; detecting: number; events: number | null; labels: Record<string, number>; fullest: StorageRow | null }
 
 export function streamFigures(cards: StreamCard[], cams = streamCameras(cards)): StreamFigures {
@@ -116,7 +142,7 @@ export function streamAlerts(cards: StreamCard[]): WatchLine[] {
     if (s.pct >= STORAGE_FULL) out.push({ tone: "warn", title: tx("Enregistrements de {0} à {1} %", s.card.title, s.pct), detail: s.card.machine, hash: "#stream/recordings" });
   for (const c of cards) {
     const ms = c.conn?.stream?.detector_ms;
-    if (ms != null && ms > SLOW_DETECTOR_MS) out.push({ tone: "warn", title: tx("Détecteur de {0} lent : {1} ms par image", c.title, Math.round(ms)), detail: c.machine, hash: "#stream/cameras" });
+    if (ms != null && ms > SLOW_DETECTOR_MS) out.push({ tone: "warn", title: tx("Détecteur de {0} lent : {1} ms par image", c.title, Math.round(ms)), detail: c.machine, hash: c.conn?.frigate ? "#stream/frigate" : "#stream/cameras" });
     for (const s of (c.conn?.stream?.streams ?? []).filter((x) => x.ready === false))
       out.push({ tone: "warn", title: tx("Flux « {0} » sans source", s.name), detail: tx("{0} sur {1}", c.title, c.machine ?? c.ip ?? "?"), hash: "#stream/flows" });
   }
@@ -135,9 +161,4 @@ export interface RecentEvent { camera: string; label: string; t: number; by: str
 export function streamRecent(cards: StreamCard[], n = 5): RecentEvent[] {
   return cards.flatMap((c) => (c.conn?.stream?.recent ?? []).flatMap((e) => (e.t == null ? [] : [{ camera: e.camera, label: e.label, t: e.t, by: c.title }])))
     .sort((a, b) => b.t - a.t).slice(0, n);
-}
-
-/** The detectors read by Frigate (name, inference time in ms, CPU %), all recorders together */
-export function streamDetectors(cards: StreamCard[]): { name: string; ms?: number | null; cpu?: number | null; by: string }[] {
-  return cards.flatMap((c) => (c.conn?.frigate?.detectors ?? []).map((d) => ({ name: d.name, ms: d.ms, cpu: d.cpu, by: c.title })));
 }

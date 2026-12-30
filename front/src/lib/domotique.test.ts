@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
 import type { NetatmoModule } from "../types";
-import { batteryTone, deviceRows, notCameras, co2Pin, curveRows, hasDomotique, house, houseSource, linePath, measures, moduleState, scaleOf, shutterState } from "./domotique";
+import { deviceRows, notCameras, hasDomotique, house, houseIssues, houseSource, linePath, measures, moduleState, scaleOf, shutterState } from "./domotique";
 
 const mod = (o: Partial<NetatmoModule>): NetatmoModule => ({ name: "x", reachable: true, battery: null, low: false, values: {}, ...o });
 const snap = (modules: NetatmoModule[], problems: string[] = []) => ({ data: { services_status: [{ connector: "netatmo", modules, problems }] } }) as unknown as Snapshot;
@@ -30,8 +30,7 @@ describe("house page", () => {
     expect([h.sensors.length, h.shutters.length, h.cameras.length, h.others.length]).toEqual([2, 1, 1, 1]);
     expect(h.tiles.find((t) => t.label === "Intérieur")?.value).toBe("22°");
     expect(h.tiles.find((t) => t.label === "CO2 le plus haut")?.tone).toBe("warn");
-    expect(h.title).toBe("1 point à regarder dans ta maison.");
-    expect(h.text).toContain("Salon");
+    expect(houseIssues(h).map((x) => x.title)).toEqual(["Pièce à aérer : Salon", ...h.problems]);
   });
 
   it("reads what Home Assistant knows, unless the direct connector is there", () => {
@@ -58,12 +57,6 @@ describe("house page", () => {
     expect(house(s).rooms.map((r) => r.name)).toEqual(["Clim"]);
   });
 
-  it("draws a curve only from two points, with its range", () => {
-    const rows = curveRows(mod({ values: { temperature: 20 } }), { temperature: [[0, 18], [1800, 21]], co2: [[0, 500]] });
-    expect(rows.map((r) => [r.key, r.label, r.path])).toEqual([["temperature", "Température", "M0.0 24.0 L100.0 0.0"]]);
-    expect(rows[0].range).toBe("18 à 21°");
-  });
-
   it("shows only the measures of a sensor, an unreachable one first says so", () => {
     expect(measures(mod({ values: { rain: 0 } })).map((v) => v.label)).toEqual(["Pluie"]);
     expect(moduleState(mod({ reachable: false, battery: 10 })).tone).toBe("bad");
@@ -84,11 +77,6 @@ describe("house page", () => {
     expect(linePath(b, sc!, 100, 12)).toBe("M0.0 12.0 L100.0 10.0");
     expect(scaleOf([[[0, 1]]])).toBeNull();
     expect(scaleOf([[[0, 5], [1, 5]]])?.hi).toBe(6);
-  });
-
-  it("places a CO2 reading and a battery on their bars", () => {
-    expect([co2Pin(300), co2Pin(950), co2Pin(2000)]).toEqual([0, 50, 100]);
-    expect([batteryTone(10), batteryTone(45), batteryTone(90)]).toEqual(["low", "mid", "hi"]);
   });
 
   it("keeps the outdoor blinds apart from the roller shutters", () => {

@@ -24,7 +24,7 @@ function useAgents(): [AgentsState | null, () => void] {
 
 function PasteThis({ state, agent, change }: Readonly<{ state: AgentsState; agent: AgentInfo; change: string }>) {
   const command = changeCommand(agent.url || location.origin, change, state.tls);
-  return command ? <Copyable text={command} /> : <p className="text-warn">{tx("Adresse de MyServices inconnue pour cette machine : faites une « Nouvelle commande » dans Collecte › Agents et SSH.")}</p>;
+  return command ? <Copyable text={command} /> : <p className="text-warn">{tx("Adresse de MyServices inconnue pour cette machine : faites une « Nouvelle commande » dans Sources de données › Agents et SSH.")}</p>;
 }
 
 /** NPM read by the agent: what its npm-api.sh is, or the command that sets it (address, automatic updates; the account is asked on the machine) */
@@ -63,7 +63,7 @@ export function AgentReading({ type, ip }: Readonly<{ type: string; ip: string }
   const [state, reload] = useAgents();
   const agent = state?.agents.find((a) => a.ip === ip && a.state !== "révoqué");
   if (!state || !ip) return null;
-  if (!agent) return <InfoNote tone="warn">{tx("Aucun agent sur {0} : installez-le dans Collecte › Agents et SSH.", ip)}</InfoNote>;
+  if (!agent) return <InfoNote tone="warn">{tx("Aucun agent sur {0} : installez-le dans Sources de données › Agents et SSH.", ip)}</InfoNote>;
   if (type === "npm") return <NpmReading key={agent.id} state={state} agent={agent} reload={reload} />;
   if (agent.options?.dns) return null;
   return (

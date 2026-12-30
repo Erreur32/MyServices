@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 import { hostOfSite } from "../lib/siteHost";
 import type { Host } from "../types";
-import { SiteIcon } from "./WebTraffic";
+import { SiteIcon } from "./SiteIcon";
 
 export const SiteHosts = createContext<ReadonlyMap<string, Host>>(new Map());
 

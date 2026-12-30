@@ -7,7 +7,8 @@ import { useSort } from "../lib/filter";
 import { plural, tx } from "../lib/i18n";
 import { matchesFilter, softwareRows, type SoftwareFilter, type SoftwareMode, type SoftwareRow } from "../lib/softwareRows";
 import { Dot } from "./marks";
-import { Dim, FilterSwitch, Td, Th } from "./ui";
+import { Dim, Td, Th } from "./ui";
+import { FilterTag } from "./ListFilters";
 import { linkBtn } from "../lib/forms";
 
 const MODE: Record<SoftwareMode, [string, string, string]> = {   // label, colours, tooltip
@@ -86,7 +87,7 @@ export function SoftwareTable({ m, hosts, npmIps }: Readonly<{ m: Machine; hosts
   return (
     <div className="-mx-3 -mb-3 mt-1 border-t border-line/60">
       <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
-        {FILTERS.filter(([f]) => count(f) > 0).map(([f, label]) => <FilterSwitch key={f} on={filter === f} count={count(f)} label={label} onClick={() => setFilter(filter === f ? "all" : f)} />)}
+        {FILTERS.filter(([f]) => count(f) > 0).map(([f, label]) => <FilterTag key={f} on={filter === f} count={count(f)} label={label} onClick={() => setFilter(filter === f ? "all" : f)} />)}
         {boxes.length > 0 && <span className="ml-auto text-xs text-dim">{[tx("{0} en cours", up), boxes.length - up ? plural(boxes.length - up, "arrêté") : "", alone ? tx("{0} sans service", alone) : ""].filter(Boolean).join(" · ")}</span>}
       </div>
       {m.info?.via === "agent" && m.info.units === null && <p className="px-3 pb-2 text-xs text-muted">{tx("L'agent de cette machine est trop ancien pour lister ses services en marche.")} <a href="#settings/machines/agents" className={linkBtn}>{tx("Mettre à jour l'agent")}</a></p>}

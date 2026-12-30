@@ -1,73 +1,69 @@
-// A Fail2ban / LogviewR source on Security › Fail2ban: its jails and the latest bans on aligned, striped columns (Bans tab); the threats active
-// now, of every source (Overview tab).
-import { Ban, ShieldAlert } from "lucide-react";
+// A Fail2ban / LogviewR source on Security › Fail2ban: its jails and the latest bans in a sortable table (Bans tab); the threats active
+// now, of every source (Diagnostic tab).
+import { Ban } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { useSort } from "../lib/filter";
 import { dateTime } from "../lib/format";
-import { plural, tx } from "../lib/i18n";
+import { tx } from "../lib/i18n";
 import type { SecurityConnector } from "../types";
 import { FoldPanel } from "./FoldPanel";
 import { InfoNote } from "./InfoNote";
-import { Badge, Count, Dim } from "./ui";
+import { Badge, Dim, TableCard } from "./ui";
 
-const BAN_COLS = "grid items-center gap-x-6 md:grid-cols-[minmax(0,12rem)_10rem_7rem_minmax(0,1fr)]";
-const BANS_SHOWN = 15;
+const BANS_SHOWN = 15, BANS_KEPT = 50;
 
-const banKey = (b: NonNullable<SecurityConnector["bans"]>[number]): string => `${b.ip}/${b.jail}/${b.time ?? 0}/${b.failures ?? 0}`;
+type Ban = NonNullable<SecurityConnector["bans"]>[number];
+const rowId = (b: Ban): string => `${b.ip}/${b.jail}/${b.time ?? 0}/${b.failures ?? 0}`;
 
-function BanRow({ b }: Readonly<{ b: NonNullable<SecurityConnector["bans"]>[number] }>) {
-  return (
-    <li className={`${BAN_COLS} gap-y-1 px-2 py-1.5`}>
-      <code className="truncate font-mono text-xs">{b.ip}</code>
-      <span><Badge outline tone="off">{b.jail}</Badge></span>
-      <span className={`text-xs ${b.failures ? "font-semibold text-bad" : ""}`}>{b.failures ? `${b.failures} ${tx("échecs")}` : <Dim>-</Dim>}</span>
-      <span className="text-xs text-dim md:text-right">{b.time ? dateTime(b.time * 1000) : ""}</span>
-    </li>
-  );
+function banKey(b: Ban, k: string): string | number {
+  if (k === "time") return b.time ?? 0;
+  if (k === "failures") return b.failures ?? 0;
+  return k === "jail" ? b.jail.toLowerCase() : b.ip;
 }
 
-/** The latest bans, newest first, on aligned columns: the first ones in view, the others folded */
-function LastBans({ bans }: Readonly<{ bans: NonNullable<SecurityConnector["bans"]> }>) {
-  const sorted = [...bans].sort((a, b) => (b.time ?? 0) - (a.time ?? 0)).slice(0, 50);
-  return (
-    <div className="mt-4">
-      <h3 className="mb-1 flex items-center gap-2 text-sm font-bold">{tx("Derniers bannissements")} <Count n={bans.length} tone="off" /></h3>
-      <div className={`${BAN_COLS} rounded-t-lg border-b border-line bg-bg2 px-2 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted max-md:hidden`} aria-hidden>
-        <span>{tx("Adresse")}</span><span>{tx("Jail")}</span><span>{tx("Échecs")}</span><span className="text-right">{tx("Quand")}</span>
-      </div>
-      <ul className="flex flex-col divide-y divide-line/50 text-sm [&>li:nth-child(even)]:bg-bg/50">{sorted.slice(0, BANS_SHOWN).map((b) => <BanRow key={banKey(b)} b={b} />)}</ul>
-      {sorted.length > BANS_SHOWN && (
-        <details className="mt-1 text-sm">
-          <summary className="cursor-pointer px-1 py-1 text-xs font-semibold text-muted hover:text-txt">{tx("Voir les {0} suivants", sorted.length - BANS_SHOWN)}</summary>
-          <ul className="flex flex-col divide-y divide-line/50 text-sm [&>li:nth-child(even)]:bg-bg/50">{sorted.slice(BANS_SHOWN).map((b) => <BanRow key={banKey(b)} b={b} />)}</ul>
-        </details>
-      )}
-    </div>
-  );
+/** The latest bans, newest first: the first ones in view, the others on a click */
+function LastBans({ bans }: Readonly<{ bans: Ban[] }>) {
+  const [all, setAll] = useState(false);
+  const latest = useMemo(() => [...bans].sort((a, b) => (b.time ?? 0) - (a.time ?? 0)).slice(0, BANS_KEPT), [bans]);
+  const { sorted, ...sort } = useSort(latest, banKey, "time", false);
+  const shown = all ? sorted : sorted.slice(0, BANS_SHOWN), more = sorted.length - shown.length;
+  const cells = (b: Ban): ReactNode[] => [
+    <code key="i" className="block truncate font-mono text-xs">{b.ip}</code>, <Badge key="j" outline tone="off">{b.jail}</Badge>,
+    b.failures ? <span key="f" className="font-semibold text-bad">{b.failures}</span> : <Dim key="f">-</Dim>,
+    <span key="t" className="text-xs text-dim">{b.time ? dateTime(b.time * 1000) : "-"}</span>,
+  ];
+  return <TableCard className="mt-4" title={tx("Derniers bannissements")} tone="info" count={bans.length} tableWidth="min-w-[560px]" zebra sort={sort}
+    cols={[{ label: tx("Adresse"), k: "ip" }, { label: tx("Jail"), k: "jail", className: "w-[26%]" }, { label: tx("Échecs"), k: "failures", className: "w-28" }, { label: tx("Quand"), k: "time", className: "w-44" }]}
+    rows={shown.map(cells)} rowKeys={shown.map(rowId)}
+    footer={more > 0 && <button type="button" className="font-semibold text-muted hover:text-txt" onClick={() => setAll(true)}>{tx("Voir les {0} suivants", more)}</button>} />;
 }
 
 type Threat = NonNullable<SecurityConnector["threats"]>[number];
+const IPS_SHOWN = 5;
 
-/** The threats active now, of every source that counts (lib/fail2ban counted): on the Overview tab */
+const threatName = (t: Threat): string => (t.kind === "ip_escalation" ? tx("IP sur plusieurs jails") : tx("campagne {0}", t.asn ?? ""));
+
+function threatKey(t: Threat, k: string): string | number {
+  if (k === "bans") return t.bans ?? 0;
+  return k === "last" ? t.last ?? 0 : threatName(t).toLowerCase();
+}
+
+/** The threats active now, of every source that counts (lib/fail2ban counted): on the Diagnostic tab */
 export function Fail2banThreats({ sources }: Readonly<{ sources: SecurityConnector[] }>) {
-  const threats = sources.flatMap((c) => (c.threats ?? []).map((t) => ({ c, t })));
-  if (!threats.length) return null;
-  return (
-    <FoldPanel id="f2b.threats" icon={ShieldAlert} title={tx("Menaces actives")} count={threats.length} tone="bad">
-      <ul className="flex flex-col gap-1 text-sm">{threats.map(({ c, t }) => <ThreatRow key={`${c.name}/${t.key}`} t={t} />)}</ul>
-    </FoldPanel>
-  );
+  const threats = sources.flatMap((c) => (c.threats ?? []).map((t) => ({ ...t, id: `${c.name}/${t.key}` })));
+  const { sorted, ...sort } = useSort(threats, threatKey, "last", false);
+  const cells = (t: Threat): ReactNode[] => [
+    <Badge key="k" tone="bad">{threatName(t)}</Badge>,
+    <code key="i" className="font-mono text-xs">{t.ips.slice(0, IPS_SHOWN).join(", ")}{t.ip_count > IPS_SHOWN ? ` +${t.ip_count - IPS_SHOWN}` : ""}</code>,
+    <span key="j" className="text-muted">{t.jails.join(", ")}</span>, <span key="b" className="tabular-nums">{t.bans ?? "-"}</span>,
+    <span key="l" className="text-xs text-dim">{t.last ? dateTime(t.last * 1000) : "-"}</span>,
+  ];
+  return <TableCard title={tx("Menaces actives")} tone="bad" tableWidth="min-w-[820px]" zebra sort={sort}
+    cols={[{ label: tx("Menace"), k: "kind", className: "w-[22%]" }, { label: tx("Adresses") }, { label: tx("Jails"), className: "w-[20%]" }, { label: tx("Bannissements"), k: "bans", className: "w-36" }, { label: tx("Dernier"), k: "last", className: "w-36" }]}
+    rows={sorted.map(cells)} rowKeys={sorted.map((t) => t.id)} />;
 }
 
-function ThreatRow({ t }: Readonly<{ t: Threat }>) {
-  return (
-    <li className="flex flex-wrap items-baseline gap-2 rounded-lg bg-bad/5 px-3 py-1.5">
-      <Badge tone="bad">{t.kind === "ip_escalation" ? tx("IP sur plusieurs jails") : tx("campagne {0}", t.asn ?? "")}</Badge>
-      <code className="font-mono text-xs">{t.ips.slice(0, 5).join(", ")}{t.ip_count > 5 ? ` +${t.ip_count - 5}` : ""}</code>
-      <Dim>{t.jails.join(", ")}{t.bans != null ? ` · ${plural(t.bans, "bannissement")}` : ""}{t.last ? ` · ${tx("dernier")} ${dateTime(t.last * 1000)}` : ""}</Dim>
-    </li>
-  );
-}
-
-/** One Fail2ban connector (BanviewR): its jails and the latest bans, on the Bans tab (its threats are on the Overview tab) */
+/** One Fail2ban connector (BanviewR): its jails and the latest bans, on the Bans tab (its threats are on the Diagnostic tab) */
 export function Fail2banCard({ c }: Readonly<{ c: SecurityConnector }>) {
   const byJail = new Map<string, number>();
   (c.bans ?? []).forEach((b) => byJail.set(b.jail, (byJail.get(b.jail) ?? 0) + 1));

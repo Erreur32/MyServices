@@ -11,17 +11,13 @@ export function prefilled(type: { fields: { name: string }[] }, field: string, p
   return field === "ip" && !type.fields.some((f) => f.name === "url") ? /^https?:\/\/([^:/]+)/.exec(p.url)?.[1] : undefined;
 }
 
-export function openConnector(p: Prefill): void {
-  sessionStorage.setItem(KEY, JSON.stringify(p));
+export function openConnector({ type, name, url }: Prefill): void {
+  sessionStorage.setItem(KEY, JSON.stringify({ type, name, url }));   // these three only, whatever else the caller's object holds
   location.hash = "settings/connectors";
 }
 
 // Connecteur à mettre en évidence (cadre bleu, défilement jusqu'à sa carte) : « Machines › Agents » y envoie depuis une machine lue par un connecteur
 const FOCUS_KEY = "myservices-connector-focus";
-
-export function focusConnector(type: string, name: string): void {
-  try { sessionStorage.setItem(FOCUS_KEY, `${type}/${name}`); } catch { /* navigation privée : tant pis */ }
-}
 
 /** « type/nom » du connecteur à montrer, lu une seule fois */
 export function takeFocus(): string {

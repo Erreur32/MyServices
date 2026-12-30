@@ -1,18 +1,18 @@
-// Machines › Discovery: the list of devices, the progress of a search, and for a machine just followed, its access to set (SSH alias, command to allow, test).
+// Data sources › Discovery: the list of devices, the progress of a search, and for a machine just followed, its access to set (SSH alias, command to allow, test).
 // Read-only on the network; nothing is added unless the admin asks.
 import { Check, Circle, EyeOff, KeyRound, Loader2, Plug, Square } from "lucide-react";
 import { useEffect, useState } from "react";
 import { read, send } from "../api";
 import { authorizeFor } from "../lib/ssh";
-import { act, button, input, primary, type Note } from "../lib/forms";
+import { act, button, input, linkBtn, primary, type Note } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import { mergeDevices, type Device } from "../lib/devices";
 import { ADDED_KEY, DISMISSED_KEY, REOPEN_EVENT } from "../lib/firstSteps";
 import { appIcon } from "../lib/appIcons";
-import { changes, needsLink, netState, roleOf, viaMynetwork } from "../lib/netScan";
+import { changes, haConnector, needsLink, netState, roleOf, viaMynetwork } from "../lib/netScan";
 import { pokeScan, rereadMachines } from "../lib/scan";
 import { ConnectorForm } from "../tabs/Connectors";
-import type { ConnectorsState, ConnectorType, NetHost, NetScan, SystemState, Unlinked } from "../types";
+import type { ConnectorInstance, ConnectorsState, ConnectorType, NetHost, NetScan, SystemState, Unlinked } from "../types";
 import { Copyable, NoteLine } from "./form";
 import { netPercent } from "./ScanBar";
 import { SkipButton } from "./SkipButton";
@@ -26,12 +26,6 @@ function AppIcon({ apps }: { apps?: readonly string[] }) {
   const src = appIcon(apps);
   return src ? <img src={src} alt="" aria-hidden className="h-5 w-5 shrink-0 object-contain" /> : null;
 }
-
-/** Cadre dépliable (« machines déjà ajoutées », « autres appareils ») : bordure et fond à la couleur d'accent pour qu'on voie qu'on peut l'ouvrir */
-export const FOLD = "group rounded-xl border border-link/50 bg-link/5 open:bg-link/[0.03] hover:border-link";
-/** Même cadre dépliable quand il y a une action à faire : couleur d'alerte */
-export const FOLD_WARN = "group rounded-xl border border-warn/60 bg-warn/10 hover:border-warn";
-export const FOLD_HEAD = "flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-t-[11px] bg-bg px-3 py-2.5 text-sm font-semibold text-txt group-open:border-b group-open:border-line/60 [details:not([open])_&]:rounded-b-[11px] [&::-webkit-details-marker]:hidden";
 
 const quietBtn = `${button} border-txt/30 bg-bg2 text-txt hover:border-link hover:bg-link/10`;
 
@@ -67,7 +61,12 @@ export function NetworkStep({ net, reload, machines, connected, unlinked, hidden
   const stop = async () => { await send("POST", "network/scan/stop"); reload(); };
 
   // Accès à régler : machines ajoutées à l'instant, plus celles déjà déclarées dont le jeton Home Assistant manque
-  const pending = (net?.found ?? []).filter((h) => known.includes(h.ip) && !added[h.ip] && !forgot.has(h.ip) && needsLink(h, machines, connected) === "ha");
+  const noHa = (net?.found ?? []).filter((h) => known.includes(h.ip) && !added[h.ip] && !forgot.has(h.ip) && needsLink(h, machines, connected) === "ha");
+  const [saved, setSaved] = useState<ConnectorInstance[] | null>(null), ask = noHa.length > 0;   // null: not read yet, nothing is claimed meanwhile
+  useEffect(() => {
+    if (ask) read<ConnectorsState>("connectors/settings").then((st) => setSaved(st.instances)).catch(() => setSaved([]));
+  }, [ask]);
+  const pending = saved ? noHa.filter((h) => !haConnector(h.ip, saved)) : [];
   const toLink = [...Object.values(added), ...pending].filter((h) => !forgot.has(h.ip) && needsLink(h, machines, connected));
 
   const follow = async (d: Device) => {
@@ -203,7 +202,7 @@ function AddedMachine({ host, linked, onDone, onForget }: Readonly<{ host: NetHo
 
 /** Home Assistant : pas de SSH, son API avec un jeton (connecteur « home-assistant », formulaire et aide partagés avec Réglages) */
 function HomeAssistantLink({ host, onLinked }: Readonly<{ host: NetHost; onLinked: () => void }>) {
-  const [type, setType] = useState<ConnectorType | null>(null), [open, setOpen] = useState(true), [done, setDone] = useState(false);
+  const [type, setType] = useState<ConnectorType | null>(null), [open, setOpen] = useState(true), [done, setDone] = useState(false), [off, setOff] = useState(false);   // off: its connector is saved but switched off
   const [note, setNote] = useState<Note>(null);
   useEffect(() => {  // le formulaire (et son aide) s'ouvre d'office : c'est la suite logique de l'ajout
     void act(async () => {
@@ -212,9 +211,11 @@ function HomeAssistantLink({ host, onLinked }: Readonly<{ host: NetHost; onLinke
       if (!t) throw new Error(tx("connecteur Home Assistant introuvable"));
       setType(t);
       // déjà relié (enregistré, mais pas encore vu par la collecte) : pas de second formulaire, qui échouerait en doublon
-      if (st.instances.some((i) => i.type === "home-assistant" && String(i.config.url ?? "").includes(host.ip))) { setDone(true); onLinked(); }
+      const inst = haConnector(host.ip, st.instances);
+      if (inst) { setOff(!inst.enabled); setDone(true); onLinked(); }
     }, "", setNote);
   }, []);
+  if (off) return <p className="mt-2 text-sm text-muted">{tx("Son connecteur existe mais il est coupé : rien ne sera lu tant qu'il l'est.")} <a className={linkBtn} href="#settings/connectors">{tx("Sources de données › Connecteurs")}</a></p>;
   if (done) return <p className="mt-2 text-sm text-muted">{tx("Home Assistant relié par son API : première lecture en cours")}</p>;
   return (
     <div className="mt-2">
@@ -222,7 +223,7 @@ function HomeAssistantLink({ host, onLinked }: Readonly<{ host: NetHost; onLinke
       {!open && (
         <div className="mt-2 flex flex-wrap gap-2">
           <button type="button" className={primary} onClick={() => setOpen(true)}><Plug size={14} aria-hidden />{tx("Relier Home Assistant")}</button>
-          <span className="self-center text-sm text-dim">{tx("ou plus tard : Collecte › Connecteurs")}</span>
+          <span className="self-center text-sm text-dim">{tx("ou plus tard : Sources de données › Connecteurs")}</span>
         </div>
       )}
       {open && type && (

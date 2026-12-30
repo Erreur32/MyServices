@@ -35,15 +35,14 @@ describe("commande d'installation de l'agent", () => {
     expect(installCommand("n'importe quoi", "t", "linux")).toBeNull();
   });
 
-  it("adds the sudo rules to a Linux command only when asked", () => {
-    expect(installCommand("http://192.168.1.10:8091", "t", "linux")).not.toContain("MSV_SUDO");
-    expect(installCommand("http://192.168.1.10:8091", "t", "linux", { sudo: true })).toContain("sudo env MSV_SUDO=1 MSV_URL=");
+  it("always asks for the sudo rules on Linux, never on Windows", () => {
+    expect(installCommand("http://192.168.1.10:8091", "t", "linux")).toContain("sudo env MSV_SUDO=1 MSV_URL=");
     expect(installCommand("http://192.168.1.10:8091", "t", "windows", { sudo: true })).not.toContain("MSV_SUDO");
   });
   it("says in both commands whether the machine takes new scripts, and nothing when it was not chosen", () => {
     const cmd = (kind: "linux" | "windows", updates?: boolean) => installCommand("http://192.168.1.10:8091", "t", kind, { updates });
-    expect(cmd("linux", true)).toContain("sudo env MSV_UPDATES=1 MSV_URL=");
-    expect(cmd("linux", false)).toContain("sudo env MSV_UPDATES=0 MSV_URL=");
+    expect(cmd("linux", true)).toContain("sudo env MSV_UPDATES=1 MSV_SUDO=1 MSV_URL=");
+    expect(cmd("linux", false)).toContain("sudo env MSV_UPDATES=0 MSV_SUDO=1 MSV_URL=");
     expect(cmd("windows", true)).toContain("$env:MSV_UPDATES = '1'\n$env:MSV_URL");
     expect(cmd("windows", false)).toContain("$env:MSV_UPDATES = '0'\n$env:MSV_URL");
     for (const kind of ["linux", "windows"] as const) expect(cmd(kind)).not.toContain("MSV_UPDATES");
@@ -67,7 +66,7 @@ describe("commande d'installation de l'agent", () => {
   });
 
   it("adds the backup and NPM options, and only safe paths", () => {
-    const env = (o: AgentOptions) => /sudo env (.*)MSV_URL=/.exec(installCommand("http://192.168.1.10:8091", "t", "linux", o) ?? "")?.[1];
+    const env = (o: AgentOptions) => /sudo env MSV_SUDO=1 (.*)MSV_URL=/.exec(installCommand("http://192.168.1.10:8091", "t", "linux", o) ?? "")?.[1];
     expect(env({ backups: true, backupDirs: "/mnt/a, /mnt/b" })).toBe("MSV_BACKUPS=1 MSV_BACKUP_DIRS=/mnt/a,/mnt/b ");
     expect(env({ backups: true, backupDirs: "/mnt/a;rm -rf /" })).toBe("MSV_BACKUPS=1 ");
     expect(env({ backups: false, backupDirs: "/mnt/a" })).toBe("");
@@ -109,10 +108,10 @@ describe("commande d'installation de l'agent", () => {
 describe("cases d'un agent", () => {
   const on = (o?: AgentOptions) => agentBoxes(o).filter((b) => b.on).map((b) => b.label);
   it("montre toutes les cases, cochées ou non", () => {
-    expect(agentBoxes()).toHaveLength(4);
+    expect(agentBoxes()).toHaveLength(3);
     expect(agentBoxes({ borgmatic: true }).at(-1)).toMatchObject({ label: "borgmatic", on: true });
     expect(on()).toEqual([]);
-    expect(on({ sudo: true, dns: true, npm: "" })).toEqual(["sudo"]);   // the applications belong to their connector
+    expect(on({ sudo: true, smart: true, dns: true, npm: "" })).toEqual(["disques"]);   // sudo is not a choice   // the applications belong to their connector
   });
   it("Windows a les cases des disques et des sauvegardes", () => {
     expect(agentBoxes({ smart: true, sudo: true }, "windows").map((b) => [b.label, b.on])).toEqual([["disques", true], ["sauvegardes", false]]);
@@ -123,6 +122,7 @@ describe("cases d'un agent", () => {
     expect(labels()).toEqual([]);
     expect(labels({ dns: true, npm: "" })).toEqual(["DNS local", "NPM"]);
     expect(labels({ dns: true, npm: "/a/npm-api.sh" }, ["dns", "pve"])).toEqual(["DNS local : droit inutile", "NPM"]);
+    expect(appRights({ dns: true, npm: "" }, ["dns"]).map((r) => r.used)).toEqual([false, true]);
   });
   it("a new command leaves out what no connector asks for, and keeps the rest", () => {
     const now = { sudo: true, dns: true, npm: "", npmAuto: false };
@@ -149,7 +149,7 @@ describe("the HTTPS port of the agents", () => {
   });
   it("makes a command that accepts this server only", () => {
     const linux = installCommand("https://192.168.1.10:8091", "c", "linux", {}, tls), windows = installCommand("https://192.168.1.10:8091", "c", "windows", {}, tls);
-    expect(linux).toContain(`curl -fsSk --pinnedpubkey "$MSV_PIN" "$MSV_URL/agent/install.sh" | sudo env MSV_PIN="$MSV_PIN" MSV_URL=`);
+    expect(linux).toContain(`curl -fsSk --pinnedpubkey "$MSV_PIN" "$MSV_URL/agent/install.sh" | sudo env MSV_SUDO=1 MSV_PIN="$MSV_PIN" MSV_URL=`);
     expect(linux).toContain("export MSV_PIN='sha256//abc='");
     expect(windows).toContain("$env:MSV_CERT = 'ab12'");
     expect(windows?.indexOf("ServerCertificateValidationCallback")).toBeLessThan(windows?.indexOf("DownloadString") ?? 0);

@@ -37,6 +37,7 @@ class Skip(unittest.TestCase):
     def test_proxmox_only_once_its_api_answers(self):
         row = {"connector": "proxmox", "ok": True, "url": "https://10.0.0.2:8006"}
         self.assertIn("pve", skip(found=data(virtualization=[row])))
+        self.assertIn("pve", skip(found=data(virtualization=[{**row, "url": "https://pve.example.org", "host_ip": "10.0.0.2"}])))   # a name
         for bad in ({**row, "ok": False}, {**row, "stale": True}, {**row, "via": "agent"}, {**row, "url": "https://10.0.0.3:8006"}):
             self.assertNotIn("pve", skip(found=data(virtualization=[bad])))
         self.assertNotIn("pve", skip(found=data(age=3 * 3600, virtualization=[row])))   # the collection stopped: nothing is proved

@@ -9,8 +9,10 @@ export const rowKind = (x: Row): RowKind => (x.kind === "service" && DOMAIN.test
 /** The domain a row belongs to, « » when it has none; shortcut: the last two labels, so a « .co.uk » name groups under « co.uk », use a suffix list if a user needs it */
 export function rootDomain(x: Row): string {
   const name = [x.label, x.target].find((v) => DOMAIN.test(v ?? ""));
-  return name ? name.toLowerCase().split(".").slice(-2).join(".") : "";
+  return name ? lastTwo(name) : "";
 }
+/** « photos.blog.test » -> « blog.test »; a name without a dot or an address, unchanged */
+export const lastTwo = (name: string): string => (DOMAIN.test(name) ? name.toLowerCase().split(".").slice(-2).join(".") : name);
 
 /** The key of a row's events (History › Events): a machine keeps its own, a service loses « svc: »; Uptime Kuma probes have none */
 export function eventKeyOf(key: string): string | null {

@@ -19,7 +19,7 @@ import { appIcon, modelIcon } from "../lib/appIcons";
 import { MachinePage, type PageCards } from "./MachinePage";
 import { MSTATE, ORDER, OS_LABEL, OS_ORDER, mState, networkTool, osOfMachine, stateBadge, type MState, type OsKind } from "../lib/machines";
 import { OsGlyph } from "../components/OsGlyph";
-import { FoldPanel } from "../components/FoldPanel";
+import { ListCard, useListFilters } from "../components/ListFilters";
 import { shortOs } from "../lib/osName";
 import { chosenIcon } from "../lib/machineIcons";
 import { ViewToggle, useStoredView } from "../components/ViewToggle";
@@ -47,7 +47,7 @@ import { flash } from "../lib/flash";
 import { SHARE_STATE, UU_STALE_DAYS, WATCH_SECTION, ZFS_BAD, healthHelp, healthItems, kernelHours, kernelLine, watchItems, worst, type WatchItem, type WatchKind, type WatchTone } from "../lib/machineWatch";
 import { MachineIcon } from "../components/MachineIcon";
 import { FollowAsk, FollowIcon } from "../components/MachineFollow";
-import { Badge, Cards, Count, Dim, Empty, Fill, FilterBar, GradientFill, Level, Pct, SearchBox, Table, Td, Th, type Tone } from "../components/ui";
+import { Badge, Cards, Count, Dim, Fill, GradientFill, Level, Pct, Table, Td, Th, type Tone } from "../components/ui";
 import { byCount, plural, tx } from "../lib/i18n";
 import { hardwareRows } from "../lib/hardware";
 import { dropMarks } from "../lib/textScan";
@@ -863,7 +863,7 @@ type Jail = NonNullable<NonNullable<HostSystem["fail2ban"]>["jails"]>[number];
 /** Fail2ban in one line, its jails are folded at the foot of the card */
 function JailsLine({ jails }: Readonly<{ jails: Jail[] }>) {
   const banned = jails.reduce((n, j) => n + j.banned, 0);
-  return <span className={banned ? "text-warn" : ""}>{tx("{0} · {1}", plural(banned, "bannie"), plural(jails.length, "prison"))}</span>;
+  return <span className={banned ? "text-warn" : ""}>{tx("{0} · {1}", plural(banned, "bannie"), plural(jails.length, "jail"))}</span>;
 }
 
 /** The big log files of the machine (and the systemd journal), the biggest first: the Logs tab */
@@ -925,7 +925,7 @@ function SystemRows({ s }: Readonly<{ s: HostSystem }>) {
       )}
       {sessions.length > 0 && <DetailRow k={tx("Sessions ouvertes")} title={tx("Sessions ouvertes")}><ProbeChips items={sessions} /></DetailRow>}
       {s.fail2ban?.available && (
-        <DetailRow k="Fail2ban" title={tx("Prisons Fail2ban et adresses bannies en ce moment")}>
+        <DetailRow k="Fail2ban" title={tx("Jails Fail2ban et adresses bannies en ce moment")}>
           {s.fail2ban.down && <span className="text-warn" title={tx("La règle sudo est en place, mais fail2ban-client ne répond pas : le service est arrêté ou son socket absent.")}>{tx("ne répond pas (service arrêté ?)")}</span>}
           {!s.fail2ban.down && (s.fail2ban.access ? <JailsLine jails={s.fail2ban.jails ?? []} />
             : <SudoHint rule={s.fail2ban.rule} file="myservices-fail2ban" note={tx("Inutile si LogviewR ou BanviewR lit déjà le Fail2ban de cette machine.")} />)}
@@ -1441,7 +1441,7 @@ function FreeboxLineSection({ fb, from, stamp }: Readonly<{ fb: FreeboxInfo; fro
 }
 
 /** The fibre: the SFP module of the box (present, light seen, link), the light received and sent with what it means */
-function FreeboxFibreSection({ fb, from }: Readonly<{ fb: FreeboxInfo; from: Origin[] }>) {
+export function FreeboxFibreSection({ fb, from }: Readonly<{ fb: FreeboxInfo; from?: Origin[] }>) {
   const f = fb.ftth;
   if (!f) return null;
   const light = fibreLight(f.sfp_pwr_rx), yesNo = (v: boolean | null, yes: string, no: string, badWhenNo = true) =>
@@ -1542,7 +1542,7 @@ export function FreeboxAccessSection({ fb, from }: Readonly<{ fb: FreeboxInfo; f
 }
 
 /** The Freebox has no software or services to list: its section is about the virtual machines it runs */
-function FreeboxVmSection({ fb, from }: Readonly<{ fb: FreeboxInfo; from: Origin[] }>) {
+export function FreeboxVmSection({ fb, from }: Readonly<{ fb: FreeboxInfo; from?: Origin[] }>) {
   const none = !(fb.vms ?? []).length && !fb.vm_system?.total_memory_mb && !fb.vm_system?.total_cpus;
   return (
     <Section icon={Boxes} title={tx("Infos VM")} tone="warn" from={from}>
@@ -1847,7 +1847,7 @@ function HealthLevel({ m, h, followed, pills = false }: Readonly<{ m: Machine; h
     const title = items.length ? [label.charAt(0).toUpperCase() + label.slice(1), ...items.map((i) => `• ${i.text}`)].join("\n") : undefined;
     return <Badge tone={tone} title={title} outline={key === "warn"} plainText={key === "warn"}>{label}</Badge>;   // « à surveiller »: outline only
   }
-  if (followed && !m.off) return <Badge tone="info" title={tx("Une source de santé existe (SSH, agent, Beszel ou Home Assistant) : la machine sera lue au prochain passage de la tâche Santé (Collecte › Tâches et horaires)")}>{tx("en attente du relevé")}</Badge>;
+  if (followed && !m.off) return <Badge tone="info" title={tx("Une source de santé existe (SSH, agent, Beszel ou Home Assistant) : la machine sera lue au prochain passage de la tâche Santé (Sources de données › Tâches et horaires)")}>{tx("en attente du relevé")}</Badge>;
   if (m.off) return <Badge tone="off" title={tx("Éteinte volontairement, aucune alerte")}>{tx("éteinte")}</Badge>;
   if (m.ping === false) return <Badge tone="bad" title={tx("Ne répond pas au ping")}>{tx("hors ligne")}</Badge>;
   if (networkTool(m)) return <Badge tone="off" title={tx("Vue par {0} : en ligne, mais ses ressources (CPU, mémoire, disque) ne sont lues que par SSH, l'agent, Beszel ou Home Assistant", networkTool(m)!)}>{tx("Via {0}", networkTool(m)!)}</Badge>;
@@ -2037,6 +2037,9 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
   };
   const [view, pickView] = useStoredView("ms.machines.view", "table");  // Tableau ou Cartes, retenu
   const cardGroups = useMemo(() => groupByHost(sort.sorted), [sort.sorted]);   // the cards: a hypervisor node and its VMs together
+  const filters = useListFilters(f, { placeholder: tx("Nom, IP, rôle, système, compte SSH…"), menus: ["os", "role", "user"], optionsLabel: tx("Afficher aussi"), aside: <ViewToggle view={view} onPick={pickView} />,
+    options: nOff > 0 ? [{ id: "off", label: tx("Éteintes et non suivies"), on: !hideOff, count: nOff, toggle: () => setHideOff(!hideOff) }] : [],
+    extra: hideOff && nOff > 0 && <button type="button" onClick={() => setHideOff(false)} className={linkBtn} title={tx("Les machines éteintes ou non suivies sont masquées")}>{tx("{0} : tout afficher", plural(nOff, "masquée"))}</button> });
   const [asking, setAsking] = useState("");   // the line that asks « no longer follow? »
   const cards = (list: Machine[], always: boolean) => (   // « Cartes » view: on every width; table view: only the phone fallback (the table is hidden below md)
     <Cards always={always} dense>
@@ -2069,17 +2072,10 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
         if (sel.state?.includes("off")) setHideOff(false);
         f.setSel(sel);
       }} />
-      <FoldPanel id="machines-all" icon={Monitor} title={tx("Toutes les machines")} count={sort.sorted.length} pinned
-        center={<SearchBox value={f.query} onChange={f.setQuery} placeholder={tx("Nom, IP, rôle, système, compte SSH…")} count={[f.shown.length, f.total]} />}>
-      <FilterBar bare searchBox={false} f={f} placeholder=""
-        primary={["alert", "kind"]} oneLine optionsLabel={tx("Affichage")}
-        options={[
-          ...(nOff > 0 ? [{ id: "off", label: tx("Masquer éteintes et non suivies"), on: hideOff, toggle: () => setHideOff(!hideOff), count: nOff }] : []),
-        ]}
-        extra={<ViewToggle view={view} onPick={pickView} />} />
-      {sort.sorted.length === 0 ? <Empty>{tx("Aucune machine pour ce filtre.")}</Empty> : (
+      <ListCard title={tx("Toutes les machines")} n={sort.sorted.length} tools={filters.tools} panel={filters.panel}>
+      {sort.sorted.length === 0 ? <p className="px-4 py-6 text-sm text-muted">{tx("Aucune machine pour ce filtre.")}</p> : (
         <>
-          {view === "table" && <Table fit head={<>
+          {view === "table" && <Table bare fit head={<>
             <Th className="w-14 !pl-4 !pr-2"><span className="sr-only">{tx("Icône")}</span></Th><Th k="name" sort={sort}>{tx("Machine")}</Th><Th k="ip" sort={sort}>IP</Th><Th k="state" sort={sort}>{tx("Sources")}</Th><Th k="os" sort={sort}>{tx("Système")}</Th>
             <Th k="svc" sort={sort}>{tx("Services")}</Th><Th k="watch" sort={sort}>{tx("Santé")}</Th>{snap.health && <><Th k="cpu" sort={sort} className="!px-1.5">{tx("CPU")}</Th><Th k="mem" sort={sort} className="!px-1.5">{tx("Mémoire")}</Th><Th k="disk" sort={sort} className="!px-1.5">{tx("Disque")}</Th></>}{anyGpu && <Th k="gpu" sort={sort} className="!px-1.5">GPU</Th>}
             <Th k="up" sort={sort} className="w-px !pl-2 !pr-1 !text-right" title={tx("Temps depuis le dernier démarrage de la machine")}>Uptime</Th>
@@ -2113,15 +2109,15 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
               );
             })}
           </Table>}
-          {view === "cards" ? cardGroups.map((g) => (
+          <div className={view === "cards" ? "p-4" : "p-3 md:hidden"}>{view === "cards" ? cardGroups.map((g) => (
             <section key={g.key} className="mb-4 last:mb-0">
               {cardGroups.length > 1 && <h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-muted">{g.key ? <Server size={14} className="text-dim" aria-hidden /> : null}{g.key ? `${tx("Nœud")} ${g.title}` : tx("Autres machines")}<Count n={g.list.length} /></h3>}
               {cards(g.list, true)}
             </section>
-          )) : cards(sort.sorted, false)}
+          )) : cards(sort.sorted, false)}</div>
         </>
       )}
-      </FoldPanel>
+      </ListCard>
     </div>}
     </KernelIgnore.Provider>
     </PickWatch.Provider>

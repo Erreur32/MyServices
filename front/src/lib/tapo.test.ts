@@ -20,7 +20,7 @@ describe("Tapo", () => {
       dev({ name: "c", kind: "camera", model: "C520WS" }), dev({ name: "d", kind: "camera", online: false }),
     ], { problems: ["d ne répond plus"] }))!;
     expect([s.watts, s.today_kwh, s.month_kwh]).toEqual([86, 2, 42]);
-    expect([s.cameras, s.devices, s.offline, s.problems]).toEqual([{ up: 1, total: 2 }, 4, [], []]);   // a camera's trouble is on the Video page
+    expect([s.cameras, s.problems]).toEqual([{ up: 1, total: 2 }, []]);   // a camera's trouble is on the Video page
   });
 
   it("is on the Domotique pages unless it only has cameras", () => {

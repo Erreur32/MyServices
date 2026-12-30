@@ -374,6 +374,9 @@ def url_host(conf: dict) -> dict:
     return {"host": host} if host else {}
 
 
+UNREACHABLE = "injoignable"   # how the message of a connector starts when nothing answered
+
+
 def run_isolated(conn: Connector, state: dict, timeout: float) -> tuple[dict | None, Status]:
     """collect() avec délai maximal et erreur capturée. state : {clé: {"ok", "since", "failures", "last"}}
     (persisté par l'appelant). En échec, le dernier résultat bon est rendu, marqué périmé."""
@@ -390,8 +393,11 @@ def run_isolated(conn: Connector, state: dict, timeout: float) -> tuple[dict | N
         else:
             try:
                 box["version"] = conn.version()
-            except ConnectorError:
+            except ConnectorError as e:
                 box["version"] = None
+                if str(e).startswith(UNREACHABLE) and "timed out" not in str(e):   # nobody there (a slow version route is not that): one call is enough
+                    box["error"] = str(e)
+                    return
         try:
             box["data"] = conn.collect()
         except ConnectorError as e:

@@ -5,10 +5,11 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from connectors import logviewr  # noqa: E402
-from connectors.base import ConnectorError  # noqa: E402
+from connectors.base import ConnectorError, Context  # noqa: E402
 
 
 def web_hit(domain):
@@ -35,6 +36,14 @@ class ThreatDomains(unittest.TestCase):
         threats = logviewr.add_threat_domains(threats, None, search)
         self.assertEqual(len(calls), logviewr.THREAT_LOOKUPS)
         self.assertEqual(threats[0]["domains"], ["b.test"])
+
+    def test_a_logviewr_that_does_not_answer_is_asked_once(self):
+        conn = logviewr.LogviewR({"name": "x", "url": "http://192.0.2.1:3000", "token": "t"}, Context())
+        with mock.patch("urllib.request.urlopen", side_effect=OSError("refused")) as call:
+            for _ in range(3):
+                with self.assertRaisesRegex(ConnectorError, "injoignable"):
+                    conn.search_ip("203.0.113.5")
+        self.assertEqual(call.call_count, 1)
 
 
 if __name__ == "__main__":

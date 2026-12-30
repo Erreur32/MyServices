@@ -14,7 +14,7 @@ AUTO, FIRST, MANUAL = "auto", "first", "manual"      # mode : toute seule / une 
 TODO, SUGGEST = "todo", "suggest"                    # nécessaire / facultatif
 
 
-DEVICES_PAGE = "#settings/discovery"   # Machines › Discovery: where the network search lands
+DEVICES_PAGE = "#settings/discovery"   # Data sources › Discovery: where the network search lands
 
 
 def build(i: dict) -> list[dict]:
@@ -31,7 +31,7 @@ def build(i: dict) -> list[dict]:
     add("services", "Services, conteneurs et ports", AUTO,
         "Relus à chaque collecte : conteneurs Docker, ports en écoute, pages web, applis reconnues. Rien à faire.",
         i.get("collect_last"), i.get("collect_next"), "ok" if i.get("collect_ok", True) else TODO,
-        "" if i.get("collect_ok", True) else "la collecte est en retard : voir Collecte › Tâches et horaires",
+        "" if i.get("collect_ok", True) else "la collecte est en retard : voir Sources de données › Tâches et horaires",
         {"label": "Lancer maintenant", "run": "collect"})
     add("new", "Nouveaux services et services disparus", AUTO,
         "Repérés à chaque collecte et notés dans l'onglet Historique (« Nouveau », « Disparu »). Rien à faire.", i.get("collect_last"), i.get("collect_next"))
@@ -40,7 +40,7 @@ def build(i: dict) -> list[dict]:
     if not i.get("net_has_run"):
         add("network", "Machines du réseau (recherche réseau)", AUTO if net_every else MANUAL,
             f"Se lance toute seule : la première dans la minute, puis toutes les {net_every:g} h (lecture seule, un /24 au plus)." if net_every
-            else "Répétition automatique coupée (Machines › Découverte) : à lancer à la main.",
+            else "Répétition automatique coupée (Sources de données › Découverte) : à lancer à la main.",
             None, None, "ok" if net_every else "info", "première recherche dans la minute" if net_every else "jamais lancée",
             {"label": "Chercher maintenant", "run": "netscan", "href": DEVICES_PAGE})
     else:
@@ -93,7 +93,7 @@ def build(i: dict) -> list[dict]:
     if not props:
         add("connectors", "Applis à activer", AUTO,
             "Après chaque collecte, les applis reconnues sans connecteur sont proposées : MyServices ne les relie pas sans votre accord (jeton ou compte à fournir). Rien à activer pour l'instant.",
-            i.get("collect_last"), i.get("collect_next"), "ok", "", {"label": "Voir Collecte › Connecteurs", "href": "#settings/connectors"})
+            i.get("collect_last"), i.get("collect_next"), "ok", "", {"label": "Voir Sources de données › Connecteurs", "href": "#settings/connectors"})
     for p in props:   # une entrée par appli reconnue : la notification dit quoi, où, et ouvre le connecteur déjà rempli
         where = f" sur {p['machine']}" if p.get("machine") else f" ({p.get('ip')})" if p.get("ip") else ""
         how = f" (vu par {p['via']})" if p.get("via") else ""

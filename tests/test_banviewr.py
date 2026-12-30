@@ -98,7 +98,7 @@ class Read(unittest.TestCase):
         self.assertEqual(got["stats"]["unique_7d"], 2)   # nine days ago is out of the week
         top = got["stats"]["top_ips"][0]
         self.assertEqual((top["ip"], top["country"], top["asn"], top["org"]), ("203.0.113.7", "NL", "AS14061", "DigitalOcean LLC"))
-        self.assertEqual(got["problems"], ["instance « nas » injoignable : ses prisons manquent"])
+        self.assertEqual(got["problems"], ["instance « nas » injoignable : ses jails manquent"])
 
     def test_stats_over_30_days(self):
         w = conn(FakeCtx()).collect()["stats"]["wide"]
@@ -139,7 +139,7 @@ class Read(unittest.TestCase):
         self.assertEqual(c.version(), "0.33.0")
         r = c.test()
         self.assertTrue(r.ok, r.message)
-        self.assertIn("2 prisons", r.message)
+        self.assertIn("2 jails", r.message)
 
     def test_refused_token(self):
         r = conn(FakeCtx(fail="HTTP 401 Unauthorized")).test()

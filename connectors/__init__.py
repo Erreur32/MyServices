@@ -29,7 +29,8 @@ from connectors.homelab_ai import Hermes, LlamaCpp, Ollama, OpenAICompatible, Op
 from connectors.homelab_stream import Go2rtc, MediaMTX, Owncast, Reolink, Shinobi
 from connectors.homelab_web import ApacheStatus, Caddy, Ntfy, Traefik
 from connectors.onvif import Onvif
-from connectors.homelab_more import Arcane, Glances, GpuViewR, NetAlertX, Pulse, Rybbit, SpeedtestTracker, Tautulli, Umami, Wazuh, Webmin
+from connectors.homelab_more import Arcane, Glances, GpuViewR, NetAlertX, Pulse, SpeedtestTracker, Tautulli, Wazuh, Webmin
+from connectors.web_analytics import Rybbit, Umami
 from connectors.homelab_virt import ProxmoxDatacenter, Unraid
 from connectors.homelab_monitoring import Healthchecks, Jellyfin, Netdata, Prometheus
 from connectors.logviewr import LogviewR

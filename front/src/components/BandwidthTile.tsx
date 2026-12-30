@@ -5,12 +5,12 @@ import { StatTile } from "./StatTile";
 import { curve, inPeriod, nearest, type Period, type TilePoint } from "../lib/tileHistory";
 import { lastOf, rateText, topOf } from "../lib/bandwidth";
 import { tx } from "../lib/i18n";
+import { dayTime } from "../lib/format";
 
 export interface BandwidthSource { id: string; name: string; color: string; points: TilePoint[] | null }
 
 const HIDDEN_KEY = "ms.bandwidth.hidden";
 const readHidden = (key: string): string[] => { try { return JSON.parse(localStorage.getItem(key) ?? "[]") as string[]; } catch { return []; } };
-const when = (t: number) => new Date(t * 1000).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
 export function BandwidthTile({ label, sources, hours, now, format = rateText, best = "max", storeKey = HIDDEN_KEY }: Readonly<{
   label: string; sources: BandwidthSource[]; hours: Period; now: number;
@@ -65,7 +65,7 @@ export function BandwidthTile({ label, sources, hours, now, format = rateText, b
             </button>
           );
         })}
-        {first && <span className="text-dim">{when(first[0])}</span>}
+        {first && <span className="text-dim">{dayTime(first[0])}</span>}
       </div>
     </StatTile>
   );

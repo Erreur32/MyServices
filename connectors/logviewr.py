@@ -5,7 +5,7 @@ BanviewR ont visés (add_log_domains).
 LogviewR n'a pas d'API REST à jeton : il parle MCP (Streamable HTTP, sans état) sur POST /mcp, avec un jeton « Lecture seule »
 (Réglages → MCP → Jetons d'accès). Il faut y activer « Transport HTTP distant » (désactivé par défaut). MyServices n'appelle que
 des outils de lecture : log_list_sources, log_list_files, log_search. Jamais un outil f2b_… (ni lecture, ni écriture).
-Les textes des journaux viennent d'attaquants : seuls des nombres, des IP et des noms de prison sont gardés, aucun texte libre.
+Les textes des journaux viennent d'attaquants : seuls des nombres, des IP et des noms de jail sont gardés, aucun texte libre.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 
 from connectors import reqstats
-from connectors.base import Connector, ConnectorError, Field, Result
+from connectors.base import Connector, ConnectorError, Field, Result, UNREACHABLE
 from msv.core.plural import plural
 
 PROTOCOL = "2025-06-18"
@@ -43,7 +43,6 @@ IP_RE = re.compile(r"[0-9a-fA-F:.]{3,45}")
 HOST_RE = re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?")
 WEB_LOGS = ["npm", "apache"]   # the log plugins that know the domain of a request; without this filter the first 100 hits are Fail2ban's own log
 HISTORY_LIMIT = 1000           # the most LogviewR accepts for one call (it refuses more)
-ORIGIN_LOOKUPS = 10   # the most banned addresses whose country and network are asked
 THREAT_LOOKUPS = 6   # addresses of active threats searched for their domains when the statistics do not already know them
 SEARCH_TTL = 6 * 3600   # seconds the domains found for an address are kept: the same banned addresses come back at every collection
 DOMAIN_LOOKUPS = 8   # the most banned addresses whose logs are searched for the domain they went after
@@ -194,7 +193,11 @@ class LogviewR(Connector):
         "Copier le jeton tout de suite : il n'est montré qu'une fois. Un jeton « Lecture/écriture » est refusé par MyServices.",
     )
 
+    _down = ""
+
     def _rpc(self, method: str, params: dict | None = None, rid: int = 1) -> dict:
+        if self._down:   # an instance lasts one pass: ten searches do not wait for a service that just did not answer
+            raise ConnectorError(self._down)
         payload = {"jsonrpc": "2.0", "id": rid, "method": method}
         if params is not None:
             payload["params"] = params
@@ -213,7 +216,8 @@ class LogviewR(Connector):
             hint = {401: " : jeton refusé", 403: " : accès refusé (réseau, ou transport HTTP distant coupé)", 404: " : /mcp introuvable"}.get(e.code, "")
             raise ConnectorError(f"HTTP {e.code}{hint}") from None
         except (OSError, ValueError) as e:
-            raise ConnectorError(f"injoignable ({getattr(e, 'reason', e)})") from None
+            self._down = f"{UNREACHABLE} ({getattr(e, 'reason', e)})"
+            raise ConnectorError(self._down) from None
         if got.get("error"):
             raise ConnectorError(f"MCP : {str((got['error'] or {}).get('message') or got['error'])[:160]}")
         return got.get("result") or {}

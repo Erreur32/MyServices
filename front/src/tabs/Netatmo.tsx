@@ -1,30 +1,22 @@
-// « Domotique › Netatmo »: the state of the house, the 24 hours of every sensor in view, what to deal with, then the shutters and the heating
-// (the cameras: one line leading to the Video page).
-import { House } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+// « Domotique › Netatmo » (or Home Assistant when it is the only source), on the common brand page: the sensors room by room, their curves of
+// the last 24 hours, the shutters and blinds, the heating. The figures of the house are on the Diagnostic.
+import { Blinds, ChartLine, Cpu, Flame, Thermometer } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { read, type Snapshot } from "../api";
-import { CamerasLink } from "../components/CamerasLink";
-import { ConnectorsLink, PageHead } from "../components/PageHead";
-import { StatTile } from "../components/StatTile";
-import { batteryTone, co2Pin, house, houseSource, linePath, measures, moduleState, scaleOf, shutterState, type HouseTone, type Point } from "../lib/domotique";
-import { appIcon } from "../lib/appIcons";
+import { BrandPage } from "../components/BrandPage";
+import { NameCell } from "../components/PageFrame";
+import { SparkLine } from "../components/SparkLine";
+import { Badge, Empty, GradientFill, TableCard } from "../components/ui";
+import { co2Tone, house, houseIssues, houseSource, linePath, measures, moduleState, scaleOf, shutterState, type HouseTone, type Point } from "../lib/domotique";
+import { useSort } from "../lib/filter";
 import { dateTime } from "../lib/format";
-import { plural, tx } from "../lib/i18n";
-import type { HouseCurves, NetatmoModule } from "../types";
+import { LOCALE, tx } from "../lib/i18n";
+import type { HouseCurves, HouseRead, NetatmoModule } from "../types";
 
-const TEXT: Record<HouseTone, string> = { ok: "text-ok", warn: "text-warn", bad: "text-bad" };
-const DOT: Record<HouseTone, string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad" };
-const BAT: Record<"low" | "mid" | "hi", string> = { low: "bg-bad", mid: "bg-warn", hi: "bg-ok" };
-// Netatmo's orange, from its logo
-const ORANGE = "#ff8d15";
-const PANEL = "overflow-hidden rounded-2xl border border-[#ff8d15]/30 bg-card/70 shadow-sm";
-const HEAD = "flex items-baseline justify-between gap-3 border-b border-[#ff8d15]/30 bg-[#ff8d15]/10 px-4 py-2.5";
 const ANCHOR = ["start", "middle", "middle", "middle", "end"] as const;
-const PROGRESS = "block w-full appearance-none overflow-hidden [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-[#ff8d15] [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-[#ff8d15]";
-const TRACK = "relative h-2 rounded-full bg-muted/20";
-const PINNED = "absolute -top-[3px] h-3.5 w-1 -translate-x-1/2 rounded-sm bg-txt shadow-[0_0_0_2px_rgb(var(--card))]";
-const COLORS = [ORANGE, "#4aa8ff", "#c792ea", "#4cd07f", "#e8a33d", "#f06a6a", "#4acbd6", "#a3e635"];
-const CO2_ZONES = "linear-gradient(90deg, rgb(var(--ok)) 0 36.4%, rgb(var(--warn)) 36.4% 54.5%, rgb(var(--bad)) 54.5% 100%)";
+const COLORS = ["#ff8d15", "#4aa8ff", "#c792ea", "#4cd07f", "#e8a33d", "#f06a6a", "#4acbd6", "#a3e635"];
+const TONE_ORDER: HouseTone[] = ["bad", "warn", "ok"];
+const TONE_TEXT: Record<HouseTone, string> = { ok: "", warn: "font-bold text-warn", bad: "font-bold text-bad" };
 
 type Curves = Record<string, HouseCurves>;
 
@@ -41,77 +33,6 @@ function useCurves(sensors: NetatmoModule[]): Curves {
     return () => { live = false; };
   }, [key]);   // eslint-disable-line react-hooks/exhaustive-deps -- the ids tell when the devices change
   return all;
-}
-
-const foot = (m: NetatmoModule): string => {
-  if (!m.reachable && m.last_seen) return tx("Dernier signal : {0}", dateTime(m.last_seen * 1000));
-  return m.battery == null ? "" : tx("Pile {0} %", Math.round(m.battery));
-};
-const first = (m: NetatmoModule) => (typeof m.values.temperature === "number" ? "temperature" : "");
-
-/** The line of a sensor, filled below, in a 200 × 44 box: the temperature, else the first measure it has */
-function Spark({ m, series, color }: Readonly<{ m: NetatmoModule; series?: HouseCurves; color: string }>) {
-  const key = first(m) || Object.keys(series ?? {}).find((k) => (series?.[k]?.length ?? 0) > 1) || "";
-  const pts = series?.[key] ?? [], sc = scaleOf([pts]);
-  if (!sc) return <div className="flex-1" />;
-  const d = linePath(pts, sc, 200, 44, 4);
-  return (
-    <svg viewBox="0 0 200 44" preserveAspectRatio="none" className="h-11 min-w-0 flex-1" role="img" aria-label={tx("{0} sur 24 h : de {1} à {2}", m.name, Math.round(sc.lo * 10) / 10, Math.round(sc.hi * 10) / 10)}>
-      <path d={`${d} L200 44 L0 44 Z`} fill={color} opacity={0.16} />
-      <path d={d} fill="none" stroke={color} strokeWidth={1.6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
-function Meter({ label, value, children }: Readonly<{ label: string; value: string; children: React.ReactNode }>) {
-  return (
-    <div>
-      <div className="mb-0.5 flex justify-between text-[11.5px] text-muted"><span>{label}</span><b className="font-mono text-xs font-semibold text-txt">{value}</b></div>
-      {children}
-    </div>
-  );
-}
-
-function Room({ m, series, color }: Readonly<{ m: NetatmoModule; series?: HouseCurves; color: string }>) {
-  const state = moduleState(m), v = m.values, temp = typeof v.temperature === "number" ? v.temperature : null;
-  const rest = measures(m).filter((x) => !["temperature", "humidity", "co2"].includes(x.key)), under = [m.room, foot(m)].filter(Boolean).join(" · ");
-  return (
-    <article className={`flex min-w-0 flex-col gap-2 rounded-2xl border bg-card px-3.5 py-3 shadow-sm ${state.tone === "warn" ? "border-warn" : "border-[#ff8d15]/30"}`}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0"><h3 className="truncate text-[14.5px] font-bold">{m.name}</h3>{under && <p className="truncate text-[11.5px] text-muted">{under}</p>}</div>
-        <span className={`flex items-center gap-1.5 whitespace-nowrap text-xs font-bold ${TEXT[state.tone]}`}><span className={`size-2 rounded-full ${DOT[state.tone]}`} />{state.label}</span>
-      </div>
-      {temp !== null && (
-        <div className="flex items-end justify-between gap-2.5">
-          <div className="font-mono text-[34px] font-extrabold leading-none tabular-nums">{temp.toLocaleString(undefined, { maximumFractionDigits: 1 })}<small className="text-base font-semibold text-muted">°</small></div>
-          <Spark m={m} series={series} color={color} />
-        </div>
-      )}
-      {temp === null && series && <div className="flex"><Spark m={m} series={series} color={color} /></div>}
-      <div className="grid gap-2">
-        {typeof v.humidity === "number" && (
-          <Meter label={tx("Humidité")} value={`${Math.round(v.humidity)} %`}>
-            <div className={TRACK}><span className="absolute inset-y-0 left-[40%] w-1/5 rounded-full bg-ok/35" /><span className={PINNED} style={{ left: `${Math.min(100, v.humidity)}%` }} /></div>
-          </Meter>
-        )}
-        {typeof v.co2 === "number" && (
-          <Meter label="CO2" value={`${Math.round(v.co2)} ppm`}>
-            <div className={TRACK} style={{ background: CO2_ZONES }}><span className={PINNED} style={{ left: `${co2Pin(v.co2)}%` }} /></div>
-          </Meter>
-        )}
-        {m.battery != null && (
-          <div className="flex items-center gap-2 text-[11.5px] text-muted"><span>{tx("Pile")}</span>
-            <div className={`${TRACK} flex-1`}><span className={`absolute inset-y-0 left-0 rounded-full ${BAT[batteryTone(m.battery)]}`} style={{ width: `${Math.min(100, m.battery)}%` }} /></div>
-            <b className="font-mono font-semibold text-txt">{Math.round(m.battery)} %</b></div>
-        )}
-      </div>
-      {rest.length > 0 && (
-        <dl className="grid gap-0.5 border-t border-dashed border-line pt-1.5 text-xs text-muted">
-          {rest.map((x) => <div key={x.key} className="flex justify-between gap-2"><dt>{x.label}</dt><dd className="font-semibold text-txt">{x.value}</dd></div>)}
-        </dl>
-      )}
-    </article>
-  );
 }
 
 const hhmm = (t: number) => new Date(t * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -141,8 +62,8 @@ function Chart({ metric, sensors, curves, colors }: Readonly<{ metric: (typeof M
     return n;
   });
   return (
-    <section className={PANEL} aria-label={metric.title()}>
-      <div className={HEAD}><h2 className="text-sm font-bold">{metric.title()}</h2><span className="text-xs text-muted">{metric.note()}</span></div>
+    <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm" aria-label={metric.title()}>
+      <div className="flex items-baseline justify-between gap-3 border-b border-line/60 bg-bg px-4 py-3"><h3 className="font-bold">{metric.title()}</h3><span className="text-xs text-muted">{metric.note()}</span></div>
       <div className="flex flex-wrap gap-1.5 px-4 pt-3">
         {lines.map(({ m }) => {
           const id = m.id ?? "", on = !off.has(id);
@@ -175,93 +96,102 @@ function Chart({ metric, sensors, curves, colors }: Readonly<{ metric: (typeof M
   );
 }
 
-function Shutters({ list, title }: Readonly<{ list: NetatmoModule[]; title: string }>) {
-  return (
-    <section className={PANEL} aria-label={title}>
-      <div className={HEAD}><h2 className="text-sm font-bold">{title}</h2><span className="text-xs text-muted">{plural(list.length, "appareil")}</span></div>
-      <ul className="px-4 py-2">
-        {list.map((m) => {
-          const pos = typeof m.values.current_position === "number" ? m.values.current_position : null;
-          return (
-            <li key={m.id ?? m.name} className="grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-t border-line py-2 first:border-t-0">
-              <div className="relative size-[34px] overflow-hidden rounded-[5px] border-2 border-muted bg-bg2" aria-hidden>
-                <i className="absolute inset-x-0 top-0 bg-[repeating-linear-gradient(180deg,#ff8d15_0_2px,transparent_2px_5px)]" style={{ height: `${100 - (pos ?? 100)}%` }} />
-              </div>
-              <div className="min-w-0 truncate text-[13px] font-semibold">{m.name}{m.room && <small className="block text-[11.5px] font-normal text-muted">{m.room}</small>}</div>
-              <span className="min-w-16 text-right font-mono text-[13px] font-bold">{shutterState(m).replace(/^ouvert à /, "")}</span>
-              {pos !== null && <progress className={`${TRACK} ${PROGRESS} col-span-2 col-start-2`} max={100} value={pos} aria-label={m.name} />}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
+const keyOf = (m: NetatmoModule): string => m.id ?? m.name;
+const numberOf = (m: NetatmoModule, key: string): number | null => (typeof m.values[key] === "number" ? m.values[key] : null);
+
+/** What a column of the devices sorts on: the ones in trouble first, what is not measured last */
+function moduleKey(m: NetatmoModule, k: string): string | number {
+  if (k === "state") return TONE_ORDER.indexOf(moduleState(m).tone);
+  if (k === "battery") return m.battery ?? 101;
+  if (k === "room") return (m.room ?? "").toLowerCase();
+  return k === "name" ? m.name.toLowerCase() : numberOf(m, k) ?? -999;
 }
 
-/** A heated room: the measured temperature (full mark) and the setpoint (hollow mark) on a cold to warm scale of 10 to 30° */
-function Heating({ rooms }: Readonly<{ rooms: { name: string; temperature: number | null; setpoint: number | null }[] }>) {
-  const at = (t: number) => `${Math.min(100, Math.max(0, ((t - 10) / 20) * 100))}%`;
-  return (
-    <section className={PANEL} aria-label={tx("Chauffage")}>
-      <div className={HEAD}><h2 className="text-sm font-bold">{tx("Chauffage")}</h2><span className="text-xs text-muted">{tx("température, consigne")}</span></div>
-      <ul className="grid gap-3 px-4 py-3">
-        {rooms.map((r) => (
-          <li key={r.name} className="grid gap-1.5">
-            <div className="flex items-baseline justify-between gap-3"><b className="truncate text-sm">{r.name}</b><span className="font-mono text-sm"><b className="text-lg">{r.temperature ?? "-"}°</b> <span className="text-xs text-muted">{tx("consigne {0}°", r.setpoint ?? "-")}</span></span></div>
-            <div className="relative h-2.5 rounded-full opacity-90" style={{ background: "linear-gradient(90deg,#4aa8ff,#4cd07f 50%,#ff8d15)" }} aria-hidden>
-              {r.temperature != null && <b className="absolute -top-1 h-[18px] w-1 -translate-x-1/2 rounded-sm bg-txt shadow-[0_0_0_2px_rgb(var(--card))]" style={{ left: at(r.temperature) }} />}
-              {r.setpoint != null && <u className="absolute -top-1 h-[18px] w-1 -translate-x-1/2 rounded-sm border-2 border-txt no-underline" style={{ left: at(r.setpoint) }} />}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+/** The state of a device, with its last signal when it no longer answers */
+function State({ m }: Readonly<{ m: NetatmoModule }>) {
+  const st = moduleState(m);
+  return <Badge tone={st.tone} title={!m.reachable && m.last_seen ? tx("Dernier signal : {0}", dateTime(m.last_seen * 1000)) : undefined}>{st.label}</Badge>;
 }
 
-function Plain({ title, aside, rows }: Readonly<{ title: string; aside?: React.ReactNode; rows: { key: string; name: string; note: string }[] }>) {
-  return (
-    <section className={PANEL} aria-label={title}>
-      <div className={HEAD}><h2 className="text-sm font-bold">{title}</h2>{aside}</div>
-      <ul className="px-4 py-2">{rows.map((r) => <li key={r.key} className="flex justify-between gap-3 py-1 text-sm"><span className="min-w-0 truncate">{r.name}</span><span className="shrink-0 text-muted">{r.note}</span></li>)}</ul>
-    </section>
-  );
+const battery = (m: NetatmoModule): string => (m.battery == null ? "-" : `${Math.round(m.battery)} %`);
+const OWN_COLUMN = new Set(["temperature", "humidity", "co2"]);
+
+function Sensors({ list, curves }: Readonly<{ list: NetatmoModule[]; curves: Curves }>) {
+  const { sorted, ...sort } = useSort(list, moduleKey, "");
+  const cells = (m: NetatmoModule): ReactNode[] => {
+    const said = new Map(measures(m).map((x) => [x.key, x.value])), co2 = numberOf(m, "co2");
+    return [
+      <NameCell key="n" icon={Thermometer} name={m.name} sub={m.room} />,
+      <b key="t" className="font-mono text-base tabular-nums">{said.get("temperature") ?? "-"}</b>,
+      <SparkLine key="c" points={curves[m.id ?? ""]?.temperature} label={(lo, hi) => tx("{0} sur 24 h : de {1} à {2}", m.name, lo, hi)} />,
+      said.get("humidity") ?? "-",
+      <span key="o" className={co2 === null ? "" : TONE_TEXT[co2Tone(co2)]}>{said.get("co2") ?? "-"}</span>,
+      <span key="r" className="text-xs text-muted">{measures(m).filter((x) => !OWN_COLUMN.has(x.key)).map((x) => `${x.label} ${x.value}`).join(" · ") || "-"}</span>,
+      battery(m), <State key="s" m={m} />,
+    ];
+  };
+  return <TableCard title={tx("Pièce par pièce")} tone="info" zebra sort={sort} tableWidth="min-w-[960px]"
+    cols={[{ label: tx("Capteur"), k: "name", className: "w-[18%]" }, { label: tx("Température"), k: "temperature", className: "w-32" }, { label: tx("Courbe 24 h") }, { label: tx("Humidité"), k: "humidity", className: "w-28" },
+      { label: "CO2", k: "co2", className: "w-28" }, { label: tx("Autres mesures"), className: "w-[20%]" }, { label: tx("Pile"), k: "battery", className: "w-20" }, { label: tx("État"), k: "state", className: "w-28" }]}
+    rows={sorted.map(cells)} rowKeys={sorted.map(keyOf)} />;
 }
 
+/** Shutters and blinds: how far each one is open */
+function Covers({ shutters, blinds }: Readonly<{ shutters: NetatmoModule[]; blinds: NetatmoModule[] }>) {
+  const list = useMemo(() => [...shutters, ...blinds], [shutters, blinds]);
+  const { sorted, ...sort } = useSort(list, moduleKey, "");
+  const cells = (m: NetatmoModule): ReactNode[] => {
+    const open = numberOf(m, "current_position");
+    return [
+      <NameCell key="n" icon={Blinds} name={m.name} />, blinds.includes(m) ? tx("Store extérieur") : tx("Volet roulant"), m.room || "-",
+      <span key="p" className="flex items-center gap-3"><span className="block h-2 min-w-20 flex-1 overflow-hidden rounded-full bg-bg2">{open !== null && <GradientFill pct={open} />}</span><span className="w-32 whitespace-nowrap">{shutterState(m)}</span></span>,
+      <State key="s" m={m} />,
+    ];
+  };
+  return <TableCard title={tx("Volets et stores")} tone="info" zebra sort={sort} tableWidth="min-w-[720px]"
+    cols={[{ label: tx("Nom"), k: "name", className: "w-[26%]" }, { label: tx("Type"), className: "w-36" }, { label: tx("Pièce"), k: "room", className: "w-40" }, { label: tx("Ouverture"), k: "current_position" }, { label: tx("État"), k: "state", className: "w-28" }]}
+    rows={sorted.map(cells)} rowKeys={sorted.map(keyOf)} />;
+}
 
-const place = (m: NetatmoModule, note: string) => [m.room, note].filter(Boolean).join(" · ");
+type HeatedRoom = HouseRead["rooms"][number];
+const degrees = (v: number | null): string => (v == null ? "-" : `${v.toLocaleString(LOCALE, { maximumFractionDigits: 1 })}°`);
+const gapOf = (r: HeatedRoom): number | null => (r.temperature == null || r.setpoint == null ? null : r.temperature - r.setpoint);
 
-export function Netatmo({ snap }: Readonly<{ snap: Snapshot }>) {
+function heatingKey(r: HeatedRoom, k: string): string | number {
+  if (k === "gap") return gapOf(r) ?? -999;
+  return k === "temperature" || k === "setpoint" ? r[k] ?? -999 : r.name.toLowerCase();
+}
+
+function Heating({ rooms }: Readonly<{ rooms: HeatedRoom[] }>) {
+  const { sorted, ...sort } = useSort(rooms, heatingKey, "");
+  return <TableCard title={tx("Chauffage")} tone="info" zebra sort={sort}
+    cols={[{ label: tx("Pièce"), k: "name" }, { label: tx("Température"), k: "temperature" }, { label: tx("Consigne"), k: "setpoint" }, { label: tx("Écart"), k: "gap" }]}
+    rows={sorted.map((r) => [<NameCell key="n" icon={Flame} name={r.name} />, <b key="t" className="font-mono text-base tabular-nums">{degrees(r.temperature)}</b>, degrees(r.setpoint), degrees(gapOf(r))])} rowKeys={sorted.map((r) => r.name)} />;
+}
+
+function Others({ list }: Readonly<{ list: NetatmoModule[] }>) {
+  const { sorted, ...sort } = useSort(list, moduleKey, "");
+  return <TableCard title={tx("Autres appareils")} tone="info" zebra sort={sort}
+    cols={[{ label: tx("Appareil"), k: "name" }, { label: tx("Pièce"), k: "room" }, { label: tx("Pile"), k: "battery" }, { label: tx("État"), k: "state" }]}
+    rows={sorted.map((m) => [<NameCell key="n" icon={Cpu} name={m.name} />, m.room || "-", battery(m), <State key="s" m={m} />])} rowKeys={sorted.map(keyOf)} />;
+}
+
+export function Netatmo({ snap, part = "" }: Readonly<{ snap: Snapshot; part?: string }>) {
   const h = house(snap), curves = useCurves(h.sensors), src = houseSource(snap) ?? { name: "Netatmo", logo: "netatmo" };   // Home Assistant when it is the only source
-  const colors = new Map(h.sensors.map((m, i) => [m.id ?? m.name, COLORS[i % COLORS.length]]));
+  const colors = new Map(h.sensors.map((m, i) => [keyOf(m), COLORS[i % COLORS.length]]));
+  const measured = METRICS.filter((mt) => h.sensors.some((m) => numberOf(m, mt.key) !== null));
+  const covers = h.shutters.length + h.blinds.length;
   return (
-    <div className="flex flex-col gap-5 py-4">
-      <PageHead icon={House} logo={appIcon([src.logo])} title={src.name} tags={null} actions={snap.me.role === "admin" ? <ConnectorsLink types={["netatmo"]} /> : undefined} />
-      <section>
-        <h2 className="text-2xl font-extrabold leading-tight sm:text-3xl">{h.title}</h2>
-        <p className="mt-1.5 text-[15px] text-muted">{h.text}</p>
-      </section>
-      <nav className="flex gap-2.5 overflow-x-auto pb-1" aria-label={tx("Chiffres clés")}>
-        {h.tiles.map((t) => <StatTile key={t.label} n={t.value} label={t.label} sub={t.sub} tone={t.tone} />)}
-      </nav>
-      <div className="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-        {METRICS.map((mt) => <Chart key={mt.key} metric={mt} sensors={h.sensors.filter((m) => typeof m.values[mt.key] === "number")} curves={curves} colors={colors} />)}
-      </div>
-      <section aria-label={tx("Pièce par pièce")}>
-        <h2 className="mb-2.5 text-base font-bold">{tx("Pièce par pièce")}</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{h.sensors.map((m) => <Room key={m.id ?? m.name} m={m} series={curves[m.id ?? ""]} color={colors.get(m.id ?? m.name) ?? ORANGE} />)}</div>
-      </section>
-      <div className="grid items-start gap-3 md:grid-cols-2 2xl:grid-cols-3">
-        {h.shutters.length > 0 && <Shutters list={h.shutters} title={tx("Volets roulants")} />}
-        {h.blinds.length > 0 && <Shutters list={h.blinds} title={tx("Stores extérieurs")} />}
-        {(h.rooms.length > 0 || h.others.length > 0) && (
-          <div className="grid gap-3">
-            {h.rooms.length > 0 && <Heating rooms={h.rooms} />}
-            {h.others.length > 0 && <Plain title={tx("Autres appareils")} rows={h.others.map((m) => ({ key: m.id ?? m.name, name: m.name, note: place(m, moduleState(m).label) }))} />}
-          </div>
-        )}
-      </div>
-      <CamerasLink n={h.cameras.length} />
-    </div>
+    <BrandPage snap={snap} name={src.name} logo={src.logo} connector="netatmo" base="domotique/netatmo" part={part} issues={houseIssues(h)}
+      devices={h.sensors.length + covers + h.others.length} cameras={h.cameras.length}
+      tabs={[
+        { id: "sensors", label: tx("Capteurs"), icon: Thermometer, n: h.sensors.length, body: <Sensors list={h.sensors} curves={curves} /> },
+        { id: "curves", label: tx("Courbes sur 24 h"), icon: ChartLine, n: measured.length, body: (
+          <div className="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">{measured.map((mt) => <Chart key={mt.key} metric={mt} sensors={h.sensors.filter((m) => numberOf(m, mt.key) !== null)} curves={curves} colors={colors} />)}</div>) },
+        { id: "covers", label: tx("Volets et stores"), icon: Blinds, n: covers, body: <Covers shutters={h.shutters} blinds={h.blinds} /> },
+        { id: "heating", label: tx("Chauffage"), icon: Flame, n: h.rooms.length, body: <Heating rooms={h.rooms} /> },
+        { id: "others", label: tx("Autres appareils"), icon: Cpu, n: h.others.length, body: <Others list={h.others} /> },
+      ]}
+      empty={<Empty>{tx("Aucun appareil lu : relie le connecteur Netatmo ou Home Assistant dans Connecteurs.")}</Empty>} />
   );
 }

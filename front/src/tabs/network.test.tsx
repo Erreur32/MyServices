@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
 import { hasNetwork } from "../lib/network";
 import { Network } from "./Network";
@@ -22,40 +22,59 @@ const snap = {
   },
 } as unknown as Snapshot;
 
-// A minimal localStorage: the folded sections are remembered there ([] = the person unfolded everything)
-const stored = new Map<string, string>();
-Object.defineProperty(globalThis, "localStorage", { value: { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v), removeItem: (k: string) => void stored.delete(k) }, configurable: true });
-afterEach(() => stored.clear());
+const show = (route: string, of: Snapshot = snap, initial?: Record<string, string[]>) => renderToStaticMarkup(<Network snap={of} onMachine={() => undefined} route={route} initial={initial} />);
+const lan = (over: object, cards: object[] = []) => ({ ...snap, data: { ...snap.data, network: [{ ...snap.data.network![0], ...over }], services_status: cards } }) as unknown as Snapshot;
 
 describe("onglet Réseau", () => {
-  it("par défaut tout est plié sauf l'accès Internet et les passerelles ; le menu reste là", () => {
-    const html = renderToStaticMarkup(<Network snap={snap} onMachine={() => undefined} route="#network/list" />);
-    expect(html).toContain("Freebox (via MynetworK)");              // the open section
-    expect(html).not.toContain('<b class="text-txt">UCG</b>');       // the equipment table is folded
-    expect(html).not.toContain("LG");                               // so is the device list
-    for (const t of ["Équipements réseau", "Clients par borne ou switch", "Appareils du réseau", "Tout déplier"]) expect(html, t).toContain(t);   // headers and menu stay
-    expect(html).toContain('aria-expanded="true"');
-    expect(html).toContain('aria-expanded="false"');
-  });
-  it("si la personne a tout déplié, tout s'affiche", () => {
-    stored.set("ms.network.folded", "[]");
-    expect(renderToStaticMarkup(<Network snap={snap} onMachine={() => undefined} route="#network/list" />)).toContain("LG");
-  });
-  it("tiles, Internet card, equipment merged by MAC, clients by uplink, devices", () => {
-    stored.set("ms.network.folded", "[]");   // everything unfolded to read it all
+  it("the list: clients under their access point or switch, no Internet card nor equipment table", () => {
     expect(hasNetwork(snap)).toBe(true);
-    const html = renderToStaticMarkup(<Network snap={snap} onMachine={() => undefined} route="#network/list" />);
-    for (const t of ["Freebox (via MynetworK)", "UniFi Network", "Passerelle", "1/2 en ligne", "« Borne salon » hors ligne", "« UCG » : mise à jour disponible", "UDMA6A8", "Borne salon", "port 5", "Maison · -60 dBm", "LG", "Monitor", "1/2"]) expect(html, t).toContain(t);
-    expect(html.match(/<b class="text-txt">UCG<\/b>/g)?.length).toBe(1);   // MynetworK and the UniFi connector: one row
-    expect(html.indexOf("Freebox (via MynetworK)")).toBeLessThan(html.indexOf("UniFi Network"));   // side by side at the top, Freebox first
+    const html = show("#network/list");
+    for (const t of ["Phone", "10.0.0.20", "Maison", "-60 dBm", ">5</td>", "Borne salon", "Signal", "Port"]) expect(html, t).toContain(t);
+    for (const t of ["Freebox (via MynetworK)", "UDMA6A8", ">LG<"]) expect(html, t).not.toContain(t);   // the box, the UniFi page, the other tab
+    expect(html).toMatch(/aria-selected="true"[^>]*>.*?Clients/);
   });
-  it("opened from the menu's dot: the list on « Alerts », only the rows in alert, no « To watch » page", () => {
-    const html = renderToStaticMarkup(<Network snap={snap} onMachine={() => undefined} route="#network" initial={{ alert: ["on"] }} />);
-    for (const t of ["Borne salon", "UCG", "1/2", "Équipements en ligne", "Accès Internet", "Appareils actifs : 3/10", "tous suivis"]) expect(html, t).toContain(t);
-    expect(html).toMatch(/aria-pressed="true"[^>]*>.*?en alerte/);   // the Alerts chip is ticked
-    expect(html).not.toContain(">LG<");   // a device online is no alert
-    expect(html).not.toContain("À surveiller");
-    expect(renderToStaticMarkup(<Network snap={snap} onMachine={() => undefined} route="#network/watch" />)).toMatch(/aria-pressed="true"[^>]*>.*?en alerte/);   // the old address
+  it("a frame of clients grows with its rows, and only a very long one scrolls", () => {
+    const of = (n: number) => show("#network/list", lan({ unifi: { devices: [], clients: Array.from({ length: n }, (_, i) => ({ name: `c${i}`, ip: `10.0.1.${i}`, mac: `cc:${i}`, wired: true, switch_port: n - i })) } }));
+    expect(of(30)).not.toContain("overflow-y-auto");
+    expect(of(31)).toContain("overflow-y-auto");
+    expect(of(3).indexOf(">c2<")).toBeLessThan(of(3).indexOf(">c0<"));   // the ports in order
+  });
+  it("the devices have their own address, with the figures that filter them", () => {
+    const html = show("#network/list/devices");
+    for (const t of ["LG", "Proxmox", "pas suivie", "1/2", "Pas suivis"]) expect(html, t).toContain(t);
+    expect(html).not.toContain("-60 dBm");
+  });
+  it("what needs a look stands on top, with the page that shows it", () => {
+    const html = show("#network/list");
+    for (const t of ["1 équipement hors ligne", "Borne salon", "1 équipement à mettre à jour", "UCG", 'href="#network/unifi"']) expect(html, t).toContain(t);
+    expect(html.indexOf("hors ligne")).toBeLessThan(html.indexOf("à mettre à jour"));   // red first
+    expect(html).toContain("À regarder");
+  });
+  it("nothing to look at: nothing said", () => {
+    expect(show("#network/list", lan({ unifi: null }))).not.toContain("À regarder");
+  });
+  it("the UniFi page tells the updates above its cards, with the version on offer", () => {
+    const html = show("#network/unifi", lan({ unifi: { devices: [{ name: "UCG", mac: "aa:00", state: "connected", version: "5.1", upgradable: true, upgrade_to_firmware: "5.2" }], clients: [] } }));
+    expect(html).toContain("UCG (5.1 → 5.2)");
+  });
+  it("the menu's dot, or the old « To watch » address: the clients with a weak signal are filtered, when there are some", () => {
+    const weak = lan({ unifi: { devices: [], clients: [{ name: "Doorbell", ip: "10.0.0.40", mac: "bb:03", wired: false, signal_dbm: -80 }, { name: "Phone", ip: "10.0.0.20", mac: "bb:02", wired: false, signal_dbm: -60 }] } });
+    for (const html of [show("#network", weak, { alert: ["on"] }), show("#network/watch", weak)]) {
+      expect(html).toContain("1 client en Wi-Fi faible");
+      expect(html).not.toContain(">Phone<");
+    }
+    expect(show("#network", snap, { alert: ["on"] })).toContain(">Phone<");   // no weak one: nothing hidden
+  });
+  it("a connector that fails is told, the Freebox not twice", () => {
+    const html = show("#network/list", lan({ ok: false, message: "timeout" }, [{ connector: "freebox", name: "lan", label: "Freebox (via MynetworK)", ok: false }, { connector: "opnsense", name: "fw", label: "OPNsense", ok: false, message: "refused" }]));
+    expect(html).toContain("timeout");
+    expect(html).toContain("refused");
+    expect(html).not.toContain("Freebox (via MynetworK)");
+  });
+  it("neither client nor device: the card of the source stands alone", () => {
+    const html = show("#network/list", lan({ devices: [], unifi: null }, [{ connector: "tailscale", name: "t", label: "Tailscale", ok: true, stale: false, message: "OK", facts: [{ label: "Machines", value: "5/7" }], problems: [] }]));
+    expect(html).toContain("5/7");
+    expect(html).not.toContain('role="tablist"');
   });
   it("hidden without any network source", () => {
     expect(hasNetwork({ data: { network: [], services_status: [] } } as unknown as Snapshot)).toBe(false);
@@ -64,12 +83,12 @@ describe("onglet Réseau", () => {
     const html = renderToStaticMarkup(<Network snap={snap} onMachine={() => undefined} route="#network/unifi" />);
     expect(html).not.toContain("Sous-menu du réseau");
     expect(html).not.toContain("Clients par borne ou switch");   // that list is its own view
-    expect(html).not.toContain("Borne salon</");   // « To watch » too
   });
   it("sans UniFi, Freebox ni MynetworK : une adresse vers UniFi ouvre la liste", () => {
     const bare = { ...snap, data: { ...snap.data, services_status: [], network: [{ connector: "netalertx", name: "n", label: "NetAlertX", ok: true, stale: false, message: "OK",
       devices: [{ ip: "10.0.0.9", hostname: "tv", vendor: "LG", status: "online", ports: [] }] }] } } as unknown as Snapshot;
     const html = renderToStaticMarkup(<Network snap={bare} onMachine={() => undefined} route="#network/unifi" />);   // a link to UniFi, the source is gone since
-    expect(html).toContain("Appareils du réseau");
+    expect(html).toContain("LG");
+    expect(html).not.toContain('role="tablist"');   // one tab only: no bar
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
 import type { Host, ServiceStatus } from "../types";
-import { cameraPlace, hasStream, recorderAt, streamAlerts, streamCameras, streamCards, streamFigures, streamFlows, streamStorage } from "./video";
+import { cameraPlace, hasStream, streamAlerts, streamCameras, streamCards, streamFigures, streamFlows, streamRecorders, streamStorage } from "./video";
 
 const host = (h: Partial<Host>): Host => ({ id: 1, type: "local", enabled: true, domains: [], backend: { up: true, ms: 1 }, ...h } as Host);
 const conn = (c: Partial<ServiceStatus>): ServiceStatus => ({ connector: "x", name: "x", label: "X", ok: true, stale: false, message: "OK", ...c });
@@ -84,13 +84,20 @@ describe("Video page", () => {
   });
 });
 
-describe("the recorder of a device", () => {
-  const row = (connector: string) => ({ connector, instance: connector, name: connector, stream: { role: "nvr", engine: connector, snapshot: true, cameras: [{ name: `${connector} cam`, ip: "10.0.0.5", up: true }] } });
-  it("takes a recorder before the Tapo connector's own picture", () => {
-    const snap = { data: { services_status: [row("tapo"), row("frigate")] } } as unknown as Snapshot;
-    expect(recorderAt(snap, "10.0.0.5")?.connector).toBe("frigate");
+describe("Recordings page", () => {
+  const tapo = conn({ connector: "tapo", name: "t", stream: { role: "nvr", engine: "Tapo", cameras: [{ name: "Cour", up: true, record: null, ip: "10.0.0.61" }] } });
+  const filmedBy = (record: boolean) => conn({ connector: "frigate", name: "f", stream: { role: "nvr", engine: "Frigate", cameras: [{ name: "cam32", up: true, record, ip: "10.0.0.61" }] } });
+  const read = (list: ServiceStatus[]) => { const cards = streamCards(snap([], list)), cams = streamCameras(cards); return { cards, cams, rows: streamRecorders(cards, cams).map((r) => [r.card.title, r.recording, r.cams.length]) }; };
+  it("a tool that does not say whether it records is not counted as not recording", () => { expect(read([tapo]).rows).toEqual([["Tapo", null, 1]]); });
+  it("a camera read by two tools is one camera, on the line of the one that records", () => {
+    const { cams, rows } = read([tapo, filmedBy(true)]);
+    expect(cams.map((c) => [c.name, c.card.title, c.also.map((x) => x.name)])).toEqual([["cam32", "Frigate", ["Cour"]]]);
+    expect(cams[0].place).toBe("ext");   // told by the name Tapo gives it
+    expect(rows).toEqual([["Frigate", 1, 1]]);
   });
-  it("falls back on the Tapo connector", () => {
-    expect(recorderAt({ data: { services_status: [row("tapo")] } } as unknown as Snapshot, "10.0.0.5")?.connector).toBe("tapo");
+  it("a tool wired twice shows once, two tools of the same kind on two machines show both", () => {
+    const at = (name: string, url: string) => ({ ...filmedBy(true), name, instance: name, url });
+    expect(read([at("a", "http://10.0.0.20:5000"), at("b", "http://10.0.0.20:8971")]).rows).toEqual([["Frigate", 1, 1]]);
+    expect(read([at("a", "http://10.0.0.20:5000"), at("b", "http://10.0.0.21:5000")]).cards).toHaveLength(2);
   });
 });

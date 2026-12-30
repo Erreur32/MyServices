@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { norm } from "./format";
+import type { Tone } from "./level";
 
 export interface Facet<T> {
   key: string;
@@ -18,6 +19,8 @@ export interface Facet<T> {
   quiet?: string[];
   /** Repère visuel devant la pastille d'une valeur : point de couleur, logo ou icône du service */
   mark?: (v: string) => ReactNode;
+  /** Colour of the label of a value (its dot, and its tint once on) */
+  tone?: (v: string) => Tone;
 }
 
 export interface Chip {
@@ -40,6 +43,18 @@ export function chipKeys<T>(f: Facet<T>, counts: Map<string, number>, selected: 
   return keys.filter((v) => !f.quiet?.includes(v) || selected.includes(v));
 }
 
+/** Whether a facet can narrow the items: two answers or more, or one that some of them do not give */
+export function splits<T>(f: Facet<T>, items: T[]): boolean {
+  const seen = new Set<string>();
+  let without = false;
+  for (const it of items) {
+    const got = values(f, it);
+    without ||= !got.length;
+    got.forEach((v) => seen.add(v));
+  }
+  return seen.size > 1 || (seen.size === 1 && without);
+}
+
 function matches<T>(item: T, facets: Facet<T>[], sel: Selected, skip?: string): boolean {
   return facets.every((f) => f.key === skip || !sel[f.key]?.length || values(f, item).some((v) => sel[f.key].includes(v)));
 }
@@ -52,8 +67,8 @@ export function searchHit(text: string, query: string): boolean {
   return words.every((w) => hay.includes(w));
 }
 
-export function useFilter<T>(items: T[], facets: Facet<T>[], text: (item: T) => string, initial: Selected = {}) {
-  const [query, setQuery] = useState("");
+export function useFilter<T>(items: T[], facets: Facet<T>[], text: (item: T) => string, initial: Selected = {}, initialQuery = "") {
+  const [query, setQuery] = useState(initialQuery);
   const [sel, setSel] = useState<Selected>(initial);
 
   const found = useMemo(() => items.filter((it) => searchHit(text(it), query)), [items, query, text]);
@@ -67,6 +82,7 @@ export function useFilter<T>(items: T[], facets: Facet<T>[], text: (item: T) => 
     return { facet: f, chips: keys.map((v): Chip => ({ value: v, label: f.name ? f.name(v) : v, count: counts.get(v)!, on: !!sel[f.key]?.includes(v) })) };
   }), [found, facets, sel]);
 
+  const useful = useMemo(() => facets.filter((x) => splits(x, items)).map((x) => x.key), [facets, items]);   // whatever is typed: the filters do not come and go with the search
   const toggle = (key: string, value: string) => setSel((s) => {
     const cur = s[key] || [];
     const next = cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value];
@@ -78,7 +94,7 @@ export function useFilter<T>(items: T[], facets: Facet<T>[], text: (item: T) => 
   const reset = () => { setSel({}); setQuery(""); };
   const active = Object.values(sel).reduce((n, v) => n + v.length, 0) + (query.trim() ? 1 : 0);
 
-  return { query, setQuery, shown, total: items.length, chips, toggle, only, reset, active, sel, setSel };
+  return { query, setQuery, shown, total: items.length, chips, toggle, only, reset, active, sel, setSel, useful };
 }
 
 /** Sort by column: a click sorts, a second click reverses. A column of numbers starts with the highest (the busiest, the most banned), a column of

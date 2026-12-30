@@ -1,8 +1,8 @@
-// Collecte › Connecteurs : services lus par leur API (NPM, Beszel, Uptime Kuma, Dozzle, Web-Check…), en
+// Sources de données › Connecteurs : services lus par leur API (NPM, Beszel, Uptime Kuma, Dozzle, Web-Check…), en
 // lecture seule. Formulaire généré depuis les champs déclarés par chaque connecteur, bouton Tester (sans
 // enregistrer), état au dernier passage. Ce qui est lu par SSH (Docker, process, AdGuard) : section Machines.
-import { AlertTriangle, Check, ChevronDown, ExternalLink, EyeOff, HelpCircle, Loader2, Package, Plug, Plus, RotateCcw, ScanSearch, Search, ShieldCheck, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type SubmitEvent, type ReactNode } from "react";
+import { AlertTriangle, Check, ChevronDown, ExternalLink, EyeOff, HelpCircle, Loader2, Package, Plug, Plus, RotateCcw, ScanSearch, ShieldCheck, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SubmitEvent, type ReactNode } from "react";
 import { LOGIN, LoginRequired, read, send, type Snapshot } from "../api";
 import { Overlay } from "../components/Overlay";
 import { askClose, closeEditor, edited, markDirty, onEdited, openEditor } from "../lib/editors";
@@ -10,9 +10,9 @@ import { Copyable, Field, NoteLine, Switch } from "../components/form";
 import { IconChoice } from "../components/IconChoice";
 import { SecretInput } from "../components/SecretInput";
 import { CameraAccounts } from "../components/CameraAccounts";
-import { act, danger, fieldFrame, fieldText, input, linkBtn, nameLink, primary, quiet, type Note } from "../lib/forms";
-import { FoldPanel } from "../components/FoldPanel";
-import { Badge, Card, Count, Dim, FilterSwitch, SearchBox, Th } from "../components/ui";
+import { act, danger, input, linkBtn, nameLink, primary, quiet, type Note } from "../lib/forms";
+import { ListCard, useListFilters } from "../components/ListFilters";
+import { Badge, Card, Count, Dim, Th } from "../components/ui";
 import { StatusLine } from "../components/ssh";
 import { useCollectTask } from "../components/ScheduleCard";
 import { useDiscoveries } from "../components/DiscoveryCard";
@@ -20,11 +20,11 @@ import type { AgentInfo, AgentsState, ConnectorField, ConnectorInstance, Connect
 import { cardNotice, cardsTitle, cardView, directLine, noticeTip, READ, TOOL, type CardNotice, type CardTone, type CardView } from "../lib/connectorCards";
 import { agentSummary } from "../lib/accessLists";
 import { AgentReading } from "../components/AgentRight";
-import { configFor, hasAgentMode, modeOf, readByAgent, readingAgent } from "../lib/connectorModes";
+import { configFor, hasAgentMode, modeOf, npmAdmin, offeredModes, readByAgent, readingAgent } from "../lib/connectorModes";
 import { readConnector, RereadButton } from "../components/Reread";
 import { pointedTo, prefilled, takeFocus, takePointed, takePrefill, type Prefill } from "../lib/connectorPrefill";
 import { tx } from "../lib/i18n";
-import { searchHit, useSort } from "../lib/filter";
+import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
 import { savedFor } from "../lib/savedFor";
 import { runningTip, stoppedTip } from "../lib/runState";
 import { fieldSize, ownLine, SIZE, type FieldSize } from "../lib/connectorFieldSize";
@@ -50,7 +50,7 @@ export const connectorsPart = (v?: string): ConnectorsPart => {
 const RUN_RANK: Record<string, number> = { true: 0, false: 2 };
 const MINE = "settings/connectors";
 const OFF = "*off";   // filters of « My connectors », beside the categories
-const listState = { view: "", find: "" };   // the filter and search of « My connectors », found again when back from a connector's page (Settings is mounted again on each address)
+const listState: { sel: Selected; query: string } = { sel: {}, query: "" };   // the filter and search of « My connectors », found again when back from a connector's page (Settings is mounted again on each address)
 /** The address of a connector's own page */
 // The page that shows what a connector reads
 const PAGE: Record<string, string> = {
@@ -89,6 +89,14 @@ function ReadElsewhere({ list, types, collect }: Readonly<{ list: ConnectorStatu
   );
 }
 
+const NO_TYPES: ConnectorType[] = [];
+const keyOfInstance = (i: ConnectorInstance) => `${i.type}/${i.name}`;
+const instanceText = (i: ConnectorInstance) => `${i.label} ${i.name} ${i.type}`;
+const typeText = (t: ConnectorType) => [t.label, t.type, BRANDS[t.type] ?? "", catName(t.category ?? ""), ...t.kinds.map((k) => KIND[k] || k)].join(" ");
+const STATE_NAME: Record<string, string> = { [READ]: tx("Lecture à revoir"), [TOOL]: tx("Signalé par l'outil"), [OFF]: tx("Coupés") };
+const TYPE_FACETS: Facet<ConnectorType>[] = [{ key: "cat", label: tx("Catégorie"), get: (t) => t.category ?? "", name: (c) => catName(c) }];
+const AddLink = () => <a href={`#${MINE}/available`} className={`${primary} py-1 no-underline`}><Plus size={14} />{tx("Ajouter un connecteur")}</a>;
+
 export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: ConnectorsPart }>) {
   const [prefill] = useState(takePrefill);
   const [focusKey] = useState(takeFocus);   // « type/nom » du connecteur à montrer (venu de Machines › Agents)
@@ -100,9 +108,21 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
   const [pointed] = useState(takePointed), [only, setOnly] = useState<string[]>([]), pointing = useRef(true);   // the connector button of a page: its connector opened, or its connectors alone
   const [linking, setLinking] = useState<Proposal | null>(null);   // service détecté à activer : son formulaire prend la place de la liste
   const [saved, setSaved] = useState<string[]>([]);   // detected services just activated: hidden at once, before any reload
-  const [cat, setCat] = useState(""), [query, setQuery] = useState("");   // category and search of the picker (empty: all)
-  const [view, setView] = useState(listState.view), [find, setFind] = useState(listState.find);   // filter and search of my connectors
-  useEffect(() => { listState.view = view; listState.find = find; }, [view, find]);
+  const views = useMemo(() => new Map((st?.instances ?? []).map((i) => [keyOfInstance(i), cardView(i, snap.data.services_status?.find((c) => c.connector === i.type && c.name === i.name))])), [st, snap.data.services_status]);
+  const facets = useMemo((): Facet<ConnectorInstance>[] => {
+    const category = new Map((st?.types ?? []).map((t) => [t.type, t.category ?? ""])), failing = [...views.values()].some((v) => v.tone === "bad");
+    const tones: Record<string, CardTone> = { [READ]: failing ? "bad" : "warn", [TOOL]: "info", [OFF]: "off" };
+    const stateOf = (i: ConnectorInstance) => { const src = views.get(keyOfInstance(i))?.source; return [...(src === "read" ? [READ] : []), ...(src === "tool" ? [TOOL] : []), ...(i.enabled ? [] : [OFF])]; };
+    return [
+      { key: "state", label: tx("Seulement"), get: stateOf, name: (v) => STATE_NAME[v] ?? v, order: [READ, TOOL, OFF], tone: (v) => tones[v] },
+      { key: "cat", label: tx("Catégorie"), get: (i) => category.get(i.type) ?? "", name: catName },
+    ];
+  }, [st, views]);
+  const own = useMemo(() => (st?.instances ?? []).filter((i) => !only.length || only.includes(i.type)), [st, only]);
+  const mineF = useFilter(own, facets, instanceText, listState.sel, listState.query), { sel, setSel, query: find, setQuery: setFind } = mineF;   // filter and search of my connectors
+  useEffect(() => { listState.sel = sel; listState.query = find; }, [sel, find]);
+  const mineFilters = useListFilters(mineF, { placeholder: tx("Chercher un connecteur"), aside: <AddLink /> });
+  const pickF = useFilter(st?.types ?? NO_TYPES, TYPE_FACETS, typeText), pickFilters = useListFilters(pickF, { placeholder: tx("Chercher un connecteur (nom, catégorie…)"), searchOpen: true });
   const [srcNote, setSrcNote] = useState<Note>(null), [changed, setChanged] = useState(false), [srcKey, setSrcKey] = useState(""), [toggling, setToggling] = useState("");   // toggling: the connector whose switch waits for the answer
   const collect = useCollectTask();
   const reload = useCallback(() => {
@@ -114,11 +134,11 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
         const target = pointedTo(s.instances, s.types, onMachines(s), pointed), focused = s.instances.find((i) => `${i.type}/${i.name}` === focusKey);
         const one = focused ?? target.one;
         if (one) openEditor({ kind: "connector", type: one.type, name: one.name });   // its window over the list
-        else if (pointed.category) setView(pointed.category);
-        else if (target.only.length) { setOnly(target.only); setView(""); setFind(""); }   // a filter left from before would hide them
+        else if (pointed.category) setSel({ cat: [pointed.category] });
+        else if (target.only.length) { setOnly(target.only); setSel({}); setFind(""); }   // a filter left from before would hide them
       })
       .catch((e) => (e instanceof LoginRequired ? location.replace(LOGIN) : setError(String(e.message || e))));
-  }, [pointed, focusKey]);
+  }, [pointed, focusKey, setSel, setFind]);
   useEffect(reload, [reload, snap.data.generated]);   // read again when a collection ends: states and versions up to date without F5
   useEffect(() => onEdited(reload), [reload]);   // a connector changed in its window
   useEffect(() => {   // its former page #settings/connectors/<type>/<name>: the list, its window over it
@@ -133,29 +153,19 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
   const readElsewhere = onMachines(st), pointedElsewhere = readElsewhere.filter((o) => only.includes(o.type));
   const picking = part === "available";
   const activating = linking ? st.types.find((t) => t.type === linking.connector) : undefined;
-  const key = (i: ConnectorInstance) => `${i.type}/${i.name}`;
   const cardOf = (i: ConnectorInstance) => snap.data.services_status?.find((c) => c.connector === i.type && c.name === i.name);
-  const views = new Map(st.instances.map((i) => [key(i), cardView(i, cardOf(i))]));
   const typeOf = (i: ConnectorInstance) => st.types.find((t) => t.type === i.type)!;
-  const sourced = (src: string) => st.instances.filter((i) => views.get(key(i))!.source === src).length, stopped = st.instances.filter((i) => !i.enabled).length, failing = [...views.values()].some((v) => v.tone === "bad");
-  const kept = (i: ConnectorInstance) => {
-    if (only.length && !only.includes(i.type)) return false;
-    if (view === READ) return views.get(key(i))!.source === "read";
-    if (view === TOOL) return views.get(key(i))!.source === "tool";
-    if (view === OFF) return !i.enabled;
-    return !view || typeOf(i).category === view;
-  };
-  const listed = st.instances.filter((i) => kept(i) && searchHit(`${i.label} ${i.name} ${i.type}`, find))
+  const listed = [...mineF.shown]
     .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }) || a.name.localeCompare(b.name));   // alphabetical, like the picker
   const card = (i: ConnectorInstance) => (
-          <InstanceCard key={`${i.type}/${i.name}`} inst={i} view={views.get(key(i))!} hosts={snap.data.hosts} devices={cardOf(i)?.devices} collect={collect} type={typeOf(i)} reload={reload}
+          <InstanceCard key={`${i.type}/${i.name}`} inst={i} view={views.get(keyOfInstance(i))!} hosts={snap.data.hosts} devices={cardOf(i)?.devices} collect={collect} type={typeOf(i)} reload={reload}
             toggling={toggling === `${i.type}/${i.name}`} toggleNote={srcKey === `${i.type}/${i.name}` ? srcNote : null} onForce={() => void act(() => send("PATCH", `connectors/settings/${i.type}/${encodeURIComponent(i.name)}`, { enabled: true, force: true }),
               tx("allumé sans test : relecture lancée"), setSrcNote).then((ok) => { if (ok) { setChanged(true); reload(); } })}
             onCollect={(on) => { setSrcKey(`${i.type}/${i.name}`); setSrcNote(null); setToggling(`${i.type}/${i.name}`); void act(() => send("PATCH", `connectors/settings/${i.type}/${encodeURIComponent(i.name)}`, { enabled: on }),
               on ? tx("allumé : relecture lancée") : tx("coupé : réglages gardés, plus rien de lu"), setSrcNote).then((ok) => { setToggling(""); if (ok) { setChanged(true); reload(); } }); }}
             open={false} locked={picking || !!adding} onOpen={() => openEditor({ kind: "connector", type: i.type, name: i.name })} onClose={closeEditor} onLeave={askClose} onDirty={markDirty} />
   );
-  const mine = (<div className="mt-5 grid grid-flow-dense gap-x-2.5 gap-y-4 [grid-template-columns:repeat(auto-fill,minmax(max(min(100%,18rem),calc((100%_-_3.125rem)/6)),1fr))]">
+  const mine = (<div className="grid grid-flow-dense gap-x-2.5 gap-y-4 [grid-template-columns:repeat(auto-fill,minmax(max(min(100%,18rem),calc((100%_-_3.125rem)/6)),1fr))]">
         {only.length > 0 && <button type="button" className={`${linkBtn} col-span-full justify-self-start`} onClick={() => setOnly([])}>{tx("Voir tous mes connecteurs")}</button>}
         {listed.length === 0 && pointedElsewhere.length === 0 && <p className="col-span-full py-4 text-center text-sm text-muted">{tx("Aucun connecteur ne correspond.")}</p>}
         {listed.map((i) => card(i))}
@@ -173,37 +183,21 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
   const form = type && <ConnectorForm key={type.type} type={type} hosts={snap.data.hosts} prefill={prefill?.type === type.type ? prefill : null} onSaved={reload} onDone={done} onCancel={() => setAdding("")} />;
   return (
     <div className="flex flex-col gap-4">
-      {part === "mine" && <FoldPanel icon={Plug} title={tx("Mes connecteurs")} pinned
-        extra={st.instances.length > 0 && <span className="min-w-0 text-xs leading-tight text-muted">{cardsTitle([...views.values()]).split(/(\d+)/).map((part, i) => (i % 2 ? <b key={part + i} className="text-sm text-txt">{part}</b> : part))}</span>}
-        center={st.instances.length > 0 && <SearchBox value={find} onChange={setFind} placeholder={tx("Chercher un connecteur")} count={[listed.length, st.instances.length]} />}
-        end={<a href={`#${MINE}/available`} className={`${primary} no-underline`}><Plus size={14} />{tx("Ajouter un connecteur")}</a>}>
+      {part === "mine" && <ListCard title={tx("Mes connecteurs")} n={listed.length} tools={st.instances.length > 0 ? mineFilters.tools : <span className="ml-auto"><AddLink /></span>} panel={mineFilters.panel}><div className="flex flex-col gap-3 p-4">
+        {st.instances.length > 0 && <p className="text-xs text-muted">{cardsTitle([...views.values()]).split(/(\d+)/).map((part, i) => (i % 2 ? <b key={part + i} className="text-sm text-txt">{part}</b> : part))}</p>}
         {form}
         {st.instances.length === 0 && !type && (
           <p className="mt-3 text-sm text-muted">{tx("Aucun connecteur pour l'instant. Cliquez sur « Ajouter un connecteur » : les outils que MyServices sait lire s'affichent en petites cartes.")}</p>
         )}
-        {st.instances.length > 0 && <>
-          <div className="flex flex-wrap items-start gap-x-3 gap-y-2 [&:not(:first-child)]:mt-3">
-            <CategoryChips types={st.instances.map(typeOf)} cat={view} setCat={setView} extra={[[READ, tx("Lecture à revoir"), sourced("read"), failing ? "bad" : "warn"], [TOOL, tx("Signalé par l'outil"), sourced("tool"), "info"], [OFF, tx("Coupés"), stopped, "off"]]} />
-          </div>
-          {mine}
-        </>}
-      </FoldPanel>}
+        {st.instances.length > 0 && mine}
+      </div></ListCard>}
       {part === "mine" && pointedElsewhere.length > 0 && <ReadElsewhere list={pointedElsewhere} types={st.types} collect={collect} />}
       {part === "read" && <ReadElsewhere list={readElsewhere} types={st.types} collect={collect} />}
-      {picking && <Card>
-        <h2 className="flex items-center gap-2 font-bold"><Plus size={16} />{tx("Connecteurs disponibles")}</h2>
+      {picking && <ListCard title={tx("Connecteurs disponibles")} n={pickF.shown.length} tools={!type && pickFilters.tools} panel={!type && pickFilters.panel}><div className="p-4">
         {form}
         {!type && (
-          <label className={`mt-3 flex max-w-md items-center gap-2 px-3 py-2 ${fieldFrame}`}>
-            <Search size={16} className="text-field-txt/75" aria-hidden />
-            <input type="search" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tx("Chercher un connecteur (nom, catégorie…)")}
-              className={`w-full bg-transparent ${fieldText}`} />
-          </label>
-        )}
-        {!type && <CategoryChips types={st.types} cat={cat} setCat={setCat} />}
-        {!type && (
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label={tx("Connecteurs disponibles")}>
-            {st.types.filter((t) => (!cat || t.category === cat) && searchHit([t.label, t.type, BRANDS[t.type] ?? "", catName(t.category ?? ""), ...t.kinds.map((k) => KIND[k] || k)].join(" "), query))
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label={tx("Connecteurs disponibles")}>
+            {[...pickF.shown]
               .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" })).map((t) => {
               const icon = appIcon([t.label]), n = st.instances.filter((i) => i.type === t.type).length, ssh = readElsewhere.filter((o) => o.type === t.type).length;
               return (
@@ -225,7 +219,7 @@ export function Connectors({ snap, part }: Readonly<{ snap: Snapshot; part: Conn
             })}
           </ul>
         )}
-      </Card>}
+      </div></ListCard>}
       {part === "detected" && !activating && <DetectedServices apps={(snap.data.detected_apps ?? []).filter((p) => !saved.includes(discoveryId(p)))} instances={st.instances} types={st.types}
         machines={snap.data.machine_list} dockerOk={new Set((snap.data.connectors ?? []).filter((c) => c.type === "docker" && c.ok && c.ip).map((c) => c.ip!))} onOpen={setLinking} />}
       {part === "detected" && activating && linking && (   // a found service to link: its form in the page, in place of the list
@@ -252,22 +246,6 @@ const CATEGORY: Record<string, string> = {
   Système: tx("Système"), Sécurité: tx("Sécurité"), "Web / perso": tx("Web / perso"), Autre: tx("Autre"),
 };
 const catName = (c: string) => CATEGORY[c] ?? c;
-
-/** Picker filter: one switch per category, with its count, alphabetical */
-function CategoryChips({ types, cat, setCat, extra = [] }: Readonly<{ types: ConnectorType[]; cat: string; setCat: (c: string) => void; extra?: [string, string, number, CardTone][] }>) {
-  const counts = new Map<string, number>();
-  for (const t of types) if (t.category) counts.set(t.category, (counts.get(t.category) ?? 0) + 1);
-  const cats = [...counts.keys()].sort((a, b) => catName(a).localeCompare(catName(b)));
-  const more = extra.filter(([, , n]) => n > 0);
-  if (cats.length < 2 && !more.length) return null;
-  return (
-    <fieldset className={`flex flex-wrap gap-1.5 ${extra.length ? "" : "mt-3"}`} aria-label={tx("Catégorie")}>
-      <FilterSwitch on={!cat} count={types.length} label={tx("Toutes")} onClick={() => setCat("")} />
-      {more.map(([id, label, n, tone]) => <FilterSwitch key={id} on={cat === id} count={n} mark={<span className={`h-2 w-2 rounded-full ${DOT[tone]}`} aria-hidden />} label={label} onClick={() => setCat(cat === id ? "" : id)} />)}
-      {cats.map((c) => <FilterSwitch key={c} on={cat === c} count={counts.get(c)} label={catName(c)} onClick={() => setCat(cat === c ? "" : c)} />)}
-    </fieldset>
-  );
-}
 
 /** Réponse de l'essai d'un connecteur : message, version et ce que la lecture a rapporté (preuve que le connecteur lit vraiment) */
 interface TestOut { ok: boolean; message: string; version: string | null; version_tested: boolean | null; found?: { name: string; count: number }[] }
@@ -703,11 +681,13 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
   useEffect(() => { if (type.modes?.length) read<MachinesSettings>("machines/settings").then((m) => setAliases(m.aliases)).catch(() => undefined); }, [type.modes]);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   useEffect(() => { if (hasAgentMode(type.type)) read<AgentsState>("agents").then((a) => setAgents(agentSummary(a.agents).live)).catch(() => undefined); }, [type.type]);
-  const reader = mode === "agent" ? undefined : readingAgent(type.type, agents, conf, aliases);   // its machine's agent already reads it: the better way
+  const modes = offeredModes(type, inst?.config);
+  const reader = mode === "agent" || !modes.some((m) => m.id === "agent") ? undefined : readingAgent(type.type, agents, conf, aliases);   // its machine's agent already reads it: the better way
   const agentIp = readByAgent(type.type, mode, conf);
   const pickMode = (id: string) => {
     setMode(id);
     if (id === "ssh" && !conf.url) setConf((c) => ({ ...c, url: "http://127.0.0.1:81" }));  // vu de la machine de NPM
+    if (id === "direct" && modeDef?.legacy && !conf.url) setConf((c) => ({ ...c, url: npmAdmin(c.agent) }));
     if (id === "agent" && reader) setConf((c) => ({ ...c, agent: reader.ip }));
   };
   const body = (collect = true) => ({ name, config: configFor(type, mode, conf), original: inst?.name ?? null, collect });
@@ -752,13 +732,17 @@ export function ConnectorForm({ type, inst, prefill, found, hosts, devices = [],
         <div className="flex flex-col gap-2.5">
           <span className="text-sm text-muted">{tx("Comment MyServices lit ce service")}</span>
           <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={tx("Comment MyServices lit ce service")}>
-            {(type.modes ?? []).map((m) => (
+            {modes.map((m) => (
               <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} onClick={() => pickMode(m.id)}
                 className={`flex-1 whitespace-nowrap rounded-lg border px-3 py-1.5 text-center text-sm font-semibold ${modeLook(mode === m.id, m.id === "agent", !!reader)}`}>{tx(m.label)}</button>
             ))}
           </div>
           {reader && <p className="rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-sm">{tx("L'agent de {0} sait déjà lire ce service. Choisissez « Agent Machine » : ni SSH ni compte ici.", reader.name)}</p>}
           <InfoNote>{tx(modeDef.help)}</InfoNote>
+          {modeDef.legacy && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-warn/40 bg-warn/5 px-3 py-2 text-sm">
+            <p className="min-w-0 flex-1">{tx("L'agent ne lira plus Nginx Proxy Manager dans une prochaine version. L'API donne les mêmes listes : il faut un compte NPM en lecture seule, sans double authentification.")}</p>
+            <button type="button" className={quiet} onClick={() => pickMode("direct")}>{tx("Passer à l'API")}</button>
+          </div>}
         </div>
       )}
       <FieldGroup title={tx("Obligatoire")}>

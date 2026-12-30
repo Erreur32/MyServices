@@ -23,6 +23,9 @@ import { MachineIcon } from "../components/MachineIcon";
 import type { Backups, Machine } from "../types";
 import { LocationForm, SetCopies, type CopyRow, type LocRow, type SshMachine } from "./BackupsCopies";
 import { foundOf, FoundCrons, FoundFolders, type FoundActions } from "./Backups";
+import { HeadTags } from "../components/HeadTags";
+import { PageFrame } from "../components/PageFrame";
+import { PageHead } from "../components/PageHead";
 import { PageHelp } from "../components/PageHelp";
 import { useRoute } from "../lib/route";
 import { InfoNote } from "../components/InfoNote";
@@ -576,34 +579,26 @@ export function BackupsSettings({ machines = [], backups, seen = {} }: Readonly<
       return ok;
     },
   };
-  const addCard = (
-      <Card>
-        <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-line">
-          <h2 className="mr-2 flex items-center gap-2 pb-2 font-bold"><SlidersHorizontal size={16} />{tx("Ajouter des sauvegardes")}</h2>
-          <div role="tablist" className="flex gap-1">
-            {addTabs.map(([id, label, n]) => (
-              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => location.replace(id === "sources" ? ADD : `${ADD}/${id}`)}
-                className={tabClass(tab === id)}>
-                {label}{n != null && <Badge tone={n ? "warn" : "off"}>{n}</Badge>}
-              </button>
-            ))}
-          </div>
-          <span className="ml-auto pb-2"><AddHelp tab={tab} /></span>
-        </div>
-        {tab === "sources" && SOURCES}
-        {tab === "folders" && <><FoundFolders rows={unfollowed.local} unlisted={unfollowed.unlisted} act={foundAct} />
-          <IgnoredList items={ignored.folders.map((x) => ({ key: `${x.host_id}|${x.path}`, text: <span><b>{x.machine}</b> <code className="font-mono text-xs">{x.path}</code></span>, back: () => void foundAct.ignore("folder", x.path, x.host_id, false) }))} />
-          {WHERE}</>}
-        {tab === "cron" && <><FoundCrons rows={unfollowed.crons} act={foundAct} />
-          <IgnoredList items={ignored.crons.map((l) => ({ key: l, text: <code className="break-all font-mono text-xs">{l}</code>, back: () => void foundAct.ignore("cron", l, "", false) }))} /></>}
-      </Card>
+  const head = <PageHead icon={HardDrive} title={tx("Ajouter des sauvegardes")} tags={<HeadTags counts={[plural(live.length, "jeu suivi", "jeux suivis"), plural(wired, "source branchée", "sources branchées")]} at={backups?.generated} />} actions={<AddHelp tab={tab} />} />;
+  const tabs = (
+    <div role="tablist" className="flex gap-1 border-b border-line">
+      {addTabs.map(([id, label, n]) => (
+        <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => location.replace(id === "sources" ? ADD : `${ADD}/${id}`)} className={tabClass(tab === id)}>
+          {label}{n != null && <Badge tone={n ? "warn" : "off"}>{n}</Badge>}
+        </button>
+      ))}
+    </div>
   );
   return (
-    <div className="flex flex-col gap-4">
-      <span className="text-sm text-muted">{plural(live.length, "jeu suivi", "jeux suivis")} · {plural(wired, "source branchée", "sources branchées")}</span>
+    <PageFrame head={head} tabs={tabs}>
       <NoteLine note={note} />
-      {addCard}
-    </div>
+      {tab === "sources" && <Card>{SOURCES}</Card>}
+      {tab === "folders" && <><FoundFolders rows={unfollowed.local} unlisted={unfollowed.unlisted} act={foundAct} />
+        <IgnoredList items={ignored.folders.map((x) => ({ key: `${x.host_id}|${x.path}`, text: <span><b>{x.machine}</b> <code className="font-mono text-xs">{x.path}</code></span>, back: () => void foundAct.ignore("folder", x.path, x.host_id, false) }))} />
+        {WHERE}</>}
+      {tab === "cron" && <><FoundCrons rows={unfollowed.crons} act={foundAct} />
+        <IgnoredList items={ignored.crons.map((l) => ({ key: l, text: <code className="break-all font-mono text-xs">{l}</code>, back: () => void foundAct.ignore("cron", l, "", false) }))} /></>}
+    </PageFrame>
   );
 }
 

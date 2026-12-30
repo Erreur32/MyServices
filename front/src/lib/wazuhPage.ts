@@ -1,9 +1,9 @@
 // Security › Wazuh: one row per Wazuh agent, matched to its MyServices machine (by IP, else by name), worst first; the average compliance.
 import type { Machine, ServiceStatus, WazuhMachine } from "../types";
+import { plain } from "./wazuh";
 
 export interface WazuhRow { ip: string; m: WazuhMachine; machine: Machine | null; score: number | null; vulns: number }
 
-const plain = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** The machine of an agent: the one with its IP, else the one of the same name (an agent in a container gives its inner IP) */
 export function machineOfAgent(ip: string, agent: string | null | undefined, machines: Machine[]): Machine | null {

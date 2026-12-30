@@ -24,7 +24,8 @@ class NPM(Connector):
         Field("api", "Chemin de npm-api.sh sur cette machine", help="ex. /home/vous/npm-api/npm-api.sh"),
         Field("agent", "IP de la machine de NPM (celle de son agent)", help="agent installé avec MSV_NPM=<chemin de npm-api.sh> ou MSV_NPM=install"),
     )
-    # Trois façons de lire NPM : la page ne montre que les champs utiles à celle choisie, et marque ceux qui sont requis
+    # Façons de lire NPM : la page ne montre que les champs utiles à celle choisie, et marque ceux qui sont requis. « legacy » : proposée
+    # seulement au connecteur déjà réglé ainsi (NPM quitte l'agent)
     modes = (
         {"id": "direct", "label": "API directe", "fields": ["url", "user", "password", "ip"], "required": ["url", "user", "password"],
          "help": "MyServices joint l'admin de NPM (port 81) depuis le conteneur, avec le compte NPM. Le plus simple si ce port est joignable."},
@@ -34,9 +35,8 @@ class NPM(Connector):
         {"id": "script", "label": "Script npm-api.sh", "fields": ["ssh", "api", "ip"], "required": ["api"],
          "help": "MyServices lance npm-api.sh (--json) sur la machine où il est installé (le script et son npm-api.conf gardent le compte NPM). "
                  "Le conteneur n'a pas ce script : choisissez la machine, ou installez-le d'ici."},
-        {"id": "agent", "label": "Agent Machine", "fields": ["agent", "ip"], "required": ["agent"],
-         "help": "L'agent de la machine lance npm-api.sh et envoie les listes dans son relevé : ni SSH, ni compte NPM dans MyServices. "
-                 "Installez l'agent avec MSV_NPM=<chemin de npm-api.sh> après « sudo env », ou MSV_NPM=install pour que l'installation pose le script."},
+        {"id": "agent", "label": "Agent Machine", "legacy": True, "fields": ["agent", "ip"], "required": ["agent"],
+         "help": "Ancienne façon, gardée pour ce connecteur le temps de passer à l'API : l'agent lance npm-api.sh et envoie les mêmes listes."},
     )
     setup_fields = ("url", "user", "password")
 

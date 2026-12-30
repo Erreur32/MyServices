@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
+import { tapoUnseen } from "../lib/tapo";
 import { Tapo } from "./Tapo";
 
 // The Tapo page rendered without a browser, from a connector row in the shape of data.json
@@ -13,9 +14,18 @@ const snap = {
 } as unknown as Snapshot;
 
 describe("Tapo page", () => {
+  it("one tab per kind of device: the plugs first, the others on their own address", () => {
+    const plugs = renderToStaticMarkup(<Tapo snap={snap} />), others = renderToStaticMarkup(<Tapo snap={snap} part="others" />);
+    expect(plugs).toContain("Allumée");
+    expect(plugs).not.toContain("19,4°");
+    for (const text of ["Chambre", "19,4° · 52 %", "En ligne"]) expect(others).toContain(text);
+  });
+
+  it("names the cameras without a camera account", () => { expect(tapoUnseen(snap)).toEqual(["C310"]); });
+
   it("shows the plug figures and the table, the cameras only as a link to the Video page", () => {
     const html = renderToStaticMarkup(<Tapo snap={snap} />);
-    for (const text of ["Prise bureau", "86", "1,84 kWh", "142 W", "192.0.2.21", "Compte Tapo connecté", "2 appareils Tapo", "1 caméra : voir Vidéo et caméras", "#stream/cameras"]) expect(html).toContain(text);
+    for (const text of ["Prise bureau", "86", "1,84 kWh", "142 W", "192.0.2.21", "2 appareils", "1 caméra : voir Vidéo et caméras", "#stream/cameras"]) expect(html).toContain(text);
     expect(html).not.toContain("C310");
   });
 

@@ -15,7 +15,7 @@ describe("ordre des hooks React", () => {
     for (const f of files(join(__dirname, ".."))) {
       let comp = "", early = 0;
       readFileSync(f, "utf-8").split("\n").forEach((l, i) => {
-        if (/^(export )?function [A-Z]\w*\(/.test(l)) { comp = l.slice(0, 50); early = 0; }
+        if (/^(export )?function [A-Z]\w*[<(]/.test(l)) { comp = l.slice(0, 50); early = 0; }
         else if (comp && /^ {2}if \(.*\) return\b/.test(l)) early ||= i + 1;
         else if (comp && early && /^ {2}(const .*= )?use[A-Z]\w*[<(]|^ {2}(useEffect|useMemo|useCallback)\(/.test(l)) bad.push(`${f.split("/src/")[1]}:${i + 1} (return ligne ${early}, ${comp})`);
       });

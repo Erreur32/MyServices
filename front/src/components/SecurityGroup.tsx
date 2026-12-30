@@ -1,4 +1,4 @@
-// The Security frame of the home page: the points of Security › Overview, counted the same way, each counter opening its page.
+// The Security frame of the home page: the points of Security › Diagnostic, counted the same way, each counter opening its page.
 import { ShieldCheck } from "lucide-react";
 import { useMemo } from "react";
 import type { Snapshot } from "../api";

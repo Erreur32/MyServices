@@ -1,5 +1,5 @@
 // Sauvegardes → Home Assistant : la sauvegarde automatique de Home Assistant se lit avec l'adresse et le jeton du
-// connecteur Home Assistant (Collecte › Connecteurs), sans rien ressaisir. « Vérifier » lit sans rien enregistrer.
+// connecteur Home Assistant (Sources de données › Connecteurs), sans rien ressaisir. « Vérifier » lit sans rien enregistrer.
 import { Home, Loader2, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { LOGIN, LoginRequired, send } from "../api";
@@ -41,7 +41,7 @@ export function BackupsHa({ state, reload }: Readonly<{ state: HaState; reload: 
       <h2 className="mb-1 flex items-center gap-2 font-bold"><Home size={16} />{tx("Home Assistant")}
         {state.followed && <Badge tone="ok">{tx("suivi")}</Badge>}</h2>
       {state.connectors.length === 0 ? (
-        <Dim>{tx("Aucun connecteur Home Assistant : ajoutez-le d'abord dans Collecte › Connecteurs (adresse et jeton), la sauvegarde s'y rattache ensuite.")}</Dim>
+        <Dim>{tx("Aucun connecteur Home Assistant : ajoutez-le d'abord dans Sources de données › Connecteurs (adresse et jeton), la sauvegarde s'y rattache ensuite.")}</Dim>
       ) : (
           <div className="flex flex-wrap items-end gap-3">
             {state.connectors.length > 1 && (

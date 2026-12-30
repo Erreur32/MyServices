@@ -32,7 +32,6 @@ export function hintId(text: string): string {
 }
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
-const hiddenIds = (): string[] => (cache ? cache.split(",") : []);
 
 export function hideHint(id: string) { write([...new Set([...read(), id])]); }
 export function showAllHints() { write([]); }
@@ -43,5 +42,3 @@ export function useHints(id: string): { hidden: boolean; count: number } {
   const ids = snapshot ? snapshot.split(",") : [];
   return { hidden: ids.includes(id), count: ids.length };
 }
-
-export const hiddenHintCount = (): number => hiddenIds().length;

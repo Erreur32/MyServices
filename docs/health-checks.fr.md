@@ -2,7 +2,7 @@
 
 # Contrôles de santé
 
-Chaque machine suivie reçoit un niveau (OK, à surveiller, critique) et, sur sa page, un cadre « À surveiller » qui dit pourquoi en mots simples, le plus grave d'abord. Lue par SSH toutes les 2 heures par défaut (Collecte › Tâches et horaires), ou par son agent toutes les 5 minutes.
+Chaque machine suivie reçoit un niveau (OK, à surveiller, critique) et, sur sa page, un cadre « À surveiller » qui dit pourquoi en mots simples, le plus grave d'abord. Lue par SSH toutes les 2 heures par défaut (Sources de données › Tâches et horaires), ou par son agent toutes les 5 minutes.
 
 | Contrôlé | Passe « à surveiller » ou « critique » quand |
 |---|---|

@@ -1,5 +1,7 @@
 // « Domotique › Tapo »: what the Tapo connector read (plugs with their power, cameras, lights, hub sensors), sorted for the page and the overview.
 import type { Snapshot } from "../api";
+import type { Issue } from "../components/PageFrame";
+import { tx } from "./i18n";
 import type { ServiceStatus, TapoDevice } from "../types";
 
 export const tapoRows = (snap: Snapshot): ServiceStatus[] => (snap.data.services_status ?? []).filter((c) => c.connector === "tapo");
@@ -26,8 +28,6 @@ export interface TapoSummary {
   today_kwh: number | null;
   month_kwh: number | null;
   cameras: { up: number; total: number };
-  devices: number;
-  offline: string[];             // names, cameras left out (they are on the Video page)
   problems: string[];            // cameras left out too
 }
 
@@ -38,8 +38,7 @@ export function tapoSummary(snap: Snapshot): TapoSummary | null {
   const wh = (key: "today_wh" | "month_wh") => { const n = sum(metered.map((d) => d[key])); return n === null ? null : n / 1000; };
   return {
     watts: sum(metered.filter((d) => d.on !== false).map((d) => d.power_w)), today_kwh: wh("today_wh"), month_kwh: wh("month_wh"),
-    cameras: { up: cams.filter((d) => d.online).length, total: cams.length }, devices: all.length,
-    offline: all.filter((d) => !d.online && d.kind !== "camera").map((d) => d.name),
+    cameras: { up: cams.filter((d) => d.online).length, total: cams.length },
     problems: tapoRows(snap).flatMap((c) => c.problems ?? []).filter((p) => !cams.some((d) => p.startsWith(`${d.name} `))),
   };
 }
@@ -62,9 +61,22 @@ export function tapoState(snap: Snapshot): { tone: TapoTone; message: string } {
   return rows.some((c) => c.stale) ? { tone: "warn", message: "stale" } : { tone: "ok", message: "" };
 }
 
+/** What to look at with Tapo: the account that does not read or reads late, then the devices (`href`: from another page than Tapo's own) */
+export function tapoIssues(snap: Snapshot, href?: string): Issue[] {
+  const st = tapoState(snap), out: Issue[] = (tapoSummary(snap)?.problems ?? []).map((p) => ({ key: p, sev: "warn", title: p, detail: "", href }));
+  if (st.tone !== "ok") out.unshift({ key: "tapo", sev: st.tone, title: tx("Compte Tapo"), detail: st.tone === "bad" ? st.message : tx("Dernière lecture ancienne"), href });
+  return out;
+}
+
 /** Wi-Fi signal as 0 to 4 bars from the RSSI in dBm */
 export const wifiBars = (rssi: number | null | undefined): number => {
   if (rssi == null) return 0;
   const step = [-55, -65, -75].findIndex((limit) => rssi >= limit);
   return step < 0 ? 1 : 4 - step;
 };
+
+/** The Tapo cameras without a camera account: seen on the network, but without a picture nor a place on the Video page */
+export function tapoUnseen(snap: Snapshot): string[] {
+  const seen = new Set(tapoRows(snap).flatMap((c) => c.stream?.cameras ?? []).map((c) => c.name));
+  return tapoDevices(snap).filter((d) => d.kind === "camera" && !seen.has(d.name)).map((d) => d.name);
+}

@@ -1,15 +1,16 @@
-// Security in « state » mode: a title line naming the tools read, six figures, then « To watch » (one row per problem, worst first, the
-// detail unfolding in the row) and, under it, one sub-tab per area (Fail2ban, public sites, SSH access, access to MyServices, network
-// ports, certificates). Read only.
+// Security, on the common page frame. Diagnostic: « To look at » (one row per problem, worst first, the detail unfolding in the row; nothing
+// when there is none), then the figures, each opening its page. Then one sub-page per area (public sites, SSH access, network ports,
+// certificates, Fail2ban, Wazuh). Read only.
 import { Activity, Ban, Check, ChevronDown, ChevronUp, EyeOff, FileBadge, Globe, KeyRound, Radar, ShieldCheck, UserCog, Wrench, X, type LucideIcon } from "lucide-react";
 import { counted, f2bSources } from "../lib/fail2ban";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { send, type Snapshot } from "../api";
 import { Certificates, CERT_SOON } from "../components/Certificates";
 import { FoldPanel } from "../components/FoldPanel";
 import { InfoNote } from "../components/InfoNote";
-import { Badge, Dim, Empty } from "../components/ui";
-import { pageViewTarget } from "../lib/route";
+import { Badge, Dim, Empty, SortTh, TableCard } from "../components/ui";
+import { useSort } from "../lib/filter";
+import { goTo, pageViewTarget } from "../lib/route";
 import { StatTile } from "../components/StatTile";
 import { BarsTile } from "../components/HistoryTile";
 import { sumSeries } from "../lib/tileHistory";
@@ -23,13 +24,14 @@ import { risky } from "../lib/ssh";
 import { accessFindings } from "../lib/accessFindings";
 import { useAccessData } from "../components/SecurityAccess";
 import { HeadTags } from "../components/HeadTags";
+import { PageFrame } from "../components/PageFrame";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { WazuhPage } from "../components/WazuhPage";
 import { Fail2banPage } from "./Fail2banPage";
 import type { Host } from "../types";
 import { NoteLine } from "../components/form";
 import { machineFail2ban, readF2b } from "../lib/machineFail2ban";
-import { SiteIcon, WebTraffic } from "../components/WebTraffic";
+import { SiteIcon } from "../components/SiteIcon";
 import { SiteFavicon, SiteHosts } from "../components/SiteFavicon";
 import { isDomain, siteIndex } from "../lib/siteHost";
 import { webMachines } from "../lib/webTraffic";
@@ -48,10 +50,13 @@ const SUBS: { id: Sub; label: string; icon: LucideIcon; area: Area }[] = [
 const AREA_LABEL: Record<Area, string> = { fail2ban: tx("Fail2ban"), traffic: tx("Trafic web"), sites: tx("Site"), certs: tx("Certificat"), ssh: tx("SSH"), access: tx("Accès"), ports: tx("Port") };
 const AREA_SUB: Record<Area, Sub> = { fail2ban: "fail2ban", traffic: "traffic", sites: "sites", certs: "certs", ssh: "access", access: "members", ports: "network" };
 
-/** Sub-tab named by the address (#security/certs), if any: the side menu's Fail2ban entry opens #security/fail2ban */
-const routeSub = (route: string): Sub | null => { const v = route.split("/")[1]; return v === "overview" || v === "wazuh" || (v !== "members" && SUBS.some((s) => s.id === v)) ? (v as Sub) : null; };
+/** The areas whose page is elsewhere in the menu */
+const APART: Partial<Record<Sub, string>> = { members: "settings/accounts", traffic: "traffic" };
 
-/** The six figures: one per area, the number in the colour of its findings, a fact read from the tools under it */
+/** Sub-tab named by the address (#security/certs), if any: the side menu's Fail2ban entry opens #security/fail2ban */
+const routeSub = (route: string): Sub | null => { const v = route.split("/")[1]; return v === "overview" || v === "wazuh" || (!APART[v as Sub] && SUBS.some((s) => s.id === v)) ? (v as Sub) : null; };
+
+/** The figures: one per area, a click opens its page, the number in the colour of its findings, a fact read from the tools under it */
 function Figures({ snap, findings, admin }: Readonly<{ snap: Snapshot; findings: Finding[]; admin: boolean }>) {
   const sources = counted(snap.data.security), f2b = readF2b(machineFail2ban(snap.health));   // a tile only for what is read; LogviewR's figures out when BanviewR reads the same fail2ban
   const bans24 = sources.reduce((n, c) => n + (c.stats?.hours ?? []).reduce((a, v) => a + v, 0), 0);
@@ -61,24 +66,26 @@ function Figures({ snap, findings, admin }: Readonly<{ snap: Snapshot; findings:
   const certs = snap.data.hosts.filter((r) => r.enabled && !r.paused && r.webcheck?.cert_days != null).map((r) => ({ name: r.domains[0] ?? "", days: r.webcheck!.cert_days as number })).sort((a, b) => a.days - b.days);
   const soon = certs.filter((c) => c.days <= CERT_SOON).length;
   const ports = findings.filter((f) => f.area === "ports").length, access = findings.filter((f) => f.area === "access");
+  const web = webMachines(snap.health), wazuh = (snap.data.services_status ?? []).find((c) => c.connector === "wazuh");
   const n = (area: Area) => findings.filter((f) => f.area === area).length;
   const tone = (area: Area) => worstTone(findings.some((f) => f.area === area && f.sev === "bad"), n(area) > 0);
   return (
-    <div className="flex gap-2.5 overflow-x-auto pb-1">
-      <StatTile n={sites.length} label={tx("Sites exposés")} tone={tone("sites")} sub={sites.length ? tx("{0} avec un manque · {1} « public voulu »", gaps, wanted) : tx("tous derrière une liste d'accès")} />
-      {sources.length > 0 && <BarsTile n={bans24} label={tx("Fail2ban, 24 h")} tone={tone("fail2ban")} values={sumSeries(sources.map((c) => c.stats?.hours ?? []))}
-        sub={tx("bannissements · {0} · {1}", plural(jails, "prison"), plural(threats, "menace"))} />}
-      {!sources.length && f2b.length > 0 && <StatTile n={f2b.reduce((a, r) => a + r.total, 0)} label={tx("Fail2ban")} tone={tone("fail2ban")} sub={tx("bannis en ce moment · {0}", plural(f2b.length, "machine lue", "machines lues"))} />}
-      {ssh.length > 0 && <StatTile n={weakSsh} label={tx("Accès SSH")} tone={tone("ssh")} sub={tx("sur {0}, un réglage faible", plural(ssh.length, "machine"))} />}
-      <StatTile n={soon} label={tx("Certificats")} tone={tone("certs")} sub={certs[0] ? tx("le plus proche : {0}, {1} j", certs[0].name, certs[0].days) : tx("aucun certificat lu")} />
-      {portsShown(snap) && <StatTile n={ports} label={tx("Ports sensibles")} tone={tone("ports")} sub={ports ? byCount(ports, tx("appareil avec un port à fermer"), tx("appareils avec un port à fermer")) : tx("rien vu par le scanner")} />}
-      {admin && <StatTile n={access.length} label={tx("Accès à MyServices")} tone={tone("access")} sub={access[0]?.detail ?? tx("comptes, jetons, agents : rien à signaler")} />}
-    </div>
+    <>
+      <StatTile n={sites.length} onClick={goTo("security/sites")} label={tx("Sites exposés")} tone={tone("sites")} sub={sites.length ? tx("{0} avec un manque · {1} « public voulu »", gaps, wanted) : tx("tous derrière une liste d'accès")} />
+      {sources.length > 0 && <BarsTile n={bans24} onClick={goTo("security/fail2ban")} label={tx("Fail2ban, 24 h")} tone={tone("fail2ban")} values={sumSeries(sources.map((c) => c.stats?.hours ?? []))}
+        sub={tx("bannissements · {0} · {1}", plural(jails, "jail"), plural(threats, "menace"))} />}
+      {!sources.length && f2b.length > 0 && <StatTile n={f2b.reduce((a, r) => a + r.total, 0)} onClick={goTo("security/fail2ban")} label={tx("Fail2ban")} tone={tone("fail2ban")} sub={tx("bannis en ce moment · {0}", plural(f2b.length, "machine lue", "machines lues"))} />}
+      {ssh.length > 0 && <StatTile n={weakSsh} onClick={goTo("security/access")} label={tx("Accès SSH")} tone={tone("ssh")} sub={tx("sur {0}, un réglage faible", plural(ssh.length, "machine"))} />}
+      <StatTile n={soon} onClick={goTo("security/certs")} label={tx("Certificats")} tone={tone("certs")} sub={certs[0] ? tx("le plus proche : {0}, {1} j", certs[0].name, certs[0].days) : tx("aucun certificat lu")} />
+      {web.length > 0 && <StatTile n={web.reduce((t, m) => t + (m.web.last ?? 0), 0).toLocaleString()} onClick={goTo("traffic")} label={tx("Trafic web")} tone={tone("traffic")} sub={tx("requêtes, dernière heure")} />}
+      {wazuh?.agents && <StatTile n={`${wazuh.agents.active}/${wazuh.agents.total}`} onClick={goTo("security/wazuh")} label="Wazuh" tone={wazuh.agents.disconnected ? "bad" : undefined} sub={tx("agents actifs")} />}
+      {portsShown(snap) && <StatTile n={ports} onClick={goTo("security/network")} label={tx("Ports sensibles")} tone={tone("ports")} sub={ports ? byCount(ports, tx("appareil avec un port à fermer"), tx("appareils avec un port à fermer")) : tx("rien vu par le scanner")} />}
+      {admin && <StatTile n={access.length} onClick={goTo("settings/accounts")} label={tx("Accès à MyServices")} tone={tone("access")} sub={access[0]?.detail ?? tx("comptes, jetons, agents : rien à signaler")} />}
+    </>
   );
 }
 
-/** « To watch »: one row per problem, the detail unfolding in the row with the things it covers and the way to the sub-tab or the machine */
-/** The detail of an overview row: a list of sites, each with its icon, or the text as it is */
+/** The detail of a row to look at: a list of sites, each with its icon, or the text as it is */
 function Detail({ text }: Readonly<{ text: string }>) {
   const sites = text.split(", ");
   if (!sites.every(isDomain)) return <>{text}</>;
@@ -89,55 +96,60 @@ function Detail({ text }: Readonly<{ text: string }>) {
   );
 }
 
-function Watch({ rows, open, ignore }: Readonly<{ rows: WatchRow[]; open: (s: Sub) => void; ignore?: (keys: string[]) => void }>) {
+const watchKey = (r: WatchRow, k: string): string => {
+  if (k === "area") return AREA_LABEL[r.area].toLowerCase();
+  return (k === "detail" ? r.detail : r.title).toLowerCase();
+};
+
+/** « To look at »: one row per problem, the detail unfolding in the row with the things it covers and the way to the sub-page or the machine */
+function LookAt({ rows, open, ignore }: Readonly<{ rows: WatchRow[]; open: (s: Sub) => void; ignore?: (keys: string[]) => void }>) {
   const [on, setOn] = useState<string | null>(null);
-  const worst = worstTone(rows.some((r) => r.sev === "bad"), rows.length > 0);
+  const { sorted, ...sort } = useSort(rows, watchKey, "");   // as given: the worst first
+  if (!rows.length) return null;
   return (
-    <WatchPanel id="security" title={tx("Vue d'ensemble")} tone={worst} count={rows.length} pinned hint={tx("le plus grave en haut · un site n'apparaît qu'une fois par manque")}>
-      {rows.length === 0 ? <p className="px-4 py-3 text-sm text-ok">{tx("Aucune exposition ni réglage faible détecté par vos outils.")}</p> : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-sm">
-            <thead><tr className="border-b border-line text-left text-[11px] font-bold uppercase tracking-wider text-dim">
-              <th className="px-3 py-2">{tx("Domaine")}</th><th className="px-3 py-2">{tx("Quoi")}</th><th className="px-3 py-2">{tx("Détail")}</th><th className="w-1/3 px-3 py-2">{tx("Quoi faire")}</th><th className="w-24 px-3 py-2" />
-            </tr></thead>
-            <tbody>
-              {rows.map((r) => {
-                const bad = r.sev === "bad", isOn = on === r.key;
-                return (
-                  <Fragment key={r.key}>
-                    <tr className={`border-t border-line/60 ${isOn ? "bg-bg2/40" : "even:bg-bg/50 hover:bg-bg2/40"}`}>
-                      <td className="px-3 py-2"><Badge tone={bad ? "bad" : "warn"}>{AREA_LABEL[r.area]}</Badge></td>
-                      <td className="px-3 py-2"><span className="flex min-w-0 items-center gap-1.5">{isDomain(r.title) && <SiteFavicon name={r.title} />}<b className="font-semibold">{r.title}</b></span>{r.sub && <span className="block truncate font-mono text-[11px] text-dim" title={r.sub}>{r.sub}</span>}</td>
-                      <td className="px-3 py-2 text-muted"><Detail text={r.detail} /></td>
-                      <td className="px-3 py-2 text-xs text-muted"><span className="flex items-start gap-1.5"><Wrench size={12} className="mt-0.5 shrink-0" aria-hidden />{r.fix}</span></td>
-                      <td className="px-3 py-2"><span className="flex items-center justify-end gap-1">
-                        {ignore && <button type="button" onClick={() => ignore(r.items.map(findingKey))} className={`${quiet} py-1`} title={tx("Ne plus signaler ce point (il revient si son détail change)")} aria-label={tx("Ne plus signaler")}><EyeOff size={14} aria-hidden /></button>}
-                        <button type="button" onClick={() => setOn(isOn ? null : r.key)} aria-expanded={isOn} className={`${quiet} py-1`}>{isOn ? tx("Replier") : tx("Détail")}{isOn ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}</button></span></td>
-                    </tr>
-                    {isOn && (
-                      <tr><td colSpan={5} className="bg-link/5 px-4 py-3 shadow-[inset_3px_0_0_rgb(var(--link))]">
-                        <ul className="mb-2 flex flex-col gap-1 text-sm">
-                          {r.items.map((f) => (
-                            <li key={`${f.title}/${f.detail}`} className="flex flex-wrap items-center gap-x-2">
-                              {isDomain(f.title) && <SiteFavicon name={f.title} />}{f.href ? <a href={f.href} className={`${nameLink} font-semibold`}>{f.title}</a> : <b className="font-semibold">{f.title}</b>}
-                              {f.sub && <span className="font-mono text-xs text-dim">{f.sub}</span>}<span className="text-muted">{f.detail}</span>
-                            </li>
-                          ))}
-                        </ul>
-                        <div className="flex flex-wrap gap-2">
-                          <button type="button" className={`${quiet} py-1`} onClick={() => open(AREA_SUB[r.area])}>{tx("Voir dans {0}", SUBS.find((s) => s.id === AREA_SUB[r.area])?.label ?? "")}</button>
-                          {r.items.length === 1 && r.items[0].href && <a href={r.items[0].href} className={`${quiet} py-1`}>{tx("Ouvrir {0}", r.items[0].title)}</a>}
-                          {ignore && <button type="button" className={`${quiet} py-1`} onClick={() => ignore([areaKey(r.area)])} title={tx("Couper cette vérification : plus aucun point de ce type n'est signalé")}>{tx("Ne plus vérifier : {0}", AREA_LABEL[r.area])}</button>}
-                        </div>
-                      </td></tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+    <WatchPanel tone={rows.some((r) => r.sev === "bad") ? "bad" : "warn"} count={rows.length} hint={tx("le plus grave en haut · un site n'apparaît qu'une fois par manque")}>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] border-collapse text-sm">
+          <thead><tr className="border-b border-line text-left text-[11px] font-bold uppercase tracking-wider text-dim">
+            <SortTh k="area" sort={sort} className="px-3 py-2">{tx("Domaine")}</SortTh><SortTh k="title" sort={sort} className="px-3 py-2">{tx("Quoi")}</SortTh><SortTh k="detail" sort={sort} className="px-3 py-2">{tx("Détail")}</SortTh><th className="w-1/3 px-3 py-2">{tx("Quoi faire")}</th><th className="w-24 px-3 py-2" />
+          </tr></thead>
+          <tbody>
+            {sorted.map((r) => {
+              const bad = r.sev === "bad", isOn = on === r.key;
+              return (
+                <Fragment key={r.key}>
+                  <tr className={`border-t border-line/60 ${isOn ? "bg-bg2/40" : "even:bg-bg/50 hover:bg-bg2/40"}`}>
+                    <td className="px-3 py-2"><Badge tone={bad ? "bad" : "warn"}>{AREA_LABEL[r.area]}</Badge></td>
+                    <td className="px-3 py-2"><span className="flex min-w-0 items-center gap-1.5">{isDomain(r.title) && <SiteFavicon name={r.title} />}<b className="font-semibold">{r.title}</b></span>{r.sub && <span className="block truncate font-mono text-[11px] text-dim" title={r.sub}>{r.sub}</span>}</td>
+                    <td className="px-3 py-2 text-muted"><Detail text={r.detail} /></td>
+                    <td className="px-3 py-2 text-xs text-muted"><span className="flex items-start gap-1.5"><Wrench size={12} className="mt-0.5 shrink-0" aria-hidden />{r.fix}</span></td>
+                    <td className="px-3 py-2"><span className="flex items-center justify-end gap-1">
+                      {ignore && <button type="button" onClick={() => ignore(r.items.map(findingKey))} className={`${quiet} py-1`} title={tx("Ne plus signaler ce point (il revient si son détail change)")} aria-label={tx("Ne plus signaler")}><EyeOff size={14} aria-hidden /></button>}
+                      <button type="button" onClick={() => setOn(isOn ? null : r.key)} aria-expanded={isOn} className={`${quiet} py-1`}>{isOn ? tx("Replier") : tx("Détail")}{isOn ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}</button></span></td>
+                  </tr>
+                  {isOn && (
+                    <tr><td colSpan={5} className="bg-link/5 px-4 py-3 shadow-[inset_3px_0_0_rgb(var(--link))]">
+                      <ul className="mb-2 flex flex-col gap-1 text-sm">
+                        {r.items.map((f) => (
+                          <li key={`${f.title}/${f.detail}`} className="flex flex-wrap items-center gap-x-2">
+                            {isDomain(f.title) && <SiteFavicon name={f.title} />}{f.href ? <a href={f.href} className={`${nameLink} font-semibold`}>{f.title}</a> : <b className="font-semibold">{f.title}</b>}
+                            {f.sub && <span className="font-mono text-xs text-dim">{f.sub}</span>}<span className="text-muted">{f.detail}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" className={`${quiet} py-1`} onClick={() => open(AREA_SUB[r.area])}>{tx("Voir dans {0}", SUBS.find((s) => s.id === AREA_SUB[r.area])?.label ?? "")}</button>
+                        {r.items.length === 1 && r.items[0].href && <a href={r.items[0].href} className={`${quiet} py-1`}>{tx("Ouvrir {0}", r.items[0].title)}</a>}
+                        {ignore && <button type="button" className={`${quiet} py-1`} onClick={() => ignore([areaKey(r.area)])} title={tx("Couper cette vérification : plus aucun point de ce type n'est signalé")}>{tx("Ne plus vérifier : {0}", AREA_LABEL[r.area])}</button>}
+                      </div>
+                    </td></tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </WatchPanel>
   );
 }
@@ -205,69 +217,92 @@ const checkTone = (ok: boolean | null): "off" | "ok" | "warn" => {
   if (ok === null) return "off";
   return ok ? "ok" : "warn";
 };
-const checkMark = (ok: boolean | null): React.ReactNode => {
+const checkMark = (ok: boolean | null): ReactNode => {
   if (ok === null) return "?";
   return ok ? <Check size={11} aria-hidden /> : <X size={11} aria-hidden />;
 };
 
+/** A cell of a row: greyed when its point is ignored */
+const Faded = ({ off, children }: Readonly<{ off: boolean; children: ReactNode }>) => <div className={off ? "opacity-50" : ""}>{children}</div>;
+
+interface SiteRow { r: Host; f: Finding; gaps: number; checks: ReturnType<typeof siteChecks>; ok: number; read: number; pct: number }
+
+function siteRow(r: Host): SiteRow {
+  const issues = siteIssues(r), checks = siteChecks(r), read = checks.filter((c) => c.ok !== null), ok = read.filter((c) => c.ok).length;
+  return { r, f: siteFinding(r, issues), gaps: issues.length, checks, ok, read: read.length, pct: read.length ? Math.round((ok / read.length) * 100) : 0 };
+}
+
+/** What a column of the public sites sorts on */
+function siteKey(x: SiteRow, k: string): string | number {
+  if (k === "gaps") return x.gaps;
+  if (k === "pct") return x.pct;
+  return (k === "machine" ? x.r.machine ?? "" : x.r.domains[0] ?? "").toLowerCase();
+}
+
 function SitesList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>) {
-  const rows = useMemo(() => exposedSites(snap.data.hosts).map((r) => ({ r, issues: siteIssues(r), checks: siteChecks(r) })).sort((a, b) => b.issues.length - a.issues.length), [snap.data.hosts]);
+  const rows = useMemo(() => exposedSites(snap.data.hosts).map(siteRow), [snap.data.hosts]);
+  const { sorted, ...sort } = useSort(rows, siteKey, "gaps", false);
   if (!rows.length) return <Empty>{tx("Aucun site public : tous les hôtes de Nginx Proxy Manager sont derrière une liste d'accès.")}</Empty>;
-  return (
-    <FoldPanel id="security.sites" icon={Globe} title={tx("Sites exposés à Internet")} count={rows.length}>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <AreaSwitch ctl={ctl} area="sites" />
-      </div>
-      <ul className="flex flex-col divide-y divide-line/60 text-sm">
-        {rows.map(({ r, issues, checks }) => {
-          const f = siteFinding(r, issues), off = isOff(ctl, f), read = checks.filter((c) => c.ok !== null), ok = read.filter((c) => c.ok).length, pct = read.length ? Math.round((ok / read.length) * 100) : 0;
-          return (
-            <li key={`${r.npm}-${r.id}`} className={`flex flex-col gap-2 px-3 py-3 md:grid md:grid-cols-[minmax(0,18rem)_minmax(0,9rem)_6.5rem_8rem_minmax(0,1fr)_auto] md:items-center md:gap-4 ${off ? "opacity-50" : "even:bg-bg/50"}`}>
-              <span className="flex min-w-0 items-center gap-2"><SiteIcon site={r.domains[0]} host={r} />
-                <a href={`https://${r.domains[0]}`} target="_blank" rel="noopener" className={`${nameLink} min-w-0 truncate font-semibold`} title={r.domains[0]}>{r.domains[0]}</a></span>
-              <span className="truncate text-xs text-dim" title={r.machine ?? undefined}>{r.machine ?? ""}</span>
-              <span className="flex flex-wrap gap-1">   {/* marks in their own column, aligned from one row to the next */}
-                {r.public_ok && <Badge tone="info" title={tx("Marqué « site public voulu » dans Services")}>{tx("public voulu")}</Badge>}{off && <Badge tone="off">{tx("ignoré")}</Badge>}
-              </span>
-              <span className="flex items-center gap-2" title={byCount(ok, tx("{0} contrôle sur {1} passe", ok, read.length), tx("{0} contrôles sur {1} passent", ok, read.length))}>
-                <span className="h-2 flex-1 overflow-hidden rounded-full bg-line/60"><span className={`block h-full rounded-full ${barTone(pct)}`} style={{ width: `${pct}%` }} /></span>
-                <span className="w-8 text-right font-mono text-xs text-muted">{ok}/{read.length}</span>
-              </span>
-              <span className="flex flex-wrap gap-1">{checks.map((c) => <Badge key={c.label} tone={checkTone(c.ok)}>{checkMark(c.ok)} {c.label}</Badge>)}</span>
-              <span className="flex justify-end">{issues.length > 0 && <IgnoreButton ctl={ctl} f={f} />}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </FoldPanel>
-  );
+  const cells = ({ r, f, gaps, checks, ok, read, pct }: SiteRow): ReactNode[] => {
+    const off = isOff(ctl, f);
+    return [
+      <Faded key="n" off={off}>
+        <span className="flex min-w-0 items-center gap-2"><SiteIcon site={r.domains[0]} host={r} />
+          <a href={`https://${r.domains[0]}`} target="_blank" rel="noopener" className={`${nameLink} min-w-0 truncate font-semibold`} title={r.domains[0]}>{r.domains[0]}</a>
+          {r.public_ok && <Badge tone="info" title={tx("Marqué « site public voulu » dans Services")}>{tx("public voulu")}</Badge>}{off && <Badge tone="off">{tx("ignoré")}</Badge>}</span>
+      </Faded>,
+      <Faded key="m" off={off}><span className="block truncate text-muted" title={r.machine ?? undefined}>{r.machine ?? "-"}</span></Faded>,
+      <Faded key="g" off={off}><span className="tabular-nums">{gaps}</span></Faded>,
+      <Faded key="p" off={off}>
+        <span className="flex items-center gap-2" title={byCount(ok, tx("{0} contrôle sur {1} passe", ok, read), tx("{0} contrôles sur {1} passent", ok, read))}>
+          <span className="h-2 flex-1 overflow-hidden rounded-full bg-line/60"><span className={`block h-full rounded-full ${barTone(pct)}`} style={{ width: `${pct}%` }} /></span>
+          <span className="w-8 text-right font-mono text-xs text-muted">{ok}/{read}</span>
+        </span>
+      </Faded>,
+      <Faded key="c" off={off}><span className="flex flex-wrap gap-1">{checks.map((c) => <Badge key={c.label} tone={checkTone(c.ok)}>{checkMark(c.ok)} {c.label}</Badge>)}</span></Faded>,
+      <span key="i" className="flex justify-end">{gaps > 0 && <IgnoreButton ctl={ctl} f={f} />}</span>,
+    ];
+  };
+  return <TableCard title={tx("Sites exposés à Internet")} tone="info" tableWidth="min-w-[1040px]" zebra sort={sort} note={ctl && <AreaSwitch ctl={ctl} area="sites" />}
+    cols={[{ label: tx("Site"), k: "name" }, { label: tx("Machine"), k: "machine", className: "w-[13%]" }, { label: tx("Manques"), k: "gaps", className: "w-28" }, { label: tx("Contrôles"), k: "pct", className: "w-36" }, { label: tx("Détail"), className: "w-[34%]" }, { label: "", className: "w-28" }]}
+    rows={sorted.map(cells)} rowKeys={sorted.map(({ r }) => `${r.npm}-${r.id}`)} />;
+}
+
+interface SshRow { name: string; ip: string; known: boolean; rootLogin?: string; password?: string; root: boolean; pwd: boolean; fails: number | null }
+
+/** What a column of the SSH access sorts on; "weak": the settings to change first, then the failures */
+function sshKey(x: SshRow, k: string): string | number {
+  switch (k) {
+    case "weak": return (Number(x.root) + Number(x.pwd)) * 1e9 + (x.fails ?? 0);
+    case "root": return x.rootLogin ?? "";
+    case "pwd": return x.password ?? "";
+    case "fails": return x.fails ?? -1;
+    default: return x.name.toLowerCase();
+  }
+}
+
+function sshRows(snap: Snapshot): SshRow[] {
+  const health = new Map((snap.health?.hosts ?? []).map((h) => [splitHostName(h.name)[1], h]));
+  return snap.data.machine_list.filter((m) => !m.disabled && (m.info?.sshd || health.get(m.ip)?.ssh_auth?.available)).map((m) => {
+    const d = m.info?.sshd, a = health.get(m.ip)?.ssh_auth;
+    return { name: m.name, ip: m.ip, known: !!d, rootLogin: d?.permitrootlogin, password: d?.passwordauthentication,
+      root: risky(d?.permitrootlogin), pwd: !!d?.passwordauthentication?.startsWith("yes"), fails: a?.available ? a.failed_24h : null };
+  });
 }
 
 function AccessList({ snap }: Readonly<{ snap: Snapshot }>) {
-  const health = useMemo(() => new Map((snap.health?.hosts ?? []).map((h) => [splitHostName(h.name)[1], h])), [snap.health]);
-  const rows = snap.data.machine_list.filter((m) => !m.disabled && (m.info?.sshd || health.get(m.ip)?.ssh_auth?.available)).map((m) => {
-    const d = m.info?.sshd, a = health.get(m.ip)?.ssh_auth;
-    return { m, d, root: risky(d?.permitrootlogin), pwd: !!d?.passwordauthentication?.startsWith("yes"), fails: a?.available ? a.failed_24h : null };
-  }).sort((a, b) => Number(b.root) + Number(b.pwd) - Number(a.root) - Number(a.pwd) || (b.fails ?? 0) - (a.fails ?? 0));
+  const rows = useMemo(() => sshRows(snap), [snap]);
+  const { sorted, ...sort } = useSort(rows, sshKey, "weak", false);
   if (!rows.length) return <Empty>{tx("Aucune machine lue par SSH : l'accès SSH n'a rien à montrer.")}</Empty>;
-  return (
-    <FoldPanel id="security.ssh" icon={KeyRound} title={tx("Accès SSH des machines")} count={rows.length}>
-      <div className={`${SSH_COLS} mb-1 hidden border-b border-line px-1 pb-2 text-xs font-semibold uppercase tracking-wide text-dim md:grid`} aria-hidden>
-        <span>{tx("Machine")}</span><span>{tx("Connexion root")}</span><span>{tx("Mot de passe")}</span><span>{tx("Échecs sur 24 h")}</span>
-      </div>
-      <ul className="flex flex-col divide-y divide-line/60 text-sm [&>li:nth-child(even)]:bg-bg/50">
-        {rows.map(({ m, d, root, pwd, fails }) => (
-          <li key={m.ip} className={`${SSH_COLS} items-center px-2 py-2`}>
-            <span className="truncate font-semibold">{m.name} <Dim>{m.ip}</Dim></span>
-            <SshCell label={tx("Connexion root")} value={d?.permitrootlogin} warn={root} known={!!d} />
-            <SshCell label={tx("Mot de passe")} value={d?.passwordauthentication} warn={pwd} known={!!d} />
-            <span className="flex items-center gap-2 md:block"><span className="text-xs text-dim md:hidden">{tx("Échecs sur 24 h")}</span>
-              {fails == null ? <Dim>-</Dim> : <Badge outline tone={failTone(fails)}>{fails}</Badge>}</span>
-          </li>
-        ))}
-      </ul>
-    </FoldPanel>
-  );
+  const cells = (x: SshRow): ReactNode[] => [
+    <span key="n" className="block truncate font-semibold">{x.name} <Dim>{x.ip}</Dim></span>,
+    <SshSetting key="r" value={x.rootLogin} warn={x.root} known={x.known} />,
+    <SshSetting key="p" value={x.password} warn={x.pwd} known={x.known} />,
+    x.fails == null ? <Dim key="f">-</Dim> : <Badge key="f" outline tone={failTone(x.fails)}>{x.fails}</Badge>,
+  ];
+  return <TableCard title={tx("Accès SSH des machines")} tone="info" tableWidth="min-w-[720px]" zebra sort={sort}
+    cols={[{ label: tx("Machine"), k: "name", className: "w-[34%]" }, { label: tx("Connexion root"), k: "root" }, { label: tx("Mot de passe"), k: "pwd" }, { label: tx("Échecs sur 24 h"), k: "fails" }]}
+    rows={sorted.map(cells)} rowKeys={sorted.map((x) => x.ip)} />;
 }
 
 /** Refused SSH logins in 24 h: none is fine, a few is a note, many means someone is trying */
@@ -276,40 +311,38 @@ function failTone(n: number): "ok" | "warn" | "bad" {
   return n ? "warn" : "ok";
 }
 
-const SSH_COLS = "grid gap-x-6 gap-y-1 md:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]";   // the machine gets the most room, the three settings share the rest evenly
-
-/** One setting of a machine's SSH server: the label on a phone, the value as an outlined badge (no filled background) */
-function SshCell({ label, value, warn, known }: Readonly<{ label: string; value?: string; warn: boolean; known: boolean }>) {
-  return (
-    <span className="flex items-center gap-2 md:block">
-      <span className="text-xs text-dim md:hidden">{label}</span>
-      {known ? <Badge outline tone={warn ? "warn" : "ok"}>{value || "?"}</Badge> : <Dim>-</Dim>}
-    </span>
-  );
+/** One setting of a machine's SSH server, as an outlined badge (no filled background) */
+function SshSetting({ value, warn, known }: Readonly<{ value?: string; warn: boolean; known: boolean }>) {
+  return known ? <Badge outline tone={warn ? "warn" : "ok"}>{value || "?"}</Badge> : <Dim>-</Dim>;
 }
 
+interface PortRow { name: string; ip: string; hit: number[]; f: Finding }
+
+/** The devices of the network with a sensitive port open */
+function portRows(snap: Snapshot): PortRow[] {
+  return (snap.data.network ?? []).flatMap((c) => c.devices ?? []).flatMap((d) => {
+    const hit = d.ports.filter((p) => SENSITIVE[p]);
+    return hit.length ? [{ name: d.hostname || d.vendor || d.ip, ip: d.ip, hit, f: portFinding(d, hit) }] : [];
+  });
+}
+
+const portKey = (x: PortRow, k: string): string | number => (k === "ports" ? x.hit.length : x.name.toLowerCase());
+
 function PortsList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>) {
-  const rows = (snap.data.network ?? []).flatMap((c) => c.devices ?? []).map((d) => ({ d, hit: d.ports.filter((p) => SENSITIVE[p]) })).filter((x) => x.hit.length).sort((a, b) => b.hit.length - a.hit.length);
+  const rows = useMemo(() => portRows(snap), [snap]);
+  const { sorted, ...sort } = useSort(rows, portKey, "ports", false);
   if (!rows.length) return <Empty>{tx("Aucun port sensible ouvert vu sur le réseau.")}</Empty>;
-  return (
-    <FoldPanel id="security.ports" icon={Radar} title={tx("Ports sensibles ouverts sur le réseau")} count={rows.length} tone="warn">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <AreaSwitch ctl={ctl} area="ports" />
-      </div>
-      <ul className="flex flex-col divide-y divide-line/60 text-sm">
-        {rows.map(({ d, hit }) => {
-          const f = portFinding(d, hit), off = isOff(ctl, f);
-          return (
-            <li key={d.ip} className={`grid items-center gap-x-4 gap-y-1 px-2 py-2 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto] ${off ? "opacity-50" : "even:bg-bg/50"}`}>
-              <span className="truncate font-semibold">{d.hostname || d.vendor || d.ip} <Dim>{d.ip}</Dim>{off && <Badge tone="off">{tx("ignoré")}</Badge>}</span>
-              <span className="flex flex-wrap gap-1">{hit.map((p) => <Badge key={p} tone="warn">{p} · {SENSITIVE[p]}</Badge>)}</span>
-              <span className="flex justify-end"><IgnoreButton ctl={ctl} f={f} /></span>
-            </li>
-          );
-        })}
-      </ul>
-    </FoldPanel>
-  );
+  const cells = ({ name, ip, hit, f }: PortRow): ReactNode[] => {
+    const off = isOff(ctl, f);
+    return [
+      <Faded key="n" off={off}><span className="block truncate font-semibold">{name} <Dim>{ip}</Dim>{off && <Badge tone="off">{tx("ignoré")}</Badge>}</span></Faded>,
+      <Faded key="p" off={off}><span className="flex flex-wrap gap-1">{hit.map((p) => <Badge key={p} tone="warn">{p} · {SENSITIVE[p]}</Badge>)}</span></Faded>,
+      <span key="i" className="flex justify-end"><IgnoreButton ctl={ctl} f={f} /></span>,
+    ];
+  };
+  return <TableCard title={tx("Ports sensibles ouverts sur le réseau")} tone="warn" tableWidth="min-w-[640px]" zebra sort={sort} note={ctl && <AreaSwitch ctl={ctl} area="ports" />}
+    cols={[{ label: tx("Appareil"), k: "name", className: "w-[34%]" }, { label: tx("Ports ouverts"), k: "ports" }, { label: "", className: "w-28" }]}
+    rows={sorted.map(cells)} rowKeys={sorted.map((x) => x.ip)} />;
 }
 
 /** The tools this page reads (for its tags and its note): Fail2ban by BanviewR, else on the machines, NPM, SSH, MynetworK */
@@ -327,13 +360,15 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
   useEffect(() => {   // the address follows the sub-tab (the side menu lights the right entry); a menu link sets the sub-tab
     const named = routeSub(route);
     if (named) { setSub(named); return; }
+    if (route.split("/")[1] === "traffic") { location.replace("#traffic"); return; }   // now a page of its own, under Infrastructure
     if (route.split("/")[1] === "watch") { location.replace("#security/overview"); return; }   // its old address
-    const opening = "overview";   // opened bare (and by the menu's dot): the Overview, every finding of every page
+    const opening = "overview";   // opened bare (and by the menu's dot): the Diagnostic, every finding of every page
     const target = route === "#fail2ban" ? "#security/fail2ban" : pageViewTarget(route, "security", null, opening);
     if (target) location.replace(target);
   }, [route]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const pick = (s: Sub) => {   // a finding's « See in »: accounts and tokens are in Administration
-    if (s === "members") { location.hash = "settings/accounts"; return; }
+  const pick = (s: Sub) => {   // a finding's « See in »: some areas have their page elsewhere
+    const apart = APART[s];
+    if (apart) { location.hash = apart; return; }
     setSub(s); location.hash = `security/${s}`;
   };
   const admin = snap.me.role === "admin", access = useAccessData(admin), now = Math.floor(Date.now() / 1000);
@@ -348,30 +383,20 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
   const sources = f2bSources(snap.data.security), { tools, f2bMachines } = toolsRead(snap);
   const bySsh = plural(snap.data.machine_list.filter((m) => !m.disabled && m.info?.sshd).length, "machine lue par SSH", "machines lues par SSH");
   if (sub === "wazuh") return <WazuhPage snap={snap} admin={admin} />;   // its own entry of the side menu, shown when a Wazuh is read
-  if (sub === "traffic") {   // its own entry of the side menu, under Security: the web traffic of the NPM logs
-    const web = webMachines(snap.health);
-    return (
-      <div className="flex flex-col gap-4 py-4">
-        <PageHead icon={Activity} title={tx("Trafic web")} tags={<HeadTags counts={[plural(web.length, "machine lue", "machines lues")]} at={snap.data.generated} />} />
-        {web.length ? <WebTraffic machines={web} hosts={snap.data.hosts} /> : <Empty>{tx("Aucun journal de Nginx Proxy Manager lu : il faut un agent Linux en version 11, ou l'accès SSH, sur la machine qui le fait tourner, avec Docker lisible par son compte.")}</Empty>}
-      </div>
-    );
-  }
   if (sub === "fail2ban") return <SiteHosts.Provider value={sites}><Fail2banPage snap={snap} route={route} admin={admin} tool={tools[0]} /></SiteHosts.Provider>;   // its own entry of the side menu, under Security, in tabs
+  const page = SUBS.find((x) => x.id === sub), overview = sub === "overview";
   return (
     <SiteHosts.Provider value={sites}>
-    <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={ShieldCheck} title={tx("Sécurité")} tags={<HeadTags counts={[bySsh]} sources={tools} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["wazuh", "crowdsec", "logviewr", "banviewr"]} />} />
-      <Figures snap={snap} findings={findings} admin={admin} />
-      {sub === "overview" && <Watch rows={rows} open={pick} ignore={admin ? ignore : undefined} />}
-      {sub === "overview" && admin && ignored.length > 0 && <Ignored keys={ignored} restore={restore} />}
+    <PageFrame look={overview && <LookAt rows={rows} open={pick} ignore={admin ? ignore : undefined} />} figures={overview && <Figures snap={snap} findings={findings} admin={admin} />}
+      head={<PageHead icon={page?.icon ?? ShieldCheck} title={page?.label ?? tx("Sécurité")} tags={<HeadTags counts={[bySsh]} sources={tools} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["wazuh", "crowdsec", "logviewr", "banviewr"]} />} />}>
+      {overview && admin && ignored.length > 0 && <Ignored keys={ignored} restore={restore} />}
       <NoteLine note={note} />
       {sub === "sites" && <SitesList snap={snap} ctl={ctl} />}
       {sub === "access" && <AccessList snap={snap} />}
       {sub === "network" && <PortsList snap={snap} ctl={ctl} />}
       {sub === "certs" && <Certificates snap={snap} />}
-      {sources.length === 0 && f2bMachines === 0 && <InfoNote>{tx("Aucun Fail2ban n'est lu : reliez LogviewR ou BanviewR (Réglages, Connecteurs), ou laissez l'agent ou SSH le lire sur chaque machine, pour voir les bannissements et les menaces.")}</InfoNote>}
-    </div>
+      {overview && sources.length === 0 && f2bMachines === 0 && <InfoNote>{tx("Aucun Fail2ban n'est lu : reliez LogviewR ou BanviewR (Réglages, Connecteurs), ou laissez l'agent ou SSH le lire sur chaque machine, pour voir les bannissements et les menaces.")}</InfoNote>}
+    </PageFrame>
     </SiteHosts.Provider>
   );
 }

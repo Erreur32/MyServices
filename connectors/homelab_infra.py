@@ -112,12 +112,16 @@ class PiHole(StatusConnector):
     setup_fields = ("url", "password")
     guide = ("Pi-hole v6 : Settings → Web interface / API → « Configure app password » : créer un mot de passe d'application dédié à MyServices.",
              "Pi-hole v5 n'est pas géré (API différente).")
+    REFUSED = "mot de passe refusé : créer un mot de passe d'application dans Pi-hole (Settings → Web interface / API), puis le coller ici"
 
     def collect(self) -> dict:
-        sess = self.ctx.http(self.base_url() + "/api/auth", method="POST", body={"password": str(self.conf.get("password", ""))}, verify_tls=self.tls())
+        try:
+            sess = self.ctx.http(self.base_url() + "/api/auth", method="POST", body={"password": str(self.conf.get("password", ""))}, verify_tls=self.tls())
+        except ConnectorError as e:
+            raise (ConnectorError(self.REFUSED) if str(e).startswith("HTTP 401") else e) from None
         s = (sess or {}).get("session") if isinstance(sess, dict) else None
         if not isinstance(s, dict) or not s.get("valid") or not s.get("sid"):
-            raise ConnectorError("mot de passe refusé (mot de passe d'application ?)")
+            raise ConnectorError(self.REFUSED)
         h = {"sid": str(s["sid"])}
         try:
             st = self.get("/api/stats/summary", h)

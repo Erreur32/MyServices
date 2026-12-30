@@ -1,7 +1,8 @@
 // « Domotique » page: what the Netatmo connector (else Home Assistant) read, put in the order of a house (figures, sensors room by room, shutters,
 // heating). The cameras are counted only: they are shown on the Video and cameras page.
 import type { Snapshot } from "../api";
-import type { HouseCurves, NetatmoModule } from "../types";
+import type { Issue } from "../components/PageFrame";
+import type { NetatmoModule } from "../types";
 import { LOCALE, plural, tx } from "./i18n";
 import { tapoDevices } from "./tapo";
 
@@ -45,17 +46,6 @@ export function measures(m: NetatmoModule): { key: string; label: string; value:
   return all.filter(([k]) => v[k] != null).map(([key, label, value]) => ({ key, label, value }));
 }
 
-const UNITS: Record<string, string> = { temperature: "°", humidity: " %", co2: " ppm", noise: " dB", pressure: " hPa", rain: " mm", wind: " km/h", gust: " km/h" };
-
-/** The curves worth drawing: a line in a box of 100 × 24 and the lowest and highest values; fewer than two points draw nothing */
-export function curveRows(m: NetatmoModule, series: HouseCurves): { key: string; label: string; path: string; range: string }[] {
-  const labels = new Map(measures(m).map((x) => [x.key, x.label]));
-  return Object.entries(series).filter(([, p]) => p.length > 1).map(([key, p]) => {
-    const ts = p.map(([t]) => t), vs = p.map(([, v]) => v), t0 = Math.min(...ts), lo = Math.min(...vs), hi = Math.max(...vs);
-    const x = (t: number) => ((t - t0) / (Math.max(...ts) - t0 || 1)) * 100, y = (v: number) => 24 - ((v - lo) / (hi - lo || 1)) * 24;
-    return { key, label: labels.get(key) ?? key, path: p.map(([t, v], i) => `${i ? "L" : "M"}${x(t).toFixed(1)} ${y(v).toFixed(1)}`).join(" "), range: span([lo, hi], UNITS[key] ?? "") };
-  });
-}
 
 export type HouseTone = "ok" | "warn" | "bad";
 
@@ -72,12 +62,10 @@ const span = (ns: number[], unit: string) => {
 
 const numbers = (ms: NetatmoModule[], key: string) => ms.map((m) => m.values[key]).filter((n): n is number => typeof n === "number");
 
-function co2Tone(ppm: number): HouseTone {
+export function co2Tone(ppm: number): HouseTone {
   if (ppm > 1400) return "bad";
   return ppm > 1000 ? "warn" : "ok";
 }
-
-const pointsText = (n: number) => (n === 1 ? tx("1 point") : tx("{0} points", n));
 
 export function house(snap: Snapshot) {
   const list = rows(snap), modules = list.flatMap((c) => (c.modules ?? []).map((m) => ({ ...m, source: { connector: c.connector ?? "", name: c.instance ?? "" } })));
@@ -95,13 +83,19 @@ export function house(snap: Snapshot) {
   if (noise.length) tiles.push({ label: tx("Bruit"), value: `${num(Math.max(...noise))} dB` });
   if (pressure.length) tiles.push({ label: tx("Pression"), value: `${num(pressure[0])} hPa` });
   if (rain.length) tiles.push({ label: tx("Pluie sur 24 h"), value: `${num(rain[0], 1)} mm` });
-  const problems = notCameras(list.flatMap((c) => c.problems ?? []), cameras.map((m) => m.name)), home = modules.length - cameras.length;
+  const problems = notCameras(list.flatMap((c) => c.problems ?? []), cameras.map((m) => m.name));
   return {
     tiles, problems, sensors, shutters, blinds, cameras, rooms: list.flatMap((c) => c.rooms ?? []), pictures: list.some((c) => c.connector === "netatmo" || c.stream?.snapshot),
     others: modules.filter((m) => !sensors.includes(m) && !covers.includes(m) && !cameras.includes(m)),
-    title: problems.length ? tx("{0} à regarder dans ta maison.", pointsText(problems.length)) : tx("Tout va bien dans ta maison."),
-    text: worst > 1000 ? tx("L'air est à aérer : {0}.", co2?.name) : tx("{0} appareils suivis.", home),
+    air: co2 && worst > 1000 ? { name: co2.name, ppm: worst, tone: co2Tone(worst) } : null,
   };
+}
+
+/** What to look at in the house: the air to renew, then what the connector reports (`href`: from another page than the house's own) */
+export function houseIssues({ air, problems }: ReturnType<typeof house>, href?: string): Issue[] {
+  const out: Issue[] = problems.map((p) => ({ key: p, sev: "warn", title: p, detail: "", href }));
+  if (air) out.unshift({ key: "air", sev: air.tone === "bad" ? "bad" : "warn", title: tx("Pièce à aérer : {0}", air.name), detail: `CO2 ${num(air.ppm)} ppm`, href });
+  return out;
 }
 
 /** A shutter's position in words (Netatmo: 0 closed, 100 open) */
@@ -130,13 +124,6 @@ export function linePath(p: Point[], s: Scale, w: number, h: number, pad = 0): s
   const x = (t: number) => ((t - s.t0) / (s.t1 - s.t0 || 1)) * w, y = (v: number) => h - pad - ((v - s.lo) / (s.hi - s.lo)) * (h - pad * 2);
   return p.map(([t, v], i) => `${i ? "L" : "M"}${x(t).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
 }
-
-/** Where a CO2 reading falls on the bar (400 to 1500 ppm: green to 800, orange to 1000... red above) and a battery level's colour */
-export const co2Pin = (ppm: number): number => Math.min(100, Math.max(0, ((ppm - 400) / 1100) * 100));
-export const batteryTone = (pct: number): "low" | "mid" | "hi" => {
-  if (pct < 30) return "low";
-  return pct < 60 ? "mid" : "hi";
-};
 
 /** How many covers (shutters or blinds) are open at least a little */
 export const openCount = (ms: NetatmoModule[]): number => ms.filter((m) => typeof m.values.current_position === "number" && m.values.current_position > 0).length;

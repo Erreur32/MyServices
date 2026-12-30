@@ -2,6 +2,7 @@
 // (VMs, containers) of a machine that is a hypervisor host. Pure functions over the snapshot, tested apart.
 import { SENSITIVE } from "./securityFindings";
 import type { AddressSheet, Host, Machine, VirtualizationConnector } from "../types";
+import { rowIp } from "./serviceCards";
 
 export interface PortRow {
   port: number;
@@ -25,12 +26,11 @@ const WELL_KNOWN: Record<number, string> = {
   8123: "Home Assistant", 9000: "Portainer", 9090: "Prometheus / Cockpit", 9100: "node_exporter", 9443: "Portainer", 19999: "Netdata", ...SENSITIVE,
 };
 
-const hostIp = (r: Host) => r.host_ip || r.ip || r.target_ip || "";
 const serviceName = (r: Host) => r.app?.label || r.service?.name || r.name || r.service?.image || null;
 
 /** The ports of a machine: those seen open by the scan and those of its known services, each with its service and the domains that expose it */
 export function portRows(m: Machine, hosts: Host[], sheet?: AddressSheet, more: MorePorts = {}): PortRow[] {
-  const mine = hosts.filter((r) => hostIp(r) === m.ip);
+  const mine = hosts.filter((r) => rowIp(r) === m.ip);
   const scanned = new Set(sheet?.scan?.ports ?? []), byNet = new Set(more.mynetwork ?? []);
   const wz = new Map<number, { process: string | null; local: boolean }>();
   for (const p of more.wazuh ?? []) {   // a port on both 127.0.0.1 and 0.0.0.0 is not local; the first program named is kept

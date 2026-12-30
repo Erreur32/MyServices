@@ -18,7 +18,6 @@ from __future__ import annotations
 import ipaddress
 import json
 import re
-import sys
 from collections import Counter
 from pathlib import Path
 from msv.core.plural import plural
@@ -179,11 +178,6 @@ def build_backups(bk: dict) -> dict:
                                     [f"{i['set']} : {i['text']}" for i in issues[:8]]
                                     + ([f"… et {plural(len(issues) - 8, 'autre')}"] if len(issues) > 8 else []))]
     return spec
-
-
-CONNECTOR_LABEL = {"docker": "Docker", "process": "Ports", "npm": "NPM", "adguard": "AdGuard", "beszel": "Beszel", "uptime-kuma": "Uptime Kuma",
-                   "dozzle": "Dozzle", "web-check": "Web-Check", "home-assistant": "Home Assistant", "mynetwork": "MynetworK", "logviewr": "LogviewR",
-                   "dockhand": "Dockhand", "proxmox": "Proxmox VE", "proxmox-backup": "Proxmox Backup", "veeam": "Veeam", "discord": "Discord", "telegram": "Telegram"}
 
 
 def grid(comps: list[dict], first_row: int, cols: int) -> int:

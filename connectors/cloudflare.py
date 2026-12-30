@@ -7,6 +7,7 @@ Only whether an A or AAAA record points to a private address (192.168.x, 10.x, f
 To show a name on the machine it leads to, an A or AAAA record also keeps the fingerprint of its address (msv.core.address_print: a keyed HMAC,
 never the address), and a CNAME its target only when that target is a name of the account's zones.
 Firewall events: the client's address is never asked for. Paths and user agents are written by whoever sends the request: cut to MAX_NAME, shown as text.
+A domain whose « Always Use HTTPS » or HSTS setting is off has its proxied names asked (cloudflare_edge.py): the server may do it by itself.
 A token without one of the optional rights (DNS, Zone Settings, Analytics) still lists its domains: what it cannot read is named in the problems.
 """
 from __future__ import annotations
@@ -17,6 +18,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
+from connectors import cloudflare_edge
 from connectors.base import ConnectorError, Field, RateLimited
 from connectors.status_kit import StatusConnector, fact, num, size
 from msv.core.address_print import fingerprint
@@ -292,9 +294,12 @@ class Cloudflare(StatusConnector):
 
     def _zone(self, z: dict, windows: dict) -> dict:
         zone = z.get("id")
+        settings, dns = {k: self._setting(zone, k) for k in SETTINGS}, self._dns(zone)
+        off = settings["always_use_https"] == "off" or settings["security_header"] is False
         return {"name": z.get("name"), "status": z.get("status"), "paused": z.get("paused") is True, "plan": (z.get("plan") or {}).get("name"),
-                "settings": {k: self._setting(zone, k) for k in SETTINGS},
-                "dns": self._dns(zone),
+                "settings": settings,
+                "dns": dns,
+                "live": cloudflare_edge.read(self.ctx, dns["records"]) if off and dns and dns["proxied"] else None,
                 "traffic": self._traffic(zone, windows)}
 
     def collect(self) -> dict:
@@ -336,7 +341,7 @@ class Cloudflare(StatusConnector):
                 continue   # DNS only: no request goes through Cloudflare, its SSL and HTTPS settings apply to nothing
             if ssl in ("off", "flexible"):
                 problems.append(f"« {name} » : SSL {ssl}, liaison vers le serveur non chiffrée")
-            if z["settings"]["always_use_https"] == "off":
+            if z["settings"]["always_use_https"] == "off" and (z["live"] or {}).get("https") is False:   # a server that redirects by itself is fine
                 problems.append(f"« {name} » : HTTPS non forcé")
         unread = {"droit Zone Settings Read": sum(1 for z in zones if None in z["settings"].values()), "droit DNS Read": sum(1 for z in zones if z["dns"] is None),
                   "droit Analytics Read ou plan": sum(1 for z in zones if z["traffic"] is None)}

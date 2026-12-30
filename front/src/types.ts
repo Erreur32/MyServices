@@ -268,6 +268,7 @@ export interface CloudflareZone {
   name: string; status: string; paused: boolean; plan?: string | null;
   settings: Record<string, string | boolean | null>;
   dns: { total: number; proxied: number; records: CloudflareRecord[] } | null;
+  live?: { https: boolean | null; hsts: boolean | null } | null;   // what its proxied names really answer, asked when a setting is off; null: not proved
   traffic: { requests: number; cached: number; bytes: number; threats: number; page_views: number; visitors: number; days: { date: string; requests: number }[]; periods?: Record<CloudflarePeriodKey, CloudflarePeriod> } | null;
 }
 
@@ -284,6 +285,9 @@ export interface CloudflarePeriod extends CloudflareTotals, Partial<CloudflareDe
   countries: CloudflareLine[]; content: CloudflareLine[]; tls: CloudflareLine[]; http: CloudflareLine[]; browsers: CloudflareLine[]; hosts: { name: string; code: number; requests: number }[];
 }
 
+/** A site as Rybbit or Umami counts it over a period; null = not known (no visit, or an older tool) */
+export interface SiteVisits { id: string; name: string; domain?: string | null; visitors: number; sessions: number; pageviews: number; bounce: number | null; duration: number | null; before: number | null }
+
 export interface ServiceStatus {
   connector: string;
   name: string;
@@ -299,6 +303,7 @@ export interface ServiceStatus {
   cloudflare?: { days: number; zones: CloudflareZone[] };
   box?: BoxReading | null;               // Internet box connectors: what the box tells
   modules?: NetatmoModule[];             // Netatmo only: every device of the account
+  visits?: SiteVisits[];                 // Rybbit and Umami only: each site over the last 24 hours
   rooms?: { name: string; temperature: number | null; setpoint: number | null }[];   // Netatmo only: the heated rooms
   devices?: TapoDevice[];                // Tapo only: every device found on the network
   netatmo?: HouseRead | null;            // Home Assistant only: the Netatmo devices it reads
@@ -747,7 +752,7 @@ export interface AlertsState {
   presets: { name: string; kinds: string[]; resolved: boolean; cooldown_min: number }[];
 }
 
-/** Collecte › Connecteurs (api/v1/connectors/settings) */
+/** Sources de données › Connecteurs (api/v1/connectors/settings) */
 export interface ConnectorField {
   name: string;
   label: string;
@@ -760,7 +765,7 @@ export interface ConnectorField {
   group?: string;   // title of the frame that holds the field (Wazuh: its API, its indexer); empty: « required » or « optional »
 }
 /** Façon de relier un service quand elle demande d'autres champs (NPM : API directe, API par SSH, script) */
-export interface ConnectorMode { id: string; label: string; help: string; fields: string[]; required: string[] }
+export interface ConnectorMode { id: string; label: string; help: string; fields: string[]; required: string[]; legacy?: boolean }   // legacy: only for a connector already set this way
 export interface ConnectorType {
   type: string;
   label: string;
@@ -981,7 +986,7 @@ export interface NetworkConnector extends InfraConnector {
 }
 /** The Freebox as MynetworK relays it (no address given: matched to the machine whose name contains « Freebox ») */
 export interface FreeboxInfo {
-  connection?: { state?: string; media?: string; rate_down?: number; rate_up?: number; bandwidth_down?: number; bandwidth_up?: number } | null;
+  connection?: { state?: string; media?: string; ipv4?: string | null; rate_down?: number; rate_up?: number; bandwidth_down?: number; bandwidth_up?: number } | null;
   system?: { model?: string; firmware?: string; latest_firmware?: string | null; update_available?: boolean | null; uptime?: number; lan_ip?: string | null;
     sensors?: { id?: string; name?: string; value: number }[]; fans?: { id?: string; name?: string; value: number }[] } | null;
   // MynetworK 0.10.69+: null = the paired app lacks the right (see missing_rights), absent = the box does not have it

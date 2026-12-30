@@ -1,8 +1,8 @@
 // « Découvertes » : ce que MyServices cherche tout seul, ce qui demande un clic, et ce qui reste à faire (GET /discoveries).
-// Liste complète en haut de Machines › Découverte ; rappel court sur l'accueil quand quelque chose est à faire.
+// Liste complète en haut de Sources de données › Découverte ; rappel court sur l'accueil quand quelque chose est à faire.
 import { DROP_PANEL, useDropdown } from "./Dropdown";
-import { Bell, Boxes, Check, ChevronRight, EyeOff, Hand, HardDrive, Lightbulb, Network, Play, RefreshCw, Repeat, RotateCcw, SlidersHorizontal } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Bell, Check, ChevronRight, EyeOff, Hand, Lightbulb, Play, RefreshCw, Repeat, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { useEffect, useState } from "react";
 import { LOGIN, LoginRequired, read, send } from "../api";
 import { dateTime } from "../lib/format";
 import { act, button, primary, type Note } from "../lib/forms";
@@ -12,9 +12,7 @@ import { openConnector } from "../lib/connectorPrefill";
 import { pokeScan } from "../lib/scan";
 import type { Machine } from "../types";
 import { MachineIcon } from "./MachineIcon";
-import { FOLD, FOLD_HEAD, FOLD_WARN } from "./NetworkStep";
 import { NoteLine } from "./form";
-import { Badge } from "./ui";
 import { FOLD_HEADER, foldHeaderProps } from "../lib/foldHeader";
 
 export interface DiscoveryItem {
@@ -78,7 +76,7 @@ export function MuteButton({ x, reload }: Readonly<{ x: DiscoveryItem; reload: (
   const [note, setNote] = useState<Note>(null);
   if (!x.mutable) return null;
   const mute = !x.muted;
-  const forgotWhere = x.id.startsWith("connector:") ? tx("oublié : rangé dans « Oubliés », sous Connecteurs › Détectés à relier") : tx("oublié : rangé dans « Suggestions oubliées », sous Machines › Découverte");
+  const forgotWhere = x.id.startsWith("connector:") ? tx("oublié : rangé dans « Oubliés », sous Connecteurs › Détectés à relier") : tx("oublié : rangé dans « Suggestions oubliées », sous Sources de données › Découverte");
   const done = mute ? forgotWhere : tx("rappelé : de nouveau proposé");
   return (
     <>
@@ -115,111 +113,6 @@ export function Action({ a, reload }: Readonly<{ a: NonNullable<DiscoveryItem["a
       <button type="button" className={primary} onClick={() => void act(() => send("POST", `system/tasks/${a.run}/run`), tx("lancé"), setNote).then(() => reload())}><Play size={13} aria-hidden />{a.label}</button>
       <NoteLine note={note} />
     </>
-  );
-}
-
-/** Familles de découvertes : rangées d'après l'identifiant (les entrées « ssh:ip », « agent:ip », « connector:… » ont un suffixe) */
-export const GROUPS: { id: string; title: string; Icon: typeof Boxes; has: (id: string) => boolean }[] = [
-  { id: "network", title: tx("Réseau et machines"), Icon: Network, has: (id) => ["network", "redetect", "hosts"].includes(id) || id.startsWith("ssh:") || id.startsWith("agent:") },
-  { id: "services", title: tx("Services et applis"), Icon: Boxes, has: (id) => ["services", "new", "connectors"].includes(id) || id.startsWith("connector:") },
-  { id: "backups", title: tx("Sauvegardes"), Icon: HardDrive, has: (id) => id.startsWith("backups") || id === "cron" },
-];
-export const groupOf = (x: DiscoveryItem) => GROUPS.find((g) => g.has(x.id)) ?? GROUPS[1];
-
-/** Une découverte en carte : titre, mode, ce qu'elle fait, dernière / prochaine fois, puis ses boutons */
-function Item({ x, reload, machines, extra }: Readonly<{ x: DiscoveryItem; reload: () => void; machines?: Machine[]; extra?: (onCount: (n: number) => void) => ReactNode }>) {
-  const [picked, setPicked] = useState(0);   // machines cochées dans la liste repliée : montré sur l'en-tête du cadre
-  const m = MODE[x.mode], todo = x.state === "todo", suggest = x.state === "suggest";
-  const wanted = () => location.hash.split("/")[2] === x.id;   // lien #settings/discovery/<id> : le cadre s'ouvre
-  const [open, setOpen] = useState(false);   // plié par défaut, même si le lien du rappel est encore dans l'adresse ; un clic sur le lien l'ouvre
-  useEffect(() => {
-    const on = () => { if (wanted()) setOpen(true); };
-    addEventListener("hashchange", on);
-    return () => removeEventListener("hashchange", on);
-  }, [x.id]);
-  return (
-    <li id={`net-${x.id}`} className={`scroll-mt-20 flex flex-col gap-2 rounded-xl border bg-card p-4 ${extra ? "lg:col-span-2 " : ""}${todo ? "border-warn bg-warn/5 shadow-[inset_4px_0_0_rgb(var(--warn))]" : suggest ? "border-link/40" : x.muted ? "border-line/60 opacity-75" : "border-line"}`}>
-      <div className="flex items-start gap-2">
-        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${todo ? "bg-warn/15 text-warn" : "bg-bg2 text-muted"}`} title={m.hint}><m.Icon size={15} aria-hidden /></span>
-        <div className="min-w-0 flex-1"><Title x={x} machines={machines} /></div>
-        {todo ? <Badge tone="warn" title={tx("Nécessaire : sans ça, MyServices ne voit pas tout")}>{tx("à faire")}</Badge>
-          : suggest ? <Badge tone="info" title={tx("Facultatif : rien ne casse si vous le laissez")}>{tx("facultatif")}</Badge>
-          : <Badge tone={m.tone} title={m.hint}>{m.label}</Badge>}
-      </div>
-      <p className="text-sm text-muted">{x.what}</p>
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        {x.muted ? <Badge tone="off">{tx("oublié")}</Badge> : x.note && <span className={todo ? "text-warn" : "text-dim"}>{x.note}</span>}
-        {when(x.last) ? <Badge tone="off">{tx("dernière fois")} {when(x.last)}</Badge> : x.mode !== "auto" && <Badge tone="warn">{tx("jamais lancée")}</Badge>}
-        {when(x.next) && <Badge tone="info">{tx("prochaine")} {when(x.next)}</Badge>}
-      </div>
-      {extra && (
-        <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className={`${todo ? FOLD_WARN : FOLD} [&>:not(summary)]:mx-3 [&>:last-child]:mb-3`}>
-          <summary className={FOLD_HEAD}><ChevronRight size={16} className={`shrink-0 ${todo ? "text-warn" : "text-link"} transition-transform group-open:rotate-90`} aria-hidden />{tx("Voir et choisir les machines trouvées")}{picked > 0 && <Badge tone="info">{plural(picked, "cochée")}</Badge>}</summary>
-          <div className="flex flex-col gap-3">{extra(setPicked)}</div>
-        </details>
-      )}
-      {((x.action && !extra) || x.mutable) && <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-2.5">{x.action && !extra && <Action a={x.action} reload={reload} />}<MuteButton x={x} reload={reload} /></div>}
-    </li>
-  );
-}
-
-export type DiscoveryData = { items: DiscoveryItem[]; muted?: string[]; todo: number; suggest: number };
-const countOf = (d: DiscoveryData | null, g: (typeof GROUPS)[number], state: DiscoveryItem["state"]) => (d?.items ?? []).filter((x) => x.state === state && groupOf(x) === g).length;
-export const todoOf = (d: DiscoveryData | null, g: (typeof GROUPS)[number]) => countOf(d, g, "todo");
-export const suggestOf = (d: DiscoveryData | null, g: (typeof GROUPS)[number]) => countOf(d, g, "suggest");
-
-/** Suggestion en une ligne (appli reconnue, dossiers à chercher…) : elles peuvent être nombreuses, une carte chacune noierait ce qui compte */
-function SuggestRow({ x, reload, machines }: Readonly<{ x: DiscoveryItem; reload: () => void; machines?: Machine[] }>) {
-  return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-sm">
-      <div className="min-w-[220px] flex-1" title={x.what}>
-        <Title x={x} machines={machines} />
-        {x.note && <p className="mt-0.5 text-xs text-dim">{x.note}</p>}
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {x.action && <Action a={x.action} reload={reload} />}
-        <MuteButton x={x} reload={reload} />
-      </div>
-    </li>
-  );
-}
-
-/** Les découvertes d'une famille, en trois temps : ce qu'il faut faire, ce qui est proposé (facultatif), puis, replié, ce qui tourne seul */
-export function DiscoveryPanel({ d, group, reload, machines, extra }: Readonly<{ d: DiscoveryData | null; group: (typeof GROUPS)[number]; reload: () => void; machines?: Machine[]; extra?: (x: DiscoveryItem, onCount: (n: number) => void) => ReactNode }>) {
-  if (!d) return null;
-  const items = d.items.filter((x) => groupOf(x) === group);
-  const todo = items.filter((x) => x.state === "todo"), suggest = items.filter((x) => x.state === "suggest");
-  const rest = items.filter((x) => x.state !== "todo" && x.state !== "suggest");
-  const extraOf = (x: DiscoveryItem) => (extra && extra(x, () => undefined) !== null ? (onCount: (n: number) => void) => extra(x, onCount) : undefined);
-  const card = (x: DiscoveryItem) => <Item key={x.id} x={x} reload={reload} machines={machines} extra={extraOf(x)} />;
-  const rows = suggest.filter((x) => !extraOf(x)), cards = suggest.filter((x) => extraOf(x));   // une suggestion avec sa liste (machines trouvées) garde sa carte
-  return (
-    <section aria-label={group.title} className="flex flex-col gap-4">
-      {todo.length ? (
-        <div className="flex flex-col gap-2">
-          <h3 className="flex items-center gap-2 text-sm font-bold text-warn"><Bell size={15} aria-hidden />{tx("À faire ({0})", todo.length)}
-            <span className="font-normal text-muted">{tx("nécessaire : sans ça, MyServices ne voit pas tout")}</span></h3>
-          <ul className="grid items-stretch gap-3 lg:grid-cols-2">{todo.map(card)}</ul>
-        </div>
-      ) : (
-        <p className="flex items-center gap-2 text-sm font-semibold text-ok"><Check size={15} aria-hidden />{tx("Rien d'obligatoire à faire ici.")}</p>
-      )}
-      {suggest.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h3 className="flex flex-wrap items-center gap-x-2 text-sm font-bold text-link"><Lightbulb size={15} aria-hidden />{tx("Suggestions ({0})", suggest.length)}
-            <span className="font-normal text-muted">{tx("facultatif : pour en voir davantage ; « Ne plus me le rappeler » range celles qui ne vous servent pas")}</span></h3>
-          {cards.length > 0 && <ul className="grid items-stretch gap-3 lg:grid-cols-2">{cards.map(card)}</ul>}
-          {rows.length > 0 && <ul className="flex flex-col divide-y divide-line/60 rounded-xl border border-link/30 bg-card">{rows.map((x) => <SuggestRow key={x.id} x={x} reload={reload} machines={machines} />)}</ul>}
-        </div>
-      )}
-      {rest.length > 0 && (
-        <details className={`${FOLD} [&>:not(summary)]:mx-3 [&>:last-child]:mb-3`}>
-          <summary className={FOLD_HEAD}><ChevronRight size={16} className="shrink-0 text-link transition-transform group-open:rotate-90" aria-hidden />
-            {tx("Automatique ou déjà en ordre ({0})", rest.length)}<span className="font-normal text-muted">{tx("rien à faire, pour information")}</span></summary>
-          <ul className="grid items-stretch gap-3 lg:grid-cols-2">{rest.map(card)}</ul>
-        </details>
-      )}
-    </section>
   );
 }
 
@@ -283,7 +176,7 @@ export function suggestionGroups(items: { id: string; state: string }[]): { href
 }
 
 /** Cloche de l'en-tête (admin) : ce qu'il reste à faire, dans un panneau qui s'ouvre au clic (chaque chose avec son bouton), puis le nombre
- *  de suggestions facultatives et un lien vers Machines › Découverte. Pastille orange = choses à faire ; cloche grise s'il n'y a que des suggestions. */
+ *  de suggestions facultatives et un lien vers Sources de données › Découverte. Pastille orange = choses à faire ; cloche grise s'il n'y a que des suggestions. */
 export function DiscoveryBell({ machines }: Readonly<{ machines?: Machine[] }>) {
   const [d, reload] = useDiscoveries();
   const { open, setOpen, box } = useDropdown();

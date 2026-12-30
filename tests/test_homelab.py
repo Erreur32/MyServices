@@ -195,6 +195,16 @@ class PiHole(Base):
         with self.assertRaises(ConnectorError):
             box.collect()
 
+    def test_wrong_password_is_said_in_words(self):
+        """Pi-hole v6 answers 401 to a wrong password; another error keeps its own message"""
+        box = self.conn("pihole", password="x")
+        self.route("/api/auth", {"error": {"key": "unauthorized", "message": "Unauthorized", "hint": None}}, "POST", code=401)
+        with self.assertRaisesRegex(ConnectorError, "^mot de passe refusé"):
+            box.collect()
+        self.route("/api/auth", {"error": {"key": "api_seats_exceeded", "message": "API seats exceeded"}}, "POST", code=429)
+        with self.assertRaisesRegex(ConnectorError, "HTTP 429"):
+            box.collect()
+
 
 class Technitium(Base):
     def test_stats_en_post(self):

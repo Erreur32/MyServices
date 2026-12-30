@@ -1,5 +1,5 @@
-// The web traffic of each machine whose Nginx Proxy Manager logs are read (agent or SSH, health stats.json), for the Web traffic page of
-// Security and its findings. The flags (rising, diffuse, errors) and the usual levels come from the health pass (tile_history.web_trend).
+// The web traffic of each machine whose Nginx Proxy Manager logs are read (agent or SSH, health stats.json), for the Web traffic pages
+// and their findings, told on Security. The flags (rising, diffuse, errors) and the usual levels come from the health pass (tile_history.web_trend).
 import type { Health, WebTraffic } from "../types";
 import { splitHostName } from "./format";
 

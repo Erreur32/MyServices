@@ -19,7 +19,7 @@ import { FOLD_HEADER, foldHeaderProps } from "../lib/foldHeader";
 export type AgentKind = "windows" | "linux";
 
 /** Machine pour laquelle on installe : `renew` : il en remplace un, créé tout de suite car confirmé d'abord dans la fenêtre (AgentWindow). Un nouvel agent n'est créé que par « Créer l'agent » */
-export interface InstallTarget { ip: string; name: string; kind: AgentKind; renew?: boolean; sudo?: boolean; options?: AgentOptions; url?: string }
+export interface InstallTarget { ip: string; name: string; kind: AgentKind; renew?: boolean; options?: AgentOptions; url?: string }
 
 // Exemple d'adresse du LAN : en local il n'y a pas de TLS, http est voulu
 const EXAMPLE_URL = "http://192.168.1.10:8090"; // NOSONAR
@@ -48,7 +48,7 @@ function FirstReport({ seen }: Readonly<{ seen?: AgentInfo }>) {
  *  agent in place keeps what its install reads */
 function firstOptions(target: InstallTarget): AgentOptions {
   const fresh = !target.renew && !target.options;
-  return { auto: fresh, smart: fresh, ...target.options, updates: fresh || !!target.options?.updates, sudo: !!target.sudo || !!target.options?.sudo };
+  return { auto: fresh, smart: fresh, ...target.options, updates: fresh || !!target.options?.updates };
 }
 
 export function AgentInstall({ target, onChanged, onClose, onSsh }: Readonly<{

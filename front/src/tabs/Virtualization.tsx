@@ -10,7 +10,10 @@ import { appIcon } from "../lib/appIcons";
 import { bytes, dur } from "../lib/format";
 import { plural, tx } from "../lib/i18n";
 import type { BackupSet, Machine, VirtualizationConnector } from "../types";
-import { Badge, Card, Count, Dim, Empty, FilterSwitch, GradientFill, SortTh } from "../components/ui";
+import { Badge, Card, Dim, Empty, GradientFill, SortTh } from "../components/ui";
+import { ListCard, useListFilters } from "../components/ListFilters";
+import { useFilter, type Facet } from "../lib/filter";
+import { linkBtn } from "../lib/forms";
 import { PbsCard } from "../components/InfraCards";
 import { HistoryTile, useVirtHistory } from "../components/HistoryTile";
 import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
@@ -128,20 +131,41 @@ function GuestRow({ g, m, set, backups, docker, dockhand, onMachine }: Readonly<
   );
 }
 
-/** A framed category of a host: a title strip (icon, name, optional count), then its content */
-function Category({ icon: Icon, title, count, children }: Readonly<{ icon: typeof Server; title: string; count?: number; children: React.ReactNode }>) {
+const GUEST_FACETS: Facet<Guest>[] = [
+  { key: "type", label: tx("Type"), get: (g) => (g.type === "lxc" ? "LXC" : "VM") },
+  { key: "os", label: tx("Système"), get: (g) => g.os ?? "" },
+  { key: "tag", label: tx("Étiquettes"), get: (g) => (g.tags ?? []).filter((t) => !t.startsWith("_")) },
+];
+const guestText = (g: Guest) => [g.name, g.vmid, g.ip, g.os, g.hostname, ...(g.tags ?? [])].filter(Boolean).join(" ");
+
+/** The guests of one node with their search and filters; the stopped ones can be hidden, on every node at once */
+function GuestList({ all, hideStopped, onToggle, renderRow }: Readonly<{ all: Guest[]; hideStopped: boolean; onToggle: () => void; renderRow: (g: Guest) => ReactNode }>) {
+  const stopped = all.filter((g) => g.status !== "running").length;
+  const f = useFilter(hideStopped ? all.filter((g) => g.status === "running") : all, GUEST_FACETS, guestText);
+  const { tools, panel } = useListFilters(f, { placeholder: tx("Nom, numéro, IP, système…"), menus: ["os", "tag"], optionsLabel: tx("Afficher aussi"),
+    options: stopped > 0 ? [{ id: "stopped", label: tx("Arrêtées"), on: !hideStopped, count: stopped, toggle: onToggle }] : [],
+    extra: hideStopped && stopped > 0 && <button type="button" onClick={onToggle} className={linkBtn} title={tx("Les machines virtuelles arrêtées sont masquées")}>{tx("{0} : tout afficher", plural(stopped, "masquée"))}</button> });
+  return (
+    <ListCard title={tx("Machines virtuelles")} n={f.shown.length} tools={tools} panel={panel}>
+      {f.shown.length ? <GuestsTable list={f.shown} renderRow={renderRow} /> : <p className="px-4 py-6 text-sm text-muted">{tx("Aucune machine pour ce filtre.")}</p>}
+    </ListCard>
+  );
+}
+
+/** A framed category of a host: a title strip (icon, name), then its content */
+function Category({ icon: Icon, title, children }: Readonly<{ icon: typeof Server; title: string; children: React.ReactNode }>) {
   return (
     <section className="overflow-hidden rounded-xl border border-line border-l-2 border-l-link">
       <h3 className="flex items-center gap-2 border-b border-line/60 bg-bg px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-dim">
-        <Icon size={13} className="text-link" aria-hidden />{title}{count != null && <Count n={count} tone="off" />}
+        <Icon size={13} className="text-link" aria-hidden />{title}
       </h3>
       {children}
     </section>
   );
 }
 
-function Host({ c, snap, onMachine, hideStopped }: Readonly<{ c: VirtualizationConnector; snap: Snapshot; onMachine: (ip: string) => void; hideStopped: boolean }>) {
-  const guests = (c.guests ?? []).filter((g) => !g.template && !(hideStopped && g.status !== "running")).sort((a, b) => Number(b.status === "running") - Number(a.status === "running") || String(a.vmid).localeCompare(String(b.vmid), undefined, { numeric: true }));
+function Host({ c, snap, onMachine, hideStopped, onToggle }: Readonly<{ c: VirtualizationConnector; snap: Snapshot; onMachine: (ip: string) => void; hideStopped: boolean; onToggle: () => void }>) {
+  const guests = (c.guests ?? []).filter((g) => !g.template).sort((a, b) => Number(b.status === "running") - Number(a.status === "running") || String(a.vmid).localeCompare(String(b.vmid), undefined, { numeric: true }));
   const machines = snap.data.machine_list;
   const sets = snap.backups?.sets ?? [];
   const hostIds = new Set((snap.backups?.hosts ?? []).filter((h) => h.ip === c.ip).map((h) => h.id));
@@ -194,15 +218,13 @@ function Host({ c, snap, onMachine, hideStopped }: Readonly<{ c: VirtualizationC
                 </Category>
               )}
               {list.length > 0 && (
-                <Category icon={Monitor} title={tx("Machines virtuelles")} count={list.length}>
-                <GuestsTable list={list} renderRow={(g) => {
+                <GuestList all={list} hideStopped={hideStopped} onToggle={onToggle} renderRow={(g) => {
                   const m = machineOf(g);
                   const dh = m?.links?.sources.find((x) => x.source === "dockhand" || x.source === "dozzle");
                   const env = dh && envs.find((e) => e.name === dh.environment);
                   return <GuestRow key={`${g.node}/${g.vmid}`} g={g} m={m} set={vmware ? undefined : backupOf(g, sets, hostIds)} backups={!vmware} onMachine={onMachine}
                     docker={m?.info?.docker || undefined} dockhand={dh ? { containers: dh.containers, updates: env?.updates.length ?? 0 } : undefined} />;
                 }} />
-                </Category>
               )}
             </div>
           ))}
@@ -227,18 +249,12 @@ export function Virtualization({ snap, onMachine }: Readonly<{ snap: Snapshot; o
     return { id, label, hosts: of.reduce((n, c) => n + (c.nodes ?? []).length, 0), guests: of.reduce((n, c) => n + (c.guests ?? []).filter((g) => !g.template).length, 0), down: of.filter((c) => !c.ok).length };
   });
   if (!pve.length && !pbs.length) return <Empty>{tx("Aucun hyperviseur trouvé : Proxmox VE, VMware ESXi, vCenter, Unraid et Proxmox Datacenter Manager se lisent par leur connecteur ; KVM / libvirt, Incus / LXD et Hyper-V par l'agent.")}</Empty>;
-  const stopped = pve.reduce((n, c) => n + (c.guests ?? []).filter((g) => !g.template && g.status !== "running").length, 0);
   const nHosts = tools.reduce((n, t) => n + t.hosts, 0);
   return (
     <div className="flex flex-col gap-4 py-1">
       <PageHead icon={Server} title={tx("Virtualisation")}
         tags={<HeadTags counts={[plural(nHosts, "hôte"), plural(fig.guests, "machine")]} sources={tools.map((t) => t.label)} at={snap.data.generated} />}
-        actions={<>
-          {stopped > 0 && (
-            <FilterSwitch on={hideStopped} count={stopped} label={tx("Masquer les arrêtées")} title={tx("Cache les machines virtuelles arrêtées")} onClick={toggleHide} />
-          )}
-          {pve.length > 0 && <PeriodSwitch value={hours} onChange={setHours} />}
-        </>} />
+        actions={pve.length > 0 && <PeriodSwitch value={hours} onChange={setHours} />} />
       {pve.length > 0 && (
         <>
           <div className="flex flex-wrap gap-2.5 pb-1">
@@ -258,7 +274,7 @@ export function Virtualization({ snap, onMachine }: Readonly<{ snap: Snapshot; o
           </div>
         </>
       )}
-      {pve.map((c) => <Host key={`${c.via ?? "api"}/${c.name}`} c={c} snap={snap} onMachine={onMachine} hideStopped={hideStopped} />)}
+      {pve.map((c) => <Host key={`${c.via ?? "api"}/${c.name}`} c={c} snap={snap} onMachine={onMachine} hideStopped={hideStopped} onToggle={toggleHide} />)}
       {pbs.length > 0 && (
         <FoldPanel id="virt-pbs" icon={Box} title={tx("Proxmox Backup Server")} count={pbs.length} pinned>
           <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">

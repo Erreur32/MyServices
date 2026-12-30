@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changes, interesting, needsLink, osOf, tagsOf, viaMynetwork } from "./netScan";
+import { haConnector, changes, interesting, needsLink, osOf, tagsOf, viaMynetwork } from "./netScan";
 
 const labels = (h: { hints: string[]; apps: string[] }) => tagsOf(h).map((t) => t.label);
 
@@ -103,5 +103,14 @@ describe("machines à proposer dans l'assistant", () => {
   it("SSH ou appli reconnue comptent toujours", () => {
     expect(worthFollowing(h({ ssh_port: 22 }))).toBe(true);
     expect(worthFollowing(h({ apps: ["Plex"] }))).toBe(true);
+  });
+});
+
+describe("the Home Assistant connector of a machine", () => {
+  it("is found even switched off, by its address; another machine's or another type is not", () => {
+    const inst = (type: string, url: string) => ({ type, enabled: false, config: { url } });
+    const saved = [inst("glances", "http://10.0.0.9:61208"), inst("home-assistant", "http://10.0.0.9:8123")];
+    expect(haConnector("10.0.0.9", saved)).toBe(saved[1]);
+    expect(haConnector("10.0.0.8", saved)).toBeUndefined();
   });
 });

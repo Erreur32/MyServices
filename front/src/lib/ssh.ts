@@ -1,18 +1,6 @@
-// Accès SSH d'une machine : alerte sshd, ligne de résumé (hors composants, voir lib/forms.ts).
-import type { Machine } from "../types";
+// SSH access of a machine: a risky sshd value, its roles, the command that authorizes the key (out of the components, see lib/forms.ts).
 
 export const risky = (v?: string) => !!v && !/^(no|prohibit-password|forced-commands-only)$/.test(v.replace(/ \(.*\)$/, ""));   // « prohibit-password (défaut) » : the default, safe
-
-/** Ce que le serveur SSH de la machine autorise de risqué : connexion directe en root, connexion par mot de passe (vide : rien à signaler) */
-export function sshRisks(m: Machine): { root: boolean; password: boolean } {
-  const d = m.info?.sshd;
-  return { root: !!d && risky(d.permitrootlogin), password: !!d && !!d.passwordauthentication?.startsWith("yes") };
-}
-
-export function sshWarn(m: Machine): boolean {
-  const r = sshRisks(m);
-  return r.root || r.password;
-}
 
 /** Rôle d'une machine (texte « a, b, c ») en étiquettes */
 export const rolesOf = (role?: string | null): string[] => (role ?? "").split(",").map((t) => t.trim()).filter(Boolean);
@@ -38,15 +26,3 @@ export function authorizeFor(cmd: string, user: string, esxiKey?: string | null)
   return [`mkdir -p ${dir}`, `touch ${file}`, `(grep -qxF '${key}' ${file} || echo '${key}' >> ${file})`,
     ...(u === "root" ? [] : [`chown -R ${u}: ${dir}`]), `chmod 700 ${dir}`, `chmod 600 ${file}`].join(" && ");
 }
-
-/** Une ligne : compte@alias:port · système · conteneurs · Apache */
-export function sshBrief(m: Machine): string {
-  const i = m.info;
-  return [
-    m.ssh ? null : m.local ? "local" : null,   // the SSH access itself is shown by <SshAccess>
-    i?.os?.replace(/ GNU\/Linux/, "").replace(/ \(.*\)/, ""),
-    i?.docker ? `${i.docker} conteneurs` : null,
-    i?.apache ? "Apache" : null,
-  ].filter(Boolean).join(" · ");
-}
-

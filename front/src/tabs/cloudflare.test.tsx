@@ -5,6 +5,7 @@ import { Cloudflare } from "./Cloudflare";
 
 const zone = { name: "a.example", status: "active", paused: false, plan: "Free Website",
   settings: { ssl: "full", always_use_https: "off", min_tls_version: "1.0", security_header: false, security_level: "medium", cache_level: "aggressive" },
+  live: { https: false, hsts: false },
   dns: { total: 2, proxied: 1, records: [{ name: "www.a.example", type: "A", proxied: true }] },
   traffic: { requests: 1000, cached: 2, bytes: 2048, threats: 7, page_views: 10, visitors: 5, days: [{ date: "2026-10-30", requests: 400 }, { date: "2026-10-31", requests: 600 }], periods: undefined as unknown } };
 const totals = { requests: 1000, cached: 2, bytes: 2048, cached_bytes: 1024, threats: 7, errors: 300, visitors: 5 };
@@ -35,6 +36,11 @@ describe("Cloudflare pages", () => {
   });
   it("traffic: waits for the next read when the periods are not there yet", () => {
     expect(show("traffic", snap([{ ...zone, traffic: { ...zone.traffic, periods: undefined } }]))).toContain("Statistiques à venir");
+  });
+  it("checks: a search and filters in the header of the list, the figures filter it too", () => {
+    const html = show("checks", snap([zone], [{ type: "proxy", domains: ["www.a.example"], enabled: true, npm: "NPM", machine: "front" }, { type: "proxy", domains: ["old.a.example"], enabled: false, npm: "NPM", machine: "back" }]));
+    for (const t of ['aria-label="Rechercher"', "Filtres", "www.a.example", "old.a.example"]) expect(html, t).toContain(t);
+    expect(html.match(/<button[^>]*aria-pressed="(true|false)"[^>]*class="[^"]*rounded-xl/g)).toHaveLength(4);
   });
   it("checks: says when no reverse proxy is read, then names the host", () => {
     expect(show("checks")).toContain("Aucun reverse proxy lu");

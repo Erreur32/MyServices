@@ -1,17 +1,18 @@
-// Sauvegardes (backups.py) in « state » mode: four figures, then one view at a time: by machine (disks, latest local backup, copies, sets
-// produced), to watch, and the sets (filters: in use, flagged, archived), each unfolding its detail; « Set » opens the page of the set in
-// Backups → Settings. The local folders and cron lines no set claims are listed there too (« To link »).
+// Backups (backups.py), on the common page frame. Two sub-pages of the side menu: #backups/overview (Diagnostic: what to look at, the figures
+// with their history, one line per machine: disks, latest local backup, copies, sets produced) and #backups/all (Sets: in use, flagged, archived,
+// each unfolding its detail). The folders and cron lines no set follows are listed in « Add backups » (BackupsSettings).
 import { AgentFolders } from "../components/AgentRight";
 import { usePageView } from "../lib/route";
 import { Archive, ChevronDown, ChevronUp, Copy, Eye, EyeOff, HardDrive, Layers, Monitor, Plus, Terminal, SlidersHorizontal } from "lucide-react";
 import { openEditor } from "../lib/editors";
-import { Fragment, useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
 import { type Snapshot } from "../api";
+import { ListCard, useListFilters } from "../components/ListFilters";
 import { useFilter, type Facet, type Selected, useSort } from "../lib/filter";
 import { ageDays, bytes, dateTime } from "../lib/format";
 import type { BackupHost, BackupSet, Backups as BackupsData, Machine } from "../types";
-import { Badge, Cards, ChipButton, Dim, Empty, Fill, FilterBar, FilterSwitch, Level, Pct, SortTh, Table, TableCard, Td, Th } from "../components/ui";
-import { FoldPanel } from "../components/FoldPanel";
+import { Badge, ChipButton, Dim, Empty, Fill, Level, Pct, SortTh, TableCard, type Tone } from "../components/ui";
+import { PageFrame, type Issue } from "../components/PageFrame";
 import { LEVEL } from "../lib/level";
 import { Dot } from "../components/marks";
 import { input, primary, quiet, type Note } from "../lib/forms";
@@ -23,16 +24,14 @@ import { SettingsLink } from "../components/SettingsLink";
 import { StatTile } from "../components/StatTile";
 import { HistoryTile, useBackupsHistory } from "../components/HistoryTile";
 import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
-import type { TilePoint } from "../lib/tileHistory";
-import { cronsOf, figures, newestOf, rank, sourceOf, unclaimedCrons, type CronLine } from "../lib/backupsState";
+import { backupIssues, type BackupIssue } from "../lib/summary";
+import type { Period, TilePoint } from "../lib/tileHistory";
+import { cronsOf, figures, newestOf, rank, shortName, sourceOf, stateOf, unclaimedCrons, type CronLine } from "../lib/backupsState";
 import { HeadTags } from "../components/HeadTags";
 import { PageHead } from "../components/PageHead";
 import { PageHelp } from "../components/PageHelp";
 import { MachineIcon } from "../components/MachineIcon";
 import { useStoredFlag } from "../lib/storedFlag";
-
-const stateOf = (h: BackupHost) => (h.reachable || h.stopped ? h.level : "down");   // stopped: its connector switched off on purpose, not unreachable
-const short = (label: string) => label.replace(/^[^:]*: /, "");
 
 /** The unfolded detail of a set: what the server holds against it, every place, the cron line, the settings and the machine */
 function SetDetail({ s, b, snap }: Readonly<{ s: BackupSet; b: BackupsData; snap: Snapshot }>) {
@@ -91,7 +90,7 @@ function byMachine(sets: BackupSet[]): { name: string; sets: BackupSet[] }[] {
 }
 
 const setKey = (s: BackupSet, k: string): string | number => {
-  if (k === "label") return short(s.label).toLowerCase();
+  if (k === "label") return shortName(s.label).toLowerCase();
   if (k === "machine") return String(s.origin_label ?? s.origin ?? "").toLowerCase();
   if (k === "schedule") return s.schedule ?? "";
   if (k === "last") return newestOf(s)?.mtime ?? 0;
@@ -100,20 +99,23 @@ const setKey = (s: BackupSet, k: string): string | number => {
   return 0;
 };
 
-/** A table of sets (to watch, or all): set, machine, expected, latest archive, state, a Detail button that unfolds the row.
+/** The set in the worst state */
+const worstOf = (sets: BackupSet[]): BackupSet => sets.reduce((w, x) => (rank(x.level) > rank(w.level) ? x : w), sets[0]);
+
+/** A table of sets: set, machine, expected, latest archive, state, a Detail button that unfolds the row.
  *  Grouped: each machine its own framed block (a tbody, so the columns stay aligned from one machine to the next) with a gap between two, its
  *  header row (icon, name, sets, worst state) marked on the left in the colour of that state, the machine column then left out */
-function SetsTable({ sets, b, snap, sizes = false, grouped = false }: Readonly<{ sets: BackupSet[]; b: BackupsData; snap: Snapshot; sizes?: boolean; grouped?: boolean }>) {
+function SetsTable({ sets, b, snap, grouped }: Readonly<{ sets: BackupSet[]; b: BackupsData; snap: Snapshot; grouped: boolean }>) {
   const [open, setOpen] = useState<string | null>(null);
   const { sorted, ...sort } = useSort(sets, setKey, "");   // the page's order until a column is picked; grouped, each machine keeps the order
-  const cols = 6 + (sizes ? 1 : 0) - (grouped ? 1 : 0);
+  const cols = grouped ? 6 : 7;
   const groups = grouped ? byMachine(sorted) : [{ name: "", sets: sorted }];
   const th = (k: string, label: string) => <SortTh k={k} sort={sort} className="px-3 py-2">{label}</SortTh>;
   return (
     <div className={`overflow-x-auto ${grouped ? "px-3 pb-3" : ""}`}>
       <table className="w-full min-w-[560px] border-collapse text-sm">
         <thead><tr className="border-b border-line text-left text-[11px] font-bold uppercase tracking-wider text-dim">
-          {th("label", tx("Jeu"))}{!grouped && th("machine", tx("Machine"))}{th("schedule", tx("Attendu"))}{th("last", tx("Dernière archive"))}{sizes && th("size", tx("Taille"))}{th("level", tx("État"))}<th className="w-40 px-3 py-2" />
+          {th("label", tx("Jeu"))}{!grouped && th("machine", tx("Machine"))}{th("schedule", tx("Attendu"))}{th("last", tx("Dernière archive"))}{th("size", tx("Taille"))}{th("level", tx("État"))}<th className="w-40 px-3 py-2" />
         </tr></thead>
         {groups.map((g, i) => (
           <Fragment key={g.name}>
@@ -125,11 +127,11 @@ function SetsTable({ sets, b, snap, sizes = false, grouped = false }: Readonly<{
             return (
               <Fragment key={s.id}>
                 <tr className={`border-t border-line/60 ${on ? "bg-bg2/40" : "even:bg-bg/50 hover:bg-bg2/40"}`}>
-                  <td className="px-3 py-2"><b className="font-semibold">{short(s.label)}</b>{src?.path && <span className="block truncate font-mono text-[11px] text-dim" title={src.path}>{src.path}</span>}</td>
+                  <td className="px-3 py-2"><b className="font-semibold">{shortName(s.label)}</b>{src?.path && <span className="block truncate font-mono text-[11px] text-dim" title={src.path}>{src.path}</span>}</td>
                   {!grouped && <td className="px-3 py-2"><span className="flex items-center gap-2">{m ? <MachineIcon m={m} /> : <MachineIcon m={{}} />}{s.origin_label ?? s.origin}</span></td>}
                   <td className="px-3 py-2 text-muted">{s.schedule || "-"}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{n ? <>{dateTime(n.mtime * 1000)}<span className="block text-[11px] text-dim">{n.where}</span></> : <span className="text-bad">{tx("aucune")}</span>}</td>
-                  {sizes && <td className="px-3 py-2 tabular-nums text-muted">{s.size ? bytes(s.size) : "-"}</td>}
+                  <td className="px-3 py-2 tabular-nums text-muted">{s.size ? bytes(s.size) : "-"}</td>
                   <td className="px-3 py-2"><Level level={s.level} />{s.why?.[0] && !on && <span className="ml-1.5 hidden text-xs text-muted xl:inline" title={s.why.join("\n")}>{s.why[0]}</span>}</td>
                   <td className="px-3 py-2 text-right"><span className="inline-flex items-center gap-2">
                     <button type="button" onClick={() => setOpen(on ? null : s.id)} aria-expanded={on} className={`${quiet} py-1`}>{on ? tx("Replier") : tx("Détail")}{on ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}</button>
@@ -152,7 +154,7 @@ const EDGE: Record<string, string> = { ok: "border-l-ok", warn: "border-l-warn",
 
 /** The header row of one machine in the grouped table: its icon and name, how many sets, the worst state among them */
 function MachineHeader({ name, sets, m, cols }: Readonly<{ name: string; sets: BackupSet[]; m?: Machine; cols: number }>) {
-  const worst = sets.reduce((w, x) => (rank(x.level) > rank(w.level) ? x : w), sets[0]);
+  const worst = worstOf(sets);
   return (
     <tr className="bg-bg">
       <td colSpan={cols} className={`border-l-4 px-3 py-2.5 ${EDGE[LEVEL[worst.level]?.[0] ?? "off"]}`}>
@@ -167,79 +169,91 @@ function MachineHeader({ name, sets, m, cols }: Readonly<{ name: string; sets: B
   );
 }
 
-/** The view by machine (the former page): filters, one row per machine, local folders, unclaimed cron lines */
-function ByMachine({ b, initial, onSets, known }: Readonly<{ b: BackupsData; initial?: Selected; onSets: (h: BackupHost) => void; known: ReadonlySet<string> }>) {
-  const sets = useMemo(() => new Map((b.sets || []).map((s) => [s.id, s])), [b]);
-  const facets = useMemo((): Facet<BackupHost>[] => [
-    { key: "state", label: tx("État"), get: stateOf, name: (v) => LEVEL[v]?.[1] || v, order: ["crit", "down", "warn", "ok", "off", "na"], mark: (v) => <Dot tone={LEVEL[v]?.[0] ?? "off"} /> },
-    { key: "kind", label: tx("Type"), get: (h) => h.kind || "" },
-  ], []);
-  const text = useCallback((h: BackupHost) => [h.label, h.ip, h.kind, ...h.sets.map((id) => sets.get(id)?.label), ...h.copies.map((c) => c.label), ...h.local.map((x) => x.path)].join(" "), [sets]);
-  const f = useFilter(b.hosts || [], facets, text, initial);
+const hostKey = (h: BackupHost, k: string): string | number => {
+  switch (k) {
+    case "state": return rank(stateOf(h));
+    case "disks": return Math.max(-1, ...h.disks.map((d) => d.pct));
+    case "last": return h.last_local?.mtime ?? 0;
+    case "copies": return h.copies.length;
+    case "sets": return h.sets.length;
+    default: return h.label.toLowerCase();
+  }
+};
 
-  const copies = (h: BackupHost) => {
-    if (!h.copies.length) return h.sets.length ? <a href="#backups/all" className="no-underline" title={tx("Jeux › Chercher les copies")}><Badge tone="bad" outline plainText>{tx("aucune copie ailleurs")}</Badge></a> : <Dim>-</Dim>;
-    return (
-      <span className="flex flex-wrap gap-1">
-        {h.copies.map((c) => (
-          <span key={c.host} title={`${ageDays(c.age)} · ${c.vias.join(", ")}`}><Level level={c.level} outline plainText>{c.encrypted ? "🔒 " : ""}{c.label}</Level></span>
-        ))}
+function HostName({ h, m }: Readonly<{ h: BackupHost; m?: Machine }>) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <MachineIcon m={m ?? {}} />
+      <span className="min-w-0">
+        {m ? <a href={`#machines/${m.ip}`} className="block truncate font-semibold text-txt no-underline hover:text-link" title={tx("Ouvrir {0}", h.label)}>{h.label}</a> : <b className="block truncate font-semibold" title={h.label}>{h.label}</b>}
+        <span className="block truncate text-xs text-dim">{h.ip} · {h.kind}</span>
       </span>
-    );
-  };
-  const last = (h: BackupHost) => h.last_local ? (
-    <span className="text-sm"><Level level={h.last_local.level}>{ageDays(h.last_local.age)}</Level>
-      <span className="block text-xs text-dim">{dateTime(h.last_local.mtime * 1000)} · {short(h.last_local.set)}</span></span>
-  ) : <Dim>{tx("aucun")}</Dim>;
-  const produced = (h: BackupHost) => {
-    const own = h.sets.map((id) => sets.get(id)).filter((x): x is BackupSet => !!x);
-    if (!own.length) return <Dim>{tx("aucun")}</Dim>;
-    const worst = own.reduce((w, x) => (rank(x.level) > rank(w.level) ? x : w), own[0]);
-    return (
-      <button type="button" className={`${quiet} py-1`} title={[...own.map((x) => short(x.label) + " · " + (x.schedule ?? "")), tx("Voir ses jeux")].join("\n")} onClick={() => onSets(h)}>
-        <Layers size={14} aria-hidden /><Dot tone={LEVEL[worst.level]?.[0] ?? "off"} />{plural(own.length, "jeu", "jeux")}
-      </button>
-    );
-  };
-  const name = (h: BackupHost) => known.has(h.ip)
-    ? <a href={`#machines/${h.ip}`} className="font-bold text-txt no-underline hover:text-link" title={tx("Ouvrir {0}", h.label)}>{h.label}</a> : <b>{h.label}</b>;
-  const disks = (h: BackupHost) => h.disks.length ? (
-    <div className="flex flex-col gap-1">
+    </span>
+  );
+}
+
+function HostDisks({ h }: Readonly<{ h: BackupHost }>) {
+  if (!h.disks.length) return <Dim>-</Dim>;
+  return (
+    <span className="flex flex-col gap-1">
       {h.disks.map((d) => (
         <span key={d.mount} className="flex items-center gap-2 text-xs">
           <span className="w-20 truncate font-mono" title={d.mount}>{d.mount}</span>
           <Fill pct={d.pct} /><span className="w-10 text-right tabular-nums"><Pct value={d.pct} /></span>
-          <span className="w-28 whitespace-nowrap text-right tabular-nums"><Dim>{bytes(d.avail)} {tx("libres")}</Dim></span>
+          <span className="whitespace-nowrap tabular-nums"><Dim>{bytes(d.avail)} {tx("libres")}</Dim></span>
         </span>
       ))}
-    </div>
-  ) : <Dim>-</Dim>;
+    </span>
+  );
+}
 
+function HostLast({ h }: Readonly<{ h: BackupHost }>) {
+  if (!h.last_local) return <Dim>{tx("aucun")}</Dim>;
+  const line = `${dateTime(h.last_local.mtime * 1000)} · ${shortName(h.last_local.set)}`;
+  return <><Level level={h.last_local.level}>{ageDays(h.last_local.age)}</Level><span className="mt-0.5 block truncate text-xs text-dim" title={line}>{line}</span></>;
+}
+
+function HostCopies({ h }: Readonly<{ h: BackupHost }>) {
+  if (h.copies.length) return (
+    <span className="flex flex-wrap gap-1">
+      {h.copies.map((c) => <span key={c.host} title={`${ageDays(c.age)} · ${c.vias.join(", ")}`}><Level level={c.level} outline plainText>{c.encrypted ? "🔒 " : ""}{c.label}</Level></span>)}
+    </span>
+  );
+  if (!h.sets.length) return <Dim>-</Dim>;
+  return <a href="#backups/all" className="no-underline" title={tx("Jeux › Chercher les copies")}><Badge tone="bad" outline plainText>{tx("aucune copie ailleurs")}</Badge></a>;
+}
+
+function HostSets({ own, onOpen }: Readonly<{ own: BackupSet[]; onOpen: () => void }>) {
+  if (!own.length) return <Dim>{tx("aucun")}</Dim>;
   return (
-    <div className="flex flex-col gap-4">
-      <FilterBar f={f} placeholder={tx("Machine, jeu, dossier…")} primary={["state", "kind"]} oneLine />
-      {f.shown.length === 0 ? <Empty>{tx("Aucune machine pour ce filtre.")}</Empty> : (
-        <>
-          <Table head={<><Th>{tx("Machine")}</Th><Th>{tx("État")}</Th><Th>{tx("Disques")}</Th><Th>{tx("Dernier backup local")}</Th><Th>{tx("Copié ailleurs")}</Th><Th>{tx("Jeux produits")}</Th></>}>
-            {f.shown.map((h) => (
-              <tr key={h.id} className="even:bg-bg/50 hover:bg-bg2/40">
-                <Td>{name(h)}<span className="block text-xs text-dim">{h.ip} · {h.kind}</span></Td>
-                <Td><Level level={stateOf(h)} /></Td><Td>{disks(h)}</Td><Td>{last(h)}</Td><Td>{copies(h)}</Td><Td>{produced(h)}</Td>
-              </tr>
-            ))}
-          </Table>
-          <Cards>
-            {f.shown.map((h) => (
-              <div key={h.id} className="flex flex-col gap-2 rounded-2xl border border-line bg-card p-3.5">
-                <div className="flex items-start justify-between gap-2"><div>{name(h)}<span className="block text-xs text-dim">{h.ip} · {h.kind}</span></div><Level level={stateOf(h)} /></div>
-                <div className="text-sm"><span className="text-muted">{tx("Dernier local :")} </span>{last(h)}</div>
-                {copies(h)}{produced(h)}
-              </div>
-            ))}
-          </Cards>
-        </>
-      )}
-    </div>
+    <button type="button" className={`${quiet} whitespace-nowrap py-1`} title={[...own.map((x) => `${shortName(x.label)} · ${x.schedule ?? ""}`), tx("Voir ses jeux")].join("\n")} onClick={onOpen}>
+      <Layers size={14} aria-hidden /><Dot tone={LEVEL[worstOf(own).level]?.[0] ?? "off"} />{plural(own.length, "jeu", "jeux")}
+    </button>
+  );
+}
+
+/** Diagnostic: what to look at, the figures, then the machines that keep backups, the ones in trouble first */
+function Diagnostic({ frame, b, snap, initial, openSets, hours }: Readonly<{ frame: Frame; b: BackupsData; snap: Snapshot; initial: Selected; openSets: OpenSets; hours: Period }>) {
+  const sets = useMemo(() => new Map((b.sets ?? []).map((s) => [s.id, s])), [b]);
+  const machines = new Map(snap.data.machine_list.map((m) => [m.ip, m]));
+  const facets = useMemo((): Facet<BackupHost>[] => [
+    { key: "state", label: tx("État"), get: stateOf, name: (v) => LEVEL[v]?.[1] || v, order: ["crit", "down", "warn", "ok", "off", "na"], tone: (v) => LEVEL[v]?.[0] ?? "off" },
+    { key: "kind", label: tx("Type"), get: (h) => h.kind || "" },
+  ], []);
+  const text = useCallback((h: BackupHost) => [h.label, h.ip, h.kind, ...h.sets.map((id) => sets.get(id)?.label), ...h.copies.map((c) => c.label), ...h.local.map((x) => x.path)].join(" "), [sets]);
+  const f = useFilter(b.hosts ?? [], facets, text, initial);
+  const { sorted, ...sort } = useSort(f.shown, hostKey, "state", false), filters = useListFilters(f, { placeholder: tx("Machine, jeu, dossier…") });
+  const cells = (h: BackupHost): ReactNode[] => [
+    <HostName key="n" h={h} m={machines.get(h.ip)} />, <Level key="s" level={stateOf(h)} />, <HostDisks key="d" h={h} />, <HostLast key="l" h={h} />, <HostCopies key="c" h={h} />,
+    <HostSets key="p" own={h.sets.flatMap((id) => sets.get(id) ?? [])} onOpen={() => openSets({ machine: [h.id] })} />,
+  ];
+  return (
+    <PageFrame {...frame} figures={<Figures b={b} hours={hours} openSets={openSets} />}>
+      <TableCard title={tx("Par machine")} tone="info" tableWidth="min-w-[1020px]" zebra sort={sort} tools={filters.tools} panel={filters.panel} empty={<Dim>{tx("Aucune machine pour ce filtre.")}</Dim>}
+        cols={[{ label: tx("Machine"), k: "machine", className: "w-[17%]" }, { label: tx("État"), k: "state", className: "w-28" }, { label: tx("Disques"), k: "disks" }, { label: tx("Dernier backup local"), k: "last", className: "w-[19%]" },
+          { label: tx("Copié ailleurs"), k: "copies", className: "w-[17%]" }, { label: tx("Jeux produits"), k: "sets", className: "w-36" }]}
+        rows={sorted.map(cells)} rowKeys={sorted.map((h) => h.id)} />
+    </PageFrame>
   );
 }
 
@@ -344,55 +358,82 @@ const SET_FILTERS: { id: SetFilter; label: string; keep: (s: BackupSet) => boole
   { id: "archived", label: tx("Archivés"), keep: (s) => s.archived },
 ];
 
-/** Backups → Sets (also the old « To watch » address, opened on « Alerts »): every set, a search (set, machine, folder, schedule…) with a machine filter (set by the link of a machine), three chips
- *  (in use, flagged, archived); each row unfolds its detail, « Set » opens its settings page */
-function SetsView({ sets, b, snap, initial, alerts = false }: Readonly<{ sets: BackupSet[]; b: BackupsData; snap: Snapshot; initial?: Selected; alerts?: boolean }>) {
-  const [pick, setPick] = useState<SetFilter>(alerts ? "alerts" : "live");   // alerts: opened from the menu's dot or the home page
+const SET_TONE: Record<SetFilter, Tone> = { live: "ok", alerts: "warn", archived: "off" };
+
+/** Sets: every set, a search (set, machine, folder, schedule…), a filter on what is in use, flagged or archived (in use at first), one on the
+ *  machine (set by the link of a machine); each row unfolds its detail, its settings open in a window */
+function SetsView({ frame, sets, b, snap, initial, alerts }: Readonly<{ frame: Frame; sets: BackupSet[]; b: BackupsData; snap: Snapshot; initial: Selected; alerts: boolean }>) {
   const [grouped, setGrouped] = useStoredFlag("myservices.backups.setsByMachine", true);   // by machine unless turned off
   const facets = useMemo((): Facet<BackupSet>[] => {
     const hosts = b.hosts ?? [], names = new Map(hosts.map((h) => [h.id, h.label]));
-    return [{ key: "machine", label: tx("Machine"), get: (s) => hosts.filter((h) => h.sets.includes(s.id)).map((h) => h.id), name: (v) => names.get(v) || v }];
+    return [
+      { key: "status", label: tx("État"), get: (s) => SET_FILTERS.filter((x) => x.keep(s)).map((x) => x.id), name: (v) => SET_FILTERS.find((x) => x.id === v)?.label ?? v, order: SET_FILTERS.map((x) => x.id), tone: (v) => SET_TONE[v as SetFilter] },
+      { key: "machine", label: tx("Machine"), get: (s) => hosts.filter((h) => h.sets.includes(s.id)).map((h) => h.id), name: (v) => names.get(v) || v },
+    ];
   }, [b]);
   const text = useCallback((s: BackupSet) => [s.label, s.origin_label, s.origin, s.schedule, s.mode, s.retention, ...(s.why ?? []),
     ...s.locations.flatMap((l) => [l.label, l.host, l.path, l.via])].join(" "), []);
-  const f = useFilter(sets, facets, text, initial);
-  const filter = SET_FILTERS.find((x) => x.id === pick)!;
-  const shown = f.shown.filter(filter.keep);
+  const f = useFilter(sets, facets, text, { status: [alerts ? "alerts" : "live"], ...initial }), shown = f.shown;   // alerts: opened from the menu's dot, the home page or a figure
+  const filters = useListFilters(f, { placeholder: tx("Jeu, machine, dossier, horaire…"), menus: ["machine"],
+    aside: <ChipButton on={grouped} mark={<Monitor size={14} aria-hidden />} label={tx("Par machine")} title={tx("Regrouper les jeux sous le nom de leur machine")} onClick={() => setGrouped(!grouped)} /> });
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm" aria-label={tx("Jeux")}>
-      <div className="flex flex-wrap items-center gap-2 border-b border-line/60 bg-bg px-4 py-3">
-        <h2 className="flex items-center gap-2 font-bold"><Layers size={16} aria-hidden />{tx("Jeux")}</h2>
-        {snap.me.role === "admin" && <FindCopies />}
-        <span className="ml-auto flex flex-wrap gap-1.5">
-          {SET_FILTERS.map((x) => {
-            const n = f.shown.filter(x.keep).length, on = x.id === pick;
-            return (
-              <FilterSwitch key={x.id} on={on} count={n} label={x.label} onClick={() => setPick(on ? "live" : x.id)} />
-            );
-          })}
-        </span>
-      </div>
-      <div className="border-b border-line/60 px-4 py-3"><FilterBar f={f} placeholder={tx("Jeu, machine, dossier, horaire…")} primary={["machine"]} oneLine bare
-        side={<ChipButton on={grouped} mark={<Monitor size={14} aria-hidden />} label={tx("Par machine")} title={tx("Regrouper les jeux sous le nom de leur machine")} onClick={() => setGrouped(!grouped)} />} /></div>
-      {shown.length ? <SetsTable sets={shown} b={b} snap={snap} sizes grouped={grouped} /> : <p className="px-4 py-3 text-sm text-dim">{tx("Aucun jeu dans ce filtre.")}</p>}
-    </section>
+    <PageFrame {...frame}>
+      <ListCard title={tx("Jeux")} n={shown.length} tools={filters.tools} panel={filters.panel}>
+        {shown.length ? <SetsTable sets={shown} b={b} snap={snap} grouped={grouped} /> : <p className="px-4 py-3 text-sm text-dim">{tx("Aucun jeu dans ce filtre.")}</p>}
+      </ListCard>
+    </PageFrame>
   );
 }
 
-const VIEWS = ["machines", "watch", "all"] as const;
-type View = (typeof VIEWS)[number];
+const VIEWS = ["overview", "watch", "all"] as const;   // watch: a former page, its address opens the sets on « Alerts »
+/** What the two sub-pages share: their head and what to look at */
+interface Frame { head: ReactNode; issues: Issue[] }
+/** Opens Sets, on a machine or on the ones flagged */
+type OpenSets = (sel: Selected, alerts?: boolean) => void;
 
-/** Opened without a view: the sets on « Alerts » when asked (the menu's dot, the home page), else the main view, by machine.
- *  « To watch » is no longer in the menu: its old address shows the sets on « Alerts » too */
-function defaultView(alerts: boolean): View {
-  return alerts ? "all" : "machines";
+/** The titles of a kind of trouble: one, several */
+const KINDS = {
+  bad: [tx("Sauvegarde absente ou en erreur"), tx("Sauvegardes absentes ou en erreur")],
+  late: [tx("Sauvegarde en retard"), tx("Sauvegardes en retard")],
+  host: [tx("Machine de sauvegarde à regarder"), tx("Machines de sauvegarde à regarder")],
+} as const;
+
+function kindOf(i: BackupIssue): keyof typeof KINDS {
+  if (!i.set_id) return "host";
+  return i.level === "warn" ? "late" : "bad";
 }
 
-/** What the page is for and how to read it: By machine or Sets, the one open */
+/** What to look at, one line per kind of trouble (sets in error, sets late, machines), the sets with the way to them */
+export function backupsToLook(b: BackupsData, openAlerts: () => void): Issue[] {
+  const by = new Map<keyof typeof KINDS, BackupIssue[]>();
+  for (const i of backupIssues(b.issues ?? [])) by.set(kindOf(i), [...(by.get(kindOf(i)) ?? []), i]);
+  return (["bad", "late", "host"] as const).flatMap((k): Issue[] => {
+    const list = by.get(k);
+    if (!list) return [];
+    return [{ key: k, sev: list.some((i) => i.level !== "warn") ? "bad" : "warn", title: KINDS[k][list.length > 1 ? 1 : 0],
+      detail: list.map((i) => `${i.set} : ${i.text}`).join(" · "), open: k === "host" ? undefined : openAlerts }];
+  });
+}
+
+/** The figures of the followed sets, with their history; each opens the sets it counts */
+function Figures({ b, hours, openSets }: Readonly<{ b: BackupsData; hours: Period; openSets: OpenSets }>) {
+  const hist = useBackupsHistory(hours, b.generated ?? ""), now = Math.floor(Date.now() / 1000);
+  const fig = figures(b), missing = (p: TilePoint) => p[2] - p[1], alerts = () => openSets({}, true), without = b.summary.no_offsite;
+  return (
+    <>
+      <HistoryTile n={fig.ok} label={tx("À jour")} tone="ok" fact={fig.offsiteExpected ? tx("copie ailleurs : {0} sur {1}", fig.offsiteOk, fig.offsiteExpected) : undefined} kind="curve" points={hist?.ok ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]}/${p[2]}`} goodHigh onClick={() => openSets({})} />
+      <HistoryTile n={fig.warn} label={tx("En retard")} tone={fig.warn ? "warn" : undefined} kind="strip" points={hist?.late ?? null} hours={hours} now={now} figure={missing} fmt={(p) => tx("{0} en retard", missing(p))} goodHigh={false} onClick={fig.warn ? alerts : undefined} />
+      <HistoryTile n={fig.bad} label={tx("Absente ou en erreur")} tone={fig.bad ? "bad" : undefined} fact={without ? tx("{0} sans copie hors machine", without) : undefined} kind="strip" points={hist?.bad ?? null} hours={hours} now={now} figure={missing} fmt={(p) => plural(missing(p), "absente ou en erreur", "absentes ou en erreur")} goodHigh={false} onClick={fig.bad ? alerts : undefined} />
+      <StatTile n={fig.last ? dateTime(fig.last.mtime * 1000) : "-"} label={tx("Dernière archive")} sub={fig.last ? `${shortName(fig.last.set.label)} · ${fig.last.name}` : tx("aucune archive vue")} />
+    </>
+  );
+}
+
+/** What the page is for and how to read it: Diagnostic or Sets, the one open */
 function BackupsHelp({ machines }: Readonly<{ machines: boolean }>) {
   const tiles = <p><b>{tx("Les chiffres du haut")}</b> {tx("« À jour », « En retard », « Absente ou en erreur » : l'état de chaque jeu, comparé à l'âge maximal fixé quand vous l'avez suivi. Un jeu en retard ou en erreur est compté par la pastille du menu, listé sur l'accueil et sous le filtre « Alertes » de Jeux. Pour en être prévenu, cochez « Sauvegarde en retard ou en erreur » dans une règle d'alerte (Notifications › Messages).")}</p>;
   if (machines) return (
-    <PageHelp title={tx("Par machine : à quoi ça sert ?")}>
+    <PageHelp title={tx("Sauvegardes : à quoi ça sert ?")}>
       <p>{tx("Une ligne par machine qui garde des sauvegardes : ses jeux, l'état du plus en retard, et où ses sauvegardes sont copiées.")}</p>
       <p><b>{tx("Copies ailleurs")}</b> {tx("Une sauvegarde restée sur sa machine disparaît avec elle (disque mort, rançongiciel). La règle : une copie sur une autre machine ou un NAS. « aucune copie ailleurs » mène à Jeux › « Chercher les copies ».")}</p>
       <p>{tx("« Voir ses jeux » ouvre la liste des jeux de cette machine.")}</p>
@@ -411,32 +452,18 @@ function BackupsHelp({ machines }: Readonly<{ machines: boolean }>) {
 }
 
 export function Backups({ snap, initial, route }: Readonly<{ snap: Snapshot; initial?: Selected; route: string }>) {
-  const b = snap.backups;
-  const { alerts, ...hostSel } = initial ?? {};   // « alerts »: the sets on Alerts; the rest filters the machines
-  const view = usePageView(route, "backups", VIEWS, defaultView(!!alerts));
-  const [setsFrom, setSetsFrom] = useState<{ sel: Selected; n: number }>({ sel: {}, n: 0 });   // the machine filter brought by « Sets produced » (By machine)
-  const [hours, setHours] = usePeriod(), hist = useBackupsHistory(hours, b?.generated ?? ""), now = Math.floor(Date.now() / 1000);
+  const b = snap.backups, { alerts, ...hostSel } = initial ?? {};   // « alerts »: the sets on Alerts; the rest filters the machines
+  const view = usePageView(route, "backups", VIEWS, alerts ? "all" : "overview");
+  const [sets, setSets] = useState<{ sel: Selected; alerts: boolean; n: number }>({ sel: {}, alerts: !!alerts, n: 0 });   // how Sets opens: what a figure or a machine asked for
+  const [hours, setHours] = usePeriod();
+  const all = useMemo(() => [...(b?.sets ?? [])].sort((a, x) => Number(a.archived) - Number(x.archived) || rank(x.level) - rank(a.level) || a.label.localeCompare(x.label)), [b]);   // archived sets last
   if (!b) return <Empty>{tx("Sauvegardes pas encore relevées.")}</Empty>;
-  const sm = b.summary, fig = figures(b), ratio = (p: TilePoint) => `${p[1]}/${p[2]}`, missing = (p: TilePoint) => p[2] - p[1];
-  const all = [...(b.sets ?? [])].sort((a, x) => Number(a.archived) - Number(x.archived) || rank(x.level) - rank(a.level) || a.label.localeCompare(x.label));   // archived sets last, kept visible here
+  const openSets: OpenSets = (sel, flagged = false) => { setSets((x) => ({ sel, alerts: flagged, n: x.n + 1 })); location.hash = "backups/all"; };
+  const admin = snap.me.role === "admin", overview = view === "overview";
   const sources = [...new Set((b.hosts ?? []).map((h) => h.kind).filter(Boolean))];
-  return (
-    <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={HardDrive} title={tx("Sauvegardes")} tags={<HeadTags counts={[tx("{0} jeux", sm.sets), { text: tx("{0} machines", sm.hosts), title: sources.join(", ") || undefined }]} at={b.generated} />}
-        actions={<><BackupsHelp machines={view === "machines"} />{snap.me.role === "admin" && <a href="#settings/backups/add" className={`${primary} py-1 no-underline`}><Plus size={14} aria-hidden />{tx("Ajouter des sauvegardes")}</a>}<PeriodSwitch value={hours} onChange={setHours} /></>} />
-      <div className="flex gap-2.5 overflow-x-auto pb-1">
-        <HistoryTile n={fig.ok} label={tx("À jour")} tone="ok" fact={fig.offsiteExpected ? tx("copie ailleurs : {0} sur {1}", fig.offsiteOk, fig.offsiteExpected) : undefined} kind="curve" points={hist?.ok ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={ratio} goodHigh />
-        <HistoryTile n={fig.warn} label={tx("En retard")} tone={fig.warn ? "warn" : undefined} kind="strip" points={hist?.late ?? null} hours={hours} now={now} figure={missing} fmt={(p) => tx("{0} en retard", missing(p))} goodHigh={false} />
-        <HistoryTile n={fig.bad} label={tx("Absente ou en erreur")} tone={fig.bad ? "bad" : undefined} fact={sm.no_offsite ? tx("{0} sans copie hors machine", sm.no_offsite) : undefined} kind="strip" points={hist?.bad ?? null} hours={hours} now={now} figure={missing} fmt={(p) => plural(missing(p), "absente ou en erreur", "absentes ou en erreur")} goodHigh={false} />
-        <StatTile n={fig.last ? dateTime(fig.last.mtime * 1000) : "-"} label={tx("Dernière archive")} sub={fig.last ? `${short(fig.last.set.label)} · ${fig.last.name}` : tx("aucune archive vue")} />
-      </div>
-
-      {(view === "all" || view === "watch") && <SetsView key={setsFrom.n} sets={all} b={b} snap={snap} initial={setsFrom.sel} alerts={view === "watch" || !!alerts} />}
-      {view === "machines" && (
-        <FoldPanel id="backups-hosts" icon={Monitor} title={tx("Par machine")} count={b.hosts?.length ?? 0} pinned>
-          <ByMachine b={b} initial={hostSel} known={new Set(snap.data.machine_list.map((m) => m.ip))} onSets={(h) => { setSetsFrom((x) => ({ sel: { machine: [h.id] }, n: x.n + 1 })); location.hash = "backups/all"; }} />
-        </FoldPanel>
-      )}
-    </div>
-  );
+  const head = <PageHead icon={HardDrive} title={tx("Sauvegardes")} tags={<HeadTags counts={[tx("{0} jeux", b.summary.sets), { text: tx("{0} machines", b.summary.hosts), title: sources.join(", ") || undefined }]} at={b.generated} />}
+    actions={<><BackupsHelp machines={overview} />{admin && !overview && <FindCopies />}{admin && <a href="#settings/backups/add" className={`${primary} py-1 no-underline`}><Plus size={14} aria-hidden />{tx("Ajouter des sauvegardes")}</a>}{overview && <PeriodSwitch value={hours} onChange={setHours} />}</>} />;
+  const issues = backupsToLook(b, () => openSets({}, true));
+  if (overview) return <Diagnostic frame={{ head, issues }} b={b} snap={snap} initial={hostSel} openSets={openSets} hours={hours} />;
+  return <SetsView key={sets.n} frame={{ head, issues: issues.filter((i) => i.open) }} sets={all} b={b} snap={snap} initial={sets.sel} alerts={view === "watch" || sets.alerts} />;
 }

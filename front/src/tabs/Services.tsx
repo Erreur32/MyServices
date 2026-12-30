@@ -1,20 +1,20 @@
-// Services: a title line, the figures, the services newly seen on the machines (admin), then every real service as a compact card, by
-// application or by machine; a card opens its places (machine, address, domain, access, state) and, under them, the sheet of the place picked: read, or edited
-// with its pencil. The plumbing stays folded at the bottom.
+// Services, on the common page frame: what to look at, the figures (each filters the list), the filters, then every real service as a compact card, by
+// application or by machine; a card opens its places (machine, address, domain, access, state) and, under them, the sheet of the place picked: read, or
+// edited with its pencil. The plumbing stays folded at the bottom. #services/fresh (Data sources › Discovery): the services newly seen (admin).
 import { scoreTone } from "../lib/figureTones";
 import { usePageView } from "../lib/route";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ExternalLink, Eye, EyeOff, Globe, Layers, Plus, Server, SlidersHorizontal, Boxes } from "lucide-react";
+import { AlertTriangle, ChevronDown, ExternalLink, Eye, EyeOff, Globe, Layers, Plus, Server, SlidersHorizontal, Boxes, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { send, type Snapshot } from "../api";
-import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
-import { ipNum } from "../lib/format";
+import { ListCard, useListFilters } from "../components/ListFilters";
+import { useFilter, type Facet, type Selected } from "../lib/filter";
 import { Dot, Logo } from "../components/marks";
 import { appIcon, faviconUrl, serviceIcon } from "../lib/appIcons";
 import { LetterAvatar } from "../components/LetterAvatar";
 import { CHECK, CLEANUP, KIND_NAME, checks, exposure, hostName, openUrl, status, type Check } from "../lib/status";
 import { localVia } from "../lib/eventOrigin";
 import type { Host } from "../types";
-import { Badge, ChipButton, Empty, FilterBar, SearchBox, type Tone } from "../components/ui";
+import { Badge, ChipButton, Empty, type Tone } from "../components/ui";
 import { ServiceDetail } from "./ServiceDetail";
 import { RereadButton, testService } from "../components/Reread";
 import { ServiceEdit } from "../components/ServiceEdit";
@@ -27,11 +27,11 @@ import { chosenIcon } from "../lib/machineIcons";
 import { plural, tx } from "../lib/i18n";
 import { PublicIgnore } from "../components/PublicIgnore";
 import { CheckAccept } from "../components/CheckAccept";
-import { FoldPanel } from "../components/FoldPanel";
+import { PageFrame, type Issue } from "../components/PageFrame";
 import { NewServices } from "../components/NewServices";
 import { ManualActions, ManualService, type ManualInitial } from "../components/ManualService";
 import { StatTile } from "../components/StatTile";
-import { input, linkBtn, nameLink, primary, quiet } from "../lib/forms";
+import { linkBtn, nameLink, primary, quiet } from "../lib/forms";
 import { LeaveAsk, PageExit } from "../components/BackButton";
 import { ServicesInstalled } from "./ServicesInstalled";
 import { serviceUpdate, toolRows, useToolPrefs, type ServiceUpdate, type ToolRow } from "../lib/installedTools";
@@ -46,6 +46,7 @@ import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
 import type { Period } from "../lib/tileHistory";
 import { isHidden, serviceKey, setServiceHidden, useServicesHidden, type HiddenMap } from "../lib/servicesHidden";
 import { returnTo } from "../lib/returnTo";
+import { rowIp } from "../lib/serviceCards";
 
 const ST_TONE: Record<string, Tone> = { ok: "ok", warn: "warn", bad: "bad", off: "off" };
 const ST_NAME: Record<string, string> = { ok: "OK", warn: "avertissement", bad: tx("en panne"), off: tx("désactivé / non testé") };
@@ -62,7 +63,6 @@ function domainSource(r: Host): string {
   if (r.domains.length) return "NPM";
   return r.vhost_server === "nginx" ? "nginx" : "Apache";
 }
-const hostIp = (r: Host) => r.host_ip || r.ip || r.target_ip || "";
 const keyOfRow = serviceKey;
 
 const VIEW_KEY = "myservices.services.view";
@@ -180,6 +180,7 @@ function HideToggle({ r, hidden, watched }: Readonly<{ r: Host; hidden: boolean;
   return <button type="button" className={`${ROW_BUTTON} !border-ok/50 !text-ok`} title={tip} aria-label={tx("Masquer des alertes")} onClick={toggle}><Eye size={16} aria-hidden /></button>;   // open eye in green: followed, crossed eye in orange: hidden, the state at a glance
 }
 
+const TONE_ORDER = ["bad", "warn", "ok", "off"];
 const SERVICE_VIEWS = ["watch", "all", "fresh", "item", "edit", "manual", "new", "installed"] as const;
 /** #services/all/<key>: that service's card opened on that place; #services/manual/<key>: the settings of a declared one. #services/item and #services/edit were pages of their own: they lead to the card */
 const servicePage = (view: string, r: Host) => `services/${view}/${encodeURIComponent(keyOfRow(r))}`;
@@ -195,7 +196,7 @@ function PlaceRow({ r, ports, hidden, watched, admin, picked, onPick, onNote }: 
   const [cls, label, why] = status(r), domains = hostDomains(r), flags = checks(r).filter((k) => !CLEANUP.includes(k)).map((k) => `⚑ ${CHECK[k][0]}`), url = openUrl(r);
   return (
     <tr onClick={() => onPick(keyOfRow(r))} aria-current={picked || undefined} className={`cursor-pointer border-t border-line hover:!bg-link/10 ${picked ? "bg-link/15" : "even:bg-bg/30"} ${r.enabled ? "" : "opacity-60"}`}>
-      <td className="px-3 py-1.5 font-semibold">{r.machine || hostIp(r) || "-"}</td>
+      <td className="px-3 py-1.5 font-semibold">{r.machine || rowIp(r) || "-"}</td>
       <td className="px-3 py-1.5 font-mono text-xs text-muted">{ports.length > 1 ? <PortChips ip={r.ip} ports={ports} onPort={(p) => onPick(keyOfRow(p))} /> : targetOf(r)}</td>
       <td className="px-3 py-1.5">{domains.length ? <span title={domains.join("\n")}>{domains[0]}{domains.length > 1 && <span className="ml-1 text-xs text-dim">+{domains.length - 1}</span>}</span> : <span className="text-dim">{tx("aucun")}</span>}</td>
       <td className="px-3 py-1.5"><span className="inline-flex items-center gap-1"><Marks r={r} /></span></td>
@@ -408,20 +409,49 @@ export const alerting = (r: Host, hidden: HiddenMap): boolean => { const c = sta
 /** « dont 2 masqués » under a tile that counts services hidden from « To watch »; undefined when it counts none (the tile then says its change) */
 const hiddenNote = (n: number, why = ""): string | undefined => [why, n > 0 ? tx("dont {0}", plural(n, "masqué")) : ""].filter(Boolean).join(" · ") || undefined;
 
-/** The figure tiles above the list of services, with their history over the period. Online, down and warning count every service followed, as their
+/** What to look at, one line per kind: the services down, then the ones with a warning, those hidden from the alerts left out; each filters the list */
+export function serviceIssues(groups: ServiceGroup[], hidden: HiddenMap, show: (sel: Selected) => void): Issue[] {
+  const inState = (cls: string) => groups.filter((g) => g.hosts.some((r) => alerting(r, hidden) && status(r)[0] === cls));
+  const line = (cls: "bad" | "warn", title: (n: number) => string): Issue[] => {
+    const list = inState(cls);
+    return list.length ? [{ key: cls, sev: cls, title: title(list.length), detail: list.map((g) => g.name).join(", "), open: () => show({ alert: ["on"], status: [cls] }) }] : [];
+  };
+  return [...line("bad", (n) => plural(n, "service en panne", "services en panne")), ...line("warn", (n) => plural(n, "service en avertissement", "services en avertissement"))];
+}
+
+/** The figures, with their history over the period; each filters the list. Online, down and warning count every service followed, as their
  *  history and the health tile do, and say how many of them are hidden from « To watch »; « to check » leaves the hidden ones out. */
-function ServicesTiles({ hosts, hidden, generated, hours }: Readonly<{ hosts: Host[]; hidden: HiddenMap; generated: string; hours: Period }>) {
+function Figures({ hosts, hidden, generated, hours, sel, show }: Readonly<{ hosts: Host[]; hidden: HiddenMap; generated: string; hours: Period; sel: Selected; show: (sel: Selected) => void }>) {
   const hist = useServicesHistory(hours, generated), now = Math.floor(Date.now() / 1000);
   const every = figures(hosts), fig = figures(hosts.filter((r) => !isHidden(r, hidden)));
   const followed = every.ok + every.warn + every.bad, health = followed ? Math.round((every.ok / followed) * 100) : 0;
+  const picked = (key: string, value: string) => Object.keys(sel).length === 1 && sel[key]?.length === 1 && sel[key][0] === value;
+  /** A click filters the list on the figure, a second one shows everything again */
+  const tile = (n: number, key: string, value: string) => { const on = picked(key, value); return { pressed: on, onClick: n || on ? () => show(on ? {} : { [key]: [value] }) : undefined }; };
   return (
-    <div className="flex gap-2.5 overflow-x-auto pb-1">
-      <HistoryTile n={every.ok} label={tx("En ligne")} tone="ok" fact={hiddenNote(every.ok - fig.ok)} kind="curve" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]}/${p[2]}`} goodHigh />
-      <HistoryTile n={every.bad} label={tx("En panne")} tone={every.bad ? "bad" : undefined} fact={hiddenNote(every.bad - fig.bad)} kind="strip" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en panne", p[2] - p[1])} goodHigh={false} />
-      <HistoryTile n={every.warn} label={tx("Avertissement")} tone={every.warn ? "warn" : undefined} fact={hiddenNote(every.warn - fig.warn, every.warnWhy.join(", ")) ?? ""} kind="strip" points={hist?.warn ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en avertissement", p[2] - p[1])} goodHigh={false} />
+    <>
+      <HistoryTile n={every.ok} label={tx("En ligne")} tone="ok" fact={hiddenNote(every.ok - fig.ok)} kind="curve" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]}/${p[2]}`} goodHigh {...tile(every.ok, "status", "ok")} />
+      <HistoryTile n={every.bad} label={tx("En panne")} tone={every.bad ? "bad" : undefined} fact={hiddenNote(every.bad - fig.bad)} kind="strip" points={hist?.up ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en panne", p[2] - p[1])} goodHigh={false} {...tile(every.bad, "status", "bad")} />
+      <HistoryTile n={every.warn} label={tx("Avertissement")} tone={every.warn ? "warn" : undefined} fact={hiddenNote(every.warn - fig.warn, every.warnWhy.join(", ")) ?? ""} kind="strip" points={hist?.warn ?? null} hours={hours} now={now} figure={(p) => p[2] - p[1]} fmt={(p) => tx("{0} en avertissement", p[2] - p[1])} goodHigh={false} {...tile(every.warn, "status", "warn")} />
       <HistoryTile n={followed ? `${health} %` : "-"} label={tx("Santé des services")} tone={followed ? scoreTone(health, 90, 70) : undefined} fact={tx("{0} en avertissement · {1} en panne", every.warn, every.bad)} scale={100} kind="curve" points={hist?.health ?? null} hours={hours} now={now} figure={(p) => p[1]} fmt={(p) => `${p[1]} %`} goodHigh />
-      <StatTile n={fig.toCheck} label={tx("À vérifier")} tone={fig.toCheck ? "warn" : undefined} sub={fig.checkWhy.map((k) => CHECK[k][0]).join(", ") || tx("rien à confirmer")} />
-    </div>
+      <StatTile n={fig.toCheck} label={tx("À vérifier")} tone={fig.toCheck ? "warn" : undefined} sub={fig.checkWhy.map((k) => CHECK[k][0]).join(", ") || tx("rien à confirmer")} {...tile(fig.toCheck, "todo", "on")} />
+    </>
+  );
+}
+
+const GRID = "grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]";
+
+/** The parts that are no service by themselves (a proxy's database, a runner…), folded at the bottom; a filter opens them */
+function TechParts({ groups, open, onToggle, card }: Readonly<{ groups: ServiceGroup[]; open: boolean; onToggle: () => void; card: (g: ServiceGroup) => ReactNode }>) {
+  if (!groups.length) return null;
+  return (
+    <section aria-label={tx("Composants techniques")} className="rounded-xl border border-line">
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-link/10">
+        <span><b className="text-sm">{tx("Composants techniques")}</b> <span className="text-xs text-muted">{tx("{0} éléments utiles à tes services, mais qui n'en sont pas", groups.reduce((n, g) => n + g.hosts.length, 0))}</span></span>
+        <ChevronDown size={18} className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {open && <div className={`${GRID} p-3 pt-1`}>{groups.map(card)}</div>}
+    </section>
   );
 }
 
@@ -450,12 +480,12 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
     { key: "domain", label: tx("Domaine"), get: domainFacet, name: (v) => (v === "with" ? tx("avec domaine") : tx("sans domaine")), order: ["with", "without"],
       mark: domainMark },
     { key: "cloud", label: "Cloud", get: (g) => (g.cloud ? "on" : ""), name: () => "Cloud", mark: cloudMark },
-    { key: "alert", label: tx("Alertes"), get: (g) => (g.hosts.some((r) => alerting(r, hiddenMap)) ? "on" : ""), name: () => tx("en alerte"), mark: alertMark },   // ticked by the menu's dot (DOT_FILTER) and the old « To watch » address
+    { key: "alert", label: tx("Seulement"), get: (g) => (g.hosts.some((r) => alerting(r, hiddenMap)) ? "on" : ""), name: () => tx("en alerte"), mark: alertMark },   // ticked by the menu's dot (DOT_FILTER) and the old « To watch » address
     { key: "src", label: tx("Source"), get: (g) => [...new Set(g.hosts.map((r) => (r.type === "local" ? "local" : "npm")))], name: (v) => (v === "npm" ? "NPM" : tx("Services")), order: ["npm", "local"],
       mark: (v) => (v === "npm" ? <Logo src={`${import.meta.env.BASE_URL}icons/nginx-proxy-manager.svg`} /> : <Dot tone="info" />) },
     { key: "status", label: tx("État"), get: (g) => [...new Set(g.hosts.map((r) => status(r)[0]))], name: (v) => ST_NAME[v] || v, order: ["bad", "warn", "ok", "off"], mark: statusMark },
     { key: "check", label: tx("Points"), get: (g) => [...new Set(g.hosts.flatMap(checks))], name: (v) => CHECK[v as Check]?.[0] || v, mark: checkMark },
-    { key: "machine", label: tx("Machine"), get: (g) => g.hosts.map(hostIp), name: (v) => machines.get(v) || v },
+    { key: "machine", label: tx("Machine"), get: (g) => g.hosts.map(rowIp), name: (v) => machines.get(v) || v },
     { key: "cat", label: tx("Catégorie"), get: (g) => g.hosts.map((r) => r.category || "") },
     { key: "app", label: tx("Appli"), get: (g) => g.hosts.map((r) => r.app?.label || ""), mark: appMark },
     { key: "kind", label: tx("Type"), get: (g) => g.hosts.map((r) => r.service?.kind || ""), name: (v) => KIND_NAME[v] || v,
@@ -465,17 +495,8 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   // Everything shows by default; a filter asked elsewhere (home page counter, machine) is kept as it is
   const f = useFilter(groups, facets, text, route.startsWith("#services/watch") ? { alert: ["on"] } : initial);   // the old « To watch » address: the alerts
   const [byMachine, setByMachine] = useByMachine(), [techOpen, setTechOpen] = useState(false);
-  const keyOf = useCallback((g: ServiceGroup, k: string): string | number => {
-    const r = g.hosts[0];
-    switch (k) {
-      case "status": return ["bad", "warn", "ok", "off"].indexOf(g.tone);
-      case "machine": return (g.machines[0] || "~").toLowerCase();
-      case "target": return r?.ip ? ipNum(r.ip) * 65536 + (r.port || 0) : Number.MAX_SAFE_INTEGER;
-      default: return g.name.toLowerCase();
-    }
-  }, []);
-  const sort = useSort(f.shown, keyOf, "status");
-  const shownReal = sort.sorted.filter((g) => !g.tech), shownTech = sort.sorted.filter((g) => g.tech);
+  const sorted = useMemo(() => f.shown.toSorted((a, b) => TONE_ORDER.indexOf(a.tone) - TONE_ORDER.indexOf(b.tone)), [f.shown]);   // trouble first
+  const shownReal = sorted.filter((g) => !g.tech), shownTech = sorted.filter((g) => g.tech);
   const [focusKey, focused] = pointedService(route, groups);
   const agentsOf = (g: ServiceGroup) => hubAgents(groupHubs(g, tools), tools, snap.data.hosts);
   const card = (g: ServiceGroup) => <ServiceCard key={g.key} g={g} upd={serviceUpdate(g.cards, snap.health)} agents={hubCounts(agentsOf(g))} />;
@@ -486,6 +507,11 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   const [hours, setHours] = usePeriod();
   const every = figures(snap.data.hosts), watchAll = toWatch(snap.data.hosts), admin = snap.me.role === "admin";   // the tiles leave out the services hidden from « To watch », the header counts them all
   const watchKeys = new Set(watchAll.map(keyOfRow));
+  const real = groups.filter((g) => !g.tech).length;
+  const filters = useListFilters({ ...f, shown: shownReal, total: real }, { placeholder: tx("Nom, domaine, IP…"), menus: ["machine", "cat", "app", "kind", "check"], aside: (
+    <fieldset className="m-0 inline-flex gap-1.5 border-0 p-0" aria-label={tx("Affichage")}>
+      {viewButton(!byMachine, tx("Par application"), Layers, false)}{viewButton(byMachine, tx("Par machine"), Server, true)}
+    </fieldset>) });
   const view = usePageView(route, "services", SERVICE_VIEWS, "all");   // « To watch » is no longer a page: the alerts are a filter of the list
   const pageKey = route.split("/")[2] ?? "", moved = view === "item" || view === "edit";
   useEffect(() => { if (moved) location.replace(`#services/all/${pageKey}`); }, [moved, pageKey]);
@@ -493,44 +519,27 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   const page = view === "manual" ? snap.data.hosts.find((r) => keyOfRow(r) === decodeURIComponent(pageKey)) : undefined;
   if (view === "new" || page) return <ServicePageSettings r={page} snap={snap} />;
   if (view === "all" && focused) return <ServicePage key={focused.key} g={focused} hosts={snap.data.hosts} agents={agentsOf(focused)} focusKey={focusKey} hiddenMap={hiddenMap} watchKeys={watchKeys} admin={admin} />;
-  if (view !== "watch" && view !== "all" && view !== "fresh") return <Empty>{tx("Ce service n'existe plus.")} <a href="#services/all" className={linkBtn}>{tx("Tous les services")}</a></Empty>;
+  if (view === "fresh" && admin) return (
+    <PageFrame head={<PageHead icon={Sparkles} title={tx("Nouveaux services")} tags={<HeadTags at={snap.data.generated} />} />}><NewServices generated={snap.data.generated} /></PageFrame>
+  );
+  if (view !== "watch" && view !== "all") return <Empty>{tx("Ce service n'existe plus.")} <a href="#services/all" className={linkBtn}>{tx("Tous les services")}</a></Empty>;
+  const show = (sel: Selected) => { f.setQuery(""); f.setSel(sel); };
+  const head = <PageHead icon={Boxes} title={tx("Services")} tags={<><HeadTags counts={[groupsTitle(groups), tx("{0} machines", every.machines)]} at={snap.data.generated} />{admin && <PublicIgnore />}</>}
+    actions={<>{admin && <a href="#services/new" className={`${primary} py-1 no-underline`} title={tx("Déclarer un service que la détection ne voit pas")}><Plus size={14} aria-hidden />{tx("Service")}</a>}<PeriodSwitch value={hours} onChange={setHours} /></>} />;
   return (
-    <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={Boxes} title={tx("Services")} tags={<><HeadTags counts={[groupsTitle(groups), tx("{0} machines", every.machines)]} at={snap.data.generated} />{(view === "all" || view === "watch") && admin && <PublicIgnore />}</>}
-        actions={<>{admin && <a href="#services/new" className={`${primary} py-1 no-underline`} title={tx("Déclarer un service que la détection ne voit pas")}><Plus size={14} aria-hidden />{tx("Service")}</a>}<PeriodSwitch value={hours} onChange={setHours} /></>} />
-      <ServicesTiles hosts={snap.data.hosts} hidden={hiddenMap} generated={snap.data.generated} hours={hours} />
-      {view === "fresh" && admin && <NewServices generated={snap.data.generated} />}
-      {(view === "all" || view === "watch") && <FoldPanel id="services-all" icon={Layers} title={tx("Tous les services")} count={groups.filter((g) => !g.tech).length} pinned
-        center={<SearchBox value={f.query} onChange={f.setQuery} placeholder={tx("Nom, domaine, IP…")} count={[shownReal.length, groups.filter((g) => !g.tech).length]} />}>
-        <FilterBar f={{ ...f, shown: shownReal, total: groups.filter((g) => !g.tech).length }} oneLine bare searchBox={false} placeholder=""   // one line in the panel's frame; the others behind « More filters »
-          primary={["todo", "domain"]}
-          extra={<>
-          <span className="inline-flex shrink-0 items-center gap-1">
-            <select aria-label={tx("Trier par")} value={sort.key} onChange={(e) => sort.by(e.target.value)} className={`${input.replace("w-full", "w-auto")} !px-2 !py-1.5`}>
-              {[["status", tx("État")], ["name", tx("Nom")], ["machine", tx("Machine")], ["target", tx("Adresse")]].map(([k, label]) => <option key={k} value={k}>{tx("Trier : {0}", label)}</option>)}
-            </select>
-            <button type="button" onClick={() => sort.by(sort.key)} className="rounded-lg border border-line p-2 text-link hover:bg-link/10" title={tx("Inverser l'ordre")} aria-label={tx("Inverser l'ordre")}>{sort.asc ? <ArrowUp size={14} aria-hidden /> : <ArrowDown size={14} aria-hidden />}</button>
-          </span>
-          <fieldset className="m-0 inline-flex gap-1.5 border-0 p-0" aria-label={tx("Affichage")}>
-            {viewButton(!byMachine, tx("Par application"), Layers, false)}{viewButton(byMachine, tx("Par machine"), Server, true)}
-          </fieldset></>} />
-        {f.shown.length === 0 ? <Empty>{tx("Aucun service pour ce filtre.")}</Empty> : <div className="mt-3 flex flex-col gap-4">
-          {sections(shownReal, byMachine).map((s) => (
-            <section key={s.title} aria-label={s.title}>
-              <h3 className="mb-2 flex items-baseline gap-2 text-sm font-bold">{s.title}<span className="text-xs font-normal text-muted">{s.groups.length}</span></h3>
-              <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">{s.groups.map(card)}</div>
-            </section>
-          ))}
-          {shownTech.length > 0 && <section aria-label={tx("Composants techniques")} className="rounded-xl border border-line">
-            <button type="button" onClick={() => setTechOpen(!techOpen)} aria-expanded={techOpen || f.active > 0} className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-link/10">
-              <span><b className="text-sm">{tx("Composants techniques")}</b> <span className="text-xs text-muted">{tx("{0} éléments utiles à tes services, mais qui n'en sont pas", shownTech.reduce((n, g) => n + g.hosts.length, 0))}</span></span>
-              <ChevronDown size={18} className={`shrink-0 text-muted transition-transform ${techOpen || f.active > 0 ? "rotate-180" : ""}`} aria-hidden />
-            </button>
-            {(techOpen || f.active > 0) && <div className="grid gap-2.5 p-3 pt-1 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">{shownTech.map(card)}</div>}
-          </section>}
-        </div>}
-      </FoldPanel>}
-    </div>
+    <PageFrame head={head} issues={serviceIssues(groups, hiddenMap, show)}
+      figures={<Figures hosts={snap.data.hosts} hidden={hiddenMap} generated={snap.data.generated} hours={hours} sel={f.sel} show={show} />}>
+      <ListCard title={tx("Services")} n={shownReal.length} tools={filters.tools} panel={filters.panel}><div className="flex flex-col gap-4 p-4">
+        {f.shown.length === 0 && <p className="text-sm text-muted">{tx("Aucun service pour ce filtre.")}</p>}
+        {sections(shownReal, byMachine).map((s) => (
+          <section key={s.title} aria-label={s.title}>
+            <h2 className="mb-2 flex items-baseline gap-2 text-sm font-bold">{s.title}<span className="text-xs font-normal text-muted">{s.groups.length}</span></h2>
+            <div className={GRID}>{s.groups.map(card)}</div>
+          </section>
+        ))}
+        <TechParts groups={shownTech} open={techOpen || f.active > 0} onToggle={() => setTechOpen(!techOpen)} card={card} />
+      </div></ListCard>
+    </PageFrame>
   );
 }
 

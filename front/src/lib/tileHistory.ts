@@ -74,6 +74,12 @@ export function curve(points: TilePoint[], hours: Period, now: number, w = 120, 
   return { line, area, dips, last: [x(endT), y(last[1])] };
 }
 
+/** A round top for a scale: the next 1, 2 or 5 followed by zeros at or above the value */
+export function niceTop(value: number): number {
+  const unit = 10 ** Math.floor(Math.log10(Math.max(1, value)));
+  return unit * ([1, 2, 5].find((n) => n * unit >= value) ?? 10);
+}
+
 /** Closes the filling of a run down to the bottom of the box */
 const closeRun = (endT: number, startT: number, x: (t: number) => number, h: number) => `L${x(endT).toFixed(1)} ${h}L${x(startT).toFixed(1)} ${h}Z`;
 

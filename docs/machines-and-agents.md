@@ -5,14 +5,14 @@
 A machine can be followed in three ways, which can be combined. The first source that answers is used, and the next ones fill in what it could not read (the order is set per machine).
 
 1. **MyServices itself**, nothing else to install:
-   - **SSH** (Linux): MyServices connects with its **own key** (shown in Collection › Agents and SSH › SSH connections) and reads health, Docker, listening services and web servers. The key is never sent anywhere; you authorize it on each machine with one command. A dedicated non-root account in the `docker` and `adm` groups is the safest.
+   - **SSH** (Linux): MyServices connects with its **own key** (shown in Data sources › Agents and SSH › SSH connections) and reads health, Docker, listening services and web servers. The key is never sent anywhere; you authorize it on each machine with one command. A dedicated non-root account in the `docker` and `adm` groups is the safest.
    - **Agent** (Windows or Linux): a small read-only script (PowerShell as a scheduled task, or Python as a systemd timer) sends the machine's own health, disks, ports, services, hardware and Docker containers. Nothing to open on the PC.
 2. **External services already on your network** (connectors): if you already run Beszel, Proxmox, Uptime Kuma, MynetworK… MyServices reads their API with a read-only key. Nothing is installed on the machine.
 3. **Ping and network scan**: only tell whether a machine is up and which apps answer on it. The first scan of your local network runs on its own, then repeats at the frequency you set. In manual mode you choose which machines to follow; in automatic mode the useful ones are added for you.
 
 > **Which one to use? A simple rule.**
 > - **A Windows PC or a Linux machine**: the agent. It reads the machine every 5 minutes by default and sends it itself, with no SSH key on the machine.
-> - **SSH**: for a Mac (no macOS agent), an ESXi without API, or when the agent cannot be installed. An access already in place keeps working. Collection › Agents and SSH › SSH connections tells, per machine, whether SSH is still useful.
+> - **SSH**: for a Mac (no macOS agent), an ESXi without API, or when the agent cannot be installed. An access already in place keeps working. Data sources › Agents and SSH › SSH connections tells, per machine, whether SSH is still useful.
 > - **A box, a gateway, an app** (Freebox, UniFi, Home Assistant...): the connector, no agent.
 >
 > SSH, agent and connectors can run together on the same machine. The health comes from the agent while it answers (SSH takes over if it goes silent); a connector adds what only it knows (virtual machines, network clients, GPU...), shown as one badge per tool.
@@ -61,7 +61,7 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 
 **Updates.** The agent card shows its version. **Update now** or the per-agent **Automatic** switch (off by default) makes the agent fetch the new script from MyServices at its next report. Before replacing itself, the agent checks the SHA-256, the signature of the author (the public key is in the script it was installed with) and that the version is newer: a script changed on the server, even a hacked one, is refused.
 
-**Who accepts updates.** « Automatic updates » is ticked by default in the page (`MSV_UPDATES=1`): the agent takes the new scripts, signed by the author, and refuses an unsigned one. Unticked, or in a command written by hand without it, a newly installed agent refuses them. Otherwise its updates are made by running a new command on it (Collection › Agents and SSH › Agents, « Regenerate the token », round arrows). Agents installed before this choice keep accepting them; `MSV_UPDATES=0` makes them refuse.
+**Who accepts updates.** « Automatic updates » is ticked by default in the page (`MSV_UPDATES=1`): the agent takes the new scripts, signed by the author, and refuses an unsigned one. Unticked, or in a command written by hand without it, a newly installed agent refuses them. Otherwise its updates are made by running a new command on it (Data sources › Agents and SSH › Agents, « Regenerate the token », round arrows). Agents installed before this choice keep accepting them; `MSV_UPDATES=0` makes them refuse.
 
 **Windows boxes.** « Disks » (`$env:MSV_SMART = '1'`, ticked by default for a new agent) adds the reliability counters of each physical disk. « Backups » (`$env:MSV_BACKUP_DIRS = 'D:\Backups,E:\Save'`) lists those folders every 6 h (names, sizes, dates, never the content); the Backups page then offers them, and applies the pattern and depth of each followed location itself: MyServices can never ask the PC for another folder. `$env:MSV_BACKUPS = '0'` stops it. Running the installer again without them keeps the choices already made.
 
@@ -71,13 +71,23 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 
 **Backups.** Tick the backups box when creating the agent (`MSV_BACKUPS=1` in the command): a root script set by the installer reads the followed folders (names, sizes, dates, never the content) and refuses any folder outside the list kept on the machine, `/etc/myservices-agent/backup-dirs`. `/home/backup`, `/var/backups`, `/backup` and `/backups` are in it; `MSV_BACKUP_DIRS=/a,/b` adds others. New folders, Proxmox dumps and copies are found the same way, and SSH stays the fallback.
 
-**Proxmox VE, adguardhome-sync, borgmatic.** On a Proxmox host, the sudo box (`MSV_SUDO=1`) also sets one root script running read-only `pvesh` calls. adguardhome-sync needs only Docker access. `MSV_BORGMATIC=1`, added by hand to the command, adds a root timer running every 6 h, because Borg cannot run in the agent's sandbox; then pick « Through the machine's agent » in the borgmatic connector.
+**Proxmox VE, adguardhome-sync, borgmatic.** On a Proxmox host, `MSV_SUDO=1` (always in the command) also sets one root script running read-only `pvesh` calls. adguardhome-sync needs only Docker access. `MSV_BORGMATIC=1`, added by hand to the command, adds a root timer running every 6 h, because Borg cannot run in the agent's sandbox; then pick « Through the machine's agent » in the borgmatic connector.
 
-**Local DNS.** Create its connector: it gives the command that lets the agent read it (`MSV_ADD=dns`). A root script finds AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND and CoreDNS on the machine, native or in Docker, and sends only their records and rules. It runs only when a connector asks for it: **AdGuard Home** in « Machine agent » mode, or **Local DNS (through the agent)** for the others. Technitium is read through its API.
+**Local DNS.** Which way each one is read:
 
-**Hypervisors.** With the sudo box ticked, the agent reads KVM, Incus and LXD. Proxmox and ESXi are best read by their connector (API, read-only access); the agent reads a Proxmox host only until that API answers. VirtualBox is read over SSH.
+| Your DNS | Read by | What it takes |
+|---|---|---|
+| AdGuard Home | its connector (API) | the account of its interface |
+| Technitium | its connector (API) | a token |
+| Pi-hole, dnsmasq, Unbound, BIND, CoreDNS | the agent of the machine, through the connector **Local DNS (through the agent)** | the command the connector gives (`MSV_ADD=dns`) |
 
-**Nginx Proxy Manager.** On a machine that has [npm-api.sh](https://github.com/Erreur32/nginx-proxy-manager-Bash-API), add the Nginx Proxy Manager connector in **Machine agent** mode: it gives the command to paste on the machine, which sets up npm-api.sh (`MSV_ADD=npm`; the NPM account is asked on the terminal and kept on the machine; give the NPM address when it is not `127.0.0.1:81`, the install checks that NPM answers there). A script you already have can be used with `MSV_NPM=<path>` in the agent's install command. The agent then reads NPM as the owner of the script (exact sudo rules), MyServices needs neither SSH nor an NPM account, and only the lines of the advanced configs its checks use leave the machine.
+On the machine, a root script finds the DNS, native or in Docker, and sends only its records and rules. It runs only when a connector asks for it. AdGuard Home can also be read by the agent, or over SSH, when you do not want to give its account. The **Pi-hole** connector (version 6) gives its statistics, not its records.
+
+**Hypervisors.** The agent reads KVM, Incus and LXD. Proxmox and ESXi are best read by their connector (API, read-only access); the agent reads a Proxmox host only until that API answers. VirtualBox is read over SSH.
+
+**Nginx Proxy Manager.** It is read by its connector, through its API: directly when MyServices reaches the admin port (81), else over SSH. It takes a NPM account kept for MyServices, « View Only », without two-factor authentication. Its web traffic is another reading: it comes from the logs, through the Docker right of the agent.
+
+**NPM already read by an agent.** It keeps working, but the agent will stop reading it in a coming version: open its connector and choose « Move to the API » (the lists are the same). The dashboard then gives the command that takes the right back (`MSV_DROP=npm`).
 
 **Keeping npm-api.sh up to date** (script set up by the agent, path left empty):
 - Nothing to do: when a new MyServices version carries a newer npm-api.sh, the agent replaces it at its next report (every 5 min by default), as long as the agent itself is updated (automatic update, or « Update now »).
@@ -91,26 +101,26 @@ For Linux machines, the Linux agent (Python 3.6+, systemd) gives the same inform
 
 ## Options of the agent's command
 
-Ticked in the page when making the command (Collection › Agents and SSH › Agents), or set by hand before the command. Linux agent unless said otherwise.
+Ticked in the page when making the command (Data sources › Agents and SSH › Agents), or set by hand before the command. Linux agent unless said otherwise.
 
 | Option | What it does |
 |---|---|
 | `MSV_MINUTES` | minutes between two reports (default 5; Windows: `-Minutes`) |
 | `MSV_UPDATES=1` | accept the new scripts offered by the server (signed by the author) |
-| `MSV_AUTO=1` | ticked by default: turns on sudo, disk health and backups only if the machine has them (no root right given for nothing); an application (local DNS, Nginx Proxy Manager) is added by the command its connector gives; Docker stays ticked by hand |
+| `MSV_AUTO=1` | ticked by default: turns on sudo, disk health and backups only if the machine has them (no root right given for nothing); a local DNS is added by the command its connector gives; Docker stays ticked by hand |
 | `MSV_DOCKER=1` | add the agent's account to the `docker` group, to read the containers |
 | `MSV_SMART=1` | disk health with `smartctl` (exact sudo rule per disk); `MSV_ADD=smart` adds it to an agent already installed |
-| `MSV_ADD=dns`, `npm` or `backups` | add one reading to an agent already installed, token and options kept (`backups` with `MSV_BACKUP_DIRS=/a,/b`: folders added to the ones it may read) |
+| `MSV_ADD=dns` or `backups` | add one reading to an agent already installed, token and options kept (`backups` with `MSV_BACKUP_DIRS=/a,/b`: folders added to the ones it may read) |
 | `MSV_DROP=dns,npm,pve,fail2ban` | take these rights away from an agent already installed, the rest kept |
-| `MSV_SUDO=1` | read-only root reads, each rule only when its tool is there: ports (`ss`), needrestart, fail2ban, Proxmox (`pvesh`), KVM, Incus, LXD |
+| `MSV_SUDO=1` | always in the command of the page: read-only root reads, each rule only when its tool is there: ports (`ss`), needrestart, fail2ban, Proxmox (`pvesh`), KVM, Incus, LXD |
 | `MSV_BACKUPS=1`, `MSV_BACKUP_DIRS` | backup folders, from the list kept on the machine |
 | `MSV_BORGMATIC=1` | borgmatic, through a root timer every 6 h (by hand only, no longer a box of the page) |
 | `MSV_DNS=1` | local DNS servers (AdGuard Home, Pi-hole, dnsmasq, Unbound, BIND, CoreDNS) |
-| `MSV_NPM`, `MSV_NPM_AUTO=0` | Nginx Proxy Manager through npm-api.sh, and its automatic update |
+| `MSV_NPM`, `MSV_NPM_AUTO=0` | the old way to read Nginx Proxy Manager, on its way out: use its connector |
 | `MSV_UNINSTALL=1` | remove the agent (Windows: `-Uninstall`) |
 
 
-Machines found but not yet followed, SSH keys to authorize and agents not yet installed are listed under **Machines › Discovery** and counted in the bell of the header.
+Machines found but not yet followed, SSH keys to authorize and agents not yet installed are listed under **Data sources › Discovery** and counted in the bell of the header.
 
 ## Each machine's network
 

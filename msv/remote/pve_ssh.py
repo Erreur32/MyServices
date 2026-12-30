@@ -5,10 +5,12 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
 from connectors.proxmox import node_extra, resources as pve_resources
-from msv.api.api_link import host_ip
+from msv.api.api_link import host_ip, machine_ip
+from msv.collect import connector_hosts
 from msv.remote.sshmux import SSH_MUX, ssh_run
 
 # One SSH run, sections introduced by « @@name » lines: cluster resources, per-node status (load, swap, root disk, kernel, CPU) and, if
@@ -129,17 +131,28 @@ def agent_rows(reports: dict, machines_out: list[dict], taken: set[str]) -> list
     return out
 
 
+def place(virtualization: list[dict], rows: list[dict], machines: set[str]) -> None:
+    """Sets « host_ip » on the Proxmox VE connectors whose address is a name: the machine NPM sends it to, else the known machine the DNS answers."""
+    named = [c for c in virtualization if c.get("connector") == "proxmox" and c.get("url") and not host_ip(c["url"])]
+    behind = {d.lower(): r.get("host_ip") or r.get("ip") for r in rows if r.get("type") == "proxy" for d in r.get("domains") or []}
+    hosts = [{"host": (urllib.parse.urlsplit(str(c["url"])).hostname or "").lower()} for c in named]
+    connector_hosts.add_host_ips(hosts, set(behind), machines)
+    for c, h in zip(named, hosts):
+        if ip := behind.get(h["host"]) or h.get("host_ip"):
+            c["host_ip"] = ip
+
+
 def answering(virtualization: list[dict]) -> set[str]:
     """Addresses of the Proxmox VE hosts a connector just read: nothing else reads them. One that failed leaves its host to the agent or SSH."""
-    return {ip for c in virtualization if c.get("connector") == "proxmox" and c.get("ok") and not c.get("stale") and (ip := host_ip(c.get("url")))}
+    return {ip for c in virtualization if c.get("connector") == "proxmox" and c.get("ok") and not c.get("stale") and (ip := machine_ip(c))}
 
 
 def in_reserve(virtualization: list[dict], read: list[dict]) -> list[dict]:
     """The rows with what the agent or SSH read (`read`): it replaces the last known state of a connector that failed; a reading that failed too
     adds nothing to a host that already has its row."""
     good = {r["ip"] for r in read if r["ok"]}
-    shown = {host_ip(c.get("url")) for c in virtualization if c.get("connector") == "proxmox"}
-    kept = [c for c in virtualization if c.get("connector") != "proxmox" or host_ip(c.get("url")) not in good]
+    shown = {machine_ip(c) for c in virtualization if c.get("connector") == "proxmox"}
+    kept = [c for c in virtualization if c.get("connector") != "proxmox" or machine_ip(c) not in good]
     return kept + [r for r in read if r["ok"] or r["ip"] not in shown]
 
 

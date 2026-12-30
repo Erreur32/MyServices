@@ -20,17 +20,9 @@ from connectors.base import ConnectorError, RateLimited
 from connectors.mynetwork import compact_sheet
 from msv.core.plural import plural
 
-PORTS_MAX_AGE = 3600   # s, a port list older than this is called old (its scan date, not the time we read it)
 DETAILS_PER_PASS = 30   # ip-details calls per pass: the limit of MynetworK per minute and per token
 PASS_GAP = 60   # s, between two passes of detail sheets
 RETRY_DEFAULT = 60   # s, after a 429 without Retry-After
-
-
-def _try(fn):
-    try:
-        return fn(), ""
-    except ConnectorError as e:
-        return None, str(e)
 
 
 def refresh(cfg: dict, path: Path, followed: list[str], state: dict, insts: list, prev: dict | None = None, details_every: float = 900, now: float | None = None) -> dict:

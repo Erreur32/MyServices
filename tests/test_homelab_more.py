@@ -1,9 +1,10 @@
-"""Pulse, Arcane, Glances, GpuViewR, Speedtest Tracker, NetAlertX, Wazuh, Umami, Rybbit, Tautulli and Webmin connectors against FAKE servers
+"""Pulse, Arcane, Glances, GpuViewR, Speedtest Tracker, NetAlertX, Wazuh, Tautulli and Webmin connectors against FAKE servers
 built from their documentation or OpenAPI file (GpuViewR: our own repo): they check our reading, not the real services.
 
   python3 -m unittest discover -s tests
 """
 import sys
+import tempfile
 import threading
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -130,9 +131,22 @@ class Glances(Base):
     def setUp(self):
         super().setUp()
         from connectors import homelab_more
-        homelab_more._glances_off.clear()
-        homelab_more._glances_plugins.clear()
-        homelab_more._glances_api.clear()
+        homelab_more._glances_known.clear()
+
+    def test_what_was_learnt_outlives_the_process(self):
+        """Every collection is a new process: what one learnt is read back from the cache folder, not asked again."""
+        from connectors import homelab_more
+        self.route("/api/5/version", {"version": "5.0.0"})
+        self.route("/api/5/quicklook", {"cpu": 6.2, "mem": 31.5})
+        self.route("/api/5/pluginslist", ["load"])
+        with tempfile.TemporaryDirectory() as d:
+            for _ in range(3):
+                homelab_more._glances_known.clear()
+                conn = self.conn("glances")
+                conn.ctx.cache_dir = Path(d)
+                conn.collect()
+        for route in ("/api/4/status", "/api/5/pluginslist"):
+            self.assertEqual(sum(1 for x in SEEN if route in x[1]), 1, route)
 
     def test_glances_5_not_asked_api_4_at_every_pass(self):
         """The API that answered is asked first next time: a Glances 5 gets one 404 on /api/4/status, at the first pass only"""
@@ -163,7 +177,7 @@ class Glances(Base):
         self.conn("glances").collect()
         self.conn("glances").collect()
         self.assertEqual(sensors(), 1)
-        homelab_more._glances_off[(self.url, "sensors")] = 0   # the hour is over
+        homelab_more._glances_known[self.url]["off"]["sensors"] = 0   # the hour is over
         self.conn("glances").collect()
         self.assertEqual(sensors(), 2)
 
@@ -421,33 +435,6 @@ class Wazuh(Base):
         with patch.object(c.ctx, "http", side_effect=ConnectorError("injoignable (Remote end closed connection without response)")), \
                 self.assertRaisesRegex(ConnectorError, "qu'en https"):
             c.collect()
-
-
-class Analytics(Base):
-    def test_umami(self):
-        self.route("/api/auth/login", {"token": "tok", "user": {"username": "myservices"}}, method="POST")
-        self.route("/api/websites", {"data": [{"id": "a", "name": "blog"}, {"id": "b", "name": "vieux"}], "count": 2})
-        self.route("/api/websites/a/stats", {"pageviews": {"value": 120, "prev": 100}, "visitors": {"value": 40, "prev": 30}})
-        self.route("/api/websites/b/stats", {"pageviews": 0, "visitors": 0})   # Umami 3: bare numbers
-        d = self.conn("umami", username="myservices", password=KEY).collect()
-        f = facts(d)
-        self.assertEqual((f["Sites"]["value"], f["Visiteurs (24 h)"]["value"], f["Pages vues (24 h)"]["value"]), ("2", "40", "120"))
-        self.assertEqual(d["problems"], ["site « vieux » : aucune page vue en 24 h (script de suivi absent ?)"])
-        self.assertEqual(SEEN[-1][2].get("Authorization"), "Bearer tok")
-
-    def test_rybbit(self):
-        self.route("/api/organizations", [{"id": "org1", "name": "Moi"}])
-        self.route("/api/organizations/org1/sites", [{"siteId": 1, "name": "echosystem"}])
-        self.route("/api/sites/1/overview", {"data": {"users": 15, "pageviews": 60, "sessions": 20}})
-        d = self.conn("rybbit", api_key=KEY).collect()
-        self.assertEqual(facts(d)["Le plus visité"]["value"], "echosystem (60 pages)")
-        self.assertIn("past_minutes_start=1440", SEEN[-1][1])
-
-    def test_rybbit_given_sites(self):
-        self.route("/api/sites/7/overview", {"data": {"users": 0, "pageviews": 0}})
-        d = self.conn("rybbit", api_key=KEY, sites="7").collect()
-        self.assertEqual(len(d["problems"]), 1)
-        self.assertNotIn("/api/organizations", [s[1] for s in SEEN])
 
 
 class Tautulli(Base):

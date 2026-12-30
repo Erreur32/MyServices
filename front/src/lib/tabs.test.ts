@@ -9,10 +9,16 @@ const snap = (over: Record<string, unknown> = {}, meOver: Record<string, unknown
   ({ me: { role: "admin", ...meOver }, backups: null, data: { machine_list: [], hosts: [], services_status: [], containers: [], network: [], virtualization: [], security: [], dns: null, ...over } } as unknown as Snapshot);
 
 describe("lib/tabs", () => {
+  it("web traffic: its own entry between DNS and Cloudflare, only when NPM logs are read", () => {
+    const ids = NAV.find((g) => g.id === "infrastructure")!.items.map((x) => x.id);
+    expect(ids.slice(ids.indexOf("dns"), ids.indexOf("cloudflare") + 1)).toEqual(["dns", "traffic", "cloudflare"]);
+    expect(visible("traffic", snap())).toBe(false);
+    expect(activeNav("#traffic", NAV)).toBe("traffic-overview");
+  });
   it("NAV : six groupes, dans l'ordre ; Fail2ban est une sous-page de Sécurité, Réglages réparti", () => {
     expect(NAV.map((g) => g.id)).toEqual(["overview", "infrastructure", "apps", "protection", "collect", "admin"]);
     const collect = NAV.find((g) => g.id === "collect")!.items;   // what feeds the app, apart from the Administration
-    expect(collect.map((i) => i.id)).toEqual(["connectors", "machine-access", "tasks"]);   // agents and SSH: how the machines are read
+    expect(collect.map((i) => i.id)).toEqual(["connectors", "machine-access", "found", "tasks"]);   // agents and SSH: how the machines are read
     expect(collect.filter((i) => !i.subs).map((i) => i.hash)).toEqual(["settings/tasks"]);   // one page: the name opens it
     expect(NAV.find((g) => g.id === "admin")!.items.map((i) => i.id)).toEqual(["alerts", "access", "integrations", "app"]);
     const security = NAV.flatMap((g) => g.items).find((i) => i.id === "security")!;
@@ -54,7 +60,9 @@ describe("lib/tabs", () => {
     expect(subs(snap({ security: [{ id: "f2b" }] }), "security")).toContain("fail2ban");
     expect(subs(snap({ machine_list: [{ info: { sshd: true } }] }), "security")).not.toContain("fail2ban");
     const viewer = navGroups(snap({}, { role: "viewer" })).flatMap((g) => g.items).find((i) => i.id === "machines")!;
-    expect(viewer.subs).toBeUndefined();   // only « Toutes les machines » left: a plain link
+    expect(viewer.subs).toBeUndefined();   // one page: a plain link
+    expect(navGroups(snap({}, { role: "viewer" })).flatMap((g) => g.items.flatMap(leaves)).map((i) => i.id)).not.toContain("services-fresh");   // to sort: admins only
+    expect(activeNav("#services/fresh", NAV)).toBe("services-fresh");
     expect(viewer.hash).toBe("machines");
   });
   it("activeNav : l'entrée la plus précise de l'adresse", () => {
@@ -64,9 +72,9 @@ describe("lib/tabs", () => {
     expect(activeNav("#stats", g)).toBe("home-overview");   // the old Statistics address opens the home page
     expect(activeNav("#history/availability", g)).toBe("history-availability");
     expect(activeNav("#history/figures", g)).toBe("history-availability");   // its second tab
-    expect(activeNav("#machines/10.0.0.5/access", g)).toBe("machines-list");
-    expect(activeNav("#settings/machines", g)).toBe("machines-list");   // the page of its « Add » and « Redetect » buttons
-    expect(activeNav("#settings/machines/redetect", g)).toBe("machines-list");
+    expect(activeNav("#machines/10.0.0.5/access", g)).toBe("machines");
+    expect(activeNav("#settings/machines", g)).toBe("machines");   // the page of its « Add » and « Redetect » buttons
+    expect(activeNav("#settings/machines/redetect", g)).toBe("machines");
     expect(activeNav("#settings/machines/agents", g)).toBe("machines-agents");
     expect(activeNav("#security/fail2ban", g)).toBe("fail2ban");
     expect(activeNav("#settings/alerts/notifications", g)).toBe("alerts-messages");
@@ -79,10 +87,10 @@ describe("lib/tabs", () => {
     expect(activeNav("#profile", g)).toBe("");
   });
   it("navTrail : l'entrée et la sous-page d'une adresse (titre de page)", () => {
-    expect(navTrail("#settings/tasks").item?.id).toBe("tasks");   // Collection › Tasks and schedules: a page of its own
+    expect(navTrail("#settings/tasks").item?.id).toBe("tasks");   // Data sources › Tasks and schedules: a page of its own
     expect(navTrail("#settings/tasks").sub).toBeUndefined();
     expect(navTrail("#settings/tasks/other").item?.id).toBe("tasks");   // its second tab stays on the same entry
-    expect(navTrail("#settings/discovery/suggestions").item?.id).toBe("machines");   // Discovery: with the machines it finds
+    expect(navTrail("#settings/discovery/suggestions").item?.id).toBe("found");   // Discovery: what the app found by itself
     expect(navTrail("#settings/discovery").sub?.id).toBe("discovery");
     expect(navTrail("#settings/updates").item?.id).toBe("app");
     expect(navTrail("#settings/updates").sub?.id).toBe("updates");
@@ -109,7 +117,7 @@ describe("short addresses light their first page", () => {
   it("a tab or a section without its page lights the first one; « settings » alone none", () => {
     const g = NAV;
     expect(activeNav("#dns", g)).toBe("dns-servers");
-    expect(activeNav("#backups", g)).toBe("backups-machines");
+    expect(activeNav("#backups", g)).toBe("backups-overview");
     expect(activeNav("#settings/alerts", g)).toBe("alerts-channels");
     expect(activeNav("#settings/machines/agents", g)).toBe("machines-agents");   // moved under Collection, same address
     expect(activeNav("#settings", g)).toBe("");

@@ -2,18 +2,19 @@
 import { Download, ScrollText } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { LOGIN, LoginRequired, read } from "../api";
-import { Badge, Card, Count, Dim, FilterSwitch, SearchBox } from "../components/ui";
+import { Badge, Card, Count, Dim } from "../components/ui";
 import { auditTone, counted, inPeriod, type AuditTone } from "../lib/audit";
 import { dateTime } from "../lib/format";
-import { searchHit } from "../lib/filter";
-import { quiet } from "../lib/forms";
+import { ListCard, useListFilters } from "../components/ListFilters";
+import { useFilter, type Facet } from "../lib/filter";
+import { chip, quiet } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import type { AuditEntry } from "../types";
 
 const TEXT: Record<AuditTone, string> = { bad: "text-bad", warn: "text-warn", ok: "", info: "" };
 const DOT: Record<AuditTone, string> = { bad: "bg-bad", warn: "bg-warn", ok: "bg-ok", info: "bg-link" };
+const LEVEL_NAME: Record<AuditTone, string> = { bad: tx("grave"), warn: tx("avertissement"), info: tx("information"), ok: tx("normal") };
 const csvCell = (v: string | number | null) => `"${String(v ?? "").replaceAll('"', '""')}"`;
-const chip = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${on ? "border-link bg-link/15 text-txt" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`;
 const PERIODS: [number, string][] = [[1, tx("24 h")], [7, tx("7 jours")], [30, tx("30 jours")], [0, tx("Tout")]];
 const DAYS_KEY = "ms.audit.days";
 
@@ -21,10 +22,17 @@ function Tile({ value, label, tone }: Readonly<{ value: number; label: string; t
   return <div className="rounded-xl bg-bg2/60 px-3 py-2"><div className={`font-mono text-xl font-bold leading-tight ${tone ?? "text-txt"}`}>{value}</div><div className="text-xs text-dim">{label}</div></div>;
 }
 
+const FACETS: Facet<AuditEntry>[] = [
+  { key: "level", label: tx("Gravité"), get: (a) => auditTone(a.action), name: (v) => LEVEL_NAME[v as AuditTone], order: ["bad", "warn", "info", "ok"], tone: (v) => v as AuditTone },
+  { key: "user", label: tx("Compte"), get: (a) => a.username || "",
+    mark: (u) => <span aria-hidden className="grid h-4 w-4 place-items-center rounded-full bg-link/20 text-[10px] font-bold uppercase text-link">{u.slice(0, 1)}</span> },
+  { key: "action", label: tx("Type d'action"), get: (a) => a.action, mark: (a) => <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${DOT[auditTone(a)]}`} /> },
+];
+const auditText = (a: AuditEntry) => `${a.username} ${a.ip} ${a.action} ${a.detail}`;
+
 export function AuditLog() {
   const [entries, setEntries] = useState<AuditEntry[] | null>(null);
   const [error, setError] = useState("");
-  const [q, setQ] = useState(""), [action, setAction] = useState(""), [user, setUser] = useState("");
   const [days, setDays] = useState(() => { try { const v = Number(localStorage.getItem(DAYS_KEY) ?? 7); return PERIODS.some(([d]) => d === v) ? v : 7; } catch { return 7; } });   // ?? 7: 0 is « All », not the default
   const pick = (d: number) => { setDays(d); try { localStorage.setItem(DAYS_KEY, String(d)); } catch { /* storage refused: the choice lasts this visit */ } };
   useEffect(() => {
@@ -34,11 +42,12 @@ export function AuditLog() {
   }, []);
   const all = useMemo(() => entries ?? [], [entries]);
   const period = useMemo(() => inPeriod(all, days), [all, days]);
-  const actions = useMemo(() => counted(period.map((a) => a.action)), [period]);
   const users = useMemo(() => counted(period.map((a) => a.username)), [period]);
-  const shown = useMemo(() => {
-    return period.filter((a) => (!action || a.action === action) && (!user || a.username === user) && searchHit(`${a.username} ${a.ip} ${a.action} ${a.detail}`, q));
-  }, [period, q, action, user]);
+  const f = useFilter(period, FACETS, auditText), shown = f.shown;
+  const filters = useListFilters(f, { placeholder: tx("Compte, IP, action, détail…"), menus: ["action"], aside: (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label={tx("Période")}>
+      {PERIODS.map(([d, l]) => <button key={d} type="button" aria-pressed={days === d} onClick={() => pick(d)} className={chip(days === d)}>{l}</button>)}
+    </div>) });
   const exportCsv = () => {
     const rows = [["date", "compte", "action", "détail", "ip"], ...shown.map((a) => [new Date(a.ts * 1000).toISOString(), a.username, a.action, a.detail, a.ip])];
     const a = document.createElement("a");
@@ -64,39 +73,9 @@ export function AuditLog() {
         </div>
       </Card>
 
-      <Card>
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={tx("Période")}>
-              {PERIODS.map(([d, l]) => <button key={d} type="button" aria-pressed={days === d} onClick={() => pick(d)} className={chip(days === d)}>{l}</button>)}
-            </div>
-            <SearchBox value={q} onChange={setQ} placeholder={tx("Compte, IP, action, détail…")} count={[shown.length, period.length]} className="ml-auto" />
-          </div>
-          <fieldset>
-            <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-dim">{tx("Type d'action")}</legend>
-            <div className="flex flex-wrap gap-1.5">
-              <FilterSwitch on={!action} count={period.length} label={tx("Tous")} onClick={() => setAction("")} />
-              {actions.map(([a, n]) => (
-                <FilterSwitch key={a} on={action === a} count={n} mark={<span aria-hidden className={`h-2 w-2 rounded-full ${DOT[auditTone(a)]}`} />} label={a} onClick={() => setAction(action === a ? "" : a)} />
-              ))}
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-dim">{tx("Compte")}</legend>
-            <div className="flex flex-wrap gap-1.5">
-              <FilterSwitch on={!user} label={tx("Tous")} onClick={() => setUser("")} />
-              {users.map(([u, n]) => (
-                <FilterSwitch key={u} on={user === u} count={n} label={u} onClick={() => setUser(user === u ? "" : u)}
-                  mark={<span aria-hidden className="grid h-4 w-4 place-items-center rounded-full bg-link/20 text-[10px] font-bold uppercase text-link">{u.slice(0, 1)}</span>} />
-              ))}
-            </div>
-          </fieldset>
-        </div>
-      </Card>
-
-      <Card>
-        {shown.length === 0 ? <p className="text-sm text-muted">{tx("Aucune entrée pour ce filtre.")}</p> : (
-          <div className="max-h-[560px] overflow-y-auto">
+      <ListCard title={tx("Actions")} n={shown.length} tools={filters.tools} panel={filters.panel}>
+        {shown.length === 0 ? <p className="px-4 py-3 text-sm text-muted">{tx("Aucune entrée pour ce filtre.")}</p> : (
+          <div className="max-h-[560px] overflow-y-auto px-4 pb-2 pt-1">
             <table className="w-full border-collapse text-sm">
               <thead><tr className="text-left text-[11px] uppercase tracking-wider text-dim"><th className="pb-1.5 pr-3">{tx("Date")}</th><th className="pb-1.5 pr-3">{tx("Compte")}</th><th className="pb-1.5 pr-3">{tx("Action")}</th><th className="hidden pb-1.5 sm:table-cell">IP</th></tr></thead>
               <tbody className="[&>tr]:border-b [&>tr]:border-line/60">
@@ -115,7 +94,7 @@ export function AuditLog() {
             </table>
           </div>
         )}
-      </Card>
+      </ListCard>
     </div>
   );
 }

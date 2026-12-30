@@ -1,195 +1,105 @@
-// « Domotique › Tapo »: plugs with their power and energy, the other devices, then the table of everything the account shows but the cameras
-// (one line leading to the Video page, where they are).
-import { Plug } from "lucide-react";
+// « Domotique › Tapo », on the common brand page: the consumption, then the plugs with their power and energy, and the other devices.
+import { Lightbulb, Plug, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import type { Snapshot } from "../api";
-import { CamerasLink } from "../components/CamerasLink";
-import { ConnectorsLink, PageHead } from "../components/PageHead";
+import { BrandPage } from "../components/BrandPage";
+import { NameCell } from "../components/PageFrame";
+import { SparkLine } from "../components/SparkLine";
 import { StatTile } from "../components/StatTile";
-import { SortTh } from "../components/ui";
+import { Badge, Empty, GradientFill, TableCard } from "../components/ui";
 import { useSort } from "../lib/filter";
 import { ipNum } from "../lib/format";
-import { appIcon } from "../lib/appIcons";
-import { linePath, scaleOf } from "../lib/domotique";
 import { LOCALE, plural, tx } from "../lib/i18n";
-import { tapoGroups, tapoState, tapoSummary, wifiBars, type TapoTone } from "../lib/tapo";
+import { tapoGroups, tapoIssues, tapoSummary, wifiBars } from "../lib/tapo";
 import type { TapoDevice } from "../types";
 
-// Tapo's turquoise
-const TEAL = "#4acbd6";
-const PANEL = "overflow-hidden rounded-2xl border border-[#4acbd6]/30 bg-card/70 shadow-sm";
-const HEAD = "flex items-baseline justify-between gap-3 border-b border-[#4acbd6]/30 bg-[#4acbd6]/10 px-4 py-2.5";
-const CARD = "flex min-w-0 flex-col gap-2.5 rounded-2xl border border-[#4acbd6]/30 bg-card px-3.5 py-3 shadow-sm";
-const BORDER: Record<string, string> = { bad: "border-bad", warn: "border-warn" };
-const TRACK = "relative h-2 rounded-full bg-muted/20";
-const TEXT: Record<TapoTone, string> = { ok: "text-ok", warn: "text-warn", bad: "text-bad" };
-const DOT: Record<TapoTone, string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad" };
-
 const n = (v: number, digits = 0) => v.toLocaleString(LOCALE, { maximumFractionDigits: digits });
-
-function Wifi({ rssi }: Readonly<{ rssi?: number | null }>) {
-  const bars = wifiBars(rssi);
-  return (
-    <span className="inline-flex h-3.5 items-end gap-0.5" role="img" aria-label={rssi == null ? tx("Signal inconnu") : tx("Signal Wi-Fi {0} dBm", rssi)}>
-      {[4, 7, 10, 14].map((h, i) => <i key={h} className={`w-[3px] rounded-[1px] ${i < bars ? "bg-[#4acbd6]" : "bg-muted/25"}`} style={{ height: h }} />)}
-    </span>
-  );
-}
+const energy = (wh: number | null | undefined, digits: number): string => (wh == null ? "-" : `${n(wh / 1000, digits)} kWh`);
 
 function State({ d }: Readonly<{ d: TapoDevice }>) {
-  const tone: TapoTone = !d.online || d.error ? "bad" : "ok";
-  let label = tx("En ligne");
-  if (!d.online) label = tx("Hors ligne");
-  else if (d.error) label = tx("Lecture impossible");
-  return <span className={`flex items-center gap-1.5 whitespace-nowrap text-xs font-bold ${TEXT[tone]}`}><span className={`size-2 rounded-full ${DOT[tone]}`} />{label}</span>;
+  if (!d.online) return <Badge tone="bad">{tx("Hors ligne")}</Badge>;
+  if (d.error) return <Badge tone="bad" title={d.error}>{tx("Lecture impossible")}</Badge>;
+  if (d.battery_low) return <Badge tone="warn">{tx("Pile faible")}</Badge>;
+  if (d.on == null) return <Badge tone="ok">{tx("En ligne")}</Badge>;
+  return <Badge tone={d.on ? "ok" : "off"}>{d.on ? tx("Allumée") : tx("Éteinte")}</Badge>;
 }
 
-function Title({ d }: Readonly<{ d: TapoDevice }>) {
-  return <div className="min-w-0"><h3 className="truncate text-[14.5px] font-bold">{d.name}</h3><p className="truncate text-[11.5px] text-muted">{[d.model, d.parent].filter(Boolean).join(" · ")}</p></div>;
-}
-
-function Switch({ on }: Readonly<{ on: boolean | null | undefined }>) {
-  if (on == null) return null;
+/** The address, with the Wi-Fi signal in four bars */
+function Address({ d }: Readonly<{ d: TapoDevice }>) {
+  const bars = wifiBars(d.rssi);
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-bold">
-      <i className={`relative inline-block h-4 w-[30px] rounded-full ${on ? "bg-[#4acbd6]" : "bg-muted/25"}`}><i className={`absolute top-0.5 size-3 rounded-full ${on ? "right-0.5 bg-card" : "left-0.5 bg-muted"}`} /></i>
-      {on ? tx("Allumée") : tx("Éteinte")}
+    <span className="flex items-center gap-2 font-mono text-xs">{d.ip || "-"}
+      {d.rssi != null && (
+        <span className="inline-flex h-3.5 items-end gap-0.5" role="img" aria-label={tx("Signal Wi-Fi {0} dBm", d.rssi)} title={tx("Signal Wi-Fi {0} dBm", d.rssi)}>
+          {[4, 7, 10, 14].map((h, i) => <i key={h} className={`w-[3px] rounded-[1px] ${i < bars ? "bg-link" : "bg-muted/25"}`} style={{ height: h }} />)}
+        </span>
+      )}
     </span>
   );
 }
 
-/** The last 24 hours of a plug's power, a line filled below in a 200 × 56 box */
-function Spark({ d }: Readonly<{ d: TapoDevice }>) {
-  const pts = d.series ?? [], sc = scaleOf([pts]);
-  if (!sc) return <div className="flex-1" />;
-  const path = linePath(pts, sc, 200, 56, 4);
+/** The power now, its bar on the same scale for every plug: `top` is the one that draws the most */
+function Power({ d, top }: Readonly<{ d: TapoDevice; top: number }>) {
+  if (d.power_w == null) return <span className="text-dim">-</span>;
   return (
-    <svg viewBox="0 0 200 56" preserveAspectRatio="none" className="h-14 min-w-0 flex-1" role="img" aria-label={tx("Puissance de {0} sur 24 h : de {1} à {2} W", d.name, n(sc.lo), n(sc.hi))}>
-      <path d={`${path} L200 56 L0 56 Z`} fill={TEAL} opacity={0.16} />
-      <path d={path} fill="none" stroke={TEAL} strokeWidth={1.6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-    </svg>
+    <span className="flex items-center gap-3" title={tx("Barre pleine : {0} W", n(top))}>
+      <b className="w-16 shrink-0 text-right font-mono text-base tabular-nums">{n(d.power_w)} W</b>
+      <span className="block h-3 flex-1 overflow-hidden rounded-full border border-line bg-bg2"><GradientFill pct={(100 * d.power_w) / top} /></span>
+    </span>
   );
 }
 
-function PlugCard({ d }: Readonly<{ d: TapoDevice }>) {
-  const w = d.power_w, peak = d.peak_w, pct = w != null && peak ? Math.min(100, Math.round((w / peak) * 100)) : null;
-  return (
-    <article className={CARD}>
-      <div className="flex items-start justify-between gap-2"><Title d={d} /><span className="flex flex-col items-end gap-1"><Switch on={d.on} /><State d={d} /></span></div>
-      {w != null && (
-        <>
-          <div className="flex items-end justify-between gap-3">
-            <div className="font-mono text-[38px] font-extrabold leading-none tabular-nums">{n(w)}<small className="text-[15px] font-semibold text-muted"> W</small></div>
-            <Spark d={d} />
-          </div>
-          {pct !== null && (
-            <div>
-              <div className="mb-0.5 flex justify-between text-[11.5px] text-muted"><span>{tx("Puissance par rapport au pic des 24 h ({0} W)", n(peak ?? 0))}</span><b className="font-mono text-xs font-semibold text-txt">{pct} %</b></div>
-              <div className={TRACK}><span className="absolute inset-y-0 left-0 rounded-full bg-[#4acbd6]" style={{ width: `${pct}%` }} /></div>
-            </div>
-          )}
-          <dl className="grid grid-cols-3 gap-2">
-            {([[tx("Aujourd'hui"), d.today_wh != null ? `${n(d.today_wh / 1000, 2)} kWh` : "-"], [tx("Ce mois"), d.month_wh != null ? `${n(d.month_wh / 1000, 1)} kWh` : "-"], [tx("Pic 24 h"), peak != null ? `${n(peak)} W` : "-"]] as const).map(([k, v]) => (
-              <div key={k} className="rounded-[10px] bg-bg2 px-2.5 py-1.5"><dt className="text-[11px] text-muted">{k}</dt><dd className="font-mono text-sm font-bold">{v}</dd></div>
-            ))}
-          </dl>
-        </>
-      )}
-      {d.error && <p className="text-xs text-bad">{d.error}</p>}
-      <div className="flex items-center justify-between text-xs text-muted"><span>{tx("Signal Wi-Fi")}</span><Wifi rssi={d.rssi} /></div>
-    </article>
-  );
+/** What a device other than a plug says: temperature, humidity, brightness */
+const measuresOf = (d: TapoDevice): string => [d.temperature != null && `${n(d.temperature, 1)}°`, d.humidity != null && `${n(d.humidity)} %`, d.brightness != null && tx("luminosité {0} %", d.brightness)].filter(Boolean).join(" · ");
+
+/** What a column of the tables sorts on: the devices in trouble first */
+function tapoKey(d: TapoDevice, k: string): string | number {
+  switch (k) {
+    case "ip": return d.ip ? ipNum(d.ip) : -1;
+    case "state": return Number(d.online && !d.error) + Number(!d.battery_low);
+    case "power_w": case "today_wh": case "month_wh": case "peak_w": return d[k] ?? -1;
+    default: return d.name.toLowerCase();
+  }
 }
 
-function OtherCard({ d }: Readonly<{ d: TapoDevice }>) {
-  const values = [d.temperature != null && `${n(d.temperature, 1)}°`, d.humidity != null && `${n(d.humidity)} %`, d.brightness != null && tx("luminosité {0} %", d.brightness)].filter(Boolean);
-  return (
-    <article className={CARD}>
-      <div className="flex items-start justify-between gap-2"><Title d={d} /><span className="flex flex-col items-end gap-1"><Switch on={d.on} /><State d={d} /></span></div>
-      {values.length > 0 && <p className="font-mono text-lg font-bold">{values.join(" · ")}</p>}
-      {d.battery_low && <p className="text-xs font-semibold text-warn">{tx("Pile faible")}</p>}
-    </article>
-  );
+const deviceCell = (d: TapoDevice, icon: LucideIcon) => <NameCell key="n" icon={icon} name={d.name} sub={[d.model, d.parent, d.fw && tx("micrologiciel {0}", d.fw.split(" ")[0])].filter(Boolean).join(" · ")} />;
+
+const MIN_SCALE_W = 100;   // a few watts alone do not fill the bar
+
+function Plugs({ list }: Readonly<{ list: TapoDevice[] }>) {
+  const { sorted, ...sort } = useSort(list, tapoKey, "");
+  const top = Math.max(MIN_SCALE_W, ...list.map((d) => d.power_w ?? 0));
+  const cells = (d: TapoDevice): ReactNode[] => [
+    deviceCell(d, Plug), <State key="s" d={d} />, <Power key="w" d={d} top={top} />,
+    <SparkLine key="c" points={d.series} label={(lo, hi) => tx("Puissance de {0} sur 24 h : de {1} à {2} W", d.name, n(lo), n(hi))} />,
+    energy(d.today_wh, 2), energy(d.month_wh, 1), d.peak_w == null ? "-" : `${n(d.peak_w)} W`, <Address key="a" d={d} />,
+  ];
+  return <TableCard title={tx("Prises connectées")} tone="info" zebra sort={sort} tableWidth="min-w-[960px]"
+    cols={[{ label: tx("Prise"), k: "name", className: "w-[18%]" }, { label: tx("État"), k: "state", className: "w-28" }, { label: tx("Puissance"), k: "power_w", className: "w-[26%]" }, { label: tx("Courbe 24 h"), className: "w-[16%]" },
+      { label: tx("Aujourd'hui"), k: "today_wh", className: "w-28" }, { label: tx("Ce mois"), k: "month_wh", className: "w-28" }, { label: tx("Maximum 24 h"), k: "peak_w", className: "w-24" }, { label: tx("Adresse"), k: "ip", className: "w-44" }]}
+    rows={sorted.map(cells)} rowKeys={sorted.map((d) => d.id)} />;
 }
 
-function Banner({ snap, devices }: Readonly<{ snap: Snapshot; devices: number }>) {
-  const st = tapoState(snap), text = ({ ok: tx("Compte Tapo connecté"), warn: tx("Dernière lecture ancienne") } as Record<string, string>)[st.tone] ?? st.message;
-  return (
-    <div className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card px-4 py-3 ${BORDER[st.tone] ?? "border-line"}`}>
-      <div className="flex flex-wrap gap-x-8 gap-y-1">
-        <div><span className="block text-[11px] text-muted">{tx("Connecteur")}</span><b className={`text-[13px] ${TEXT[st.tone]}`}>{text}</b></div>
-        <div><span className="block text-[11px] text-muted">{tx("Appareils trouvés")}</span><b className="text-[13px]">{devices}</b></div>
-      </div>
-      <span className="rounded-full border border-[#4acbd6]/35 bg-[#4acbd6]/10 px-2.5 py-0.5 text-[11.5px] font-bold text-[#0b8f9b] dark:text-[#4acbd6]">{tx("lecture seule")}</span>
-    </div>
-  );
+function Others({ list }: Readonly<{ list: TapoDevice[] }>) {
+  const { sorted, ...sort } = useSort(list, tapoKey, "");
+  return <TableCard title={tx("Autres appareils")} tone="info" zebra sort={sort} tableWidth="min-w-[640px]"
+    cols={[{ label: tx("Appareil"), k: "name", className: "w-[36%]" }, { label: tx("État"), k: "state", className: "w-32" }, { label: tx("Mesures") }, { label: tx("Adresse"), k: "ip", className: "w-44" }]}
+    rows={sorted.map((d) => [deviceCell(d, Lightbulb), <State key="s" d={d} />, measuresOf(d) || "-", <Address key="a" d={d} />])} rowKeys={sorted.map((d) => d.id)} />;
 }
 
-const TH = "bg-bg2 px-3 py-2 text-left text-[11px] font-semibold text-muted";
-
-const tapoKey = (d: TapoDevice, k: string): string | number => {
-  if (k === "ip") return d.ip ? ipNum(d.ip) : -1;
-  if (k === "rssi") return d.rssi ?? -999;
-  if (k === "online") return d.online ? 1 : 0;
-  return String(d[k as "name" | "model" | "fw"] ?? "").toLowerCase();
-};
-
-export function Tapo({ snap }: Readonly<{ snap: Snapshot }>) {
-  const s = tapoSummary(snap)!, g = tapoGroups(snap), online = g.home.filter((d) => d.online).length;
-  const { sorted: devices, ...sort } = useSort(g.home, tapoKey, "");
-  const th = (k: string, label: string) => <SortTh k={k} sort={sort} className={TH}>{label}</SortTh>;
+export function Tapo({ snap, part = "" }: Readonly<{ snap: Snapshot; part?: string }>) {
+  const s = tapoSummary(snap)!, g = tapoGroups(snap), lit = g.plugs.filter((d) => d.on && d.power_w != null).length;
   return (
-    <div className="flex flex-col gap-5 py-4">
-      <PageHead icon={Plug} logo={appIcon(["tapo"])} title="Tapo" tags={null} actions={snap.me.role === "admin" ? <ConnectorsLink types={["tapo"]} /> : undefined} />
-      <section>
-        <h2 className="text-2xl font-extrabold leading-tight sm:text-3xl">{g.home.length ? tx("{0} appareils Tapo, {1} en ligne.", g.home.length, online) : tx("Aucun appareil Tapo lu pour le moment.")}</h2>
-        <p className="mt-1.5 text-[15px] text-muted">{tx("Prises avec leur consommation et autres appareils, lus sur ton réseau avec ton compte Tapo.")}</p>
-      </section>
-      <Banner snap={snap} devices={g.home.length} />
-      {s.problems.length > 0 && (
-        <section className={PANEL} aria-label={tx("À traiter")}>
-          <div className={HEAD}><h2 className="text-sm font-bold">{tx("À traiter")}</h2></div>
-          <ul className="px-4 py-2">{s.problems.map((p) => <li key={p} className="py-1 text-sm font-semibold">{p}</li>)}</ul>
-        </section>
-      )}
-      {g.home.length > 0 && (
-        <nav className="flex gap-2.5 overflow-x-auto pb-1" aria-label={tx("Chiffres clés")}>
-          {s.watts !== null && <StatTile n={`${n(s.watts)} W`} label={tx("Consommation maintenant")} sub={plural(g.plugs.filter((d) => d.on && d.power_w != null).length, "prise allumée", "prises allumées")} />}
-          {s.today_kwh !== null && <StatTile n={`${n(s.today_kwh, 2)} kWh`} label={tx("Aujourd'hui")} sub={tx("depuis minuit")} />}
-          {s.month_kwh !== null && <StatTile n={`${n(s.month_kwh, 1)} kWh`} label={tx("Ce mois")} sub={tx("depuis le 1er")} />}
-        </nav>
-      )}
-      {g.plugs.length > 0 && (
-        <section aria-label={tx("Prises connectées")}>
-          <h2 className="mb-2.5 text-base font-bold">{tx("Prises connectées")}</h2>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{g.plugs.map((d) => <PlugCard key={d.id} d={d} />)}</div>
-        </section>
-      )}
-      <CamerasLink n={g.cameras.length} />
-      {g.others.length > 0 && (
-        <section aria-label={tx("Autres appareils")}>
-          <h2 className="mb-2.5 text-base font-bold">{tx("Autres appareils")}</h2>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{g.others.map((d) => <OtherCard key={d.id} d={d} />)}</div>
-        </section>
-      )}
-      {g.home.length > 0 && (
-        <section className={PANEL} aria-label={tx("Tous les appareils")}>
-          <div className={HEAD}><h2 className="text-sm font-bold">{tx("Tous les appareils")}</h2><span className="text-xs text-muted">{tx("{0} trouvés", g.home.length)}</span></div>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-[12.5px]">
-              <thead><tr>{th("name", tx("Nom"))}{th("model", tx("Modèle"))}{th("ip", tx("Adresse"))}{th("rssi", tx("Wi-Fi"))}{th("fw", tx("Firmware"))}{th("online", tx("État"))}</tr></thead>
-              <tbody>
-                {devices.map((d) => (
-                  <tr key={d.id} className="border-t border-line even:bg-bg2/60">
-                    <td className="whitespace-nowrap px-3 py-2">{d.name}</td><td className="whitespace-nowrap px-3 py-2">{d.model}</td>
-                    <td className="whitespace-nowrap px-3 py-2 font-mono">{d.ip || "-"}</td><td className="whitespace-nowrap px-3 py-2">{d.rssi != null ? `${d.rssi} dBm` : "-"}</td>
-                    <td className="whitespace-nowrap px-3 py-2 font-mono">{d.fw || "-"}</td><td className="whitespace-nowrap px-3 py-2"><State d={d} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-    </div>
+    <BrandPage snap={snap} name="Tapo" logo="tapo" connector="tapo" base="domotique/tapo" part={part} devices={g.home.length} cameras={g.cameras.length} issues={tapoIssues(snap)}
+      figures={g.plugs.length > 0 && <>
+        {s.watts !== null && <StatTile n={`${n(s.watts)} W`} label={tx("Consommation maintenant")} sub={plural(lit, "prise allumée", "prises allumées")} />}
+        {s.today_kwh !== null && <StatTile n={`${n(s.today_kwh, 2)} kWh`} label={tx("Aujourd'hui")} sub={tx("depuis minuit")} />}
+        {s.month_kwh !== null && <StatTile n={`${n(s.month_kwh, 1)} kWh`} label={tx("Ce mois")} sub={tx("depuis le 1er")} />}
+      </>}
+      tabs={[
+        { id: "plugs", label: tx("Prises"), icon: Plug, n: g.plugs.length, body: <Plugs list={g.plugs} /> },
+        { id: "others", label: tx("Autres appareils"), icon: Lightbulb, n: g.others.length, body: <Others list={g.others} /> },
+      ]}
+      empty={<Empty>{tx("Aucun appareil Tapo lu pour le moment.")}</Empty>} />
   );
 }

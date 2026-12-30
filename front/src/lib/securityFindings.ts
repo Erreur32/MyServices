@@ -47,7 +47,7 @@ function threatDomains(c: SecurityConnector, t: NonNullable<SecurityConnector["t
   return [...hits].sort((a, b) => b[1] - a[1]).slice(0, DOMAINS_SHOWN).map(([domain]) => domain);
 }
 
-function threatFindings(snap: Snapshot): Finding[] {
+export function threatFindings(snap: Snapshot): Finding[] {
   return counted(snap.data.security).flatMap((c) => (c.threats ?? []).map((t): Finding => ({
     sev: "bad", area: "fail2ban", title: t.kind === "ip_escalation" ? tx("Une IP attaque plusieurs services") : tx("Campagne d'attaque {0}", t.asn ?? ""),
     detail: [`${t.ips.slice(0, 3).join(", ")}${moreIps(t.ip_count)}`, t.jails.join(", "), threatDomains(c, t).join(", ")].filter(Boolean).join(" · "),
@@ -56,7 +56,7 @@ function threatFindings(snap: Snapshot): Finding[] {
 }
 
 /** The problems BanviewR finds in the firewall of an instance (a set no rule uses, a banned address missing from it…), with its fix */
-function firewallFindings(snap: Snapshot): Finding[] {
+export function firewallFindings(snap: Snapshot): Finding[] {
   return counted(snap.data.security).flatMap((c) => (c.firewall ?? []).flatMap((h) => (h.issues ?? []).map((i): Finding => ({
     sev: i.severity === "critical" ? "bad" : "warn", area: "fail2ban", title: ISSUE_TEXT[i.kind] ?? i.kind, sub: h.host,
     detail: [i.jail, i.target, i.ip].filter(Boolean).join(" · "),
@@ -95,7 +95,7 @@ function sshFindings(snap: Snapshot): Finding[] {
 }
 
 /** A machine whose own Fail2ban (agent or SSH) bans far more than usual */
-function machineJailFindings(snap: Snapshot): Finding[] {
+export function machineJailFindings(snap: Snapshot): Finding[] {
   return machineFail2ban(snap.health).filter((m) => m.state === "rising").map((m): Finding => ({
     sev: "warn", area: "fail2ban", title: tx("Fail2ban monte sur {0}", m.name), sub: m.ip, href: `#machines/${m.ip}`,
     detail: tx("{0} IP bannies, contre {1} d'habitude", m.total, Math.round(m.usual ?? 0)),
@@ -105,10 +105,10 @@ function machineJailFindings(snap: Snapshot): Finding[] {
 
 /** A machine whose web traffic is far above its usual hour, a site scraped by many addresses under Fail2ban, a site answering 5xx. The figures
  *  go in `sub`, out of the key of an ignored finding: they move at every pass */
-function trafficFindings(snap: Snapshot): Finding[] {
+export function trafficFindings(snap: Snapshot): Finding[] {
   return webMachines(snap.health).flatMap((m): Finding[] => {
-    const href = "#security/traffic";
-    const out: Finding[] = m.web.rising ? [{ sev: "warn", area: "traffic", title: tx("Pic de trafic web sur le NPM de {0}", m.name), href, detail: tx("plus de 3 fois l'heure habituelle"),
+    const href = "#traffic/sites";
+    const out: Finding[] = m.web.rising ? [{ sev: "warn", area: "traffic", title: tx("Pic de trafic web sur le NPM de {0}", m.name), href: "#traffic/overview", detail: tx("plus de 3 fois l'heure habituelle"),
       sub: tx("{0} requêtes en une heure, contre {1} d'habitude", Math.max(m.web.last ?? 0, m.web.now ?? 0), m.web.usual ?? 0),
       fix: tx("Regarder les sites et les adresses les plus actives ; bloquer au pare-feu ou dans NPM ce qui n'est pas voulu.") }] : [];
     for (const r of m.sites) {
@@ -136,6 +136,9 @@ function portFindings(snap: Snapshot): Finding[] {
 export const findingKey = (f: Pick<Finding, "area" | "title" | "detail">): string => `${f.area}|${f.title}|${f.detail}`;
 export const areaKey = (area: Area): string => `${area}:*`;
 const isIgnored = (list: string[] | undefined, f: Finding): boolean => !!list?.length && (list.includes(findingKey(f)) || list.includes(areaKey(f.area)));
+
+/** The findings of one kind that nobody asked to ignore, for the page that holds them */
+export const kept = (snap: Snapshot, list: Finding[]): Finding[] => list.filter((f) => !isIgnored(snap.data.security_ignore, f));
 
 /** The areas, worst kind first: the order of the lists */
 export const AREAS: Area[] = ["fail2ban", "traffic", "certs", "sites", "ssh", "access", "ports"];

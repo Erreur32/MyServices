@@ -4,7 +4,6 @@
 """
 import sys
 import unittest
-from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
@@ -30,8 +29,8 @@ class Plug:
         return Res(today_energy=1840, month_energy=41200, current_power=86000)
 
     async def get_power_data(self, interval, start, end):
-        t = datetime(2026, 10, 30, 10, tzinfo=timezone.utc)
-        return Res(entries=[Res(start_date_time=t, power=40), Res(start_date_time=t.replace(hour=11), power=142), Res(start_date_time=t.replace(hour=12), power=None)])
+        # the dates as to_dict() of the library gives them: text, not datetime
+        return Res(entries=[Res(start_date_time=f"2026-10-30T{h}:00:00Z", power=w) for h, w in ((10, 40), (11, 142), (12, None))])
 
 
 class Hub:

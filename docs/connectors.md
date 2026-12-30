@@ -2,7 +2,7 @@
 
 # Connectors (more than 80)
 
-A connector lets MyServices read a tool through its API, **read-only**: give it a key or account that cannot change anything. Collection › Connectors › My connectors lists them, tests each (button **Test**), and shows what the last collection read. The **Found, to link** sub-page proposes the ones it recognised on your network, with the form already filled; **Read by agents and SSH** lists the tools a followed machine already gives.
+A connector lets MyServices read a tool through its API, **read-only**: give it a key or account that cannot change anything. Data sources › Connectors › My connectors lists them, tests each (button **Test**), and shows what the last collection read. The **Found, to link** sub-page proposes the ones it recognised on your network, with the form already filled; **Read by agents and SSH** lists the tools a followed machine already gives.
 
 | Family | Connectors |
 |---|---|

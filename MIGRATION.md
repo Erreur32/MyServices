@@ -5,6 +5,17 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.76.0 → 0.77.0
+
+**Nothing to do for the update itself.** No agent update.
+
+**Nginx Proxy Manager read by an agent (advised, before a coming version):** the agent will stop reading it.
+1. In NPM, create an account kept for MyServices: not administrator, « All Items » visibility, « View Only » everywhere, no two-factor authentication.
+2. Open the NPM connector, « Move to the API », check the address, type this account, « Test », then save. If port 81 cannot be reached from MyServices, choose « API over SSH ».
+3. Once it answers, the dashboard gives the command that takes the right back from the machine (`MSV_DROP=npm`). It removes the npm-api.sh of the agent; the NPM account stays in `npm/npm-api.conf` of the agent's folder, delete it if nothing else uses it.
+
+**sudo:** the next command of a Linux agent always asks for its read-only sudo rules. An agent installed without them shows « sudo missing »; it keeps working as before.
+
 ## 0.75.1 → 0.76.0
 
 **Nothing to do for the update itself.** Applications are now read by connectors you can see, the agent reads the machine only. The reason: a reading that no page listed could stop without anyone knowing, and the agent held root rights for nothing.

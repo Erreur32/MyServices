@@ -1,5 +1,5 @@
 """More read-only "service status" connectors: Proxmox and Docker dashboards (Pulse, Arcane), machine and GPU monitors (Glances, GpuViewR),
-network (NetAlertX, Speedtest Tracker), security (Wazuh), web analytics (Umami, Rybbit), media (Tautulli) and Webmin.
+network (NetAlertX, Speedtest Tracker), security (Wazuh), media (Tautulli) and Webmin.
 
 Routes come from each project's documentation or OpenAPI file (GpuViewR: our own repo), checked against fake servers only, except the public
 routes answered by the author's instances (Arcane /api/version, Speedtest Tracker /api/healthcheck, Glances /api/4). Tolerant field by field;
@@ -38,8 +38,6 @@ HTTP_403 = "HTTP 403"
 HTTP_404 = "HTTP 404"
 
 VERIFY = Field("verify_tls", VERIFY_TLS_LABEL, "bool", default=True, help="à décocher pour un certificat auto-signé")
-DAY_MS = 86_400_000
-
 
 
 def _data(v):
@@ -258,9 +256,7 @@ class Arcane(StatusConnector):
 
 
 GLANCES_OFF_RETRY = 3600   # a plugin switched off in Glances is asked again after an hour, not at every pass
-_glances_off: dict[tuple[str, str], float] = {}   # (url, plugin) -> when to ask again ; kept by the server process between passes
-_glances_plugins: dict[str, tuple[float, set | None]] = {}   # url -> (when to ask again, its plugins), kept the same way
-_glances_api: dict[str, str] = {}   # url -> the API prefix that answered last time: asked first, so a Glances 5 is not asked /api/4 at every pass
+_glances_known: dict[str, dict] = {}   # url -> what _known() returns, when there is no cache folder
 
 
 class Glances(StatusConnector):
@@ -279,23 +275,37 @@ class Glances(StatusConnector):
     guide = ("Glances lancé en mode web (-w) répond sans compte sur le réseau local : l'adresse suffit.",
              "Si Glances est protégé (--password), donnez l'utilisateur et le mot de passe. MyServices ne fait que des GET.")
 
-    def _plugins(self, api: str, h) -> set | None:
+    def _known(self) -> dict:
+        """What the last passes learnt of this Glances, kept in the cache folder (each collection is a new process): {"api": the prefix that
+        answered, "plugins": the ones it has, "plugins_until", "off": {plugin: when to ask it again}}."""
+        kept = self.ctx.kept(self._memory()) or {}
+        return kept.get("value") or _glances_known.get(self.conf["url"]) or {}
+
+    def _memory(self) -> str:
+        return f"glances-{self.conf['url']}"
+
+    def _learn(self, **what) -> None:
+        _glances_known[self.conf["url"]] = {**self._known(), **what}
+        self.ctx.keep(self._memory(), _glances_known[self.conf["url"]])
+
+    def _plugins(self, api: str, h) -> list | None:
         """The plugins this Glances has, asked once an hour: a route that does not exist is then never called. None when it does not say."""
-        at, names = _glances_plugins.get(self.conf["url"], (0, None))
-        if at > time.time():
-            return names
+        known = self._known()
+        if known.get("plugins_until", 0) > time.time():
+            return known.get("plugins")
         try:
             got = self.get(f"{api}/pluginslist", h)
         except ConnectorError:
             got = None
-        names = set(got) if isinstance(got, list) else None
-        _glances_plugins[self.conf["url"]] = (time.time() + GLANCES_OFF_RETRY, names)
+        names = got if isinstance(got, list) else None
+        self._learn(plugins=names, plugins_until=time.time() + GLANCES_OFF_RETRY)
         return names
 
     def _api(self, h) -> tuple[str, dict | None]:
-        """(API prefix, version answer): Glances 4 (/api/4/status), Glances 5 (/api/5/version, no /status any more), else Glances 3."""
+        """(API prefix, version answer): Glances 4 (/api/4/status), Glances 5 (/api/5/version, no /status any more), else Glances 3.
+        The one that answered last time is asked first."""
         tries = (("/api/4", "status"), ("/api/5", "version"))
-        known = _glances_api.get(self.conf["url"])
+        known = self._known().get("api")
         for api, route in sorted(tries, key=lambda t: t[0] != known):
             try:
                 answer = self.get(f"{api}/{route}", h)
@@ -303,9 +313,9 @@ class Glances(StatusConnector):
                 if not str(e).startswith(HTTP_404):
                     raise
                 continue
-            _glances_api[self.conf["url"]] = api
+            if api != known:
+                self._learn(api=api, plugins=None, plugins_until=0)   # another version: its plugins are asked again
             return api, answer
-        _glances_api.pop(self.conf["url"], None)
         return "/api/3", None   # Glances 3: no /status route
 
     def collect(self) -> dict:
@@ -318,15 +328,15 @@ class Glances(StatusConnector):
             raise ConnectorError("réponse inattendue : l'adresse ne mène pas à Glances")
         plugins = self._plugins(api, h)
         def opt(plugin: str):   # a plugin can be switched off in Glances (--disable-plugin), or absent (no sensors in a container): its route answers 404, or 400 « Unknown plugin »
-            off = (self.conf["url"], plugin)
-            if _glances_off.get(off, 0) > time.time() or (plugins is not None and plugin not in plugins):
+            off = self._known().get("off") or {}
+            if off.get(plugin, 0) > time.time() or (plugins is not None and plugin not in plugins):
                 return None
             try:
                 return self.get(f"{api}/{plugin}", h)
             except ConnectorError as e:
                 if not str(e).startswith((HTTP_404, "HTTP 400")):
                     raise
-                _glances_off[off] = time.time() + GLANCES_OFF_RETRY
+                self._learn(off={**off, plugin: time.time() + GLANCES_OFF_RETRY})
                 return None
         load = opt("load") or {}
         system = opt("system") or {}
@@ -796,101 +806,6 @@ class Wazuh(StatusConnector):
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:
         return {"url": f"https://{ip}:{host_port(ports, 55000) or 55000}", "verify_tls": False}
-
-
-class _Analytics(StatusConnector):
-    """Shared by web analytics connectors: one line per site over the last 24 h, a site without any visit is worth a look (tracking script lost)."""
-    every = 900   # counts over 24 h, one call per site: 15 minutes are enough
-
-    def sites_out(self, sites: list[tuple[str, float, float]], version=None) -> dict:
-        visitors, views = sum(v for _, v, _ in sites), sum(p for _, _, p in sites)
-        quiet = [n for n, _, p in sites if not p]
-        facts = [fact("Sites", len(sites)), fact("Visiteurs (24 h)", f"{visitors:.0f}"), fact("Pages vues (24 h)", f"{views:.0f}")]
-        busiest = max(sites, key=lambda s: s[2], default=None)
-        if busiest and busiest[2]:
-            facts.append(fact("Le plus visité", f"{busiest[0]} ({busiest[2]:.0f} pages)"))
-        return self.out(version, facts, [f"site « {n} » : aucune page vue en 24 h (script de suivi absent ?)" for n in quiet])
-
-
-def _count(v) -> float:
-    """Umami 2 answers {"value": n, "prev": m}, Umami 3 a bare number."""
-    return num(v.get("value"), 0) if isinstance(v, dict) else num(v, 0)
-
-
-class Umami(_Analytics):
-    """Umami (self-hosted): visitors and page views of each site over 24 h. A view-only account (login, then a Bearer token).
-    Routes: POST /api/auth/login, GET /api/websites, /api/websites/<id>/stats."""
-    type = "umami"
-    label = "Umami"
-    images = ("ghcr.io/umami-software/umami", "docker.umami.is/umami-software/umami", "umamisoftware/umami")
-    fields = (
-        Field("url", "Adresse d'Umami", "url", required=True, help="http://<IP>:3000"),
-        Field("username", "Utilisateur", required=True, help="un compte « View only »"),
-        Field("password", PASSWORD_LABEL, "password", required=True, secret=True),
-        VERIFY,
-    )
-    setup_fields = ("url", "username", "password")
-    guide = ("Dans Umami : Settings → Users → nouvel utilisateur « myservices », rôle « View only », puis donnez-lui accès aux sites à suivre.",
-             "MyServices se connecte avec ce compte et ne fait que lire les statistiques des dernières 24 h.")
-
-    def collect(self) -> dict:
-        try:
-            login = self.ctx.http(self.base_url() + "/api/auth/login", method="POST", verify_tls=self.tls(),
-                                  body={"username": self.conf.get("username", ""), "password": self.conf.get("password", "")})
-        except ConnectorError as e:
-            if str(e).startswith((HTTP_401, HTTP_403)):
-                raise ConnectorError("accès refusé : utilisateur ou mot de passe d'Umami") from None
-            raise
-        token = login.get("token") if isinstance(login, dict) else None
-        if not token:
-            raise ConnectorError("réponse inattendue : l'adresse ne mène pas à Umami")
-        h = {"Authorization": f"Bearer {token}"}
-        end = int(time.time() * 1000)
-        sites = []
-        for w in rows(self.get("/api/websites?pageSize=50", h))[:20]:
-            st = self.get(f"/api/websites/{w.get('id')}/stats?startAt={end - DAY_MS}&endAt={end}", h) or {}
-            sites.append((w.get("name") or w.get("domain") or "?", _count(st.get("visitors")), _count(st.get("pageviews"))))
-        return self.sites_out(sites)
-
-    @classmethod
-    def discover(cls, image: str, ip: str, ports: list) -> dict | None:
-        return {"url": f"http://{ip}:{host_port(ports, 3000) or 3000}"}
-
-
-class Rybbit(_Analytics):
-    """Rybbit (self-hosted): users and page views of each site over 24 h. API key (Bearer, Settings → Account or Organization).
-    Routes (GET): /api/organizations, /api/organizations/<id>/sites, /api/sites/<id>/overview."""
-    type = "rybbit"
-    label = "Rybbit"
-    images = ("ghcr.io/rybbit-io/rybbit-client", "ghcr.io/rybbit-io/rybbit-backend")
-    fields = (
-        Field("url", "Adresse de Rybbit", "url", required=True, help="l'adresse de la page Rybbit (elle relaie /api vers le serveur)"),
-        Field("api_key", API_KEY_LABEL, "password", required=True, secret=True, help="Settings → Account → API keys"),
-        Field("sites", "Sites à suivre (numéros, séparés par des virgules)", help="facultatif : tous les sites de vos organisations sinon"),
-        VERIFY,
-    )
-    setup_fields = ("url", "api_key")
-    guide = ("Dans Rybbit : Settings → Account → API keys → nouvelle clé (elle agit avec vos droits ; une clé d'organisation voit tous ses sites).",
-             "MyServices ne fait que lire le résumé des dernières 24 h de chaque site.")
-
-    def collect(self) -> dict:
-        h = {"Authorization": f"Bearer {self.conf.get('api_key', '')}"}
-        wanted = [s.strip() for s in str(self.conf.get("sites") or "").split(",") if s.strip()]
-        if wanted:
-            found = [{"siteId": s, "name": s} for s in wanted]
-        else:
-            orgs = self.get("/api/organizations", h)
-            if not isinstance(orgs, (list, dict)):
-                raise ConnectorError("réponse inattendue : l'adresse ne mène pas à l'API de Rybbit")
-            found = []
-            for o in rows(orgs)[:5]:
-                found += rows(o.get("sites")) or rows(self.get(f"/api/organizations/{o.get('id')}/sites", h))
-        sites = []
-        for s in found[:20]:
-            sid = s.get("siteId") or s.get("id")
-            o = _data(self.get(f"/api/sites/{sid}/overview?past_minutes_start=1440&past_minutes_end=0", h)) or {}
-            sites.append((s.get("name") or s.get("domain") or str(sid), num(o.get("users"), 0), num(o.get("pageviews"), 0)))
-        return self.sites_out(sites)
 
 
 class Tautulli(StatusConnector):
