@@ -286,7 +286,7 @@ class BanviewR(Connector):
         except ConnectorError as e:
             out["firewall_error"] = str(e)[:160]
         if down:
-            out["problems"] = [f"instance « {n} » injoignable : ses prisons manquent" for n in down]
+            out["problems"] = [f"instance « {n} » injoignable : ses jails manquent" for n in down]
         return out
 
     def _add_domains(self, stats: dict) -> None:
@@ -306,7 +306,7 @@ class BanviewR(Connector):
             data = self.collect()
         except ConnectorError as e:
             return Result(False, str(e))
-        return Result(True, f"{plural(len(data['jails']), 'prison')}, {plural(data['bans_24h'], 'bannissement')} en 24 h", v)
+        return Result(True, f"{plural(len(data['jails']), 'jail')}, {plural(data['bans_24h'], 'bannissement')} en 24 h", v)
 
     @classmethod
     def discover(cls, image: str, ip: str, ports: list) -> dict | None:

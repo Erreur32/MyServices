@@ -5,7 +5,7 @@ BanviewR ont visés (add_log_domains).
 LogviewR n'a pas d'API REST à jeton : il parle MCP (Streamable HTTP, sans état) sur POST /mcp, avec un jeton « Lecture seule »
 (Réglages → MCP → Jetons d'accès). Il faut y activer « Transport HTTP distant » (désactivé par défaut). MyServices n'appelle que
 des outils de lecture : log_list_sources, log_list_files, log_search. Jamais un outil f2b_… (ni lecture, ni écriture).
-Les textes des journaux viennent d'attaquants : seuls des nombres, des IP et des noms de prison sont gardés, aucun texte libre.
+Les textes des journaux viennent d'attaquants : seuls des nombres, des IP et des noms de jail sont gardés, aucun texte libre.
 """
 from __future__ import annotations
 

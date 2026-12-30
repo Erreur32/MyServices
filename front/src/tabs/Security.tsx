@@ -68,7 +68,7 @@ function Figures({ snap, findings, admin }: Readonly<{ snap: Snapshot; findings:
     <>
       <StatTile n={sites.length} onClick={goTo("security/sites")} label={tx("Sites exposés")} tone={tone("sites")} sub={sites.length ? tx("{0} avec un manque · {1} « public voulu »", gaps, wanted) : tx("tous derrière une liste d'accès")} />
       {sources.length > 0 && <BarsTile n={bans24} onClick={goTo("security/fail2ban")} label={tx("Fail2ban, 24 h")} tone={tone("fail2ban")} values={sumSeries(sources.map((c) => c.stats?.hours ?? []))}
-        sub={tx("bannissements · {0} · {1}", plural(jails, "prison"), plural(threats, "menace"))} />}
+        sub={tx("bannissements · {0} · {1}", plural(jails, "jail"), plural(threats, "menace"))} />}
       {!sources.length && f2b.length > 0 && <StatTile n={f2b.reduce((a, r) => a + r.total, 0)} onClick={goTo("security/fail2ban")} label={tx("Fail2ban")} tone={tone("fail2ban")} sub={tx("bannis en ce moment · {0}", plural(f2b.length, "machine lue", "machines lues"))} />}
       {ssh.length > 0 && <StatTile n={weakSsh} onClick={goTo("security/access")} label={tx("Accès SSH")} tone={tone("ssh")} sub={tx("sur {0}, un réglage faible", plural(ssh.length, "machine"))} />}
       <StatTile n={soon} onClick={goTo("security/certs")} label={tx("Certificats")} tone={tone("certs")} sub={certs[0] ? tx("le plus proche : {0}, {1} j", certs[0].name, certs[0].days) : tx("aucun certificat lu")} />

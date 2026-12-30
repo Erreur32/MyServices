@@ -863,7 +863,7 @@ type Jail = NonNullable<NonNullable<HostSystem["fail2ban"]>["jails"]>[number];
 /** Fail2ban in one line, its jails are folded at the foot of the card */
 function JailsLine({ jails }: Readonly<{ jails: Jail[] }>) {
   const banned = jails.reduce((n, j) => n + j.banned, 0);
-  return <span className={banned ? "text-warn" : ""}>{tx("{0} · {1}", plural(banned, "bannie"), plural(jails.length, "prison"))}</span>;
+  return <span className={banned ? "text-warn" : ""}>{tx("{0} · {1}", plural(banned, "bannie"), plural(jails.length, "jail"))}</span>;
 }
 
 /** The big log files of the machine (and the systemd journal), the biggest first: the Logs tab */
@@ -925,7 +925,7 @@ function SystemRows({ s }: Readonly<{ s: HostSystem }>) {
       )}
       {sessions.length > 0 && <DetailRow k={tx("Sessions ouvertes")} title={tx("Sessions ouvertes")}><ProbeChips items={sessions} /></DetailRow>}
       {s.fail2ban?.available && (
-        <DetailRow k="Fail2ban" title={tx("Prisons Fail2ban et adresses bannies en ce moment")}>
+        <DetailRow k="Fail2ban" title={tx("Jails Fail2ban et adresses bannies en ce moment")}>
           {s.fail2ban.down && <span className="text-warn" title={tx("La règle sudo est en place, mais fail2ban-client ne répond pas : le service est arrêté ou son socket absent.")}>{tx("ne répond pas (service arrêté ?)")}</span>}
           {!s.fail2ban.down && (s.fail2ban.access ? <JailsLine jails={s.fail2ban.jails ?? []} />
             : <SudoHint rule={s.fail2ban.rule} file="myservices-fail2ban" note={tx("Inutile si LogviewR ou BanviewR lit déjà le Fail2ban de cette machine.")} />)}

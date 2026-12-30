@@ -103,7 +103,7 @@ function serviceGroups(snap: Snapshot, nav: Open): ReactNode[] {
   const CAMS = "stream/cameras", F2B = "security/fail2ban", HOUSE = "domotique/overview";
   const out: ReactNode[] = [], f2b = fail2banCounts(snap), home = houseCounts(snap), cf = cloudflareCounts(snap), cam = streamFigures(streamCards(snap));
   if (f2b)
-    out.push(<Group key="f2b" mark={<Mark Icon={Ban} />} title={tx("Fail2ban")} sub={tx("{0} prisons", f2b.jails)} accent="border-l-bad" tab="security" href={F2B} nav={nav} cells={[
+    out.push(<Group key="f2b" mark={<Mark Icon={Ban} />} title={tx("Fail2ban")} sub={tx("{0} jails", f2b.jails)} accent="border-l-bad" tab="security" href={F2B} nav={nav} cells={[
       ["ok", f2b.banned, tx("bannis en ce moment"), undefined, F2B], ...(f2b.day != null ? [["ok", f2b.day, tx("bannis sur 24 h"), undefined, F2B] as Cell] : []),
       ["warn", f2b.threats, tx("menaces"), undefined, F2B], ["warn", f2b.rising, tx("en hausse"), undefined, F2B]]} />);
   if (home.devices > 0)
