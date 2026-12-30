@@ -225,12 +225,6 @@ def behind(version: str | None) -> bool:
     return mine is not None and want is not None and mine < want
 
 
-def script_version(text: str) -> str | None:
-    """The version written in a npm-api.sh (its line VERSION="x.y.z"), None when there is none."""
-    m = re.search(r'^VERSION="(\d+(?:\.\d+){1,3})"', text or "", re.M)
-    return m[1] if m else None
-
-
 _DIR_RE = re.compile(r"^[A-Za-z0-9._/~-]{1,120}$")
 _USER_RE = re.compile(r"^[^\s'\"\\$`]{1,120}$")
 

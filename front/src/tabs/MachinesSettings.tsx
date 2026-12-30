@@ -366,19 +366,6 @@ function RowActions({ ip, busy, confirm, setConfirm, setNote, reload, verify, ca
   );
 }
 
-const ROLES_SHOWN = 3, ROLE_CHARS = 14;   // the card keeps one height: at most this many roles, each cut short, the others behind a « +N »
-
-/** The roles of a machine on one line: the first ones, long names cut short (full name in the tooltip), and « +N » for the rest (listed in its tooltip) */
-export function RoleBadges({ roles }: Readonly<{ roles: string[] }>) {
-  const rest = roles.slice(ROLES_SHOWN);
-  return (
-    <>
-      {roles.slice(0, ROLES_SHOWN).map((t) => <Badge key={t} tone="off" title={t}>{t.length > ROLE_CHARS ? `${t.slice(0, ROLE_CHARS - 1)}…` : t}</Badge>)}
-      {rest.length > 0 && <span className="inline-flex cursor-help items-center rounded-md border border-line bg-bg2 px-1.5 py-0.5 text-xs font-semibold text-muted hover:border-link hover:text-txt" title={rest.join("\n")}>+{rest.length}</span>}
-    </>
-  );
-}
-
 /** The settings of one machine, in its page (#machines/<ip>): the access check, the notices and the form */
 function MachineRow({ ip, m, st, live, statuses, reload, focusTab, onAgent, scan, unfinished, agent, agentKind, only }: Readonly<{
   focusTab?: MachineTab; only?: AccessOnly; onAgent: () => void; agent?: AgentInfo; agentKind?: string; unfinished?: Unfinished; scan?: ScanInfo; ip: string; m: MachineConf; st: State; live?: Live; statuses: Statuses; reload: () => void;

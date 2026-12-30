@@ -6,7 +6,7 @@ import { send } from "../api";
 import { Field, NoteLine } from "../components/form";
 import { Dim } from "../components/ui";
 import { dateTime } from "../lib/format";
-import { act, input, linkBtn, primary, quiet, type Note } from "../lib/forms";
+import { act, chip, input, linkBtn, type Note, primary, quiet } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
 import type { AlertChannel, NotificationItem, NotificationsState } from "../types";
 import { Fact, TagsFact, TileCard, tileButton } from "../components/TileCard";
@@ -17,7 +17,6 @@ import { styleName } from "../components/ChannelFormat";
 
 export const DAYS = [tx("Lun"), tx("Mar"), tx("Mer"), tx("Jeu"), tx("Ven"), tx("Sam"), tx("Dim")];
 const COOLDOWNS: [number, string][] = [[0, tx("aucun")], [5, "5 min"], [60, "1 h"], [360, "6 h"], [1440, "24 h"]];
-const chip = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${on ? "border-link bg-link/15 text-txt" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`;
 const toggled = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
 /** What a report says: when it leaves, on which machines, with which readings */

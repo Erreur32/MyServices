@@ -56,8 +56,6 @@ export function addressChanged(hash: string): void {
   if (current && hash !== current.at) closeEditor();
 }
 
-/** The window of this machine is open on its agent (a link « Install the agent »): its frame opens */
-export const agentPointed = (): boolean => current?.kind === "machine" && current.tab === "agent";
 
 export function subscribeEditor(fn: () => void): () => void {
   listeners.add(fn);

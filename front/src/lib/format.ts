@@ -2,6 +2,11 @@
 
 import { LANG, LOCALE, tx } from "./i18n";
 
+export const int = (n: number): string => n.toLocaleString();
+export const mean = (v: number[]): number | null => (v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null);
+/** A point of a curve of a few days: « lun. 14:05 » */
+export const dayTime = (t: number): string => new Date(t * 1000).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+
 export function bytes(n: number | null | undefined): string {
   if (n == null) return "?";
   const u = LANG === "fr" ? ["o", "Ko", "Mo", "Go", "To"] : ["B", "KB", "MB", "GB", "TB"];

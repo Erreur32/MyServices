@@ -256,9 +256,7 @@ class Arcane(StatusConnector):
 
 
 GLANCES_OFF_RETRY = 3600   # a plugin switched off in Glances is asked again after an hour, not at every pass
-_glances_off: dict[tuple[str, str], float] = {}   # (url, plugin) -> when to ask again ; kept by the server process between passes
-_glances_plugins: dict[str, tuple[float, set | None]] = {}   # url -> (when to ask again, its plugins), kept the same way
-_glances_api: dict[str, str] = {}   # url -> the API prefix that answered last time: asked first, so a Glances 5 is not asked /api/4 at every pass
+_glances_known: dict[str, dict] = {}   # url -> what _known() returns, when there is no cache folder
 
 
 class Glances(StatusConnector):
@@ -277,23 +275,37 @@ class Glances(StatusConnector):
     guide = ("Glances lancé en mode web (-w) répond sans compte sur le réseau local : l'adresse suffit.",
              "Si Glances est protégé (--password), donnez l'utilisateur et le mot de passe. MyServices ne fait que des GET.")
 
-    def _plugins(self, api: str, h) -> set | None:
+    def _known(self) -> dict:
+        """What the last passes learnt of this Glances, kept in the cache folder (each collection is a new process): {"api": the prefix that
+        answered, "plugins": the ones it has, "plugins_until", "off": {plugin: when to ask it again}}."""
+        kept = self.ctx.kept(self._memory()) or {}
+        return kept.get("value") or _glances_known.get(self.conf["url"]) or {}
+
+    def _memory(self) -> str:
+        return f"glances-{self.conf['url']}"
+
+    def _learn(self, **what) -> None:
+        _glances_known[self.conf["url"]] = {**self._known(), **what}
+        self.ctx.keep(self._memory(), _glances_known[self.conf["url"]])
+
+    def _plugins(self, api: str, h) -> list | None:
         """The plugins this Glances has, asked once an hour: a route that does not exist is then never called. None when it does not say."""
-        at, names = _glances_plugins.get(self.conf["url"], (0, None))
-        if at > time.time():
-            return names
+        known = self._known()
+        if known.get("plugins_until", 0) > time.time():
+            return known.get("plugins")
         try:
             got = self.get(f"{api}/pluginslist", h)
         except ConnectorError:
             got = None
-        names = set(got) if isinstance(got, list) else None
-        _glances_plugins[self.conf["url"]] = (time.time() + GLANCES_OFF_RETRY, names)
+        names = got if isinstance(got, list) else None
+        self._learn(plugins=names, plugins_until=time.time() + GLANCES_OFF_RETRY)
         return names
 
     def _api(self, h) -> tuple[str, dict | None]:
-        """(API prefix, version answer): Glances 4 (/api/4/status), Glances 5 (/api/5/version, no /status any more), else Glances 3."""
+        """(API prefix, version answer): Glances 4 (/api/4/status), Glances 5 (/api/5/version, no /status any more), else Glances 3.
+        The one that answered last time is asked first."""
         tries = (("/api/4", "status"), ("/api/5", "version"))
-        known = _glances_api.get(self.conf["url"])
+        known = self._known().get("api")
         for api, route in sorted(tries, key=lambda t: t[0] != known):
             try:
                 answer = self.get(f"{api}/{route}", h)
@@ -301,9 +313,9 @@ class Glances(StatusConnector):
                 if not str(e).startswith(HTTP_404):
                     raise
                 continue
-            _glances_api[self.conf["url"]] = api
+            if api != known:
+                self._learn(api=api, plugins=None, plugins_until=0)   # another version: its plugins are asked again
             return api, answer
-        _glances_api.pop(self.conf["url"], None)
         return "/api/3", None   # Glances 3: no /status route
 
     def collect(self) -> dict:
@@ -316,15 +328,15 @@ class Glances(StatusConnector):
             raise ConnectorError("réponse inattendue : l'adresse ne mène pas à Glances")
         plugins = self._plugins(api, h)
         def opt(plugin: str):   # a plugin can be switched off in Glances (--disable-plugin), or absent (no sensors in a container): its route answers 404, or 400 « Unknown plugin »
-            off = (self.conf["url"], plugin)
-            if _glances_off.get(off, 0) > time.time() or (plugins is not None and plugin not in plugins):
+            off = self._known().get("off") or {}
+            if off.get(plugin, 0) > time.time() or (plugins is not None and plugin not in plugins):
                 return None
             try:
                 return self.get(f"{api}/{plugin}", h)
             except ConnectorError as e:
                 if not str(e).startswith((HTTP_404, "HTTP 400")):
                     raise
-                _glances_off[off] = time.time() + GLANCES_OFF_RETRY
+                self._learn(off={**off, plugin: time.time() + GLANCES_OFF_RETRY})
                 return None
         load = opt("load") or {}
         system = opt("system") or {}

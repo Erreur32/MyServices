@@ -12,6 +12,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### What changes for you
+- **Fewer requests to your services**: one that does not answer is asked once per pass instead of up to eight times (LogviewR), Uptime Kuma included; what is learnt of a Glances (its version, its plugins) is now kept from one collection to the next; Rybbit is asked once per site at each collection, the comparison with the period before being read when the page opens.
 - **Links show themselves**: on every page, a name or a figure that opens something gets a dotted underline under the mouse, and the pointing hand stays over everything it holds.
 - **Web traffic › Visitors, a new page for Rybbit and Umami**: the people on each site, now and over 24 hours, 7 or 30 days, with the trend, the page views, the bounce rate and the duration of a visit, beside the requests Nginx Proxy Manager received (robots included). A curve per hour or per day, and for the site you click: its pages, where the visitors come from, countries, devices. A site that receives requests but no visitor is said on top: its tracking script may be missing.
 - **Web traffic › Sites** gains the visitors of each site and its domain, both to sort, a filter by domain, and columns spread evenly across the page. **Diagnostic** says which tools follow the web (Nginx Proxy Manager, Rybbit, Umami, Cloudflare) and whether they answer.

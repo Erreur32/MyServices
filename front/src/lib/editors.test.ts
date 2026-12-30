@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addressChanged, agentPointed, askClose, closeEditor, edited, editorOf, markDirty, onEdited, openEditor, subscribeEditor } from "./editors";
+import { addressChanged, askClose, closeEditor, edited, editorOf, markDirty, onEdited, openEditor, subscribeEditor } from "./editors";
 
 describe("editing windows", () => {
   beforeEach(() => { vi.stubGlobal("location", { hash: "#backups/all", replace: vi.fn() }); });
@@ -56,7 +56,6 @@ describe("editing windows", () => {
     const ask = vi.fn(() => false);
     vi.stubGlobal("confirm", ask);
     openEditor({ kind: "machine", ip: "10.0.0.2", tab: "agent" });
-    expect(agentPointed()).toBe(true);
     markDirty(true);
     askClose();
     expect(ask).toHaveBeenCalledTimes(1);

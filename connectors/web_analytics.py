@@ -1,7 +1,7 @@
 """Web analytics connectors, read only: Rybbit and Umami. Both count people (a script in the page), where the Nginx Proxy Manager logs count
 requests, robots included; the Web traffic pages put the two side by side.
 
-Read by the collection, for each site: the figures of the last 24 h and of the 24 h before (`visits` of the reading). Asked by the Visitors page
+Read by the collection, for each site: the figures of the last 24 h (`visits` of the reading). Asked by the Visitors page
 only when it is open: the same figures over another period with the visitors now and the curve (`visitors`), and what one site is made of
 (`breakdown`: pages, sources, countries, devices). Both tools answer in the same shape. Routes checked in the code of Rybbit 2.10 and Umami 3.5.
 """
@@ -58,7 +58,7 @@ def ranked(items: list[tuple[str, float]]) -> list[dict]:
 class Analytics(StatusConnector):
     """What the two have in common; a tool says how it opens (`headers`), its sites, and its four readings of a site."""
     counted = "sessions"   # what a breakdown counts
-    every = 900   # counts over 24 h, two calls per site: 15 minutes are enough
+    every = 900   # counts over 24 h, one call per site: 15 minutes are enough
 
     def headers(self) -> dict:
         raise NotImplementedError
@@ -67,8 +67,9 @@ class Analytics(StatusConnector):
         """[{"id", "name", "domain"}]"""
         raise NotImplementedError
 
-    def figures(self, h: dict, site: str, minutes: int) -> dict:
-        """{"visitors", "sessions", "pageviews", "bounce" (%), "duration" (s), "before" (visitors of the period before)}; None = not known"""
+    def figures(self, h: dict, site: str, minutes: int, compare: bool = False) -> dict:
+        """{"visitors", "sessions", "pageviews", "bounce" (%), "duration" (s), "before" (visitors of the period before)}; None = not known.
+        `compare`: the period before is wanted, even when it costs a call more."""
         raise NotImplementedError
 
     def live(self, h: dict, site: str) -> int | None:
@@ -98,7 +99,7 @@ class Analytics(StatusConnector):
     def visitors(self, minutes: int) -> list[dict]:
         """Every site over this period, with the visitors now and its curve."""
         h = self.headers()
-        return self._each(h, lambda s: {**s, **self.figures(h, s["id"], minutes), "now": self.live(h, s["id"]), "curve": curve(self.points(h, s["id"], minutes), minutes)})
+        return self._each(h, lambda s: {**s, **self.figures(h, s["id"], minutes, compare=True), "now": self.live(h, s["id"]), "curve": curve(self.points(h, s["id"], minutes), minutes)})
 
     def breakdown(self, site: str, minutes: int) -> dict:
         h = self.headers()
@@ -165,12 +166,13 @@ class Rybbit(Analytics):
         d = d.get("data") if isinstance(d, dict) else None
         return d if isinstance(d, dict) else {}
 
-    def figures(self, h: dict, site: str, minutes: int) -> dict:
-        o, before = self._overview(h, site, self._window(minutes)), self._overview(h, site, self._window(minutes, minutes))
+    def figures(self, h: dict, site: str, minutes: int, compare: bool = False) -> dict:
+        o = self._overview(h, site, self._window(minutes))
+        before = self._overview(h, site, self._window(minutes, minutes)) if compare else None
         seen = _whole(o.get("sessions")) > 0   # without a visit, a rate of 0 % means nothing
         return {"visitors": _whole(o.get("users")), "sessions": _whole(o.get("sessions")), "pageviews": _whole(o.get("pageviews")),
                 "bounce": round(num(o.get("bounce_rate"), 0)) if seen else None, "duration": round(num(o.get("session_duration"), 0)) if seen else None,
-                "before": _whole(before.get("users"))}
+                "before": None if before is None else _whole(before.get("users"))}
 
     def live(self, h: dict, site: str) -> int | None:
         d = self.get_opt(self._path(site, "/live-user-count", minutes=5), h)
@@ -230,7 +232,7 @@ class Umami(Analytics):
             query = {"startAt": end - minutes * 60_000, "endAt": end, **query}
         return f"/api/websites/{urllib.parse.quote(site, safe='')}/{route}" + (f"?{urllib.parse.urlencode(query)}" if query else "")
 
-    def figures(self, h: dict, site: str, minutes: int) -> dict:
+    def figures(self, h: dict, site: str, minutes: int, compare: bool = False) -> dict:
         d = self.get(self._path(site, "stats", minutes), h)
         d = d if isinstance(d, dict) else {}
 

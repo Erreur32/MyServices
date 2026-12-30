@@ -25,13 +25,13 @@ import { SiteIcon } from "../components/SiteIcon";
 import { StatTile } from "../components/StatTile";
 import { Badge, Dim, Empty, TableCard } from "../components/ui";
 import { Visitors } from "./Visitors";
+import { int } from "../lib/format";
 
 const VIEWS = ["overview", "visitors", "sites", "ips"] as const;
 /** What the sub-pages of the NPM logs share: their head and what to look at */
 interface Frame { head: ReactNode; issues: Issue[] }
 export type HostOf = (site: string) => Host | undefined;
 
-const int = (n: number): string => n.toLocaleString();
 const VERDICT: Record<SiteVerdict, [string, "warn" | "off"]> = {
   diffuse: [tx("Aspiration diffuse"), "warn"], errors: [tx("Erreurs 5xx"), "warn"], usual: [tx("Habituel"), "off"],
 };

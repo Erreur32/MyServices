@@ -46,6 +46,7 @@ import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
 import type { Period } from "../lib/tileHistory";
 import { isHidden, serviceKey, setServiceHidden, useServicesHidden, type HiddenMap } from "../lib/servicesHidden";
 import { returnTo } from "../lib/returnTo";
+import { rowIp } from "../lib/serviceCards";
 
 const ST_TONE: Record<string, Tone> = { ok: "ok", warn: "warn", bad: "bad", off: "off" };
 const ST_NAME: Record<string, string> = { ok: "OK", warn: "avertissement", bad: tx("en panne"), off: tx("désactivé / non testé") };
@@ -62,7 +63,6 @@ function domainSource(r: Host): string {
   if (r.domains.length) return "NPM";
   return r.vhost_server === "nginx" ? "nginx" : "Apache";
 }
-const hostIp = (r: Host) => r.host_ip || r.ip || r.target_ip || "";
 const keyOfRow = serviceKey;
 
 const VIEW_KEY = "myservices.services.view";
@@ -196,7 +196,7 @@ function PlaceRow({ r, ports, hidden, watched, admin, picked, onPick, onNote }: 
   const [cls, label, why] = status(r), domains = hostDomains(r), flags = checks(r).filter((k) => !CLEANUP.includes(k)).map((k) => `⚑ ${CHECK[k][0]}`), url = openUrl(r);
   return (
     <tr onClick={() => onPick(keyOfRow(r))} aria-current={picked || undefined} className={`cursor-pointer border-t border-line hover:!bg-link/10 ${picked ? "bg-link/15" : "even:bg-bg/30"} ${r.enabled ? "" : "opacity-60"}`}>
-      <td className="px-3 py-1.5 font-semibold">{r.machine || hostIp(r) || "-"}</td>
+      <td className="px-3 py-1.5 font-semibold">{r.machine || rowIp(r) || "-"}</td>
       <td className="px-3 py-1.5 font-mono text-xs text-muted">{ports.length > 1 ? <PortChips ip={r.ip} ports={ports} onPort={(p) => onPick(keyOfRow(p))} /> : targetOf(r)}</td>
       <td className="px-3 py-1.5">{domains.length ? <span title={domains.join("\n")}>{domains[0]}{domains.length > 1 && <span className="ml-1 text-xs text-dim">+{domains.length - 1}</span>}</span> : <span className="text-dim">{tx("aucun")}</span>}</td>
       <td className="px-3 py-1.5"><span className="inline-flex items-center gap-1"><Marks r={r} /></span></td>
@@ -485,7 +485,7 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
       mark: (v) => (v === "npm" ? <Logo src={`${import.meta.env.BASE_URL}icons/nginx-proxy-manager.svg`} /> : <Dot tone="info" />) },
     { key: "status", label: tx("État"), get: (g) => [...new Set(g.hosts.map((r) => status(r)[0]))], name: (v) => ST_NAME[v] || v, order: ["bad", "warn", "ok", "off"], mark: statusMark },
     { key: "check", label: tx("Points"), get: (g) => [...new Set(g.hosts.flatMap(checks))], name: (v) => CHECK[v as Check]?.[0] || v, mark: checkMark },
-    { key: "machine", label: tx("Machine"), get: (g) => g.hosts.map(hostIp), name: (v) => machines.get(v) || v },
+    { key: "machine", label: tx("Machine"), get: (g) => g.hosts.map(rowIp), name: (v) => machines.get(v) || v },
     { key: "cat", label: tx("Catégorie"), get: (g) => g.hosts.map((r) => r.category || "") },
     { key: "app", label: tx("Appli"), get: (g) => g.hosts.map((r) => r.app?.label || ""), mark: appMark },
     { key: "kind", label: tx("Type"), get: (g) => g.hosts.map((r) => r.service?.kind || ""), name: (v) => KIND_NAME[v] || v,

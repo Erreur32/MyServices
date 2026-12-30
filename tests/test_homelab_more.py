@@ -4,6 +4,7 @@ built from their documentation or OpenAPI file (GpuViewR: our own repo): they ch
   python3 -m unittest discover -s tests
 """
 import sys
+import tempfile
 import threading
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -130,9 +131,22 @@ class Glances(Base):
     def setUp(self):
         super().setUp()
         from connectors import homelab_more
-        homelab_more._glances_off.clear()
-        homelab_more._glances_plugins.clear()
-        homelab_more._glances_api.clear()
+        homelab_more._glances_known.clear()
+
+    def test_what_was_learnt_outlives_the_process(self):
+        """Every collection is a new process: what one learnt is read back from the cache folder, not asked again."""
+        from connectors import homelab_more
+        self.route("/api/5/version", {"version": "5.0.0"})
+        self.route("/api/5/quicklook", {"cpu": 6.2, "mem": 31.5})
+        self.route("/api/5/pluginslist", ["load"])
+        with tempfile.TemporaryDirectory() as d:
+            for _ in range(3):
+                homelab_more._glances_known.clear()
+                conn = self.conn("glances")
+                conn.ctx.cache_dir = Path(d)
+                conn.collect()
+        for route in ("/api/4/status", "/api/5/pluginslist"):
+            self.assertEqual(sum(1 for x in SEEN if route in x[1]), 1, route)
 
     def test_glances_5_not_asked_api_4_at_every_pass(self):
         """The API that answered is asked first next time: a Glances 5 gets one 404 on /api/4/status, at the first pass only"""
@@ -163,7 +177,7 @@ class Glances(Base):
         self.conn("glances").collect()
         self.conn("glances").collect()
         self.assertEqual(sensors(), 1)
-        homelab_more._glances_off[(self.url, "sensors")] = 0   # the hour is over
+        homelab_more._glances_known[self.url]["off"]["sensors"] = 0   # the hour is over
         self.conn("glances").collect()
         self.assertEqual(sensors(), 2)
 

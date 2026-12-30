@@ -225,7 +225,6 @@ def set_public_ignore(meta_path: Path, web_dir: str | Path, patterns: list[str])
 
 
 EDITABLE = ("name", "icon", "category", "description", "tags", "app", "web", "open_url", "public", "direct_ok", "pause", "alerts")
-ALERTS = ("down", "none")   # « alerts »: outage only, or none; absent: every alert
 HAND_PAUSE = "paused by hand"
 
 

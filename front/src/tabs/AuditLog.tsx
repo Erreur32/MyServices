@@ -7,7 +7,7 @@ import { auditTone, counted, inPeriod, type AuditTone } from "../lib/audit";
 import { dateTime } from "../lib/format";
 import { ListCard, useListFilters } from "../components/ListFilters";
 import { useFilter, type Facet } from "../lib/filter";
-import { quiet } from "../lib/forms";
+import { chip, quiet } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import type { AuditEntry } from "../types";
 
@@ -15,7 +15,6 @@ const TEXT: Record<AuditTone, string> = { bad: "text-bad", warn: "text-warn", ok
 const DOT: Record<AuditTone, string> = { bad: "bg-bad", warn: "bg-warn", ok: "bg-ok", info: "bg-link" };
 const LEVEL_NAME: Record<AuditTone, string> = { bad: tx("grave"), warn: tx("avertissement"), info: tx("information"), ok: tx("normal") };
 const csvCell = (v: string | number | null) => `"${String(v ?? "").replaceAll('"', '""')}"`;
-const chip = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${on ? "border-link bg-link/15 text-txt" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`;
 const PERIODS: [number, string][] = [[1, tx("24 h")], [7, tx("7 jours")], [30, tx("30 jours")], [0, tx("Tout")]];
 const DAYS_KEY = "ms.audit.days";
 

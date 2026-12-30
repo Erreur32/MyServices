@@ -4,6 +4,7 @@ import type { Snapshot } from "../api";
 import type { AiModel, GpuMachine, GpuProcess, GpuRead, ServiceStatus } from "../types";
 import { tx } from "./i18n";
 import { addrOf, cardAlerts, machinesByIp, serviceCards, sortCards, unreadAlerts, type Family, type ServiceCard, type WatchLine } from "./serviceCards";
+import { mean } from "./format";
 
 export { addrOf } from "./serviceCards";
 export type AiRole = "engine" | "agent" | "interface" | "mcp" | "gpu" | "other";
@@ -132,7 +133,6 @@ export interface AiFigures {
   engines: number; enginesUp: number; models: number; modelsLoaded: number; platforms: number; platformsUp: number;
 }
 
-const mean = (v: number[]): number | null => (v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null);
 
 export function aiFigures(snap: Snapshot, cards = aiCards(snap)): AiFigures {
   const machines = (snap.data.services_status ?? []).filter((c) => c.connector === "gpuviewr").flatMap(gpuMachines).filter((m) => m.online);

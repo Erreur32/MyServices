@@ -19,8 +19,8 @@ import { bareDomain, collectedSites, distinctSites, hasVisitors, requestsBySite,
   type Breakdown, type VisitorsAnswer, type VisitorSite, type VisitPeriod, type VisitPoint } from "../lib/visitors";
 import type { WebMachine } from "../lib/webTraffic";
 import type { HostOf } from "./Traffic";
+import { int } from "../lib/format";
 
-const int = (n: number): string => n.toLocaleString();
 const PERIOD: Record<VisitPeriod, string> = { "24h": tx("24 h"), "7d": tx("7 j"), "30d": tx("30 j") };
 const BEFORE: Record<VisitPeriod, string> = { "24h": tx("sur les 24 h d'avant"), "7d": tx("sur les 7 jours d'avant"), "30d": tx("sur les 30 jours d'avant") };
 const DEVICES: Record<string, string> = { desktop: tx("Ordinateur"), laptop: tx("Portable"), mobile: tx("Téléphone"), tablet: tx("Tablette") };

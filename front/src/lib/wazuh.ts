@@ -4,7 +4,7 @@ import type { ServiceStatus, WazuhMachine } from "../types";
 export interface WazuhOfMachine { instance: string; stale: boolean; m: WazuhMachine }
 
 /** A name compared without case, spaces or signs: « Home Assistant » and « HomeAssistant » are the same */
-const plain = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+export const plain = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** The first Wazuh instance that has an agent on this IP; failing that, an agent of the same name whose own IP is no known machine's
  *  (an agent in a container gives its inner IP, 172.x); null when none (the card is left out) */

@@ -48,3 +48,5 @@ export const tabClass = (active: boolean): string =>
 export const linkBtn = "inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-bg2 px-2 py-0.5 align-middle text-xs font-semibold text-txt no-underline transition-colors hover:border-link hover:bg-link/10 disabled:opacity-50";
 /** A name, a count or an address that opens its page: plain text, the theme colour on hover only */
 export const nameLink = "text-txt no-underline hover:text-link";
+/** A choice shown as a pill, lit when chosen */
+export const chip = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${on ? "border-link bg-link/15 text-txt" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`;

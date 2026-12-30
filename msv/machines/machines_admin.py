@@ -342,8 +342,8 @@ def task_names(names) -> list[str]:
     return list(dict.fromkeys(x.strip() for x in names))
 
 
-def set_task_ignored(ip: str, name: str, ignored: bool) -> list[str]:
-    """Ignores (or counts again) the failure of one scheduled task or timer of the machine `ip`; returns its list."""
+def _declared(ip: str) -> tuple[dict, str, dict]:
+    """(the settings, the address written one way, the settings of this machine); refused when it is not declared."""
     try:
         ip = str(ipaddress.ip_address(ip))
     except ValueError:
@@ -352,6 +352,12 @@ def set_task_ignored(ip: str, name: str, ignored: bool) -> list[str]:
     m = meta.get("machines", {}).get(ip)
     if m is None:
         raise MachineError(UNDECLARED)
+    return meta, ip, m
+
+
+def set_task_ignored(ip: str, name: str, ignored: bool) -> list[str]:
+    """Ignores (or counts again) the failure of one scheduled task or timer of the machine `ip`; returns its list."""
+    meta, ip, m = _declared(ip)
     have = m.get("task_ignore") if isinstance(m.get("task_ignore"), list) else []
     new = task_names([*have, name] if ignored else [x for x in have if x != name.strip()])
     if new:
@@ -373,14 +379,7 @@ def kernel_known_lists() -> dict:
 def set_kernel_known(ip: str, line: str, everywhere: bool, known: bool) -> str:
     """Marks a kernel message as known (or no longer) for the machine `ip`, or for every machine. `line` is a journal line or a
     stored pattern; returns the pattern. The machine must be declared, even for « every machine » (the change starts from it)."""
-    try:
-        ip = str(ipaddress.ip_address(ip))
-    except ValueError:
-        raise MachineError(BAD_IP) from None
-    meta = _meta()
-    m = meta.get("machines", {}).get(ip)
-    if m is None:
-        raise MachineError(UNDECLARED)
+    meta, ip, m = _declared(ip)
     p = kernel_known.pattern(line)
     holder = meta if everywhere else m
     have = holder.get("kernel_ignore") if isinstance(holder.get("kernel_ignore"), list) else []

@@ -16,8 +16,6 @@ from __future__ import annotations
 
 import re
 
-METHODS = ("ssh", "agent", "connector", "ping")
-
 # Matériel fermé : on n'y installe rien, même si un port SSH répond (une passerelle UniFi se présente comme un Linux)
 APPLIANCE_ICONS = {"freebox", "free", "nut", "unifi"}
 APPLIANCE_APPS = {"unifi", "freebox", "opnsense", "pfsense", "openwrt", "mikrotik", "ubiquiti"}

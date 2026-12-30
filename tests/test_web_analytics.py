@@ -52,11 +52,12 @@ class Rybbit(Base):
     def test_collection(self):
         d = self.box.collect()
         self.assertEqual(facts(d), {"Sites": "2", "Visiteurs (24 h)": "15", "Pages vues (24 h)": "60", "Le plus visité": "blog (60 pages)"})
-        self.assertEqual(d["visits"][0], {"id": "1", "name": "blog", "domain": "blog.test", "visitors": 15, "sessions": 20, "pageviews": 60, "bounce": 41, "duration": 92, "before": 15})
+        self.assertEqual(d["visits"][0], {"id": "1", "name": "blog", "domain": "blog.test", "visitors": 15, "sessions": 20, "pageviews": 60, "bounce": 41, "duration": 92, "before": None})
         self.assertEqual((d["visits"][1]["bounce"], d["visits"][1]["duration"]), (None, None))   # no visit: no rate
         self.assertEqual(d["problems"], ["site « vide » : aucune page vue en 24 h (script de suivi absent ?)"])
         asked = [s[1] for s in SEEN if "/sites/1/overview" in s[1]]
-        self.assertTrue(any("past_minutes_start=1440&past_minutes_end=0" in u for u in asked) and any("past_minutes_start=2880&past_minutes_end=1440" in u for u in asked), asked)
+        self.assertEqual(len(asked), 1)   # the period before is the page's, not read at every collection
+        self.assertIn("past_minutes_start=1440&past_minutes_end=0", asked[0])
 
     def test_given_sites_are_named_when_their_sheet_is_readable(self):
         self.route("/api/sites/1", {"siteId": 1, "name": "blog", "domain": "blog.test"})
@@ -70,6 +71,8 @@ class Rybbit(Base):
         with mock.patch("connectors.web_analytics.time.time", return_value=NOW):
             blog, empty = self.box.visitors(7 * 1440)
         self.assertEqual((blog["now"], [p["n"] for p in blog["curve"]][-2:], empty["now"], len(empty["curve"])), (3, [4, 0], None, 7))
+        self.assertEqual(blog["before"], 15)
+        self.assertTrue(any("past_minutes_start=20160&past_minutes_end=10080" in s[1] for s in SEEN))
         self.assertTrue(any("bucket=day" in s[1] and "past_minutes_start=10080" in s[1] for s in SEEN))
 
     def test_breakdown_adds_the_visits_without_a_source(self):

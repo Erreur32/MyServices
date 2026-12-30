@@ -1,13 +1,13 @@
 // The figures of the tiles of the Virtualization page, counted like the server counts their history (tile_history.virt_points): the hosts and
 // machines every hypervisor read gives, and the sets of Backups that are the vzdump of a machine.
 import type { BackupSet, VirtualizationConnector } from "../types";
+import { mean } from "./format";
 
 export interface VirtFigures {
   hosts: number; hostsUp: number; guests: number; running: number; cpu: number | null; mem: number | null; storage: number | null; storageName: string;
   backups: number; backupsOk: number;
 }
 
-const mean = (v: number[]): number | null => (v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null);
 
 export function virtFigures(virt: VirtualizationConnector[], sets: BackupSet[] = []): VirtFigures {
   const nodes = virt.flatMap((c) => c.nodes ?? []), up = nodes.filter((n) => n.online);

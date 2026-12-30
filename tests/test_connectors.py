@@ -134,6 +134,14 @@ class Isolation(unittest.TestCase):
     def run_mode(self, mode, state):
         return run_isolated(Slow({"name": "x", "mode": mode}, Context()), state, timeout=1)
 
+    def test_a_service_that_does_not_answer_is_asked_once(self):
+        """Nobody there: the data are not asked after the version; a version route that is only slow does not stop the reading."""
+        for why, asked, ok in (("injoignable (refused)", 0, False), ("injoignable (timed out)", 1, True), ("HTTP 404", 1, True)):
+            conn = Slow({"name": "x", "mode": "ok"}, Context())
+            conn.version, conn.collect = mock.Mock(side_effect=ConnectorError(why)), mock.Mock(return_value={})
+            _, st = run_isolated(conn, {}, timeout=1)
+            self.assertEqual((conn.collect.call_count, st.ok), (asked, ok), why)
+
     def test_url_host_noted(self):
         """The host of the connector's URL comes with its state: the page tells which machine a connector down reads."""
         from connectors.base import url_host

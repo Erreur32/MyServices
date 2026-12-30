@@ -2,7 +2,7 @@
 // heating). The cameras are counted only: they are shown on the Video and cameras page.
 import type { Snapshot } from "../api";
 import type { Issue } from "../components/PageFrame";
-import type { HouseCurves, NetatmoModule } from "../types";
+import type { NetatmoModule } from "../types";
 import { LOCALE, plural, tx } from "./i18n";
 import { tapoDevices } from "./tapo";
 
@@ -46,17 +46,6 @@ export function measures(m: NetatmoModule): { key: string; label: string; value:
   return all.filter(([k]) => v[k] != null).map(([key, label, value]) => ({ key, label, value }));
 }
 
-const UNITS: Record<string, string> = { temperature: "°", humidity: " %", co2: " ppm", noise: " dB", pressure: " hPa", rain: " mm", wind: " km/h", gust: " km/h" };
-
-/** The curves worth drawing: a line in a box of 100 × 24 and the lowest and highest values; fewer than two points draw nothing */
-export function curveRows(m: NetatmoModule, series: HouseCurves): { key: string; label: string; path: string; range: string }[] {
-  const labels = new Map(measures(m).map((x) => [x.key, x.label]));
-  return Object.entries(series).filter(([, p]) => p.length > 1).map(([key, p]) => {
-    const ts = p.map(([t]) => t), vs = p.map(([, v]) => v), t0 = Math.min(...ts), lo = Math.min(...vs), hi = Math.max(...vs);
-    const x = (t: number) => ((t - t0) / (Math.max(...ts) - t0 || 1)) * 100, y = (v: number) => 24 - ((v - lo) / (hi - lo || 1)) * 24;
-    return { key, label: labels.get(key) ?? key, path: p.map(([t, v], i) => `${i ? "L" : "M"}${x(t).toFixed(1)} ${y(v).toFixed(1)}`).join(" "), range: span([lo, hi], UNITS[key] ?? "") };
-  });
-}
 
 export type HouseTone = "ok" | "warn" | "bad";
 

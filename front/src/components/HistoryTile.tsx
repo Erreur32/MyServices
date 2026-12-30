@@ -6,6 +6,7 @@ import { StatTile } from "./StatTile";
 import { periodLabel } from "./PeriodSwitch";
 import { curve, delta, nearest, stripCells, type Period, type TilePoint } from "../lib/tileHistory";
 import { plural, tx } from "../lib/i18n";
+import { dayTime } from "../lib/format";
 
 /** What /machines/history and /services/history answer for a period */
 interface MachinesHistory { hours: Period; reach: TilePoint[]; health: TilePoint[]; cpu: TilePoint[]; mem: TilePoint[] }
@@ -43,7 +44,6 @@ const hover = (onMove: (f: number) => void, onLeave: () => void) => ({
   onMouseMove: (e: MouseEvent<Element>) => { const r = e.currentTarget.getBoundingClientRect(); onMove((e.clientX - r.left) / r.width); },
   onMouseLeave: onLeave,
 });
-const when = (t: number) => new Date(t * 1000).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
 function Strip({ points, hours, now, at, onMove, onLeave }: Readonly<{ points: TilePoint[]; hours: Period; now: number; at: number | null; onMove: (f: number) => void; onLeave: () => void }>) {
   const cells = stripCells(points, hours, now);
@@ -87,7 +87,7 @@ export function HistoryTile({ label, n, tone, hint, fact, scale, dips = true, ki
   const shown = points && at !== null ? nearest(points, hours, now, at, kind === "curve") : null;
   const change = points ? delta(points, hours, now, figure) : null;
   let sub: string;
-  if (shown) sub = `${when(shown[0])} : ${fmt(shown)}`;
+  if (shown) sub = `${dayTime(shown[0])} : ${fmt(shown)}`;
   else if (fact !== undefined) sub = fact;
   else if (change === null) sub = tx("historique en cours");
   else if (change === 0) sub = tx("stable sur {0}", periodLabel(hours));

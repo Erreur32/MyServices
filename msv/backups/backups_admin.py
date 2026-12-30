@@ -895,9 +895,6 @@ def veeam_follow(conf: dict, jobs: list[dict]) -> dict:
 
 # ───────────── Proxmox Backup Server ─────────────
 
-AGENT_TOOLS = ("Veeam Agent", "Sauvegarde Windows Server")   # agents.windows_backups_of
-
-
 def _agent_reports() -> dict:
     from msv.machines import agents
     from msv.core.auth import db_path

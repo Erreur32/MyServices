@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LOGIN, LoginRequired, read } from "../api";
 import { ListCard, useListFilters } from "../components/ListFilters";
 import { useFilter, type Facet } from "../lib/filter";
-import { quiet } from "../lib/forms";
+import { chip, quiet } from "../lib/forms";
 import { LOCALE, tx } from "../lib/i18n";
 import { isProblem, sourceOf } from "../lib/logs";
 import { usePoll } from "../lib/polling";
@@ -18,7 +18,6 @@ const SIZES = [200, 500, 1000, 5000, 0] as const;   // lines shown, the last one
 const SIZE_KEY = "ms.logs.size";
 const storedSize = (): number => { try { const n = Number(localStorage.getItem(SIZE_KEY)); return (SIZES as readonly number[]).includes(n) ? n : 1000; } catch { return 1000; } };
 const SOURCES: Record<string, string> = { server: tx("Serveur"), collect: tx("Collecte"), watch: tx("Veille"), health: tx("Santé"), backups: tx("Sauvegardes") };
-const chip = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${on ? "border-link bg-link/15 text-txt" : "border-line bg-bg2 text-muted hover:border-link hover:text-txt"}`;
 
 const sourceRank = (a: string, b: string) => Number(b === "server") - Number(a === "server") || a.localeCompare(b);
 const lineText = (l: Line) => l.text;

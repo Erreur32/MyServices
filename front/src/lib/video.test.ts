@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
 import type { Host, ServiceStatus } from "../types";
-import { cameraPlace, hasStream, recorderAt, streamAlerts, streamCameras, streamCards, streamFigures, streamFlows, streamRecorders, streamStorage } from "./video";
+import { cameraPlace, hasStream, streamAlerts, streamCameras, streamCards, streamFigures, streamFlows, streamRecorders, streamStorage } from "./video";
 
 const host = (h: Partial<Host>): Host => ({ id: 1, type: "local", enabled: true, domains: [], backend: { up: true, ms: 1 }, ...h } as Host);
 const conn = (c: Partial<ServiceStatus>): ServiceStatus => ({ connector: "x", name: "x", label: "X", ok: true, stale: false, message: "OK", ...c });
@@ -99,16 +99,5 @@ describe("Recordings page", () => {
     const at = (name: string, url: string) => ({ ...filmedBy(true), name, instance: name, url });
     expect(read([at("a", "http://10.0.0.20:5000"), at("b", "http://10.0.0.20:8971")]).rows).toEqual([["Frigate", 1, 1]]);
     expect(read([at("a", "http://10.0.0.20:5000"), at("b", "http://10.0.0.21:5000")]).cards).toHaveLength(2);
-  });
-});
-
-describe("the recorder of a device", () => {
-  const row = (connector: string) => ({ connector, instance: connector, name: connector, stream: { role: "nvr", engine: connector, snapshot: true, cameras: [{ name: `${connector} cam`, ip: "10.0.0.5", up: true }] } });
-  it("takes a recorder before the Tapo connector's own picture", () => {
-    const snap = { data: { services_status: [row("tapo"), row("frigate")] } } as unknown as Snapshot;
-    expect(recorderAt(snap, "10.0.0.5")?.connector).toBe("frigate");
-  });
-  it("falls back on the Tapo connector", () => {
-    expect(recorderAt({ data: { services_status: [row("tapo")] } } as unknown as Snapshot, "10.0.0.5")?.connector).toBe("tapo");
   });
 });

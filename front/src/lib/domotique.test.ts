@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
 import type { NetatmoModule } from "../types";
-import { deviceRows, notCameras, curveRows, hasDomotique, house, houseIssues, houseSource, linePath, measures, moduleState, scaleOf, shutterState } from "./domotique";
+import { deviceRows, notCameras, hasDomotique, house, houseIssues, houseSource, linePath, measures, moduleState, scaleOf, shutterState } from "./domotique";
 
 const mod = (o: Partial<NetatmoModule>): NetatmoModule => ({ name: "x", reachable: true, battery: null, low: false, values: {}, ...o });
 const snap = (modules: NetatmoModule[], problems: string[] = []) => ({ data: { services_status: [{ connector: "netatmo", modules, problems }] } }) as unknown as Snapshot;
@@ -55,12 +55,6 @@ describe("house page", () => {
     ] } } as unknown as Snapshot;
     expect(house(s).sensors.map((m) => m.name)).toEqual(["Salon", "Xiaomi"]);
     expect(house(s).rooms.map((r) => r.name)).toEqual(["Clim"]);
-  });
-
-  it("draws a curve only from two points, with its range", () => {
-    const rows = curveRows(mod({ values: { temperature: 20 } }), { temperature: [[0, 18], [1800, 21]], co2: [[0, 500]] });
-    expect(rows.map((r) => [r.key, r.label, r.path])).toEqual([["temperature", "Température", "M0.0 24.0 L100.0 0.0"]]);
-    expect(rows[0].range).toBe("18 à 21°");
   });
 
   it("shows only the measures of a sensor, an unreachable one first says so", () => {
