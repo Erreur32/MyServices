@@ -12,6 +12,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### What changes for you
+- **Backups** follow the common page frame, in three entries without the « View » level. **Diagnostic** opens with what to look at (nothing when all is well), then the figures, each opening the sets it counts, then the machines in one table to sort, the ones in trouble first: it replaces By machine, whose address still opens it. **Sets** keeps its search, its filters and its grouping by machine. **Add backups** has the same head and tabs as the other pages.
 - **Security › Exposed sites, SSH access and Network ports** are now tables to sort by any column, the weakest still first.
 - **Web traffic leaves Security for its own entry under Infrastructure**, between DNS and Cloudflare. Three pages: Diagnostic (what to look at, the requests per hour of each machine), Sites (every site in one table, to search, filter and sort) and Active addresses. Its alerts stay on the Diagnostic of Security, and the former address still opens it.
 - **Side menu**: the title of each group (Infrastructure, Applications, Protection…) stands on its own band, so the groups are told apart at a glance. A click on it folds or unfolds its pages, and the browser keeps the choice. **Administration is folded at first**; it opens by itself on one of its pages, and its title carries the dots of its alerts while folded.

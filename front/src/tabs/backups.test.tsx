@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
-import { Backups } from "./Backups";
+import { HeadTags } from "../components/HeadTags";
+import { Backups, backupsToLook } from "./Backups";
 
 // Rendu de l'onglet sur un backups.json du format de backups.py (sans navigateur)
 const snap = {
@@ -10,7 +11,7 @@ const snap = {
   backups: {
     generated: "2026-10-10T07:05:00+02:00",
     summary: { ok: 1, warn: 0, crit: 1, sets: 2, hosts: 2, volume: 5e9, no_offsite: 1, local_dirs: 1, local_unlisted: 1 },
-    issues: [{ level: "crit", set: "HA", text: "aucune copie hors machine à jour" }],
+    issues: [{ level: "crit", set: "srv: ha", set_id: "b", text: "aucune copie hors machine à jour" }, { level: "warn", set: "NAS", host_id: "nas", text: "disque plein à 91 %" }],
     sets: [{ id: "a", label: "srv: base", origin: "srv", origin_label: "srv", schedule: "03:00", level: "ok", archived: false, offsite: 1,
              locations: [{ host: "srv", label: "srv", level: "ok", role: "source", path: "/backup", newest: { name: "base.tar.gz", mtime: 1791600000 } }] },
            { id: "b", label: "srv: ha", origin: "srv", origin_label: "srv", schedule: "04:00", level: "crit", archived: false, offsite: 0, why: ["aucune copie hors machine à jour"], locations: [] },
@@ -27,25 +28,42 @@ const snap = {
   },
 } as unknown as Snapshot;
 
-describe("onglet Sauvegardes", () => {
-  it("opened from the menu's dot: the figures and the sets on « Alerts », no « To watch » page any more", () => {
-    const html = renderToStaticMarkup(<Backups snap={snap} route="#backups" initial={{ alerts: ["on"] }} />);
-    for (const t of ["À jour", "Absente ou en erreur", "Dernière archive", "base.tar.gz", "Jeux</h2>", "aucune copie hors machine à jour"])
-      expect(html).toContain(t);
-    expect(html).toMatch(/aria-pressed="true"[^>]*>(?:<span[^>]*>|<\/span>)*Alertes</);   // the Alerts chip is the one picked
-    expect(html).toContain(">ha<");   // the set in alert, its label without the machine prefix
-    expect(html).not.toContain(">old<");   // an archived set is no alert
-    expect(html).not.toContain("À surveiller");
+const show = (route: string, initial?: Record<string, string[]>) => renderToStaticMarkup(<Backups snap={snap} route={route} initial={initial} />);
+const ALERTS_ON = /aria-pressed="true"[^>]*>(?:<span[^>]*>|<\/span>)*Alertes</;
+
+describe("Backups", () => {
+  it("Diagnostic: what to look at, the figures, then every machine in one table to sort, the worst first", () => {
+    for (const route of ["#backups", "#backups/overview", "#backups/machines"]) {   // machines: its former address
+      const html = show(route), at = ['aria-label="À regarder"', "Dernière archive", "Machine, jeu, dossier…", "Par machine</h3>"].map((t) => html.indexOf(t));
+      expect(at.every((i) => i >= 0), route).toBe(true);
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+    }
+    const html = show("#backups/overview");
+    for (const t of ["Absente ou en erreur", "base.tar.gz", "aria-sort", "aucune copie hors machine à jour", 'href="#machines/10.0.0.2"', "2 jeux"]) expect(html, t).toContain(t);
+    const table = html.slice(html.indexOf("Par machine</h3>"));
+    expect(table.indexOf("10.0.0.5")).toBeLessThan(table.indexOf("10.0.0.2"));   // unreachable before critical
   });
-  it("opened bare: the view by machine; the old #backups/watch address shows the sets on « Alerts »", () => {
-    expect(renderToStaticMarkup(<Backups snap={snap} route="#backups" />)).toContain("Par machine</h2>");
-    expect(renderToStaticMarkup(<Backups snap={snap} route="#backups/watch" />)).toMatch(/aria-pressed="true"[^>]*>(?:<span[^>]*>|<\/span>)*Alertes</);
+  it("one line per kind of trouble: only the sets have a way to them, nothing when all is well", () => {
+    const open = () => undefined, b = snap.backups!;
+    expect(backupsToLook(b, open).map((i) => [i.key, i.sev, !!i.open])).toEqual([["bad", "bad", true], ["host", "warn", false]]);
+    expect(backupsToLook({ ...b, issues: [] }, open)).toEqual([]);
   });
-  it("#backups/all: the sets in use, the archived ones behind their chip; #backups/machines: the view by machine", () => {
-    const all = renderToStaticMarkup(<Backups snap={snap} route="#backups/all" />);
-    expect(all).toContain("Jeux</h2>");
-    expect(all).not.toContain(">old<");
-    expect(all).toContain("Archivés<");
-    expect(renderToStaticMarkup(<Backups snap={snap} route="#backups/machines" />)).toContain("Par machine</h2>");
+  it("opened from the menu's dot, or by the old #backups/watch address: the sets on « Alerts »", () => {
+    for (const html of [show("#backups", { alerts: ["on"] }), show("#backups/watch")]) {
+      expect(html).toMatch(ALERTS_ON);
+      expect(html).toContain(">ha<");   // the set in alert, its label without the machine prefix
+      expect(html).not.toContain(">base<");
+      expect(html).not.toContain(">old<");   // an archived set is no alert
+    }
+  });
+  it("Sets: the ones in use, the archived ones behind their switch, no figures", () => {
+    const html = show("#backups/all");
+    for (const t of ["Jeux<", ">base<", ">ha<", "Archivés<", "Chercher les copies"]) expect(html, t).toContain(t);
+    expect(html).not.toMatch(ALERTS_ON);
+    expect(html).not.toContain(">old<");
+    expect(html).not.toContain("Dernière archive</div>");
+  });
+  it("nothing read yet: the head says no date", () => {
+    expect(renderToStaticMarkup(<HeadTags counts={["0"]} />)).not.toContain("relevé du");
   });
 });

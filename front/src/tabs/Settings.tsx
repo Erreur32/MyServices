@@ -75,6 +75,7 @@ export function Settings({ snap }: Readonly<{ snap: Snapshot }>) {
     addEventListener("hashchange", go);
     return () => removeEventListener("hashchange", go);
   }, []);
+  if (section === "backups") return <SectionPanel section={section} snap={snap} />;   // on the common page frame, with its own head
   const { item, sub } = navTrail(location.hash);
   return (
     <div className="flex flex-col gap-4 py-4">

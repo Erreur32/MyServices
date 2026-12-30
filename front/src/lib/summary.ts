@@ -219,7 +219,7 @@ function serviceDownLine(rows: Host[], readers: string[] = []): Attention {
   return { ...base, text: tx("**{0}** ne répond plus{1} : {2} ({3})", serviceName(rows), where, why, plural(domains, "domaine")) + also };
 }
 
-type BackupIssue = Backups["issues"][number];
+export type BackupIssue = Backups["issues"][number];
 const COPY = /^copie (.+?) : /;
 
 /** A set's reasons in one sentence: its own first, then its copies in trouble named together */
@@ -232,7 +232,7 @@ function setReasons(items: BackupIssue[]): string {
 }
 
 /** The backup issues, one per set (all its reasons in one line); a machine's own (disk, unreachable) stay one each */
-function backupIssues(issues: BackupIssue[]): BackupIssue[] {
+export function backupIssues(issues: BackupIssue[]): BackupIssue[] {
   const groups = new Map<string, BackupIssue[]>();
   issues.forEach((i, n) => {
     const k = i.set_id ? `set:${i.set_id}` : `n:${n}`;

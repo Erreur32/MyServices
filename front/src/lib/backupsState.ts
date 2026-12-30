@@ -36,6 +36,12 @@ export function figures(b: Backups): Figures {
   };
 }
 
+/** The state of a machine that keeps backups; stopped: its connector switched off on purpose, not unreachable */
+export const stateOf = (h: BackupHost): string => (h.reachable || h.stopped ? h.level : "down");
+
+/** The name of a set without its machine (« srv: base » -> « base ») */
+export const shortName = (label: string): string => label.replace(/^[^:]*: /, "");
+
 export interface CronLine { host: string; src?: string; line: string }
 
 /** The words of a set that a cron line may carry: the source folder, the archive names and their stems (« Backup-Root.tar.gz » -> « Backup-Root ») */

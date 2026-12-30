@@ -114,10 +114,8 @@ export const NAV: NavGroup[] = [
       sub("security-wazuh", "security/wazuh", "security", ShieldCheck, "Wazuh", (s) => (s.data.services_status ?? []).some((c) => c.connector === "wazuh")),   // a Wazuh connector
     ] },
     { id: "backups", hash: "backups", tab: "backups", icon: HardDrive, label: tx("Sauvegardes"), subs: [
-      views("backups-view", "backups", [
-        sub("backups-machines", "backups/machines", "backups", Monitor, tx("Par machine")),
-        { ...sub("backups-all", "backups/all", "backups", Layers, tx("Jeux")), also: ["settings/backups"] }   // the former page of one set (#settings/backups/<set id>) opens here, its window over it,
-      ]),
+      { ...sub("backups-overview", "backups/overview", "backups", Stethoscope, tx("Diagnostic")), also: ["backups/machines"] },   // the machines that keep backups are its table
+      { ...sub("backups-all", "backups/all", "backups", Layers, tx("Jeux")), also: ["backups/watch", "settings/backups"] },   // the former page of one set (#settings/backups/<set id>) opens here, its window over it
       sub("backups-add", "settings/backups/add", "settings", Plus, tx("Ajouter des sauvegardes")),
     ] },
   ] },
