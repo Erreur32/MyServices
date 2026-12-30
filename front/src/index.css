@@ -151,6 +151,10 @@ body {
 :focus:not(:focus-visible) { outline: none; }
 button, [role="button"], nav, th, summary { user-select: none; }
 
+/* The pointing hand on everything that can be clicked, and over all it holds (an icon or a badge with its own help cursor included) */
+a[href], button:enabled, summary, [role="button"] { cursor: pointer; }
+:is(a[href], button:enabled, summary, [role="button"]) * { cursor: inherit; }
+
 /* Base of every page: what is clickable without looking like a button (a bare link, a name or a figure that turns to the link colour) gets a
    dotted underline under the mouse or the keyboard. The menus keep their own look; a framed button already lights its border. */
 :is(a[href]:not([class]), a[href][class*="hover:text-link"], button[class*="hover:text-link"]:enabled):not(nav *):is(:hover, :focus-visible) {
