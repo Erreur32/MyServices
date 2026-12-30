@@ -20,6 +20,7 @@ describe("AI and agents page", () => {
   it("Diagnostic: what to look at first, then the figures, then one line per service", () => {
     const html = show("#ai/overview");
     for (const t of ["bad token", 'href="#ai/agents"', 'href="#ai/gpu"', "Charge GPU", "Services IA", "en mémoire : qwen3:8b", "1/2 plateformes connectées", "mcpo"]) expect(html, t).toContain(t);
+    for (const t of ['aria-label="Rechercher"', "Filtres"]) expect(html.indexOf(t), t).toBeGreaterThan(html.indexOf("Services IA"));
     expect(html.indexOf("À regarder")).toBeLessThan(html.indexOf("Charge GPU"));
     expect(html.indexOf("Charge GPU")).toBeLessThan(html.indexOf("Services IA"));
   });
