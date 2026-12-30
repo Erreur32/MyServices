@@ -29,6 +29,10 @@ describe("AI and agents page", () => {
     const html = show("#ai/models");
     for (const t of ['aria-label="Rechercher"', "qwen3:8b", "gemma3:12b", "aria-sort"]) expect(html, t).toContain(t);
   });
+  it("Models: filters even with one engine on one machine and nothing loaded", () => {
+    const models = [{ name: "a", size: 2e9, family: "llama" }, { name: "b", size: 30e9, family: "qwen3" }];
+    expect(show("#ai/models", snapOf([{ ...ollama, ai: { role: "engine", engine: "Ollama", models } }]))).toContain("Filtres");
+  });
   it("Agents: platforms with their error, MCP servers, links, no link of the page to itself", () => {
     const html = show("#ai/agents");
     for (const t of ["discord", "bad token", "mcpo", "8055", "MCP de MyServices", "Qui parle à qui", "déduit"]) expect(html, t).toContain(t);

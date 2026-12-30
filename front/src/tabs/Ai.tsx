@@ -119,11 +119,32 @@ function agentModel(c: AiCard): string | undefined {
   return use && "model" in use ? use.model : undefined;
 }
 
+type Place = "loaded" | "disk" | "cloud";
+const PLACE_NAME: Record<Place, string> = { loaded: tx("chargé"), disk: tx("sur disque"), cloud: tx("sur ollama.com") };
+const PLACE_TONE: Record<Place, "ok" | "off" | "info"> = { loaded: "ok", disk: "off", cloud: "info" };
+
+/** Where a model is: in memory, on the disk, or only at ollama.com */
+function placeOf(m: ModelRow): Place {
+  if (m.cloud) return "cloud";
+  return m.loaded ? "loaded" : "disk";
+}
+
+const GIB = 2 ** 30;
+const SIZE_NAME: Record<string, string> = { small: tx("moins de 5 Go"), medium: tx("5 à 10 Go"), large: tx("10 à 20 Go"), huge: tx("20 Go et plus") };
+
+function sizeBand(size: number): string {
+  if (size < 5 * GIB) return "small";
+  if (size < 10 * GIB) return "medium";
+  return size < 20 * GIB ? "large" : "huge";
+}
+
 const MODEL_FACETS: Facet<ModelRow>[] = [
-  { key: "loaded", label: tx("Seulement"), get: (m) => (m.loaded ? "on" : ""), name: () => tx("Chargés"), tone: () => "ok" },
+  { key: "state", label: tx("État"), get: placeOf, name: (v) => PLACE_NAME[v as Place], order: ["loaded", "disk", "cloud"], tone: (v) => PLACE_TONE[v as Place] },
+  { key: "size", label: tx("Taille"), get: (m) => (m.size ? sizeBand(m.size) : ""), name: (v) => SIZE_NAME[v], order: Object.keys(SIZE_NAME) },
   { key: "engine", label: tx("Moteur"), get: (m) => m.engine }, { key: "machine", label: tx("Machine"), get: (m) => m.machine ?? "" },
+  { key: "family", label: tx("Famille"), get: (m) => m.family ?? "" }, { key: "quant", label: tx("Quantif."), get: (m) => m.quant ?? "" },
 ];
-const modelText = (m: ModelRow) => m.name;
+const modelText = (m: ModelRow) => [m.name, m.family, m.quant, m.params].filter(Boolean).join(" ");
 
 function modelKey(m: ModelRow, k: string): string | number {
   switch (k) {
@@ -146,13 +167,8 @@ function modelSize(m: ModelRow): ReactNode {
   return m.size ? bytes(m.size) : "-";
 }
 
-function modelState(m: ModelRow): string {
-  if (m.cloud) return tx("sur ollama.com");
-  return m.loaded ? tx("chargé") : tx("sur disque");
-}
-
 function Models({ head, rows, cards }: Readonly<{ head: ReactNode; rows: ModelRow[]; cards: AiCard[] }>) {
-  const f = useFilter(rows, MODEL_FACETS, modelText), filters = useListFilters(f, { placeholder: tx("Chercher un modèle") });
+  const f = useFilter(rows, MODEL_FACETS, modelText), filters = useListFilters(f, { placeholder: tx("Chercher un modèle"), menus: ["family", "quant"] });
   const sort = useSort(f.shown, modelKey, "name");
   const unread = cards.filter((c) => c.unread && c.role === "engine").map((c) => c.title);
   if (!rows.length) return <PageFrame head={head}><Empty>{tx("Aucun modèle lu : reliez un connecteur Ollama, llama.cpp ou « API compatible OpenAI » dans Connecteurs.")}</Empty></PageFrame>;
@@ -175,7 +191,7 @@ function Models({ head, rows, cards }: Readonly<{ head: ReactNode; rows: ModelRo
                 <Td className="text-right tabular-nums">{modelSize(m)}</Td>
                 <Td>{m.quant ?? "-"}</Td><Td>{m.family ?? "-"}</Td><Td>{m.params ?? "-"}</Td>
                 <Td className="text-right tabular-nums">{num(m.context)}</Td>
-                <Td><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Dot tone={m.loaded ? "ok" : "off"} />{modelState(m)}</span></Td>
+                <Td><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Dot tone={m.loaded ? "ok" : "off"} />{PLACE_NAME[placeOf(m)]}</span></Td>
                 <Td className="text-right tabular-nums">{m.vram ? bytes(m.vram) : "-"}</Td>
               </tr>
             ))}
