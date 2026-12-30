@@ -1,18 +1,19 @@
-// Historique → Disponibilité : taux de disponibilité de chaque service, machine et sonde Uptime Kuma, relevé à chaque collecte
-// (availability.py, SQLite). Une case par quart d'heure (24 h) ou par jour ; le pire en premier. Les certificats sont dans l'onglet Sécurité.
-import { StatTile } from "../components/StatTile";
+// Availability (#history/availability, and its second tab #history/figures), on the common page frame: how often each machine, service, domain and
+// Uptime Kuma probe answered, read at each collection (availability.py, SQLite). One cell per quarter of an hour (24 h) or per day.
 import { Activity, Boxes, Globe, Monitor } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { read, type Snapshot } from "../api";
 import { eventKeyOf, outagesHref, rootDomain, rowKind, type RowKind } from "../lib/availability";
-import { useFilter, type Chip, type Facet, type Selected } from "../lib/filter";
+import { useFilter, useSort, type Chip, type Facet, type Selected } from "../lib/filter";
 import { input, linkBtn } from "../lib/forms";
 import { dateTime, hm, longDay } from "../lib/format";
 import { LANG, plural, tx } from "../lib/i18n";
-import { ChipButton, Empty, FilterSwitch } from "../components/ui";
 import { Dot } from "../components/marks";
+import { FilterRow, PageFrame, type Issue } from "../components/PageFrame";
+import { HeadTags } from "../components/HeadTags";
 import { PageHead } from "../components/PageHead";
-import type { ReactNode } from "react";
+import { StatTile } from "../components/StatTile";
+import { ChipButton, Dim, Empty, FilterSwitch, TableCard } from "../components/ui";
 
 export interface Cell { t: number; pct: number | null; boot?: boolean }   // boot: the machine restarted in it (counted as up)
 export interface Item { key: string; kind: "service" | "machine" | "kuma"; label: string | null; machine: string | null; target: string | null;
@@ -23,21 +24,28 @@ export interface Report { days: number; step: "hour" | "day"; items: Item[] }
 const PERIODS: [number, string][] = [[1, tx("24 h")], [7, tx("7 jours")], [30, tx("30 jours")], [90, tx("90 jours")]];
 const KIND: Record<RowKind, [string, typeof Globe, string]> = { machine: [tx("Machine"), Monitor, tx("Machines")], service: [tx("Service"), Boxes, tx("Services")], domain: [tx("Domaine"), Globe, tx("Domaines")], kuma: ["Uptime Kuma", Activity, "Uptime Kuma"] };
 const KINDS = Object.keys(KIND) as RowKind[];
-const STATES = { bad: tx("En panne maintenant"), warn: tx("Sous 99,9 %"), ok: tx("Sans souci") };
+const STATES = { bad: tx("En panne maintenant"), low: tx("Sous 95 %"), warn: tx("De 95 à 99,9 %"), ok: tx("Sans souci") };
 type State = keyof typeof STATES;
-const stateOf = (x: Item): State => {
-  if (x.last && !x.last.up) return "bad";
+const STATE_DOT: Record<State, "bad" | "warn" | "info" | "ok"> = { bad: "bad", low: "warn", warn: "info", ok: "ok" };
+const STALE = 6 * 3600;   // a last reading older than the freshest one by this much (s): the thing is no longer read (removed, paused)
+
+/** The moment of the freshest reading of the report (s) */
+const freshest = (items: Item[]): number => items.reduce((t, x) => Math.max(t, x.last?.ts ?? 0), 0);
+
+/** Whether it answers now: null when it is no longer read, its last answer says nothing of today */
+const answers = (x: Item, latest: number): boolean | null => (x.last && latest - x.last.ts < STALE ? x.last.up : null);
+
+/** Where a row stands: not answering now, else by its availability over the period */
+export function stateOf(x: Item, latest: number): State {
+  if (answers(x, latest) === false) return "bad";
+  if (x.uptime < 95) return "low";
   return x.uptime < 99.9 ? "warn" : "ok";
-};
-const nowColor = (x: Item) => {
-  if (!x.last) return "bg-dim";
-  return x.last.up ? "bg-ok" : "bg-bad";
-};
+}
+const NOW_COLOR = { true: "bg-ok", false: "bg-bad", null: "bg-dim" };
 const lastSeen = (x: Item) => {
   if (!x.last) return "";
   return tx("dernier relevé {0} : {1}", dateTime(x.last.ts * 1000), x.last.up ? tx("répond") : tx("ne répond pas"));
 };
-const COLUMNS = "grid grid-cols-[minmax(14rem,1.1fr)_5rem_6.5rem_minmax(18rem,1.6fr)] items-center gap-x-3.5 px-4";
 const BOX = `${input.replace("w-full", "w-auto")} !py-1 text-sm`;
 const CAPTION = "text-[11px] font-bold uppercase tracking-wide text-dim";
 const DAYS_KEY = "ms.availability.days", FILTERS_KEY = "ms.availability.filters";
@@ -78,61 +86,108 @@ export const tileTone = (p: number): "ok" | "warn" | "bad" => {
   return p >= 95 ? "warn" : "bad";
 };
 
-export function Availability({ snap }: Readonly<{ snap: Snapshot }>) {
-  const [days, setDays] = useState(() => { try { const v = Number(localStorage.getItem(DAYS_KEY)); return PERIODS.some(([d]) => d === v) ? v : 7; } catch { return 7; } });
-  const [rep, setRep] = useState<Report | null>(null), [error, setError] = useState("");
-  useEffect(() => { read<Report>(`availability?days=${days}`).then((r) => { setRep(r); setError(""); }).catch((e) => setError(String(e.message || e))); }, [days, snap.data.generated]);
-  const pick = (d: number) => { setDays(d); try { localStorage.setItem(DAYS_KEY, String(d)); } catch { /* stockage refusé */ } };
-  const items = useMemo(() => (rep?.days === days ? rep.items : []), [rep, days]);
-  const facets = useMemo((): Facet<Item>[] => [
-    { key: "kind", label: tx("Voir"), get: rowKind, name: (v) => KIND[v as RowKind][2], order: KINDS },
-    { key: "state", label: tx("État"), get: stateOf, name: (v) => STATES[v as State], order: Object.keys(STATES) },
-    { key: "machine", label: tx("Machine"), get: (x) => x.machine || "" },
-    { key: "domain", label: tx("Domaine"), get: (x) => rootDomain(x) },
-  ], []);
-  const text = useCallback((x: Item) => [x.label, x.machine, x.target].join(" "), []);
-  const [firstFilters] = useState(savedFilters);
-  const f = useFilter(items, facets, text, firstFilters);
-  useEffect(() => { try { localStorage.setItem(FILTERS_KEY, JSON.stringify(f.sel)); } catch { /* stockage refusé */ } }, [f.sel]);
+const nameOf = (x: Item): string => x.label || x.key;
+
+/** What to look at, one line per kind: what does not answer now, what answered less than 95 % of the time */
+export function availabilityIssues(items: Item[], open: (state: State) => void): Issue[] {
+  const latest = freshest(items), inState = (s: State) => items.filter((x) => stateOf(x, latest) === s);
+  const down = inState("bad"), low = inState("low"), out: Issue[] = [];
+  if (down.length) out.push({ key: "down", sev: "bad", title: plural(down.length, "en panne maintenant", "en panne maintenant"), detail: down.map(nameOf).join(", "), open: () => open("bad") });
+  if (low.length) out.push({ key: "low", sev: "warn", title: tx("{0} sous 95 % sur la période", low.length), detail: low.map((x) => `${nameOf(x)} (${pct(x.uptime)})`).join(", "), open: () => open("low") });
+  return out;
+}
+
+/** The average of each kind over the period, then what is down now and what stayed low; each filters the list */
+function Figures({ items, sel, show }: Readonly<{ items: Item[]; sel: Selected; show: (sel: Selected) => void }>) {
+  const latest = freshest(items), count = (s: State) => items.filter((x) => stateOf(x, latest) === s).length, down = count("bad"), low = count("low");
+  const alone = (key: string, value: string) => Object.keys(sel).length === 1 && sel[key]?.length === 1 && sel[key][0] === value;
   const avg = (k: RowKind) => {
     const l = items.filter((x) => rowKind(x) === k), n = l.reduce((s, x) => s + x.samples, 0);
     return n ? (100 * l.reduce((s, x) => s + x.samples - x.down, 0)) / n : null;
   };
-  // what replaces the list while there is nothing to list (null: show it)
-  let notice: ReactNode = null;
-  if (error && !rep) notice = <Empty>{tx("Disponibilité illisible :")} {error}</Empty>;
-  else if (!rep) notice = <p className="py-8 text-muted">{tx("Chargement…")}</p>;
-  else if (!items.length) notice = <Empty>{tx("Pas encore de relevé : la disponibilité se remplit à chaque collecte (toutes les 15 minutes par défaut).")}</Empty>;
-
-  const downNow = items.filter((x) => x.last && !x.last.up).length, under = items.filter((x) => x.uptime < 95).length;
   return (
-    <div className="flex flex-col gap-4 py-4">
-      <PageHead icon={Activity} title={tx("Disponibilité")} tags={null} actions={<fieldset className="m-0 inline-flex gap-1.5 border-0 p-0" aria-label={tx("Période")}>
-        {PERIODS.map(([d, l]) => <ChipButton key={d} on={days === d} label={l} onClick={() => pick(d)} />)}
-      </fieldset>} />
-      {items.length > 0 && (
-        <div className="flex gap-2.5 overflow-x-auto pb-1">
-          {KINDS.map((k) => { const a = avg(k); return a == null ? null : <StatTile key={k} n={pct(a)} label={KIND[k][2]} tone={tileTone(a)} sub={tx("moyenne sur la période")} />; })}
-          <StatTile n={downNow} label={tx("En panne maintenant")} tone={downNow ? "bad" : "ok"} />
-          <StatTile n={under} label={tx("Sous 95 %")} tone={under ? "warn" : "ok"} />
-        </div>
-      )}
-      {notice ?? (rep && <>
-          <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
-            <Filters f={f} />
-            {f.shown.length === 0 ? <div className="p-4"><Empty>{tx("Rien pour ce filtre.")}</Empty></div> : (
-              <div className="overflow-x-auto"><div className="min-w-[48rem]">
-                <div className={`${COLUMNS} border-b border-line py-1.5 text-xs text-muted`}><span>{tx("Nom")}</span><span className="text-right">{tx("Dispo.")}</span><span>{tx("Réponse")}</span><span>{rep.step === "hour" ? tx("Par quart d'heure") : tx("Par jour")}</span></div>
-                <ul>{f.shown.map((x) => <Row key={x.key} x={x} step={rep.step} />)}</ul>
-              </div></div>
-            )}
-          </section>
-          <p className="flex flex-wrap gap-3 text-xs text-muted">
-            {([[100, tx("répond")], [85, tx("coupure courte")], [50, tx("en panne")], [null, tx("pas de relevé")]] as const).map(([v, l]) => <span key={l} className="inline-flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-[2px] ${cellColor(v)}`} aria-hidden />{l}</span>)}
-            <span className="inline-flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-[2px] ${BOOT_COLOR}`} aria-hidden />{tx("redémarrage")}</span>
-          </p>
-        </>)}
-    </div>
+    <>
+      {KINDS.map((k) => { const a = avg(k); return a == null ? null : <StatTile key={k} n={pct(a)} label={KIND[k][2]} tone={tileTone(a)} sub={tx("moyenne sur la période")} pressed={alone("kind", k)} onClick={() => show({ kind: [k] })} />; })}
+      <StatTile n={down} label={STATES.bad} tone={down ? "bad" : "ok"} pressed={alone("state", "bad")} onClick={down ? () => show({ state: ["bad"] }) : undefined} />
+      <StatTile n={low} label={STATES.low} tone={low ? "warn" : "ok"} sub={tx("sur la période")} pressed={alone("state", "low")} onClick={low ? () => show({ state: ["low"] }) : undefined} />
+    </>
+  );
+}
+
+const rowKey = (x: Item, k: string): string | number => {
+  switch (k) {
+    case "uptime": return x.uptime;
+    case "ms": return x.ms ?? -1;
+    case "down": return x.down;
+    default: return nameOf(x).toLowerCase();
+  }
+};
+
+const LEGEND = [[100, tx("répond")], [85, tx("coupure courte")], [50, tx("en panne")], [null, tx("pas de relevé")]] as const;
+function Legend() {
+  const mark = (color: string, label: string) => <span key={label} className="inline-flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-[2px] ${color}`} aria-hidden />{label}</span>;
+  return <span className="flex flex-wrap gap-3">{LEGEND.map(([v, l]) => mark(cellColor(v), l))}{mark(BOOT_COLOR, tx("redémarrage"))}</span>;
+}
+
+/** The rows, the lowest availability first until a column is picked */
+function List({ rows, step, latest }: Readonly<{ rows: Item[]; step: Report["step"]; latest: number }>) {
+  const { sorted, ...sort } = useSort(rows, rowKey, "uptime");
+  const cells = (x: Item): ReactNode[] => {
+    const [kind, Icon] = KIND[rowKind(x)], sub = [x.machine, x.target].filter(Boolean).join(" · ");
+    return [
+      <span key="n" className="flex min-w-0 items-center gap-2">
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${NOW_COLOR[`${answers(x, latest)}`]}`} title={lastSeen(x)} />
+        <span className="min-w-0 flex-1"><b className="block truncate font-semibold" title={nameOf(x)}>{nameOf(x)}</b><span className="block truncate text-xs text-dim" title={sub}>{sub}</span></span>
+        <span title={kind} className="shrink-0 text-dim"><Icon size={14} aria-label={kind} /></span>
+      </span>,
+      <b key="u" className={`whitespace-nowrap font-mono tabular-nums ${pctTone(x.uptime)}`}>{pct(x.uptime)}</b>,
+      <span key="m" className="whitespace-nowrap tabular-nums text-muted">{x.ms == null ? "-" : `${x.ms} ms`}</span>,
+      <span key="d" className="text-xs tabular-nums">{x.down > 0 && <Outages x={x} />}{(x.restarts ?? 0) > 0 && <Restarts x={x} />}{!x.down && !x.restarts && <Dim>-</Dim>}</span>,
+      <Strip key="s" cells={x.cells} step={step} />,
+    ];
+  };
+  return (
+    <TableCard title={tx("Disponibilité")} tone="info" tableWidth="min-w-[880px]" zebra sort={sort} empty={<Dim>{tx("Rien pour ce filtre.")}</Dim>}
+      cols={[{ label: tx("Nom"), k: "name", className: "w-[27%]" }, { label: tx("Dispo."), k: "uptime", className: "w-28" }, { label: tx("Réponse"), k: "ms", className: "w-28" }, { label: tx("Coupures"), k: "down", className: "w-40" }, { label: step === "hour" ? tx("Par quart d'heure") : tx("Par jour") }]}
+      rows={sorted.map(cells)} rowKeys={sorted.map((x) => x.key)} footer={<Legend />} />
+  );
+}
+
+export function Availability({ snap, tabs, instead }: Readonly<{ snap: Snapshot; tabs: ReactNode; instead?: ReactNode }>) {
+  const [days, setDays] = useState(() => { try { const v = Number(localStorage.getItem(DAYS_KEY)); return PERIODS.some(([d]) => d === v) ? v : 7; } catch { return 7; } });
+  const [rep, setRep] = useState<Report | null>(null), [error, setError] = useState("");
+  useEffect(() => { read<Report>(`availability?days=${days}`).then((r) => { setRep(r); setError(""); }).catch((e) => setError(String(e.message || e))); }, [days, snap.data.generated]);
+  const pick = (d: number) => { setDays(d); try { localStorage.setItem(DAYS_KEY, String(d)); } catch { /* stockage refusé */ } };
+  return <AvailabilityPage rep={rep?.days === days ? rep : null} error={error} at={snap.data.generated} tabs={tabs} instead={instead} period={
+    <fieldset className="m-0 inline-flex gap-1.5 border-0 p-0" aria-label={tx("Période")}>
+      {PERIODS.map(([d, l]) => <ChipButton key={d} on={days === d} label={l} onClick={() => pick(d)} />)}
+    </fieldset>} />;
+}
+
+/** The page once its report is read (null: not yet); `instead`: the content of the second tab, shown in place of the list */
+export function AvailabilityPage({ rep, error = "", at, period, tabs, instead }: Readonly<{ rep: Report | null; error?: string; at: string; period?: ReactNode; tabs?: ReactNode; instead?: ReactNode }>) {
+  const items = useMemo(() => rep?.items ?? [], [rep]), latest = useMemo(() => freshest(items), [items]);
+  const facets = useMemo((): Facet<Item>[] => [
+    { key: "kind", label: tx("Voir"), get: rowKind, name: (v) => KIND[v as RowKind][2], order: KINDS },
+    { key: "state", label: tx("État"), get: (x) => stateOf(x, latest), name: (v) => STATES[v as State], order: Object.keys(STATES) },
+    { key: "machine", label: tx("Machine"), get: (x) => x.machine || "" },
+    { key: "domain", label: tx("Domaine"), get: (x) => rootDomain(x) },
+  ], [latest]);
+  const text = useCallback((x: Item) => [x.label, x.machine, x.target].join(" "), []);
+  const [firstFilters] = useState(savedFilters);
+  const f = useFilter(items, facets, text, firstFilters);
+  useEffect(() => { try { localStorage.setItem(FILTERS_KEY, JSON.stringify(f.sel)); } catch { /* stockage refusé */ } }, [f.sel]);
+  const show = (sel: Selected) => { f.setQuery(""); f.setSel(sel); if (instead) location.hash = "history/availability"; };   // a figure clicked on the other tab: back to the list
+  const list = !instead && items.length > 0;
+  let content = instead;
+  if (!content && rep && items.length) content = <List rows={f.shown} step={rep.step} latest={latest} />;
+  else if (!content && rep) content = <Empty>{tx("Pas encore de relevé : la disponibilité se remplit à chaque collecte (toutes les 15 minutes par défaut).")}</Empty>;
+  else if (!content && error) content = <Empty>{tx("Disponibilité illisible :")} {error}</Empty>;
+  return (
+    <PageFrame head={<PageHead icon={Activity} title={tx("Disponibilité")} tags={<HeadTags at={at} />} actions={period} />} issues={availabilityIssues(items, (s) => show({ state: [s] }))}
+      figures={items.length > 0 && <Figures items={items} sel={f.sel} show={show} />} tabs={tabs} filters={list && <Filters f={f} />}>
+      {content ?? <p className="py-8 text-muted">{tx("Chargement…")}</p>}
+    </PageFrame>
   );
 }
 
@@ -159,23 +214,6 @@ function Restarts({ x }: Readonly<{ x: Item }>) {
     : <span title={title} className="block whitespace-nowrap text-dim">{label}</span>;
 }
 
-/** One line: who, its availability, how it answers, a cell per hour or day that lines up from row to row */
-function Row({ x, step }: Readonly<{ x: Item; step: Report["step"] }>) {
-  const [kind, Icon] = KIND[rowKind(x)];
-  return (
-    <li className={`${COLUMNS} border-b border-line/60 py-2 last:border-0 even:bg-bg/30`}>
-      <span className="flex min-w-0 items-center gap-2">
-        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${nowColor(x)}`} title={lastSeen(x)} />
-        <span className="min-w-0 flex-1"><b className="block truncate">{x.label || x.key}</b><span className="block truncate text-xs text-dim">{[x.machine, x.target].filter(Boolean).join(" · ")}</span></span>
-        <span title={kind} className="shrink-0 text-dim"><Icon size={14} aria-label={kind} /></span>
-      </span>
-      <span className={`text-right font-mono text-sm font-bold tabular-nums ${pctTone(x.uptime)}`}>{pct(x.uptime)}</span>
-      <span className="text-xs text-dim tabular-nums">{x.ms != null && `${x.ms} ms`}{x.down > 0 && <Outages x={x} />}{(x.restarts ?? 0) > 0 && <Restarts x={x} />}</span>
-      <Strip cells={x.cells} step={step} />
-    </li>
-  );
-}
-
 /** The filters that matter, always in sight: what to see and the search, then the machine, the domain and the state */
 function Filters({ f }: Readonly<{ f: ReturnType<typeof useFilter<Item>> }>) {
   const chips = (key: string): Chip[] => f.chips.find((g) => g.facet.key === key)?.chips ?? [];
@@ -197,19 +235,16 @@ function Filters({ f }: Readonly<{ f: ReturnType<typeof useFilter<Item>> }>) {
     </label>
   );
   return (
-    <div className="flex flex-col gap-2.5 border-b border-line bg-bg px-4 py-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className={CAPTION}>{tx("Voir")}</span>
+    <div className="flex flex-col gap-2.5">
+      <FilterRow query={f.query} setQuery={f.setQuery} placeholder={tx("Nom, machine, adresse…")} count={[f.shown.length, f.total]}>
         {chips("kind").map((c) => <FilterSwitch key={c.value} on={c.on} count={c.count} label={c.label} onClick={() => f.toggle("kind", c.value)} />)}
-        <input type="search" aria-label={tx("Rechercher")} className={`${input} min-w-[12rem] flex-1 !py-1 text-sm`} value={f.query} onChange={(e) => f.setQuery(e.target.value)} placeholder={tx("Nom, machine, adresse…")} />
-      </div>
+      </FilterRow>
       <div className="flex flex-wrap items-center gap-2">
         {choice("machine", tx("Machine"), tx("Toutes"))}
         {choice("domain", tx("Domaine"), tx("Tous"))}
         <span className={`${CAPTION} sm:ml-1.5`}>{tx("État")}</span>
-        {chips("state").map((c) => <FilterSwitch key={c.value} on={c.on} count={c.count} mark={<Dot tone={c.value as State} />} label={c.label} onClick={() => f.toggle("state", c.value)} />)}
-        <span className="ml-auto text-xs text-muted">{tx("{0} sur {1}", f.shown.length, f.total)}</span>
-        {f.active > 0 && <button type="button" className={linkBtn} onClick={f.reset}>{tx("Tout effacer")}</button>}
+        {chips("state").map((c) => <FilterSwitch key={c.value} on={c.on} count={c.count} mark={<Dot tone={STATE_DOT[c.value as State]} />} label={c.label} onClick={() => f.toggle("state", c.value)} />)}
+        {f.active > 0 && <button type="button" className={`${linkBtn} ml-auto`} onClick={f.reset}>{tx("Tout effacer")}</button>}
       </div>
     </div>
   );

@@ -58,12 +58,8 @@ const TABS: readonly TabDef<"availability" | "figures">[] = [["availability", tx
 export function History({ snap, nav }: Readonly<{ snap: Snapshot; nav: Open }>) {
   const route = useRoute(), view = usePageView(route, "history", VIEWS, "events");
   if (view === "events") return <Events snap={snap} middle={null} route={route} />;
-  return (
-    <div className="pt-4">
-      <ViewTabs label={tx("Disponibilité")} views={TABS} view={view} onPick={(v) => { location.hash = `#history/${v}`; }} />
-      {view === "figures" ? <div className="flex flex-col gap-4 py-4"><Counters snap={snap} nav={nav} /><Install snap={snap} /></div> : <Availability snap={snap} />}
-    </div>
-  );
+  return <Availability snap={snap} tabs={<ViewTabs label={tx("Disponibilité")} views={TABS} view={view} onPick={(v) => { location.hash = `#history/${v}`; }} />}
+    instead={view === "figures" ? <><Counters snap={snap} nav={nav} /><Install snap={snap} /></> : undefined} />;
 }
 
 /** Period chips, the view switch in the middle, the chart style on the right */

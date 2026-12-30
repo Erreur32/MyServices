@@ -12,6 +12,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### What changes for you
+- **Home › Availability** follows the common page frame: what to look at on top (what is down now, what stayed under 95 %), then the figures, each filtering the list, then the rows in one table to sort, with the outages in their own column. A thing no longer read (removed, paused) is no longer counted as « down now ». Fleet in figures stays its second tab.
 - **Backups** follow the common page frame, in three entries without the « View » level. **Diagnostic** opens with what to look at (nothing when all is well), then the figures, each opening the sets it counts, then the machines in one table to sort, the ones in trouble first: it replaces By machine, whose address still opens it. **Sets** keeps its search, its filters and its grouping by machine. **Add backups** has the same head and tabs as the other pages.
 - **Security › Exposed sites, SSH access and Network ports** are now tables to sort by any column, the weakest still first.
 - **Web traffic leaves Security for its own entry under Infrastructure**, between DNS and Cloudflare. Three pages: Diagnostic (what to look at, the requests per hour of each machine), Sites (every site in one table, to search, filter and sort) and Active addresses. Its alerts stay on the Diagnostic of Security, and the former address still opens it.
