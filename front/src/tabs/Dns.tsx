@@ -240,7 +240,10 @@ function AnswerCell({ r, ip }: Readonly<{ r: CompareRow; ip: string }>) {
 
 const VIEW_TONE: Record<DnsView, Tone> = { todo: "warn", waiting: "info", info: "off", ok: "ok", all: "off" };
 const VIEW_LABEL: Record<DnsView, string> = { todo: tx("À traiter"), waiting: tx("Attend la synchro"), info: tx("Info"), ok: tx("OK"), all: tx("Tout") };
-const NAME_FACETS: Facet<CompareRow>[] = [{ key: "view", label: tx("Verdict"), get: viewOfRow, name: (v) => VIEW_LABEL[v as DnsView], order: ["todo", "waiting", "info", "ok"], tone: (v) => VIEW_TONE[v as DnsView] }];
+const NAME_FACETS: Facet<CompareRow>[] = [
+  { key: "view", label: tx("Verdict"), get: viewOfRow, name: (v) => VIEW_LABEL[v as DnsView], order: ["todo", "waiting", "info", "ok"], tone: (v) => VIEW_TONE[v as DnsView] },
+  { key: "machine", label: tx("Machine"), get: (r) => (r.npmIp ? r.npm : "") },   // the one its NPM runs on
+];
 const nameText = (r: CompareRow) => [r.name, r.verdict, r.npm, r.answer].join(" ");
 const MAX_COLUMNS = 3;   // servers shown in a column of their own; beyond, their answers share one
 
