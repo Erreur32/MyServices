@@ -12,6 +12,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### What changes for you
+- **AI and agents › Overview becomes Diagnostic**, on the common page frame: what to look at on top, the figures with their history, each opening its page, then one line per AI service instead of a card. **Agents and MCP** is now three tables to sort (agents with their platforms, MCP servers, who talks to whom), and models can be searched.
 - **Tapo: the last 24 hours of the plugs, always empty until now, are read**: the curve shows, and the « 24 h maximum » is the real one instead of the power of the moment.
 - **Security › Overview becomes Diagnostic**, on the common page frame: what to look at on top (nothing at all when there is no finding), then the figures, each opening its page. The figures are no longer repeated above the other Security pages, which carry their own title.
 - **Smart home › Overview becomes Diagnostic**, on the common page frame: what to look at on top (a room to air, a device that does not answer, a low battery), the figures of the house, then every device in one list to search and sort. **Every brand (Netatmo, Home Assistant, Tapo) now has the same page**: one tab per kind of device (sensors, curves, shutters and blinds, heating; plugs, other devices), each a table to sort, the curve of the last 24 hours in the row. The coloured panels and the welcome sentences are gone, and a device is listed once.

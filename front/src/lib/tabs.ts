@@ -91,7 +91,7 @@ export const NAV: NavGroup[] = [
       sub("domotique-tapo", "domotique/tapo", "domotique", Plug, "Tapo", tapoInDomotique),   // hidden when Tapo only has cameras (Video page)
     ] },
     { id: "ai", hash: "ai", tab: "ai", icon: Bot, label: tx("IA et agents"), subs: [
-      sub("ai-overview", "ai/overview", "ai", LayoutDashboard, tx("Vue d'ensemble")),
+      sub("ai-overview", "ai/overview", "ai", Stethoscope, tx("Diagnostic")),
       sub("ai-models", "ai/models", "ai", Boxes, tx("Modèles"), (s) => aiModels(s).length > 0),
       sub("ai-agents", "ai/agents", "ai", Workflow, tx("Agents et MCP"), (s) => aiCards(s).some((c) => c.role === "agent" || c.role === "interface" || c.role === "mcp")),
       sub("ai-gpu", "ai/gpu", "ai", Cpu, "GPU", (s) => aiGpus(s).length > 0 || aiModels(s).some((m) => !!m.vram)),

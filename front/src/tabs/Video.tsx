@@ -13,20 +13,18 @@ import { plural, tx } from "../lib/i18n";
 import { sinceText } from "../lib/last24h";
 import { goTo, usePageView } from "../lib/route";
 import { cameraPlace, type CameraPlace, SLOW_DETECTOR_MS, STORAGE_FULL, streamAlerts, streamCameras, streamCards, streamFigures, streamFlows, streamHourly, streamRecent, streamRecorders, type CameraRow, type FlowRow, type StreamCard, type StreamRole, type RecorderRow, type StorageRow } from "../lib/video";
-import type { WatchLine } from "../lib/serviceCards";
 import { tapoUnseen } from "../lib/tapo";
 import { Badge, Chip, Dim, Empty, FilterSwitch, GradientFill, TableCard, Td, Th } from "../components/ui";
 import { Dot } from "../components/marks";
 import { FoldPanel } from "../components/FoldPanel";
-import { AddConnector } from "../components/FamilyCards";
-import { FilterRow, NameCell, PageFrame, type Issue } from "../components/PageFrame";
+import { FamilyTable, familyIssues, issuesHere } from "../components/FamilyCards";
+import { FilterRow, NameCell, PageFrame } from "../components/PageFrame";
 import { InfoNote } from "../components/InfoNote";
 import { HeadTags } from "../components/HeadTags";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { appIcon } from "../lib/appIcons";
 import { StatTile } from "../components/StatTile";
 import { FrigateStats } from "./FrigateStats";
-import { linkBtn } from "../lib/forms";
 
 const VIEWS = ["overview", "cameras", "flows", "recordings", "frigate"] as const;
 const ROLE: Record<StreamRole, string> = { nvr: tx("enregistreur"), relay: tx("relais"), live: tx("direct"), other: tx("autre") };
@@ -96,8 +94,6 @@ function RecentPanel({ recent }: Readonly<{ recent: ReturnType<typeof streamRece
   );
 }
 
-const toIssue = (a: WatchLine): Issue => ({ key: a.title, sev: a.tone === "bad" ? "bad" : "warn", title: a.title, detail: a.detail ?? "", href: a.hash });
-
 function Diagnostic({ head, cards, cams, admin, at }: Readonly<{ head: ReactNode; cards: StreamCard[]; cams: CameraRow[]; admin: boolean; at: string }>) {
   const f = streamFigures(cards, cams);
   const hourly = streamHourly(cards), recent = streamRecent(cards);
@@ -109,7 +105,7 @@ function Diagnostic({ head, cards, cams, admin, at }: Readonly<{ head: ReactNode
   const hourOf = (i: number) => new Date(stamp - (23 - i) * 3_600_000).getHours();   // bin 23 is the hour just gone
   const last = recent[0];
   const now = Date.now();
-  const issues = streamAlerts(cards).filter((a) => a.tone !== "off").map(toIssue);   // off: seen but not read, told on its line of the table
+  const issues = familyIssues(streamAlerts(cards));
   return (
     <PageFrame head={head} issues={issues} figures={<>
         {f.cameras > 0 && <StatTile n={`${f.filming}/${f.cameras}`} onClick={goTo("stream/cameras")} label={tx("Caméras qui filment")} tone={f.filming < f.cameras ? "warn" : undefined} sub={filmingSub(f.cameras, silent)} />}
@@ -118,7 +114,7 @@ function Diagnostic({ head, cards, cams, admin, at }: Readonly<{ head: ReactNode
         {last && <StatTile n={sinceText(last.t * 1000, now)} label={tx("Dernier événement")} sub={`${last.label} · ${last.camera}`} />}
         {f.fullest && <StatTile n={`${f.fullest.pct} %`} onClick={goTo("stream/recordings")} label={tx("Stockage")} tone={f.fullest.pct >= STORAGE_FULL ? "warn" : undefined} sub={f.fullest.card.title} />}
     </>}>
-      <Services cards={cards} admin={admin} />
+      <FamilyTable title={tx("Services vidéo")} cards={cards} roles={ROLE} content={contentText} icon={VideoIcon} admin={admin} />
       <div className="grid items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))]">
         {hourly && <HourlyPanel hourly={hourly} peak={peak} hourOf={hourOf} />}
         {labels.length > 0 && <ObjectsPanel labels={labels} />}
@@ -156,33 +152,6 @@ function contentText(c: StreamCard): string {
   if (s.streams) out.push(tx("{0} flux prêts sur {1}", s.streams.filter((x) => x.ready !== false).length, s.streams.length), plural(s.streams.reduce((t, x) => t + x.readers, 0), "lecteur"));
   if (s.live) out.push(s.live.online ? tx("à l'antenne, {0}", plural(s.live.viewers, "spectateur")) : tx("hors antenne"));
   return out.join(" · ") || "-";
-}
-
-const TONE_ORDER = ["bad", "warn", "off", "ok"];
-
-/** What a column of the services sorts on: the ones in trouble first */
-function serviceKey(c: StreamCard, k: string): string | number {
-  if (k === "state") return TONE_ORDER.indexOf(c.tone);
-  if (k === "machine") return (c.machine ?? c.ip ?? "").toLowerCase();
-  return k === "role" ? ROLE[c.role] : c.title.toLowerCase();
-}
-
-/** One line per video service, read or only seen by Services */
-function Services({ cards, admin }: Readonly<{ cards: StreamCard[]; admin: boolean }>) {
-  const { sorted, ...sort } = useSort(cards, serviceKey, "state");
-  const cells = (c: StreamCard): ReactNode[] => {
-    return [
-      <NameCell key="n" logo={appIcon([c.title, c.engine ?? "", c.conn?.label ?? ""])} icon={VideoIcon} name={c.title} sub={c.version} />,
-      <span key="r" className="text-muted">{ROLE[c.role]}</span>,
-      <span key="s" className="flex min-w-0 items-center gap-1.5"><Dot tone={c.tone} /><span className="truncate" title={c.state}>{c.state}</span></span>,
-      <span key="m" className="min-w-0"><span className="block truncate">{c.machine ?? "-"}</span>{c.ip && <span className="block font-mono text-xs text-dim">{c.ip}</span>}</span>,
-      <span key="c" className="text-muted">{contentText(c)}</span>,
-      <span key="a" className="flex justify-end gap-1.5">{c.prefill && admin && <AddConnector prefill={c.prefill} />}{c.serviceHash && <a href={c.serviceHash} className={linkBtn}>{tx("Fiche")}</a>}</span>,
-    ];
-  };
-  return <TableCard title={tx("Services vidéo")} tone="info" tableWidth="min-w-[860px]" zebra sort={sort}
-    cols={[{ label: tx("Service"), k: "name" }, { label: tx("Rôle"), k: "role", className: "w-32" }, { label: tx("État"), k: "state", className: "w-[16%]" }, { label: tx("Machine"), k: "machine", className: "w-[16%]" }, { label: tx("Contenu"), className: "w-[30%]" }, { label: "", className: "w-52" }]}
-    rows={sorted.map(cells)} rowKeys={sorted.map((c) => c.key)} />;
 }
 
 const LIVE_MAX_S = 300;   // the server stops a live feed after this long (routes/services.py)
@@ -455,7 +424,7 @@ function StorageBar({ st }: Readonly<{ st?: StorageRow }>) {
 function Recordings({ head, snap, cards, cams }: Readonly<{ head: ReactNode; snap: Snapshot; cards: StreamCard[]; cams: CameraRow[] }>) {
   const rows = useMemo(() => streamRecorders(cards, cams), [cards, cams]), noAccount = tapoUnseen(snap);
   const { sorted, ...sort } = useSort(rows, recorderKey, "");
-  const issues = streamAlerts(cards).filter((a) => a.hash === "#stream/recordings").map((a) => ({ ...toIssue(a), href: undefined }));
+  const issues = issuesHere(streamAlerts(cards), "#stream/recordings");
   const cells = (r: RecorderRow): ReactNode[] => [
     <NameCell key="n" logo={appIcon([r.card.title])} icon={HardDrive} name={r.card.title} sub={r.card.machine} />,
     <span key="c"><b className="font-semibold">{r.cams.length}</b><span className="block text-xs text-dim">{r.cams.map((c) => (c.also.length ? `${c.name} (${c.also.map((x) => x.name).join(", ")})` : c.name)).join(", ")}</span></span>,

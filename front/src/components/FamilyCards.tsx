@@ -1,16 +1,16 @@
-// The pieces the pages of one family of services share (« IA et agents », « Vidéo et caméras »): the « À surveiller » panel, one card per
-// service, and the button that opens the connector a service needs, already filled.
-import { LABEL_BAND } from "./DetailSection";
-import { Eye, Plug, type LucideIcon } from "lucide-react";
+// The pieces the pages of one family of services share (« IA et agents », « Vidéo et caméras »): the lines of « À regarder », the table of
+// the services of the family, and the button that opens the connector a service needs, already filled.
+import { Plug, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { appIcon } from "../lib/appIcons";
 import { openConnector, type Prefill } from "../lib/connectorPrefill";
-import { tx } from "../lib/i18n";
-import type { ServiceCard, WatchLine } from "../lib/serviceCards";
-import { Dot, Logo } from "./marks";
-import { FoldPanel } from "./FoldPanel";
-import { Badge, Dim } from "./ui";
+import { useSort } from "../lib/filter";
 import { linkBtn } from "../lib/forms";
+import { tx } from "../lib/i18n";
+import type { ServiceCard, Tone, WatchLine } from "../lib/serviceCards";
+import { Dot } from "./marks";
+import { NameCell, type Issue } from "./PageFrame";
+import { TableCard } from "./ui";
 
 /** Opens Connectors on the form of the connector this service needs, already filled with its address */
 export function AddConnector({ prefill }: Readonly<{ prefill: Prefill }>) {
@@ -21,47 +21,46 @@ export function AddConnector({ prefill }: Readonly<{ prefill: Prefill }>) {
   );
 }
 
-export function WatchPanel({ id, lines, admin }: Readonly<{ id: string; lines: WatchLine[]; admin: boolean }>) {
-  if (!lines.length) return null;
-  return (
-    <FoldPanel id={id} icon={Eye} title={tx("À surveiller")} count={lines.length} tone={lines.some((a) => a.tone === "bad") ? "bad" : "warn"}>
-      <ul className="flex flex-col [&>li:nth-child(even)]:bg-bg/50">
-        {lines.map((a) => (
-          <li key={a.title} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2">
-            <Dot tone={a.tone} />
-            <span className="min-w-0 flex-1"><b className="block font-semibold">{a.title}</b>{a.detail && <span className="text-sm text-muted">{a.detail}</span>}</span>
-            {a.prefill && admin && <AddConnector prefill={a.prefill} />}
-            {a.hash && <a href={a.hash} className={linkBtn}>{tx("Voir")}</a>}
-          </li>
-        ))}
-      </ul>
-    </FoldPanel>
-  );
+/** The lines of « À regarder » of a family page; a service seen but not read (off) is told on its line of the table instead */
+export const familyIssues = (lines: WatchLine[]): Issue[] => lines.filter((a) => a.tone !== "off")
+  .map((a) => ({ key: a.title, sev: a.tone === "bad" ? "bad" : "warn", title: a.title, detail: a.detail ?? "", href: a.hash }));
+
+/** The troubles of the page one is on: no link to itself */
+export const issuesHere = (lines: WatchLine[], hash: string): Issue[] => familyIssues(lines.filter((a) => a.hash === hash)).map((i) => ({ ...i, href: undefined }));
+
+/** A state: its dot and its words */
+export function StateCell({ tone, text }: Readonly<{ tone: Tone; text: string }>) {
+  return <span className="flex min-w-0 items-center gap-1.5"><Dot tone={tone} /><span className="truncate" title={text}>{text}</span></span>;
 }
 
-/** One service: its state, its figures (only what was read), the way to its Services page, and what else it leads to (`links`) */
-export function FamilyCard<R extends string>({ c, role, facts, links, icon: Fallback, admin }: Readonly<{
-  c: ServiceCard<R>; role: string; facts: [string, string][]; links?: ReactNode; icon: LucideIcon; admin: boolean;
+/** A service of the family: its logo, its name, its version under it */
+export function ServiceName({ c, icon }: Readonly<{ c: Pick<ServiceCard<string>, "title" | "engine" | "conn" | "version">; icon: LucideIcon }>) {
+  return <NameCell logo={appIcon([c.title, c.engine ?? "", c.conn?.label ?? ""])} icon={icon} name={c.title} sub={c.version} />;
+}
+
+/** What a sortable table puts on top: the ones in trouble */
+const TROUBLE_FIRST: Tone[] = ["bad", "warn", "off", "ok"];
+export const troubleKey = (tone: Tone): number => TROUBLE_FIRST.indexOf(tone);
+
+/** One line per service of the family, read or only seen by Services: its state, its machine, what it holds, the way to its page */
+export function FamilyTable<R extends string, C extends ServiceCard<R>>({ title, cards, roles, content, icon, admin }: Readonly<{
+  title: string; cards: C[]; roles: Record<R, string>; content: (c: C) => string; icon: LucideIcon; admin: boolean;
 }>) {
-  const icon = appIcon([c.title, c.engine ?? "", c.conn?.label ?? ""]);
-  return (
-    <article className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm h-56 ${c.unread ? "border-dashed border-line" : "border-line"}`}>
-      <div className="flex items-center gap-2 border-b border-line/60 bg-bg px-4 py-2.5">
-        <Dot tone={c.tone} />
-        {icon ? <Logo src={icon} /> : <Fallback size={14} className="text-muted" aria-hidden />}
-        <h2 className="min-w-0 truncate font-bold" title={c.title}>{c.title}</h2>
-        <Badge tone="off" outline>{role}</Badge>
-        <span className="ml-auto truncate text-xs text-dim" title={c.state}>{c.state}</span>
-      </div>
-      <dl className="relative grid flex-1 grid-cols-[9.5rem_minmax(0,1fr)] content-start py-2 text-sm before:absolute before:inset-y-0 before:left-0 before:w-[9.5rem] before:border-r before:border-line/60 before:bg-bg">
-        {facts.map(([k, v]) => <div key={k} className="contents"><dt className={`relative ${LABEL_BAND} px-4 py-1 text-muted`}>{k}</dt><dd className="truncate px-4 py-1 tabular-nums" title={v}>{v}</dd></div>)}
-      </dl>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line/60 px-4 py-2 text-sm">
-        {c.serviceHash && <a href={c.serviceHash} className={linkBtn}>{tx("Fiche du service")}</a>}
-        {c.prefill && admin && <AddConnector prefill={c.prefill} />}
-        {c.unread && !c.connector && <Dim>{tx("pas de connecteur pour cette appli")}</Dim>}
-        {links}
-      </div>
-    </article>
-  );
+  const keyOf = (c: C, k: string): string | number => {
+    if (k === "state") return troubleKey(c.tone);
+    if (k === "machine") return (c.machine ?? c.ip ?? "").toLowerCase();
+    return k === "role" ? roles[c.role] : c.title.toLowerCase();
+  };
+  const { sorted, ...sort } = useSort(cards, keyOf, "state");
+  const cells = (c: C): ReactNode[] => [
+    <ServiceName key="n" c={c} icon={icon} />,
+    <span key="r" className="text-muted">{roles[c.role]}</span>,
+    <StateCell key="s" tone={c.tone} text={c.state} />,
+    <span key="m" className="min-w-0"><span className="block truncate">{c.machine ?? "-"}</span>{c.ip && <span className="block font-mono text-xs text-dim">{c.ip}</span>}</span>,
+    <span key="c" className="text-muted">{content(c)}</span>,
+    <span key="a" className="flex justify-end gap-1.5">{c.prefill && admin && <AddConnector prefill={c.prefill} />}{c.serviceHash && <a href={c.serviceHash} className={linkBtn}>{tx("Fiche")}</a>}</span>,
+  ];
+  return <TableCard title={title} tone="info" tableWidth="min-w-[860px]" zebra sort={sort}
+    cols={[{ label: tx("Service"), k: "name" }, { label: tx("Rôle"), k: "role", className: "w-32" }, { label: tx("État"), k: "state", className: "w-[16%]" }, { label: tx("Machine"), k: "machine", className: "w-[16%]" }, { label: tx("Contenu"), className: "w-[30%]" }, { label: "", className: "w-52" }]}
+    rows={sorted.map(cells)} rowKeys={sorted.map((c) => c.key)} />;
 }
