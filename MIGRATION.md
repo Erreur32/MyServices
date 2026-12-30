@@ -5,7 +5,7 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
-## 0.76.0 → next version
+## 0.76.0 → 0.77.0
 
 **Nothing to do for the update itself.** No agent update.
 
