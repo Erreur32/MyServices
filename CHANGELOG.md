@@ -12,6 +12,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### What changes for you
+- **DNS › Overview becomes DNS › Diagnostic**, on the common page frame: what to look at on top (nothing when all is well), one line per server instead of a card, and the synchronisation detailed only when something is wrong with it. Domains and Records follow the same order.
 - **Network › Equipment and devices, redrawn**: two tabs (clients, devices), a small sortable table per access point or switch, what needs a look on top, figures that filter the list when clicked. What other pages already show (Internet access, UniFi equipment, network tools) is no longer repeated there.
 - **Network › UniFi tells the updates on offer** above its cards, with the installed version and the new one when UniFi gives it, and the equipment offline.
 - **Network › Internet box, redrawn and now first in the menu**: the picture or logo of the box, its brand and model, its state and rates at the top, then the curves on one chart and a card per subject. A Freebox also shows its fibre, Wi-Fi, local network, disk and virtual machines there.

@@ -57,7 +57,7 @@ export const NAV: NavGroup[] = [
       ]),
     ] },
     { id: "dns", hash: "dns", tab: "dns", icon: Network, label: tx("DNS"), subs: [
-      sub("dns-servers", "dns/servers", "dns", LayoutDashboard, tx("Vue d'ensemble")),
+      sub("dns-servers", "dns/servers", "dns", Stethoscope, tx("Diagnostic")),
       sub("dns-domains", "dns/domains", "dns", Globe, tx("Domaines")),
       sub("dns-records", "dns/records", "dns", List, tx("Enregistrements")),
     ] },

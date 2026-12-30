@@ -11,6 +11,7 @@ import { StatTile } from "../components/StatTile";
 import { Badge, Cards, ChipButton, Count, Dim, Empty, FilterBar, Table, Td, Th } from "../components/ui";
 import { ViewTabs, type TabDef } from "../components/ViewTabs";
 import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
+import { ipKey } from "../lib/format";
 import { plural, tx } from "../lib/i18n";
 import { WEAK_DBM, isWeak, networkIssues, type Row } from "../lib/networkRows";
 import { useStoredFlag } from "../lib/storedFlag";
@@ -38,7 +39,6 @@ const DEVICE_FACETS: Facet<Row>[] = [
   { key: "source", label: tx("Source"), get: (r) => r.source },
 ];
 const textOf = (r: Row) => [r.name, r.ip, r.mac, r.vendor, r.via, r.detail, r.machine ?? ""].join(" ");
-const ipKey = (ip: string) => ip.split(".").map((x) => x.padStart(3, "0")).join(".");
 
 /** What a column sorts on: the alphabet, the address in order, the numbers from the highest */
 function keyOf(r: Row, k: string): string | number {

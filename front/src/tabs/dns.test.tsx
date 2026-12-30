@@ -18,9 +18,9 @@ const page = (dns: { issues: unknown[]; waiting?: string[] }, anchor?: string) =
 const gap = { issues: [["ecart", "app.lan"]] };
 
 describe("DNS page", () => {
-  it("overview: what to look at with its cause, and a card per server with its tool and its settings", () => {
+  it("diagnostic: what to look at with its cause, and a line per server with its tool and its settings", () => {
     const html = page(gap);
-    for (const text of ["À traiter", "labo ne connaît pas ce nom", "AdGuard Home · 10.0.0.2", "CoreDNS · 10.0.0.3", "4 ms", "Régler", "#dns/records/10.0.0.3"]) expect(html).toContain(text);
+    for (const text of ["À regarder", "labo ne connaît pas ce nom", "AdGuard Home", "CoreDNS · Agent", "10.0.0.3", "4 ms", "Régler", "#dns/records/10.0.0.3"]) expect(html).toContain(text);
   });
   it("domains: one column per server, right and wrong answers told apart, a pending change on its own", () => {
     const html = page(gap, "domains");
@@ -38,7 +38,9 @@ describe("DNS page", () => {
     expect(html).toContain("AdGuard Home ×1");
     expect(html).not.toContain("domaine contrôlé");
     expect(html).toContain("Noms de machine");
-    expect(html).toContain("Voir les domaines");
-    expect(page({ issues: [] })).not.toContain("Voir les domaines");   // nothing to look at: no empty frame
+    expect(html).toContain('href="#dns/domains"');
+    const calm = page({ issues: [] });   // nothing to look at: neither the frame nor the detail of the sync
+    for (const text of ["À regarder", "Synchronisation"]) expect(calm).not.toContain(text);
+    expect(html).toContain("Synchronisation");   // a rule on one server only: the detail shows
   });
 });

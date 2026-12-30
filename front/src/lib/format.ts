@@ -97,3 +97,6 @@ export function appVersion(v?: string, released?: string | null): string {
   const where = `${branch[1]} · ${branch[2].slice(0, 7)}`;
   return released ? `v${released}+ · ${where}` : where;
 }
+
+/** An address as a text that sorts in the order of the network (10.0.0.9 before 10.0.0.10) */
+export const ipKey = (ip: string): string => ip.split(".").map((x) => x.padStart(3, "0")).join(".");
