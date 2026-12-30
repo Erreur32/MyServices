@@ -6,7 +6,7 @@ import { ALWAYS, serviceKey, type HiddenMap } from "../lib/servicesHidden";
 import type { ToolRow } from "../lib/installedTools";
 import type { Host } from "../types";
 import { Services, serviceIssues } from "./Services";
-import { toolIssues } from "./ServicesInstalled";
+import { ServicesInstalled, toolIssues } from "./ServicesInstalled";
 
 // Services and System binaries on the common page frame, rendered without a browser
 const host = (name: string, port: number, up: boolean): Host => ({ type: "local", id: port, name, ip: "10.0.0.2", port, enabled: true, backend: { up }, public: {}, domains: [], service: { name, kind: "docker" } } as unknown as Host);
@@ -48,6 +48,11 @@ describe("Services on the page frame", () => {
 describe("System binaries on the page frame", () => {
   it("the head, the filters, then one table to sort, whose names open the sheet", () => {
     inOrder(show("#services/installed"), ["Binaires système", 'aria-label="Rechercher"', "aria-sort", "Ouvrir la fiche de croc"]);
+  });
+  it("the GitHub quota is a figure, not a line above the page", () => {
+    const html = renderToStaticMarkup(<ServicesInstalled snap={{ me: { role: "admin" }, data: { hosts: [] }, health: { hosts: [], tools_github: { at: 1, asked: 3, ok: 3, none: 0, refused: 0, quota: false, unreachable: false, remaining: 43, limit: 60, token: false } } } as unknown as Snapshot} />);
+    inOrder(html, ["43/60", "sans jeton, par heure"]);
+    expect(html).not.toContain(">GitHub : sans jeton");
   });
   it("one line per kind of trouble, the hidden and muted ones left out", () => {
     const row = (id: string, o: object) => ({ id, label: id, machine: "srv", shown: "ok", down: false, hidden: false, muted: false, ...o }) as unknown as ToolRow;

@@ -4,7 +4,7 @@
 import { BellOff, EyeOff, Package, Plus, RotateCcw } from "lucide-react";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import type { Snapshot } from "../api";
-import type { Host } from "../types";
+import type { GithubStatus, Host } from "../types";
 import { Copyable } from "../components/form";
 import { HeadTags } from "../components/HeadTags";
 import { InfoNote } from "../components/InfoNote";
@@ -212,6 +212,12 @@ function useToolFilters(all: ToolRow[]) {
   return { f, filters, showHidden, machines: new Set(all.map((r) => r.machine)).size };
 }
 
+/** What is left of the GitHub quota, which gives the latest releases; the whole sentence on hover */
+function GithubTile({ g, note }: Readonly<{ g: GithubStatus; note: { text: string; tone?: "warn" } }>) {
+  const left = g.remaining != null && g.limit != null ? `${g.remaining}/${g.limit}` : "-";
+  return <StatTile n={left} label={tx("Requêtes GitHub restantes")} sub={g.token ? tx("avec jeton, par heure") : tx("sans jeton, par heure")} hint={note.text} tone={note.tone} />;
+}
+
 export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
   const prefs = useToolPrefs(), admin = snap.me.role === "admin";
   const all = useMemo(() => toolRows(snap.health, prefs), [snap.health, prefs]);
@@ -237,14 +243,15 @@ export function ServicesInstalled({ snap }: Readonly<{ snap: Snapshot }>) {
     <>
       {note && !note.ok && <InfoNote tone="warn">{note.text}</InfoNote>}
       {pending.length > 0 && <InfoNote>{askedText(pending)}</InfoNote>}
-      {github && <InfoNote tone={github.tone}>{github.text}</InfoNote>}
+      {github?.tone && <InfoNote tone={github.tone}>{github.text}</InfoNote>}   {/* a real trouble, with what to do; the quota alone is a figure */}
       {unread.length > 0 && <InfoNote tone="warn">{tx("Agent à mettre à jour (version 12 ou plus) pour lire ses logiciels : {0}.", unread.join(", "))}</InfoNote>}
     </>
   );
-  const figures = all.length > 0 && FILTERS.map(([k, label, test]) => {
+  const states = all.length > 0 && FILTERS.map(([k, label, test]) => {
     const n = kept.filter(test).length;
     return <StatTile key={k} n={n} label={label} tone={n || k === "ok" ? FIGURE_TONE[k] : undefined} pressed={alone(k)} onClick={n || alone(k) ? () => only(alone(k) ? {} : { state: [k] }) : undefined} />;
   });
+  const figures = (all.length > 0 || github) && <>{states}{github && <GithubTile g={snap.health!.tools_github!} note={github} />}</>;
   return (
     <PageFrame head={head} issues={toolIssues(all, show)} look={notes} figures={figures}>
       <ToolTable rows={f.shown} filters={filters} hosts={snap.data.hosts} pick={pick} empty={empty} />

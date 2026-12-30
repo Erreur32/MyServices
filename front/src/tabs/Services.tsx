@@ -3,12 +3,11 @@
 // edited with its pencil. The plumbing stays folded at the bottom. #services/fresh (Data sources › Discovery): the services newly seen (admin).
 import { scoreTone } from "../lib/figureTones";
 import { usePageView } from "../lib/route";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ExternalLink, Eye, EyeOff, Globe, Layers, Plus, Server, SlidersHorizontal, Boxes, Sparkles } from "lucide-react";
+import { AlertTriangle, ChevronDown, ExternalLink, Eye, EyeOff, Globe, Layers, Plus, Server, SlidersHorizontal, Boxes, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { send, type Snapshot } from "../api";
 import { ListCard, useListFilters } from "../components/ListFilters";
-import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
-import { ipNum } from "../lib/format";
+import { useFilter, type Facet, type Selected } from "../lib/filter";
 import { Dot, Logo } from "../components/marks";
 import { appIcon, faviconUrl, serviceIcon } from "../lib/appIcons";
 import { LetterAvatar } from "../components/LetterAvatar";
@@ -32,7 +31,7 @@ import { PageFrame, type Issue } from "../components/PageFrame";
 import { NewServices } from "../components/NewServices";
 import { ManualActions, ManualService, type ManualInitial } from "../components/ManualService";
 import { StatTile } from "../components/StatTile";
-import { input, linkBtn, nameLink, primary, quiet } from "../lib/forms";
+import { linkBtn, nameLink, primary, quiet } from "../lib/forms";
 import { LeaveAsk, PageExit } from "../components/BackButton";
 import { ServicesInstalled } from "./ServicesInstalled";
 import { serviceUpdate, toolRows, useToolPrefs, type ServiceUpdate, type ToolRow } from "../lib/installedTools";
@@ -181,6 +180,7 @@ function HideToggle({ r, hidden, watched }: Readonly<{ r: Host; hidden: boolean;
   return <button type="button" className={`${ROW_BUTTON} !border-ok/50 !text-ok`} title={tip} aria-label={tx("Masquer des alertes")} onClick={toggle}><Eye size={16} aria-hidden /></button>;   // open eye in green: followed, crossed eye in orange: hidden, the state at a glance
 }
 
+const TONE_ORDER = ["bad", "warn", "ok", "off"];
 const SERVICE_VIEWS = ["watch", "all", "fresh", "item", "edit", "manual", "new", "installed"] as const;
 /** #services/all/<key>: that service's card opened on that place; #services/manual/<key>: the settings of a declared one. #services/item and #services/edit were pages of their own: they lead to the card */
 const servicePage = (view: string, r: Host) => `services/${view}/${encodeURIComponent(keyOfRow(r))}`;
@@ -495,17 +495,8 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   // Everything shows by default; a filter asked elsewhere (home page counter, machine) is kept as it is
   const f = useFilter(groups, facets, text, route.startsWith("#services/watch") ? { alert: ["on"] } : initial);   // the old « To watch » address: the alerts
   const [byMachine, setByMachine] = useByMachine(), [techOpen, setTechOpen] = useState(false);
-  const keyOf = useCallback((g: ServiceGroup, k: string): string | number => {
-    const r = g.hosts[0];
-    switch (k) {
-      case "status": return ["bad", "warn", "ok", "off"].indexOf(g.tone);
-      case "machine": return (g.machines[0] || "~").toLowerCase();
-      case "target": return r?.ip ? ipNum(r.ip) * 65536 + (r.port || 0) : Number.MAX_SAFE_INTEGER;
-      default: return g.name.toLowerCase();
-    }
-  }, []);
-  const sort = useSort(f.shown, keyOf, "status");
-  const shownReal = sort.sorted.filter((g) => !g.tech), shownTech = sort.sorted.filter((g) => g.tech);
+  const sorted = useMemo(() => f.shown.toSorted((a, b) => TONE_ORDER.indexOf(a.tone) - TONE_ORDER.indexOf(b.tone)), [f.shown]);   // trouble first
+  const shownReal = sorted.filter((g) => !g.tech), shownTech = sorted.filter((g) => g.tech);
   const [focusKey, focused] = pointedService(route, groups);
   const agentsOf = (g: ServiceGroup) => hubAgents(groupHubs(g, tools), tools, snap.data.hosts);
   const card = (g: ServiceGroup) => <ServiceCard key={g.key} g={g} upd={serviceUpdate(g.cards, snap.health)} agents={hubCounts(agentsOf(g))} />;
@@ -517,16 +508,10 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   const every = figures(snap.data.hosts), watchAll = toWatch(snap.data.hosts), admin = snap.me.role === "admin";   // the tiles leave out the services hidden from « To watch », the header counts them all
   const watchKeys = new Set(watchAll.map(keyOfRow));
   const real = groups.filter((g) => !g.tech).length;
-  const filters = useListFilters({ ...f, shown: shownReal, total: real }, { placeholder: tx("Nom, domaine, IP…"), menus: ["machine", "cat", "app", "kind", "check"], aside: <>
-    <span className="inline-flex shrink-0 items-center gap-1">
-      <select aria-label={tx("Trier par")} value={sort.key} onChange={(e) => sort.by(e.target.value)} className={`${input.replace("w-full", "w-auto")} h-8 !px-2 !py-0`}>
-        {[["status", tx("État")], ["name", tx("Nom")], ["machine", tx("Machine")], ["target", tx("Adresse")]].map(([k, label]) => <option key={k} value={k}>{tx("Trier : {0}", label)}</option>)}
-      </select>
-      <button type="button" onClick={() => sort.by(sort.key)} className="rounded-lg border border-line p-2 text-link hover:bg-link/10" title={tx("Inverser l'ordre")} aria-label={tx("Inverser l'ordre")}>{sort.asc ? <ArrowUp size={14} aria-hidden /> : <ArrowDown size={14} aria-hidden />}</button>
-    </span>
+  const filters = useListFilters({ ...f, shown: shownReal, total: real }, { placeholder: tx("Nom, domaine, IP…"), menus: ["machine", "cat", "app", "kind", "check"], aside: (
     <fieldset className="m-0 inline-flex gap-1.5 border-0 p-0" aria-label={tx("Affichage")}>
       {viewButton(!byMachine, tx("Par application"), Layers, false)}{viewButton(byMachine, tx("Par machine"), Server, true)}
-    </fieldset></> });
+    </fieldset>) });
   const view = usePageView(route, "services", SERVICE_VIEWS, "all");   // « To watch » is no longer a page: the alerts are a filter of the list
   const pageKey = route.split("/")[2] ?? "", moved = view === "item" || view === "edit";
   useEffect(() => { if (moved) location.replace(`#services/all/${pageKey}`); }, [moved, pageKey]);
