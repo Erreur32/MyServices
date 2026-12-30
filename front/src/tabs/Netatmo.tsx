@@ -1,12 +1,12 @@
-// « Domotique › Netatmo »: the state of the house, the 24 hours of every sensor in view, what to deal with, then the shutters and the heating
-// (the cameras: one line leading to the Video page).
+// « Domotique › Netatmo »: what to look at, the 24 hours of every sensor, the rooms one by one, then the shutters and the heating (the
+// cameras: one line leading to the Video page). The figures of the house are on the Diagnostic.
 import { House } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { read, type Snapshot } from "../api";
 import { CamerasLink } from "../components/CamerasLink";
+import { PageFrame } from "../components/PageFrame";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
-import { StatTile } from "../components/StatTile";
-import { batteryTone, co2Pin, house, houseSource, linePath, measures, moduleState, scaleOf, shutterState, type HouseTone, type Point } from "../lib/domotique";
+import { batteryTone, co2Pin, house, houseIssues, houseSource, linePath, measures, moduleState, scaleOf, shutterState, type HouseTone, type Point } from "../lib/domotique";
 import { appIcon } from "../lib/appIcons";
 import { dateTime } from "../lib/format";
 import { plural, tx } from "../lib/i18n";
@@ -235,15 +235,7 @@ export function Netatmo({ snap }: Readonly<{ snap: Snapshot }>) {
   const h = house(snap), curves = useCurves(h.sensors), src = houseSource(snap) ?? { name: "Netatmo", logo: "netatmo" };   // Home Assistant when it is the only source
   const colors = new Map(h.sensors.map((m, i) => [m.id ?? m.name, COLORS[i % COLORS.length]]));
   return (
-    <div className="flex flex-col gap-5 py-4">
-      <PageHead icon={House} logo={appIcon([src.logo])} title={src.name} tags={null} actions={snap.me.role === "admin" ? <ConnectorsLink types={["netatmo"]} /> : undefined} />
-      <section>
-        <h2 className="text-2xl font-extrabold leading-tight sm:text-3xl">{h.title}</h2>
-        <p className="mt-1.5 text-[15px] text-muted">{h.text}</p>
-      </section>
-      <nav className="flex gap-2.5 overflow-x-auto pb-1" aria-label={tx("Chiffres clés")}>
-        {h.tiles.map((t) => <StatTile key={t.label} n={t.value} label={t.label} sub={t.sub} tone={t.tone} />)}
-      </nav>
+    <PageFrame issues={houseIssues(h)} head={<PageHead icon={House} logo={appIcon([src.logo])} title={src.name} tags={null} actions={snap.me.role === "admin" ? <ConnectorsLink types={["netatmo"]} /> : undefined} />}>
       <div className="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
         {METRICS.map((mt) => <Chart key={mt.key} metric={mt} sensors={h.sensors.filter((m) => typeof m.values[mt.key] === "number")} curves={curves} colors={colors} />)}
       </div>
@@ -262,6 +254,6 @@ export function Netatmo({ snap }: Readonly<{ snap: Snapshot }>) {
         )}
       </div>
       <CamerasLink n={h.cameras.length} />
-    </div>
+    </PageFrame>
   );
 }

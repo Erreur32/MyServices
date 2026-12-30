@@ -1,17 +1,19 @@
-// « Domotique › Tapo »: plugs with their power and energy, the other devices, then the table of everything the account shows but the cameras
+// « Domotique › Tapo »: what to look at, the consumption, the plugs with their power and energy, the other devices, then the table of everything the account shows but the cameras
 // (one line leading to the Video page, where they are).
 import { Plug } from "lucide-react";
 import type { Snapshot } from "../api";
 import { CamerasLink } from "../components/CamerasLink";
+import { HeadTags } from "../components/HeadTags";
+import { PageFrame } from "../components/PageFrame";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { StatTile } from "../components/StatTile";
-import { SortTh } from "../components/ui";
+import { Empty, SortTh } from "../components/ui";
 import { useSort } from "../lib/filter";
 import { ipNum } from "../lib/format";
 import { appIcon } from "../lib/appIcons";
 import { linePath, scaleOf } from "../lib/domotique";
 import { LOCALE, plural, tx } from "../lib/i18n";
-import { tapoGroups, tapoState, tapoSummary, wifiBars, type TapoTone } from "../lib/tapo";
+import { tapoGroups, tapoIssues, tapoSummary, wifiBars, type TapoTone } from "../lib/tapo";
 import type { TapoDevice } from "../types";
 
 // Tapo's turquoise
@@ -19,7 +21,6 @@ const TEAL = "#4acbd6";
 const PANEL = "overflow-hidden rounded-2xl border border-[#4acbd6]/30 bg-card/70 shadow-sm";
 const HEAD = "flex items-baseline justify-between gap-3 border-b border-[#4acbd6]/30 bg-[#4acbd6]/10 px-4 py-2.5";
 const CARD = "flex min-w-0 flex-col gap-2.5 rounded-2xl border border-[#4acbd6]/30 bg-card px-3.5 py-3 shadow-sm";
-const BORDER: Record<string, string> = { bad: "border-bad", warn: "border-warn" };
 const TRACK = "relative h-2 rounded-full bg-muted/20";
 const TEXT: Record<TapoTone, string> = { ok: "text-ok", warn: "text-warn", bad: "text-bad" };
 const DOT: Record<TapoTone, string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad" };
@@ -111,19 +112,6 @@ function OtherCard({ d }: Readonly<{ d: TapoDevice }>) {
   );
 }
 
-function Banner({ snap, devices }: Readonly<{ snap: Snapshot; devices: number }>) {
-  const st = tapoState(snap), text = ({ ok: tx("Compte Tapo connecté"), warn: tx("Dernière lecture ancienne") } as Record<string, string>)[st.tone] ?? st.message;
-  return (
-    <div className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card px-4 py-3 ${BORDER[st.tone] ?? "border-line"}`}>
-      <div className="flex flex-wrap gap-x-8 gap-y-1">
-        <div><span className="block text-[11px] text-muted">{tx("Connecteur")}</span><b className={`text-[13px] ${TEXT[st.tone]}`}>{text}</b></div>
-        <div><span className="block text-[11px] text-muted">{tx("Appareils trouvés")}</span><b className="text-[13px]">{devices}</b></div>
-      </div>
-      <span className="rounded-full border border-[#4acbd6]/35 bg-[#4acbd6]/10 px-2.5 py-0.5 text-[11.5px] font-bold text-[#0b8f9b] dark:text-[#4acbd6]">{tx("lecture seule")}</span>
-    </div>
-  );
-}
-
 const TH = "bg-bg2 px-3 py-2 text-left text-[11px] font-semibold text-muted";
 
 const tapoKey = (d: TapoDevice, k: string): string | number => {
@@ -134,30 +122,17 @@ const tapoKey = (d: TapoDevice, k: string): string | number => {
 };
 
 export function Tapo({ snap }: Readonly<{ snap: Snapshot }>) {
-  const s = tapoSummary(snap)!, g = tapoGroups(snap), online = g.home.filter((d) => d.online).length;
+  const s = tapoSummary(snap)!, g = tapoGroups(snap);
   const { sorted: devices, ...sort } = useSort(g.home, tapoKey, "");
   const th = (k: string, label: string) => <SortTh k={k} sort={sort} className={TH}>{label}</SortTh>;
   return (
-    <div className="flex flex-col gap-5 py-4">
-      <PageHead icon={Plug} logo={appIcon(["tapo"])} title="Tapo" tags={null} actions={snap.me.role === "admin" ? <ConnectorsLink types={["tapo"]} /> : undefined} />
-      <section>
-        <h2 className="text-2xl font-extrabold leading-tight sm:text-3xl">{g.home.length ? tx("{0} appareils Tapo, {1} en ligne.", g.home.length, online) : tx("Aucun appareil Tapo lu pour le moment.")}</h2>
-        <p className="mt-1.5 text-[15px] text-muted">{tx("Prises avec leur consommation et autres appareils, lus sur ton réseau avec ton compte Tapo.")}</p>
-      </section>
-      <Banner snap={snap} devices={g.home.length} />
-      {s.problems.length > 0 && (
-        <section className={PANEL} aria-label={tx("À traiter")}>
-          <div className={HEAD}><h2 className="text-sm font-bold">{tx("À traiter")}</h2></div>
-          <ul className="px-4 py-2">{s.problems.map((p) => <li key={p} className="py-1 text-sm font-semibold">{p}</li>)}</ul>
-        </section>
-      )}
-      {g.home.length > 0 && (
-        <nav className="flex gap-2.5 overflow-x-auto pb-1" aria-label={tx("Chiffres clés")}>
-          {s.watts !== null && <StatTile n={`${n(s.watts)} W`} label={tx("Consommation maintenant")} sub={plural(g.plugs.filter((d) => d.on && d.power_w != null).length, "prise allumée", "prises allumées")} />}
-          {s.today_kwh !== null && <StatTile n={`${n(s.today_kwh, 2)} kWh`} label={tx("Aujourd'hui")} sub={tx("depuis minuit")} />}
-          {s.month_kwh !== null && <StatTile n={`${n(s.month_kwh, 1)} kWh`} label={tx("Ce mois")} sub={tx("depuis le 1er")} />}
-        </nav>
-      )}
+    <PageFrame issues={tapoIssues(snap)} figures={g.home.length > 0 && <>
+      {s.watts !== null && <StatTile n={`${n(s.watts)} W`} label={tx("Consommation maintenant")} sub={plural(g.plugs.filter((d) => d.on && d.power_w != null).length, "prise allumée", "prises allumées")} />}
+      {s.today_kwh !== null && <StatTile n={`${n(s.today_kwh, 2)} kWh`} label={tx("Aujourd'hui")} sub={tx("depuis minuit")} />}
+      {s.month_kwh !== null && <StatTile n={`${n(s.month_kwh, 1)} kWh`} label={tx("Ce mois")} sub={tx("depuis le 1er")} />}
+    </>}
+      head={<PageHead icon={Plug} logo={appIcon(["tapo"])} title="Tapo" tags={<HeadTags counts={[plural(g.home.length, "appareil")]} at={snap.data.generated} />} actions={snap.me.role === "admin" ? <ConnectorsLink types={["tapo"]} /> : undefined} />}>
+      {!g.home.length && <Empty>{tx("Aucun appareil Tapo lu pour le moment.")}</Empty>}
       {g.plugs.length > 0 && (
         <section aria-label={tx("Prises connectées")}>
           <h2 className="mb-2.5 text-base font-bold">{tx("Prises connectées")}</h2>
@@ -190,6 +165,6 @@ export function Tapo({ snap }: Readonly<{ snap: Snapshot }>) {
           </div>
         </section>
       )}
-    </div>
+    </PageFrame>
   );
 }

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
 import type { NetatmoModule } from "../types";
-import { batteryTone, deviceRows, notCameras, co2Pin, curveRows, hasDomotique, house, houseSource, linePath, measures, moduleState, scaleOf, shutterState } from "./domotique";
+import { batteryTone, deviceRows, notCameras, co2Pin, curveRows, hasDomotique, house, houseIssues, houseSource, linePath, measures, moduleState, scaleOf, shutterState } from "./domotique";
 
 const mod = (o: Partial<NetatmoModule>): NetatmoModule => ({ name: "x", reachable: true, battery: null, low: false, values: {}, ...o });
 const snap = (modules: NetatmoModule[], problems: string[] = []) => ({ data: { services_status: [{ connector: "netatmo", modules, problems }] } }) as unknown as Snapshot;
@@ -30,8 +30,7 @@ describe("house page", () => {
     expect([h.sensors.length, h.shutters.length, h.cameras.length, h.others.length]).toEqual([2, 1, 1, 1]);
     expect(h.tiles.find((t) => t.label === "Intérieur")?.value).toBe("22°");
     expect(h.tiles.find((t) => t.label === "CO2 le plus haut")?.tone).toBe("warn");
-    expect(h.title).toBe("1 point à regarder dans ta maison.");
-    expect(h.text).toContain("Salon");
+    expect(houseIssues(h).map((x) => x.title)).toEqual(["Pièce à aérer : Salon", ...h.problems]);
   });
 
   it("reads what Home Assistant knows, unless the direct connector is there", () => {

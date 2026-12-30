@@ -86,7 +86,7 @@ export const NAV: NavGroup[] = [
       sub("stream-frigate", "stream/frigate", "stream", Gauge, tx("Frigate"), (s) => (s.data.services_status ?? []).some((c) => c.connector === "frigate" && !!c.frigate)),
     ] },
     { id: "domotique", hash: "domotique/overview", tab: "domotique", icon: House, label: tx("Domotique"), subs: [
-      sub("domotique-overview", "domotique/overview", "domotique", LayoutDashboard, tx("Vue d'ensemble")),
+      sub("domotique-overview", "domotique/overview", "domotique", Stethoscope, tx("Diagnostic")),
       sub("domotique-netatmo", "domotique/netatmo", "domotique", House, "Netatmo", hasDomotique),   // Netatmo, or the house read through Home Assistant
       sub("domotique-tapo", "domotique/tapo", "domotique", Plug, "Tapo", tapoInDomotique),   // hidden when Tapo only has cameras (Video page)
     ] },

@@ -15,7 +15,7 @@ const snap = {
 describe("Tapo page", () => {
   it("shows the plug figures and the table, the cameras only as a link to the Video page", () => {
     const html = renderToStaticMarkup(<Tapo snap={snap} />);
-    for (const text of ["Prise bureau", "86", "1,84 kWh", "142 W", "192.0.2.21", "Compte Tapo connecté", "2 appareils Tapo", "1 caméra : voir Vidéo et caméras", "#stream/cameras"]) expect(html).toContain(text);
+    for (const text of ["Prise bureau", "86", "1,84 kWh", "142 W", "192.0.2.21", "2 appareils", "1 caméra : voir Vidéo et caméras", "#stream/cameras"]) expect(html).toContain(text);
     expect(html).not.toContain("C310");
   });
 

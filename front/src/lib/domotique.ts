@@ -1,6 +1,7 @@
 // « Domotique » page: what the Netatmo connector (else Home Assistant) read, put in the order of a house (figures, sensors room by room, shutters,
 // heating). The cameras are counted only: they are shown on the Video and cameras page.
 import type { Snapshot } from "../api";
+import type { Issue } from "../components/PageFrame";
 import type { HouseCurves, NetatmoModule } from "../types";
 import { LOCALE, plural, tx } from "./i18n";
 import { tapoDevices } from "./tapo";
@@ -77,8 +78,6 @@ function co2Tone(ppm: number): HouseTone {
   return ppm > 1000 ? "warn" : "ok";
 }
 
-const pointsText = (n: number) => (n === 1 ? tx("1 point") : tx("{0} points", n));
-
 export function house(snap: Snapshot) {
   const list = rows(snap), modules = list.flatMap((c) => (c.modules ?? []).map((m) => ({ ...m, source: { connector: c.connector ?? "", name: c.instance ?? "" } })));
   const of = (types: string[]) => modules.filter((m) => types.includes(m.type ?? ""));
@@ -95,13 +94,19 @@ export function house(snap: Snapshot) {
   if (noise.length) tiles.push({ label: tx("Bruit"), value: `${num(Math.max(...noise))} dB` });
   if (pressure.length) tiles.push({ label: tx("Pression"), value: `${num(pressure[0])} hPa` });
   if (rain.length) tiles.push({ label: tx("Pluie sur 24 h"), value: `${num(rain[0], 1)} mm` });
-  const problems = notCameras(list.flatMap((c) => c.problems ?? []), cameras.map((m) => m.name)), home = modules.length - cameras.length;
+  const problems = notCameras(list.flatMap((c) => c.problems ?? []), cameras.map((m) => m.name));
   return {
     tiles, problems, sensors, shutters, blinds, cameras, rooms: list.flatMap((c) => c.rooms ?? []), pictures: list.some((c) => c.connector === "netatmo" || c.stream?.snapshot),
     others: modules.filter((m) => !sensors.includes(m) && !covers.includes(m) && !cameras.includes(m)),
-    title: problems.length ? tx("{0} à regarder dans ta maison.", pointsText(problems.length)) : tx("Tout va bien dans ta maison."),
-    text: worst > 1000 ? tx("L'air est à aérer : {0}.", co2?.name) : tx("{0} appareils suivis.", home),
+    air: co2 && worst > 1000 ? { name: co2.name, ppm: worst, tone: co2Tone(worst) } : null,
   };
+}
+
+/** What to look at in the house: the air to renew, then what the connector reports (`href`: from another page than the house's own) */
+export function houseIssues({ air, problems }: ReturnType<typeof house>, href?: string): Issue[] {
+  const out: Issue[] = problems.map((p) => ({ key: p, sev: "warn", title: p, detail: "", href }));
+  if (air) out.unshift({ key: "air", sev: air.tone === "bad" ? "bad" : "warn", title: tx("Pièce à aérer : {0}", air.name), detail: `CO2 ${num(air.ppm)} ppm`, href });
+  return out;
 }
 
 /** A shutter's position in words (Netatmo: 0 closed, 100 open) */
