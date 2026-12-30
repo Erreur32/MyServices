@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Snapshot } from "../api";
 import { Sidebar } from "./Sidebar";
 
@@ -8,9 +8,13 @@ const snap = (over: Record<string, unknown> = {}): Snapshot =>
     machine_list: [{ info: { sshd: true } }], hosts: [], services_status: [], containers: [], network: [{ unifi: {} }], virtualization: [], security: [{ id: "x" }], dns: null, ...over,
   } } as unknown as Snapshot);
 const noop = () => undefined;
+/** The folded groups this browser kept, for one test */
+const keepFolds = (folds: Record<string, boolean>) => vi.stubGlobal("localStorage", { getItem: (k: string) => (k === "ms.nav.groups" ? JSON.stringify(folds) : "0") });
+afterEach(() => vi.unstubAllGlobals());
 
 describe("Sidebar", () => {
   it("les groupes et leurs entrées, dans l'ordre", () => {
+    keepFolds({ collect: false });
     const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
     const order = ["MyServices", "En bref", ">Accueil<", "Infrastructure", "Machines", "Réseau", "Applications", ">Services<", "Protection", "Sécurité", "Sauvegardes", "Sources de données", "Connecteurs", "Agents et SSH", "Tâches et horaires", "Administration"].map((l) => html.indexOf(l));
     expect(order.every((i) => i >= 0)).toBe(true);
@@ -21,16 +25,37 @@ describe("Sidebar", () => {
     expect(html).toContain('href="#settings/connectors"');   // a category of the Collection group: its name opens its first page
     expect(html).toContain('href="#settings/tasks"');
   });
-  it("the title of each group folds its pages; Administration is folded at first, its dots on its title", () => {
+  it("the title of each group folds its pages; the settings of the app are folded at first, their dots on its title", () => {
     const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{ access: { crit: ["x"] } }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
     const titles = [...html.matchAll(/<button[^>]*aria-expanded="(true|false)"[^>]*bg-line\/50[^>]*><span[^>]*>([^<]+)<\/span>(.*?)<\/button>/g)].map((m) => [m[2], m[1], m[3].includes("bg-bad")]);
-    expect(titles).toEqual([["En bref", "true", false], ["Infrastructure", "true", false], ["Applications", "true", false], ["Protection", "true", false], ["Sources de données", "true", false], ["Administration", "false", true]]);
+    expect(titles).toEqual([["En bref", "true", false], ["Infrastructure", "true", false], ["Applications", "true", false], ["Protection", "true", false], ["Sources de données", "false", false], ["Administration", "false", true]]);
     expect(html).not.toContain("Comptes et accès");
   });
-  it("the version next to the logo for a release only; the fold button has no text", () => {
-    const draw = (version: string) => renderToStaticMarkup(<Sidebar snap={{ ...snap(), me: { role: "admin", version } } as unknown as Snapshot} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
+  it("the settings of the app sit in their own zone, Services stays with the applications; no zone for a viewer", () => {
+    keepFolds({ collect: false });
+    const draw = (role: string) => renderToStaticMarkup(<Sidebar snap={{ ...snap(), me: { role } } as unknown as Snapshot} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
+    const [network, settings] = draw("admin").split("zone-app");
+    expect(network).toContain(">Services<");
+    expect(network).toContain("Sauvegardes");
+    expect(network).not.toContain("Connecteurs");
+    for (const l of ["Réglages application", "Sources de données", "Connecteurs", "Administration"]) expect(settings).toContain(l);
+    expect(network).toMatch(/flex-1"><\/span><section[^>]*class="$/);   // a spacer keeps the zone at the bottom when the groups are folded
+    expect(draw("viewer")).not.toContain("zone-app");
+  });
+  it("groups folded one after the other touch: no space left above the next title", () => {
+    keepFolds({ infrastructure: true, apps: true, collect: false });
+    const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
+    const tight = [...html.matchAll(/<button[^>]*class="nav-group([^"]*)"[^>]*><span[^>]*>([^<]+)</g)].filter((m) => m[1].includes("-mt-[3px]")).map((m) => m[2]);
+    expect(tight).toEqual(["Applications", "Protection"]);
+  });
+  it("the published version at the foot of the menu, the date and time, GitHub on its notes; the fold button has no text", () => {
+    const draw = (version: string, released?: string) => renderToStaticMarkup(<Sidebar snap={{ ...snap(), me: { role: "admin", version, released } } as unknown as Snapshot} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
     expect(draw("v0.76.0-8bb46cc")).toContain(">v0.76.0<");
+    expect(draw("v0.76.0-8bb46cc")).toMatch(/<a href="#about"[^>]*>v0\.76\.0<.*releases\/tag\/v0\.76\.0"/);
+    expect(draw("dev", "v0.78.0")).toContain(">v0.78.0<");   // a development image: the last one published, its own stays in the header
+    expect(draw("dev", "0.78.0")).toContain(">v0.78.0<");   // the label of an image may leave the « v » out
     expect(draw("dev")).not.toContain(">dev<");
+    expect(draw("dev")).toMatch(/<time [^>]*>\d\d\/\d\d,? \d\d:\d\d<\/time><a href="https:\/\/github\.com\/Erreur32\/MyServices"/);   // no published version known: the project
     expect(draw("dev")).toContain('aria-label="Réduire le menu"');
     expect(draw("dev")).not.toContain("Réduire le menu</button>");
   });
@@ -39,6 +64,7 @@ describe("Sidebar", () => {
     expect(html).toContain("Voir les problèmes");
   });
   it("une pastille sur l'entrée Connecteurs quand un connecteur est en alerte, et aucune sur l'onglet", () => {
+    keepFolds({ collect: false });
     const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{ connectors: { warn: ["Connecteur **npm** (npm) : boom"] } }} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
     const dot = html.indexOf("Voir ce qui est à surveiller");
     expect(dot).toBeGreaterThan(html.indexOf("Connecteurs"));

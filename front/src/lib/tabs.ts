@@ -21,7 +21,7 @@ import { hasStream, streamCameras, streamCards, streamFlows } from "./video";
 /** One entry of the side menu: the address it opens (without « # »), the tab it belongs to (visibility, alert dot), an extra
  *  condition (`show`) for an entry that only exists when a tool was found, and its sub-pages (`subs`), listed under it while it is open. */
 export interface NavItem { id: string; hash: string; tab: TabId; icon: LucideIcon; label: string; show?: (s: Snapshot) => boolean; subs?: NavItem[]; also?: string[] }   // also: other addresses it lights (the page of one item)
-export interface NavGroup { id: string; label: string; items: NavItem[] }
+export interface NavGroup { id: string; label: string; items: NavItem[]; zone?: "app" }   // zone « app »: sets MyServices itself, on the tinted zone at the bottom of the menu
 
 const sub = (id: string, hash: string, tab: TabId, icon: LucideIcon, label: string, show?: (s: Snapshot) => boolean): NavItem => ({ id, hash, tab, icon, label, show });
 /** A sub-page made of pages (« Vue », « Réglages »): no page of its own, it opens its first one */
@@ -118,7 +118,7 @@ export const NAV: NavGroup[] = [
       sub("backups-add", "settings/backups/add", "settings", Plus, tx("Ajouter des sauvegardes")),
     ] },
   ] },
-  { id: "collect", label: tx("Sources de données"), items: [   // what feeds the app: the sources it reads, what it finds by itself, when it runs
+  { id: "collect", zone: "app", label: tx("Sources de données"), items: [   // what feeds the app: the sources it reads, what it finds by itself, when it runs
     { id: "connectors", hash: "settings/connectors", tab: "settings", icon: Plug, label: tx("Connecteurs"), subs: [
       sub("connectors-mine", "settings/connectors", "settings", Plug, tx("Mes connecteurs")),
       sub("connectors-available", "settings/connectors/available", "settings", Plus, tx("Disponibles")),
@@ -135,7 +135,7 @@ export const NAV: NavGroup[] = [
     ] },
     { id: "tasks", hash: "settings/tasks", tab: "settings", icon: Timer, label: tx("Tâches et horaires") },
   ] },
-  { id: "admin", label: tx("Administration"), items: [
+  { id: "admin", zone: "app", label: tx("Administration"), items: [
     { id: "alerts", hash: "settings/alerts/channels", tab: "settings", icon: Bell, label: tx("Notifications"), subs: [   // where and when the alerts are sent
       sub("alerts-channels", "settings/alerts/channels", "settings", Radio, tx("Canaux")),
       { ...sub("alerts-messages", "settings/alerts/messages", "settings", Send, tx("Messages")),

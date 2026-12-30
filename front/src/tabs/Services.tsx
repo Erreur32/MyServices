@@ -1,5 +1,5 @@
-// Services, on the common page frame: what to look at, the figures (each filters the list), the filters, then every real service as a compact card, by
-// application or by machine; a card opens its places (machine, address, domain, access, state) and, under them, the sheet of the place picked: read, or
+// Services, on the common page frame: what to look at, the figures (each filters the list), the filters, then every real service as a compact card or a line of a
+// table (« Cartes / Tableau »), by application or by machine; it opens its places (machine, address, domain, access, state) and, under them, the sheet of the place picked: read, or
 // edited with its pencil. The plumbing stays folded at the bottom. #services/fresh (Data sources › Discovery): the services newly seen (admin).
 import { scoreTone } from "../lib/figureTones";
 import { usePageView } from "../lib/route";
@@ -7,7 +7,7 @@ import { AlertTriangle, ChevronDown, ExternalLink, Eye, EyeOff, Globe, Layers, P
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { send, type Snapshot } from "../api";
 import { ListCard, useListFilters } from "../components/ListFilters";
-import { useFilter, type Facet, type Selected } from "../lib/filter";
+import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
 import { Dot, Logo } from "../components/marks";
 import { appIcon, faviconUrl, serviceIcon } from "../lib/appIcons";
 import { LetterAvatar } from "../components/LetterAvatar";
@@ -47,6 +47,8 @@ import type { Period } from "../lib/tileHistory";
 import { isHidden, serviceKey, setServiceHidden, useServicesHidden, type HiddenMap } from "../lib/servicesHidden";
 import { returnTo } from "../lib/returnTo";
 import { rowIp } from "../lib/serviceCards";
+import { ServicesTable, lineValue, type ServiceLine } from "../components/ServicesTable";
+import { ViewToggle, useStoredView } from "../components/ViewToggle";
 
 const ST_TONE: Record<string, Tone> = { ok: "ok", warn: "warn", bad: "bad", off: "off" };
 const ST_NAME: Record<string, string> = { ok: "OK", warn: "avertissement", bad: tx("en panne"), off: tx("désactivé / non testé") };
@@ -57,6 +59,8 @@ const EXPO: Record<string, [Tone, string, string]> = {
   public: ["info", tx("🌍 public"), tx("Ouvert à Internet volontairement : le site est déclaré public, sans liste d'accès.")],
   ouvert: ["warn", tx("⚠ public ?"), tx("Public à confirmer : ni liste d'accès ni déclaration « public », le site est joignable depuis Internet. Si c'est voulu, « Site public voulu » dans sa fiche (Détail).")],
 };
+/** The name of an access without its emoji */
+const expoName = (id: string): string => EXPO[id]?.[1].replace(/^\S+\s/, "") ?? id;
 const domainMark = (v: string) => <Dot tone={v === "with" ? "info" : "off"} />;
 
 function domainSource(r: Host): string {
@@ -97,7 +101,7 @@ function Marks({ r }: Readonly<{ r: Host }>) {
   const e = exposure(r), risk = sslRisk(r), domains = r.type === "local" ? hostDomains(r) : [];
   return (
     <>
-      {e && <Badge tone={EXPO[e][0]} title={`${EXPO[e][1].replace(/^\S+\s/, "")}\n${EXPO[e][2]}`}>{EXPO[e][1].split(" ")[0]}</Badge>}
+      {e && <Badge tone={EXPO[e][0]} title={`${expoName(e)}\n${EXPO[e][2]}`}>{EXPO[e][1].split(" ")[0]}</Badge>}
       {domains.length > 0 && <Badge tone="info" title={`${tx("Domaines déclarés ({0})", domainSource(r))}\n${domains.join("\n")}`}>🌐</Badge>}
       {risk && <Badge tone={r.ssl ? "warn" : "bad"} title={`${risk}\n${tx("Ouvrez la fiche pour le détail de l'accès.")}`}>🔓</Badge>}
     </>
@@ -356,19 +360,42 @@ function PageSection({ title, children }: Readonly<{ title: string; children: Re
   return <div className="flex flex-col gap-2"><h2 className="text-xs font-bold uppercase tracking-wide text-muted">{title}</h2>{children}</div>;
 }
 
-/** One service: the top opens its own page, the link under its name opens the service itself */
-function ServiceCard({ g, upd, agents }: Readonly<{ g: ServiceGroup; upd: ServiceUpdate | null; agents: { agents: number; updates: number } }>) {
-  const lead = leadOf(g);
-  const url = lead ? openUrl(lead) : g.cards[0]?.url;
-  const text = g.domains[0] ?? addressOf(g, lead);
+/** Where a service opens: its link, the text of it (first domain, else its address), and its small icon */
+function siteOf(g: ServiceGroup, lead?: Host): { url?: string; text: string; mark: ReactNode } {
   const favicon = g.hosts.find((r) => r.favicon)?.favicon;
   const icon = favicon ? faviconUrl(favicon) : g.hosts.map((r) => serviceIcon(r)).find(Boolean);   // no icon read: the logo of the app recognised
-  const label = (
+  const letter = g.domains[0] && <LetterAvatar domain={g.domains[0]} size={14} />;
+  return { url: (lead ? openUrl(lead) : g.cards[0]?.url) || undefined, text: g.domains[0] ?? addressOf(g, lead), mark: icon ? <img src={icon} alt="" className="h-3.5 w-3.5 shrink-0 object-contain" /> : letter };
+}
+
+const StateMark = ({ g }: Readonly<{ g: ServiceGroup }>) => (
+  <span className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-bold ${GROUP_TEXT[g.tone]}`}><span className={`h-2 w-2 rounded-full ${GROUP_DOT[g.tone]}`} aria-hidden />{groupState(g)}</span>
+);
+
+interface Extras { upd: ServiceUpdate | null; agents: { agents: number; updates: number } }
+/** What is good to know: an update waiting, the agents it manages */
+function Notes({ upd, agents }: Readonly<Extras>) {
+  return (
     <>
-      {icon ? <img src={icon} alt="" className="h-3.5 w-3.5 shrink-0 object-contain" /> : g.domains[0] && <LetterAvatar domain={g.domains[0]} size={14} />}
-      <span className="min-w-0 break-words">{text}</span>
+      {upd && <Badge tone="warn" outline title={tx("Version {0}, dernière stable {1}", upd.version, upd.latest)}>{tx("MAJ disponible")}</Badge>}
+      {agents.agents > 0 && <Badge tone={agents.updates ? "warn" : "off"} outline title={agents.updates ? plural(agents.updates, "agent à mettre à jour", "agents à mettre à jour") : undefined}>{plural(agents.agents, "agent")}</Badge>}
     </>
   );
+}
+
+/** A service as a line of the table: what its card shows, and how it can be reached */
+function lineOf(g: ServiceGroup, extras: Extras): ServiceLine {
+  const lead = leadOf(g), site = siteOf(g, lead);
+  const access = [...new Set(g.hosts.flatMap((r) => exposure(r) ?? []))].map((id) => ({ id, tone: EXPO[id][0], label: expoName(id), tip: EXPO[id][2] }));
+  return { key: g.key, name: g.name, page: groupPage(g), logo: <GroupLogo name={g.name} lead={lead} />, tone: g.tone, state: <StateMark g={g} />, address: site.text, mark: site.mark, url: site.url,
+    domains: g.domains, where: whereOf(g), machines: g.machines, ports: groupPorts(g), access, notes: <Notes {...extras} /> };
+}
+
+/** One service: the top opens its own page, the link under its name opens the service itself */
+function ServiceCard({ g, upd, agents }: Readonly<{ g: ServiceGroup } & Extras>) {
+  const lead = leadOf(g);
+  const { url, text, mark } = siteOf(g, lead);
+  const label = <>{mark}<span className="min-w-0 break-words">{text}</span></>;
   const ports = groupPorts(g);
   const more = [moreDomains(g.domains.length), g.hosts.some((r) => exposure(r) === "public" || exposure(r) === "ouvert") ? tx("Public") : ""].filter(Boolean).join(" · ");
   return (
@@ -376,13 +403,12 @@ function ServiceCard({ g, upd, agents }: Readonly<{ g: ServiceGroup; upd: Servic
       <button type="button" onClick={() => { location.hash = groupPage(g); }} title={tx("Ouvrir la page du service")} className="group flex w-full items-center gap-2.5 rounded-t-xl px-3 pt-2.5 text-left hover:bg-link/10">
         <GroupLogo name={g.name} lead={lead} />
         <span className="min-w-0 flex-1"><b className="block truncate text-sm">{g.name}</b><span className="block truncate text-xs text-muted" title={g.machines.join(", ")}>{whereOf(g)}</span></span>
-        <span className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-bold ${GROUP_TEXT[g.tone]}`}><span className={`h-2 w-2 rounded-full ${GROUP_DOT[g.tone]}`} aria-hidden />{groupState(g)}</span>
+        <StateMark g={g} />
         <ChevronDown size={18} className="shrink-0 -rotate-90 text-muted group-hover:text-link" aria-hidden />
       </button>
       <div className={`flex min-w-0 flex-wrap items-center gap-x-2 px-3 pl-[3.875rem] pt-0.5 text-xs ${ports.length > 1 ? "" : "pb-2.5"}`}>
         {url ? <a href={url} target="_blank" rel="noopener" className={`${nameLink} inline-flex min-w-0 items-center gap-1 font-semibold`}>{label}<ExternalLink size={12} className="shrink-0" aria-hidden /></a> : <span className="inline-flex min-w-0 items-center gap-1 text-muted">{label}</span>}
-        {upd && <Badge tone="warn" outline title={tx("Version {0}, dernière stable {1}", upd.version, upd.latest)}>{tx("MAJ disponible")}</Badge>}
-        {agents.agents > 0 && <Badge tone={agents.updates ? "warn" : "off"} outline title={agents.updates ? plural(agents.updates, "agent à mettre à jour", "agents à mettre à jour") : undefined}>{plural(agents.agents, "agent")}</Badge>}
+        <Notes upd={upd} agents={agents} />
         {more && <span className="ml-auto shrink-0 text-muted">{more}</span>}
       </div>
       {ports.length > 1 && <p className="truncate px-3 pb-2.5 pl-[3.875rem] font-mono text-xs text-muted" title={tx("Ports : {0}", ports.join(", "))}>{ports.map((p) => `:${p}`).join(" ")}</p>}
@@ -442,7 +468,7 @@ function Figures({ hosts, hidden, generated, hours, sel, show }: Readonly<{ host
 const GRID = "grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]";
 
 /** The parts that are no service by themselves (a proxy's database, a runner…), folded at the bottom; a filter opens them */
-function TechParts({ groups, open, onToggle, card }: Readonly<{ groups: ServiceGroup[]; open: boolean; onToggle: () => void; card: (g: ServiceGroup) => ReactNode }>) {
+function TechParts({ groups, open, onToggle, list }: Readonly<{ groups: ServiceGroup[]; open: boolean; onToggle: () => void; list: (groups: ServiceGroup[]) => ReactNode }>) {
   if (!groups.length) return null;
   return (
     <section aria-label={tx("Composants techniques")} className="rounded-xl border border-line">
@@ -450,7 +476,7 @@ function TechParts({ groups, open, onToggle, card }: Readonly<{ groups: ServiceG
         <span><b className="text-sm">{tx("Composants techniques")}</b> <span className="text-xs text-muted">{tx("{0} éléments utiles à tes services, mais qui n'en sont pas", groups.reduce((n, g) => n + g.hosts.length, 0))}</span></span>
         <ChevronDown size={18} className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
-      {open && <div className={`${GRID} p-3 pt-1`}>{groups.map(card)}</div>}
+      {open && <div className="p-3 pt-1">{list(groups)}</div>}
     </section>
   );
 }
@@ -475,7 +501,7 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   const tools: ToolRow[] = useMemo(() => toolRows(snap.health, prefs), [snap.health, prefs]);
   const facets = useMemo((): Facet<ServiceGroup>[] => [
     { key: "todo", label: tx("Alertes"), get: (g) => (toCheck(g) ? "on" : ""), name: () => tx("à vérifier"), mark: todoMark },
-    { key: "expo", label: tx("Accès"), get: (g) => [...new Set(g.hosts.flatMap((r) => exposure(r) ?? []))], name: (v) => EXPO[v]?.[1].replace(/^\S+\s/, "") ?? v, order: ["public", "ouvert", "prive", "lan"] },
+    { key: "expo", label: tx("Accès"), get: (g) => [...new Set(g.hosts.flatMap((r) => exposure(r) ?? []))], name: (v) => expoName(v), order: ["public", "ouvert", "prive", "lan"] },
     { key: "accepted", label: tx("Validés"), get: (g) => (g.hosts.some((r) => r.accepted?.length) ? "on" : ""), name: () => tx("points validés") },
     { key: "domain", label: tx("Domaine"), get: domainFacet, name: (v) => (v === "with" ? tx("avec domaine") : tx("sans domaine")), order: ["with", "without"],
       mark: domainMark },
@@ -499,7 +525,17 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   const shownReal = sorted.filter((g) => !g.tech), shownTech = sorted.filter((g) => g.tech);
   const [focusKey, focused] = pointedService(route, groups);
   const agentsOf = (g: ServiceGroup) => hubAgents(groupHubs(g, tools), tools, snap.data.hosts);
-  const card = (g: ServiceGroup) => <ServiceCard key={g.key} g={g} upd={serviceUpdate(g.cards, snap.health)} agents={hubCounts(agentsOf(g))} />;
+  const extrasOf = (g: ServiceGroup): Extras => ({ upd: serviceUpdate(g.cards, snap.health), agents: hubCounts(agentsOf(g)) });
+  const [layout, setLayout] = useStoredView("myservices.services.layout", "cards");
+  const lines = layout === "table" ? f.shown.map((g) => lineOf(g, extrasOf(g))) : [];
+  const sort = useSort(lines, lineValue, "");
+  /** The services of a section, as cards or as a table (on a phone, always as cards) */
+  const list = (part: ServiceGroup[]) => {
+    const cards = <div className={GRID}>{part.map((g) => <ServiceCard key={g.key} g={g} {...extrasOf(g)} />)}</div>;
+    if (layout === "cards") return cards;
+    const keys = new Set(part.map((g) => g.key));
+    return <><div className="hidden md:block"><ServicesTable lines={sort.sorted.filter((l) => keys.has(l.key))} sort={sort} /></div><div className="md:hidden">{cards}</div></>;
+  };
   const viewButton = (on: boolean, label: string, Icon: typeof Layers, pick: boolean) => (
     <ChipButton on={on} mark={<Icon size={14} aria-hidden />} label={label} onClick={() => setByMachine(pick)} />
   );
@@ -509,9 +545,12 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
   const watchKeys = new Set(watchAll.map(keyOfRow));
   const real = groups.filter((g) => !g.tech).length;
   const filters = useListFilters({ ...f, shown: shownReal, total: real }, { placeholder: tx("Nom, domaine, IP…"), menus: ["machine", "cat", "app", "kind", "check"], aside: (
-    <fieldset className="m-0 inline-flex gap-1.5 border-0 p-0" aria-label={tx("Affichage")}>
-      {viewButton(!byMachine, tx("Par application"), Layers, false)}{viewButton(byMachine, tx("Par machine"), Server, true)}
-    </fieldset>) });
+    <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <ViewToggle view={layout} onPick={setLayout} />
+      <fieldset className="m-0 inline-flex gap-1.5 border-0 p-0" aria-label={tx("Regroupement")}>
+        {viewButton(!byMachine, tx("Par application"), Layers, false)}{viewButton(byMachine, tx("Par machine"), Server, true)}
+      </fieldset>
+    </span>) });
   const view = usePageView(route, "services", SERVICE_VIEWS, "all");   // « To watch » is no longer a page: the alerts are a filter of the list
   const pageKey = route.split("/")[2] ?? "", moved = view === "item" || view === "edit";
   useEffect(() => { if (moved) location.replace(`#services/all/${pageKey}`); }, [moved, pageKey]);
@@ -534,10 +573,10 @@ function ServiceList({ snap, initial, route }: Readonly<{ snap: Snapshot; initia
         {sections(shownReal, byMachine).map((s) => (
           <section key={s.title} aria-label={s.title}>
             <h2 className="mb-2 flex items-baseline gap-2 text-sm font-bold">{s.title}<span className="text-xs font-normal text-muted">{s.groups.length}</span></h2>
-            <div className={GRID}>{s.groups.map(card)}</div>
+            {list(s.groups)}
           </section>
         ))}
-        <TechParts groups={shownTech} open={techOpen || f.active > 0} onToggle={() => setTechOpen(!techOpen)} card={card} />
+        <TechParts groups={shownTech} open={techOpen || f.active > 0} onToggle={() => setTechOpen(!techOpen)} list={list} />
       </div></ListCard>
     </PageFrame>
   );

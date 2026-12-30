@@ -1,13 +1,17 @@
-// Side menu, always on the left: groups of pages that fold on a click on their title (Administration at first), an alert dot per page, the sub-pages of the open page under it. Folded to
+// Side menu, always on the left: groups of pages that fold on a click on their title (the settings of the app at first), an alert dot per page, the sub-pages of the open page under it.
+// The groups that set the app itself (zone « app » in lib/tabs.ts) sit at the bottom on a zone tinted with the colour of the theme (--zone, index.css). Folded to
 // icons on demand (kept by this browser): the sub-pages of an icon then open in a small panel, on hover or on a click (Profile → Appearance).
 // On a phone it is a drawer opened from the header.
-import { useEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from "react";
-import { ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from "react";
+import { ChevronLeft, ChevronRight, Settings } from "lucide-react";
 import { read, type Snapshot } from "../api";
 import { activeNav, leaves, navGroups, type NavGroup, type NavItem } from "../lib/tabs";
 import { cloudflareCounts } from "../lib/cloudflare";
 import { dnsCounts } from "../lib/dnsCompare";
-import { appVersion, isRelease } from "../lib/format";
+import { appVersion, dateTime, hm, isRelease, longDay } from "../lib/format";
+import { GITHUB, releaseOf } from "../lib/links";
+import { usePoll } from "../lib/polling";
+import { GithubIcon } from "./GithubIcon";
 import { useRoute } from "../lib/route";
 import { HEADER_LOGOS, useFlyout, useHeaderLogo } from "../theme";
 import { securityFindings, type Area } from "../lib/securityFindings";
@@ -245,7 +249,7 @@ function NavEntry({ item, active, narrow, dots, counts, picked, onPick, onNaviga
 
 const GROUPS_KEY = "ms.nav.groups";
 type Folds = Record<string, boolean>;
-const FOLDED_AT_FIRST: Folds = { admin: true };   // seldom opened: folded, the menu fits a usual screen without scrolling
+const FOLDED_AT_FIRST: Folds = { collect: true, admin: true };   // seldom opened: folded, the menu fits a usual screen without scrolling
 
 /** The groups folded or not: the choices kept by this browser over the first state */
 function savedFolds(): Folds {
@@ -270,14 +274,48 @@ function useGroupFolds(groups: NavGroup[], active: string) {
   return { isOpen, toggle };
 }
 
-/** The title of a group, on a band across the menu, told apart from the pages under it: a click folds or unfolds them; folded, it carries their dots */
-function GroupTitle({ label, open, levels, onToggle }: Readonly<{ label: string; open: boolean; levels: Level[]; onToggle: () => void }>) {
+/** The title of a group, on a band across the menu, told apart from the pages under it: a click folds or unfolds them; folded, it carries their dots;
+ *  `tight`: the group above is folded, the two bands touch (their shared border drawn once, over the gap of the list) */
+function GroupTitle({ label, open, tight, levels, onToggle }: Readonly<{ label: string; open: boolean; tight: boolean; levels: Level[]; onToggle: () => void }>) {
   return (
     <button type="button" onClick={onToggle} aria-expanded={open} title={open ? tx("Replier") : tx("Déplier")}
-      className="-mx-1 mb-1 mt-4 flex items-center gap-2 border-y border-line bg-line/50 px-3 py-1.5 text-left text-xs font-bold uppercase tracking-wider text-txt hover:bg-line">
+      className={`nav-group -mx-1 flex items-center gap-2 border-y border-line bg-line/50 px-3 py-1.5 text-left text-xs font-bold uppercase tracking-wider text-txt hover:bg-line ${tight ? "-mt-[3px]" : "mt-4"} ${open ? "mb-1" : ""}`}>
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {!open && levels.map((l) => <span key={l} className={`relative h-2.5 w-2.5 shrink-0 rounded-full ${l === "crit" ? "bg-bad" : "bg-warn"}`}><span className="sr-only">{levelText(l)}</span></span>)}
       <ChevronRight size={14} aria-hidden className={`shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
+    </button>
+  );
+}
+
+/** Today's date and time, the full date on hover; menu folded: the time alone */
+function Clock({ narrow }: Readonly<{ narrow: boolean }>) {
+  const [now, setNow] = useState(Date.now);
+  usePoll(useCallback(() => setNow(Date.now()), []), 5_000, false);
+  return <time dateTime={new Date(now).toISOString()} title={longDay(now)} className={`whitespace-nowrap tabular-nums ${narrow ? "text-[11px]" : "text-xs"}`}>{narrow ? hm(now) : dateTime(now)}</time>;
+}
+
+/** The foot of the menu: the published version, which opens Application › Informations, the date and time, and GitHub on the notes of that version
+ *  (the project when it is unknown) */
+function MenuFoot({ version, narrow, onNavigate }: Readonly<{ version: string; narrow: boolean; onNavigate: () => void }>) {
+  const release = releaseOf(version), github = release ? tx("Notes de cette version sur GitHub") : tx("Projet sur GitHub");
+  return (
+    <div className={`flex shrink-0 items-center border-t border-line py-2 text-dim ${narrow ? "flex-col gap-1" : "justify-between gap-2 px-2"}`}>
+      {version && <a href="#about" onClick={onNavigate} title={`${tx("Informations")} · ${version}`} className={`whitespace-nowrap rounded-md font-mono font-semibold no-underline hover:text-link ${narrow ? "text-[10px]" : "text-xs"}`}>{version}</a>}
+      <Clock narrow={narrow} />
+      <a href={release?.url ?? GITHUB} target="_blank" rel="noopener noreferrer" title={github} aria-label={github} className="grid h-7 w-7 shrink-0 place-items-center rounded-md hover:bg-card hover:text-link"><GithubIcon size={16} aria-hidden /></a>
+    </div>
+  );
+}
+
+/** Folds the menu to icons, or back: a small arrow on its right edge, under the logo; the whole edge can be clicked, and lights up under the mouse */
+function EdgeToggle({ collapsed, label, onToggle }: Readonly<{ collapsed: boolean; label: string; onToggle: () => void }>) {
+  const Arrow = collapsed ? ChevronRight : ChevronLeft;
+  return (
+    <button type="button" onClick={onToggle} aria-label={label} title={label} className="group absolute inset-y-0 left-full w-2 outline-none">
+      <span aria-hidden className="absolute inset-y-0 -left-px w-0.5 transition-colors group-hover:bg-link/70 group-focus-visible:bg-link/70" />
+      <span aria-hidden className="absolute -left-3 top-[50px] grid h-6 w-6 place-items-center rounded-full border border-line bg-card text-muted shadow transition-colors group-hover:border-link group-hover:text-txt group-focus-visible:border-link group-focus-visible:text-txt">
+        <Arrow size={14} aria-hidden />
+      </span>
     </button>
   );
 }
@@ -302,36 +340,43 @@ export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose
   });
   const logo = useHeaderLogo();
   const toggleLabel = collapsed ? tx("Déplier le menu") : tx("Réduire le menu");
-  const version = isRelease(snap.me.version) ? appVersion(snap.me.version) : "";   // development and branch images keep theirs in the header, with their git state
-  const place = mobileOpen ? "fixed inset-y-0 left-0 z-50 flex shadow-2xl" : "sticky top-0 hidden md:flex";
+  const published = isRelease(snap.me.version) ? snap.me.version : snap.me.released;
+  const version = published ? appVersion(`v${published.replace(/^v/, "")}`) : "";   // the published version; development and branch images keep their own in the header, with their git state
+  const place = mobileOpen ? "fixed inset-y-0 left-0 z-50 flex shadow-2xl" : "sticky top-0 z-20 hidden md:flex";
+  const settings = groups.filter((g) => g.zone === "app");   // what sets the app, apart from what it shows: none for an account that is not admin
+  const drawGroup = (g: NavGroup, n: number, list: NavGroup[]) => (
+    <div key={g.id} className="flex flex-col gap-0.5">
+      {narrow
+        ? <span aria-hidden className="mx-auto my-2.5 h-0.5 w-9 rounded-full bg-muted/50" />
+        : <GroupTitle label={g.label} open={folds.isOpen(g.id)} tight={n > 0 && !folds.isOpen(list[n - 1].id)} onToggle={() => folds.toggle(g.id)}
+          levels={(["crit", "warn"] as const).filter((l) => g.items.some((i) => badges[i.id]?.[l]?.length))} />}
+      {(narrow || folds.isOpen(g.id)) && g.items.map((i) => (
+        <NavEntry key={i.id} item={i} active={active} narrow={narrow} dots={badges[i.id]} counts={counts}
+          picked={picked} onPick={setPicked} onNavigate={onNavigate} onBadge={onBadge} />
+      ))}
+    </div>
+  );
   return (
     <>
       {snap.me.role === "admin" && <><DiscoveryTodo onTodo={setTodo} /><FreshTodo generated={snap.data.generated} onTodo={setFresh} /></>}
       {mobileOpen && <button type="button" aria-label={tx("Fermer le menu")} onClick={onClose} className="fixed inset-0 z-40 bg-black/50 md:hidden" />}
       <nav aria-label={tx("Menu principal")} className={`${place} h-screen shrink-0 flex-col border-r border-line bg-bg2 ${narrow ? "w-16 px-2" : "w-60 px-3"}`}>
-        <a href="#home" onClick={onNavigate} title={version ? `${tx("Accueil")} · ${version}` : tx("Accueil")} className={`flex shrink-0 items-center gap-2.5 border-b border-line py-4 text-xl font-bold tracking-tight text-txt no-underline ${narrow ? "justify-center" : "px-2"}`}>
+        <a href="#home" onClick={onNavigate} title={tx("Accueil")} className={`flex shrink-0 items-center gap-2.5 border-b border-line py-4 text-xl font-bold tracking-tight text-txt no-underline ${narrow ? "justify-center" : "px-2"}`}>
           <img src={`${import.meta.env.BASE_URL}${HEADER_LOGOS.find((l) => l.id === logo)!.file}`} alt="" width={30} height={30} className="shrink-0" />
           {narrow ? <span className="sr-only">{tx("MyServices")}</span> : tx("MyServices")}
-          {version && !narrow && <span className="ml-auto whitespace-nowrap rounded-md border border-line bg-card px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-normal text-dim">{version}</span>}
         </a>
-        <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1 pb-2">
-          {groups.map((g) => (
-            <div key={g.id} className="flex flex-col gap-0.5">
-              {narrow
-                ? <span aria-hidden className="mx-auto my-2.5 h-0.5 w-9 rounded-full bg-muted/50" />
-                : <GroupTitle label={g.label} open={folds.isOpen(g.id)} onToggle={() => folds.toggle(g.id)}
-                  levels={(["crit", "warn"] as const).filter((l) => g.items.some((i) => badges[i.id]?.[l]?.length))} />}
-              {(narrow || folds.isOpen(g.id)) && g.items.map((i) => (
-                <NavEntry key={i.id} item={i} active={active} narrow={narrow} dots={badges[i.id]} counts={counts}
-                  picked={picked} onPick={setPicked} onNavigate={onNavigate} onBadge={onBadge} />
-              ))}
-            </div>
-          ))}
+        <div className={`flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto ${narrow ? "-mx-2 px-2" : "-mx-3 px-3"} pb-4`}>
+          {groups.filter((g) => !g.zone).map(drawGroup)}
+          <span aria-hidden className="min-h-4 flex-1" />{/* pushes the settings to the bottom of the menu when the groups leave room (folded) */}
+          {settings.length > 0 && (
+            <section aria-label={tx("Réglages application")} className={`zone-app flex shrink-0 flex-col gap-0.5 pb-2 ${narrow ? "-mx-2 px-2" : "-mx-3 px-3"}`}>
+              {!narrow && <p className="flex items-center gap-2 whitespace-nowrap px-2 pt-3 text-sm font-bold text-txt"><Settings size={16} strokeWidth={1.75} aria-hidden className="shrink-0 text-link" />{tx("Réglages application")}</p>}
+              {settings.map(drawGroup)}
+            </section>
+          )}
         </div>
-        <button type="button" onClick={toggle} aria-label={toggleLabel} title={toggleLabel}
-          className={`mb-3 mt-2 hidden h-9 w-9 shrink-0 place-items-center rounded-lg border border-line text-muted hover:border-link hover:text-txt md:grid ${narrow ? "self-center" : "self-end"}`}>
-          {collapsed ? <PanelLeftOpen size={17} aria-hidden /> : <PanelLeftClose size={17} aria-hidden />}
-        </button>
+        <MenuFoot version={version} narrow={narrow} onNavigate={onNavigate} />
+        {!mobileOpen && <EdgeToggle collapsed={collapsed} label={toggleLabel} onToggle={toggle} />}
       </nav>
     </>
   );

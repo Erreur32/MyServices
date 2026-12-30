@@ -1,6 +1,6 @@
 // Home page: a sentence that tells the state of the network with the machines to watch beside it, the key figures, « À traiter maintenant » (every
 // alert with what to do and the buttons that lead there), the last day and the next tasks. A first visit has its own welcome.
-import { CheckCircle2, ChevronDown, ChevronUp, CircleCheck, Globe, HardDrive, HeartPulse, Monitor, Plug, Shield, Siren, Sparkles, type LucideIcon } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronUp, Globe, HardDrive, HeartPulse, Monitor, Plug, Shield, Siren, Sparkles, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { Snapshot } from "../api";
 import { hm, longDay } from "../lib/format";
@@ -75,7 +75,7 @@ function Line({ it, go, goFilter }: Readonly<{ it: Attention; go: (t: TabId) => 
 
 export type HomeSub = "overview" | "history";
 
-const FRAME = { bad: "border-l-4 border-l-bad border-bad/40", warn: "border-l-4 border-l-warn border-warn/40", ok: "border-ok/40" };
+const FRAME = { bad: "border-l-4 border-l-bad border-bad/40", warn: "border-l-4 border-l-warn border-warn/40" };
 
 /** The badges above the list, one per category with its count: a click keeps that category alone */
 function CategoryFilter({ cats, items, only, setOnly }: Readonly<{ cats: Category[]; items: Attention[]; only: Category | null; setOnly: (c: Category | null) => void }>) {
@@ -90,25 +90,21 @@ function CategoryFilter({ cats, items, only, setOnly }: Readonly<{ cats: Categor
   );
 }
 
-/** The title line of « À traiter maintenant »: its count and, with something to do, a click folds the list */
+/** The title line of « À traiter maintenant »: its count; a click folds the list */
 function ToDealHead({ count, crit, folded, toggle }: Readonly<{ count: number; crit: boolean; folded: boolean; toggle: () => void }>) {
   return (
-    <div className={`flex items-center gap-3 px-5 py-3.5 ${count ? FOLD_HEADER : ""}`} {...(count ? foldHeaderProps(toggle) : {})}>
-      {count > 0
-        ? <span className={`grid h-7 min-w-7 shrink-0 place-items-center rounded-full px-2 text-sm font-bold leading-none text-bg ${crit ? "bg-bad" : "bg-warn"}`}>{count}</span>
-        : <CircleCheck size={22} className="shrink-0 text-ok" aria-hidden />}
-      <h2 className={`text-lg font-bold ${count ? "" : "text-ok"}`}>{count ? tx("À traiter maintenant") : tx("Rien à traiter")}</h2>
-      {count > 0 && <Siren size={18} className="ml-auto shrink-0 text-dim" aria-hidden />}
-      {count > 0 && (
-        <button type="button" className="text-dim hover:text-txt" aria-expanded={!folded} onClick={toggle} title={folded ? tx("Déplier") : tx("Replier")}>
-          {folded ? <ChevronDown size={18} aria-hidden /> : <ChevronUp size={18} aria-hidden />}
-        </button>
-      )}
+    <div className={`flex items-center gap-3 px-5 py-3.5 ${FOLD_HEADER}`} {...foldHeaderProps(toggle)}>
+      <span className={`grid h-7 min-w-7 shrink-0 place-items-center rounded-full px-2 text-sm font-bold leading-none text-bg ${crit ? "bg-bad" : "bg-warn"}`}>{count}</span>
+      <h2 className="text-lg font-bold">{tx("À traiter maintenant")}</h2>
+      <Siren size={18} className="ml-auto shrink-0 text-dim" aria-hidden />
+      <button type="button" className="text-dim hover:text-txt" aria-expanded={!folded} onClick={toggle} title={folded ? tx("Déplier") : tx("Replier")}>
+        {folded ? <ChevronDown size={18} aria-hidden /> : <ChevronUp size={18} aria-hidden />}
+      </button>
     </div>
   );
 }
 
-/** « À traiter maintenant »: every alert with what to do; its badges filter the list; folds to its title and count (folded until opened), the choice kept in this browser */
+/** « À traiter maintenant »: every alert with what to do; its badges filter the list; folds to its title and count (folded until opened), the choice kept in this browser. Nothing to deal with: no frame at all */
 function ToDeal({ items, go, goFilter }: Readonly<{ items: Attention[]; go: (t: TabId) => void; goFilter: (t: TabId, sel: Selected) => void }>) {
   const [all, setAll] = useState(false);
   const [only, setOnly] = useState<Category | null>(null);
@@ -117,13 +113,11 @@ function ToDeal({ items, go, goFilter }: Readonly<{ items: Attention[]; go: (t: 
   const kept = only && cats.includes(only) ? items.filter((i) => i.category === only) : items;
   const shown = all ? kept : kept.slice(0, LIMIT);
   const crit = items.some((i) => i.level === "crit");
-  let tone: keyof typeof FRAME = "ok";
-  if (items.length) tone = crit ? "bad" : "warn";
-  const frame = FRAME[tone];
+  if (items.length === 0) return null;
   return (
-    <section className={`overflow-hidden rounded-2xl border bg-card shadow-sm ${frame}`} aria-label={tx("À traiter maintenant")}>
+    <section className={`overflow-hidden rounded-2xl border bg-card shadow-sm ${FRAME[crit ? "bad" : "warn"]}`} aria-label={tx("À traiter maintenant")}>
       <ToDealHead count={items.length} crit={crit} folded={folded} toggle={() => setFolded(!folded)} />
-      {items.length > 0 && !folded && (
+      {!folded && (
         <div className="flex flex-col gap-1.5 px-3 pb-3">
           {cats.length > 1 && <CategoryFilter cats={cats} items={items} only={only} setOnly={setOnly} />}
           <ol className="flex flex-col gap-1">{shown.map((it) => <Line key={`${it.category}/${it.text}`} it={it} go={go} goFilter={goFilter} />)}</ol>

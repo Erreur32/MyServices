@@ -11,6 +11,13 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### What changes for you
+- **Side menu: the settings of the app stand apart.** Data sources and Administration sit at the bottom of the menu on a tinted zone, « App settings », folded at first, in the main colour of the theme; the title of their pages takes the same tint. Groups folded one after the other touch. The menu is folded to icons by a small arrow on its right edge, under the logo, or by a click anywhere on that edge. No page has moved.
+- **The version moves to the foot of the menu**: it opens the Information page. Beside it, the date and time, and the GitHub icon, which opens the notes of that version.
+- **Search of a list**: the magnifier comes first, before the choice of display (cards or table, grouping), on every page.
+- **Dashboard: « Nothing to deal with » is gone.** The « To deal with now » frame only shows when something needs you.
+- **All services: cards or table.** A switch in the header of the list shows one line per service, with sortable columns (state, address, machine, ports, access) and the trouble first. The filters and « By machine » work on both; the choice is kept by the browser. A phone keeps the cards.
+
 ## v0.78.0 (2026-12-30)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

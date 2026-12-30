@@ -143,7 +143,7 @@ export function Chip({ label, on, act }: Readonly<{ label: string; on: boolean; 
   return <ChipButton on={on} label={label} onClick={act} />;
 }
 
-type ColumnSort = { key: string; asc: boolean; by: (k: string) => void };
+export type ColumnSort = { key: string; asc: boolean; by: (k: string) => void };
 
 /** A sortable header: a faint double arrow says the column sorts, the arrow of the order once it does */
 function SortLabel({ k, sort, children }: Readonly<{ k: string; sort: ColumnSort; children?: ReactNode }>) {

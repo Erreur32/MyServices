@@ -91,7 +91,7 @@ export function splitHostName(name: string): [string, string] {
 /** An image of a published release (« v0.9.2-<commit> », the prod), not a development copy nor an image of a branch */
 export const isRelease = (v?: string): boolean => /^v\d+\.\d+\.\d+/.test(v ?? "");
 
-/** Version shown next to the logo (a release) or in the header (development, a branch): « v0.9.2 » for a release image (« v0.9.2-<commit> »); for a branch image « v0.10.1+ · main abc1234 » when the last
+/** Version shown at the foot of the menu (a release) or in the header (development, a branch): « v0.9.2 » for a release image (« v0.9.2-<commit> »); for a branch image « v0.10.1+ · main abc1234 » when the last
  *  release of its changelog is known (« + » = built from the branch after that release), else « main · abc1234 »; « dev » otherwise. */
 export function appVersion(v?: string, released?: string | null): string {
   if (!v) return "";

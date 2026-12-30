@@ -18,10 +18,12 @@
   --npm: 214 128 10; --loc: 8 140 196; --apache: 147 84 220;
   color-scheme: light;
 }
+/* The settings of the app in the side menu and the title of their pages (.zone-app, .zone-head): --zone is the main colour of the theme;
+   a theme that wants another one writes its own --zone, as Dracula does for --accent */
 /* Filled buttons and active marks (lib/forms.ts « primary »…): the link colour, except on the themes whose links are too light under
    white text (Dracula, Ayu Mirage), which give them a deeper colour of their own */
 /* The text typed in a field: the theme's text, except on the themes whose text is too soft for it (Ayu Mirage, One Dark) */
-:root, [class*="theme-"] { --accent: var(--link); --field-txt: var(--txt); }
+:root, [class*="theme-"] { --accent: var(--link); --field-txt: var(--txt); --zone: var(--link); }
 /* Other dark themes (Réglages → Apparence), after their public palettes; the state colours are picked to stay apart */
 :root.theme-github-dark, .theme-github-dark {
   --field: 40 50 66; --bg: 13 17 23; --bg2: 1 4 9; --card: 22 27 34; --line: 48 54 61;
@@ -61,6 +63,12 @@
   --npm: 241 250 140; --loc: 105 195 255; --apache: 189 147 249;
   --accent: 124 92 214;   /* deep purple: the cyan of the links is unreadable under white text */
 }
+
+/* Zone « Réglages application » of the side menu: its links and open page take the colour of the zone too */
+.zone-app { --link: var(--zone); background: rgb(var(--zone) / .1); border-block: 1px solid rgb(var(--zone) / .45); }
+.zone-app .nav-group { background: rgb(var(--zone) / .14); border-color: rgb(var(--zone) / .3); }
+.zone-app .nav-group:hover { background: rgb(var(--zone) / .24); }
+.zone-head { background: rgb(var(--zone) / .1); border: 1px solid rgb(var(--zone) / .3); }
 
 /* What the browser draws itself keeps the colours of the fields: the list of a <select>, a value filled in by the browser */
 select option { background-color: rgb(var(--field)); color: rgb(var(--field-txt)); }
