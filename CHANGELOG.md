@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.79.0 (2026-12-31)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### What changes for you
 - **Side menu: the settings of the app stand apart.** Data sources and Administration sit at the bottom of the menu on a tinted zone, « App settings », folded at first, in the main colour of the theme; the title of their pages takes the same tint. Groups folded one after the other touch. The menu is folded to icons by a small arrow on its right edge, under the logo, or by a click anywhere on that edge. No page has moved.
 - **The version moves to the foot of the menu**: it opens the Information page. Beside it, the date and time, the help, and the GitHub icon, which opens the notes of that version.

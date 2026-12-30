@@ -1,31 +1,36 @@
-# Release notes: MyServices 0.78.0
+# Release notes: MyServices 0.79.0
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.78.0** (30 December 2026) makes Nginx Proxy Manager simpler to connect, and keeps the window of a connector open while something is left to correct.
+**0.79.0** (31 December 2026) sets the settings of the app apart in the menu, lets you choose the main colour of each theme, and brings a new Help page.
 
 ## To do after the update
 
 - **Server and agents:** nothing. There is no agent update.
-- **Nginx Proxy Manager read by `npm-api.sh` (advised):** open its connector and click « Move to the API ». See [MIGRATION.md](MIGRATION.md).
 
 ## What changes for you
 
-**Nginx Proxy Manager**
-- A new connector offers two ways: the direct API, marked as advised, and the API over SSH when the port of NPM cannot be reached.
-- A connector that runs `npm-api.sh` keeps working. « Move to the API » takes over the address and the account of the script, tests them, and changes nothing if NPM does not answer.
-- MyServices no longer installs `npm-api.sh` on a machine over SSH: the script gave the same lists as the API.
-- The first test after installing the script no longer fails.
+**Side menu**
+- Data sources and Administration are at the bottom, on a tinted zone called « App settings », folded at first. No page has moved.
+- A small arrow on the right edge of the menu folds it to icons.
+- The foot of the menu shows the version, the date and time, the help and a link to GitHub.
 
-**All connectors**
-- When the test fails on saving, the window stays open and says why. Correct, then save again.
+**Colours**
+- My profile › Appearance offers eight main colours, or any other, for the menu, the links and the buttons. Each theme keeps its own, in your browser.
+
+**Help**
+- A search over the whole page, the steps to start, what each group of the menu holds, and the usual troubles with the way to the page that solves them.
+
+**Services and lists**
+- All services can be shown as cards or as a table to sort, with the services in trouble first.
+- The search of a list now comes before the choice of display, on every page.
 
 **Dashboard**
-- The command that takes the Nginx Proxy Manager right back from an agent shows only once a connector has read the NPM of that machine.
+- The « To deal with now » frame only shows when something needs you.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.78.0` (amd64 and arm64).
+- **Image**: `ghcr.io/erreur32/myservices:0.79.0` (amd64 and arm64).
 - **Agents**: unchanged, v25.
 - **Updating**: `docker compose pull`, then `docker compose up -d`.
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).

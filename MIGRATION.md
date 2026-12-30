@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.78.0 → 0.79.0
+
+**Nothing to do.** No agent update. Reload the page once (Ctrl+Shift+R) if the menu looks unchanged.
+
 ## 0.77.0 → 0.78.0
 
 **Nothing to do.** No agent update.
