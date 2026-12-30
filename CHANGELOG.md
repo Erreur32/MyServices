@@ -12,7 +12,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### What changes for you
-- **Network › Equipment and devices, redrawn**: two tabs (clients, devices), what needs a look on top, figures that filter the list when clicked. What other pages already show (Internet access, UniFi equipment, network tools) is no longer repeated there.
+- **Network › Equipment and devices, redrawn**: two tabs (clients, devices), a small sortable table per access point or switch, what needs a look on top, figures that filter the list when clicked. What other pages already show (Internet access, UniFi equipment, network tools) is no longer repeated there.
 - **Network › UniFi tells the updates on offer** above its cards, with the installed version and the new one when UniFi gives it, and the equipment offline.
 - **Network › Internet box, redrawn and now first in the menu**: the picture or logo of the box, its brand and model, its state and rates at the top, then the curves on one chart and a card per subject. A Freebox also shows its fibre, Wi-Fi, local network, disk and virtual machines there.
 - **Nginx Proxy Manager leaves the agent**: a new connector reads it through its API, directly or over SSH. One already read by an agent keeps working and shows « Move to the API »; the agent will stop reading it in a coming version. The API gives the same lists.

@@ -3748,6 +3748,7 @@ export const EN: Record<string, string> = {
   "Nom, IP, MAC, fabricant…": "Name, IP, MAC, maker…",
   "Client": "Client",
   "Par borne ou switch": "By access point or switch",
+  "Port": "Port",
   "Adresse de la box": "Box address",
   "Réseau local": "Local network",
   "Appareils connus": "Known devices",

@@ -22,6 +22,8 @@ export interface Row {
   machine: string | null; // followed machine of that IP
   gear?: Gear;
   signal?: number | null; // Wi-Fi client: its signal, dBm
+  ssid?: string;          // Wi-Fi client: its network
+  port?: number;          // wired client: the port of its switch
 }
 
 export const WEAK_DBM = -75;   // a Wi-Fi link under this is poor (drops, low rate)
@@ -50,6 +52,7 @@ export function buildRows(snap: Snapshot, cards: ServiceStatus[]): Row[] {
     const via = nameOf(c.wired ? c.switch_mac : c.ap_mac);
     rows.push({ key: `c/${k}`, kind: c.wired ? "wired" : "wifi", name: c.name || c.mac || "?", ip: c.ip || "", mac: c.mac || "", up: true, source: c.source,
       vendor: "", via: via || (c.wired ? tx("switch inconnu") : tx("borne inconnue")), machine: (c.ip && followed.get(c.ip)) || null, signal: c.wired ? null : c.signal_dbm,
+      ssid: c.wired ? undefined : c.essid ?? undefined, port: c.wired ? c.switch_port ?? undefined : undefined,
       detail: c.wired ? (c.switch_port != null ? tx("port {0}", c.switch_port) : "") : [c.essid, c.signal_dbm != null ? `${c.signal_dbm} dBm` : ""].filter(Boolean).join(" · ") });
   }
   for (const c of net) for (const d of c.devices ?? []) {

@@ -29,14 +29,20 @@ describe("onglet Réseau", () => {
   it("the list: clients under their access point or switch, no Internet card nor equipment table", () => {
     expect(hasNetwork(snap)).toBe(true);
     const html = show("#network/list");
-    for (const t of ["Phone", "10.0.0.20", "Maison · -60 dBm", "port 5", "Borne salon"]) expect(html, t).toContain(t);
+    for (const t of ["Phone", "10.0.0.20", "Maison", "-60 dBm", ">5</td>", "Borne salon", "Signal", "Port"]) expect(html, t).toContain(t);
     for (const t of ["Freebox (via MynetworK)", "UDMA6A8", ">LG<"]) expect(html, t).not.toContain(t);   // the box, the UniFi page, the other tab
     expect(html).toMatch(/aria-selected="true"[^>]*>.*?Clients/);
+  });
+  it("a frame of clients grows with its rows, and only a very long one scrolls", () => {
+    const of = (n: number) => show("#network/list", lan({ unifi: { devices: [], clients: Array.from({ length: n }, (_, i) => ({ name: `c${i}`, ip: `10.0.1.${i}`, mac: `cc:${i}`, wired: true, switch_port: n - i })) } }));
+    expect(of(30)).not.toContain("overflow-y-auto");
+    expect(of(31)).toContain("overflow-y-auto");
+    expect(of(3).indexOf(">c2<")).toBeLessThan(of(3).indexOf(">c0<"));   // the ports in order
   });
   it("the devices have their own address, with the figures that filter them", () => {
     const html = show("#network/list/devices");
     for (const t of ["LG", "Proxmox", "pas suivie", "1/2", "Pas suivis"]) expect(html, t).toContain(t);
-    expect(html).not.toContain("Maison · -60 dBm");
+    expect(html).not.toContain("-60 dBm");
   });
   it("what needs a look stands on top, with the page that shows it", () => {
     const html = show("#network/list");

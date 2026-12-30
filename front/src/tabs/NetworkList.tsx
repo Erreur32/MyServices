@@ -45,6 +45,7 @@ function keyOf(r: Row, k: string): string | number {
   if (k === "ip") return ipKey(r.ip);
   if (k === "state") return Number(!r.up);
   if (k === "signal") return r.signal ?? 0;
+  if (k === "port") return r.port ?? 999;   // no port told: last
   if (k === "machine") return r.machine ?? "~";
   return String(r[k as keyof Row] ?? "").toLowerCase();
 }
@@ -61,29 +62,46 @@ function Name({ r, onMachine, children }: Readonly<{ r: Row; onMachine: OnMachin
 const State = ({ up }: Readonly<{ up: boolean }>) => <Badge tone={up ? "ok" : "off"}>{up ? tx("en ligne") : tx("hors ligne")}</Badge>;
 const Link = ({ r }: Readonly<{ r: Row }>) => <span className={`whitespace-nowrap text-xs ${isWeak(r) ? "text-warn" : "text-muted"}`}>{r.detail || "-"}</span>;
 
-/** The clients under the access point or switch they hang from, the busiest first */
+const TALL = 30;   // rows past which a frame scrolls instead of growing
+const CELL = "truncate px-3 py-1.5";
+
+/** The clients of one access point or switch: a small table as tall as its rows, its columns at the same widths in every frame. The ports in order, the names from A. */
+function ClientGroup({ rows, onMachine }: Readonly<{ rows: Row[]; onMachine: OnMachine }>) {
+  const { kind, via } = rows[0], wired = kind === "wired", Icon = wired ? Cable : Wifi;
+  const sort = useSort(rows, keyOf, wired ? "port" : "name");
+  return (
+    <section className="mb-3 break-inside-avoid overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+      <h2 className="flex items-center gap-2 border-b border-line/60 bg-bg px-3 py-2.5 text-sm"><Icon size={16} className="shrink-0 text-link" aria-hidden /><b className="truncate" title={via}>{via}</b><Dim>{wired ? tx("Filaire") : tx("Wifi")}</Dim><span className="ml-auto"><Count n={rows.length} tone="off" /></span></h2>
+      <div className={rows.length > TALL ? "max-h-[70vh] overflow-y-auto" : ""}>
+        <table className="w-full table-fixed border-collapse text-sm">
+          <thead><tr>
+            <Th k="name" sort={sort}>{tx("Client")}</Th><Th k="ip" sort={sort} className="w-32">IP</Th>
+            {!wired && <Th k="ssid" sort={sort} className="hidden w-32 sm:table-cell">{tx("Réseau")}</Th>}
+            <Th k={wired ? "port" : "signal"} sort={sort} className="w-24">{wired ? tx("Port") : tx("Signal")}</Th>
+          </tr></thead>
+          <tbody>
+            {sort.sorted.map((r) => (
+              <tr key={r.key} className="border-t border-line/50 even:bg-bg/50 hover:bg-bg2/50">
+                <td className={CELL} title={r.name}><Name r={r} onMachine={onMachine}>{r.name}</Name></td>
+                <td className={`${CELL} font-mono text-xs text-muted`}>{r.ip || "-"}</td>
+                {!wired && <td className={`${CELL} hidden text-muted sm:table-cell`} title={r.ssid}>{r.ssid || "-"}</td>}
+                <td className={`${CELL} font-mono text-xs ${isWeak(r) ? "text-warn" : "text-muted"}`}>{wired ? r.port ?? "-" : signalText(r)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+const signalText = (r: Row) => (r.signal == null ? "-" : `${r.signal} dBm`);
+
+/** A frame per access point or switch, the busiest first, in as many columns as the page can hold */
 function ClientGroups({ rows, onMachine }: Readonly<{ rows: Row[]; onMachine: OnMachine }>) {
   const groups = new Map<string, Row[]>();
   for (const r of rows) groups.set(`${r.kind}/${r.via}`, [...(groups.get(`${r.kind}/${r.via}`) ?? []), r]);
-  return (
-    <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {[...groups.entries()].sort((a, b) => b[1].length - a[1].length).map(([key, list]) => {
-        const wired = list[0].kind === "wired", Icon = wired ? Cable : Wifi;
-        return (
-          <section key={key} className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
-            <h2 className="flex items-center gap-2 border-b border-line/60 bg-bg px-4 py-2.5 text-sm"><Icon size={16} className="shrink-0 text-link" aria-hidden /><b className="truncate" title={list[0].via}>{list[0].via}</b><Dim>{wired ? tx("Filaire") : tx("Wifi")}</Dim><span className="ml-auto"><Count n={list.length} tone="off" /></span></h2>
-            <ul className="max-h-80 divide-y divide-line/50 overflow-y-auto text-sm [&>li:nth-child(even)]:bg-bg/50">
-              {[...list].sort((a, b) => a.name.localeCompare(b.name)).map((r) => (
-                <li key={r.key} className="flex items-baseline justify-between gap-3 px-4 py-1.5">
-                  <span className="min-w-0 truncate" title={r.name}><Name r={r} onMachine={onMachine}>{r.name}</Name> <span className="font-mono text-xs text-dim">{r.ip}</span></span><Link r={r} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
-    </div>
-  );
+  return <div className="gap-3 [columns:29rem]">{[...groups.entries()].sort((a, b) => b[1].length - a[1].length).map(([key, list]) => <ClientGroup key={key} rows={list} onMachine={onMachine} />)}</div>;
 }
 
 function ClientTable({ rows, onMachine }: Readonly<{ rows: Row[]; onMachine: OnMachine }>) {
