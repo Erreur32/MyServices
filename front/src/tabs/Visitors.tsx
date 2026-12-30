@@ -178,11 +178,11 @@ export function Visitors({ snap, machines, hostOf }: Readonly<{ snap: Snapshot; 
       {VISIT_PERIODS.map((p) => <ChipButton key={p} on={p === period} label={PERIOD[p]} onClick={() => setPeriod(p)} />)}
     </fieldset>
   );
-  const head = <PageHead icon={Users} title={tx("Visiteurs")} tags={<HeadTags counts={[plural(known.length, "site", "sites")]} sources={linkedTools(snap)} at={at} />}
+  const head = <PageHead icon={Users} title={tx("Visiteurs")} tags={<HeadTags counts={[plural(known.length || sites.length, "site", "sites")]} sources={linkedTools(snap)} at={at} />}
     actions={<>{snap.me.role === "admin" && <ConnectorsLink types={["rybbit", "umami"]} />}{periods}</>} />;
   if (!hasVisitors(snap)) return <PageFrame head={head}><Empty>{tx("Aucun outil de statistiques relié : ajoute Rybbit ou Umami dans Connecteurs.")}</Empty></PageFrame>;
   return (
-    <PageFrame head={head} issues={issuesOf(untracked(known, requests), value?.errors ?? [])}
+    <PageFrame head={head} issues={issuesOf(untracked(known.length || period !== "24h" ? known : sites, requests), value?.errors ?? [])}
       figures={sites.length ? <Figures sites={once} period={period} requests={machines.length ? distinctSites(rows).reduce((n, s) => n + (requests(s) ?? 0), 0) : null} /> : undefined}>
       {!value && <Loading error={error} />}
       {points.length > 0 && <Curve points={points} period={period} />}

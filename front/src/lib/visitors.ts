@@ -15,11 +15,12 @@ const TOOLS: Record<string, string> = { rybbit: "Rybbit", umami: "Umami" };
 export const toolName = (connector: string): string => TOOLS[connector] ?? connector;
 /** The tools connected, by name */
 export const linkedTools = (s: Snapshot): string[] => [...new Set((s.data.services_status ?? []).filter((c) => c.connector in TOOLS).map((c) => toolName(c.connector)))];
-export interface Follower { key: string; name: string; ok: boolean; message: string; sites: number; visitors: number | null; href: string }
+/** sites: null = the last reading is older than this version, its sites come with the next one */
+export interface Follower { key: string; name: string; ok: boolean; message: string; sites: number | null; visitors: number | null; href: string }
 /** What follows the web besides the NPM logs: the analytics tools, and Cloudflare for the domains it relays (it counts no person here) */
 export const webFollowers = (s: Snapshot): Follower[] => (s.data.services_status ?? []).flatMap((c): Follower[] => {
   const base = { key: `${c.connector}/${c.instance ?? c.name}`, ok: c.ok && !c.stale, message: c.message };
-  if (c.connector in TOOLS) return [{ ...base, name: toolName(c.connector), sites: c.visits?.length ?? 0, visitors: c.visits ? c.visits.reduce((n, v) => n + v.visitors, 0) : null, href: "#traffic/visitors" }];
+  if (c.connector in TOOLS) return [{ ...base, name: toolName(c.connector), sites: c.visits?.length ?? null, visitors: c.visits ? c.visits.reduce((n, v) => n + v.visitors, 0) : null, href: "#traffic/visitors" }];
   return c.connector === "cloudflare" ? [{ ...base, name: "Cloudflare", sites: c.cloudflare?.zones.length ?? 0, visitors: null, href: "#cloudflare/traffic" }] : [];
 });
 export const hasVisitors = (s: Snapshot): boolean => linkedTools(s).length > 0;

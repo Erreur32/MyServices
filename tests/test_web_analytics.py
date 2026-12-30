@@ -172,6 +172,12 @@ class Api(unittest.TestCase):
         self.tool.breakdown.side_effect = ConnectorError("HTTP 500")
         self.assertEqual(self.ask(period="30d").status_code, 503)
 
+    def test_a_site_read_on_demand_is_known_before_the_collection(self):
+        self.tool.visitors.return_value = [{"id": "new", "visitors": 1}]
+        self.assertEqual(self.ask(site="new").status_code, 404)
+        self.c.get(self.url + "/visitors")
+        self.assertEqual(self.ask(site="new").json(), {"pages": []})
+
     def test_signed_in_only(self):
         self.assertEqual(self.out.get(self.url + "/visitors").status_code, 401)
 

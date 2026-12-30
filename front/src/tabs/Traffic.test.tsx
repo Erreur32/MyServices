@@ -29,6 +29,9 @@ describe("web traffic pages", () => {
   it("Diagnostic: the tools that follow the web, with their state", () => {
     expect(show("overview")).toContain("ajoute Rybbit ou Umami");
     const tools = [...(analytics.data?.services_status ?? []).map((c) => ({ ...c, ok: true })), { connector: "umami", name: "u", ok: false, stale: false, message: "injoignable" }, { connector: "cloudflare", name: "cf", ok: true, cloudflare: { zones: [{}] } }];
+    const unread = page("overview", { data: { ...snap.data, services_status: [{ connector: "umami", name: "u", ok: true }] } });
+    expect(unread).toContain("Sites connus à la prochaine lecture");
+    expect(unread).not.toContain("0 site");
     const html = page("overview", { data: { ...snap.data, services_status: tools } });
     for (const t of ["Suivi web", "Rybbit", "Umami", "Cloudflare", "Ne répond pas", 'title="injoignable"', "2 sites · 37 visiteurs", 'href="#traffic/sites"', 'href="#traffic/visitors"', 'href="#cloudflare/traffic"']) expect(html, t).toContain(t);
   });

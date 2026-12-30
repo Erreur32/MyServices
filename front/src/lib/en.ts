@@ -3676,6 +3676,7 @@ export const EN: Record<string, string> = {
   "{0} modèles proposés": "{0} models offered",
   "reliée à {0}": "linked to {0}",
   "Services IA": "AI services",
+  "Sites connus à la prochaine lecture": "Sites known at the next reading",
   "Suivi web": "Web tracking",
   "Ne répond pas": "Not answering",
   "Visiteurs : personnes comptées sur 24 h par Rybbit ou Umami ; - : site non suivi.": "Visitors: people counted over 24 h by Rybbit or Umami; -: site not followed.",

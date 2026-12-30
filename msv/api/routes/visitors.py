@@ -46,7 +46,10 @@ def _tools() -> list:
 
 
 def _known(connector: str, name: str, site: str) -> bool:
-    """The site was seen at the last collection: nothing else is ever asked to the tool."""
+    """The site was seen at the last collection, or in an answer kept here: nothing else is ever asked to the tool."""
+    kept = [_kept.get((connector, name, period)) for period in MINUTES]
+    if any(s.get("id") == site for hit in kept if hit for s in hit[1]):
+        return True
     rows = (read_produced(core.DATA_FILE) or {}).get("services_status") or []
     return any(s.get("id") == site for c in rows if c.get("connector") == connector and (c.get("instance") or c.get("name")) == name for s in c.get("visits") or [])
 

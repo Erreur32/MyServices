@@ -150,3 +150,9 @@ body {
 /* A mouse click never leaves a focus ring or a text selection behind in the menus and table headers; the keyboard still shows its ring */
 :focus:not(:focus-visible) { outline: none; }
 button, [role="button"], nav, th, summary { user-select: none; }
+
+/* Base of every page: what is clickable without looking like a button (a bare link, a name or a figure that turns to the link colour) gets a
+   dotted underline under the mouse or the keyboard. The menus keep their own look; a framed button already lights its border. */
+:is(a[href]:not([class]), a[href][class*="hover:text-link"], button[class*="hover:text-link"]:enabled):not(nav *):is(:hover, :focus-visible) {
+  color: rgb(var(--link)); text-decoration: underline dotted 1px rgb(var(--link) / .6); text-underline-offset: 3px;
+}

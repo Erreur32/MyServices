@@ -7,6 +7,7 @@ import { useMemo, type ReactNode } from "react";
 import type { Snapshot } from "../api";
 import { lastTwo } from "../lib/availability";
 import { useFilter, useSort, type Facet } from "../lib/filter";
+import { nameLink } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
 import { goTo, usePageView } from "../lib/route";
 import { serverText } from "../lib/serverText";
@@ -199,6 +200,7 @@ function Limits() {
 
 /** What a follower reads: its sites, and the people it counted */
 function followed(f: Follower): string {
+  if (f.sites == null) return tx("Sites connus à la prochaine lecture");
   const sites = f.name === "Cloudflare" ? plural(f.sites, "domaine", "domaines") : plural(f.sites, "site", "sites");
   return f.visitors == null ? sites : `${sites} · ${plural(f.visitors, "visiteur", "visiteurs")}, ${tx("24 h")}`;
 }
@@ -208,10 +210,10 @@ function Tracking({ snap, machines }: Readonly<{ snap: Snapshot; machines: WebMa
   const tools = webFollowers(snap);
   return (
     <DetailSection icon={Users} title={tx("Suivi web")} tone="link" right={snap.me.role === "admin" && <ConnectorsLink types={["rybbit", "umami", "cloudflare"]} />}>
-      <DetailRow k="Nginx Proxy Manager"><a href="#traffic/sites" className="min-w-0 flex-1">{plural(machines.reduce((n, m) => n + m.sites.length, 0), "site", "sites")}</a><Badge tone="ok">{tx("Actif")}</Badge></DetailRow>
+      <DetailRow k="Nginx Proxy Manager"><a href="#traffic/sites" className={`${nameLink} min-w-0 flex-1`}>{plural(machines.reduce((n, m) => n + m.sites.length, 0), "site", "sites")}</a><Badge tone="ok">{tx("Actif")}</Badge></DetailRow>
       {tools.map((f) => (
         <DetailRow key={f.key} k={f.name}>
-          <a href={f.href} className="min-w-0 flex-1">{followed(f)}</a>
+          <a href={f.href} className={`${nameLink} min-w-0 flex-1`}>{followed(f)}</a>
           {f.ok ? <Badge tone="ok">{tx("Actif")}</Badge> : <Badge tone="warn" title={serverText(f.message)}>{tx("Ne répond pas")}</Badge>}
         </DetailRow>
       ))}
