@@ -104,7 +104,7 @@
   "mot de passe actuel incorrect": "current password is wrong",
   "mot de passe incorrect": "wrong password",
   "mot de passe incorrect (requis pour un jeton admin)": "wrong password (required for an admin token)",
-  "mot de passe refusé (mot de passe d'application ?)": "password refused (app password?)",
+  "mot de passe refusé : créer un mot de passe d'application dans Pi-hole (Settings → Web interface / API), puis le coller ici": "password refused: create an app password in Pi-hole (Settings → Web interface / API), then paste it here",
   "origine refusée": "origin refused",
   "outil inconnu": "unknown tool",
   "pas de NPM configuré": "no NPM configured",
