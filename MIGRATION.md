@@ -5,6 +5,12 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.81.0 → 0.81.1
+
+**Nothing to do for the update itself.** No agent update.
+
+**If a backup says « the agent is not allowed to read this folder yet »** after a set or a copy was added in an earlier version: the update does not bring the erased SSH access back. Open the Backups page, copy the command shown under that folder and run it on the machine, as root or with sudo.
+
 ## 0.80.0 → 0.81.0
 
 **Nothing to do.** No agent update. A false « Samba share unreachable » on a machine clears at its next health reading.

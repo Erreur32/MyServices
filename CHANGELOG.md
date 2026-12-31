@@ -11,6 +11,17 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.81.1 (2026-12-31)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### What changes for you
+- **Foot of the menu**: the help on the left, the date and time, then the version beside the GitHub icon.
+- **Help: « If it does not work » is easier to open**: one card per trouble, in two columns, each title on one line with an « Open » button.
+
+### Fixed
+- **Backups: adding a set or a copy no longer erases the SSH access** the backups kept for a machine now followed by an agent. Its folders outside the agent's list then turned to « not allowed to read yet ».
+
 ## v0.81.0 (2026-12-31)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
