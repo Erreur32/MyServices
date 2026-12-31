@@ -14,6 +14,7 @@ import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
 import { ipKey } from "../lib/format";
 import { plural, tx } from "../lib/i18n";
 import { WEAK_DBM, isWeak, networkIssues, type Row } from "../lib/networkRows";
+import { pingText, pingTone } from "../lib/ping";
 import { useStoredFlag } from "../lib/storedFlag";
 import type { Period, TilePoint } from "../lib/tileHistory";
 import type { ServiceStatus } from "../types";
@@ -45,6 +46,7 @@ function keyOf(r: Row, k: string): string | number {
   if (k === "ip") return ipKey(r.ip);
   if (k === "state") return Number(!r.up);
   if (k === "signal") return r.signal ?? 0;
+  if (k === "ping") return r.ping ?? -1;   // no reading: after the fastest
   if (k === "port") return r.port ?? 999;   // no port told: last
   if (k === "machine") return r.machine ?? "~";
   return (r[k as "name" | "kind" | "via" | "vendor" | "mac" | "ssid"] ?? "").toLowerCase();
@@ -61,6 +63,9 @@ function Name({ r, onMachine, children }: Readonly<{ r: Row; onMachine: OnMachin
 
 const State = ({ up }: Readonly<{ up: boolean }>) => <Badge tone={up ? "ok" : "off"}>{up ? tx("en ligne") : tx("hors ligne")}</Badge>;
 const Link = ({ r }: Readonly<{ r: Row }>) => <span className={`whitespace-nowrap text-xs ${isWeak(r) ? "text-warn" : "text-muted"}`}>{r.detail || "-"}</span>;
+
+/** How fast an address answers, in the colour of its state */
+const Ping = ({ ms }: Readonly<{ ms?: number | null }>) => (ms == null ? <Dim>-</Dim> : <Badge tone={pingTone(ms)}>{pingText(ms)}</Badge>);
 
 const TALL = 30;   // rows past which a frame scrolls instead of growing
 const CELL = "truncate px-3 py-1.5";
@@ -124,14 +129,14 @@ function ClientTable({ rows, onMachine }: Readonly<{ rows: Row[]; onMachine: OnM
   </>;
 }
 
-function DeviceTable({ rows, onMachine }: Readonly<{ rows: Row[]; onMachine: OnMachine }>) {
+export function DeviceTable({ rows, onMachine }: Readonly<{ rows: Row[]; onMachine: OnMachine }>) {
   const sort = useSort(rows, keyOf, "ip");
   const machine = (r: Row) => (r.machine ? <Name r={r} onMachine={onMachine}>{r.machine}</Name> : <Dim>{tx("pas suivie")}</Dim>);
   return <>
-    <Table bare head={<><Th k="name" sort={sort}>{tx("Nom")}</Th><Th k="ip" sort={sort}>IP</Th><Th k="state" sort={sort}>{tx("État")}</Th><Th k="vendor" sort={sort}>{tx("Fabricant")}</Th><Th k="mac" sort={sort}>MAC</Th><Th k="machine" sort={sort}>{tx("Machine")}</Th></>}>
+    <Table bare head={<><Th k="name" sort={sort}>{tx("Nom")}</Th><Th k="ip" sort={sort}>IP</Th><Th k="state" sort={sort}>{tx("État")}</Th><Th k="ping" sort={sort}>{tx("Latence")}</Th><Th k="vendor" sort={sort}>{tx("Fabricant")}</Th><Th k="mac" sort={sort}>MAC</Th><Th k="machine" sort={sort}>{tx("Machine")}</Th></>}>
       {sort.sorted.map((r) => (
         <tr key={r.key} className={`even:bg-bg/50 hover:bg-bg2/50 ${r.up ? "" : "text-muted"}`}>
-          <Td>{r.name || <Dim>-</Dim>}</Td><Td className="whitespace-nowrap font-mono text-xs">{r.ip}{r.detail && <Dim> · {r.detail}</Dim>}</Td><Td><State up={r.up} /></Td>
+          <Td>{r.name || <Dim>-</Dim>}</Td><Td className="whitespace-nowrap font-mono text-xs">{r.ip}</Td><Td><State up={r.up} /></Td><Td className="whitespace-nowrap tabular-nums"><Ping ms={r.ping} /></Td>
           <Td>{r.vendor || <Dim>-</Dim>}</Td><Td className="font-mono text-xs text-dim">{r.mac || "-"}</Td><Td>{machine(r)}</Td>
         </tr>
       ))}
@@ -139,7 +144,7 @@ function DeviceTable({ rows, onMachine }: Readonly<{ rows: Row[]; onMachine: OnM
     <div className="p-3 md:hidden"><Cards>
       {sort.sorted.map((r) => (
         <div key={r.key} className="rounded-2xl border border-line bg-card p-3.5 text-sm">
-          <div className="flex items-start justify-between gap-2"><span className="min-w-0"><b className="block truncate">{r.name || r.ip}</b><Dim>{[r.ip, r.vendor].filter(Boolean).join(" · ")}</Dim></span><State up={r.up} /></div>
+          <div className="flex items-start justify-between gap-2"><span className="min-w-0"><b className="block truncate">{r.name || r.ip}</b><Dim>{[r.ip, r.vendor].filter(Boolean).join(" · ")}</Dim></span><span className="flex shrink-0 items-center gap-1.5">{r.ping != null && <Ping ms={r.ping} />}<State up={r.up} /></span></div>
           <div className="mt-1.5">{machine(r)}</div>
         </div>
       ))}

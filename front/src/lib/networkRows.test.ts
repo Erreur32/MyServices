@@ -31,7 +31,7 @@ describe("the rows of the Network page", () => {
     expect(rows.filter(isWeak).map((r) => r.name)).toEqual(["phone"]);
   });
   it("lists the devices a scanner found", () => {
-    expect(row("d/net/10.0.0.9")).toEqual({ key: "d/net/10.0.0.9", kind: "device", name: "print", ip: "10.0.0.9", mac: "cc:01", up: true, source: "MynetworK", vendor: "Maker", via: "", detail: "2 ms", machine: "printer" });
-    expect(row("d/net/10.0.0.10")).toMatchObject({ name: "", up: false, detail: "", machine: null });
+    expect(row("d/net/10.0.0.9")).toEqual({ key: "d/net/10.0.0.9", kind: "device", name: "print", ip: "10.0.0.9", mac: "cc:01", up: true, source: "MynetworK", vendor: "Maker", via: "", detail: "", ping: 2.4, machine: "printer" });
+    expect(row("d/net/10.0.0.10")).toMatchObject({ name: "", up: false, detail: "", ping: null, machine: null });
   });
 });

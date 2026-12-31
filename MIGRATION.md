@@ -5,6 +5,10 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.80.0 → 0.81.0
+
+**Nothing to do.** No agent update. A false « Samba share unreachable » on a machine clears at its next health reading.
+
 ## 0.79.0 → 0.80.0
 
 **Nothing to do.** No agent update. « Device 1234:1111 » leaves the Machines page at once.

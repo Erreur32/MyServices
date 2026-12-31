@@ -34,4 +34,10 @@ describe("BanviewR beside LogviewR", () => {
     for (const t of ["Pare-feu et ipset (BanviewR)", "web1", "nas", "illisible", "ipset destroy old-list", "Ensemble ipset utilisé par aucune règle"]) expect(html).toContain(t);
     expect(renderToStaticMarkup(<Fail2banFirewall sources={[logviewr]} />)).toBe("");
   });
+
+  it("never folds the firewall, and gives its problems and its sets a search", () => {
+    const html = renderToStaticMarkup(<Fail2banFirewall sources={[banviewr]} />);
+    expect(html).not.toContain("Replier");
+    expect(html.match(/aria-label="Rechercher"/g)).toHaveLength(2);
+  });
 });

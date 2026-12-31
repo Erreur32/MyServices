@@ -1,8 +1,8 @@
-# Release notes: MyServices 0.80.0
+# Release notes: MyServices 0.81.0
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.80.0** (31 December 2026) gives a logo to many more services, adds filters to the DNS names, and makes several lists easier to read.
+**0.81.0** (31 December 2026) removes a false alert about Samba shares and makes several lists easier to sort, filter and read.
 
 ## To do after the update
 
@@ -10,26 +10,26 @@
 
 ## What changes for you
 
-**All services**
-- Node.js, Python, croc, Node Exporter, Exim, Go Hass Agent, Hyper-V, the Freebox and many others now show their own logo.
+**Health**
+- No more false « Samba share unreachable » when a machine only failed to close a cached folder for a moment. A share that really stops responding still raises the warning.
 
-**Machines**
-- « Device 1234:1111 » is gone: it was the emulated screen of a virtual machine, not a graphics card. The GPU cell of a virtual machine stays empty unless a real card is given to it.
+**Security › Fail2ban › Firewall**
+- The firewall problems and the ipset and nft sets now have a search and filters.
+- The frames no longer fold, and the machines table fits without scrolling sideways.
 
-**DNS › Domains**
-- New filters: LAN only or not, proxied by Cloudflare or not, and DNS host (Cloudflare, OVH, local DNS…).
-- The « Cloudflare » column is now « DNS host »: who runs the DNS of each name, then its state at Cloudflare.
+**Services › System binaries**
+- A new column, « Agent of », names the service each agent works for (Beszel, Dockhand, PatchMon…). The columns are evenly spaced.
 
-**Network › Scan**
-- The three lists show in full, without a scroll bar inside each frame.
+**Network**
+- Scan: every column of the three lists sorts with a click. Received, sent and total volumes each have their column.
+- Devices: the response time has its own column, in colour: green, yellow from 100 ms, red from 300 ms.
 
-**Security**
-- Exposed sites: a site public on purpose reads « Public », in a column of its own.
-- Fail2ban: the warning names the addresses behind the active threats, and the names of the jails are no longer cut.
+**Cloudflare › Traffic and Security**
+- The text of the bar charts keeps the size of the page. It used to grow with the window.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.80.0` (amd64 and arm64).
+- **Image**: `ghcr.io/erreur32/myservices:0.81.0` (amd64 and arm64).
 - **Agents**: unchanged, v25.
 - **Updating**: `docker compose pull`, then `docker compose up -d`.
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).

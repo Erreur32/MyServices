@@ -11,6 +11,20 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.81.0 (2026-12-31)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### What changes for you
+- **Security › Fail2ban › Firewall: search and filters** on the problems (severity, problem, machine) and on the ipset and nft sets (hooked, filled by, type, machine). The frames no longer fold, and the machines table fits without a sideways scroll.
+- **Services › System binaries: a column « Agent of »** names the service each agent works for (Beszel, Dockhand, PatchMon…), apart from the type; the columns are evenly spaced.
+- **Cloudflare › Traffic and Security: the text of the bar charts** has the size of the page; it grew with the width of the window.
+- **Network › Scan: every column sorts** in the three lists (addresses offline, worst latencies, volume by client), the received, sent and total volumes each in a column.
+- **Network › Devices: the response time has its own column**, to sort, in colour: green, yellow from 100 ms, red from 300 ms.
+
+### Fixed
+- **Health: no more false « Samba share unreachable »** when the kernel only says it could not close a cached share folder (`close cached dir rc -11`). A server that stops responding still raises the warning.
+
 ## v0.80.0 (2026-12-31)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

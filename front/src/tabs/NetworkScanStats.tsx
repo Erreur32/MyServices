@@ -2,12 +2,14 @@
 // Les compteurs viennent de MynetworK quand il les donne (0.11.2+), sinon ils sont comptés d'après son inventaire ; le volume par client
 // n'apparaît qu'avec sa route top-traffic (0.11.2+). Lecture seule, relue toutes les 30 s.
 import { StatTile } from "../components/StatTile";
-import { Activity, ArrowDown, ArrowUp, CircleOff, Radar, Timer } from "lucide-react";
+import { Activity, CircleOff, Radar, Timer } from "lucide-react";
 import { useCallback, useState } from "react";
 import { read } from "../api";
-import { ChipButton, Dim } from "../components/ui";
-import { bytes, dateTime, hm, rate } from "../lib/format";
+import { ChipButton, Dim, SortTh, type ColumnSort, type Tone } from "../components/ui";
+import { useSort } from "../lib/filter";
+import { bytes, dateTime, hm, ipKey, rate } from "../lib/format";
 import { tx } from "../lib/i18n";
+import { pingText, pingTone } from "../lib/ping";
 import { usePoll } from "../lib/polling";
 
 type Mode = "live" | "today" | "alltime";
@@ -19,12 +21,8 @@ interface StatsDoc {
   at: number; error: string;
 }
 
+const NO_TRAFFIC: Traffic[] = [];
 const MODES: [Mode, string][] = [["live", tx("En direct")], ["today", tx("Aujourd'hui")], ["alltime", tx("Depuis toujours")]];
-
-const pingText = (ms: number | null | undefined): string => {
-  if (ms == null) return "-";
-  return `${ms >= 10 ? Math.round(ms) : ms.toFixed(1)} ms`;
-};
 
 /** The time of an address' last reading, else the time we read MynetworK's inventory */
 const readTime = (when: number | string | null | undefined, doc: { at: number } | null): string => {
@@ -32,8 +30,11 @@ const readTime = (when: number | string | null | undefined, doc: { at: number } 
   return doc ? `${tx("lu à")} ${hm(doc.at * 1000)}` : "-";
 };
 
-/** An inner frame: icon and title strip (with room for a control on the right), column heads, then striped rows */
-function Panel({ icon: Icon, title, head, control, empty, children }: Readonly<{ icon: typeof Radar; title: string; head?: React.ReactNode; control?: React.ReactNode; empty: string; children: React.ReactNode[] }>) {
+interface Col { k: string; label: string; className?: string }
+const CELL = "px-3 py-1.5 align-baseline", RIGHT = "text-right tabular-nums";
+
+/** An inner frame: icon and title strip (with room for a control on the right), then a striped table whose every column sorts */
+function Panel({ icon: Icon, title, cols, sort, control, empty, children }: Readonly<{ icon: typeof Radar; title: string; cols: Col[]; sort: ColumnSort; control?: React.ReactNode; empty: string; children: React.ReactNode[] }>) {
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border-2 border-line bg-bg2/30">{/* as tall as its list: nothing scrolls inside */}
       <div className="flex flex-wrap items-center gap-2 border-b border-line bg-bg px-3 py-2">
@@ -41,31 +42,99 @@ function Panel({ icon: Icon, title, head, control, empty, children }: Readonly<{
         <h4 className="text-xs font-bold uppercase tracking-wider text-muted">{title}</h4>
         {control && <div className="ml-auto">{control}</div>}
       </div>
-      {head && <div className="grid items-center gap-2 border-b border-line/60 bg-bg/60 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-dim">{head}</div>}
-      <div>
-        {children.length ? <ul className="text-sm [&>li:nth-child(even)]:bg-bg/50">{children}</ul> : <p className="px-3 py-3 text-sm text-dim">{empty}</p>}
-      </div>
+      {children.length ? (
+        <table className="w-full table-fixed border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-line/60 bg-bg/60 text-left text-[11px] text-dim">
+              {cols.map((c) => <SortTh key={c.k} k={c.k} sort={sort} className={`whitespace-nowrap px-3 py-1 font-semibold tracking-wide ${c.className ?? ""}`}>{c.label}</SortTh>)}
+            </tr>
+          </thead>
+          <tbody className="[&>tr:nth-child(even)]:bg-bg/50">{children}</tbody>
+        </table>
+      ) : <p className="px-3 py-3 text-sm text-dim">{empty}</p>}
     </div>
   );
 }
 
-/** One client of the volume list: name and total, then address and the two directions (rates in bits, volumes in bytes) */
-function TrafficRow({ t }: Readonly<{ t: Traffic }>) {
-  const fmt = t.unit === "rate" ? rate : bytes;   // live: a speed in bits per second ; today, all time: a volume in bytes
+const PING_COLOR: Partial<Record<Tone, string>> = { warn: "text-warn", bad: "text-bad" };   // the worst ones only: a list of latencies all in green would say nothing
+const timeKey = (when: string | null): number => (when ? new Date(when).getTime() || 0 : 0);
+const rowKey = (r: Row, k: string): string | number => {
+  switch (k) {
+    case "name": return r.name?.toLowerCase() ?? "\uffff";   // no name last
+    case "last": return timeKey(r.last);
+    case "ping": return r.ping_ms ?? -1;
+    default: return ipKey(r.ip);
+  }
+};
+const clientName = (t: Traffic): string => t.name ?? t.ip ?? "-";
+const trafficKey = (t: Traffic, k: string): string | number => {
+  switch (k) {
+    case "rx": return t.rx ?? -1;
+    case "tx": return t.tx ?? -1;
+    case "total": return t.total ?? -1;
+    default: return clientName(t).toLowerCase();
+  }
+};
+
+const ADDRESS: Col = { k: "ip", label: tx("Adresse") }, NAME: Col = { k: "name", label: tx("Nom") };
+const OFFLINE_COLS: Col[] = [ADDRESS, NAME, { k: "last", label: tx("Dernier relevé"), className: "w-36 text-right" }];
+const LATENCY_COLS: Col[] = [ADDRESS, NAME, { k: "last", label: tx("Relevé"), className: "w-28 text-right" }, { k: "ping", label: tx("Latence"), className: "w-24 text-right" }];
+const TRAFFIC_COLS: Col[] = [{ k: "name", label: tx("Client") }, { k: "rx", label: tx("Reçu"), className: "w-24 text-right" }, { k: "tx", label: tx("Envoyé"), className: "w-24 text-right" }, { k: "total", label: tx("Total"), className: "w-24 text-right" }];
+
+function AddressCells({ r }: Readonly<{ r: Row }>) {
+  return <><td className={`${CELL} truncate font-mono text-xs`} title={r.ip}>{r.ip}</td><td className={`${CELL} truncate text-muted`} title={r.name ?? undefined}>{r.name ?? "-"}</td></>;
+}
+
+export function OfflinePanel({ rows }: Readonly<{ rows: Row[] }>) {
+  const { sorted, ...sort } = useSort(rows, rowKey, "ip");
   return (
-    <li className="px-3 py-1.5">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate" title={t.vendor ?? undefined}>{t.name ?? t.ip ?? "-"}</span>
-        <b className="shrink-0 tabular-nums">{t.total == null ? "-" : fmt(t.total)}</b>
-      </div>
-      <div className="flex items-center justify-between gap-2 text-xs text-dim">
-        <span className="truncate font-mono">{t.ip ?? ""}</span>
-        <span className="flex shrink-0 items-center gap-3 tabular-nums">
-          <span className="flex items-center gap-1" title={tx("Reçu (téléchargement)")}><ArrowDown size={12} className="text-link" aria-hidden />{t.rx == null ? "-" : fmt(t.rx)}</span>
-          <span className="flex items-center gap-1" title={tx("Envoyé")}><ArrowUp size={12} className="text-ok" aria-hidden />{t.tx == null ? "-" : fmt(t.tx)}</span>
-        </span>
-      </div>
-    </li>
+    <Panel icon={CircleOff} title={tx("Adresses hors ligne")} empty={tx("Aucune.")} cols={OFFLINE_COLS} sort={sort}>
+      {sorted.map((r) => (
+        <tr key={r.ip}>
+          <AddressCells r={r} />
+          <td className={`${CELL} ${RIGHT} whitespace-nowrap text-xs text-dim`} title={tx("Dernier relevé de cette adresse")}>{r.last ? dateTime(r.last) : "-"}</td>
+        </tr>
+      ))}
+    </Panel>
+  );
+}
+
+export function LatencyPanel({ rows, lastScan, doc }: Readonly<{ rows: Row[]; lastScan?: string | number | null; doc: { at: number } | null }>) {
+  const { sorted, ...sort } = useSort(rows, rowKey, "ping", false);
+  return (
+    <Panel icon={Timer} title={tx("Pires latences")} empty={tx("Aucune mesure.")} cols={LATENCY_COLS} sort={sort}>
+      {sorted.map((r) => {
+        const when = r.last ?? lastScan;   // MynetworK 0.11.1 gives no time per address: the time we read its inventory stands in
+        return (
+          <tr key={r.ip}>
+            <AddressCells r={r} />
+            <td className={`${CELL} ${RIGHT} whitespace-nowrap text-xs text-dim`} title={when ? tx("Dernier relevé de cette adresse") : tx("Heure de notre lecture de l'inventaire de MynetworK (il ne donne pas celle de la mesure)")}>{readTime(when, doc)}</td>
+            <td className={`${CELL} ${RIGHT} whitespace-nowrap font-bold ${PING_COLOR[pingTone(r.ping_ms)] ?? ""}`}>{pingText(r.ping_ms)}</td>
+          </tr>
+        );
+      })}
+    </Panel>
+  );
+}
+
+/** The clients by volume: name over address, then the two directions and the total (rates in bits, volumes in bytes) */
+export function TrafficPanel({ items, empty, control }: Readonly<{ items: Traffic[]; empty: string; control?: React.ReactNode }>) {
+  const { sorted, ...sort } = useSort(items, trafficKey, "total", false);
+  return (
+    <Panel icon={Activity} title={tx("Volume par client")} empty={empty} control={control} cols={TRAFFIC_COLS} sort={sort}>
+      {sorted.map((t) => {
+        const fmt = t.unit === "rate" ? rate : bytes;   // live: a speed in bits per second ; today, all time: a volume in bytes
+        const shown = (n: number | null) => (n == null ? "-" : fmt(n));
+        return (
+          <tr key={`${t.mac ?? ""}${t.ip ?? ""}${t.name ?? ""}`}>
+            <td className={CELL} title={t.vendor ?? undefined}><span className="block truncate">{clientName(t)}</span>{t.ip && t.name && <span className="block truncate font-mono text-xs text-dim">{t.ip}</span>}</td>
+            <td className={`${CELL} ${RIGHT} whitespace-nowrap text-xs text-muted`} title={tx("Reçu (téléchargement)")}>{shown(t.rx)}</td>
+            <td className={`${CELL} ${RIGHT} whitespace-nowrap text-xs text-muted`} title={tx("Envoyé")}>{shown(t.tx)}</td>
+            <td className={`${CELL} ${RIGHT} whitespace-nowrap font-bold`}>{shown(t.total)}</td>
+          </tr>
+        );
+      })}
+    </Panel>
   );
 }
 
@@ -100,36 +169,9 @@ export function NetworkScanStats() {
         <StatTile n={c.unknown} label={tx("inconnues")} />
       </div>
       <div className="grid items-start gap-3 px-4 pb-4 lg:grid-cols-3">
-        <Panel icon={CircleOff} title={tx("Adresses hors ligne")} empty={tx("Aucune.")}
-          head={<div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto] gap-2"><span>{tx("Adresse")}</span><span>{tx("Nom")}</span><span className="text-right">{tx("Dernier relevé")}</span></div>}>
-          {scan.offline.map((r) => (
-            <li key={r.ip} className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto] items-baseline gap-2 px-3 py-1.5">
-              <span className="font-mono text-xs">{r.ip}</span>
-              <span className="truncate text-muted">{r.name ?? "-"}</span>
-              <span className="text-right text-xs tabular-nums text-dim" title={tx("Dernier relevé de cette adresse")}>{r.last ? dateTime(r.last) : "-"}</span>
-            </li>
-          ))}
-        </Panel>
-        <Panel icon={Timer} title={tx("Pires latences")} empty={tx("Aucune mesure.")}
-          head={<div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto_auto] gap-2"><span>{tx("Adresse")}</span><span>{tx("Nom")}</span><span className="text-right">{tx("Relevé")}</span><span className="w-16 text-right">{tx("Latence")}</span></div>}>
-          {scan.worst_latency.map((r) => {
-            const when = r.last ?? c.last_scan;   // MynetworK 0.11.1 gives no time per address: the time we read its inventory stands in
-            return (
-              <li key={r.ip} className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto_auto] items-baseline gap-2 px-3 py-1.5">
-                <span className="font-mono text-xs">{r.ip}</span>
-                <span className="truncate text-muted">{r.name ?? "-"}</span>
-                <span className="text-right text-xs tabular-nums text-dim" title={when ? tx("Dernier relevé de cette adresse") : tx("Heure de notre lecture de l'inventaire de MynetworK (il ne donne pas celle de la mesure)")}>
-                  {readTime(when, doc)}
-                </span>
-                <b className={`w-16 text-right tabular-nums ${r.ping_ms != null && r.ping_ms >= 100 ? "text-warn" : ""}`}>{pingText(r.ping_ms)}</b>
-              </li>
-            );
-          })}
-        </Panel>
-        <Panel icon={Activity} title={tx("Volume par client")} empty={doc?.traffic ? tx("Aucun trafic.") : tx("Disponible avec MynetworK 0.11.2 ou plus.")}
-          control={<ModeButtons mode={mode} setMode={setMode} />}>
-          {(doc?.traffic?.items ?? []).map((t) => <TrafficRow key={`${t.mac ?? ""}${t.ip ?? ""}${t.name ?? ""}`} t={t} />)}
-        </Panel>
+        <OfflinePanel rows={scan.offline} />
+        <LatencyPanel rows={scan.worst_latency} lastScan={c.last_scan} doc={doc} />
+        <TrafficPanel items={doc?.traffic?.items ?? NO_TRAFFIC} empty={doc?.traffic ? tx("Aucun trafic.") : tx("Disponible avec MynetworK 0.11.2 ou plus.")} control={<ModeButtons mode={mode} setMode={setMode} />} />
       </div></>}
     </section>
   );

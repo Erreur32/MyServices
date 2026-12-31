@@ -39,6 +39,15 @@ class KernelErrors(unittest.TestCase):
         line = "oct. 31 20:08:54 host kernel: CIFS: VFS: \\\\10.0.0.6\\home Close unmatched open for MID:6747387"
         self.assertFalse(health.collect_kernel_errors(lambda cmd, timeout=0: (0, line))["has_errors"])
 
+    def test_a_cached_share_folder_not_closed_is_not_a_kernel_error(self):
+        line = "déc. 31 10:23:10 host kernel: CIFS: VFS: close cached dir rc -11"
+        self.assertEqual(health.collect_kernel_errors(lambda cmd, timeout=0: (0, "\n".join([line] * 3))), {"has_errors": False, "samples": []})
+
+    def test_a_cifs_network_failure_beside_a_cached_folder_stays_a_kernel_error(self):
+        lost = "déc. 31 10:23:12 host kernel: CIFS: VFS: \\\\10.0.0.6 has not responded in 180 seconds. Reconnecting..."
+        out = "\n".join(["déc. 31 10:23:10 host kernel: CIFS: VFS: close cached dir rc -11", lost])
+        self.assertEqual(health.collect_kernel_errors(lambda cmd, timeout=0: (0, out)), {"has_errors": True, "samples": [lost]})
+
     def test_a_cifs_network_failure_stays_a_kernel_error(self):
         line = "oct. 31 20:08:54 host kernel: CIFS: VFS: \\\\10.0.0.6 has not responded in 180 seconds. Reconnecting..."
         self.assertTrue(health.collect_kernel_errors(lambda cmd, timeout=0: (0, line))["has_errors"])

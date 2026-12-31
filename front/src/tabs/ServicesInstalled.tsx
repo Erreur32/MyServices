@@ -17,7 +17,7 @@ import { RereadButton } from "../components/Reread";
 import { StatTile } from "../components/StatTile";
 import { Badge, Dim, TableCard, type Tone } from "../components/ui";
 import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
-import { input, linkBtn, nameLink, quiet, type Note } from "../lib/forms";
+import { input, linkBtn, quiet, type Note } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
 import { addLine, askedText, ownerFix, versionKey, githubNote, setToolPref, toolRows, toolText, unreadMachines, useToolPrefs, useToolRefresh, type RunState, type ToolRow, type ToolState } from "../lib/installedTools";
 import { hubPage } from "../lib/hubAgents";
@@ -54,11 +54,14 @@ function StateBadge({ r }: Readonly<{ r: ToolRow }>) {
   return <Badge tone={tone} title={STATE_TIP[r.shown]}>{r.ignored ? tx("ignorée") : label}</Badge>;
 }
 
-/** « agent de PatchMon », a link to its server's page when that server is followed; else the program's type */
-function KindCell({ r, hosts }: Readonly<{ r: ToolRow; hosts: Host[] }>) {
-  if (!r.hub) return <>{r.kind === "continu" ? tx("en continu") : tx("outil")}</>;
-  const page = hubPage(r.hub, r.hub_connector, hosts), text = tx("agent de {0}", r.hub_label ?? r.hub);
-  return page ? <a href={page} onClick={(e) => e.stopPropagation()} className={nameLink} title={tx("Ouvrir la page de {0}", r.hub_label ?? r.hub)}>{text}</a> : <>{text}</>;
+const kindName = (r: ToolRow) => (r.kind === "continu" ? tx("en continu") : tx("outil"));
+const hubName = (r: ToolRow) => r.hub_label ?? r.hub ?? "";
+
+/** The service an agent works for (PatchMon, Beszel…), as a label; a link to its page when that service is followed */
+function HubTag({ r, hosts }: Readonly<{ r: ToolRow; hosts: Host[] }>) {
+  if (!r.hub) return <Dim>-</Dim>;
+  const page = hubPage(r.hub, r.hub_connector, hosts), tag = <Badge tone="info">{hubName(r)}</Badge>;
+  return page ? <a href={page} className="hover:brightness-125" title={tx("Ouvrir la page de {0}", hubName(r))}>{tag}</a> : tag;
 }
 
 function RunBadge({ r }: Readonly<{ r: ToolRow }>) {
@@ -72,7 +75,7 @@ function Name({ r }: Readonly<{ r: ToolRow }>) {
     <span className="flex min-w-0 items-center gap-2.5">
       <LetterAvatar domain={r.label} size={22} />
       <span className="min-w-0">
-        <span className="flex items-center gap-1.5 whitespace-nowrap font-semibold">{r.label}{r.muted && <BellOff size={12} className="text-dim" aria-label={tx("notifications coupées")} />}{r.hidden && <EyeOff size={12} className="text-dim" aria-label={tx("masqué")} />}</span>
+        <span className="flex items-center gap-1.5 whitespace-nowrap font-semibold"><span className="truncate" title={r.label}>{r.label}</span>{r.muted && <BellOff size={12} className="text-dim" aria-label={tx("notifications coupées")} />}{r.hidden && <EyeOff size={12} className="text-dim" aria-label={tx("masqué")} />}</span>
         <span className="block truncate font-mono text-xs text-dim" title={r.path}>{r.path}</span>
       </span>
     </span>
@@ -80,11 +83,11 @@ function Name({ r }: Readonly<{ r: ToolRow }>) {
 }
 
 const RUN_ORDER: Record<Exclude<RunState, null>, number> = { failed: 0, stopped: 1, active: 2, disabled: 3, absent: 4 };   // the ones to look at first
-const kindText = (r: ToolRow) => (r.hub ? tx("agent de {0}", r.hub_label ?? r.hub) : r.kind);
 const sortKey = (r: ToolRow, k: string): string | number => {
   switch (k) {
     case "machine": return r.machine.toLowerCase();
-    case "kind": return kindText(r).toLowerCase();
+    case "kind": return kindName(r);
+    case "hub": return hubName(r).toLowerCase() || "\uffff";   // no service last
     case "version": return versionKey(r.version);
     case "latest": return versionKey(r.latest);
     case "state": return STATE[r.shown][2];
@@ -101,16 +104,17 @@ function ToolTable({ rows, hosts, pick, empty, filters }: Readonly<{ rows: ToolR
   const cells = (r: ToolRow): ReactNode[] => [
     <button key="n" type="button" onClick={() => pick(r.id)} title={tx("Ouvrir la fiche de {0}", r.label)} className={`block w-full min-w-0 text-left hover:text-link ${r.hidden ? "opacity-60" : ""}`}><Name r={r} /></button>,
     <span key="m" className="block truncate" title={r.machine}>{r.machine}</span>,
-    <span key="k" className="text-muted"><KindCell r={r} hosts={hosts} /></span>,
+    <Badge key="k" tone="off" outline>{kindName(r)}</Badge>, <HubTag key="h" r={r} hosts={hosts} />,
     <span key="v" className="block truncate font-mono" title={r.version ?? undefined}>{r.version ?? "-"}</span>,
     <span key="l" className="block truncate font-mono text-muted" title={r.latest ?? undefined}>{r.latest ?? "-"}</span>,
     <StateBadge key="s" r={r} />, <RunBadge key="r" r={r} />,
     <span key="d" className="whitespace-nowrap text-muted">{r.readAt ? sinceText(Date.parse(r.readAt), now) : ""}</span>,
   ];
   return (
-    <TableCard title={tx("Logiciels")} tone="info" tableWidth="min-w-[1080px]" zebra sort={sort} tools={filters.tools} panel={filters.panel} empty={<Dim>{empty}</Dim>}
-      cols={[{ label: tx("Logiciel"), k: "label" }, { label: tx("Machine"), k: "machine", className: "w-32" }, { label: tx("Type"), k: "kind", className: "w-40" }, { label: tx("Installé"), k: "version", className: "w-28" },
-        { label: tx("Dernière"), k: "latest", className: "w-28" }, { label: tx("État"), k: "state", className: "w-36" }, { label: tx("Marche"), k: "run", className: "w-32" }, { label: tx("Relu"), k: "read", className: "w-32" }]}
+    <TableCard title={tx("Logiciels")} tone="info" tableWidth="min-w-[1200px]" zebra sort={sort} tools={filters.tools} panel={filters.panel} empty={<Dim>{empty}</Dim>}
+      cols={[{ label: tx("Logiciel"), k: "label" }, { label: tx("Machine"), k: "machine", className: "w-[9%]" }, { label: tx("Type"), k: "kind", className: "w-[9%]" }, { label: tx("Agent de"), k: "hub", className: "w-[10%]" },
+        { label: tx("Installé"), k: "version", className: "w-[10%]" },
+        { label: tx("Dernière"), k: "latest", className: "w-[10%]" }, { label: tx("État"), k: "state", className: "w-[12%]" }, { label: tx("Marche"), k: "run", className: "w-[10%]" }, { label: tx("Relu"), k: "read", className: "w-[10%]" }]}
       rows={sorted.map(cells)} rowKeys={sorted.map((r) => r.id)} />
   );
 }
@@ -143,7 +147,7 @@ function ToolSheet({ r, hosts, admin, ask, onClose }: Readonly<{ r: ToolRow; hos
           {r.latest_from === "hub"
             ? line(tx("Version du serveur"), <span><span className="font-mono">{r.latest ?? "-"}</span><span className="text-muted"> · {r.hub_label}</span></span>)
             : line(tx("Dernière stable"), <span><span className="font-mono">{r.latest ?? "-"}</span>{r.repo && <span className="text-muted"> · {r.repo}</span>}</span>)}
-          {r.hub && line(tx("Agent de"), <KindCell r={r} hosts={hosts} />)}
+          {r.hub && line(tx("Agent de"), <HubTag r={r} hosts={hosts} />)}
           {line(tx("Marche"), runText)}
           {r.readAt && line(tx("Relu"), sinceText(Date.parse(r.readAt), Date.now()))}
           {r.read === "as" && line(tx("Lu"), tx("sous le compte propriétaire du fichier, jamais en root"))}

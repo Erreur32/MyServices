@@ -20,7 +20,8 @@ export interface Row {
   key: string; kind: Kind; name: string; ip: string; mac: string; up: boolean; source: string;
   vendor: string;        // maker or model
   via: string;           // access point or switch of a client
-  detail: string;        // port, Wi-Fi network and signal, ping
+  detail: string;        // client: port, or Wi-Fi network and signal
+  ping?: number | null;  // device online: the time it takes to answer, ms
   machine: string | null; // followed machine of that IP
   gear?: Gear;
   signal?: number | null; // Wi-Fi client: its signal, dBm
@@ -78,7 +79,7 @@ const clientRow = (k: string, c: Client & { source: string }, followed: Followed
 /** The devices a scanner of the network found */
 const deviceRows = (snap: Snapshot, followed: Followed): Row[] => (snap.data.network ?? []).flatMap((c) => (c.devices ?? []).map((d): Row => (
   { key: `d/${c.name}/${d.ip}`, kind: "device", name: d.hostname || "", ip: d.ip, mac: d.mac || "", up: d.status === "online", source: c.label,
-    vendor: d.vendor || "", via: "", detail: d.ping_ms == null ? "" : `${Math.round(d.ping_ms)} ms`, machine: machineAt(followed, d.ip) })));
+    vendor: d.vendor || "", via: "", detail: "", ping: d.status === "online" ? d.ping_ms ?? null : null, machine: machineAt(followed, d.ip) })));
 
 /** Rows of every source: UniFi equipment and clients (MynetworK and the UniFi connector merged by MAC, the direct connector last: fresher)
  * and the devices of the network inventory */
