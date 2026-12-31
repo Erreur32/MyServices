@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.81.0 (2026-12-31)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### What changes for you
 - **Security › Fail2ban › Firewall: search and filters** on the problems (severity, problem, machine) and on the ipset and nft sets (hooked, filled by, type, machine). The frames no longer fold, and the machines table fits without a sideways scroll.
 - **Services › System binaries: a column « Agent of »** names the service each agent works for (Beszel, Dockhand, PatchMon…), apart from the type; the columns are evenly spaced.
