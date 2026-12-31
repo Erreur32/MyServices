@@ -24,7 +24,7 @@ describe("DNS page", () => {
   });
   it("domains: one column per server, right and wrong answers told apart, a pending change on its own", () => {
     const html = page(gap, "domains");
-    for (const text of ["dns-1", "labo", "✓ 10.0.0.1", "≠ aucune", "À vérifier"]) expect(html).toContain(text);
+    for (const text of ["dns-1", "labo", "✓ 10.0.0.1", "≠ aucune", "À vérifier", "Hébergeur DNS"]) expect(html).toContain(text);
     expect(page({ issues: [], waiting: ["app.lan"] }, "domains")).toContain("changement pas encore recopié par la synchro");
   });
   it("records: each one with its servers and its state, the sections of a former address included", () => {

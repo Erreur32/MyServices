@@ -363,13 +363,17 @@ function VmMark({ m, h }: Readonly<{ m: Machine; h?: HealthHost }>) {
  *  Load, temperature and memory come from GpuViewR, else from nvidia-smi / rocm-smi (SSH or Linux agent). */
 type GpuModel = NonNullable<LinkSource["models"]>[number];
 type GpuCell = { name: string; util?: number | null; temp?: number | null; memUsed?: number | null; memTotal?: number | null; power?: number | null; day?: NonNullable<LinkSource["gpus"]>[number]["day"]; models: GpuModel[] };
+/** The emulated display of a virtual machine, by its name or its raw PCI numbers (« Device 1234:1111 »): not a GPU. A card given to the machine keeps its own name. */
+const EMULATED_NAME = /virtio|qxl|cirrus|bochs|vmware svga|hyper-v|virtualbox|microsoft (basic|remote)/i;
+const EMULATED_PCI = /\b(1234:1111|1af4:10|1b36:0100|1013:00b8|15ad:0[47]|80ee:beef|1414:)/i;
+const isEmulatedGpu = (name: string): boolean => EMULATED_NAME.test(name) || EMULATED_PCI.test(name);
 function gpusOf(m: Machine, h?: HealthHost): GpuCell[] {
   const src = m.links?.sources.find((x) => x.source === "gpuviewr"), read = src?.gpus ?? [];
   if (read.length) return read.map((g, i) => ({ name: g.name ?? "GPU", util: g.util, temp: g.temp, memUsed: g.mem_used, memTotal: g.mem_total, power: g.power, day: g.day,
     models: (src?.models ?? []).filter((x) => x.gpu === i || (x.gpu == null && read.length === 1)) }));
   if (h?.gpu?.available) return h.gpu.gpus.map((g) => ({ name: g.name, util: g.util, temp: g.temp, memUsed: g.mem_used, memTotal: g.mem_total, power: g.power, models: [] }));   // nvidia-smi / rocm-smi
   const names = m.agent?.hardware?.gpu?.map((g) => g.name) ?? m.info?.gpus ?? [];   // the Windows agent's list, else lspci over SSH (Linux, Proxmox): names only
-  return names.map((name) => ({ name, models: [] }));
+  return names.filter((name) => !isEmulatedGpu(name)).map((name) => ({ name, models: [] }));
 }
 const shortGpu = (n: string): string => { const n2 = n.replace(/^(NVIDIA|AMD|Intel\(R\))\s+/i, "").replace(/^(GeForce|Radeon)\s+/i, ""); return dropMarks(n2, ["(TM)", "(R)"]).trim(); };
 const gb = (mb: number): string => `${(mb / 1024).toFixed(mb >= 10240 ? 0 : 1)} ${tx("Go")}`;
@@ -398,8 +402,8 @@ function gpuTip(g: GpuCell): string {
 }
 
 /** GPU column cell: the column takes the spare width of the table, so the name stays whole; load and temperature after it, then memory, power and the AI model on the second line (24 h in the tooltip) */
-function GpuCellView({ list }: Readonly<{ list: GpuCell[] }>) {
-  if (!list.length) return <Dim>-</Dim>;
+function GpuCellView({ list, vm }: Readonly<{ list: GpuCell[]; vm: boolean }>) {
+  if (!list.length) return vm ? null : <Dim>-</Dim>;   // a virtual machine has no GPU of its own unless one is given to it
   return (
     <span className="flex max-w-[18rem] flex-col gap-1">
       {list.map((g, i) => (
@@ -2098,7 +2102,7 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
                     <Td><span className="flex flex-wrap items-center gap-1.5 [&>span]:h-6">{/* same height (24 px) for the level badge and the cause badges; one column: the level, then what explains it (the updates have their flag near the name) */}
                       {snap.health && <HealthLevel m={m} h={h} pills={pills.length > 0} followed={!!(m.ssh || m.agent || haOf(m) || m.links?.sources.some((x) => x.source === "beszel"))} />}
                       <WatchList ip={m.ip} quiet={!!snap.health} items={pills} /></span></Td>
-                    {snap.health && <><Td className="!px-1.5"><MeterCell h={h} what="cpu" /></Td><Td className="!px-1.5"><MeterCell h={h} what="mem" /></Td><Td className="!px-1.5"><MeterCell h={h} what="disk" /></Td></>}{anyGpu && <Td className="!px-1.5"><GpuCellView list={gpusOf(m, hb.get(m.ip))} /></Td>}
+                    {snap.health && <><Td className="!px-1.5"><MeterCell h={h} what="cpu" /></Td><Td className="!px-1.5"><MeterCell h={h} what="mem" /></Td><Td className="!px-1.5"><MeterCell h={h} what="disk" /></Td></>}{anyGpu && <Td className="!px-1.5"><GpuCellView list={gpusOf(m, hb.get(m.ip))} vm={isVm(m, h)} /></Td>}
                     <Td className="w-px whitespace-nowrap !pl-2 !pr-1 text-right text-xs tabular-nums">{(() => { const up = uptimeOf(m, unifiOf(m), freeboxOf(m, snap.data.network), haOf(m)); return up ? <span className={up < 3600 ? "text-warn" : "text-muted"} title={`${dur(up)}${up < 3600 ? ` · ${tx("vient de redémarrer")}` : ""}`}>{durShort(up)}</span> : <Dim>-</Dim>; })()}</Td>
                     {admin && <td className="w-8 px-1 py-2 align-middle"><FollowIcon m={m} onAsk={() => setAsking(asking === m.ip ? "" : m.ip)} /></td>}
                     {admin && <td className="w-8 px-1 py-2 align-middle"><button type="button" onClick={() => openPage(m.ip, "settings")} aria-label={tx("Réglages de {0}", m.name)} title={tx("Réglages de cette machine")}

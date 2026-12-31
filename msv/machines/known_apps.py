@@ -230,6 +230,7 @@ APPS: tuple[App, ...] = (
     App("libvirt", "KVM / libvirt", CAT_INFRA, ui="none", proc=r"^libvirtd|^virtqemud"),
     App("incus", "Incus", CAT_INFRA, ui="api", proc=r"^incusd"),
     App("lxd", "LXD", CAT_INFRA, ui="api", proc=r"^lxd\b"),
+    App("code-server", "code-server", "Dev / automatisation", title=r"code-server", images=("codercom/code-server", "linuxserver/code-server")),
     App("openssh", "OpenSSH", CAT_SYSTEM, ui="none", proc=r"^sshd\b"),
     App("samba", "Samba", CAT_SYSTEM, ui="none", proc=r"^smbd\b"),   # 139 / 445 are Windows too: process only
     # Serveurs web : l'en-tête Server dit ce qui répond, pas l'appli derrière (confiance « possible », jamais prioritaire)

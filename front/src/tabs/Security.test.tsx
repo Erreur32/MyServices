@@ -44,7 +44,7 @@ describe("sub-pages of Security", () => {
   });
   it("Fail2ban: the same troubles and figures on every tab, no link of a tab to itself", () => {
     const first = show("#security/fail2ban", full()), bans = show("#security/fail2ban/bannissements", full());
-    for (const html of [first, bans]) for (const t of ["1 menace active", "1 problème du pare-feu", 'href="#security/fail2ban/pare-feu"', "bannissements en 24 h"]) expect(html, t).toContain(t);
+    for (const html of [first, bans]) for (const t of ["1 menace active", "Une IP attaque plusieurs services : 203.0.113.5", "1 problème du pare-feu", 'href="#security/fail2ban/pare-feu"', "bannissements en 24 h"]) expect(html, t).toContain(t);
     expect(first).toContain("Menaces actives");
     expect(first).not.toContain('href="#security/fail2ban/apercu"');
     expect(bans).toContain('href="#security/fail2ban/apercu"');

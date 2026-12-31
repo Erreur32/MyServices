@@ -10,6 +10,7 @@ import { dateTime } from "../lib/format";
 import { byCount, plural, tx } from "../lib/i18n";
 import { InfoNote } from "./InfoNote";
 import { ChartToggle } from "./ChartToggle";
+import { JailBadges } from "./Fail2banCard";
 import { FoldPanel } from "./FoldPanel";
 import { MiniBars } from "./MiniBars";
 import { useSort } from "../lib/filter";
@@ -54,8 +55,8 @@ function JailBars({ jails }: Readonly<{ jails: Stats["by_jail"] }>) {
   return (
     <ul className="flex flex-col gap-2 text-sm">
       {jails.map((j) => (
-        <li key={j.jail} className="grid grid-cols-[8rem_minmax(0,1fr)_auto] items-center gap-3">
-          <span className="truncate font-semibold">{j.jail}</span>
+        <li key={j.jail} className="grid grid-cols-[minmax(0,17rem)_minmax(4rem,1fr)_auto] items-center gap-4">
+          <span className="break-words font-semibold">{j.jail}</span>
           <span className="h-2.5 overflow-hidden rounded-full bg-line/60" title={tx("{0} sur 7 jours, {1} sur 24 h", j.d7, j.d1)}>
             <span className="block h-full rounded-full bg-warn/70" style={{ width: `${(j.d7 / max) * 100}%` }} />
           </span>
@@ -117,13 +118,13 @@ function TopIps({ ips }: Readonly<{ ips: TopIp[] }>) {
       {w.country && <Badge outline tone="off" title={countryName(w.country)}><CountryFlag code={w.country} className="h-2.5 w-[15px]" />{w.country}</Badge>}</span>,
     <Badge key="b" tone={w.bans > 2 ? "bad" : "warn"}>{w.bans}</Badge>,
     <span key="f" className="tabular-nums">{w.failures || "-"}</span>,
-    <span key="j" className="flex flex-wrap gap-1">{w.jails.map((j) => <Badge key={j} outline tone="off">{j}</Badge>)}</span>,
+    <JailBadges key="j" jails={w.jails} />,
     <span key="d" className="flex flex-col gap-0.5">{(w.domains ?? []).map((d) => <span key={d.domain} className="flex min-w-0 items-center gap-1.5" title={plural(d.hits, "ligne de journal", "lignes de journal")}><SiteFavicon name={d.domain} /><span className="truncate">{d.domain}</span></span>)}</span>,
     <span key="o" className="block truncate text-muted" title={[w.asn, w.org].filter(Boolean).join(" · ")}>{w.org ?? w.asn ?? "-"}</span>,
     <span key="l" className="text-xs text-dim">{dateTime(w.last * 1000)}</span>,
   ];
-  return <TableCard title={tx("Adresses les plus bannies")} tone="info" tableWidth="min-w-[1040px]" zebra sort={sort}
-    cols={[{ label: tx("Adresse"), k: "ip", className: "w-[19%]" }, { label: tx("Bannissements"), k: "bans", className: "w-36" }, { label: tx("Échecs"), k: "failures", className: "w-24" }, { label: tx("Jails") }, { label: tx("Domaines visés"), className: "w-[19%]" }, { label: tx("Opérateur"), k: "org", className: "w-[15%]" }, { label: tx("Dernier"), k: "last", className: "w-36" }]}
+  return <TableCard title={tx("Adresses les plus bannies")} tone="info" tableWidth="min-w-[1200px]" zebra sort={sort}
+    cols={[{ label: tx("Adresse"), k: "ip", className: "w-52" }, { label: tx("Bannissements"), k: "bans", className: "w-36" }, { label: tx("Échecs"), k: "failures", className: "w-24" }, { label: tx("Jails") }, { label: tx("Domaines visés"), className: "w-[16%]" }, { label: tx("Opérateur"), k: "org", className: "w-[12%]" }, { label: tx("Dernier"), k: "last", className: "w-36" }]}
     rows={sorted.map(cells)} rowKeys={sorted.map((w) => w.ip)} />;
 }
 

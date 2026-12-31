@@ -8,7 +8,7 @@ import { tx } from "./i18n";
 import { hostName } from "./status";
 
 export type CloudState = "proxied" | "dns" | "wildcard" | "none" | "outside";
-export interface CompareRow { key: string; name: string; note: string; npm: string; npmIp: string; manager: string; cloud: CloudState | null; answer: string; tone: CheckTone; verdict: string; waiting?: boolean; servers?: Record<string, string[] | null> }
+export interface CompareRow { key: string; name: string; note: string; npm: string; npmIp: string; manager: string; cloud: CloudState | null; answer: string; tone: CheckTone; verdict: string; waiting?: boolean; lan?: boolean; servers?: Record<string, string[] | null> }
 
 type Machines = { ip: string; name: string }[];
 
@@ -56,7 +56,7 @@ function nameRow(g: Dns, r: Host, name: string, machines: Machines, zones: Cloud
   if (kinds.length) tone = kinds.includes("absent") ? "bad" : "warn";
   if (!said.length && cloud === "outside" && hostOf(name, g)) said.push(tx("Se change chez {0}", manager));
   const first = hostName(r);
-  return { key: `${r.type}${r.id}/${name}`, name, note: first === name ? "" : tx("autre nom du host {0}", first), npm: place.name, npmIp: place.ip, manager, cloud, answer: answerText(servers), tone, verdict: [...said, ...(check?.notes ?? [])].join(" · "), waiting, servers };
+  return { key: `${r.type}${r.id}/${name}`, name, note: first === name ? "" : tx("autre nom du host {0}", first), npm: place.name, npmIp: place.ip, manager, cloud, answer: answerText(servers), tone, verdict: [...said, ...(check?.notes ?? [])].join(" · "), waiting, lan: r.lan_only ?? undefined, servers };
 }
 
 /** A Cloudflare name no active NPM host holds */
@@ -87,8 +87,7 @@ export function compareKey(r: CompareRow, key: string): string | number {
   if (key.startsWith("srv:")) return (r.servers?.[key.slice(4)] ?? []).join(", ");
   switch (key) {
     case "npm": return r.npm;
-    case "manager": return r.manager;
-    case "cloud": return r.cloud ?? "";
+    case "manager": return `${r.manager} ${r.cloud ?? ""}`;   // by host, then by what Cloudflare does with the name
     case "why": return r.verdict;
     case "answer": return r.answer;
     case "tone": return CHECK_ORDER.indexOf(r.tone);

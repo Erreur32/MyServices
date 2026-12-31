@@ -236,6 +236,7 @@ function siteRow(r: Host): SiteRow {
 function siteKey(x: SiteRow, k: string): string | number {
   if (k === "gaps") return x.gaps;
   if (k === "pct") return x.pct;
+  if (k === "access") return Number(!x.r.public_ok);   // the sites said public first
   return (k === "machine" ? x.r.machine ?? "" : x.r.domains[0] ?? "").toLowerCase();
 }
 
@@ -248,9 +249,9 @@ function SitesList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>)
     return [
       <Faded key="n" off={off}>
         <span className="flex min-w-0 items-center gap-2"><SiteIcon site={r.domains[0]} host={r} />
-          <a href={`https://${r.domains[0]}`} target="_blank" rel="noopener" className={`${nameLink} min-w-0 truncate font-semibold`} title={r.domains[0]}>{r.domains[0]}</a>
-          {r.public_ok && <Badge tone="info" title={tx("Marqué « site public voulu » dans Services")}>{tx("public voulu")}</Badge>}{off && <Badge tone="off">{tx("ignoré")}</Badge>}</span>
+          <a href={`https://${r.domains[0]}`} target="_blank" rel="noopener" className={`${nameLink} min-w-0 truncate font-semibold`} title={r.domains[0]}>{r.domains[0]}</a></span>
       </Faded>,
+      <Faded key="a" off={off}><span className="flex items-center gap-1">{r.public_ok && <Badge tone="info" title={tx("Marqué « site public voulu » dans Services")}>{tx("Public")}</Badge>}{off && <Badge tone="off">{tx("ignoré")}</Badge>}</span></Faded>,
       <Faded key="m" off={off}><span className="block truncate text-muted" title={r.machine ?? undefined}>{r.machine ?? "-"}</span></Faded>,
       <Faded key="g" off={off}><span className="tabular-nums">{gaps}</span></Faded>,
       <Faded key="p" off={off}>
@@ -264,7 +265,7 @@ function SitesList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>)
     ];
   };
   return <TableCard title={tx("Sites exposés à Internet")} tone="info" tableWidth="min-w-[1040px]" zebra sort={sort} note={ctl && <AreaSwitch ctl={ctl} area="sites" />}
-    cols={[{ label: tx("Site"), k: "name" }, { label: tx("Machine"), k: "machine", className: "w-[13%]" }, { label: tx("Manques"), k: "gaps", className: "w-28" }, { label: tx("Contrôles"), k: "pct", className: "w-36" }, { label: tx("Détail"), className: "w-[34%]" }, { label: "", className: "w-28" }]}
+    cols={[{ label: tx("Site"), k: "name" }, { label: tx("Accès"), k: "access", className: "w-36" }, { label: tx("Machine"), k: "machine", className: "w-[13%]" }, { label: tx("Manques"), k: "gaps", className: "w-28" }, { label: tx("Contrôles"), k: "pct", className: "w-36" }, { label: tx("Détail"), className: "w-[34%]" }, { label: "", className: "w-28" }]}
     rows={sorted.map(cells)} rowKeys={sorted.map(({ r }) => `${r.npm}-${r.id}`)} />;
 }
 

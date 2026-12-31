@@ -6,7 +6,7 @@ import { tx } from "../lib/i18n";
 import { Badge } from "./ui";
 
 /** One line of « to look at »: same kind of trouble on one line, with the way to where it shows (another page, or a filter of this one) */
-export interface Issue { key: string; sev: "bad" | "warn"; title: string; detail: string; href?: string; open?: () => void }
+export interface Issue { key: string; sev: "bad" | "warn"; title: string; detail: string; wrap?: boolean; href?: string; open?: () => void }   // wrap: the detail shows whole, on several lines if needed
 
 /** One line per trouble; nothing at all when there is none */
 function LookAt({ issues }: Readonly<{ issues: Issue[] }>) {
@@ -17,7 +17,7 @@ function LookAt({ issues }: Readonly<{ issues: Issue[] }>) {
         <li key={i.key} className="flex items-center gap-3 px-3 py-2">
           <Badge tone={i.sev}>{i.sev === "bad" ? tx("Problème") : tx("À surveiller")}</Badge>
           <span className="flex min-w-0 flex-1 flex-col gap-x-3 sm:flex-row sm:items-baseline">
-            <b className="shrink-0 font-semibold">{i.title}</b><span className="truncate text-muted" title={i.detail}>{i.detail}</span>
+            <b className="shrink-0 font-semibold">{i.title}</b><span className={`min-w-0 text-muted ${i.wrap ? "break-words" : "truncate"}`} title={i.wrap ? undefined : i.detail}>{i.detail}</span>
           </span>
           {i.href && <a href={i.href} className={small}>{tx("Voir")}</a>}
           {i.open && <button type="button" onClick={i.open} className={small}>{tx("Voir")}</button>}

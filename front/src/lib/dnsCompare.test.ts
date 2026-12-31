@@ -28,7 +28,8 @@ describe("DNS comparison", () => {
   it("tells a proxied record, a wildcard and a plain DNS answer", () => {
     const rows = dnsCompare(g(), [host(["blog.maison.fr"], "home"), host(["app.lan.maison.fr"], "home", [], { lan_only: true })], machines, zones, []);
     expect(find(rows, "blog.maison.fr")).toMatchObject({ cloud: "proxied", tone: "ok" });
-    expect(find(rows, "app.lan.maison.fr")).toMatchObject({ cloud: "wildcard", tone: "ok" });
+    expect(find(rows, "app.lan.maison.fr")).toMatchObject({ cloud: "wildcard", tone: "ok", lan: true });
+    expect(find(rows, "blog.maison.fr").lan).toBe(false);
   });
   it("a site down behind a wildcard is no DNS alert, the same site behind its own proxied record is", () => {
     const down = { public: { code: 502 } } as Partial<Host>;
@@ -53,7 +54,7 @@ describe("DNS comparison", () => {
     const rows = dnsCompare(g(), [host(["blog.maison.fr"], "home"), host(["git.site.info"], "remote", [["absent", "git.site.info"]])], machines, zones, []);
     expect(compareKey(find(rows, "git.site.info"), "tone")).toBeLessThan(compareKey(find(rows, "blog.maison.fr"), "tone") as number);
     expect(compareKey(find(rows, "git.site.info"), "npm")).toBe("ovh");
-    expect(compareKey(find(rows, "blog.maison.fr"), "cloud")).toBe("proxied");
+    expect(compareKey(find(rows, "blog.maison.fr"), "manager")).toBe("Cloudflare proxied");
   });
   it("each machine gets its own rank, and a row without a machine none", () => {
     const rows = dnsCompare(g(), [host(["a.maison.fr"], "home"), host(["b.maison.fr"], "home"), host(["c.serveur.fr"], "remote")], machines, zones, []);

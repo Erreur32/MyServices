@@ -160,8 +160,10 @@ def parse_addr(out: str) -> dict | None:
             "resolvers": resolvers[:8], "resolver_source": source}
 
 
-# Emulated display adapters of virtual machines: not a real GPU, not worth a line
+# Emulated display adapters of virtual machines: not a real GPU, not worth a line. A machine without the PCI names gives the raw numbers
+# (« Device 1234:1111 », the standard display of QEMU): QEMU, virtio, QXL, Cirrus, VMware, VirtualBox, Hyper-V
 VIRTUAL_GPU = re.compile(r"virtio|qxl|cirrus|bochs|vmware svga|vga adapter|hyper-v|virtualbox|microsoft corporation", re.I)
+VIRTUAL_PCI = re.compile(r"\b(?:1234:1111|1af4:10|1b36:0100|1013:00b8|15ad:0[47]|80ee:beef|1414:)", re.I)
 
 
 def drop_revision(name: str) -> str:
@@ -188,7 +190,7 @@ def parse_gpus(raw: str) -> list[str]:
         name = item.split(": ", 1)[-1]
         name = drop_revision(name)
         name = re.sub(r"\b(Corporation|Corp\.|Inc\.?|Co\., Ltd\.|Advanced Micro Devices, Inc\. \[AMD/ATI\])\s*", lambda m: "AMD " if m.group(1).startswith("Advanced") else "", name).strip()
-        if name and not VIRTUAL_GPU.search(name) and name not in out:
+        if name and not VIRTUAL_GPU.search(name) and not VIRTUAL_PCI.search(name) and name not in out:
             out.append(name[:80])
     return out
 

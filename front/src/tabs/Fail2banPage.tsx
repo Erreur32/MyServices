@@ -66,20 +66,28 @@ function ViewBody({ view, read }: Readonly<{ view: F2bView; read: Read }>) {
   return <Fail2banFirewall sources={used} />;
 }
 
+/** The active threats, each kind with all its addresses: « One IP attacks several services : 203.0.113.5, 203.0.113.9 » */
+function threatText(found: Finding[]): string {
+  const byKind = new Map<string, Set<string>>();
+  for (const f of found) byKind.set(f.title, new Set([...(byKind.get(f.title) ?? []), ...(f.ips ?? [])]));
+  return [...byKind].map(([title, ips]) => `${title} : ${[...ips].join(", ")}`).join(" · ");
+}
+
 /** What to look at, on every tab: one line per kind of trouble, with the way to the tab that shows it */
 export function f2bIssues(snap: Snapshot, view?: F2bView): Issue[] {
-  const line = (list: Finding[], tab: F2bView, titleOf: (n: number) => string, nameOf: (f: Finding) => string): Issue[] => {
+  const names = (nameOf: (f: Finding) => string) => (found: Finding[]): string => [...new Set(found.map(nameOf))].join(", ");
+  const line = (list: Finding[], tab: F2bView, titleOf: (n: number) => string, detailOf: (found: Finding[]) => string): Issue[] => {
     const found = kept(snap, list);
     if (!found.length) return [];
-    return [{ key: tab, sev: found.some((f) => f.sev === "bad") ? "bad" : "warn", title: titleOf(found.length), detail: [...new Set(found.map(nameOf))].join(", "), href: tab === view ? undefined : `#security/fail2ban/${tab}` }];
+    return [{ key: tab, sev: found.some((f) => f.sev === "bad") ? "bad" : "warn", title: titleOf(found.length), detail: detailOf(found), wrap: tab === "apercu", href: tab === view ? undefined : `#security/fail2ban/${tab}` }];
   };
   const silent = f2bSources(snap.data.security).filter((c) => !c.ok).map((c): Issue => ({   // no figure comes from it: said here, else its frames are simply missing
     key: `source/${c.connector}/${c.name}`, sev: "bad", title: tx("{0} ne répond pas : ses chiffres manquent", c.label), detail: c.message, href: "#settings/connectors" }));
   return [
     ...silent,
-    ...line(threatFindings(snap), "apercu", (n) => plural(n, "menace active", "menaces actives"), (f) => f.title),
-    ...line(firewallFindings(snap), "pare-feu", (n) => plural(n, "problème du pare-feu", "problèmes du pare-feu"), (f) => f.sub ?? f.title),
-    ...line(machineJailFindings(snap), "machines", (n) => tx("Bannissements en hausse sur {0}", plural(n, "machine")), (f) => f.title),
+    ...line(threatFindings(snap), "apercu", (n) => plural(n, "menace active", "menaces actives"), threatText),
+    ...line(firewallFindings(snap), "pare-feu", (n) => plural(n, "problème du pare-feu", "problèmes du pare-feu"), names((f) => f.sub ?? f.title)),
+    ...line(machineJailFindings(snap), "machines", (n) => tx("Bannissements en hausse sur {0}", plural(n, "machine")), names((f) => f.title)),
   ].sort((a, b) => Number(b.sev === "bad") - Number(a.sev === "bad"));
 }
 
