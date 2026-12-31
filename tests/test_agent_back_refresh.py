@@ -49,11 +49,15 @@ class FollowedFolders(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.last, self.soon = {}, mock.MagicMock()
-        for p in (mock.patch.dict(agent_reads.CFG, {"state_dir": tmp.name}), mock.patch.object(access, "read_produced", lambda f: self.last),
+        for p in (mock.patch.dict(agent_reads.CFG, {"state_dir": tmp.name}), mock.patch.object(access, "read_produced", self.produced),
                   mock.patch.object(access.core, "enabled", return_value=True), mock.patch.object(access.core.BACKUPS_SOON, "ask", self.soon),
                   mock.patch.dict(access._backups_asked, clear=True)):
             p.start()
             self.addCleanup(p.stop)
+
+    def produced(self, _file):
+        """backups.json as the last pass left it"""
+        return self.last
 
     def send(self, rep, locs, due=9e9):
         """One report: the request answered, then the state of each folder as the next pass shows it (kept as backups.json)."""
