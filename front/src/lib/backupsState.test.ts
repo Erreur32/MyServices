@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BackupHost, BackupSet, Backups } from "../types";
-import { cronsOf, figures, newestOf, toWatch, unclaimedCrons } from "./backupsState";
+import { cronsOf, figures, newestOf, refusedFolders, toWatch, unclaimedCrons } from "./backupsState";
 
 const set = (o: Partial<BackupSet>): BackupSet => ({ id: "s", label: "s", origin: "dev", schedule: "", level: "ok", archived: false, offsite: 1, locations: [], ...o });
 const host = (o: Partial<BackupHost>): BackupHost => ({ id: "dev", label: "Dev", ip: "10.0.0.2", kind: "serveur", reachable: true, level: "ok", disks: [], sets: [], last_local: null, copies: [], crons: [], local: [], ...o });
@@ -19,6 +19,13 @@ describe("backups in state mode", () => {
   it("to watch: not ok, archived left out, worst first then by name", () => {
     const list = toWatch([set({ id: "a", label: "b-warn", level: "warn" }), set({ id: "b", label: "a-ok" }), set({ id: "c", label: "c-crit", level: "crit" }), set({ id: "d", label: "old", level: "crit", archived: true }), set({ id: "e", label: "a-warn", level: "warn" })]);
     expect(list.map((s) => s.label)).toEqual(["c-crit", "a-warn", "b-warn"]);
+  });
+  it("a set waiting to be read is not to watch", () => { expect(toWatch([set({ level: "wait" })])).toEqual([]); });
+  it("refused folders: one list per machine, no duplicate, none inside another", () => {
+    const at = (h: string, refused?: string) => ({ host: h, label: h, level: "crit", refused });
+    const b = { hosts: [host({}), host({ id: "vps", ip: "10.0.0.3" })], sets: [set({ locations: [at("dev", "/srv/b"), at("vps", "/data"), at("dev")] }),
+      set({ locations: [at("dev", "/srv/b/x"), at("dev", "/srv/b"), at("dev", "/srv/b-other"), at("gone", "/z")] })] } as Backups;
+    expect(refusedFolders(b)).toEqual([{ ip: "10.0.0.2", dirs: ["/srv/b", "/srv/b-other"] }, { ip: "10.0.0.3", dirs: ["/data"] }]);
   });
   it("figures: counts, copies elsewhere among the sets that expect one, latest archive", () => {
     const b = { sets: [root, set({ id: "ok1", offsite: 0, expect_offsite: false }), set({ id: "bad", level: "crit", offsite: 0 }), set({ id: "arch", level: "crit", archived: true })] } as Backups;

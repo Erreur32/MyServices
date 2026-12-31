@@ -26,12 +26,17 @@ import { HistoryTile, useBackupsHistory } from "../components/HistoryTile";
 import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
 import { backupIssues, type BackupIssue } from "../lib/summary";
 import type { Period, TilePoint } from "../lib/tileHistory";
-import { cronsOf, figures, newestOf, rank, shortName, sourceOf, stateOf, unclaimedCrons, type CronLine } from "../lib/backupsState";
+import { cronsOf, figures, newestOf, rank, refusedFolders, shortName, sourceOf, stateOf, unclaimedCrons, type CronLine } from "../lib/backupsState";
 import { HeadTags } from "../components/HeadTags";
 import { PageHead } from "../components/PageHead";
 import { PageHelp } from "../components/PageHelp";
 import { MachineIcon } from "../components/MachineIcon";
 import { useStoredFlag } from "../lib/storedFlag";
+
+function NothingWrong({ waiting }: Readonly<{ waiting: boolean }>) {
+  return waiting ? <p className="text-muted">{tx("Rien à reprocher, mais un dossier n'est pas encore lu : l'agent le lira à son prochain relevé.")}</p>
+    : <p className="text-ok">{tx("Rien à reprocher à ce jeu.")}</p>;
+}
 
 /** The unfolded detail of a set: what the server holds against it, every place, the cron line, the settings and the machine */
 function SetDetail({ s, b, snap }: Readonly<{ s: BackupSet; b: BackupsData; snap: Snapshot }>) {
@@ -42,7 +47,7 @@ function SetDetail({ s, b, snap }: Readonly<{ s: BackupSet; b: BackupsData; snap
     <div className="flex flex-col gap-3 border-l-2 border-link/60 px-4 py-3 text-sm">
       {s.why?.length ? (
         <ul className="flex flex-col gap-1">{s.why.map((w) => <li key={w} className="flex gap-2"><Dot tone={s.level === "warn" ? "warn" : "bad"} /><span className="text-muted">{w}</span></li>)}</ul>
-      ) : <p className="text-ok">{tx("Rien à reprocher à ce jeu.")}</p>}
+      ) : <NothingWrong waiting={s.locations.some((l) => l.waiting)} />}
       <div className="grid gap-x-6 gap-y-1 text-xs text-muted sm:grid-cols-2 lg:grid-cols-4">
         <span><b className="text-txt">{tx("Attendu")}</b> : {s.schedule || "-"}{s.max_age_days ? ` · ${tx("au plus {0} j", s.max_age_days)}` : ""}</span>
         {s.retention && <span><b className="text-txt">{tx("Rétention")}</b> : {s.retention}</span>}
@@ -62,7 +67,6 @@ function SetDetail({ s, b, snap }: Readonly<{ s: BackupSet; b: BackupsData; snap
           ))}
         </tbody>
       </table>
-      {snap.me.role === "admin" && s.locations.map((l) => l.refused && <AgentFolders key={`${l.host}/${l.refused}`} ip={b.hosts?.find((h) => h.id === l.host)?.ip ?? ""} dirs={[l.refused]} />)}
       {crons.length > 0 && (
         <div className="flex flex-col gap-1">
           {crons.map((c) => <div key={c.line} className="flex items-start gap-2 text-xs"><Terminal size={13} className="mt-0.5 shrink-0 text-dim" aria-hidden /><span className="text-dim">{c.src ?? "cron"} ·</span><code className="break-all font-mono text-muted">{c.line}</code></div>)}
@@ -461,8 +465,10 @@ export function Backups({ snap, initial, route }: Readonly<{ snap: Snapshot; ini
   const openSets: OpenSets = (sel, flagged = false) => { setSets((x) => ({ sel, alerts: flagged, n: x.n + 1 })); location.hash = "backups/all"; };
   const admin = snap.me.role === "admin", overview = view === "overview";
   const sources = [...new Set((b.hosts ?? []).map((h) => h.kind).filter(Boolean))];
-  const head = <PageHead icon={HardDrive} title={tx("Sauvegardes")} tags={<HeadTags counts={[tx("{0} jeux", b.summary.sets), { text: tx("{0} machines", b.summary.hosts), title: sources.join(", ") || undefined }]} at={b.generated} />}
+  const refused = admin ? refusedFolders(b) : [];
+  const title = <PageHead icon={HardDrive} title={tx("Sauvegardes")} tags={<HeadTags counts={[tx("{0} jeux", b.summary.sets), { text: tx("{0} machines", b.summary.hosts), title: sources.join(", ") || undefined }]} at={b.generated} />}
     actions={<><BackupsHelp machines={overview} />{admin && !overview && <FindCopies />}{admin && <a href="#settings/backups/add" className={`${primary} py-1 no-underline`}><Plus size={14} aria-hidden />{tx("Ajouter des sauvegardes")}</a>}{overview && <PeriodSwitch value={hours} onChange={setHours} />}</>} />;
+  const head = refused.length ? <>{title}<AgentFolders wanted={refused} /></> : title;
   const issues = backupsToLook(b, () => openSets({}, true));
   if (overview) return <Diagnostic frame={{ head, issues }} b={b} snap={snap} initial={hostSel} openSets={openSets} hours={hours} />;
   return <SetsView key={sets.n} frame={{ head, issues: issues.filter((i) => i.open) }} sets={all} b={b} snap={snap} initial={sets.sel} alerts={view === "watch" || sets.alerts} />;

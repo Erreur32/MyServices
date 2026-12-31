@@ -5,7 +5,7 @@ import { read, send } from "../api";
 import { changeCommand, npmEnv } from "../lib/agentAdd";
 import { backupDirs, npmProblem } from "../lib/agentCommand";
 import { act, input, type Note } from "../lib/forms";
-import { tx } from "../lib/i18n";
+import { plural, tx } from "../lib/i18n";
 import type { AgentInfo, AgentsState } from "../types";
 import { Box } from "./AgentLinuxOptions";
 import { Copyable, Field, NoteLine } from "./form";
@@ -74,18 +74,24 @@ export function AgentReading({ type, ip }: Readonly<{ type: string; ip: string }
   );
 }
 
-/** Backup folders the agent of a machine refuses: they are out of the list its root user keeps, which MyServices cannot change by itself */
-export function AgentFolders({ ip, dirs }: Readonly<{ ip: string; dirs: string[] }>) {
+/** The folders one agent refuses, in one command */
+function FoldersOf({ state, ip, dirs }: Readonly<{ state: AgentsState; ip: string; dirs: string[] }>) {
+  const agent = state.agents.find((a) => a.ip === ip && a.state !== "révoqué");
+  if (agent?.kind !== "linux") return null;
+  const safe = dirs.filter((d) => backupDirs(d)[0] === d), unsafe = dirs.filter((d) => !safe.includes(d));   // the installer refuses them too: the path goes in a root command
+  return <>
+    {safe.length > 0 && <div className={FRAME}>
+      <p>{tx("L'agent de {0} n'a pas encore le droit de lire {1}. Collez cette commande sur la machine, en root ou avec sudo : elle ajoute tout d'un coup et garde le reste. La page se met à jour seule, en 10 minutes environ.",
+        agent.name, plural(safe.length, tx("dossier suivi"), tx("dossiers suivis")))}</p>
+      <PasteThis state={state} agent={agent} change={`MSV_ADD=backups MSV_BACKUP_DIRS=${safe.join(",")}`} />
+    </div>}
+    {unsafe.length > 0 && <InfoNote tone="warn">{tx("L'agent de {0} n'accepte pas {1} : seuls les chemins complets sans espace, accent ni caractère spécial sont possibles.", agent.name, unsafe.join(", "))}</InfoNote>}
+  </>;
+}
+
+/** Backup folders refused by the agents: out of the list the root user of each machine keeps, which MyServices cannot change by itself. One
+ *  command per machine, and the agents read once for all */
+export function AgentFolders({ wanted }: Readonly<{ wanted: { ip: string; dirs: string[] }[] }>) {
   const [state] = useAgents();
-  const agent = state?.agents.find((a) => a.ip === ip && a.state !== "révoqué");
-  if (!state || agent?.kind !== "linux" || !dirs.length) return null;
-  if (dirs.some((d) => backupDirs(d)[0] !== d)) {   // the installer refuses them too: the path goes in a root command
-    return <InfoNote tone="warn">{tx("L'agent n'accepte pas ce dossier : seuls les chemins complets sans espace, accent ni caractère spécial sont possibles.")}</InfoNote>;
-  }
-  return (
-    <div className={FRAME}>
-      <p>{tx("L'agent de {0} n'a pas le droit de lire {1}. Collez cette commande sur la machine, en root ou avec sudo : elle ajoute le dossier et garde tout le reste.", agent.name, dirs.join(", "))}</p>
-      <PasteThis state={state} agent={agent} change={`MSV_ADD=backups MSV_BACKUP_DIRS=${dirs.join(",")}`} />
-    </div>
-  );
+  return state && <div className="flex flex-col gap-2">{wanted.map((w) => <FoldersOf key={w.ip} state={state} {...w} />)}</div>;
 }

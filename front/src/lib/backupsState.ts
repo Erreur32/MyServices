@@ -16,9 +16,19 @@ export function newestOf(s: BackupSet): { mtime: number; name: string; where: st
   return best;
 }
 
+/** The folders refused by the agent of each machine, once each, without the ones inside another of the list (allowing a folder allows what it holds) */
+export function refusedFolders(b: Backups): { ip: string; dirs: string[] }[] {
+  const ips = new Map((b.hosts ?? []).map((h) => [h.id, h.ip])), found = new Map<string, Set<string>>();
+  for (const l of (b.sets ?? []).flatMap((s) => s.locations)) {
+    const ip = ips.get(l.host);
+    if (l.refused && ip) found.set(ip, (found.get(ip) ?? new Set()).add(l.refused));
+  }
+  return [...found].map(([ip, dirs]) => ({ ip, dirs: [...dirs].filter((d) => ![...dirs].some((p) => p !== d && d.startsWith(`${p}/`))).sort((x, y) => x.localeCompare(y)) }));
+}
+
 /** The sets that are not ok (archived ones left out), the worst first, then by name */
 export function toWatch(sets: BackupSet[]): BackupSet[] {
-  return sets.filter((s) => !s.archived && s.level !== "ok").sort((a, b) => rank(b.level) - rank(a.level) || a.label.localeCompare(b.label));
+  return sets.filter((s) => !s.archived && s.level !== "ok" && s.level !== "wait").sort((a, b) => rank(b.level) - rank(a.level) || a.label.localeCompare(b.label));
 }
 
 export interface Figures { ok: number; warn: number; bad: number; offsiteOk: number; offsiteExpected: number; last: { set: BackupSet; mtime: number; name: string } | null }

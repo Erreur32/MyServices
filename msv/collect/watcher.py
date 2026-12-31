@@ -498,6 +498,8 @@ def diff_backups(prev: dict | None, cur: dict | None) -> tuple[list[dict], dict 
     ev = []
     for k, v in cur.items():
         was = prev.get(k)
+        if was and v["level"] == "wait":   # not read yet by its agent: neither better nor worse, judged against the last known state
+            v["level"] = was.get("level")
         if was is None or (v["level"] in BACKUP_BAD) == (was.get("level") in BACKUP_BAD):
             continue
         bad = v["level"] in BACKUP_BAD

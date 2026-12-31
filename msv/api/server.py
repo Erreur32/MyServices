@@ -229,6 +229,39 @@ class AgentReads:
 AGENT_READS = AgentReads()
 
 
+class BackupsSoon:
+    """One backups pass for a series of changes: each setting saved used to start its own, with every SSH, Home Assistant and connector read again.
+    It starts once the changes pause (`wait`), at most MOST seconds after the first one."""
+    PAUSE, MOST = 5.0, 60.0
+
+    def __init__(self) -> None:
+        self._lock, self._why, self._collect, self._since, self._timer = threading.Lock(), {}, False, 0.0, None
+
+    def ask(self, why: str, wait: float = PAUSE, collect: bool = True) -> None:
+        """collect: the lists of the other pages follow what the sets are; not needed when only an agent answered."""
+        now = time.monotonic()
+        with self._lock:
+            if self._timer is None:
+                self._since = now
+            else:
+                self._timer.cancel()
+            self._why[why] = None   # each reason once, in order
+            self._collect = self._collect or collect
+            self._timer = threading.Timer(max(0, min(wait, self._since + self.MOST - now)), self._go)
+            self._timer.daemon = True
+            self._timer.start()
+
+    def _go(self) -> None:
+        with self._lock:
+            why, collect = " ; ".join(self._why), self._collect
+            self._why, self._collect, self._timer = {}, False, None
+        if why and not STOPPING.is_set():
+            run_chain(["backups", "collect"] if collect else ["backups"], why)
+
+
+BACKUPS_SOON = BackupsSoon()
+
+
 def alerts_on() -> bool:
     try:
         return alerts_store().active()
