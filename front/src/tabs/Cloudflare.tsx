@@ -142,24 +142,30 @@ const pointLabel = (at: string) => (at.length > 10 ? `${new Date(at).getHours().
 type Bar = Pick<CloudflarePoint, "at" | "requests" | "errors">;
 const REQUESTS_TIP = (p: Bar) => `${fmt(p.requests)}, ${tx("{0} erreurs serveur", fmt(p.errors))}`;
 
-function TrafficBars({ points, title, fill = "fill-link", tip = REQUESTS_TIP }: Readonly<{ points: Bar[]; title: string; fill?: string; tip?: (p: Bar) => string }>) {
-  const W = 1000, H = 130, BOTTOM = 22, TOP = 8, LEFT = 52, top = niceMax(Math.max(...points.map((p) => p.requests), 1));
-  const y = (v: number) => H - BOTTOM - (v / top) * (H - BOTTOM - TOP), bar = (W - LEFT) / points.length, every = points.length > 7 ? Math.ceil(points.length / 8) : 1;
+/** One bar per hour or per day, the errors on top. Its labels are plain text, never drawn in the picture: they keep the size of the page whatever its width */
+function TrafficBars({ points, title, fill = "bg-link", tip = REQUESTS_TIP }: Readonly<{ points: Bar[]; title: string; fill?: string; tip?: (p: Bar) => string }>) {
+  const top = niceMax(Math.max(...points.map((p) => p.requests), 1)), every = points.length > 7 ? Math.ceil(points.length / 8) : 1;
+  const height = (n: number) => ({ height: `${(100 * n) / top}%` });
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[40rem]" role="img" aria-label={title}>
-      {[0, 0.5, 1].map((k) => <g key={k} className="text-dim"><line x1={LEFT} x2={W} y1={y(top * k)} y2={y(top * k)} stroke="currentColor" strokeOpacity={0.25} /><text x={LEFT - 6} y={y(top * k) + 4} textAnchor="end" fontSize={12} className="fill-muted">{fmt(top * k)}</text></g>)}
-      {points.map((p, i) => {
-        const x = LEFT + i * bar + bar * 0.16, width = bar * 0.68, good = p.requests - p.errors;
-        return (
-          <g key={p.at}>
-            <title>{`${pointLabel(p.at)} : ${tip(p)}`}</title>
-            <rect x={x} y={y(good)} width={width} height={H - BOTTOM - y(good)} className={fill} />
-            <rect x={x} y={y(p.requests)} width={width} height={y(good) - y(p.requests)} className="fill-bad" />
-            {i % every === 0 && <text x={LEFT + i * bar + bar / 2} y={H - 6} textAnchor="middle" fontSize={12} className="fill-muted">{pointLabel(p.at)}</text>}
-          </g>
-        );
-      })}
-    </svg>
+    <figure className="m-0 min-w-[32rem] pt-2 text-xs text-muted" aria-label={title}>
+      <div className="relative h-40">
+        {[0, 0.5, 1].map((k) => (
+          <div key={k} className="absolute inset-x-0 flex translate-y-1/2 items-center gap-2" style={{ bottom: `${k * 100}%` }}>
+            <span className="w-14 shrink-0 whitespace-nowrap text-right tabular-nums">{fmt(top * k)}</span><i className="h-px flex-1 bg-line" />
+          </div>
+        ))}
+        <div className="absolute inset-y-0 left-16 right-0 flex">
+          {points.map((p) => (
+            <div key={p.at} title={`${pointLabel(p.at)} : ${tip(p)}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
+              <i className="w-2/3 bg-bad" style={height(p.errors)} /><i className={`w-2/3 ${fill}`} style={height(p.requests - p.errors)} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="ml-16 mt-1.5 flex">
+        {points.map((p, i) => <span key={p.at} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">{i % every === 0 && pointLabel(p.at)}</span>)}
+      </div>
+    </figure>
   );
 }
 
@@ -325,7 +331,7 @@ function Security({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZ
       </div>
       <section className={FRAME}>
         <div className={STRIP}><h3 className="font-bold">{title}</h3><span className="text-xs text-muted">{domain || tx("Tous les domaines")}</span></div>
-        <div className="overflow-x-auto p-3"><TrafficBars points={s.points.map((e) => ({ at: e.at, requests: e.events, errors: 0 }))} title={title} fill="fill-warn" tip={(e) => tx("{0} événements", fmt(e.requests))} /></div>
+        <div className="overflow-x-auto p-3"><TrafficBars points={s.points.map((e) => ({ at: e.at, requests: e.events, errors: 0 }))} title={title} fill="bg-warn" tip={(e) => tx("{0} événements", fmt(e.requests))} /></div>
       </section>
       <InfoNote tone="warn" open>{tx("Le détail vient des 100 derniers événements de chaque domaine : c'est un échantillon. Les comptes par période, eux, sont complets. Cloudflare ne regroupe pas le détail sur l'offre gratuite.")}</InfoNote>
       <div className="grid gap-3 md:grid-cols-2">

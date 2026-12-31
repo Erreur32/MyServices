@@ -26,7 +26,8 @@ describe("Cloudflare pages", () => {
   it("compare: the settings of each domain", () => expect(show("compare")).toContain("référence"));
   it("traffic: the bars with the server errors, the trends and what to look at", () => {
     const html = show("traffic");
-    expect(html).toContain("fill-bad");
+    expect(html).toContain('<i class="w-2/3 bg-bad" style="height:10%"></i><i class="w-2/3 bg-link" style="height:30%"></i>');   // 100 errors on top of 300 answers, out of 1000
+    expect(html).not.toContain("<text");   // a label drawn in the picture would grow with the page
     expect(html).toContain("↗ 100 %");
     expect(html).toContain("www.a.example");
     expect(html).toContain("525 connexion SSL refusée");
