@@ -1,6 +1,6 @@
 // Help (account menu): a search over the whole page, then where to start, what each group of the menu holds, how MyServices reads the network, good habits
 // and what to do when something is wrong. Text and direct links; the settings, admins only, are left out for the other accounts.
-import { Bell, BookOpen, Bot, Boxes, ChevronDown, ChevronRight, Cpu, Gauge, HardDrive, KeyRound, LifeBuoy, ListChecks, Monitor, PanelLeft, Plug, Radar, ScrollText, Search, Server, Settings, Shield, ShieldCheck, Wrench, X, type LucideIcon } from "lucide-react";
+import { Bell, BookOpen, Bot, Boxes, ChevronDown, ChevronRight, Cpu, Gauge, HardDrive, KeyRound, LifeBuoy, ListChecks, Monitor, PanelLeft, Plug, Radar, ScrollText, Search, Server, Settings, Shield, ShieldCheck, Smartphone, Wrench, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { GithubIcon } from "../components/GithubIcon";
 import { PageHead } from "../components/PageHead";
@@ -57,13 +57,13 @@ const HABITS: { icon: LucideIcon; title: string; items: string[] }[] = [
 ];
 
 const FIXES: Entry[] = [
-  { title: tx("Un connecteur est en rouge ou « périmé »"), text: tx("Cliquez sur « Tester » sur sa carte : le message dit si c'est l'adresse, la clé ou le certificat. « Modifier » corrige les réglages."), href: "#settings/connectors", go: tx("Mes connecteurs") },
-  { title: tx("Une machine n'est pas lue"), text: tx("Pour un agent, vérifiez dans Agents et SSH › Agents qu'il a envoyé un premier relevé. Pour SSH, autorisez la clé de l'app sur la machine (Agents et SSH › Connexions SSH) et vérifiez le compte et le port."), href: "#settings/machines/agents", go: tx("Agents et SSH › Agents") },
-  { title: tx("Les chiffres ne bougent pas"), text: tx("La collecte passe à heures fixes. Pour ne pas attendre, lancez la tâche à la main avec son bouton « Lancer »."), href: "#settings/tasks", go: tx("Tâches et horaires") },
-  { title: tx("Une page manque dans le menu"), text: tx("C'est voulu : une page n'apparaît que si une source la remplit. Reliez l'outil qui donne ces données et elle revient d'elle-même. Les réglages, eux, ne sont visibles que des admins."), href: "#settings/connectors/available", go: tx("Disponibles") },
-  { title: tx("Un service apparaît ou disparaît"), text: tx("C'est normal : les nouveautés et les disparitions sont notées dans les événements, gardés un an."), href: "#history/events", go: tx("Événements") },
-  { title: tx("Téléphone perdu (double authentification)"), text: tx("Connectez-vous avec un code de secours à la place du code de l'appli, puis, dans Mon profil, coupez-la (mot de passe et un autre code de secours) et rallumez-la avec le nouveau téléphone. Plus de code de secours : un admin la coupe pour ce compte dans Comptes et accès."), href: "#profile", go: tx("Mon profil") },
-  { title: tx("Qui a changé quoi ?"), text: tx("Application › Journal d'audit liste chaque action des comptes (et des jetons MCP), filtrable et exportable en CSV. Application › Journaux montre ce que le conteneur écrit."), href: "#settings/requests/audit", go: tx("Journal d'audit") },
+  { icon: Plug, title: tx("Un connecteur est en rouge ou « périmé »"), text: tx("Cliquez sur « Tester » sur sa carte : le message dit si c'est l'adresse, la clé ou le certificat. « Modifier » corrige les réglages."), href: "#settings/connectors", go: tx("Mes connecteurs") },
+  { icon: Server, title: tx("Une machine n'est pas lue"), text: tx("Pour un agent, vérifiez dans Agents et SSH › Agents qu'il a envoyé un premier relevé. Pour SSH, autorisez la clé de l'app sur la machine (Agents et SSH › Connexions SSH) et vérifiez le compte et le port."), href: "#settings/machines/agents", go: tx("Agents et SSH › Agents") },
+  { icon: Gauge, title: tx("Les chiffres ne bougent pas"), text: tx("La collecte passe à heures fixes. Pour ne pas attendre, lancez la tâche à la main avec son bouton « Lancer »."), href: "#settings/tasks", go: tx("Tâches et horaires") },
+  { icon: PanelLeft, title: tx("Une page manque dans le menu"), text: tx("C'est voulu : une page n'apparaît que si une source la remplit. Reliez l'outil qui donne ces données et elle revient d'elle-même. Les réglages, eux, ne sont visibles que des admins."), href: "#settings/connectors/available", go: tx("Disponibles") },
+  { icon: Boxes, title: tx("Un service apparaît ou disparaît"), text: tx("C'est normal : les nouveautés et les disparitions sont notées dans les événements, gardés un an."), href: "#history/events", go: tx("Événements") },
+  { icon: Smartphone, title: tx("Téléphone perdu (double authentification)"), text: tx("Connectez-vous avec un code de secours à la place du code de l'appli, puis, dans Mon profil, coupez-la (mot de passe et un autre code de secours) et rallumez-la avec le nouveau téléphone. Plus de code de secours : un admin la coupe pour ce compte dans Comptes et accès."), href: "#profile", go: tx("Mon profil") },
+  { icon: ScrollText, title: tx("Qui a changé quoi ?"), text: tx("Application › Journal d'audit liste chaque action des comptes (et des jetons MCP), filtrable et exportable en CSV. Application › Journaux montre ce que le conteneur écrit."), href: "#settings/requests/audit", go: tx("Journal d'audit") },
 ];
 
 const plain = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -105,14 +105,20 @@ function Tile({ e, n, admin }: Readonly<{ e: Entry; n?: number; admin: boolean }
   );
 }
 
-/** A trouble and its answer, folded; a search opens the ones it finds */
+/** A trouble and its answer: a card of its own, folded, with an « Open » pill that says it unfolds; a search opens the ones it finds */
 function Fix({ e, open, admin }: Readonly<{ e: Entry; open: boolean; admin: boolean }>) {
+  const Icon = e.icon!;
   return (
-    <details open={open} className="group border-line/60 [&:not(:first-child)]:border-t">
-      <summary className="flex list-none items-center gap-3 px-4 py-3 text-sm font-semibold hover:bg-link/10 [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 flex-1">{e.title}</span><ChevronDown size={16} className="shrink-0 text-dim transition-transform group-open:rotate-180" aria-hidden />
+    <details open={open} className="group min-w-0 overflow-hidden rounded-2xl border border-line bg-card shadow-sm hover:border-link/60 open:border-link/60">
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm hover:bg-link/10 [&::-webkit-details-marker]:hidden">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-link/15 text-link"><Icon size={17} strokeWidth={1.75} aria-hidden /></span>
+        <span className="min-w-0 flex-1 truncate font-semibold" title={e.title}>{e.title}</span>
+        <span className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-link/50 bg-link/10 px-2.5 py-0.5 text-xs font-semibold text-link">
+          <span className="group-open:hidden">{tx("Ouvrir")}</span><span className="hidden group-open:inline">{tx("Fermer")}</span>
+          <ChevronDown size={14} className="transition-transform group-open:rotate-180" aria-hidden />
+        </span>
       </summary>
-      <div className="flex flex-col items-start gap-2.5 px-4 pb-4 text-sm leading-relaxed text-muted"><p className="max-w-[80ch]">{e.text}</p><Go e={e} admin={admin} /></div>
+      <div className="flex flex-col items-start gap-2.5 border-t border-line/60 px-4 py-3.5 text-sm leading-relaxed text-muted"><p>{e.text}</p><Go e={e} admin={admin} /></div>
     </details>
   );
 }
@@ -150,7 +156,7 @@ export function Help({ admin }: Readonly<{ admin: boolean }>) {
       )}
       {fixes.length > 0 && (
         <Section icon={LifeBuoy} title={tx("Si ça ne marche pas")}>
-          <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">{fixes.map((e) => <Fix key={`${e.title}/${q !== ""}`} e={e} open={q !== ""} admin={admin} />)}</div>
+          <div className="grid items-start gap-3 lg:grid-cols-2">{fixes.map((e) => <Fix key={`${e.title}/${q !== ""}`} e={e} open={q !== ""} admin={admin} />)}</div>
         </Section>
       )}
       {habits.length > 0 && (

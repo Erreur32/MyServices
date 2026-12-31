@@ -296,16 +296,16 @@ function Clock({ narrow }: Readonly<{ narrow: boolean }>) {
 
 const FOOT_ICON = "grid h-7 w-7 place-items-center rounded-md hover:bg-card hover:text-link";
 
-/** The foot of the menu: the published version, which opens Application › Informations, the date and time, the help, and GitHub on the notes of that version
- *  (the project when it is unknown) */
+/** The foot of the menu: the help on the left, the date and time, then the published version (it opens Application › Informations) beside GitHub on the
+ *  notes of that version (the project when it is unknown) */
 function MenuFoot({ version, narrow, onNavigate }: Readonly<{ version: string; narrow: boolean; onNavigate: () => void }>) {
   const release = releaseOf(version), github = release ? tx("Notes de cette version sur GitHub") : tx("Projet sur GitHub");
   return (
     <div className={`flex shrink-0 items-center border-t border-line py-2 text-dim ${narrow ? "flex-col gap-1" : "justify-between gap-2 px-2"}`}>
-      {version && <a href="#about" onClick={onNavigate} title={`${tx("Informations")} · ${version}`} className={`whitespace-nowrap rounded-md font-mono font-semibold no-underline hover:text-link ${narrow ? "text-[10px]" : "text-xs"}`}>{version}</a>}
+      <a href="#help" onClick={onNavigate} title={tx("Aide")} aria-label={tx("Aide")} className={FOOT_ICON}><CircleHelp size={16} aria-hidden /></a>
       <Clock narrow={narrow} />
-      <span className={`flex shrink-0 ${narrow ? "flex-col" : ""}`}>
-        <a href="#help" onClick={onNavigate} title={tx("Aide")} aria-label={tx("Aide")} className={FOOT_ICON}><CircleHelp size={16} aria-hidden /></a>
+      <span className={`flex shrink-0 items-center ${narrow ? "flex-col gap-1" : "gap-0.5"}`}>
+        {version && <a href="#about" onClick={onNavigate} title={`${tx("Informations")} · ${version}`} className={`whitespace-nowrap rounded-md font-mono font-semibold no-underline hover:text-link ${narrow ? "text-[10px]" : "text-xs"}`}>{version}</a>}
         <a href={release?.url ?? GITHUB} target="_blank" rel="noopener noreferrer" title={github} aria-label={github} className={FOOT_ICON}><GithubIcon size={16} aria-hidden /></a>
       </span>
     </div>
