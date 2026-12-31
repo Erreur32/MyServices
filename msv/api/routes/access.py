@@ -272,6 +272,26 @@ def backup_request(ip: str) -> dict | None:
         return None
 
 
+BACKUPS_WAIT = 30.0    # s: agents that answer close together share one backups pass
+BACKUPS_EVERY = 240.0  # s between two passes started by the same agent, whatever it sends (an honest one reports every 5 min)
+_backups_asked: dict[int, float] = {}
+
+
+def backups_after_report(a: dict, report: dict, req: dict) -> None:
+    """Note which folders this report could show, ask for a new scan at the next run when the machine now allows more of them (`due`), and judge
+    the backups again, without waiting for their hour, when a folder that waited or was refused is settled."""
+    from msv.backups import agent_reads, backups
+    if a.get("kind") == "linux":
+        scan = backups.report_scan({"fresh": True, "report": report})
+        if scan is not None and agent_reads.note(a["ip"], report, scan.get("locs") or {}, req["locs"]):
+            req["due"] = int(time.time())
+    if not core.enabled("backups") or not backups.settles(a["ip"], report, read_produced(core.BACKUPS_FILE), req):
+        return
+    if time.monotonic() - _backups_asked.get(a["id"], -BACKUPS_EVERY) >= BACKUPS_EVERY:
+        _backups_asked[a["id"]] = time.monotonic()
+        core.BACKUPS_SOON.ask(f"relevé de l'agent {a['name']}", BACKUPS_WAIT, collect=False)
+
+
 def readings_to_skip(a: dict, report: dict) -> list[str]:
     """The applications the agent has no need to read (agent_needs.skip); [] when the connectors cannot be told: everything is read."""
     import connectors
@@ -310,10 +330,13 @@ def _agent_report(a: dict, raw: bytes, ip: str, url: str | None = None):
                             status_code=409, headers=SECURITY_HEADERS)
     before, now = agents_store().store_report(a["id"], report, ip, url)
     refresh_after_report(a, report, before, now)
+    scan = backup_request(a["ip"])
+    if scan:
+        backups_after_report(a, report, scan)
     out = {"ok": True, "interval": agents.DEFAULT_INTERVAL}
     if a.get("kind") == "linux":
         out["skip"] = readings_to_skip(a, report)
-        if scan := backup_request(a["ip"]):
+        if scan:
             out["backups"] = scan
     if a.get("kind") == "linux" and (npm := agents.npm_update(report, bool(a.get("update_requested")))):   # before update_for, which may close the request
         out["npm_update"] = npm   # the npm-api.sh it installed itself is older than the fixed version: it replaces it, conf kept

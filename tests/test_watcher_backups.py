@@ -16,6 +16,11 @@ def sets(**levels) -> dict:
 
 
 class BackupEvents(unittest.TestCase):
+    def test_waiting_to_be_read_is_neither_late_nor_back(self):
+        ev, cur = watcher.diff_backups(sets(db="crit", www="ok"), sets(db="wait", www="wait"))
+        self.assertEqual(ev, [])
+        self.assertEqual([e["kind"] for e in watcher.diff_backups(cur, sets(db="ok", www="ok"))[0]], ["sauvegarde_ok"])   # db was late before
+
     def test_turns_late_then_back(self):
         ev, cur = watcher.diff_backups(sets(db="ok", www="warn"), sets(db="crit", www="ok"))
         self.assertEqual([(e["kind"], e["label"]) for e in ev], [("sauvegarde", "db"), ("sauvegarde_ok", "www")])

@@ -27,6 +27,12 @@ class StateInTmp(unittest.TestCase):
 
 
 class Memory(StateInTmp):
+    def test_guest_crontab_refused_by_ssh_is_not_asked_at_every_pass(self):
+        from msv.backups import backups
+        with mock.patch.object(backups, "ssh_run", return_value=SimpleNamespace(stdout="", stderr="u@h: Permission denied (publickey).")) as ssh:
+            self.assertEqual([backups.qm_crontab("pve:101"), backups.qm_crontab("pve:101")], [[], []])
+        ssh.assert_called_once()
+
     def test_refus_retenu_un_jour(self):
         self.assertFalse(nosudo.skipped("srv", "smart", NOW))
         nosudo.record("srv", "smart", True, NOW)

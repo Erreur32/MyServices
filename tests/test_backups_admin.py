@@ -298,6 +298,19 @@ class Copies(Base):
         s = ba.current()["sets"][0]
         self.assertEqual((s["copies"], s["expect_offsite"]), ([], False))
 
+    def test_adding_a_folder_or_a_copy_keeps_the_ssh_alias_of_a_machine_read_by_its_agent(self):
+        """The machine is declared without SSH, its agent answers; the alias the backups know still reads the folders out of the agent's list"""
+        ba.follow([self.item()])
+        meta = json.loads(self.meta.read_text(encoding="utf-8"))
+        meta["hosts"].append({"id": "vps", "label": "vps", "ip": "10.0.0.9", "ssh": "vps-alias", "kind": "machine"})
+        self.meta.write_text(json.dumps(meta), encoding="utf-8")
+        agent_only = {"10.0.0.2": {"name": "Serveur", "ssh": None}, "10.0.0.9": {"name": "vps", "ssh": None}}
+        with mock.patch.object(ba, "_machines", return_value=agent_only):
+            ba.follow([self.item(path="/srv/other", label="Other")])
+            ba.add_copy(meta["sets"][0]["id"], "10.0.0.9", "/srv/copy")
+        hosts = {h["ip"]: h["ssh"] for h in json.loads(self.meta.read_text(encoding="utf-8"))["hosts"]}
+        self.assertEqual((hosts["10.0.0.2"], hosts["10.0.0.9"]), ("srv", "vps-alias"))
+
     def test_copy_moved_to_a_mounted_storage(self):
         """A Freebox (no SSH, read through its mount point on the MyServices host) takes a copy whose folder is under that mount point."""
         meta = json.loads(self.meta.read_text(encoding="utf-8"))

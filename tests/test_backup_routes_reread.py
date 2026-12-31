@@ -30,7 +30,7 @@ def run_fn(request, action, detail, fn, write=True):
 class Reread(unittest.TestCase):
     def setUp(self):
         self.chain = mock.MagicMock()
-        for p in (mock.patch.object(routes, "backups_call", run_fn), mock.patch.object(routes.core, "run_chain", self.chain),
+        for p in (mock.patch.object(routes, "backups_call", run_fn), mock.patch.object(routes.core.BACKUPS_SOON, "ask", self.chain),
                   mock.patch.object(routes.core, "CFG", {"backups_url": "/backups"})):
             p.start()
             self.addCleanup(p.stop)
@@ -50,7 +50,7 @@ class Reread(unittest.TestCase):
         for fn, body, why in calls:
             self.chain.reset_mock()
             self.assertTrue(fn(body, None)["ok"], fn.__name__)
-            self.chain.assert_called_once_with(["backups", "collect"], why)
+            self.chain.assert_called_once_with(why)
 
     def test_each_change_rereads(self):
         m = routes
@@ -61,7 +61,28 @@ class Reread(unittest.TestCase):
                      lambda: m.backups_unfollow("s1", None)):
             self.chain.reset_mock()
             call()
-            self.chain.assert_called_once_with(["backups", "collect"], "Sauvegardes")
+            self.chain.assert_called_once_with("Sauvegardes")
+
+    def test_a_series_of_changes_makes_one_reading(self):
+        import time
+        core, soon = routes.core, routes.core.BackupsSoon()
+        with mock.patch.object(core, "run_chain") as chain:
+            for _ in range(40):
+                soon.ask("Sauvegardes", wait=0.05)
+            soon.ask("relevé", wait=0.05, collect=False)
+            time.sleep(0.3)
+            chain.assert_called_once_with(["backups", "collect"], "Sauvegardes ; relevé")
+            soon.ask("relevé", wait=0.01, collect=False)   # an agent's answer alone: the connectors are not read
+            time.sleep(0.2)
+            self.assertEqual(chain.call_args.args[0], ["backups"])
+
+    def test_changes_without_a_pause_do_not_hold_the_reading_for_ever(self):
+        core, soon = routes.core, routes.core.BackupsSoon()
+        with mock.patch.object(core, "run_chain"), mock.patch.object(core.time, "monotonic", side_effect=[0.0, 55.0, 70.0]), \
+                mock.patch.object(core.threading, "Timer") as timer:
+            for _ in range(3):
+                soon.ask("x", wait=10)
+            self.assertEqual([c.args[0] for c in timer.call_args_list], [10, core.BackupsSoon.MOST - 55.0, 0])
 
     def test_run_now_names_the_page_and_the_user(self):
         run = mock.MagicMock(return_value=True)

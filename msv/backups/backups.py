@@ -32,6 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from msv.backups import agent_reads
 from msv.core import nosudo
 from msv.core.config import CFG, HERE
 from connectors.backup_apis import DSM_FAIL, HomeAssistant, PbsBackups, SynologyBackups, Veeam
@@ -47,7 +48,7 @@ TIMEOUT = 240
 DISK_WARN, DISK_CRIT = 80, 90
 GRACE_H = 6  # une copie a ce délai pour rattraper une archive toute neuve
 EVERY_DAYS_MAX = 31   # a copy that runs less often than monthly is not followed on its rhythm
-RANK = {"ok": 0, "archive": 0, "na": 0, "off": 0, "warn": 1, "crit": 2, "down": 3}   # off: its connector switched off in Settings, nothing read, no alert
+RANK = {"ok": 0, "archive": 0, "na": 0, "off": 0, "wait": 0, "warn": 1, "crit": 2, "down": 3}   # off: its connector switched off in Settings, nothing read, no alert; wait: its agent has not read this folder yet
 STOPPED = "coupé dans Réglages"   # end of the message of a machine read by a connector switched off
 NOT_FOLLOWED = "machine non suivie"   # a machine whose « Machine suivie » is off: not read at all, no alert, until it is followed again
 
@@ -367,9 +368,12 @@ def qm_crontab(spec: str) -> list[dict]:
     alias, vmid = spec.split(":")
     if not vmid.isdigit() or alias.startswith("-"):   # VM id put in a remote command: digits only; an alias is never an ssh option
         return []
+    if nosudo.skipped(alias, "qm"):   # refused lately: not asked again at every pass
+        return []
     try:
         r = ssh_run("backups cron", alias, ["ssh", *SSH_OPTS, alias, f"qm guest exec {vmid} -- crontab -l"],  # NOSONAR S6350: vmid checked as digits and alias never an option, just above
                            capture_output=True, text=True, timeout=60)
+        nosudo.record(alias, "qm", "Permission denied" in (r.stderr or ""))
         txt = json.loads(r.stdout).get("out-data", "")
     except Exception:
         return []
@@ -660,7 +664,11 @@ def report_scan(rep: dict | None) -> dict | None:
         out = json.loads(got[1])
     except (TypeError, ValueError):
         return None
-    return out if isinstance(out, dict) else None
+    if not isinstance(out, dict):
+        return None
+    locs = out.get("locs")   # what an agent sends is not trusted: one odd answer must not stop the pass of every machine
+    out["locs"] = {k: v for k, v in locs.items() if isinstance(v, dict)} if isinstance(locs, dict) else {}
+    return out
 
 
 def plain_folder(path: str) -> str:
@@ -670,20 +678,38 @@ def plain_folder(path: str) -> str:
 
 
 def agent_scan(h: dict, req: dict, reports: dict) -> dict | None:
-    """The scan a fresh agent report carries, in the shape of AGENT. None to read over SSH: no such report, or folders out of the agent's list on a
-    machine that has SSH; without SSH they are shown as refused."""
+    """The scan a fresh agent report carries, in the shape of AGENT. None to read over SSH: no such report, or folders the agent did not read on a
+    machine that has SSH; without SSH they wait for its next report, or are shown as refused when they are out of its list."""
     out = None if h.get("mount") else report_scan(reports.get(h.get("ip") or ""))
     if out is None:
         return None
     if "win" in out:   # a Windows PC: the server applies each location to the files of the folders it allows
         out["locs"] = windows_locs(out, req["locs"])
-    missing = [k for k in req["locs"] if k not in out.get("locs", {})]
+    rep = reports[h["ip"]]["report"]
+    later = agent_reads.unread(h["ip"], req["locs"])
+    out["locs"] = {k: v for k, v in out.get("locs", {}).items() if k not in later}   # what it read under that key was another folder
+    missing = [k for k in req["locs"] if k not in out["locs"]]
     if missing and h.get("ssh") not in (None, "local"):
         return None
     for k in missing:
-        out["locs"][k] = {"exists": False, "error": "dossier hors de la liste de l'agent (MSV_BACKUP_DIRS)", "refused": True}
+        if k in later and not agent_reads.outside(rep, req["locs"][k].get("path") or ""):
+            out["locs"][k] = {"exists": False, "waiting": True}
+        else:
+            out["locs"][k] = {"exists": False, "error": "dossier hors de la liste de l'agent (MSV_BACKUP_DIRS)", "refused": True}
     out.pop("win", None)
     return out
+
+
+def settles(ip: str, report: dict, last: dict | None, req: dict) -> bool:
+    """True when this agent report changes the state of a folder the last pass (backups.json) showed as waiting or refused: one pass is worth it.
+    Nothing pending on this machine is the usual case, and costs nothing."""
+    ids = {h.get("id") for h in (last or {}).get("hosts") or [] if h.get("ip") == ip}
+    pending = {f"{s['id']}#{i}": "waiting" if loc.get("waiting") else "refused" for s in (last or {}).get("sets") or []
+               for i, loc in enumerate(s.get("locations") or []) if loc.get("host") in ids and (loc.get("waiting") or loc.get("refused"))}
+    if not any(k in req["locs"] for k in pending):
+        return False
+    scan = agent_scan({"ip": ip}, req, {ip: {"fresh": True, "report": report}})
+    return scan is not None and any(k in scan["locs"] and not scan["locs"][k].get(was) for k, was in pending.items())
 
 
 def agent_reports() -> dict:
@@ -956,6 +982,8 @@ def analyse(meta: dict, res: dict, sres: dict, now: float) -> dict:
                 continue
             if r is None:
                 L["level"], L["detail"] = ("off", err) if not_read(err) else ("down", f"injoignable ({err})")
+            elif data and data.get("waiting"):
+                L["level"], L["detail"], L["waiting"] = "wait", f"l'agent de {L['label']} lira ce dossier à son prochain relevé", True
             elif data and data.get("refused"):
                 L["level"], L["detail"] = "crit", f"dossier que l'agent de {L['label']} n'a pas encore le droit de lire : {loc['path']}"
                 L["refused"] = plain_folder(loc["path"])
@@ -1022,7 +1050,8 @@ def analyse(meta: dict, res: dict, sres: dict, now: float) -> dict:
         offsite = [l for i, l in enumerate(locs) if (l["host"] != s["origin"] or l.get("share")) and
                    (i and l["level"] == "ok" or not i and (l.get("offsite") or l.get("share")) and l["level"] in ("ok", "warn"))]
         level, why = src["level"], []
-        stopped = src["level"] == "off"   # its source is read by a connector switched off: not judged until it is on again
+        stopped = src["level"] in ("off", "wait")   # its source is read by a connector switched off, or not read yet: not judged until it is
+        waiting = any(l["level"] == "wait" for l in locs[1:])
         if src["level"] in ("warn", "crit"):
             old = None if src.get("offsite") else src.get("oldest") or src.get("newest")  # job Veeam : son résultat
             if src.get("offsite") and src.get("age") is not None:
@@ -1032,7 +1061,7 @@ def analyse(meta: dict, res: dict, sres: dict, now: float) -> dict:
         if archived:
             level = "archive"
         elif not stopped:
-            if not offsite and expect:
+            if not offsite and expect and not waiting:
                 cov = s.get("covered_by")
                 lv = "warn" if cov else "crit"
                 level = max(level, lv, key=RANK.get)

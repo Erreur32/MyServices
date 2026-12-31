@@ -48,14 +48,14 @@ describe("Sidebar", () => {
     const tight = [...html.matchAll(/<button[^>]*class="nav-group([^"]*)"[^>]*><span[^>]*>([^<]+)</g)].filter((m) => m[1].includes("-mt-[3px]")).map((m) => m[2]);
     expect(tight).toEqual(["Applications", "Protection"]);
   });
-  it("the published version at the foot of the menu, the date and time, the help, GitHub on its notes; the fold button has no text", () => {
+  it("the foot of the menu: the help, the date and time, then the published version and GitHub on its notes; the fold button has no text", () => {
     const draw = (version: string, released?: string) => renderToStaticMarkup(<Sidebar snap={{ ...snap(), me: { role: "admin", version, released } } as unknown as Snapshot} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen={false} onClose={noop} />);
     expect(draw("v0.76.0-8bb46cc")).toContain(">v0.76.0<");
-    expect(draw("v0.76.0-8bb46cc")).toMatch(/<a href="#about"[^>]*>v0\.76\.0<.*releases\/tag\/v0\.76\.0"/);
+    expect(draw("v0.76.0-8bb46cc")).toMatch(/href="#help".*<time .*<a href="#about"[^>]*>v0\.76\.0<\/a><a href="[^"]*releases\/tag\/v0\.76\.0"/);
     expect(draw("dev", "v0.78.0")).toContain(">v0.78.0<");   // a development image: the last one published, its own stays in the header
     expect(draw("dev", "0.78.0")).toContain(">v0.78.0<");   // the label of an image may leave the « v » out
     expect(draw("dev")).not.toContain(">dev<");
-    expect(draw("dev")).toMatch(/<time [^>]*>\d\d\/\d\d,? \d\d:\d\d<\/time>.*href="#help".*<a href="https:\/\/github\.com\/Erreur32\/MyServices"/);   // no published version known: the project
+    expect(draw("dev")).toMatch(/href="#help".*<time [^>]*>\d\d\/\d\d,? \d\d:\d\d<\/time>.*<a href="https:\/\/github\.com\/Erreur32\/MyServices"/);   // no published version known: the project
     expect(draw("dev")).toContain('aria-label="Réduire le menu"');
     expect(draw("dev")).not.toContain("Réduire le menu</button>");
   });

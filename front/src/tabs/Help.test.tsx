@@ -10,6 +10,12 @@ describe("help", () => {
     expect(viewer).not.toContain("Par où commencer");
     expect(viewer).toContain('href="#history/events"');
   });
+  it("each trouble is a card of its own, in two columns, its title on one line and a pill that says it opens", () => {
+    const html = renderToStaticMarkup(<Help admin />), cards = html.match(/<details.*?<\/details>/g) ?? [];
+    expect(cards).toHaveLength(7);
+    expect(html).toContain("lg:grid-cols-2");
+    for (const c of cards) expect(c).toMatch(/<summary.*truncate[^>]*title="[^"]+".*>Ouvrir<.*>Fermer<.*<\/summary>/);
+  });
   it("the search takes every word, accents and capitals aside", () => {
     expect(helpMatches("TELEPHONE perdu", "Téléphone perdu (double authentification)")).toBe(true);
     expect(helpMatches("telephone agent", "Téléphone perdu")).toBe(false);

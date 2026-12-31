@@ -430,7 +430,7 @@ def is_vm(report: dict | None) -> bool:
     return isinstance(got, list) and len(got) == 2 and str(got[1]).strip() not in ("", "none")
 
 
-def _raw_options(report: dict | None) -> dict:
+def raw_options(report: dict | None) -> dict:
     """The « options » line of a Linux agent report, or the « opt » key of a Windows one (agent 16), as sent; {} when missing or unreadable."""
     data = (report or {}).get("data") or {}
     if isinstance(data.get("opt"), dict):
@@ -446,13 +446,13 @@ def _raw_options(report: dict | None) -> dict:
 def install_behind(report: dict | None) -> bool:
     """True when the agent's install is older than install.sh (INSTALL_REV): auto update replaced agent.py only, the page asks to run the
     command again. An agent that sends no number (installed before it existed) says nothing: never asked for."""
-    rev = _raw_options(report).get("install")
+    rev = raw_options(report).get("install")
     return isinstance(rev, int) and not isinstance(rev, bool) and rev < INSTALL_REV
 
 
 def skipped(report: dict | None) -> list[str]:
     """What this agent does not read because MyServices told it so (agent_needs.skip)."""
-    got = _raw_options(report).get("skipped")
+    got = raw_options(report).get("skipped")
     return [w for w in got if isinstance(w, str)] if isinstance(got, list) else []
 
 
@@ -478,7 +478,7 @@ def _reads_docker(report: dict | None) -> bool:
 def options_of(report: dict | None) -> dict:
     """What a Linux agent says its install reads, in the words of the install page (AgentOptions): only what is set, and only safe paths,
     because these values go in a command the admin pastes as root."""
-    raw = _raw_options(report)
+    raw = raw_options(report)
     if not raw:
         return {}
     out: dict = {k: True for k in ("sudo", "smart", "dns", "backups", "borgmatic") if raw.get(k) is True}
@@ -512,7 +512,7 @@ def npm_state(report: dict | None) -> dict | None:
     by itself (the default, MSV_NPM_AUTO=0 turns it off). version None: the agent cannot read the file (a copy in a home folder closed to
     its account): unknown, never said outdated."""
     from msv.remote import npmapi
-    raw = _raw_options(report)
+    raw = raw_options(report)
     if not isinstance(raw.get("npm"), str) or "npmVersion" not in raw:
         return None
     seen, latest = str(raw.get("npmVersion") or ""), npmapi.SCRIPT_VERSION

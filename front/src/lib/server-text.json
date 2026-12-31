@@ -1321,6 +1321,7 @@
  },
  "templates": [
   ["^rien n'est changé, NPM n'a pas répondu par l'API : (.+)$", "nothing changed, NPM did not answer through its API: $1"],
+  ["^l'agent de (.+) lira ce dossier à son prochain relevé$", "the agent of $1 will read this folder at its next report"],
   ["^dossier que l'agent de (.+) n'a pas encore le droit de lire : (.+)$", "folder the agent of $1 may not read yet: $2"],
   ["^instance « (.+) » injoignable : ses jails manquent$", "instance « $1 » unreachable: its jails are missing"],
   ["^(1) canal descendant non verrouillé$", "$1 downstream channel not locked"],

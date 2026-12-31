@@ -316,7 +316,7 @@ def _machine_host(meta: dict, hosts: dict, ip: str, m: dict) -> str:
             hid += "-2"
         hosts[hid] = {"id": hid, "label": m["name"], "ip": ip, "ssh": m["ssh"], "kind": "machine", **({} if m["ssh"] else {"agent": True})}
         meta["hosts"].append(hosts[hid])
-    elif hosts[hid].get("ssh") != m["ssh"]:
+    elif m["ssh"] and hosts[hid].get("ssh") != m["ssh"]:   # a machine now read by its agent keeps its alias: it still reads the folders out of the agent's list
         hosts[hid]["ssh"] = m["ssh"]
     return hid
 
