@@ -11,23 +11,19 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
-### Changed
-- **Backups: a change is checked on its own.** A folder just followed, moved or allowed on a machine is read by its agent within about ten minutes, then the backups are judged again, instead of waiting for the next scheduled run. No agent update is needed.
-- **Backups: one command per machine.** The page shows a single command with every folder the agent may not read yet, in place of one per folder.
-- **Fewer requests.** A series of backup settings starts one reading instead of one each, and a guest crontab refused over SSH is asked again once a day instead of at every reading.
-
-### Fixed
-- **Backups: no false alert while a folder waits for its agent.** It is shown as « waiting to be read » and its set is not judged, and the archives of a former folder are no longer taken for those of the new one.
-
 ## v0.81.1 (2026-12-31)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
 ### What changes for you
+- **Backups: a change is checked on its own.** A folder just followed, moved or allowed on a machine is read by its agent within about ten minutes, then the backups are judged again, instead of waiting for the next scheduled run. No agent update is needed.
+- **Backups: one command per machine.** The page shows a single command with every folder the agent may not read yet, in place of one per folder.
+- **Fewer requests.** A series of backup settings starts one reading instead of one each, and a guest crontab refused over SSH is asked again once a day instead of at every reading.
 - **Foot of the menu**: the help on the left, the date and time, then the version beside the GitHub icon.
 - **Help: « If it does not work » is easier to open**: one card per trouble, in two columns, each title on one line with an « Open » button.
 
 ### Fixed
+- **Backups: no false alert while a folder waits for its agent.** It is shown as « waiting to be read » and its set is not judged, and the archives of a former folder are no longer taken for those of the new one.
 - **Backups: adding a set or a copy no longer erases the SSH access** the backups kept for a machine now followed by an agent. Its folders outside the agent's list then turned to « not allowed to read yet ».
 
 ## v0.81.0 (2026-12-31)

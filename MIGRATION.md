@@ -9,7 +9,7 @@ Keep a copy of `config/` and `data/` before any update.
 
 **Nothing to do for the update itself.** No agent update.
 
-**If a backup says « the agent is not allowed to read this folder yet »** after a set or a copy was added in an earlier version: the update does not bring the erased SSH access back. Open the Backups page, copy the command shown under that folder and run it on the machine, as root or with sudo.
+**If a backup says « the agent is not allowed to read this folder yet »** after a set or a copy was added in an earlier version: the update does not bring the erased SSH access back. Open the Backups page, copy the command shown at the top for that machine (one command for all its folders) and run it there, as root or with sudo. The page updates by itself, in about ten minutes.
 
 ## 0.80.0 → 0.81.0
 
