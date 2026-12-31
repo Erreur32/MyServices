@@ -79,7 +79,7 @@ export function Settings({ snap }: Readonly<{ snap: Snapshot }>) {
   const { item, sub } = navTrail(location.hash);
   return (
     <div className="flex flex-col gap-4 py-4">
-      {item && <h1 className="text-xl font-bold">{sub ? <><span className="font-normal text-muted">{item.label} ›</span> {sub.label}</> : item.label}</h1>}
+      {item && <h1 className="zone-head rounded-xl px-4 py-2.5 text-xl font-bold">{sub ? <><span className="font-normal text-muted">{item.label} ›</span> {sub.label}</> : item.label}</h1>}
       <SectionPanel section={section} snap={snap} />
     </div>
   );

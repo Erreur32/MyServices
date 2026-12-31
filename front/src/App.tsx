@@ -42,7 +42,7 @@ const STREAM_REFRESH_MS = 120_000;   // with the stream, which says when a file 
 
 /** Pages à part comme #profile : pas d'onglet, pas de barre */
 const SIDE_PAGES: Record<string, { admin?: boolean; render: (snap: Snapshot) => React.ReactNode }> = {
-  help: { render: () => <Help /> },
+  help: { render: (snap) => <Help admin={snap.me.role === "admin"} /> },
   about: { render: (snap) => <AboutSettings snap={snap} /> },
 };
 

@@ -1,19 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { contrast, type Rgb } from "./primaryColor";
 
 const css = readFileSync(new URL("../index.css", import.meta.url), "utf8");
 
-type Rgb = [number, number, number];
-
-const channel = (v: number) => {
-  const c = v / 255;
-  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-};
-const luminance = ([r, g, b]: Rgb) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-function contrast(a: Rgb, b: Rgb) {
-  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (high + 0.05) / (low + 0.05);
-}
 const over = (fg: Rgb, bg: Rgb, alpha: number) => fg.map((v, i) => alpha * v + (1 - alpha) * bg[i]) as Rgb;
 
 /** The colours of each theme of index.css: every rule that gives a text colour is a theme */

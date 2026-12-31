@@ -1,5 +1,6 @@
-// Apparence retenue par le navigateur : thème (sombre par défaut) et logo. La page prend toute la largeur de l'écran.
+// Apparence retenue par le navigateur : thème (sombre par défaut), sa couleur principale et logo. La page prend toute la largeur de l'écran.
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { cleanHex, isHex, primaryVars } from "./lib/primaryColor";
 
 /** "dark" is the original palette; the other dark themes each get a class « theme-<id> » on <html> (colours in index.css). */
 export type Theme = "dark" | "light" | "github-dark" | "night-owl" | "ayu-mirage" | "one-dark" | "nord" | "dracula";
@@ -13,10 +14,44 @@ export function savedTheme(): Theme {
   return isTheme(v) ? v : "dark";
 }
 
+/** The main colour chosen for each theme (links, buttons, the zone of the settings in the menu); a theme left out keeps its own */
+type Primaries = Partial<Record<Theme, string>>;
+const PRIMARY_KEY = "myservices-primary";
+const primarySubs = new Set<() => void>();
+
+function savedPrimaries(): Primaries {
+  try {
+    const all = JSON.parse(localStorage.getItem(PRIMARY_KEY) ?? "{}") as Record<string, unknown>;
+    return Object.fromEntries(THEMES.filter((t) => isHex(all[t])).map((t) => [t, all[t]]));
+  } catch { return {}; }
+}
+let primaries = savedPrimaries();
+
+function applyPrimary(t: Theme): void {
+  const style = document.documentElement.style, chosen = primaries[t], vars = chosen ? primaryVars(chosen, t === "light") : undefined;
+  for (const name of ["--link", "--accent", "--zone"] as const) {
+    if (vars) style.setProperty(name, vars[name]);
+    else style.removeProperty(name);
+  }
+}
+
+/** A colour for the theme in use, null: its own again */
+export function setPrimary(t: Theme, hex: string | null): void {
+  primaries = { ...primaries, [t]: isHex(hex) ? cleanHex(hex) : undefined };
+  applyPrimary(t);
+  try { localStorage.setItem(PRIMARY_KEY, JSON.stringify(primaries)); } catch { /* storage refused: the choice lasts this visit */ }
+  primarySubs.forEach((f) => f());
+}
+
+export function usePrimaries(): Primaries {
+  return useSyncExternalStore((f) => { primarySubs.add(f); return () => { primarySubs.delete(f); }; }, () => primaries, () => primaries);
+}
+
 export function applyTheme(t: Theme): void {
   const root = document.documentElement;
   root.classList.toggle("light", t === "light");
   for (const id of THEMES) root.classList.toggle(`theme-${id}`, id === t && id !== "dark" && id !== "light");
+  applyPrimary(t);
 }
 
 /** The theme, picked in the profile (Appearance) only: the header has no switch any more */

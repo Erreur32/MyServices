@@ -58,7 +58,7 @@ const picked = <T,>(chips: Group<T>[]): { facet: Facet<T>; chip: Chip }[] => chi
 /** A question whose answer is the same for every row is not asked, unless it is picked */
 const filtersBy = <T,>(f: Filter<T>, { facet, chips }: Group<T>): boolean => f.useful.includes(facet.key) || chips.some((c) => c.on);
 
-/** The right side of the header strip: what filters (while the filters are closed), then the search and the « Filters » button */
+/** The right side of the header strip: what filters (while the filters are closed), then the search, how the list is shown (`aside`) and the « Filters » button */
 export function HeadTools<T>({ f, placeholder, open, setOpen, extra, aside, searchOpen = false, anyFilter = f.chips.some((g) => filtersBy(f, g)) }: Readonly<{ f: Filter<T>; placeholder: string; anyFilter?: boolean; searchOpen?: boolean; open: boolean; setOpen: (v: boolean) => void; extra?: ReactNode; aside?: ReactNode }>) {
   const on = picked(f.chips), named = open ? [] : on.slice(0, CHIPS_SHOWN), more = open ? 0 : on.length - named.length;
   return (
@@ -70,9 +70,9 @@ export function HeadTools<T>({ f, placeholder, open, setOpen, extra, aside, sear
       ))}
       {more > 0 && <button type="button" onClick={() => setOpen(true)} className={`${TAG} border-line bg-bg2 text-muted hover:text-txt`}>+{more}</button>}
       <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+        <HeadSearch value={f.query} onChange={f.setQuery} placeholder={placeholder} startOpen={searchOpen} />
         {aside}
         {f.active > 0 && <button type="button" onClick={f.reset} className={linkBtn}>{tx("Tout effacer")}</button>}
-        <HeadSearch value={f.query} onChange={f.setQuery} placeholder={placeholder} startOpen={searchOpen} />
         {anyFilter && <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${TOOL} ${open ? "bg-link/20 text-txt ring-1 ring-link/50" : "text-muted"}`}>
           <SlidersHorizontal size={15} aria-hidden />{tx("Filtres")}{on.length > 0 && <Count n={on.length} />}
         </button>}

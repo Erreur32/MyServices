@@ -11,7 +11,7 @@ const FACETS: Facet<Row>[] = [
 ];
 const nothing = () => undefined;
 function Tools({ sel, open }: Readonly<{ sel: Selected; open: boolean }>) {
-  return <HeadTools f={useFilter(ROWS, FACETS, (r) => r.name, sel)} placeholder="Name…" open={open} setOpen={nothing} />;
+  return <HeadTools f={useFilter(ROWS, FACETS, (r) => r.name, sel)} aside="Cards or table" placeholder="Name…" open={open} setOpen={nothing} />;
 }
 function Panel({ sel }: Readonly<{ sel: Selected }>) {
   return <FilterPanel f={useFilter(ROWS, FACETS, (r) => r.name, sel)} menus={["machine", "name"]} optionsLabel="Also" options={[{ id: "x", label: "Noise", on: false, toggle: nothing, count: 4 }]} />;
@@ -24,6 +24,8 @@ describe("the search and filters of a list, in its header", () => {
     const html = tools();
     expect(html).toContain('aria-label="Rechercher"');
     expect(html).toContain('aria-expanded="false"');
+    const order = ['aria-label="Rechercher"', "Cards or table", "Filtres"].map((t) => html.indexOf(t));
+    expect(order).toEqual(order.toSorted((a, b) => a - b));   // the magnifier first, then how the list is shown
     for (const t of ["<input", "Tout effacer", "sur"]) expect(html, t).not.toContain(t);
   });
   it("closed, what filters stays named with its cross and the total is told; open, the labels say it", () => {

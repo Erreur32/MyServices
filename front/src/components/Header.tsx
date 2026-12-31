@@ -168,7 +168,7 @@ export function Header({ snap, now, onMenu }: Readonly<{ snap: Snapshot; now: nu
               {tx("Données")} {ago(snap.data.generated, now)}{stale && tx(" · en retard")}
             </FreshnessTip>
           </div>
-          {snap.me.version && !isRelease(snap.me.version) && (   // a release shows its version next to the logo (Sidebar)
+          {snap.me.version && !isRelease(snap.me.version) && (   // a release shows its version at the foot of the menu (Sidebar)
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <span className="rounded-md border border-line bg-card px-1.5 py-0.5 font-mono text-xs font-semibold tracking-normal text-dim"
                 title={snap.me.released && snap.me.version !== "dev" ? tx("Image construite depuis une branche, après la version {0} : {1}", snap.me.released, snap.me.version) : snap.me.version}>{version}</span>
