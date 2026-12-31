@@ -12,7 +12,7 @@ describe("help", () => {
   });
   it("each trouble is a card of its own, in two columns, its title on one line and a pill that says it opens", () => {
     const html = renderToStaticMarkup(<Help admin />), cards = html.match(/<details.*?<\/details>/g) ?? [];
-    expect(cards.length).toBe(7);
+    expect(cards).toHaveLength(7);
     expect(html).toContain("lg:grid-cols-2");
     for (const c of cards) expect(c).toMatch(/<summary.*truncate[^>]*title="[^"]+".*>Ouvrir<.*>Fermer<.*<\/summary>/);
   });
