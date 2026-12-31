@@ -11,6 +11,18 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.80.0 (2026-12-31)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### What changes for you
+- **All services: more logos.** Node.js, Python, croc, Node Exporter, Exim, Go Hass Agent, Hyper-V (vmms), the Freebox read by MynetworK, and also cAdvisor, Munin, OpenSSH, Samba, ttyd, Immich, Paperless-ngx, ComfyUI, PatchMon and others.
+- **Machines: no more « Device 1234:1111 ».** The emulated display of a virtual machine is not a GPU: its cell stays empty unless a real card is given to it.
+- **DNS › Domains: new filters**: access (LAN only or not), what Cloudflare does with the name (proxied, DNS only, by wildcard) and DNS host. The « Cloudflare » column becomes « DNS host »: the provider of each name, then its state at Cloudflare.
+- **Network › Scan: the lists show in full**, without a scroll bar inside each frame.
+- **Security › Exposed sites**: the badge of a site public on purpose reads « Public », in a column of its own.
+- **Security › Fail2ban**: the warning about active threats names the addresses concerned; the jails take the widest column of the tables and show in full.
+
 ## v0.79.0 (2026-12-31)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

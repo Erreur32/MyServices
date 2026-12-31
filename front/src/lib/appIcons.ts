@@ -33,10 +33,19 @@ const FILES: Record<string, string> = {
 /** File of public/icons: SVG by default, or the given name when it has its own extension (a PNG favicon) */
 const iconUrl = (f: string) => `${import.meta.env.BASE_URL}icons/${f.includes(".") ? f : `${f}.svg`}`;
 
+// Whole names only, for the same reason as DNS_HOSTS below: « Exim », « Vault » or « Samba » inside another name would give the wrong logo
+const EXACT: Record<string, string> = {
+  "node exporter": "prometheus", alertmanager: "alertmanager", cadvisor: "cadvisor.png", "munin (node)": "munin", telegraf: "influxdb", promtail: "loki", "grafana alloy": "alloy", kibana: "kibana", vmagent: "victoriametrics",
+  patchmon: "patchmon", "patchmon (agent)": "patchmon", topviewr: "topviewr", myservices: "myservices", influxdb: "influxdb", rabbitmq: "rabbitmq", consul: "consul", "hashicorp vault": "vault",
+  "go hass agent": "go-hass-agent.png", "node-red": "nodered", esphome: "esphome", homebridge: "homebridge", zigbee2mqtt: "zigbee2mqtt",
+  exim: "exim.png", openssh: "ssh", samba: "samba", pfsense: "pfsense", "openwrt (luci)": "openwrt", unbound: "unbound", coredns: "coredns", headscale: "headscale", "microsoft iis": "windows-server",
+  gitea: "gitea", gitlab: "gitlab", vaultwarden: "vaultwarden", immich: "immich", "paperless-ngx": "paperless-ngx", navidrome: "navidrome", audiobookshelf: "audiobookshelf", "actual budget": "actual-budget", comfyui: "comfyui",
+};
+
 /** Adresse de l'icône de la première appli reconnue qui en a une, sinon null */
 export function appIcon(apps: readonly string[] | undefined): string | null {
   for (const a of apps ?? []) {
-    const f = FILES[a.toLowerCase()];
+    const f = FILES[a.toLowerCase()] ?? EXACT[a.toLowerCase()];
     if (f) return iconUrl(f);
   }
   return null;
@@ -76,6 +85,17 @@ export function appIconByText(...texts: (string | undefined | null)[]): string |
 
 const KIND_ICON: Record<string, string> = { docker: "docker", apache: "apache", nginx: "nginx" };
 
+/** Logos of programs known only by the name of their process, whole name: vmms is Hyper-V's own service, spiceproxy and pveproxy are Proxmox's */
+const PROCESS: [RegExp, string][] = [
+  [/^(node|nodejs)$/i, "nodejs"], [/^python[\d.]*$/i, "python"], [/^croc$/i, "croc.png"], [/^ttyd$/i, "ttyd.png"], [/^(vmms|vmwp|vmcompute)$/i, "hyper-v"], [/^anydesk$/i, "anydesk"],
+  [/^(spiceproxy|pveproxy|pvedaemon)\b/i, "proxmox"], [/^smtpd$/i, "postfix"], [/^unpoller$/i, "unifi"], [/^(system|svchost|lsass|services|wininit|spoolsv)$/i, "windows-11"],
+];
+function processIcon(s?: { name?: string; kind?: string } | null): string | null {
+  const name = s?.kind === "process" ? s.name ?? "" : "";
+  const hit = PROCESS.find(([rx]) => rx.test(name));
+  return hit ? iconUrl(hit[1]) : null;
+}
+
 /** Logo du service d'une ligne : l'appli reconnue, sinon d'après le nom ou l'image (« jc21/nginx-proxy-manager »), sinon le type (Docker, Apache) ; null si aucun */
 /** The icon the collection read on a service, served by the API */
 export const faviconUrl = (file: string) => `${import.meta.env.BASE_URL}api/v1/favicon/${file}`;
@@ -84,5 +104,5 @@ export function serviceIcon(r: { app?: { label: string } | null; service?: { nam
   const s = r.service;
   const kind = s?.kind && KIND_ICON[s.kind] ? `${import.meta.env.BASE_URL}icons/${KIND_ICON[s.kind]}.svg` : null;
   const favicon = r.favicon ? faviconUrl(r.favicon) : null;
-  return appIcon(r.app ? [r.app.label] : undefined) ?? appIconByText(s?.name, s?.image) ?? favicon ?? kind;
+  return appIcon(r.app ? [r.app.label] : undefined) ?? appIconByText(s?.name, s?.image) ?? favicon ?? processIcon(s) ?? kind;   // the icon a site gives says more than « Python »
 }

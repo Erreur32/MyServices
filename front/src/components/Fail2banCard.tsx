@@ -10,6 +10,9 @@ import { FoldPanel } from "./FoldPanel";
 import { InfoNote } from "./InfoNote";
 import { Badge, Dim, TableCard } from "./ui";
 
+/** Every jail of a row, each with its whole name */
+export const JailBadges = ({ jails }: Readonly<{ jails: string[] }>) => <span className="flex flex-wrap gap-1.5">{jails.map((j) => <Badge key={j} outline tone="off">{j}</Badge>)}</span>;
+
 const BANS_SHOWN = 15, BANS_KEPT = 50;
 
 type Ban = NonNullable<SecurityConnector["bans"]>[number];
@@ -32,8 +35,8 @@ function LastBans({ bans }: Readonly<{ bans: Ban[] }>) {
     b.failures ? <span key="f" className="font-semibold text-bad">{b.failures}</span> : <Dim key="f">-</Dim>,
     <span key="t" className="text-xs text-dim">{b.time ? dateTime(b.time * 1000) : "-"}</span>,
   ];
-  return <TableCard className="mt-4" title={tx("Derniers bannissements")} tone="info" count={bans.length} tableWidth="min-w-[560px]" zebra sort={sort}
-    cols={[{ label: tx("Adresse"), k: "ip" }, { label: tx("Jail"), k: "jail", className: "w-[26%]" }, { label: tx("Échecs"), k: "failures", className: "w-28" }, { label: tx("Quand"), k: "time", className: "w-44" }]}
+  return <TableCard className="mt-4" title={tx("Derniers bannissements")} tone="info" count={bans.length} tableWidth="min-w-[820px]" zebra sort={sort}
+    cols={[{ label: tx("Adresse"), k: "ip", className: "w-64" }, { label: tx("Jail"), k: "jail" }, { label: tx("Échecs"), k: "failures", className: "w-28" }, { label: tx("Quand"), k: "time", className: "w-44" }]}
     rows={shown.map(cells)} rowKeys={shown.map(rowId)}
     footer={more > 0 && <button type="button" className="font-semibold text-muted hover:text-txt" onClick={() => setAll(true)}>{tx("Voir les {0} suivants", more)}</button>} />;
 }
@@ -54,12 +57,12 @@ export function Fail2banThreats({ sources }: Readonly<{ sources: SecurityConnect
   const { sorted, ...sort } = useSort(threats, threatKey, "last", false);
   const cells = (t: Threat): ReactNode[] => [
     <Badge key="k" tone="bad">{threatName(t)}</Badge>,
-    <code key="i" className="font-mono text-xs">{t.ips.slice(0, IPS_SHOWN).join(", ")}{t.ip_count > IPS_SHOWN ? ` +${t.ip_count - IPS_SHOWN}` : ""}</code>,
-    <span key="j" className="text-muted">{t.jails.join(", ")}</span>, <span key="b" className="tabular-nums">{t.bans ?? "-"}</span>,
+    <code key="i" className="flex flex-col gap-0.5 break-all font-mono text-xs">{t.ips.slice(0, IPS_SHOWN).map((ip) => <span key={ip}>{ip}</span>)}{t.ip_count > IPS_SHOWN && <span>+{t.ip_count - IPS_SHOWN}</span>}</code>,
+    <JailBadges key="j" jails={t.jails} />, <span key="b" className="tabular-nums">{t.bans ?? "-"}</span>,
     <span key="l" className="text-xs text-dim">{t.last ? dateTime(t.last * 1000) : "-"}</span>,
   ];
-  return <TableCard title={tx("Menaces actives")} tone="bad" tableWidth="min-w-[820px]" zebra sort={sort}
-    cols={[{ label: tx("Menace"), k: "kind", className: "w-[22%]" }, { label: tx("Adresses") }, { label: tx("Jails"), className: "w-[20%]" }, { label: tx("Bannissements"), k: "bans", className: "w-36" }, { label: tx("Dernier"), k: "last", className: "w-36" }]}
+  return <TableCard title={tx("Menaces actives")} tone="bad" tableWidth="min-w-[980px]" zebra sort={sort}
+    cols={[{ label: tx("Menace"), k: "kind", className: "w-52" }, { label: tx("Adresses"), className: "w-44" }, { label: tx("Jails") }, { label: tx("Bannissements"), k: "bans", className: "w-36" }, { label: tx("Dernier"), k: "last", className: "w-36" }]}
     rows={sorted.map(cells)} rowKeys={sorted.map((t) => t.id)} />;
 }
 

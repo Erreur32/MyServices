@@ -11,7 +11,7 @@ import { webMachines } from "./webTraffic";
 
 export type Severity = "bad" | "warn";
 export type Area = "fail2ban" | "traffic" | "sites" | "certs" | "ssh" | "access" | "ports";
-export interface Finding { sev: Severity; area: Area; title: string; detail: string; fix: string; sub?: string; href?: string }   // sub: a second line under the title (an address) ; href: the page that holds the thing (a machine)
+export interface Finding { sev: Severity; area: Area; title: string; detail: string; fix: string; sub?: string; href?: string; ips?: string[] }   // sub: a second line under the title (an address) ; href: the page that holds the thing (a machine)
 
 /** Ports that should not be open on a home network without a reason (clear-text or remote-control protocols, databases, Docker API) */
 export const SENSITIVE: Record<number, string> = {
@@ -51,6 +51,7 @@ export function threatFindings(snap: Snapshot): Finding[] {
   return counted(snap.data.security).flatMap((c) => (c.threats ?? []).map((t): Finding => ({
     sev: "bad", area: "fail2ban", title: t.kind === "ip_escalation" ? tx("Une IP attaque plusieurs services") : tx("Campagne d'attaque {0}", t.asn ?? ""),
     detail: [`${t.ips.slice(0, 3).join(", ")}${moreIps(t.ip_count)}`, t.jails.join(", "), threatDomains(c, t).join(", ")].filter(Boolean).join(" · "),
+    ips: t.ips,
     fix: tx("Vérifier ces adresses dans Fail2ban et les bloquer au pare-feu si elles reviennent."),
   })));
 }

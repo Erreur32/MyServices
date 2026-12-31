@@ -52,6 +52,26 @@ describe("logo d'un service", () => {
   });
 });
 
+describe("programs without a connector", () => {
+  it("a known process has its logo, by its whole name; the icon its site gives comes first", async () => {
+    const { serviceIcon } = await import("./appIcons");
+    const process = (name: string, o = {}) => serviceIcon({ service: { name, kind: "process" }, ...o });
+    for (const [n, f] of [["node", "nodejs.svg"], ["python3", "python.svg"], ["python3.13", "python.svg"], ["croc", "croc.png"], ["vmms", "hyper-v.svg"], ["spiceproxy work", "proxmox.svg"]]) expect(process(n), n).toContain(`icons/${f}`);
+    expect(process("node-thing")).toBeNull();
+    expect(process("python3", { favicon: "a.png" })).toContain("favicon/a.png");
+    expect(process("exim4", { app: { label: "Exim" } })).toContain("exim.png");
+  });
+  it("every logo of these tables is a file of public/icons", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const files = new Set(readdirSync(new URL("../../public/icons", import.meta.url)));
+    const source = readFileSync(new URL("./appIcons.ts", import.meta.url), "utf8");
+    const tables = source.slice(source.indexOf("const EXACT"), source.indexOf("/** Adresse")) + source.slice(source.indexOf("const PROCESS"), source.indexOf("function processIcon"));
+    const names = [...tables.matchAll(/[:,] "([a-z0-9.-]+)"[,\]\s]/g)].map((m) => m[1]);
+    expect(names.length).toBeGreaterThan(40);
+    for (const n of names) expect(files.has(n.includes(".") ? n : `${n}.svg`), n).toBe(true);
+  });
+});
+
 describe("photos par modèle", () => {
   it("Freebox : Ultra (aussi « v9 »), Revolution (« v6 »), Pop (aussi « v8 ») ; une autre Freebox a le logo Freebox, un modèle absent rien", () => {
     expect(modelIcon("Freebox v9 (r1)")).toMatch(/freebox-ultra\.png$/);

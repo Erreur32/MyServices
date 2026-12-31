@@ -5,12 +5,10 @@ import { StatTile } from "../components/StatTile";
 import { Activity, ArrowDown, ArrowUp, CircleOff, Radar, Timer } from "lucide-react";
 import { useCallback, useState } from "react";
 import { read } from "../api";
-import { Overlay } from "../components/Overlay";
-import { Badge, ChipButton, Dim } from "../components/ui";
+import { ChipButton, Dim } from "../components/ui";
 import { bytes, dateTime, hm, rate } from "../lib/format";
 import { tx } from "../lib/i18n";
 import { usePoll } from "../lib/polling";
-import { linkBtn } from "../lib/forms";
 
 type Mode = "live" | "today" | "alltime";
 interface Row { ip: string; name: string | null; ping_ms: number | null; last: string | null }
@@ -35,19 +33,18 @@ const readTime = (when: number | string | null | undefined, doc: { at: number } 
 };
 
 /** An inner frame: icon and title strip (with room for a control on the right), column heads, then striped rows */
-function Panel({ icon: Icon, title, head, control, footer, empty, children }: Readonly<{ icon: typeof Radar; title: string; head?: React.ReactNode; control?: React.ReactNode; footer?: React.ReactNode; empty: string; children: React.ReactNode[] }>) {
+function Panel({ icon: Icon, title, head, control, empty, children }: Readonly<{ icon: typeof Radar; title: string; head?: React.ReactNode; control?: React.ReactNode; empty: string; children: React.ReactNode[] }>) {
   return (
-    <div className="flex h-[24rem] min-w-0 flex-col overflow-hidden rounded-xl border-2 border-line bg-bg2/30">{/* same height for the three: a long list scrolls inside, it never stretches its neighbours */}
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border-2 border-line bg-bg2/30">{/* as tall as its list: nothing scrolls inside */}
       <div className="flex flex-wrap items-center gap-2 border-b border-line bg-bg px-3 py-2">
         <Icon size={15} className="text-link" aria-hidden />
         <h4 className="text-xs font-bold uppercase tracking-wider text-muted">{title}</h4>
         {control && <div className="ml-auto">{control}</div>}
       </div>
       {head && <div className="grid items-center gap-2 border-b border-line/60 bg-bg/60 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-dim">{head}</div>}
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div>
         {children.length ? <ul className="text-sm [&>li:nth-child(even)]:bg-bg/50">{children}</ul> : <p className="px-3 py-3 text-sm text-dim">{empty}</p>}
       </div>
-      {footer && <div className="border-t border-line/60 bg-bg/60 px-3 py-1.5 text-xs">{footer}</div>}
     </div>
   );
 }
@@ -83,7 +80,7 @@ function ModeButtons({ mode, setMode }: Readonly<{ mode: Mode; setMode: (m: Mode
 }
 
 export function NetworkScanStats() {
-  const [mode, setMode] = useState<Mode>("live"), [doc, setDoc] = useState<StatsDoc | null>(null), [all, setAll] = useState(false);
+  const [mode, setMode] = useState<Mode>("live"), [doc, setDoc] = useState<StatsDoc | null>(null);
   const load = useCallback(() => { read<StatsDoc>(`network/stats?traffic=${mode}`).then(setDoc).catch(() => undefined); }, [mode]);
   usePoll(load, mode === "live" ? 20_000 : 30_000);   // the live volume follows the traffic; the rest hardly moves
   const scan = doc?.scan;
@@ -102,7 +99,7 @@ export function NetworkScanStats() {
         <StatTile n={c.offline} label={tx("hors ligne")} tone={c.offline ? "warn" : undefined} />
         <StatTile n={c.unknown} label={tx("inconnues")} />
       </div>
-      <div className="grid gap-3 px-4 pb-4 lg:grid-cols-3">
+      <div className="grid items-start gap-3 px-4 pb-4 lg:grid-cols-3">
         <Panel icon={CircleOff} title={tx("Adresses hors ligne")} empty={tx("Aucune.")}
           head={<div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto] gap-2"><span>{tx("Adresse")}</span><span>{tx("Nom")}</span><span className="text-right">{tx("Dernier relevé")}</span></div>}>
           {scan.offline.map((r) => (
@@ -130,21 +127,10 @@ export function NetworkScanStats() {
           })}
         </Panel>
         <Panel icon={Activity} title={tx("Volume par client")} empty={doc?.traffic ? tx("Aucun trafic.") : tx("Disponible avec MynetworK 0.11.2 ou plus.")}
-          control={<ModeButtons mode={mode} setMode={setMode} />}
-          footer={(doc?.traffic?.items.length ?? 0) > 0 && <button type="button" className={linkBtn} onClick={() => setAll(true)}>{tx("Tout voir")} ({doc!.traffic!.items.length})</button>}>
+          control={<ModeButtons mode={mode} setMode={setMode} />}>
           {(doc?.traffic?.items ?? []).map((t) => <TrafficRow key={`${t.mac ?? ""}${t.ip ?? ""}${t.name ?? ""}`} t={t} />)}
         </Panel>
       </div></>}
-      {all && doc?.traffic && (
-        <Overlay medium onClose={() => setAll(false)} title={<><Activity size={18} aria-hidden />{tx("Volume de données par client")} <Badge tone="off">{doc.traffic.items.length}</Badge></>}>
-          <div className="mt-3 flex flex-col gap-3">
-            <ModeButtons mode={mode} setMode={setMode} />
-            <ul className="overflow-hidden rounded-xl border border-line text-sm [&>li:nth-child(even)]:bg-bg/50">
-              {doc.traffic.items.map((t) => <TrafficRow key={`${t.mac ?? ""}${t.ip ?? ""}${t.name ?? ""}`} t={t} />)}
-            </ul>
-          </div>
-        </Overlay>
-      )}
     </section>
   );
 }

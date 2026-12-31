@@ -27,6 +27,10 @@ class ParseGpus(unittest.TestCase):
         raw = "VGA compatible controller: Red Hat, Inc. QXL paravirtual graphic card (rev 05)|VGA compatible controller: Cirrus Logic GD 5446"
         self.assertEqual(hostinfo.parse_gpus(raw), [])
 
+    def test_raw_numbers_of_an_emulated_display_are_skipped(self):
+        self.assertEqual(hostinfo.parse_gpus("VGA compatible controller: Device 1234:1111 (rev 02)|Display controller: Device 1af4:1050 (rev 01)"), [])
+        self.assertEqual(hostinfo.parse_gpus("VGA compatible controller: Device 1234:1111 (rev 02)|VGA compatible controller: Device 10de:2504 (rev a1)"), ["Device 10de:2504"])   # a card given to the VM
+
     def test_nothing(self):
         self.assertEqual(hostinfo.parse_gpus(""), [])
 

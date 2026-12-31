@@ -9,7 +9,7 @@ import { send, type Snapshot } from "../api";
 import { ListCard, useListFilters } from "../components/ListFilters";
 import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
 import { Dot, Logo } from "../components/marks";
-import { appIcon, faviconUrl, serviceIcon } from "../lib/appIcons";
+import { appIcon, faviconUrl, modelIcon, serviceIcon } from "../lib/appIcons";
 import { LetterAvatar } from "../components/LetterAvatar";
 import { CHECK, CLEANUP, KIND_NAME, checks, exposure, hostName, openUrl, status, type Check } from "../lib/status";
 import { localVia } from "../lib/eventOrigin";
@@ -248,8 +248,8 @@ function moreDomains(n: number): string {
 /** A service with no row of its own takes the logo of its name; the place is kept when it has none */
 function GroupLogo({ name, lead }: Readonly<{ name: string; lead?: Host }>) {
   if (lead) return <ServiceLogo r={lead} />;
-  const src = appIcon([name]);
-  return src ? <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-bg2"><img src={src} alt="" className="h-7 w-7" /></span> : <span className="block h-10 w-10 shrink-0" aria-hidden />;
+  const src = appIcon([name]) ?? modelIcon(name);   // « Freebox v9 (r1) »: the photo of the model
+  return src ? <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-bg2"><img src={src} alt="" className="h-7 w-7 object-contain" /></span> : <span className="block h-10 w-10 shrink-0" aria-hidden />;
 }
 
 /** The places of an opened card: a row per place, or the connector cards of a service that runs on no machine */
