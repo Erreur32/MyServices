@@ -1,8 +1,8 @@
-# Release notes: MyServices 0.79.0
+# Release notes: MyServices 0.80.0
 
 > **Online release, early stage.** MyServices is usable but young: screens and settings may still change. Keep a copy of `config/` and `data/` before updating.
 
-**0.79.0** (31 December 2026) sets the settings of the app apart in the menu, lets you choose the main colour of each theme, and brings a new Help page.
+**0.80.0** (31 December 2026) gives a logo to many more services, adds filters to the DNS names, and makes several lists easier to read.
 
 ## To do after the update
 
@@ -10,27 +10,26 @@
 
 ## What changes for you
 
-**Side menu**
-- Data sources and Administration are at the bottom, on a tinted zone called « App settings », folded at first. No page has moved.
-- A small arrow on the right edge of the menu folds it to icons.
-- The foot of the menu shows the version, the date and time, the help and a link to GitHub.
+**All services**
+- Node.js, Python, croc, Node Exporter, Exim, Go Hass Agent, Hyper-V, the Freebox and many others now show their own logo.
 
-**Colours**
-- My profile › Appearance offers eight main colours, or any other, for the menu, the links and the buttons. Each theme keeps its own, in your browser.
+**Machines**
+- « Device 1234:1111 » is gone: it was the emulated screen of a virtual machine, not a graphics card. The GPU cell of a virtual machine stays empty unless a real card is given to it.
 
-**Help**
-- A search over the whole page, the steps to start, what each group of the menu holds, and the usual troubles with the way to the page that solves them.
+**DNS › Domains**
+- New filters: LAN only or not, proxied by Cloudflare or not, and DNS host (Cloudflare, OVH, local DNS…).
+- The « Cloudflare » column is now « DNS host »: who runs the DNS of each name, then its state at Cloudflare.
 
-**Services and lists**
-- All services can be shown as cards or as a table to sort, with the services in trouble first.
-- The search of a list now comes before the choice of display, on every page.
+**Network › Scan**
+- The three lists show in full, without a scroll bar inside each frame.
 
-**Dashboard**
-- The « To deal with now » frame only shows when something needs you.
+**Security**
+- Exposed sites: a site public on purpose reads « Public », in a column of its own.
+- Fail2ban: the warning names the addresses behind the active threats, and the names of the jails are no longer cut.
 
 ## In short, the technical side
 
-- **Image**: `ghcr.io/erreur32/myservices:0.79.0` (amd64 and arm64).
+- **Image**: `ghcr.io/erreur32/myservices:0.80.0` (amd64 and arm64).
 - **Agents**: unchanged, v25.
 - **Updating**: `docker compose pull`, then `docker compose up -d`.
 - **Full list**: see [CHANGELOG.md](CHANGELOG.md).
