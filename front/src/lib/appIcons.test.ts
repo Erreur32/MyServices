@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { appIcon, modelIcon } from "./appIcons";
+import { appIcon, modelIcon, toolIcon } from "./appIcons";
 
 describe("appIcon", () => {
   it("trouve l'icône d'après le nom lisible de l'appli", () => {
@@ -21,6 +21,21 @@ it("connaît Docker et Nginx", () => {
     expect(appIcon(["Gotify"])).toBeNull();
     for (const [n, f] of [["Healthchecks", "healthchecks"], ["CrowdSec", "crowdsec"], ["Technitium DNS", "technitium"], ["Onduleur (NUT)", "nut"], ["Nextcloud", "nextcloud"]]) expect(appIcon([n])).toMatch(new RegExp(`icons/${f.replace(/[()]/g, "")}\\.svg$`));
     expect(appIcon(undefined)).toBeNull();
+  });
+});
+
+describe("toolIcon", () => {
+  it("every program with a logo points to a file of public/icons, an agent to its server's", () => {
+    const keys = ["croc", "beszel-agent", "hawser", "patchmon-agent", "pulse-agent", "ollama", "uv", "yt-dlp", "herdr", "superfile", "yazi", "llmfit", "starship", "zellij", "nnn", "sshm", "docker-compose", "go-hass-agent"];
+    for (const key of keys) {
+      const file = toolIcon({ key, label: "" })?.split("/").pop() ?? "none";
+      expect(existsSync(join(import.meta.dirname, "../../public/icons", file)), key).toBe(true);
+    }
+    expect(toolIcon({ key: "hawser", label: "Hawser" })).toMatch(/dockhand\.svg$/);
+  });
+  it("a program added by an admin: by its whole name, nothing when unknown", () => {
+    expect(toolIcon({ key: "my-gitea", label: "Gitea" })).toMatch(/gitea\.svg$/);
+    expect(toolIcon({ key: "gdu", label: "gdu" })).toBeNull();
   });
 });
 

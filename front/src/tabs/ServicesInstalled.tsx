@@ -16,6 +16,7 @@ import { PageHead } from "../components/PageHead";
 import { RereadButton } from "../components/Reread";
 import { StatTile } from "../components/StatTile";
 import { Badge, Dim, TableCard, type Tone } from "../components/ui";
+import { toolIcon } from "../lib/appIcons";
 import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
 import { input, linkBtn, quiet, type Note } from "../lib/forms";
 import { plural, tx } from "../lib/i18n";
@@ -70,10 +71,16 @@ function RunBadge({ r }: Readonly<{ r: ToolRow }>) {
   return <Badge tone={tone} outline title={r.unit ?? undefined}>{label}</Badge>;
 }
 
+/** The logo of a program, else its first letter */
+function ToolLogo({ r, size }: Readonly<{ r: ToolRow; size: number }>) {
+  const src = toolIcon(r);
+  return src ? <img src={src} alt="" className="shrink-0 object-contain" style={{ width: size, height: size }} /> : <LetterAvatar domain={r.label} size={size} />;
+}
+
 function Name({ r }: Readonly<{ r: ToolRow }>) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <LetterAvatar domain={r.label} size={22} />
+      <ToolLogo r={r} size={22} />
       <span className="min-w-0">
         <span className="flex items-center gap-1.5 whitespace-nowrap font-semibold"><span className="truncate" title={r.label}>{r.label}</span>{r.muted && <BellOff size={12} className="text-dim" aria-label={tx("notifications coupées")} />}{r.hidden && <EyeOff size={12} className="text-dim" aria-label={tx("masqué")} />}</span>
         <span className="block truncate font-mono text-xs text-dim" title={r.path}>{r.path}</span>
@@ -139,7 +146,7 @@ function ToolSheet({ r, hosts, admin, ask, onClose }: Readonly<{ r: ToolRow; hos
   const runText = r.unit ? `${runLabel} (${r.unit})` : tx("outil lancé à la main, pas de service");
   const fix = r.version ? null : ownerFix(r);
   return (
-    <Overlay title={<><Package size={18} aria-hidden />{tx("{0} sur {1}", r.label, r.machine)}<StateBadge r={r} /></>} onClose={onClose}>
+    <Overlay title={<><ToolLogo r={r} size={18} />{tx("{0} sur {1}", r.label, r.machine)}<StateBadge r={r} /></>} onClose={onClose}>
       <div className="mt-3 flex flex-col gap-3">
         <dl className="m-0 grid grid-cols-[10.5rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
           {line(tx("Chemin"), <span className="block truncate font-mono" title={r.path}>{r.path}</span>)}

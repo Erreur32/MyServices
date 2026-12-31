@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Changed
+- **Services › System binaries shows the logo of each program**, in the list and in its details; a program without a known logo keeps its first letter.
+
 ## v0.81.1 (2026-12-31)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

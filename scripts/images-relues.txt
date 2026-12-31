@@ -280,3 +280,13 @@ c7161a15fc585e6ce6863cc36a16bd33  front/public/icons/samba.svg
 817dd793ea5db1638cd6e68a4d8fa2b2  front/public/icons/ttyd.png
 cf24d2ec715f358a149f48bc44be3485  front/public/icons/unbound.svg
 f25c46cbbf71008666a17d0c3fcaaf28  front/public/icons/vault.svg
+fc5aeabf925cbdaba99f4e86635eeef2  front/public/icons/uv.svg
+18c6b2871454f2b7af7cd987c09d85d3  front/public/icons/yt-dlp.png
+f4a8400d515fcf50112a952a5b48f5fa  front/public/icons/herdr.svg
+3985147334424d2a8fb51f9fe03eae1a  front/public/icons/superfile.svg
+53b01a5e9d88f33ab1ff95249b2e7824  front/public/icons/yazi.png
+a2fc4e021ccd27c4fd431e618dbbe00c  front/public/icons/llmfit.svg
+5d6a0c4b91ce00cd54c6e58d613e67fb  front/public/icons/starship.svg
+87284ea2f78127fafba7b1ac9af7c198  front/public/icons/zellij.png
+9b8c18c07ac4b50d5658719fd500b189  front/public/icons/nnn.png
+7f0d3a32e9ddf8456d7a65886113bc69  front/public/icons/sshm.png

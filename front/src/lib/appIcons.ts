@@ -51,6 +51,15 @@ export function appIcon(apps: readonly string[] | undefined): string | null {
   return null;
 }
 
+/** Logos of the programs installed by hand, by the key of the catalog (TOOLS of msv/collect/installed.py); an agent carries the logo of its server */
+const TOOLS: Record<string, string> = {
+  croc: "croc.png", "beszel-agent": "beszel", hawser: "dockhand", "patchmon-agent": "patchmon", "pulse-agent": "pulse", ollama: "ollama", uv: "uv", "yt-dlp": "yt-dlp.png", herdr: "herdr",
+  superfile: "superfile", yazi: "yazi.png", llmfit: "llmfit", starship: "starship", zellij: "zellij.png", nnn: "nnn.png", sshm: "sshm.png", "docker-compose": "docker", "go-hass-agent": "go-hass-agent.png",
+};
+
+/** Logo of a program installed by hand: by its key, else by its whole name (a program an admin added); null without one */
+export const toolIcon = (t: { key: string; label: string }): string | null => (TOOLS[t.key] ? iconUrl(TOOLS[t.key]) : appIcon([t.label]));
+
 // Kept apart from FILES: appIconByText looks for these names inside any text, and a short one like « OVH » would catch a service's name
 const DNS_HOSTS: Record<string, string> = { Cloudflare: "cloudflare", OVH: "ovh", Hostinger: "hostinger", GoDaddy: "godaddy", Namecheap: "namecheap", DigitalOcean: "digitalocean", Hetzner: "hetzner",
   IONOS: "ionos", "AWS Route 53": "aws-route53", "Google Cloud": "google-cloud", Scaleway: "scaleway", Infomaniak: "infomaniak", Porkbun: "porkbun", Vultr: "vultr" };
