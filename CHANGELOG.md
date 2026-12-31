@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Fixed
+- **Health: no more false « Samba share unreachable »** when the kernel only says it could not close a cached share folder (`close cached dir rc -11`). A server that stops responding still raises the warning.
+
 ## v0.80.0 (2026-12-31)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
