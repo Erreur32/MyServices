@@ -38,5 +38,7 @@ describe("availability of a machine", () => {
     expect(availabilityOf(items, { ip: "10.0.0.5", name: "nas" })?.key).toBe("c");
     expect(availabilityOf(items, { ip: "10.0.0.9", name: "nas" })?.key).toBe("b");
     expect(availabilityOf(items, { ip: "10.0.0.9", name: "pc" })).toBeUndefined();
+    const unread = items.map((i) => ({ ...i, samples: 0 }));   // often off, no reading over the period
+    expect(availabilityOf(unread, { ip: "10.0.0.5", name: "nas" })).toBeUndefined();
   });
 });

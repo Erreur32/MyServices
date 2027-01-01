@@ -137,8 +137,8 @@ function useWeekAvailability(generated: string): number | null {
   const [avg, setAvg] = useState<number | null>(null);
   useEffect(() => {
     read<Report>("availability?days=7").then((r) => {
-      const n = r.items.reduce((s, x) => s + x.samples, 0);
-      setAvg(n ? (100 * r.items.reduce((s, x) => s + x.samples - x.down, 0)) / n : null);
+      const items = r.items.filter((x) => !x.off), n = items.reduce((s, x) => s + x.samples, 0);   // a machine often off is no outage
+      setAvg(n ? (100 * items.reduce((s, x) => s + x.samples - x.down, 0)) / n : null);
     }).catch(() => setAvg(null));
   }, [generated]);
   return avg;

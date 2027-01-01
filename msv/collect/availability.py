@@ -14,6 +14,7 @@ The pulses (pulse.py: machine ping every 30 s, service port every minute) add a 
 they follow, runs of the same state { key, first and last pulse seen, up }. A healthy thing is one row that grows; a new row only appears when
 its state changes (or after a hole longer than `gap`), so an outage of a minute is a row of a minute and the table stays small (a few rows per
 thing and per day at most, kept DAY_DAYS days). report() reads a cell from the runs where they cover it, from the collections elsewhere.
+What an outage was (real, a restart, planned) is decided in outages.py when the report is made.
 """
 from __future__ import annotations
 
@@ -25,9 +26,11 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from msv.collect import outages
+
 SAMPLE_DAYS = 14
 DAY_DAYS = 365
-REBOOT = 2   # up of a run: a restart of the machine (watcher.restarts), counted as available and shown apart, never an outage
+REBOOT = outages.REBOOT   # up of a run: a restart of the machine (watcher.restarts), counted as available and shown apart, never an outage
 RESTART_SLACK = 180   # s around a restart: its runs begin and end on pulses, a little apart from the events
 QUARTER = 900   # s: a cell of the 24 h view; also what one collection stands for in a mix (shortcut: the default 15 minutes, read the setting if it matters)
 
@@ -49,7 +52,7 @@ def _db(path: str | Path):
     try:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA journal_mode = WAL")
-        db.executescript(SCHEMA)
+        db.executescript(SCHEMA + outages.SCHEMA)
         yield db
     finally:
         db.close()
@@ -111,6 +114,7 @@ def sample(db_path: str | Path, data_file: Path, now: float | None = None) -> in
         db.execute("DELETE FROM avail_samples WHERE ts < ?", (now - SAMPLE_DAYS * 86400,))
         old_day = datetime.fromtimestamp(now - DAY_DAYS * 86400).strftime("%Y-%m-%d")
         db.execute("DELETE FROM avail_days WHERE day < ?", (old_day,))
+        db.execute("DELETE FROM avail_marks WHERE t1 < ?", (now - DAY_DAYS * 86400,))
         db.execute("DELETE FROM avail_items WHERE seen < ?", (now - DAY_DAYS * 86400,))
         db.execute("COMMIT")
     return n
@@ -146,9 +150,15 @@ def mark_restart(db_path: str | Path, ip: str, t0: float, t1: float) -> int:
                           (REBOOT, int(t1) + RESTART_SLACK, int(t0) - RESTART_SLACK, f"machine:{ip}", len(ip) + 1, f"{ip}:")).rowcount
 
 
+def set_mark(db_path: str | Path, key: str, t0: float, t1: float, kind: str | None, by: str, now: float | None = None) -> None:
+    """Says what the outage of `key` between t0 and t1 was (outages.write_mark)."""
+    with _db(db_path) as db:
+        outages.write_mark(db, key, int(t0), int(t1), kind, by, now or time.time())
+
+
 def _run_cells(runs: list[tuple[int, int, int]], slots: list[int], width: int) -> dict[int, list[int]]:
-    """{slot index: [seconds covered by the runs, seconds up, seconds of a restart]} for the runs (t0, t1, up) of one key; a slot lasts until the
-    next one (`width` for the last). A restart counts as up."""
+    """{slot index: [seconds watched, seconds up, seconds of a restart, seconds planned]} for the runs (t0, t1, state) of one key; a slot lasts
+    until the next one (`width` for the last). A restart counts as up; a planned stop is not watched at all."""
     out: dict[int, list[int]] = {}
     for t0, t1, up in runs:
         i = max(bisect_right(slots, t0) - 1, 0)
@@ -156,83 +166,126 @@ def _run_cells(runs: list[tuple[int, int, int]], slots: list[int], width: int) -
             end = slots[i + 1] if i + 1 < len(slots) else slots[i] + width
             sec = min(t1, end) - max(t0, slots[i])
             if sec > 0:
-                c = out.setdefault(i, [0, 0, 0])
-                c[0] += sec
-                c[1] += sec * (up != 0)
-                c[2] += sec * (up == REBOOT)
+                c = out.setdefault(i, [0, 0, 0, 0])
+                if up == outages.PLANNED:
+                    c[3] += sec
+                else:
+                    c[0] += sec
+                    c[1] += sec * (up != outages.DOWN)
+                    c[2] += sec * (up == REBOOT)
             i += 1
     return out
 
 
-def _restarts(runs: list[tuple[int, int, int]]) -> dict:
-    """How many restarts (REBOOT runs) a key had in the period, and when the last one began."""
-    boots = [t0 for t0, _, up in runs if up == REBOOT]
-    return {"restarts": len(boots), "last_restart": max(boots, default=None)}
+def _slots(db: sqlite3.Connection, days: int, now: float) -> tuple[list[int], int, dict]:
+    """(start of each cell, its width, {(key, start): what the collections read in it}): a quarter of an hour over one day, else a day."""
+    if days == 1:   # from the samples
+        start = int(now // QUARTER * QUARTER) - 95 * QUARTER
+        rows = db.execute("SELECT key, ts / ? * ? AS t, COUNT(*) AS n, SUM(up) AS up, SUM(COALESCE(ms, 0)) AS ms_sum, COUNT(ms) AS ms_n "
+                          "FROM avail_samples WHERE ts >= ? GROUP BY key, t", (QUARTER, QUARTER, start)).fetchall()
+        return [start + i * QUARTER for i in range(96)], QUARTER, {(r["key"], r["t"]): r for r in rows}
+    today = datetime.fromtimestamp(now).date()
+    dayset = [today - timedelta(days=days - 1 - i) for i in range(days)]   # by the calendar: a change of clock makes a day of 23 or 25 hours
+    rows = db.execute("SELECT key, day, n, up, ms_sum, ms_n FROM avail_days WHERE day >= ?", (dayset[0].isoformat(),)).fetchall()
+    slots = [int(datetime(d.year, d.month, d.day).timestamp()) for d in dayset]
+    by_day = {datetime.fromtimestamp(s).strftime("%Y-%m-%d"): s for s in slots}
+    return slots, 86400, {(r["key"], by_day.get(r["day"])): r for r in rows}
 
 
-def report(db_path: str | Path, days: int = 30, now: float | None = None) -> dict:
-    """Per thing: uptime % and mean response time over `days`, one cell per quarter of an hour (over 1 day) or per day, last state, and
-    when it was last seen down in the period (`last_down`, s; None without outage). Worst uptime first. Cells: {"t": start (s), "pct":
+def _last_answers(db: sqlite3.Connection) -> dict[str, tuple[int, bool]]:
+    """{key: (time, up)} of the latest reading, a pulse or a collection."""
+    last = {r["key"]: (r["ts"], bool(r["up"])) for r in db.execute(
+        "SELECT s.key, s.ts, s.up FROM avail_samples s JOIN (SELECT key, MAX(ts) AS ts FROM avail_samples GROUP BY key) m ON s.key = m.key AND s.ts = m.ts")}
+    for r in db.execute("SELECT r.key, r.t1, r.up FROM avail_runs r JOIN (SELECT key, MAX(t0) AS t0 FROM avail_runs GROUP BY key) m ON r.key = m.key AND r.t0 = m.t0"):
+        if r["t1"] >= (last.get(r["key"]) or (0,))[0]:   # a pulse is fresher than the last collection
+            last[r["key"]] = (r["t1"], bool(r["up"]))
+    return last
+
+
+def _grouped(rows) -> dict[str, list[tuple]]:
+    out: dict[str, list[tuple]] = {}
+    for key, *rest in rows:
+        out.setdefault(key, []).append(tuple(rest))
+    return out
+
+
+def _cell(start: int, read, c: list[int] | None) -> tuple[dict, int, int]:
+    """(one cell of the strip, seconds watched in it, seconds up): from the pulses where they cover it, else from the collections."""
+    if c:
+        flags = {**({"boot": True} if c[2] else {}), **({"planned": True} if c[3] else {})}
+        return {"t": start, "pct": round(100 * c[1] / c[0], 1) if c[0] else None, **flags}, c[0], c[1]
+    if read and read["n"]:
+        return {"t": start, "pct": round(100 * read["up"] / read["n"], 1)}, read["n"] * QUARTER, read["up"] * QUARTER
+    return {"t": start, "pct": None}, 0, 0
+
+
+def _figures(reads: list, by_run: dict[int, list[int]], slots: list[int]) -> dict | None:
+    """The strip of one thing and its figures; None when nothing was read over the period."""
+    got = [_cell(s, r, by_run.get(i)) for i, (s, r) in enumerate(zip(slots, reads))]
+    w, w_up, known = sum(g[1] for g in got), sum(g[2] for g in got), [r for r in reads if r]
+    if not w and not by_run:
+        return None
+    ms_n = sum(r["ms_n"] for r in known)
+    if by_run:   # seconds, in readings of a quarter of an hour (an outage of a minute still counts as one down)
+        samples, down = max(1, round(w / QUARTER)) if w else 0, -(-(w - w_up) // QUARTER)
+    else:
+        samples, down = sum(r["n"] for r in known), sum(r["n"] - r["up"] for r in known)
+    return {"uptime": round(100 * w_up / w, 2) if w else 100.0, "samples": samples, "down": down, "down_s": w - w_up,
+            "ms": round(sum(r["ms_sum"] for r in known) / ms_n) if ms_n else None, "cells": [g[0] for g in got],
+            "unseen": any(g[2] < g[1] and i not in by_run for i, g in enumerate(got))}   # down in a collection no pulse covers: known, not counted one by one
+
+
+def _outages(fig: dict, events: list[dict], pulsed: bool, whole: bool, last_sample: int | None) -> dict:
+    """How many outages and restarts, when the last ones began, and the latest of them. `whole`: every collection of the period is still
+    kept one by one. The number is None when only a duration is known."""
+    down, boots = [e for e in events if e["kind"] == "down"], [e for e in events if e["kind"] == "restart"]
+    unseen = fig.pop("unseen")
+    counted = not unseen if pulsed else whole
+    if not pulsed and whole:
+        fig["down_s"] = sum(e["s"] for e in down)
+    last_down = down[-1]["t0"] if pulsed and down else last_sample
+    return {"outages": len(down) if counted else None, "restarts": len(boots), "last_restart": boots[-1]["t0"] if boots else None,
+            "last_down": last_down if fig["down"] else None, "planned_now": bool(events and events[-1]["open"] and events[-1]["kind"] == "planned"),
+            "markable": pulsed, "events": events[:-outages.LISTED - 1:-1]}
+
+
+def _never_read(off: dict[str, str], known: set[str], slots: list[int]) -> list[dict]:
+    """The machines often off that the period holds no reading of: still listed, so that the setting can be taken back from the page."""
+    return [{"key": f"machine:{ip}", "kind": "machine", "label": name, "machine": name, "target": ip, "seen": 0, "uptime": 100.0, "samples": 0, "down": 0,
+             "down_s": 0, "ms": None, "cells": [{"t": s, "pct": None} for s in slots], "outages": 0, "restarts": 0, "last_restart": None,
+             "last_down": None, "planned_now": False, "markable": True, "events": [], "last": None, "off": True}
+            for ip, name in off.items() if f"machine:{ip}" not in known]
+
+
+def report(db_path: str | Path, days: int = 30, now: float | None = None, off: dict[str, str] | None = None) -> dict:
+    """Per thing: uptime % and mean response time over `days`, one cell per quarter of an hour (over 1 day) or per day, last state, and its
+    outages (`outages`, `down_s` in seconds, `events` the latest first; see outages.py). Worst uptime first. Cells: {"t": start (s), "pct":
     0..100 or None when nothing was sampled}. A cell the pulses' runs cover comes from them (to the minute), else from the collections;
-    `samples` and `down` count readings of QUARTER s either way."""
-    now = now or time.time()
+    `samples` and `down` count readings of QUARTER s either way. off: {ip: name} of the machines often off, flagged `off`."""
+    now, off = now or time.time(), off or {}
     days = min(max(int(days), 1), DAY_DAYS)
     with _db(db_path) as db:
-        items = {r["key"]: dict(r) for r in db.execute("SELECT key, kind, label, machine, target, seen FROM avail_items WHERE seen >= ?", (now - days * 86400,))}
-        last = {r["key"]: (r["ts"], bool(r["up"])) for r in db.execute(
-            "SELECT s.key, s.ts, s.up FROM avail_samples s JOIN (SELECT key, MAX(ts) AS ts FROM avail_samples GROUP BY key) m ON s.key = m.key AND s.ts = m.ts")}
-        for r in db.execute("SELECT r.key, r.t1, r.up FROM avail_runs r JOIN (SELECT key, MAX(t0) AS t0 FROM avail_runs GROUP BY key) m ON r.key = m.key AND r.t0 = m.t0"):
-            if r["t1"] >= (last.get(r["key"]) or (0,))[0]:   # a pulse is fresher than the last collection
-                last[r["key"]] = (r["t1"], bool(r["up"]))
-        if days == 1:   # a cell per quarter of an hour, from the samples
-            start = int(now // QUARTER * QUARTER) - 95 * QUARTER
-            rows = db.execute("SELECT key, ts / ? * ? AS t, COUNT(*) AS n, SUM(up) AS up, SUM(COALESCE(ms, 0)) AS ms_sum, COUNT(ms) AS ms_n "
-                              "FROM avail_samples WHERE ts >= ? GROUP BY key, t", (QUARTER, QUARTER, start)).fetchall()
-            slots, width = [start + i * QUARTER for i in range(96)], QUARTER
-            cell = {(r["key"], r["t"]): r for r in rows}
-        else:
-            today = datetime.fromtimestamp(now).date()
-            dayset = [today - timedelta(days=days - 1 - i) for i in range(days)]   # by the calendar: a change of clock makes a day of 23 or 25 hours
-            rows = db.execute("SELECT key, day, n, up, ms_sum, ms_n FROM avail_days WHERE day >= ?", (dayset[0].isoformat(),)).fetchall()
-            slots, width = [int(datetime(d.year, d.month, d.day).timestamp()) for d in dayset], 86400
-            by_day = {datetime.fromtimestamp(s).strftime("%Y-%m-%d"): s for s in slots}
-            cell = {(r["key"], by_day.get(r["day"])): r for r in rows}
-        runs: dict[str, list[tuple[int, int, int]]] = {}
-        for r in db.execute("SELECT key, t0, t1, up FROM avail_runs WHERE t1 >= ? ORDER BY key, t0", (slots[0],)):
-            runs.setdefault(r["key"], []).append((r["t0"], r["t1"], r["up"]))
-        last_down = {r["key"]: r["ts"] for r in db.execute("SELECT key, MAX(ts) AS ts FROM avail_samples WHERE up = 0 AND ts >= ? GROUP BY key", (slots[0],))}
-    for key, rs in runs.items():   # the latest outage the pulses saw, when fresher than the collections' one
-        t = max((max(t0, slots[0]) for t0, _, up in rs if not up), default=0)
-        if t > last_down.get(key, 0):
-            last_down[key] = t
+        items = {r["key"]: dict(r) for r in db.execute("SELECT key, kind, label, machine, target, seen FROM avail_items")}   # not by `seen`: it waits for a collection, the pulses do not
+        last, marks = _last_answers(db), outages.read_marks(db)
+        slots, width, cell = _slots(db, days, now)
+        runs = _grouped(db.execute("SELECT key, t0, t1, up FROM avail_runs WHERE t1 >= ? ORDER BY key, t0", (slots[0],)))
+        silent = _grouped(db.execute("SELECT key, ts, up FROM avail_samples WHERE ts >= ? AND key IN (SELECT key FROM avail_samples WHERE up = 0 AND ts >= ?) "
+                                     "ORDER BY key, ts", (slots[0], slots[0])))
     out = []
     for key, it in items.items():
-        by_run = _run_cells(runs.get(key, []), slots, width)
-        cells, n, up, ms_sum, ms_n, w, w_up = [], 0, 0, 0, 0, 0, 0
-        for i, s in enumerate(slots):
-            r, c = cell.get((key, s)), by_run.get(i)
-            if r:
-                ms_sum, ms_n = ms_sum + r["ms_sum"], ms_n + r["ms_n"]
-            if c:   # covered by the pulses: to the second
-                cells.append({"t": s, "pct": round(100 * c[1] / c[0], 1), **({"boot": True} if c[2] else {})})
-                w, w_up = w + c[0], w_up + c[1]
-            else:
-                cells.append({"t": s, "pct": round(100 * r["up"] / r["n"], 1) if r and r["n"] else None})
-                if r:
-                    w, w_up = w + r["n"] * QUARTER, w_up + r["up"] * QUARTER
-            if r:
-                n, up = n + r["n"], up + r["up"]
-        if not w:
-            continue
-        if by_run:   # seconds, in readings of a quarter of an hour (an outage of a minute still counts as one down)
-            samples, down, uptime = max(1, round(w / QUARTER)), -(-(w - w_up) // QUARTER), 100 * w_up / w
+        mine, pulsed = runs.get(key, []), key in runs
+        if pulsed:
+            mine, events = outages.sort_out(mine, marks.get(key, []), marks.get(outages.machine_key(it["target"]), []), now)
         else:
-            samples, down, uptime = n, n - up, 100 * up / n
-        lt = last.get(key)
-        out.append({**it, "uptime": round(uptime, 2), "samples": samples, "down": down, "ms": round(ms_sum / ms_n) if ms_n else None,
-                    **_restarts(runs.get(key, [])),
+            events = outages.from_samples([(ts, bool(up)) for ts, up in silent.get(key, [])], now)
+        fig = _figures([cell.get((key, s)) for s in slots], _run_cells(mine, slots, width), slots)
+        if fig is None:
+            continue
+        lt, seen_down = last.get(key), max((ts for ts, up in silent.get(key, []) if not up), default=None)
+        out.append({**it, **_outages(fig, events, pulsed, days <= SAMPLE_DAYS, seen_down), **fig,
                     "last": {"ts": lt[0], "up": lt[1]} if lt else None,
-                    "last_down": last_down.get(key) if down else None, "cells": cells})
+                    **({"off": True} if it["kind"] == "machine" and it["target"] in off else {})})
+    out += _never_read(off, {x["key"] for x in out}, slots)
     out.sort(key=lambda x: (x["uptime"], x["kind"], (x["label"] or "").lower()))
     return {"days": days, "step": "hour" if days == 1 else "day", "items": out}
 

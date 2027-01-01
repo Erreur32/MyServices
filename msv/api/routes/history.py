@@ -4,10 +4,11 @@ from __future__ import annotations
 import ipaddress
 
 from fastapi import APIRouter, Request
+from pydantic import BaseModel
 
 from msv.api import server as core
 from msv.core.auth import db_path
-from msv.api.common import API, admin_write, deny
+from msv.api.common import API, admin_write, deny, ip_of, machine_call, often_off, store
 
 router = APIRouter()
 
@@ -27,7 +28,43 @@ def events_per_day(days: int = 30):
 @router.get(API + "/availability", tags=["historique"], summary="Disponibilité des services, machines et sondes Uptime Kuma sur une période (taux, temps de réponse, une case par jour ou par heure)")
 def availability_report(days: int = 30):
     from msv.collect import availability
-    return availability.report(db_path(core.CFG), days)
+    return availability.report(db_path(core.CFG), days, off=often_off())
+
+
+class OutageMark(BaseModel):
+    key: str
+    t0: float
+    t1: float
+    kind: str | None = None   # planned, restart; null takes it back
+    label: str = ""   # for the audit log
+
+
+@router.post(API + "/availability/mark", tags=["historique"], summary="Dire qu'une coupure était prévue ou était un redémarrage, ou l'annuler (admin)")
+def availability_mark(body: OutageMark, request: Request):
+    from msv.collect import availability
+    if denied := admin_write(request):
+        return denied
+    user = request.state.user["username"]
+    try:
+        availability.set_mark(db_path(core.CFG), body.key, body.t0, body.t1, body.kind, user)
+    except ValueError as e:
+        return deny(400, str(e))
+    what = {"planned": "coupure prévue", "restart": "coupure : redémarrage"}.get(body.kind or "", "coupure : réglage annulé")
+    store().audit(what, user, ip_of(request), (body.label or body.key)[:200])
+    return {"ok": True}
+
+
+class OftenOff(BaseModel):
+    ip: str
+    off: bool
+
+
+@router.post(API + "/availability/often-off", tags=["historique"], summary="Régler une machine « souvent éteinte », ou l'annuler (admin)")
+def availability_often_off(body: OftenOff, request: Request):
+    def go(m):
+        m.publish(body.ip, m.patch(body.ip, {"off": body.off or None}))
+        return {"ok": True}
+    return machine_call(request, "machine souvent éteinte" if body.off else "machine souvent éteinte (annulé)", body.ip, go)
 
 
 HISTORY_HOURS = (24, 72, 168)

@@ -41,6 +41,6 @@ export function machineSettingsRedirect(hash: string): string | null {
 
 /** The availability line of a machine in the report (its ping), found by its address, else by its name */
 export function availabilityOf(items: Item[], m: { ip: string; name: string }): Item | undefined {
-  const machines = items.filter((it) => it.kind === "machine");
+  const machines = items.filter((it) => it.kind === "machine" && it.samples !== 0);   // listed without a reading when it is often off: no rate to show
   return machines.find((it) => it.target === m.ip) ?? machines.find((it) => it.machine === m.name || it.label === m.name);
 }

@@ -519,8 +519,9 @@ def _rewrite_data(change) -> None:
 
 
 def _publish_line(x: dict, m: dict) -> None:
-    """One line of the published machine_list takes the saved settings: name, tags, icon, « not followed », SSH turned off."""
+    """One line of the published machine_list takes the saved settings: name, tags, icon, « not followed », often off, SSH turned off."""
     x["name"], x["role"], x["icon"], x["disabled"] = m.get("name") or x.get("name"), m.get("role") or "", m.get("icon") or None, bool(m.get("disabled"))
+    x["off"] = bool(m.get("off"))   # often off: the pulses and the alerts read it here
     if m.get("ssh") is False:
         x["ssh"] = None   # its SSH source leaves the Machines list at once
 

@@ -5,7 +5,7 @@ import { AvailabilityPage, availabilityIssues, stateOf, type Item } from "./Avai
 const NOW = 1_793_000_000;
 const item = (key: string, o: Partial<Item> = {}): Item => ({ key, kind: "machine", label: key, machine: null, target: "10.0.0.2", uptime: 100, samples: 100, down: 0, ms: 3, last: { ts: NOW, up: true }, cells: [{ t: NOW, pct: 100 }], ...o });
 const ITEMS = [
-  item("off", { uptime: 40, down: 60, last: { ts: NOW - 60, up: false }, last_down: NOW }), item("shaky", { uptime: 91, down: 9 }), item("fine"),
+  item("off", { uptime: 40, down: 60, outages: 3, down_s: 54_000, last: { ts: NOW - 60, up: false }, last_down: NOW }), item("shaky", { uptime: 91, down: 9 }), item("fine"),
   item("removed", { last: { ts: NOW - 5 * 86400, up: false }, uptime: 99.95 }),
 ];
 const show = (over: Partial<Parameters<typeof AvailabilityPage>[0]> = {}) =>
@@ -28,7 +28,19 @@ describe("availability page", () => {
     expect(at).toEqual([...at].sort((a, b) => a - b));
     const table = html.slice(html.indexOf("<tbody")), rows = [">off<", ">shaky<", ">removed<", ">fine<"].map((t) => table.indexOf(t));
     expect(rows).toEqual([...rows].sort((a, b) => a - b));
-    expect(table).toContain("60 relevés en panne");
+    expect(table).toContain("3 · 15 h");
+  });
+  it("a machine often off is neither down, nor low, nor in the average; an outage said planned is not « down now »", () => {
+    const laptop = item("laptop", { off: true, uptime: 30, down: 70, last: { ts: NOW, up: false } });
+    expect(stateOf(laptop, NOW)).toBe("off");
+    expect(stateOf(item("nas", { planned_now: true, last: { ts: NOW, up: false } }), NOW)).toBe("ok");
+    const html = show({ rep: { days: 7, step: "day", items: [laptop, item("fine")] } });
+    expect(html).toContain("souvent éteinte");
+    expect(html.slice(0, html.indexOf("moyenne sur la période"))).toContain("100 %");
+  });
+  it("restarts show apart, without an outage", () => {
+    const html = show({ rep: { days: 7, step: "day", items: [item("srv", { restarts: 2 })] } });
+    expect(html).toContain('title="2 redémarrages"');
   });
   it("the second tab keeps the figures and the tabs, its content in place of the list; its content shows before the report", () => {
     const html = show({ instead: <p>FLEET</p> });
