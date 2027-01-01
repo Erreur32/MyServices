@@ -55,7 +55,7 @@ const listState: { sel: Selected; query: string } = { sel: {}, query: "" };   //
 // The page that shows what a connector reads
 const PAGE: Record<string, string> = {
   cloudflare: "cloudflare/overview", netatmo: "domotique/netatmo", tapo: "domotique/tapo", mynetwork: "network", unifi: "network", freebox: "network", "upnp-box": "network", fritzbox: "network", sfrbox: "network", livebox: "network", "vodafone-station": "network", "sagemcom-fast": "network", bbox: "network", "swisscom-box": "network", "connect-box": "network", "liberty-gateway": "network", "speedport": "network", "technicolor-gateway": "network", "tmobile-home-internet": "network", "hitron-coda": "network", "verizon-fios": "network", "arris-surfboard": "network", "openwrt": "network", "mikrotik": "network", "asus-router": "network", "tplink-router": "network", logviewr: "security", wazuh: "security", npm: "services",
-  ollama: "ai", "open-webui": "ai", hermes: "ai", gpuviewr: "ai", frigate: "stream", reolink: "stream", onvif: "stream",
+  ollama: "ai", "open-webui": "ai", hermes: "ai", gpuviewr: "ai", frigate: "stream/cameras", reolink: "stream/cameras", onvif: "stream/cameras",
 };
 const BRANDS: Record<string, string> = { onvif: "Abus Hikvision Dahua Axis Amcrest Foscam Hanwha Uniview Annke Lorex" };   // camera makers without their own connector: their search finds ONVIF
 const DOT: Record<CardTone, string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad", off: "bg-dim", info: "bg-link" };

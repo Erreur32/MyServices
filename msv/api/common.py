@@ -597,16 +597,21 @@ def containers_overview(machine: str | None = None, problems_only: bool = False,
             "restarting": sum(r["restarting"] for r in rows), "hosts": rows}
 
 
+def often_off() -> dict[str, str]:
+    """{ip: name} of the machines set « often off », as last published."""
+    return {m["ip"]: m.get("name") or m["ip"] for m in (read_produced(core.DATA_FILE) or {}).get("machine_list") or [] if m.get("off") and not m.get("disabled")}
+
+
 def availability_overview(days: int = 30, query: str | None = None, kind: str | None = None, below: float | None = None,
                           limit: int = 200, cells: bool = False) -> dict:
     """Uptime of services, machines and probes (msv.collect.availability.report), worst first, for the MCP tool: without the cells of each
-    day unless asked (they weigh most of the answer)."""
+    day nor the list of the outages unless asked (they weigh most of the answer)."""
     from msv.collect import availability
-    rep = availability.report(db_path(core.CFG), days)
+    rep = availability.report(db_path(core.CFG), days, off=often_off())
     q = (query or "").casefold()
-    items = [i for i in rep["items"] if (not kind or i.get("kind") == kind) and (below is None or i["uptime"] < below)
+    items = [i for i in rep["items"] if (not kind or i.get("kind") == kind) and (below is None or (i["uptime"] < below and not i.get("off")))
              and (not q or q in f'{i.get("label")} {i.get("machine")} {i.get("target")} {i.get("key")}'.casefold())]
-    keep = [{k: v for k, v in i.items() if cells or k != "cells"} for i in items[:max(1, min(int(limit), 1000))]]
+    keep = [{k: v for k, v in i.items() if cells or k not in ("cells", "events")} for i in items[:max(1, min(int(limit), 1000))]]
     return {"days": rep["days"], "step": rep["step"], "count": len(items), "items": keep}
 
 

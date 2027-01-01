@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -17,6 +18,7 @@ try:
     from msv.api import api
     from msv.api import common
     from msv.core import auth
+    from msv.collect import availability
     from msv.collect import dns_probe
     from msv.api import server
     from msv.collect import tile_history
@@ -45,6 +47,7 @@ class HistoryRoutes(unittest.TestCase):
         common.STORE.create_user("admin", PW, "admin")
         self.c = TestClient(api.app, client=("192.168.1.50", 50000))
         self.c.post(BASE + "/login", json={"username": "admin", "password": PW})
+        self.write = {"X-CSRF-Token": self.c.cookies.get("ms_csrf") or ""}
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -66,6 +69,31 @@ class HistoryRoutes(unittest.TestCase):
         external = self.c.get(f"{BASE}/dns/history").json()["external"]
         self.assertEqual([e["ip"] for e in external], [ip for _, ip in dns_probe.EXTERNAL])
         self.assertEqual(set(external[0]), {"name", "ip", "ms", "up"})
+
+    def test_an_outage_is_said_planned_then_taken_back(self):
+        now = int(time.time())
+        with availability._db(db_path(server.CFG)) as db:
+            db.execute("INSERT OR REPLACE INTO avail_items (key, kind, label, machine, target, seen) VALUES ('machine:192.0.2.7', 'machine', 'pc', 'pc', '192.0.2.7', ?)", (now,))
+            db.execute("INSERT OR REPLACE INTO avail_runs (key, t0, t1, up) VALUES ('machine:192.0.2.7', ?, ?, 0)", (now - 7200, now - 3600))
+        body = {"key": "machine:192.0.2.7", "t0": now - 7200, "t1": now - 3600}
+        for kind, want in (("planned", 0), (None, 1)):
+            r = self.c.post(f"{BASE}/availability/mark", json={**body, "kind": kind}, headers=self.write)
+            self.assertEqual(r.status_code, 200, r.text)
+            x = next(i for i in self.c.get(f"{BASE}/availability?days=1").json()["items"] if i["key"] == body["key"])
+            self.assertEqual(x["outages"], want)
+        self.assertEqual(self.c.post(f"{BASE}/availability/mark", json={**body, "kind": "restart"}, headers=self.write).status_code, 400)   # an hour: too long
+
+    def test_often_off_from_the_page(self):
+        with unittest.mock.patch("msv.machines.machines_admin.patch", return_value={"off": True}) as patch, \
+                unittest.mock.patch("msv.machines.machines_admin.publish") as publish:
+            self.assertEqual(self.c.post(f"{BASE}/availability/often-off", json={"ip": "192.0.2.7", "off": True}, headers=self.write).status_code, 200)
+            patch.assert_called_once_with("192.0.2.7", {"off": True})
+            publish.assert_called_once_with("192.0.2.7", {"off": True})
+
+    def test_the_outages_are_set_by_an_admin_only(self):
+        anon = TestClient(api.app, client=("192.168.1.52", 50000))
+        for path, body in (("mark", {"key": "k", "t0": 1, "t1": 2}), ("often-off", {"ip": "192.0.2.7", "off": True})):
+            self.assertIn(anon.post(f"{BASE}/availability/{path}", json=body, headers=self.write).status_code, (401, 403))
 
     def test_the_agents_history_is_for_the_admin_only(self):
         anon = TestClient(api.app, client=("192.168.1.51", 50000))

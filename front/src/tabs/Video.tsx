@@ -1,158 +1,48 @@
-// « Vidéo et caméras »: what the camera recorders, stream relays and live broadcasts contain (cameras, streams, recordings), from the video
-// connectors. No probe and no form of its own: the state is the one of Services, and every row leads to the page of its service.
-// Every sub-page is on the common page frame; the first one is the Diagnostic: what to look at, the figures, one line per service, the last 24 h.
-// The picture of a camera is shown with its tile (read at that moment, never kept); its live feed starts on a click. Five sub-pages of the side menu:
-// #stream/overview, cameras, flows, recordings, frigate.
-import { BarChart3, Clock, HardDrive, ImageOff, Play, Radio, RefreshCw, ScanEye, Square, Video as VideoIcon, type LucideIcon } from "lucide-react";
+// The camera pages of « Domotique et caméras »: what the camera recorders, stream relays and live broadcasts contain (cameras, streams, recordings),
+// from the video connectors. No probe and no form of its own: the state is the one of Services, and every row leads to the page of its service.
+// The picture of a camera is shown with its tile (read at that moment, never kept); its live feed starts on a click. Four sub-pages of the side menu:
+// #stream/cameras, flows, recordings, frigate. Their figures and alerts are on the Diagnostic (DomotiqueDiagnostic.tsx, VideoOverview.tsx).
+import { HardDrive, ImageOff, Play, Radio, RefreshCw, Square, Video as VideoIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ROOT, type Snapshot } from "../api";
 import { useFilter, useSort, type Facet } from "../lib/filter";
-import { bytes, hm } from "../lib/format";
+import { bytes } from "../lib/format";
 import { pictureReason, pictureText } from "../lib/picture";
 import { plural, tx } from "../lib/i18n";
 import { sinceText } from "../lib/last24h";
-import { goTo, usePageView } from "../lib/route";
-import { cameraPlace, type CameraPlace, SLOW_DETECTOR_MS, STORAGE_FULL, streamAlerts, streamCameras, streamCards, streamFigures, streamFlows, streamHourly, streamRecent, streamRecorders, type CameraRow, type FlowRow, type StreamCard, type StreamRole, type RecorderRow, type StorageRow } from "../lib/video";
+import { usePageView } from "../lib/route";
+import { cameraPlace, type CameraPlace, streamAlerts, streamCameras, streamCards, streamFlows, streamRecorders, type CameraRow, type FlowRow, type StreamCard, type RecorderRow, type StorageRow } from "../lib/video";
 import { tapoUnseen } from "../lib/tapo";
 import { Badge, Chip, Dim, Empty, GradientFill, TableCard, Td, Th } from "../components/ui";
 import { Dot } from "../components/marks";
-import { FoldPanel } from "../components/FoldPanel";
-import { FamilyTable, familyIssues, issuesHere } from "../components/FamilyCards";
+import { issuesHere } from "../components/FamilyCards";
 import { ListCard, useListFilters } from "../components/ListFilters";
 import { NameCell, PageFrame } from "../components/PageFrame";
 import { InfoNote } from "../components/InfoNote";
-import { HeadTags } from "../components/HeadTags";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { appIcon } from "../lib/appIcons";
-import { StatTile } from "../components/StatTile";
 import { FrigateStats } from "./FrigateStats";
+import { VideoTags } from "./VideoOverview";
 
-const VIEWS = ["overview", "cameras", "flows", "recordings", "frigate"] as const;
-const ROLE: Record<StreamRole, string> = { nvr: tx("enregistreur"), relay: tx("relais"), live: tx("direct"), other: tx("autre") };
+const VIEWS = ["cameras", "flows", "recordings", "frigate"] as const;
+const TITLE: Record<(typeof VIEWS)[number], string> = { cameras: tx("Caméras"), flows: tx("Flux"), recordings: tx("Enregistrements"), frigate: "Frigate" };
 function yesNo(v?: boolean | null): string {
   if (v == null) return "-";
   return v ? tx("oui") : tx("non");
 }
 
 export function Video({ snap, route }: Readonly<{ snap: Snapshot; route: string }>) {
-  const view = usePageView(route, "stream", VIEWS, "overview");
+  const view = usePageView(route, "stream", VIEWS, "cameras");
   const cards = useMemo(() => streamCards(snap), [snap]);
   const cams = useMemo(() => streamCameras(cards), [cards]);
   const admin = snap.me.role === "admin";
-  const read = [...new Set(cards.filter((c) => !c.unread && c.conn?.ok).map((c) => c.conn!.label))];
-  const unread = [...new Set(cards.filter((c) => c.unread).map((c) => c.title))];
   const machines = new Set(cards.map((c) => c.machine).filter(Boolean)).size;
-  const head = <PageHead icon={VideoIcon} logo={view === "frigate" ? appIcon(["frigate"]) : null} title={view === "frigate" ? "Frigate" : tx("Vidéo et caméras")} tags={<HeadTags counts={[tx("{0} services", cards.length), tx("{0} machines", machines)]} sources={read} others={unread} at={snap.data.generated} />} actions={admin && <ConnectorsLink {...(view === "frigate" ? { types: ["frigate"] } : { category: "Stream" })} />} />;
+  const head = <PageHead icon={VideoIcon} logo={view === "frigate" ? appIcon(["frigate"]) : null} title={TITLE[view]} tags={<VideoTags counts={[tx("{0} services", cards.length), tx("{0} machines", machines)]} cards={cards} at={snap.data.generated} />} actions={admin && <ConnectorsLink {...(view === "frigate" ? { types: ["frigate"] } : { category: "Stream" })} />} />;
   if (!cards.length) return <PageFrame head={head}><Empty>{tx("Aucun service vidéo pour l'instant : un service de catégorie « Stream » dans Services, ou un connecteur vidéo (Frigate, Shinobi, go2rtc, MediaMTX, Owncast), fait apparaître cette page.")}</Empty></PageFrame>;
-  if (view === "cameras") return <Cameras head={head} cams={cams} cards={cards} />;
   if (view === "flows") return <Flows head={head} cards={cards} />;
   if (view === "recordings") return <Recordings head={head} snap={snap} cards={cards} cams={cams} />;
   if (view === "frigate") return <PageFrame head={head}><FrigateStats statuses={cards.flatMap((c) => c.conn ?? [])} /></PageFrame>;
-  return <Diagnostic head={head} cards={cards} cams={cams} admin={admin} at={snap.data.generated} />;
-}
-
-const barColor = (n: number, peak: boolean): string => {
-  if (n === 0) return "bg-line";
-  return peak ? "bg-warn" : "bg-link";
-};
-
-function HourlyPanel({ hourly, peak, hourOf }: Readonly<{ hourly: number[]; peak: number; hourOf: (i: number) => number }>) {
-  return (
-    <Panel icon={BarChart3} title={tx("Événements des 24 dernières heures")} aside={tx("par heure")}>
-      <div className="grid h-28 grid-cols-[repeat(24,minmax(0,1fr))] items-end gap-[3px] border-b border-line" role="img" aria-label={tx("Histogramme des événements par heure")}>
-        {hourly.map((n, i) => <i key={hourOf(i)} title={tx("{0} h : {1}", hourOf(i), plural(n, "événement"))} className={`block min-h-[2px] rounded-t-sm ${barColor(n, i === peak)}`} style={{ height: `${Math.max(2, (100 * n) / Math.max(1, hourly[peak]))}%` }} />)}
-      </div>
-      <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-[3px] text-center text-[10px] tabular-nums text-dim" aria-hidden>
-        {hourly.map((_, i) => <span key={hourOf(i)} className={i % 4 === 0 ? "" : "invisible"}>{hourOf(i)}</span>)}
-      </div>
-    </Panel>
-  );
-}
-
-function ObjectsPanel({ labels }: Readonly<{ labels: [string, number][] }>) {
-  const top = labels[0][1];
-  return (
-    <Panel icon={ScanEye} title={tx("Objets détectés")} aside="24 h">
-      <ul className="flex flex-col gap-2">
-        {labels.slice(0, 6).map(([k, n]) => (
-          <li key={k} className="grid grid-cols-[5.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-sm">
-            <span className="truncate">{k}</span><span className="h-2 overflow-hidden rounded-full bg-bg2"><GradientFill pct={(100 * n) / top} /></span><span className="text-right font-mono text-xs tabular-nums">{n}</span>
-          </li>
-        ))}
-      </ul>
-    </Panel>
-  );
-}
-
-function RecentPanel({ recent }: Readonly<{ recent: ReturnType<typeof streamRecent> }>) {
-  return (
-    <Panel icon={Clock} title={tx("Derniers événements")} aside={tx("les {0} plus récents", recent.length)}>
-      <ul className="flex flex-col gap-1.5 text-sm">
-        {recent.map((e) => <li key={`${e.t}/${e.camera}/${e.label}`} className="grid grid-cols-[3.2rem_minmax(0,1fr)] gap-2"><time className="font-mono text-xs text-dim">{hm(e.t * 1000)}</time><span className="truncate">{e.label} · <b>{e.camera}</b></span></li>)}
-      </ul>
-      <Dim>{tx("Les images ne sont pas gardées : seuls l'objet, la caméra et l'heure sont montrés.")}</Dim>
-    </Panel>
-  );
-}
-
-function Diagnostic({ head, cards, cams, admin, at }: Readonly<{ head: ReactNode; cards: StreamCard[]; cams: CameraRow[]; admin: boolean; at: string }>) {
-  const f = streamFigures(cards, cams);
-  const hourly = streamHourly(cards), recent = streamRecent(cards);
-  const labels = Object.entries(f.labels).sort((a, b) => b[1] - a[1]);
-  const silent = f.cameras - f.filming, nvr = cards.some((c) => c.role === "nvr");   // a tile only for what is read: a relay alone (go2rtc, MediaMTX) records and detects nothing
-  const slowest = Math.max(0, ...cards.map((c) => c.conn?.stream?.detector_ms ?? 0));
-  const peak = hourly ? hourly.indexOf(Math.max(...hourly)) : -1;
-  const stamp = Date.parse(at) || Date.now();
-  const hourOf = (i: number) => new Date(stamp - (23 - i) * 3_600_000).getHours();   // bin 23 is the hour just gone
-  const last = recent[0];
-  const now = Date.now();
-  const issues = familyIssues(streamAlerts(cards));
-  return (
-    <PageFrame head={head} issues={issues} figures={<>
-        {f.cameras > 0 && <StatTile n={`${f.filming}/${f.cameras}`} onClick={goTo("stream/cameras")} label={tx("Caméras qui filment")} tone={f.filming < f.cameras ? "warn" : undefined} sub={filmingSub(f.cameras, silent)} />}
-        {nvr && <StatTile n={f.detecting} onClick={goTo("stream/cameras")} label={tx("En détection")} sub={slowest ? tx("détecteur {0} ms", Math.round(slowest)) : tx("{0} enregistrent", f.recording)} tone={slowest > SLOW_DETECTOR_MS ? "warn" : undefined} />}
-        {f.events != null && <StatTile n={f.events} label={tx("Événements 24 h")} sub={hourly && peak >= 0 && hourly[peak] > 0 ? tx("pic à {0} h : {1}", hourOf(peak), hourly[peak]) : undefined} />}
-        {last && <StatTile n={sinceText(last.t * 1000, now)} label={tx("Dernier événement")} sub={`${last.label} · ${last.camera}`} />}
-        {f.fullest && <StatTile n={`${f.fullest.pct} %`} onClick={goTo("stream/recordings")} label={tx("Stockage")} tone={f.fullest.pct >= STORAGE_FULL ? "warn" : undefined} sub={f.fullest.card.title} />}
-    </>}>
-      <FamilyTable title={tx("Services vidéo")} cards={cards} roles={ROLE} content={contentText} icon={VideoIcon} admin={admin} />
-      <div className="grid items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))]">
-        {hourly && <HourlyPanel hourly={hourly} peak={peak} hourOf={hourOf} />}
-        {labels.length > 0 && <ObjectsPanel labels={labels} />}
-        {recent.length > 0 && <RecentPanel recent={recent} />}
-      </div>
-    </PageFrame>
-  );
-}
-
-/** A block of the Diagnostic in the same frame as the Services page (dark header strip with icon and title, a note or link on its right) */
-function Panel({ icon, title, aside, className = "", children }: Readonly<{ icon: LucideIcon; title: string; aside?: ReactNode; className?: string; children: ReactNode }>) {
-  return (
-    <div className={`min-w-0 ${className}`}>
-      <FoldPanel id="stream-overview" icon={icon} title={title} pinned extra={aside && <span className="ml-auto text-xs font-normal text-dim">{aside}</span>}>
-        <div className="flex flex-col gap-2.5">{children}</div>
-      </FoldPanel>
-    </div>
-  );
-}
-
-/** The line under the filming tile: how many are silent, else all or none read */
-function filmingSub(cameras: number, silent: number): string {
-  if (silent) return plural(silent, "muette");
-  return cameras ? tx("toutes") : tx("aucune lue");
-}
-
-/** What a service holds, in one line: only what was read */
-function contentText(c: StreamCard): string {
-  const s = c.conn?.stream;
-  if (c.unread || !s) return tx("non lu");
-  const out: string[] = [];
-  if (s.cameras) out.push(tx("{0} caméras actives sur {1}", s.cameras.filter((x) => x.up !== false).length, s.cameras.length));
-  if (s.events != null) out.push(tx("{0} événements en 24 h", s.events));
-  if (s.storage?.total) out.push(tx("{0} sur {1}", bytes(s.storage.used), bytes(s.storage.total)));
-  if (s.streams) out.push(tx("{0} flux prêts sur {1}", s.streams.filter((x) => x.ready !== false).length, s.streams.length), plural(s.streams.reduce((t, x) => t + x.readers, 0), "lecteur"));
-  if (s.live) out.push(s.live.online ? tx("à l'antenne, {0}", plural(s.live.viewers, "spectateur")) : tx("hors antenne"));
-  return out.join(" · ") || "-";
+  return <Cameras head={head} cams={cams} cards={cards} />;
 }
 
 const LIVE_MAX_S = 300;   // the server stops a live feed after this long (routes/services.py)

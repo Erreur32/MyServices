@@ -23,7 +23,11 @@ describe("Cloudflare pages", () => {
     expect(html).toContain("Précaution");
     expect(html).toContain("classées comme menaces");
   });
-  it("compare: the settings of each domain", () => expect(show("compare")).toContain("référence"));
+  it("compare: the settings of each domain, as they are", () => {
+    const html = show("compare");
+    expect(html).toContain("DNS proxifiés");
+    for (const gone of ["référence", "Écarts seulement"]) expect(html).not.toContain(gone);
+  });
   it("traffic: the bars with the server errors, the trends and what to look at", () => {
     const html = show("traffic");
     expect(html).toContain('<i class="w-2/3 bg-bad" style="height:10%"></i><i class="w-2/3 bg-link" style="height:30%"></i>');   // 100 errors on top of 300 answers, out of 1000
@@ -37,17 +41,6 @@ describe("Cloudflare pages", () => {
   });
   it("traffic: waits for the next read when the periods are not there yet", () => {
     expect(show("traffic", snap([{ ...zone, traffic: { ...zone.traffic, periods: undefined } }]))).toContain("Statistiques à venir");
-  });
-  it("checks: a search and filters in the header of the list, the figures filter it too", () => {
-    const html = show("checks", snap([zone], [{ type: "proxy", domains: ["www.a.example"], enabled: true, npm: "NPM", machine: "front" }, { type: "proxy", domains: ["old.a.example"], enabled: false, npm: "NPM", machine: "back" }]));
-    for (const t of ['aria-label="Rechercher"', "Filtres", "www.a.example", "old.a.example"]) expect(html, t).toContain(t);
-    expect(html.match(/<button[^>]*aria-pressed="(true|false)"[^>]*class="[^"]*rounded-xl/g)).toHaveLength(4);
-  });
-  it("checks: says when no reverse proxy is read, then names the host", () => {
-    expect(show("checks")).toContain("Aucun reverse proxy lu");
-    const html = show("checks", snap([zone], [{ type: "proxy", domains: ["www.a.example"], enabled: false, npm: "NPM", ssl: true, cloudflare: true }]));
-    expect(html).toContain("hôte coupé");
-    expect(html).not.toContain("Aucun reverse proxy lu");
   });
   it("a connector that read nothing leads to its state", () => expect(show("overview", snap([]))).toContain("Connecteurs"));
 });

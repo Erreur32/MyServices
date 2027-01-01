@@ -1,23 +1,24 @@
-// Security, on the common page frame. Diagnostic: « To look at » (one row per problem, worst first, the detail unfolding in the row; nothing
-// when there is none), then the figures, each opening its page. Then one sub-page per area (public sites, SSH access, network ports,
+// Security, on the common page frame. Diagnostic: the figures, each opening its page, then three tabs: what is set wrong (« To fix »), what comes from
+// outside (« Attacks », one row per kind), the points an admin ignores. Then one sub-page per area (public sites, SSH access, network ports,
 // certificates, Fail2ban, Wazuh). Read only.
-import { Activity, Ban, Check, ChevronDown, ChevronUp, EyeOff, FileBadge, Globe, KeyRound, Radar, ShieldCheck, UserCog, Wrench, X, type LucideIcon } from "lucide-react";
+import { Activity, Ban, Check, ChevronDown, ChevronUp, EyeOff, FileBadge, Globe, KeyRound, Radar, ShieldCheck, Swords, UserCog, Wrench, type LucideIcon } from "lucide-react";
 import { counted, f2bSources } from "../lib/fail2ban";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { send, type Snapshot } from "../api";
 import { Certificates, CERT_SOON } from "../components/Certificates";
-import { FoldPanel } from "../components/FoldPanel";
 import { InfoNote } from "../components/InfoNote";
-import { Badge, Dim, Empty, SortTh, TableCard } from "../components/ui";
-import { useSort } from "../lib/filter";
+import { Badge, Count, Dim, Empty, SortTh, TableCard } from "../components/ui";
+import { useFilter, useSort, type Facet } from "../lib/filter";
+import { useListFilters } from "../components/ListFilters";
 import { goTo, pageViewTarget } from "../lib/route";
 import { StatTile } from "../components/StatTile";
 import { BarsTile } from "../components/HistoryTile";
 import { sumSeries } from "../lib/tileHistory";
+import { ViewTabs, type TabDef, type TabDot } from "../components/ViewTabs";
 import { WatchPanel } from "../components/WatchPanel";
 import { splitHostName } from "../lib/format";
 import { act, nameLink, quiet, worstTone, type Note } from "../lib/forms";
-import { watchRows, type WatchRow } from "../lib/securityWatch";
+import { attackRows, watchRows, type WatchRow } from "../lib/securityWatch";
 import { byCount, plural, tx } from "../lib/i18n";
 import { areaKey, exposedSites, findingKey, portFinding, securityFindings, SENSITIVE, siteFinding, siteIssues, type Area, type Finding } from "../lib/securityFindings";
 import { risky } from "../lib/ssh";
@@ -101,13 +102,12 @@ const watchKey = (r: WatchRow, k: string): string => {
   return (k === "detail" ? r.detail : r.title).toLowerCase();
 };
 
-/** « To look at »: one row per problem, the detail unfolding in the row with the things it covers and the way to the sub-page or the machine */
-function LookAt({ rows, open, ignore }: Readonly<{ rows: WatchRow[]; open: (s: Sub) => void; ignore?: (keys: string[]) => void }>) {
+/** One row per problem, the detail unfolding in the row with the things it covers and the way to the sub-page or the machine */
+function LookAt({ title, hint, count, rows, open, ignore }: Readonly<{ title: string; hint: string; count: number; rows: WatchRow[]; open: (s: Sub) => void; ignore?: (keys: string[]) => void }>) {
   const [on, setOn] = useState<string | null>(null);
   const { sorted, ...sort } = useSort(rows, watchKey, "");   // as given: the worst first
-  if (!rows.length) return null;
   return (
-    <WatchPanel tone={rows.some((r) => r.sev === "bad") ? "bad" : "warn"} count={rows.length} hint={tx("le plus grave en haut · un site n'apparaît qu'une fois par manque")}>
+    <WatchPanel tone={rows.some((r) => r.sev === "bad") ? "bad" : "warn"} title={title} count={count} hint={hint}>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] border-collapse text-sm">
           <thead><tr className="border-b border-line text-left text-[11px] font-bold uppercase tracking-wider text-dim">
@@ -154,23 +154,21 @@ function LookAt({ rows, open, ignore }: Readonly<{ rows: WatchRow[]; open: (s: S
   );
 }
 
+interface IgnoredRow { key: string; area: string; title: string; detail: string }
+function ignoredRow(key: string): IgnoredRow {
+  const whole = key.endsWith(":*"), [area, title, ...rest] = whole ? [key.slice(0, -2)] : key.split("|");
+  return { key, area: AREA_LABEL[area as Area] ?? area, title: whole ? tx("Vérification coupée") : title, detail: rest.join("|") };
+}
+const ignoredKey = (r: IgnoredRow, k: string): string => r[k as "area" | "title" | "detail"].toLowerCase();
+
 /** What the admin switched off: single findings (back when their detail changes) and whole checks; each can be put back */
 function Ignored({ keys, restore }: Readonly<{ keys: string[]; restore: (key: string) => void }>) {
-  const label = (k: string) => {
-    const [area, title, ...rest] = k.endsWith(":*") ? [k.slice(0, -2)] : k.split("|");
-    const name = AREA_LABEL[area as Area] ?? area;
-    return k.endsWith(":*") ? { main: tx("Vérification coupée : {0}", name), more: "" } : { main: `${name} · ${title}`, more: rest.join("|") };
-  };
+  const rows = useMemo(() => keys.map(ignoredRow), [keys]), { sorted, ...sort } = useSort(rows, ignoredKey, "area");
   return (
-    <FoldPanel id="security.ignored" icon={EyeOff} title={tx("Points ignorés")} count={keys.length} startFolded>
-      <ul className="flex flex-col divide-y divide-line/60 text-sm [&>li:nth-child(even)]:bg-bg/50">
-        {keys.map((k) => { const l = label(k); return (
-          <li key={k} className="flex items-center justify-between gap-3 px-2 py-1.5">
-            <span className="min-w-0"><b className="font-semibold">{l.main}</b>{l.more && <span className="ml-2 text-xs text-muted">{l.more}</span>}</span>
-            <button type="button" className={`${quiet} shrink-0 py-1`} onClick={() => restore(k)}>{tx("Remettre")}</button>
-          </li>); })}
-      </ul>
-    </FoldPanel>
+    <TableCard zebra title={tx("Points ignorés")} tone="info" count={keys.length} sort={sort} empty={<Empty>{tx("Aucun point ignoré.")}</Empty>}
+      cols={[{ label: tx("Domaine"), k: "area" }, { label: tx("Quoi"), k: "title" }, { label: tx("Détail"), k: "detail" }, { label: "" }]} rowKeys={sorted.map((r) => r.key)}
+      rows={sorted.map((r) => [<Badge key="a" tone="off">{r.area}</Badge>, <b key="t" className="font-semibold">{r.title}</b>, <span key="d" className="text-muted">{r.detail}</span>,
+        <span key="b" className="flex justify-end"><button type="button" className={`${quiet} shrink-0 py-1`} onClick={() => restore(r.key)}>{tx("Remettre")}</button></span>])} />
   );
 }
 
@@ -197,75 +195,83 @@ function IgnoreButton({ ctl, f }: Readonly<{ ctl?: IgnoreCtl; f: Finding }>) {
 
 const isOff = (ctl: IgnoreCtl | undefined, f: Finding): boolean => !!ctl && (ctl.keys.includes(findingKey(f)) || ctl.keys.includes(areaKey(f.area)));
 
+/** Whether the certificate of a site ends soon; null when nobody read it */
+const certLate = (r: Host): boolean | null => (r.webcheck?.cert_days == null ? null : r.webcheck.cert_days <= CERT_SOON);
+
 /** The five checks of a public site: true passed, false failed, null not read */
 function siteChecks(r: Host): { label: string; ok: boolean | null }[] {
-  const w = r.webcheck, days = w?.cert_days;
+  const w = r.webcheck, late = certLate(r);
   return [
     { label: tx("HTTPS forcé"), ok: !!(r.ssl && r.ssl_forced) },
     { label: "HSTS", ok: w?.hsts ?? null },
     { label: "Block exploits", ok: !!r.block_exploits },
     { label: tx("En-têtes"), ok: w?.headers_total ? (w.headers_ok ?? 0) >= w.headers_total / 2 : null },
-    { label: tx("Certificat"), ok: days == null ? null : days > CERT_SOON },
+    { label: tx("Certificat"), ok: late === null ? null : !late },
   ];
 }
-
-const barTone = (pct: number): string => {
-  if (pct === 100) return "bg-ok";
-  return pct >= 60 ? "bg-warn" : "bg-bad";
-};
-const checkTone = (ok: boolean | null): "off" | "ok" | "warn" => {
-  if (ok === null) return "off";
-  return ok ? "ok" : "warn";
-};
-const checkMark = (ok: boolean | null): ReactNode => {
-  if (ok === null) return "?";
-  return ok ? <Check size={11} aria-hidden /> : <X size={11} aria-hidden />;
-};
 
 /** A cell of a row: greyed when its point is ignored */
 const Faded = ({ off, children }: Readonly<{ off: boolean; children: ReactNode }>) => <div className={off ? "opacity-50" : ""}>{children}</div>;
 
-interface SiteRow { r: Host; f: Finding; gaps: number; checks: ReturnType<typeof siteChecks>; ok: number; read: number; pct: number }
+interface SiteRow { r: Host; f: Finding; gaps: number; missing: string[]; checks: ReturnType<typeof siteChecks>; unread: number }
 
 function siteRow(r: Host): SiteRow {
-  const issues = siteIssues(r), checks = siteChecks(r), read = checks.filter((c) => c.ok !== null), ok = read.filter((c) => c.ok).length;
-  return { r, f: siteFinding(r, issues), gaps: issues.length, checks, ok, read: read.length, pct: read.length ? Math.round((ok / read.length) * 100) : 0 };
+  const issues = siteIssues(r), checks = siteChecks(r), late = certLate(r) ? [tx("certificat à renouveler")] : [];
+  return { r, f: siteFinding(r, issues), gaps: issues.length, missing: [...issues, ...late], checks, unread: checks.filter((c) => c.ok === null).length };
 }
 
 /** What a column of the public sites sorts on */
 function siteKey(x: SiteRow, k: string): string | number {
-  if (k === "gaps") return x.gaps;
-  if (k === "pct") return x.pct;
+  if (k === "missing") return x.missing.length;
   if (k === "access") return Number(!x.r.public_ok);   // the sites said public first
   return (k === "machine" ? x.r.machine ?? "" : x.r.domains[0] ?? "").toLowerCase();
 }
 
+const SITE_FACETS: Facet<SiteRow>[] = [
+  { key: "missing", label: tx("Ce qui manque"), get: (x) => x.missing, tone: () => "warn" },
+  { key: "public", label: tx("Accès"), get: (x) => (x.r.public_ok ? "on" : ""), name: () => tx("Public") },
+  { key: "machine", label: tx("Machine"), get: (x) => x.r.machine ?? "" },
+];
+const siteText = (x: SiteRow): string => [...x.r.domains, x.r.machine ?? ""].join(" ");
+
+const checkState = (ok: boolean | null): string => {
+  if (ok === null) return tx("non lu");
+  return ok ? tx("bon") : tx("à corriger");
+};
+
+/** What a site lacks, and nothing else; every check on hover */
+function Missing({ x }: Readonly<{ x: SiteRow }>) {
+  const all = x.checks.map((c) => `${c.label} : ${checkState(c.ok)}`).join("\n");
+  return (
+    <span className="flex flex-wrap items-center gap-1" title={all}>
+      {x.missing.map((m) => <Badge key={m} tone="warn">{m}</Badge>)}
+      {!x.missing.length && <span className="inline-flex items-center gap-1 text-ok"><Check size={14} aria-hidden />{tx("Tout est bon")}</span>}
+      {x.unread > 0 && <Dim>{plural(x.unread, "contrôle non lu", "contrôles non lus")}</Dim>}
+    </span>
+  );
+}
+
 function SitesList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>) {
   const rows = useMemo(() => exposedSites(snap.data.hosts).map(siteRow), [snap.data.hosts]);
-  const { sorted, ...sort } = useSort(rows, siteKey, "gaps", false);
+  const list = useFilter(rows, SITE_FACETS, siteText), filters = useListFilters(list, { placeholder: tx("Chercher un site"), menus: ["machine"] });
+  const { sorted, ...sort } = useSort(list.shown, siteKey, "missing", false);
   if (!rows.length) return <Empty>{tx("Aucun site public : tous les hôtes de Nginx Proxy Manager sont derrière une liste d'accès.")}</Empty>;
-  const cells = ({ r, f, gaps, checks, ok, read, pct }: SiteRow): ReactNode[] => {
-    const off = isOff(ctl, f);
+  const cells = (x: SiteRow): ReactNode[] => {
+    const { r, f } = x, off = isOff(ctl, f);
     return [
       <Faded key="n" off={off}>
         <span className="flex min-w-0 items-center gap-2"><SiteIcon site={r.domains[0]} host={r} />
           <a href={`https://${r.domains[0]}`} target="_blank" rel="noopener" className={`${nameLink} min-w-0 truncate font-semibold`} title={r.domains[0]}>{r.domains[0]}</a></span>
       </Faded>,
+      <Faded key="g" off={off}><Missing x={x} /></Faded>,
       <Faded key="a" off={off}><span className="flex items-center gap-1">{r.public_ok && <Badge tone="info" title={tx("Marqué « site public voulu » dans Services")}>{tx("Public")}</Badge>}{off && <Badge tone="off">{tx("ignoré")}</Badge>}</span></Faded>,
       <Faded key="m" off={off}><span className="block truncate text-muted" title={r.machine ?? undefined}>{r.machine ?? "-"}</span></Faded>,
-      <Faded key="g" off={off}><span className="tabular-nums">{gaps}</span></Faded>,
-      <Faded key="p" off={off}>
-        <span className="flex items-center gap-2" title={byCount(ok, tx("{0} contrôle sur {1} passe", ok, read), tx("{0} contrôles sur {1} passent", ok, read))}>
-          <span className="h-2 flex-1 overflow-hidden rounded-full bg-line/60"><span className={`block h-full rounded-full ${barTone(pct)}`} style={{ width: `${pct}%` }} /></span>
-          <span className="w-8 text-right font-mono text-xs text-muted">{ok}/{read}</span>
-        </span>
-      </Faded>,
-      <Faded key="c" off={off}><span className="flex flex-wrap gap-1">{checks.map((c) => <Badge key={c.label} tone={checkTone(c.ok)}>{checkMark(c.ok)} {c.label}</Badge>)}</span></Faded>,
-      <span key="i" className="flex justify-end">{gaps > 0 && <IgnoreButton ctl={ctl} f={f} />}</span>,
+      <span key="i" className="flex justify-end">{x.gaps > 0 && <IgnoreButton ctl={ctl} f={f} />}</span>,
     ];
   };
-  return <TableCard title={tx("Sites exposés à Internet")} tone="info" tableWidth="min-w-[1040px]" zebra sort={sort} note={ctl && <AreaSwitch ctl={ctl} area="sites" />}
-    cols={[{ label: tx("Site"), k: "name" }, { label: tx("Accès"), k: "access", className: "w-36" }, { label: tx("Machine"), k: "machine", className: "w-[13%]" }, { label: tx("Manques"), k: "gaps", className: "w-28" }, { label: tx("Contrôles"), k: "pct", className: "w-36" }, { label: tx("Détail"), className: "w-[34%]" }, { label: "", className: "w-28" }]}
+  return <TableCard title={tx("Sites exposés à Internet")} tone="info" tableWidth="min-w-[860px]" zebra sort={sort} tools={filters.tools} panel={filters.panel} note={ctl && <AreaSwitch ctl={ctl} area="sites" />}
+    empty={<Dim>{tx("Aucun site avec ces filtres.")}</Dim>}
+    cols={[{ label: tx("Site"), k: "name" }, { label: tx("Ce qui manque"), k: "missing", className: "w-[40%]" }, { label: tx("Accès"), k: "access", className: "w-36" }, { label: tx("Machine"), k: "machine", className: "w-[14%]" }, { label: "", className: "w-28" }]}
     rows={sorted.map(cells)} rowKeys={sorted.map(({ r }) => `${r.npm}-${r.id}`)} />;
 }
 
@@ -346,14 +352,39 @@ function PortsList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>)
     rows={sorted.map(cells)} rowKeys={sorted.map((x) => x.ip)} />;
 }
 
-/** The tools this page reads (for its tags and its note): Fail2ban by BanviewR, else on the machines, NPM, SSH, MynetworK */
+/** The tools this page reads, for its tags (Fail2ban by BanviewR, NPM, MynetworK), and how many machines give their own Fail2ban */
 function toolsRead(snap: Snapshot) {
   const sources = f2bSources(snap.data.security), npm = Object.keys(snap.data.npm_instances ?? {}).length;
   const tools = [sources.length ? tx("Fail2ban par {0}", [...new Set(sources.map((c) => c.name))].join(", ")) : "", npm ? tx("Nginx Proxy Manager ({0})", npm) : "",
     (snap.data.network ?? []).length ? "MynetworK" : ""];
-  const f2bMachines = readF2b(machineFail2ban(snap.health)).length, sshRead = snap.data.machine_list.some((m) => !m.disabled && m.info?.sshd);
-  const onMachines = f2bMachines && !sources.length ? tx("Fail2ban lu sur {0}", plural(f2bMachines, "machine")) : "";
-  return { tools, f2bMachines, read: [tools[0], onMachines, tools[1], sshRead ? "SSH" : "", tools[2]].filter(Boolean) };
+  return { tools, f2bMachines: readF2b(machineFail2ban(snap.health)).length };
+}
+
+type Tab = "fix" | "attacks" | "ignored";
+const TABS: readonly TabDef<Tab>[] = [["fix", tx("À corriger"), Wrench], ["attacks", tx("Attaques"), Swords], ["ignored", tx("Ignorés"), EyeOff]];
+const dotOf = (rows: WatchRow[]): TabDot | undefined => {
+  if (!rows.length) return undefined;
+  return rows.some((r) => r.sev === "bad") ? "crit" : "warn";
+};
+
+/** The tabs under the figures of the Diagnostic; the address keeps the one shown (#security/overview/attacks). ctl: an admin's tools, none for a reader */
+function DiagnosticTabs({ snap, findings, part, ctl, open }: Readonly<{ snap: Snapshot; findings: Finding[]; part?: string; ctl?: IgnoreCtl; open: (s: Sub) => void }>) {
+  const fix = useMemo(() => watchRows(findings.filter((f) => !f.attack)), [findings]), attacks = useMemo(() => attackRows(findings), [findings]);
+  const views = TABS.filter(([id]) => id !== "ignored" || ctl), tab = views.find(([id]) => id === part)?.[0] ?? "fix";
+  const nAttacks = attacks.reduce((n, r) => n + r.items.length, 0), noFail2ban = !f2bSources(snap.data.security).length && !toolsRead(snap).f2bMachines;
+  return (
+    <>
+      <ViewTabs label={tx("Rubriques du diagnostic")} views={views} view={tab} dots={{ fix: dotOf(fix), attacks: dotOf(attacks) }}
+        marks={{ fix: <Count n={fix.length} tone="off" />, attacks: <Count n={nAttacks} tone="off" />, ignored: <Count n={ctl?.keys.length ?? 0} tone="off" /> }}
+        onPick={(v) => { location.hash = v === "fix" ? "security/overview" : `security/overview/${v}`; }} />
+      {tab === "fix" && (fix.length ? <LookAt key="fix" title={tx("À corriger")} count={fix.length} hint={tx("le plus grave en haut · un site n'apparaît qu'une fois par manque")} rows={fix} open={open} ignore={ctl?.add} />
+        : <Empty>{tx("Rien à corriger.")}</Empty>)}
+      {tab === "attacks" && attacks.length > 0 && <LookAt key="attacks" title={tx("Attaques")} count={nAttacks} hint={tx("une ligne par type, les adresses dans le détail")} rows={attacks} open={open} ignore={ctl?.add} />}
+      {tab === "attacks" && !attacks.length && !noFail2ban && <Empty>{tx("Aucune attaque en cours.")}</Empty>}
+      {tab === "attacks" && noFail2ban && <InfoNote>{tx("Aucun Fail2ban n'est lu : reliez LogviewR ou BanviewR (Réglages, Connecteurs), ou laissez l'agent ou SSH le lire sur chaque machine, pour voir les bannissements et les menaces.")}</InfoNote>}
+      {tab === "ignored" && ctl && <Ignored keys={ctl.keys} restore={ctl.remove} />}
+    </>
+  );
 }
 
 export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: string }>) {
@@ -374,29 +405,27 @@ export function Security({ snap, route }: Readonly<{ snap: Snapshot; route: stri
   };
   const admin = snap.me.role === "admin", access = useAccessData(admin), now = Math.floor(Date.now() / 1000);
   const findings = useMemo(() => securityFindings(snap, access ? accessFindings(access, now) : []), [snap, access, now]);
-  const rows = useMemo(() => watchRows(findings), [findings]);
   const sites = useMemo(() => siteIndex(snap.data.hosts), [snap.data.hosts]);   // a site name -> its service, for its icon
   const ignored = snap.data.security_ignore ?? [], [note, setNote] = useState<Note>(null);
   const saveIgnored = (keys: string[], done: string) => void act(async () => { await send("PUT", "security/ignore", { keys: [...new Set(keys)] }); }, done, setNote);
   const ignore = (add: string[]) => saveIgnored([...ignored, ...add], tx("point ignoré"));
   const restore = (key: string) => saveIgnored(ignored.filter((k) => k !== key), tx("point remis"));
   const ctl: IgnoreCtl | undefined = admin ? { keys: ignored, add: ignore, remove: restore } : undefined;
-  const sources = f2bSources(snap.data.security), { tools, f2bMachines } = toolsRead(snap);
+  const { tools } = toolsRead(snap);
   const bySsh = plural(snap.data.machine_list.filter((m) => !m.disabled && m.info?.sshd).length, "machine lue par SSH", "machines lues par SSH");
   if (sub === "wazuh") return <WazuhPage snap={snap} admin={admin} />;   // its own entry of the side menu, shown when a Wazuh is read
   if (sub === "fail2ban") return <SiteHosts.Provider value={sites}><Fail2banPage snap={snap} route={route} admin={admin} tool={tools[0]} /></SiteHosts.Provider>;   // its own entry of the side menu, under Security, in tabs
   const page = SUBS.find((x) => x.id === sub), overview = sub === "overview";
   return (
     <SiteHosts.Provider value={sites}>
-    <PageFrame look={overview && <LookAt rows={rows} open={pick} ignore={admin ? ignore : undefined} />} figures={overview && <Figures snap={snap} findings={findings} admin={admin} />}
+    <PageFrame figures={overview && <Figures snap={snap} findings={findings} admin={admin} />}
       head={<PageHead icon={page?.icon ?? ShieldCheck} title={page?.label ?? tx("Sécurité")} tags={<HeadTags counts={[bySsh]} sources={tools} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["wazuh", "crowdsec", "logviewr", "banviewr"]} />} />}>
-      {overview && admin && ignored.length > 0 && <Ignored keys={ignored} restore={restore} />}
       <NoteLine note={note} />
+      {overview && <DiagnosticTabs snap={snap} findings={findings} part={route.split("/")[2]} ctl={ctl} open={pick} />}
       {sub === "sites" && <SitesList snap={snap} ctl={ctl} />}
       {sub === "access" && <AccessList snap={snap} />}
       {sub === "network" && <PortsList snap={snap} ctl={ctl} />}
       {sub === "certs" && <Certificates snap={snap} />}
-      {overview && sources.length === 0 && f2bMachines === 0 && <InfoNote>{tx("Aucun Fail2ban n'est lu : reliez LogviewR ou BanviewR (Réglages, Connecteurs), ou laissez l'agent ou SSH le lire sur chaque machine, pour voir les bannissements et les menaces.")}</InfoNote>}
     </PageFrame>
     </SiteHosts.Provider>
   );

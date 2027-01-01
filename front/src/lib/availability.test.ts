@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventsPin, outagesHref, periodHolding, rootDomain, rowKind } from "./availability";
+import { eventsHref, eventsPin, outageText, periodHolding, rootDomain, rowKind } from "./availability";
 
 const row = (kind: "service" | "machine" | "kuma", label: string | null, target: string | null = null) => ({ kind, label, target });
 
@@ -17,11 +17,17 @@ describe("availability rows", () => {
     expect(rootDomain(row("machine", "routeur", "10.0.0.1"))).toBe("");
   });
 
-  it("leads a row's outages to its events, at the moment of the last one", () => {
-    expect(outagesHref({ key: "svc:proxy:248", down: 1, last_down: 1000.5 })).toBe("#history/events/proxy%3A248/1000");
-    expect(outagesHref({ key: "machine:10.0.0.2", down: 2 })).toBe("#history/events/machine%3A10.0.0.2");
-    expect(outagesHref({ key: "kuma:kuma:Web", down: 1, last_down: 5 })).toBeNull();   // a probe has no events
-    expect(outagesHref({ key: "svc:proxy:1", down: 0 })).toBeNull();
+  it("leads a row to its events, at the moment of its last outage, else of its last restart", () => {
+    expect(eventsHref({ key: "svc:proxy:248", last_down: 1000.5, last_restart: 2000 })).toBe("#history/events/proxy%3A248/1000");
+    expect(eventsHref({ key: "machine:10.0.0.2", last_restart: 2000 })).toBe("#history/events/machine%3A10.0.0.2/2000");
+    expect(eventsHref({ key: "machine:10.0.0.2" })).toBe("#history/events/machine%3A10.0.0.2");
+    expect(eventsHref({ key: "kuma:kuma:Web", last_down: 5 })).toBeNull();   // a probe has no events
+  });
+
+  it("says how many outages and how long in all, or only how long", () => {
+    expect(outageText(2, 1320)).toBe("2 · 22 min");
+    expect(outageText(1, 30)).toBe("1 · moins d'1 min");
+    expect(outageText(null, 7200)).toBe("2 h");
   });
 
   it("reads the pinned events page back, and picks the period that holds the moment", () => {

@@ -7,7 +7,7 @@ import { Assistant } from "./tabs/Assistant";
 import { Home } from "./components/Home";
 import { ScanBar } from "./components/ScanBar";
 import { Sidebar, type Dots } from "./components/Sidebar";
-import { tabFromHash, visible } from "./lib/tabs";
+import { MOVED, tabFromHash, visible } from "./lib/tabs";
 import type { Selected } from "./lib/filter";
 import { attention, DOT_FILTER, type TabId } from "./lib/summary";
 import { READ } from "./lib/connectorCards";
@@ -85,7 +85,7 @@ export default function App() {
     const offOpen = onStream("open", () => load());   // (re)connected: catch up with what may have moved meanwhile
     const onHash = () => {   // ancienne page « Installation » -> assistant
       if (location.hash.startsWith("#setup")) location.replace("#assistant");
-      else if (location.hash === "#audit" || location.hash === "#logs") location.replace(`#settings/requests/${location.hash.slice(1)}`);   // old pages apart, now sub-tabs of Settings → Requests and logs
+      else if (MOVED[location.hash]) location.replace(MOVED[location.hash]);
       setTab(tabFromHash());
       setHash(location.hash);
       noteAddress(location.hash);   // the way back of a page opened from anywhere (lib/returnTo)

@@ -5,6 +5,14 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.81.1 → 0.82.0
+
+**Nothing to do.** No agent update. The availability rates can change a little: a machine switched off for more than 30 minutes, then started again, now counts as an outage. Set a laptop or a PC « Often off » from the Availability page to leave it out.
+
+« Last error » of a port (Network › Diagnostic) is followed from this update on: the errors already counted have no date.
+
+The number of names to look at on DNS › Domains can go up: it now includes the alerts that only Cloudflare › Check showed. They are not new outages.
+
 ## 0.81.0 → 0.81.1
 
 **Nothing to do for the update itself.** No agent update.

@@ -1,6 +1,7 @@
 // Home page: the figures it is built on, the sentence that tells them.
 import type { Snapshot } from "../api";
 import { CONNECTOR } from "./eventOrigin";
+import { splitHostName } from "./format";
 import { mState } from "./machines";
 import { storyText, storyTitle } from "./homeLines";
 import { hiddenNow, isHidden } from "./servicesHidden";
@@ -12,7 +13,7 @@ import type { Attention } from "./summary";
 export interface KeyCounts {
   machines: number; machinesUp: number; machinesOff: number;
   services: number; servicesUp: number;
-  health: number; healthOk: number;
+  health: number; healthOk: number; unhealthy: string[];   // unhealthy: the names of the machines with a check that is not good
   backups: number; backupsOk: number;
   connectors: number; connectorsOk: number;
 }
@@ -22,11 +23,11 @@ export function keyCounts(snap: Snapshot): KeyCounts {
   const { data, health, backups } = snap;
   const ms = (data.machine_list || []).filter((m) => !m.disabled);
   const hidden = hiddenNow(), hosts = perService(data.hosts.filter((r) => r.enabled && status(r)[0] !== "off" && !isHidden(r, hidden)));
-  const c = connectorCounts(snap);
+  const c = connectorCounts(snap), read = health?.hosts ?? [], sick = read.filter((h) => h.reachable === false || h.level !== "ok");
   return {
     machines: ms.length, machinesUp: ms.filter((m) => mState(m) !== "down").length, machinesOff: ms.filter((m) => m.off && !m.ping).length,
     services: hosts.length, servicesUp: hosts.filter((r) => status(r)[0] === "ok").length,
-    health: health?.hosts.length ?? 0, healthOk: (health?.hosts ?? []).filter((h) => h.reachable !== false && h.level === "ok").length,
+    health: read.length, healthOk: read.length - sick.length, unhealthy: sick.map((h) => splitHostName(h.name)[0]),
     backups: backups?.summary.sets ?? 0, backupsOk: backups?.summary.ok ?? 0,
     connectors: c.ok + c.failing, connectorsOk: c.ok,
   };

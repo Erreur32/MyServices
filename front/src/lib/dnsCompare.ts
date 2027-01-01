@@ -2,7 +2,7 @@
 // The alerts of the page are its rows, so everything that asks for an action sits in one table. Cloudflare's own check of each name is reused.
 import type { Snapshot } from "../api";
 import type { CloudflareZone, Dns, Host } from "../types";
-import { CHECK_ORDER, cloudflareChecks, cloudflareZones, recordOf, zoneOf, type Check, type CheckTone } from "./cloudflare";
+import { CHECK_ORDER, cloudflareChecks, cloudflareZones, isTrouble, recordOf, zoneOf, type Check, type CheckTone } from "./cloudflare";
 import { dnsWatch, ISSUE, npmPlace, npmWhere, type DnsRow } from "./dnsState";
 import { tx } from "./i18n";
 import { hostName } from "./status";
@@ -47,7 +47,7 @@ function gapText(g: Dns, answers?: Record<string, string[] | null>): string {
 function nameRow(g: Dns, r: Host, name: string, machines: Machines, zones: CloudflareZone[], cloudCheck?: Check): CompareRow {
   const kinds = (r.dns?.issues ?? []).filter((i) => i[1] === name).map((i) => String(i[0]));
   const where = npmWhere(g, machines, r.npm), place = npmPlace(g, machines, r.npm), manager = managerOf(name, g, zones), cloud = cloudOf(name, zones);
-  const check = cloud === "wildcard" ? undefined : cloudCheck;   // a name of a wildcard is not a record of its own: what the check finds there is about the site, not the DNS
+  const check = cloud === "wildcard" && cloudCheck && !isTrouble(cloudCheck) ? undefined : cloudCheck;   // a name of a wildcard is not a record of its own: only its alerts are said
   const servers = r.dns?.answers?.[name], waiting = !!r.dns?.waiting?.includes(name);
   const said = kinds.map((k) => (k === "ecart" ? gapText(g, servers) : ISSUE[k] ?? k));
   if (waiting) said.push(tx("changement pas encore recopié par la synchro"));
@@ -59,7 +59,7 @@ function nameRow(g: Dns, r: Host, name: string, machines: Machines, zones: Cloud
   return { key: `${r.type}${r.id}/${name}`, name, note: first === name ? "" : tx("autre nom du host {0}", first), npm: place.name, npmIp: place.ip, manager, cloud, answer: answerText(servers), tone, verdict: [...said, ...(check?.notes ?? [])].join(" · "), waiting, lan: r.lan_only ?? undefined, servers };
 }
 
-/** A Cloudflare name no active NPM host holds */
+/** A name of a Cloudflare domain no active NPM host holds: its record alone, or a site of Apache or nginx */
 function cloudRow(g: Dns, c: Check, machines: Machines, zones: CloudflareZone[]): CompareRow {
   const place = npmPlace(g, machines, c.via ?? undefined);
   return { key: `cf/${c.name}`, name: c.name, note: c.via ? "" : tx("enregistrement sans host NPM actif"), npm: place.name, npmIp: place.ip, manager: "Cloudflare", cloud: cloudOf(c.name, zones), answer: "-", tone: c.tone, verdict: c.notes.join(" · ") };
@@ -78,17 +78,15 @@ export function dnsCompare(g: Dns, hosts: Host[], machines: Machines, zones: Clo
       out.push(nameRow(g, r, name, machines, zones, checks.get(name)));
     }
   }
-  for (const c of checks.values()) if (!seen.has(c.name) && c.record !== "none") out.push(cloudRow(g, c, machines, zones));   // a host switched off without a record is simply cut
+  for (const c of checks.values()) if (!seen.has(c.name)) out.push(cloudRow(g, c, machines, zones));
   return out.sort((a, b) => CHECK_ORDER.indexOf(a.tone) - CHECK_ORDER.indexOf(b.tone) || a.name.localeCompare(b.name));
 }
 
 /** What each column of the table sorts on */
 export function compareKey(r: CompareRow, key: string): string | number {
-  if (key.startsWith("srv:")) return (r.servers?.[key.slice(4)] ?? []).join(", ");
   switch (key) {
     case "npm": return r.npm;
     case "manager": return `${r.manager} ${r.cloud ?? ""}`;   // by host, then by what Cloudflare does with the name
-    case "why": return r.verdict;
     case "answer": return r.answer;
     case "tone": return CHECK_ORDER.indexOf(r.tone);
     default: return r.name;

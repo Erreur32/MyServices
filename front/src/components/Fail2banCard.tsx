@@ -1,9 +1,10 @@
 // A Fail2ban / LogviewR source on Security › Fail2ban: its jails and the latest bans in a sortable table (Bans tab); the threats active
 // now, of every source (Diagnostic tab).
-import { Ban } from "lucide-react";
+import { Ban, ChevronDown, ChevronUp } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useSort } from "../lib/filter";
 import { dateTime } from "../lib/format";
+import { quiet } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import type { SecurityConnector } from "../types";
 import { FoldPanel } from "./FoldPanel";
@@ -51,19 +52,39 @@ function threatKey(t: Threat, k: string): string | number {
   return k === "last" ? t.last ?? 0 : threatName(t).toLowerCase();
 }
 
-/** The threats active now, of every source that counts (lib/fail2ban counted): on the Diagnostic tab */
-export function Fail2banThreats({ sources }: Readonly<{ sources: SecurityConnector[] }>) {
-  const threats = sources.flatMap((c) => (c.threats ?? []).map((t) => ({ ...t, id: `${c.name}/${t.key}` })));
-  const { sorted, ...sort } = useSort(threats, threatKey, "last", false);
-  const cells = (t: Threat): ReactNode[] => [
-    <Badge key="k" tone="bad">{threatName(t)}</Badge>,
-    <code key="i" className="flex flex-col gap-0.5 break-all font-mono text-xs">{t.ips.slice(0, IPS_SHOWN).map((ip) => <span key={ip}>{ip}</span>)}{t.ip_count > IPS_SHOWN && <span>+{t.ip_count - IPS_SHOWN}</span>}</code>,
-    <JailBadges key="j" jails={t.jails} />, <span key="b" className="tabular-nums">{t.bans ?? "-"}</span>,
-    <span key="l" className="text-xs text-dim">{t.last ? dateTime(t.last * 1000) : "-"}</span>,
+type ThreatRow = Threat & { id: string };
+
+/** The cells of one threat, or of several of a kind added up: the first addresses, every jail, all the bans, the latest date */
+function threatCells(first: ReactNode, list: Threat[]): ReactNode[] {
+  const all = [...new Set(list.flatMap((t) => t.ips))], ips = all.slice(0, IPS_SHOWN);
+  const unnamed = list.reduce((n, t) => n + Math.max(0, t.ip_count - t.ips.length), 0), more = all.length - ips.length + unnamed;   // unnamed: counted by the source, not listed
+  const known = list.filter((t) => t.bans != null), last = Math.max(0, ...list.map((t) => t.last ?? 0));
+  return [
+    first, <code key="i" className="flex flex-col gap-0.5 break-all font-mono text-xs">{ips.map((ip) => <span key={ip}>{ip}</span>)}{more > 0 && <span>+{more}</span>}</code>,
+    <JailBadges key="j" jails={[...new Set(list.flatMap((t) => t.jails))]} />, <span key="b" className="tabular-nums">{known.length ? known.reduce((n, t) => n + t.bans!, 0) : "-"}</span>,
+    <span key="l" className="text-xs text-dim">{last ? dateTime(last * 1000) : "-"}</span>,
   ];
-  return <TableCard title={tx("Menaces actives")} tone="bad" tableWidth="min-w-[980px]" zebra sort={sort}
-    cols={[{ label: tx("Menace"), k: "kind", className: "w-52" }, { label: tx("Adresses"), className: "w-44" }, { label: tx("Jails") }, { label: tx("Bannissements"), k: "bans", className: "w-36" }, { label: tx("Dernier"), k: "last", className: "w-36" }]}
-    rows={sorted.map(cells)} rowKeys={sorted.map((t) => t.id)} />;
+}
+
+/** The threats active now, of every source that counts (lib/fail2ban counted), on the Diagnostic tab: one row per kind, each threat of it on a click */
+export function Fail2banThreats({ sources }: Readonly<{ sources: SecurityConnector[] }>) {
+  const [open, setOpen] = useState<string[]>([]);
+  const threats = sources.flatMap((c) => (c.threats ?? []).map((t): ThreatRow => ({ ...t, id: `${c.name}/${t.key}` })));
+  const { sorted, ...sort } = useSort(threats, threatKey, "last", false);
+  const kinds = new Map<string, ThreatRow[]>();
+  for (const t of sorted) { const k = t.kind === "ip_escalation" ? threatName(t) : tx("Campagnes d'attaque"); kinds.set(k, [...(kinds.get(k) ?? []), t]); }
+  const rows = [...kinds].flatMap(([kind, list]): { id: string; cells: ReactNode[] }[] => {
+    if (list.length === 1) return [{ id: list[0].id, cells: threatCells(<Badge key="k" tone="bad">{threatName(list[0])}</Badge>, list) }];
+    const on = open.includes(kind), turn = () => setOpen(on ? open.filter((k) => k !== kind) : [...open, kind]);
+    const head = (
+      <span key="k" className="flex flex-col items-start gap-1.5"><Badge tone="bad">{kind} · {list.length}</Badge>
+        <button type="button" aria-expanded={on} onClick={turn} className={`${quiet} py-1`}>{on ? tx("Replier") : tx("Détail")}{on ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}</button></span>
+    );
+    return [{ id: kind, cells: threatCells(head, list) }, ...(on ? list.map((t) => ({ id: t.id, cells: threatCells(<span key="k" className="block border-l-2 border-bad/50 pl-3 text-muted">{threatName(t)}</span>, [t]) })) : [])];
+  });
+  return <TableCard title={tx("Menaces actives")} tone="bad" count={threats.length} tableWidth="min-w-[980px]" zebra sort={sort}
+    cols={[{ label: tx("Menace"), k: "kind", className: "w-60" }, { label: tx("Adresses"), className: "w-44" }, { label: tx("Jails") }, { label: tx("Bannissements"), k: "bans", className: "w-36" }, { label: tx("Dernier"), k: "last", className: "w-36" }]}
+    rows={rows.map((r) => r.cells)} rowKeys={rows.map((r) => r.id)} />;
 }
 
 /** One Fail2ban connector (BanviewR): its jails and the latest bans, on the Bans tab (its threats are on the Diagnostic tab) */

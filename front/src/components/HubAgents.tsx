@@ -4,6 +4,7 @@ import { Badge, Table, Td, Th } from "./ui";
 import { useSort } from "../lib/filter";
 import { hubCounts, type HubAgent } from "../lib/hubAgents";
 import { plural, tx } from "../lib/i18n";
+import { stateRank } from "../lib/toolGroups";
 import { RUN, STATE } from "../tabs/ServicesInstalled";
 import { linkBtn } from "../lib/forms";
 
@@ -11,7 +12,7 @@ const INSTALLED_PAGE = "#services/installed";
 
 const sortKey = (a: HubAgent, k: string): string | number => {
   if (k === "machine") return a.machine.toLowerCase();
-  return a.state ? STATE[a.state][2] : 9;
+  return a.state ? stateRank(a.state) : 9;
 };
 
 function StateCell({ a }: Readonly<{ a: HubAgent }>) {

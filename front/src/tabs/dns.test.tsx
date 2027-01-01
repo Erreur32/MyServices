@@ -22,16 +22,35 @@ describe("DNS page", () => {
     const html = page(gap);
     for (const text of ["À regarder", "labo ne connaît pas ce nom", "AdGuard Home", "CoreDNS · Agent", "10.0.0.3", "4 ms", "Régler", "#dns/records/10.0.0.3"]) expect(html).toContain(text);
   });
-  it("domains: one column per server, right and wrong answers told apart, a pending change on its own", () => {
+  it("domains: only the servers that are wrong are named, the reason sits under the state, a pending change on its own", () => {
     const html = page(gap, "domains");
-    for (const text of ["dns-1", "labo", "✓ 10.0.0.1", "≠ aucune", "À vérifier", "Hébergeur DNS"]) expect(html).toContain(text);
+    for (const text of ["À vérifier", "labo ne connaît pas ce nom", "≠ <b", "dns-1\t10.0.0.1", "Noms locaux"]) expect(html).toContain(text);
+    expect(html).not.toContain("✓");
+    const calm = page({ issues: [] }, "domains");
+    expect(calm).not.toContain("À vérifier");
     expect(page({ issues: [], waiting: ["app.lan"] }, "domains")).toContain("changement pas encore recopié par la synchro");
   });
   it("records: each one with its servers and its state, the sections of a former address included", () => {
     const html = page(gap, "orphans");
-    for (const text of ["Enregistrements</h3>", "manque sur un serveur", "Règles perso", "Sources du contrôle"]) expect(html).toContain(text);
+    for (const text of ["Enregistrements</h3>", "manque sur un serveur", "manque sur labo", "Règles perso", "Noms locaux"]) expect(html).toContain(text);
+    expect(html).not.toContain("Sources du contrôle");
     expect(html).not.toContain("Noms des machines suivies");   // on its own tab
     expect(page(gap, "machines")).toContain("Noms des machines suivies");
+  });
+  it("records: what the Domains page already shows is left to the filters, unless there is nothing else", () => {
+    const list = (states: string[]) => {
+      const x = snap({ issues: [] });
+      x.data.dns!.records = states.map((state, i) => ({ domain: `n${i}.lan`, answer: "10.0.0.1", on: ["10.0.0.2"], state })) as never;
+      return renderToStaticMarkup(<Dns snap={x} initial={{ anchor: ["records"] }} />);
+    };
+    const html = list(["npm", "direct"]);
+    expect(html).toContain("n1.lan");
+    expect(html).not.toContain("n0.lan");
+    expect(list(["npm"])).toContain("n0.lan");
+  });
+  it("records: the tab of the custom rules is there only when they differ", () => {
+    expect(page(gap, "records")).toContain("Règles perso");
+    expect(page({ issues: [] }, "records")).not.toContain("Règles perso");
   });
   it("head: the DNS tools only, the machine names have their own tile", () => {
     const html = page(gap);

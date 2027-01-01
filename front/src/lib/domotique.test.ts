@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
 import type { NetatmoModule } from "../types";
-import { deviceRows, notCameras, hasDomotique, house, houseIssues, houseSource, linePath, measures, moduleState, scaleOf, shutterState } from "./domotique";
+import { deviceRows, homeIssues, notCameras, hasDomotique, house, houseIssues, houseSource, linePath, measures, moduleState, scaleOf, shutterState } from "./domotique";
 
 const mod = (o: Partial<NetatmoModule>): NetatmoModule => ({ name: "x", reachable: true, battery: null, low: false, values: {}, ...o });
 const snap = (modules: NetatmoModule[], problems: string[] = []) => ({ data: { services_status: [{ connector: "netatmo", modules, problems }] } }) as unknown as Snapshot;
@@ -97,5 +97,16 @@ describe("house page", () => {
     expect(hasDomotique(cams)).toBe(false);
     expect(house(cams).problems).toEqual(["Salon : pile faible"]);
     expect(notCameras(["Cam : pile faible", "Camping ne répond plus"], ["Cam"])).toEqual(["Camping ne répond plus"]);
+  });
+});
+
+describe("troubles of the house and of the cameras on one page", () => {
+  const line = (title: string, sev: "bad" | "warn" = "warn", key = title) => ({ key, sev, title, detail: "" });
+  it("what the house says is not said again by its video service, and the red ones come first", () => {
+    const got = homeIssues([line("sonde : pile faible")], [line("Netatmo : sonde : pile faible"), line("Frigate : hors ligne", "bad")]);
+    expect(got.map((i) => i.title)).toEqual(["Frigate : hors ligne", "sonde : pile faible"]);
+  });
+  it("a Tapo account that fails is told once", () => {
+    expect(homeIssues([line("Compte Tapo", "bad", "tapo")], [line("Tapo : en erreur", "bad")]).map((i) => i.key)).toEqual(["tapo"]);
   });
 });

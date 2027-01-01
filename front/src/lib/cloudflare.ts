@@ -60,12 +60,6 @@ export function advice(zones: CloudflareZone[]): Advice[] {
   return list.filter((a) => a.who.length > 0);
 }
 
-/** The domain to compare the others with: the one closest to the safe settings, among those that serve traffic */
-export function bestZone(zones: CloudflareZone[]): number {
-  const score = (z: CloudflareZone) => (dnsOnly(z) ? -1 : 0) + Number(z.settings.ssl === "strict") + Number(z.settings.always_use_https === "on") + Number(z.settings.min_tls_version === "1.2" || z.settings.min_tls_version === "1.3");
-  return zones.reduce((best, z, i) => (score(z) > score(zones[best]) ? i : best), 0);
-}
-
 export type CheckTone = "ok" | "info" | "warn" | "bad";
 export interface Check { name: string; zone: string; record: "proxied" | "dns" | "none"; via: string | null; machine: string | null; code: number | null; tone: CheckTone; notes: string[] }
 
@@ -135,14 +129,14 @@ function namesToCheck(zones: CloudflareZone[], known: Map<string, Host>): Set<st
 }
 
 /** Each name that Cloudflare sends somewhere or that a reverse proxy serves in one of the domains, with what was found on both sides.
- *  A record with no site behind it and no proxy (mail…) is left out, and so is a local name with no public record. */
+ *  A record with no site behind it and no proxy (mail…) is left out, and so is, without a public record, a local name or a host switched off. */
 export function cloudflareChecks(zones: CloudflareZone[], hosts: Host[]): Check[] {
   const known = hostsByName(hosts), out: Check[] = [];
   for (const name of namesToCheck(zones, known)) {
     const z = zoneOf(name, zones);
     if (!z) continue;
     const h = known.get(name) ?? known.get(wildcardOf(name)), r = recordOf(z, name);
-    if (r || !h?.lan_only) out.push(checkOf(name, z, r, h));
+    if (r || (h?.enabled && !h.lan_only)) out.push(checkOf(name, z, r, h));
   }
   return out.sort((a, b) => CHECK_ORDER.indexOf(a.tone) - CHECK_ORDER.indexOf(b.tone) || a.name.localeCompare(b.name));
 }
@@ -150,9 +144,7 @@ export function cloudflareChecks(zones: CloudflareZone[], hosts: Host[]): Check[
 /** The dots of the side menu: what to correct on each sub-page */
 export function cloudflareCounts(s: Snapshot): Record<string, number> {
   if (!hasCloudflare(s)) return {};
-  const zones = cloudflareZones(s);
-  return { "cloudflare-overview": advice(zones).filter((a) => a.tone === "warn").length,
-           "cloudflare-checks": cloudflareChecks(zones, s.data.hosts).filter(isTrouble).length };
+  return { "cloudflare-overview": advice(cloudflareZones(s)).filter((a) => a.tone === "warn").length };
 }
 
 const TOTALS: (keyof CloudflareTotals)[] = ["requests", "cached", "bytes", "cached_bytes", "threats", "errors", "visitors"];

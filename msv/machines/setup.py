@@ -870,7 +870,7 @@ def check_windows(alias, label: str) -> None:
         warn(f"{label} : \"os\": \"windows\" sans alias : \"health\": \"<alias SSH>\" (README, santé Windows)")
         return
     r = run(alias, health.ps_command("$PSVersionTable.PSVersion.Major;([Security.Principal.WindowsPrincipal]"
-                                     "[Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')"), timeout=30)
+                                     "[Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)"), timeout=30)   # not by name: the group is translated
     if r is None or r.returncode != 0:
         why = ssh_why(alias, run(alias, "echo ok", timeout=10))
         warn(f"{label} : {why}. Windows : OpenSSH Server démarré ? clé d'un administrateur dans "

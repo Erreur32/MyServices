@@ -599,17 +599,23 @@ def tiles_live_loop() -> None:
 
 
 def bandwidth_loop() -> None:
-    """The rate of the Internet link, for the Download and Upload tiles of the Network page (bandwidth.py)."""
+    """The rate of the Internet link, for the Download and Upload tiles of the Network page (bandwidth.py), and, from the same reading of the UniFi
+    devices, the time of the last errors of their ports (network_diagnostics.py)."""
     from msv.collect import bandwidth
+    from msv.collect import network_diagnostics
     from msv.collect import unifi_cards
     from msv.core.auth import db_path
     while True:
-        t0 = time.time()
+        t0, devices = time.time(), []
         try:
             devices = unifi_cards.for_rate(CFG)
             bandwidth.sample(db_path(CFG), Path(CFG["state_dir"]) / CONNECTORS_FILE, devices)
         except Exception as e:  # base or source unavailable: only the curves miss a point
             log(f"⚠ débit Internet : {e}")
+        try:
+            network_diagnostics.record_errors(network_diagnostics.marks_file(CFG["state_dir"]), devices, t0)
+        except Exception as e:  # state that cannot be written: the next reading tries again
+            log(f"⚠ erreurs de ports : {e}")
         time.sleep(max(30.0, BANDWIDTH_EVERY - (time.time() - t0)))
 
 
@@ -944,6 +950,21 @@ def next_run(name: str, now: datetime | None = None) -> float | None:
     return None
 
 
+def last_slot(name: str, now: datetime) -> float:
+    """The latest time of the schedule before the current minute (that one is the scheduler's), within a day."""
+    t, slot = TASKS[name], now.replace(second=0, microsecond=0)
+    for _ in range(24 * 60):
+        slot -= timedelta(minutes=1)
+        if slot.minute in t["minutes"] and (t["hours"] is None or slot.hour in t["hours"]):
+            return slot.timestamp()
+    return 0.0
+
+
+def missed(name: str, now: datetime | None = None) -> bool:
+    """Whether the task has not run since its last scheduled time: MyServices was stopped then, or stopped during the pass."""
+    return enabled(name) and (TASKS[name]["start"] or 0) < last_slot(name, now or datetime.now())
+
+
 def notifications_tick() -> None:
     """Chaque minute : les rapports de notification dont l'heure est venue partent."""
     try:
@@ -1099,13 +1120,27 @@ def first_meta() -> None:
 FIRST = {"collect": DATA_FILE, "watch": "events.json", "health": "health/stats.json", "backups": BACKUPS_FILE}
 
 
+CATCH_UP_AFTER = 60   # s: when the host itself just started, its other services need a moment before they can answer
+
+
+def _run_and_wait(name: str, why: str) -> None:
+    if run_task(name, why):
+        while TASKS[name]["proc"] is not None:
+            time.sleep(2)
+
+
 def first_runs() -> None:
-    """Premier démarrage : chaque tâche dont le fichier manque tourne une fois, dans l'ordre (la veille
-    et la santé lisent data.json), sans attendre son horaire : la page est complète d'emblée."""
+    """At start, one task after the other, in order (the watch and the health read data.json), without waiting for their schedule: those whose
+    file is missing (first start: the page is complete at once), then those whose time passed while MyServices was stopped. A quick restart
+    misses no time, so it asks nothing of the network."""
     for name, out in FIRST.items():
-        if enabled(name) and not (WEB / out).exists() and run_task(name, "premier démarrage"):
-            while TASKS[name]["proc"] is not None:
-                time.sleep(2)
+        if enabled(name) and not (WEB / out).exists():
+            _run_and_wait(name, "premier démarrage")
+    if STOPPING.wait(CATCH_UP_AFTER):
+        return
+    for name in FIRST:
+        if missed(name) and not STOPPING.is_set():   # looked at in turn: the collection brings its own watch
+            _run_and_wait(name, "rattrapage : horaire manqué pendant l'arrêt")
 
 
 _GENERATED: tuple = (None, None)   # ((path, mtime_ns, size, inode), generated) of the last data.json read

@@ -1,4 +1,7 @@
 // The rows of Availability as people name them: a service reached by its domain is a domain; machines, services, domains and Uptime Kuma probes.
+import { dur } from "./format";
+import { tx } from "./i18n";
+
 export type RowKind = "machine" | "service" | "domain" | "kuma";
 interface Row { kind: "service" | "machine" | "kuma"; label: string | null; target: string | null }
 
@@ -20,12 +23,22 @@ export function eventKeyOf(key: string): string | null {
   return key.startsWith("svc:") ? key.slice(4) : null;
 }
 
-/** The address of a row's outages in History › Events: its events, over a period that holds its last outage; null when it has none */
-export function outagesHref(x: { key: string; down: number; last_down?: number | null }): string | null {
-  const k = x.down > 0 ? eventKeyOf(x.key) : null;
+/** One time it did not answer: a real outage, a restart (counted as up) or a stop said planned (not counted). `machine`: its machine's mark says so */
+export interface Outage { t0: number; t1: number; s: number; kind: "down" | "restart" | "planned"; open: boolean; machine: boolean }
+
+/** Longer without an answer is no mere restart (RESTART_MAX of msv/collect/outages.py) */
+export const RESTART_MAX = 1800;
+
+export const lasted = (s: number): string => (s < 60 ? tx("moins d'1 min") : dur(s));
+
+/** « 2 · 22 min »; only the length when the number is not known */
+export const outageText = (n: number | null | undefined, s: number): string => (n == null ? lasted(s) : `${n} · ${lasted(s)}`);
+
+/** The address of a row's events (History › Events), at the moment of its latest outage; null for an Uptime Kuma probe, which has none */
+export function eventsHref(x: { key: string; last_down?: number | null; last_restart?: number | null }): string | null {
+  const k = eventKeyOf(x.key), at = x.last_down ?? x.last_restart;
   if (!k) return null;
-  const at = x.last_down ? "/" + String(Math.floor(x.last_down)) : "";
-  return `#history/events/${encodeURIComponent(k)}${at}`;
+  return `#history/events/${encodeURIComponent(k)}${at ? "/" + String(Math.floor(at)) : ""}`;
 }
 
 /** The events page pinned on one thing (#history/events/<key>[/<ts>]): its event key and the moment to show; null otherwise */

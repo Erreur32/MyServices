@@ -1,14 +1,17 @@
 // Réseau, sous-page « Diagnostic » : problèmes possibles lus sur les équipements UniFi (via MynetworK). Surtout les ports qui ont négocié une
 // vitesse plus basse que leur maximum (câble, port, ou carte réseau de l'appareil branché) ; aussi équipement hors ligne, lien WAN coupé,
 // mise à jour en attente, équipement très chargé. Lecture seule, relue toutes les 30 s.
-import { Check, CircleCheck, CircleHelp, OctagonAlert, TriangleAlert, Undo2 } from "lucide-react";
+import { Check, CircleCheck, CircleHelp, Info, OctagonAlert, TriangleAlert, Undo2 } from "lucide-react";
 import { useCallback, useState } from "react";
 import { read, send } from "../api";
-import { Badge, Dim, Empty, Pct, Th } from "../components/ui";
-import { useSort } from "../lib/filter";
+import { FilterTag, useListFilters } from "../components/ListFilters";
+import { Badge, clip, Count, Dim, Empty, Pct, Th } from "../components/ui";
+import { useFilter, useSort, type Facet } from "../lib/filter";
+import { dateTime } from "../lib/format";
 import { useStoredFlag } from "../lib/storedFlag";
 import { tx } from "../lib/i18n";
 import { usePoll } from "../lib/polling";
+import { linkSpeed as link } from "../lib/unifiGear";
 
 type Severity = "bad" | "warn" | "info";
 interface Nic { machine: string | null; name: string | null; speed: number | null; max: number | null; duplex: "full" | "half" | null; setting: string | null }
@@ -16,24 +19,29 @@ interface Finding { key: string; accepted: boolean; nic?: Nic | null; severity: 
 interface OkPort { nic?: Nic | null; device: string; mac: string | null; port: number | null; speed: number | null; max: number | null; peer: string | null; name: string | null }
 interface Sfp { device: string; mac: string | null; port: number | null; part: string | null; vendor: string | null; compliance: string | null; copper: boolean; temp: number | null; voltage: number | null; current: number | null;
   rx: number | null; tx: number | null; los: boolean; fault: boolean; state: Severity | "ok"; codes: string[] }
-interface PortError { device: string; mac: string | null; port: number | null; rx_errors: number; tx_errors: number; rx_dropped: number; tx_dropped: number }
+interface PortError { device: string; mac: string | null; port: number | null; rx_errors: number; tx_errors: number; rx_dropped: number; tx_dropped: number;
+  started?: number | null; last_at?: number | null; last_gain?: number | null; watched?: number | null }   // times in seconds: start of the device, last rise of its errors, first reading
 interface Doc { source: string | null; at: number; error: string; devices: number; summary: Record<Severity, number>; findings: Finding[]; ok_ports: OkPort[]; sfp?: Sfp[]; port_errors?: { known: boolean; ports: PortError[] } }
+
+/** The three tables share their widths (%), so that their columns line up from one card to the next: equipment and port first, then 80 % shared out.
+ *  The last width is the action column (admins); without it, the one before takes its place. The finding starts under the voltage of the SFP modules (72 %) */
+const TABLE = "w-full min-w-[1160px] table-fixed border-collapse text-sm";
+const FINDING_COLS = [15, 5, 10, 10, 12, 9, 11, 24, 4], SFP_COLS = [15, 5, 13, 13, 13, 13, 7, 7, 10, 4], ERROR_COLS = [15, 5, 13, 13, 13, 13, 14, 14];
+const withoutAction = (w: number[]) => [...w.slice(0, -2), w.slice(-2).reduce((a, b) => a + b, 0)];
+function Cols({ widths }: Readonly<{ widths: number[] }>) {
+  let left = 0;   // where each column starts: a key of its own
+  return <colgroup>{widths.map((w) => { left += w; return <col key={left} style={{ width: `${w}%` }} />; })}</colgroup>;
+}
 
 /** One line of the table: a finding, or (on request) a port that is up and fine */
 interface Row { nic: Nic | null; accept: { key: string; label: string; accepted: boolean } | null; level: 0 | 1 | 2 | 3; severity: Severity | "ok"; kind: string; device: string; port: number | null; speed: number | null; max: number | null; peer: string | null; text: string; key: string }
 const RANK: Record<Severity | "ok", 0 | 1 | 2 | 3> = { bad: 0, warn: 1, info: 2, ok: 3 };
 
 const KIND: Record<string, string> = { speed: tx("Vitesse du port"), link: tx("Liaison entre équipements"), offline: tx("Équipement hors ligne"), wan: tx("Lien WAN"), firmware: tx("Mise à jour"), load: tx("Charge"),
-  mesh: tx("Liaison radio"), nic: tx("Carte réseau de la machine"), temp: tx("Température"), reboot: tx("Redémarrage"), clients: tx("Clients"), wifi: tx("Wi-Fi"), conflict: tx("Adresse IP"), latency: tx("Latence"), sfp: tx("Module SFP"), errors: tx("Erreurs de port") };
+  mesh: tx("Liaison radio"), nic: tx("Carte réseau de la machine"), temp: tx("Température"), reboot: tx("Redémarrage"), clients: tx("Clients"), wifi: tx("Wi-Fi"), conflict: tx("Adresse IP"), sfp: tx("Module SFP"), errors: tx("Erreurs de port") };
 const ICON = { bad: OctagonAlert, warn: TriangleAlert, info: CircleHelp, ok: CircleCheck };
 const TONE: Record<Severity, "bad" | "warn" | "off"> = { bad: "bad", warn: "warn", info: "off" };
 const LABEL: Record<Severity, string> = { bad: tx("à corriger"), warn: tx("à vérifier"), info: tx("pour info") };
-
-/** Mb/s -> « 100 Mb/s », « 2,5 Gb/s » */
-const link = (mbps: number | null): string => {
-  if (mbps == null) return "-";
-  return mbps >= 1000 ? `${String(mbps / 1000).replace(".", ",")} Gb/s` : `${mbps} Mb/s`;
-};
 
 /** The sentence of a finding, from its code and its figures (the server sends a code, the page words it) */
 const textOf = (f: Finding): string => {
@@ -54,8 +62,6 @@ const textOf = (f: Finding): string => {
     case "temp": return tx("température élevée ({0} °C)", String(a.value));
     case "reboot": return tx("redémarré il y a {0} min", String(a.minutes));
     case "clients": return tx("{0} clients sur cette borne : envisager de répartir la charge", String(a.value));
-    case "latency_wired": return tx("latence de {0} ms sur un appareil filaire : câble, port ou appareil à vérifier", String(a.value));
-    case "latency": return tx("latence de {0} ms", String(a.value));
     case "nic_half": return tx("la carte réseau est en half duplex : câble, port ou réglage à corriger");
     case "nic_forced": return tx("vitesse et duplex forcés sur la carte ({0}) : repasser en négociation automatique", String(a.setting));
     case "nic_slow": return tx("la carte réseau de la machine tourne à {0} : rare pour une machine, câble, port ou carte à vérifier", link(f.speed));
@@ -77,7 +83,7 @@ function NicCell({ nic, portSpeed }: Readonly<{ nic: Nic | null; portSpeed: numb
   if (!nic?.speed) return <span className="text-dim" title={tx("La machine ne rapporte pas sa carte réseau (SSH ou agent) : rien à comparer")}>?</span>;
   const differs = portSpeed != null && portSpeed !== nic.speed, half = nic.duplex === "half";
   return (
-    <span className="inline-flex items-baseline gap-1.5" title={[nic.machine, nic.name, nic.setting].filter(Boolean).join(" · ")}>
+    <span className="inline-flex flex-wrap items-baseline gap-1.5" title={[nic.machine, nic.name, nic.setting].filter(Boolean).join(" · ")}>
       <b className={differs ? "text-warn" : ""}>{link(nic.speed)}</b>
       {nic.max ? <Dim>/ {link(nic.max)}</Dim> : null}
       {half && <Badge tone="bad">half</Badge>}
@@ -124,26 +130,21 @@ export function NetworkDiagnostic({ admin }: Readonly<{ admin: boolean }>) {
         {s.bad > 0 && <Badge tone="bad">{s.bad} {tx("à corriger")}</Badge>}
         {s.warn > 0 && <Badge tone="warn">{s.warn} {tx("à vérifier")}</Badge>}
         {s.info > 0 && <Badge tone="off">{s.info} {tx("pour info")}</Badge>}
-        {nAccepted > 0 && (
-          <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm text-muted">
-            <input type="checkbox" checked={showAccepted} onChange={(e) => setShowAccepted(e.target.checked)} />{tx("Afficher les constats acceptés")} <Dim>({nAccepted})</Dim>
-          </label>
-        )}
-        {nOk > 0 && (
-          <label className={`${nAccepted > 0 ? "" : "ml-auto "}flex cursor-pointer items-center gap-2 text-sm text-muted`}>
-            <input type="checkbox" checked={showOk} onChange={(e) => setShowOk(e.target.checked)} />{tx("Afficher les ports OK")} <Dim>({nOk})</Dim>
-          </label>
-        )}
+        <span className="ml-auto flex flex-wrap items-center gap-1.5">
+          {nAccepted > 0 && <FilterTag on={showAccepted} count={nAccepted} label={tx("Constats acceptés")} title={showAccepted ? tx("Masquer les constats acceptés") : tx("Afficher les constats acceptés")} onClick={() => setShowAccepted(!showAccepted)} />}
+          {nOk > 0 && <FilterTag on={showOk} count={nOk} tone="ok" label={tx("Ports OK")} title={showOk ? tx("Masquer les ports OK") : tx("Afficher les ports OK")} onClick={() => setShowOk(!showOk)} />}
+        </span>
       </div>
       {rows.length === 0 ? (
         <p className="flex items-center gap-2 px-4 py-4 text-sm text-ok"><CircleCheck size={16} aria-hidden />{tx("Aucun souci détecté : tous les ports en liaison tournent à leur vitesse maximale.")}</p>
       ) : (
         <div className="max-h-[42rem] overflow-auto">
-          <table className="w-full min-w-[720px] border-collapse text-sm">
+          <table className={TABLE}>
+            <Cols widths={admin ? FINDING_COLS : withoutAction(FINDING_COLS)} />
             <thead>
               <tr>
-                <Th k="level" sort={sort} className="!px-4">{tx("Niveau")}</Th><Th k="kind" sort={sort}>{tx("Contrôle")}</Th><Th k="device" sort={sort}>{tx("Équipement")}</Th>
-                <Th k="port" sort={sort}>{tx("Port")}</Th><Th k="speed" sort={sort}>{tx("Côté switch : négocié / maximum")}</Th><Th k="peer" sort={sort}>{tx("Branché")}</Th><Th k="nic" sort={sort}>{tx("Côté machine : carte réseau")}</Th><Th k="text" sort={sort} className="!px-4">{tx("Constat")}</Th>{admin && <Th title={tx("Action")}><span className="sr-only">{tx("Action")}</span></Th>}
+                <Th k="device" sort={sort} className="!px-4">{tx("Équipement")}</Th><Th k="port" sort={sort}>{tx("Port")}</Th><Th k="level" sort={sort}>{tx("Niveau")}</Th><Th k="kind" sort={sort}>{tx("Contrôle")}</Th>
+                <Th k="speed" sort={sort}>{tx("Côté switch")}</Th><Th k="peer" sort={sort}>{tx("Branché")}</Th><Th k="nic" sort={sort}>{tx("Côté machine")}</Th><Th k="text" sort={sort} className="!px-4">{tx("Constat")}</Th>{admin && <Th title={tx("Action")}><span className="sr-only">{tx("Action")}</span></Th>}
               </tr>
             </thead>
             <tbody className="[&>tr:nth-child(even)]:bg-bg/50 [&>tr]:border-b [&>tr]:border-line/60">
@@ -151,10 +152,10 @@ export function NetworkDiagnostic({ admin }: Readonly<{ admin: boolean }>) {
                 const Icon = ICON[r.severity];
                 return (
                   <tr key={r.key}>
-                    <td className="whitespace-nowrap px-4 py-2 align-top"><Badge tone={r.severity === "ok" ? "ok" : TONE[r.severity]}><Icon size={12} aria-hidden />{r.severity === "ok" ? "OK" : LABEL[r.severity]}</Badge></td>
-                    <td className="px-3 py-2 align-top">{KIND[r.kind] ?? r.kind}</td>
-                    <td className="px-3 py-2 align-top font-semibold">{r.device}</td>
+                    <td className="px-4 py-2 align-top font-semibold">{r.device}</td>
                     <td className="px-3 py-2 align-top tabular-nums">{r.port ?? "-"}</td>
+                    <td className="whitespace-nowrap px-3 py-2 align-top"><Badge tone={r.severity === "ok" ? "ok" : TONE[r.severity]}><Icon size={12} aria-hidden />{r.severity === "ok" ? "OK" : LABEL[r.severity]}</Badge></td>
+                    <td className="px-3 py-2 align-top">{KIND[r.kind] ?? r.kind}</td>
                     <td className="whitespace-nowrap px-3 py-2 align-top tabular-nums">{r.kind === "speed" || r.kind === "link" ? <><b>{link(r.speed)}</b> <Dim>/ {link(r.max)}</Dim></> : <Dim>-</Dim>}</td>
                     <td className="px-3 py-2 align-top">{r.peer ?? <Dim>-</Dim>}</td>
                     <td className="whitespace-nowrap px-3 py-2 align-top tabular-nums">{r.kind === "speed" || r.kind === "link" ? <NicCell nic={r.nic} portSpeed={r.speed} /> : <Dim>-</Dim>}</td>
@@ -213,7 +214,8 @@ function SfpModules({ list, findings, admin, accept }: Readonly<{ list: Sfp[]; f
         <Dim>{tx("sondes des modules (DOM), lues par UniFi via MynetworK")}</Dim>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] border-collapse text-sm tabular-nums">
+        <table className={`${TABLE} tabular-nums`}>
+          <Cols widths={admin ? SFP_COLS : withoutAction(SFP_COLS)} />
           <thead><tr className="border-b border-line">
             <th className={`${th} !px-4`}>{tx("Équipement")}</th><th className={th}>{tx("Port")}</th><th className={th}>{tx("Module")}</th><th className={th}>{tx("Température")}</th>
             <th className={th}>{tx("Reçu")}</th><th className={th}>{tx("Émis")}</th><th className={th}>{tx("Tension")}</th><th className={th}>{tx("Courant")}</th><th className={th}>{tx("État")}</th>{admin && <th className={th}><span className="sr-only">{tx("Action")}</span></th>}
@@ -251,34 +253,69 @@ function SfpModules({ list, findings, admin, accept }: Readonly<{ list: Sfp[]; f
   );
 }
 
-/** The SFP modules of the UniFi gear, for the UniFi view of the network: the same table as the diagnostic's, nothing when no module reports its sensors */
+/** The SFP modules of the UniFi gear, for the UniFi view of the network: the same table as the diagnostic's */
 export function UnifiSfp({ admin }: Readonly<{ admin: boolean }>) {
-  const [doc, setDoc] = useState<Doc | null>(null);
-  const load = useCallback(() => { read<Doc>("network/diagnostics").then(setDoc).catch(() => undefined); }, []);
+  const [doc, setDoc] = useState<Doc | null>(null), [failed, setFailed] = useState(false);
+  const load = useCallback(() => { read<Doc>("network/diagnostics").then((d) => { setDoc(d); setFailed(false); }).catch(() => setFailed(true)); }, []);
   usePoll(load, 30_000);
-  const accept = (k: string, label: string, on: boolean) => void send("POST", "network/diagnostics/accepted", { key: k, label, accepted: on }).then(load).catch(() => undefined);
-  if (!doc?.sfp?.length) return null;
+  const accept = (k: string, label: string, on: boolean) => void send("POST", "network/diagnostics/accepted", { key: k, label, accepted: on }).then(load).catch(() => setFailed(true));
+  if (!doc) return failed ? <Empty>{tx("Lecture du diagnostic impossible pour l'instant.")}</Empty> : null;
+  if (!doc.sfp?.length) return <Empty>{tx("Aucun module SFP ne donne ses mesures.")}</Empty>;
   return <SfpModules list={doc.sfp} findings={doc.findings} admin={admin} accept={accept} />;
 }
 
-/** The error counters of the ports (received and sent errors, packets dropped), once the source gives them */
-function PortErrors({ doc }: Readonly<{ doc?: { known: boolean; ports: PortError[] } }>) {
-  const th = "px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wider text-dim";
+const NO_PORTS: PortError[] = [];
+const inError = (p: PortError) => p.rx_errors + p.tx_errors > 0;
+const PORT_FACETS: Facet<PortError>[] = [
+  { key: "state", label: tx("État"), get: (p) => (inError(p) ? "errors" : "drops"), name: (v) => (v === "errors" ? tx("En erreur") : tx("Paquets perdus seulement")), order: ["errors", "drops"], tone: (v) => (v === "errors" ? "warn" : "off") },
+  { key: "device", label: tx("Équipement"), get: (p) => p.device },
+];
+const portText = (p: PortError) => `${p.device} ${p.port ?? ""}`;
+const portKey = (p: PortError, k: string): string | number => {
+  switch (k) {
+    case "device": return p.device.toLowerCase();
+    case "port": return p.port ?? -1;
+    case "rx_errors": case "tx_errors": case "rx_dropped": case "tx_dropped": return p[k];
+    case "started": case "last_at": return p[k] ?? 0;
+    default: return -(p.rx_errors + p.tx_errors);   // as it opens: the most errors first
+  }
+};
+
+const PORT_HELP = tx("Comprendre ce tableau\n**Erreurs reçues / émises**\tpaquet abîmé : câble, prise ou module à vérifier\n**Perdus reçus / émis**\tpaquet jeté par l'équipement, souvent un port saturé ou du multicast : le câble n'est en général pas en cause\n**Compté depuis**\tdémarrage de l'équipement : ses compteurs repartent alors de zéro\n**Dernière erreur**\tdernière hausse vue par MyServices, à 5 min près ; les erreurs d'avant le début du suivi ne sont pas datées\n**Ligne grisée**\taucune erreur sur ce port, seulement des paquets perdus");
+
+/** When the errors of a port last rose; failing that, none seen (since when: in the bubble) */
+function LastError({ p }: Readonly<{ p: PortError }>) {
+  if (p.last_at) return <span className="text-txt">{dateTime(p.last_at * 1000)} <b className="text-warn">+{(p.last_gain ?? 0).toLocaleString()}</b></span>;
+  if (!p.watched) return <Dim>-</Dim>;
+  return <span className="text-dim" title={tx("aucune depuis le {0}", dateTime(p.watched * 1000))}>{tx("aucune vue")}</span>;
+}
+
+/** A number of dropped packets: readable even on a greyed row, only the zeros fade */
+const Dropped = ({ n }: Readonly<{ n: number }>) => <td className={`px-3 py-2 ${n ? "text-txt" : "text-dim"}`}>{n.toLocaleString()}</td>;
+
+/** The error counters of the ports (received and sent errors, packets dropped), once the source gives them. A port that only dropped packets is greyed: that is often normal */
+export function PortErrors({ doc }: Readonly<{ doc?: { known: boolean; ports: PortError[] } }>) {
+  const ports = doc?.ports ?? NO_PORTS;
+  const f = useFilter(ports, PORT_FACETS, portText), filters = useListFilters(f, { placeholder: tx("Équipement, port…") });
+  const { sorted, ...sort } = useSort(f.shown, portKey, "errors"), edge = clip(!!filters.panel);
   let body: React.ReactNode;
   if (!doc?.known) body = <p className="px-4 py-3 text-sm text-dim">{tx("En attente de MynetworK : sa route card-devices ne transmet pas encore les compteurs d'erreurs des ports (rx_errors, tx_errors, paquets perdus).")}</p>;
-  else if (!doc.ports.length) body = <p className="flex items-center gap-2 px-4 py-3 text-sm text-ok"><CircleCheck size={16} aria-hidden />{tx("Aucune erreur sur les ports.")}</p>;
+  else if (!ports.length) body = <p className="flex items-center gap-2 px-4 py-3 text-sm text-ok"><CircleCheck size={16} aria-hidden />{tx("Aucune erreur sur les ports.")}</p>;
+  else if (!sorted.length) body = <p className="px-4 py-3 text-sm text-dim">{tx("Rien pour ce filtre.")}</p>;
   else body = (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] border-collapse text-sm tabular-nums">
-        <thead><tr className="border-b border-line">
-          <th className={`${th} !px-4`}>{tx("Équipement")}</th><th className={th}>{tx("Port")}</th><th className={th}>{tx("Erreurs reçues")}</th><th className={th}>{tx("Erreurs émises")}</th><th className={th}>{tx("Perdus en réception")}</th><th className={th}>{tx("Perdus en émission")}</th>
+      <table className={`${TABLE} tabular-nums`}>
+        <Cols widths={ERROR_COLS} />
+        <thead><tr>
+          <Th k="device" sort={sort} className="!px-4">{tx("Équipement")}</Th><Th k="port" sort={sort}>{tx("Port")}</Th><Th k="rx_errors" sort={sort}>{tx("Erreurs reçues")}</Th><Th k="tx_errors" sort={sort}>{tx("Erreurs émises")}</Th><Th k="rx_dropped" sort={sort}>{tx("Perdus reçus")}</Th><Th k="tx_dropped" sort={sort}>{tx("Perdus émis")}</Th><Th k="started" sort={sort}>{tx("Compté depuis")}</Th><Th k="last_at" sort={sort}>{tx("Dernière erreur")}</Th>
         </tr></thead>
         <tbody className="[&>tr:nth-child(even)]:bg-bg/50 [&>tr]:border-b [&>tr]:border-line/60">
-          {doc.ports.map((p) => (
-            <tr key={`${p.mac}/${p.port}`}>
-              <td className="px-4 py-2 font-semibold">{p.device}</td><td className="px-3 py-2">{p.port ?? "-"}</td>
+          {sorted.map((p) => (
+            <tr key={`${p.mac}/${p.port}`} className={inError(p) ? "" : "text-dim"}>
+              <td className={`px-4 py-2 ${inError(p) ? "font-semibold" : ""}`}>{p.device}</td><td className="px-3 py-2">{p.port ?? "-"}</td>
               <td className={`px-3 py-2 ${p.rx_errors ? "font-bold text-warn" : ""}`}>{p.rx_errors.toLocaleString()}</td><td className={`px-3 py-2 ${p.tx_errors ? "font-bold text-warn" : ""}`}>{p.tx_errors.toLocaleString()}</td>
-              <td className="px-3 py-2">{p.rx_dropped.toLocaleString()}</td><td className="px-3 py-2">{p.tx_dropped.toLocaleString()}</td>
+              <Dropped n={p.rx_dropped} /><Dropped n={p.tx_dropped} />
+              <td className="whitespace-nowrap px-3 py-2">{p.started ? dateTime(p.started * 1000) : "-"}</td><td className="whitespace-nowrap px-3 py-2"><LastError p={p} /></td>
             </tr>
           ))}
         </tbody>
@@ -286,11 +323,14 @@ function PortErrors({ doc }: Readonly<{ doc?: { known: boolean; ports: PortError
     </div>
   );
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
-      <div className="flex flex-wrap items-center gap-3 border-b border-line/60 bg-bg px-4 py-3">
+    <section className={`${edge.card} rounded-2xl border border-line bg-card shadow-sm`}>
+      <div className={`${edge.head} flex flex-wrap items-center gap-3 border-b border-line/60 bg-bg px-4 py-3`}>
         <h3 className="font-bold">{tx("Erreurs de ports")}</h3>
-        <Dim>{tx("erreurs en réception et en émission, par port, depuis le dernier démarrage de l'équipement")}</Dim>
+        {ports.length > 0 && <Count n={sorted.length} tone="off" />}
+        <button type="button" data-tip-large="" title={PORT_HELP} aria-label={tx("Comprendre ce tableau")} className="inline-flex cursor-help text-dim hover:text-link"><Info size={16} aria-hidden /></button>
+        {ports.length > 0 && filters.tools}
       </div>
+      {filters.panel}
       {body}
       {doc?.known && <p className="border-t border-line/60 px-4 py-2 text-xs text-dim">{tx("Une hausse d'au moins 10 erreurs par rapport à un relevé de 10 min à 2 h plus tôt devient un constat (à corriger dès 1 000). Les paquets perdus ne déclenchent rien : un port saturé ou du multicast en perd normalement.")}</p>}
     </section>

@@ -1,6 +1,6 @@
-// « Cloudflare »: what to improve, the domains side by side, their traffic, what the firewall did, what the server behind answered, the DNS queries,
-// and each name checked against the reverse proxy that serves it.
-import { useMemo, useState } from "react";
+// « Cloudflare »: what to improve, the domains side by side, their traffic, what the firewall did, what the server behind answered, and the DNS queries.
+// Each name checked against the reverse proxy that serves it: on DNS › Domains.
+import { useState } from "react";
 import { Plug } from "lucide-react";
 import type { Snapshot } from "../api";
 import { InfoNote } from "../components/InfoNote";
@@ -8,16 +8,16 @@ import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { readConnector, RereadButton } from "../components/Reread";
 import { StatTile } from "../components/StatTile";
 import { Badge, Chip, Empty, TableCard } from "../components/ui";
-import { FilterTag, useListFilters } from "../components/ListFilters";
+import { FilterTag } from "../components/ListFilters";
 import { appIcon } from "../lib/appIcons";
-import { actionLine, advice, answerLines, bestZone, cacheLine, CHECK_ORDER, cloudflareChecks, cloudflareZones, countryName, dnsOnly, isTrouble, LINES, niceMax, originLine, pathLine, queryTypeName, settingText, SETTINGS, sourceName, trafficOf, trendOf, type AnswerLine, type Check } from "../lib/cloudflare";
-import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
+import { actionLine, advice, answerLines, cacheLine, cloudflareChecks, cloudflareZones, countryName, dnsOnly, isTrouble, LINES, niceMax, originLine, pathLine, queryTypeName, settingText, SETTINGS, sourceName, trafficOf, trendOf, type AnswerLine } from "../lib/cloudflare";
+import { useSort } from "../lib/filter";
 import { bytes } from "../lib/format";
 import { LOCALE, tx } from "../lib/i18n";
-import { usePageView } from "../lib/route";
+import { goTo, usePageView } from "../lib/route";
 import type { CloudflareLine, CloudflarePeriod, CloudflarePoint, CloudflarePeriodKey, CloudflareZone } from "../types";
 
-const VIEWS = ["overview", "compare", "traffic", "security", "origin", "dns", "checks"] as const;
+const VIEWS = ["overview", "compare", "traffic", "security", "origin", "dns"] as const;
 const FRAME = "overflow-hidden rounded-2xl border border-line bg-card shadow-sm";
 const STRIP = "flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line bg-bg px-4 py-3";
 const fmt = (n: number) => n.toLocaleString(LOCALE);
@@ -58,7 +58,7 @@ function Overview({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZ
       <div className="flex flex-wrap gap-2.5">
         <StatTile n={zones.length} label={tx("domaines")} sub={tx("{0} proxifiés", zones.filter((z) => !dnsOnly(z)).length)} />
         <StatTile n={toFix} label={tx("réglages à corriger")} tone={toFix ? "warn" : "ok"} />
-        <StatTile n={checks} label={tx("noms à vérifier")} tone={checks ? "warn" : "ok"} onClick={() => { location.hash = "cloudflare/checks"; }} />
+        <StatTile n={checks} label={tx("noms à vérifier")} tone={checks ? "warn" : "ok"} onClick={snap.data.dns && goTo("dns/domains")} />
         <StatTile n={fmt(requests)} label={tx("requêtes sur 7 jours")}><Spark points={week} of={(p) => p.requests} /></StatTile>
         <StatTile n={share(sum(zones, (t) => t.threats), requests)} label={tx("de requêtes classées comme menaces")} hint={tx("Cloudflare les classe comme menaces, sans dire ici lesquelles ont été bloquées.")}><Spark points={week} of={(p) => p.threats} /></StatTile>
       </div>
@@ -86,42 +86,27 @@ function Overview({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZ
   );
 }
 
-function Compare({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZone[] }>) {
-  const [chosen, setChosen] = useState<string | null>(null), [onlyGaps, setOnlyGaps] = useState(false);
-  const best = zones[bestZone(zones)], ref = zones.find((z) => z.name === chosen) ?? best;
-  const gap = (z: CloudflareZone, key: string) => z !== ref && !dnsOnly(z) && settingText(z, key) !== settingText(ref, key);
-  const gaps = SETTINGS.filter((s) => zones.some((z) => gap(z, s.key)));
-  const rows = onlyGaps ? gaps : SETTINGS;
-  const look = (z: CloudflareZone, key: string) => {
-    if (dnsOnly(z)) return "italic text-dim";
-    return gap(z, key) ? "font-semibold text-warn" : "";
-  };
+function DomainSettings({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZone[] }>) {
+  const look = (z: CloudflareZone) => (dnsOnly(z) ? "italic text-dim" : "");
   return (
     <>
-      <Head title={tx("Comparer les domaines")} snap={snap} />
-      <InfoNote>{tx("Clique sur un domaine pour en faire la référence : les réglages qui s'en écartent passent en orange. Un domaine « DNS seul » est grisé, car ses réglages ne s'appliquent à rien.")}</InfoNote>
+      <Head title={tx("Réglages des domaines")} snap={snap} />
       <section className={FRAME}>
-        <div className={STRIP}>
-          <h3 className="font-bold">{tx("Réglages")}</h3>
-          <FilterTag on={onlyGaps} count={gaps.length} label={tx("Écarts seulement")} onClick={() => setOnlyGaps(!onlyGaps)} />
-        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm tabular-nums">
             <thead><tr className="border-b border-line text-left text-xs text-muted">
               <th className="px-4 py-2 font-semibold">{tx("Réglage")}</th>
               {zones.map((z) => (
-                <th key={z.name} className={`px-4 py-2 font-semibold ${z === ref ? "shadow-[inset_0_-2px_0_rgb(var(--link))]" : ""}`}>
-                  <button type="button" aria-pressed={z === ref} onClick={() => setChosen(z.name)} className="whitespace-nowrap text-left text-sm font-semibold text-txt hover:text-link">
-                    {z.name}<span className={`block text-xs font-normal ${z === ref ? "text-link" : "text-dim"}`}>{z === ref ? tx("référence") : z.plan}{dnsOnly(z) ? `, ${tx("DNS seul")}` : ""}</span>
-                  </button>
+                <th key={z.name} className="whitespace-nowrap px-4 py-2 text-sm font-semibold text-txt" title={dnsOnly(z) ? tx("DNS seul : ces réglages ne s'appliquent à rien") : undefined}>
+                  {z.name}<span className="block text-xs font-normal text-dim">{z.plan}{dnsOnly(z) ? `, ${tx("DNS seul")}` : ""}</span>
                 </th>
               ))}
             </tr></thead>
             <tbody className="[&>tr:nth-child(even)]:bg-bg/50">
-              {rows.map((s) => (
+              {SETTINGS.map((s) => (
                 <tr key={s.key}>
                   <td className="whitespace-nowrap px-4 py-2">{s.label}</td>
-                  {zones.map((z) => <td key={z.name} className={`whitespace-nowrap px-4 py-2 font-mono ${look(z, s.key)}`}>{settingText(z, s.key)}</td>)}
+                  {zones.map((z) => <td key={z.name} className={`whitespace-nowrap px-4 py-2 font-mono ${look(z)}`}>{settingText(z, s.key)}</td>)}
                 </tr>
               ))}
               <tr><td className="whitespace-nowrap px-4 py-2">{tx("DNS proxifiés")}</td>{zones.map((z) => <td key={z.name} className="whitespace-nowrap px-4 py-2 font-mono">{z.dns ? `${z.dns.proxied} / ${z.dns.total}` : "?"}</td>)}</tr>
@@ -367,7 +352,7 @@ function Origin({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZon
 }
 
 function Dns({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZone[] }>) {
-  const { head, p } = useScope(zones, tx("DNS"), snap);
+  const { head, p } = useScope(zones, tx("Requêtes DNS"), snap);
   if (!p) return <>{head}<NoReading /></>;
   const d = p.dns, missing = count(d.codes, "NXDOMAIN"), fine = count(d.codes, "NOERROR");
   return (
@@ -387,64 +372,17 @@ function Dns({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZone[]
   );
 }
 
-const TONE: Record<Check["tone"], "ok" | "warn" | "bad" | "off"> = { ok: "ok", info: "off", warn: "warn", bad: "bad" };
-
-const CHECK_SORT: Record<string, (c: Check) => string | number> = { name: (c) => c.name, record: (c) => c.record, via: (c) => c.via ?? "", machine: (c) => c.machine ?? "", code: (c) => c.code ?? 0, tone: (c) => CHECK_ORDER.indexOf(c.tone) };
-const checkKey = (c: Check, key: string) => CHECK_SORT[key](c);
-
-const TONE_LABEL: Record<Check["tone"], string> = { ok: tx("OK"), info: tx("pour info"), warn: tx("à vérifier"), bad: tx("en panne") };
-const RECORD_LABEL: Record<Check["record"], string> = { proxied: tx("Proxifié"), dns: tx("DNS seul"), none: tx("Absent") };
-const CHECK_FACETS: Facet<Check>[] = [
-  { key: "tone", label: tx("État"), get: (c) => c.tone, name: (v) => TONE_LABEL[v as Check["tone"]], order: CHECK_ORDER, tone: (v) => TONE[v as Check["tone"]] },
-  { key: "zone", label: tx("Domaine"), get: (c) => c.zone },
-  { key: "record", label: "Cloudflare", get: (c) => c.record, name: (v) => RECORD_LABEL[v as Check["record"]] },
-  { key: "via", label: tx("Servi par"), get: (c) => c.via ?? "" },
-  { key: "machine", label: tx("Machine"), get: (c) => c.machine ?? "" },
-];
-const checkText = (c: Check) => [c.name, c.via, c.machine, c.code, ...c.notes].join(" ");
-const TROUBLE: Check["tone"][] = ["bad", "warn"];
-
-function Checks({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZone[] }>) {
-  const all = useMemo(() => cloudflareChecks(zones, snap.data.hosts), [zones, snap.data.hosts]);
-  const count = (t: Check["tone"]) => all.filter((c) => c.tone === t).length, trouble = all.filter(isTrouble).length;
-  const f = useFilter(all, CHECK_FACETS, checkText), filters = useListFilters(f, { placeholder: tx("Chercher un nom") });
-  const sort = useSort(f.shown, checkKey, "tone");
-  const show = (sel: Selected) => { f.setQuery(""); f.setSel(sel); };   // a figure clicked: the lines it counts, nothing else narrowing them
-  const picked = (f.sel.tone ?? []).join(), tile = (tones: Check["tone"][]) => ({ pressed: picked === tones.join(), onClick: () => show({ tone: tones }) });
-  return (
-    <>
-      <Head title={tx("Vérification")} snap={snap} />
-      <div className="flex flex-wrap gap-2.5">
-        <StatTile n={all.length} label={tx("noms vérifiés")} pressed={!f.active} onClick={() => show({})} />
-        <StatTile n={trouble} label={tx("Alertes")} tone={trouble ? "warn" : "ok"} {...tile(TROUBLE)} />
-        <StatTile n={count("bad")} label={tx("en panne")} tone={count("bad") ? "bad" : "ok"} {...tile(["bad"])} />
-        <StatTile n={count("ok")} label={tx("sans souci")} tone="ok" {...tile(["ok"])} />
-      </div>
-      {!snap.data.hosts.some((h) => h.type === "proxy" || h.vhost_domains?.length) && <InfoNote tone="warn" open>{tx("Aucun reverse proxy lu : relie NPM, ou lis la machine Apache ou nginx par SSH ou agent, pour que cette vérification serve vraiment.")}</InfoNote>}
-      <TableCard zebra title={tx("Noms")} tone="info" count={sort.sorted.length} sort={sort} tools={filters.tools} panel={filters.panel} empty={<Empty>{f.active ? tx("Aucun nom avec ces filtres.") : tx("Rien à signaler.")}</Empty>}
-        cols={[{ label: tx("Nom"), k: "name" }, { label: "Cloudflare", k: "record" }, { label: tx("Servi par"), k: "via" }, { label: tx("Machine"), k: "machine" }, { label: tx("Réponse"), k: "code" }, { label: tx("État"), k: "tone" }]}
-        rows={sort.sorted.map((c) => [
-          <div key="n" className="min-w-0"><b className="font-semibold">{c.name}</b>{c.notes.map((n) => <div key={n} className="whitespace-normal text-xs text-muted">{n}</div>)}</div>,
-          <Badge key="r" outline tone={c.record === "proxied" ? "ok" : "off"}>{RECORD_LABEL[c.record]}</Badge>,
-          c.via ?? "-", c.machine ?? "-", <span key="c" className="font-mono">{c.code ?? "-"}</span>,
-          <Badge key="t" outline tone={TONE[c.tone]}>{TONE_LABEL[c.tone]}</Badge>,
-        ])} />
-    </>
-  );
-}
-
 export function Cloudflare({ snap, route }: Readonly<{ snap: Snapshot; route: string }>) {
   const view = usePageView(route, "cloudflare", VIEWS, "overview"), zones = cloudflareZones(snap);
   if (!zones.length) return <div className="py-4"><Empty>{tx("Aucun domaine lu : regarde l'état du connecteur Cloudflare dans Connecteurs.")}</Empty></div>;
   return (
     <div className="flex flex-col gap-5 py-4">
       {view === "overview" && <Overview snap={snap} zones={zones} />}
-      {view === "compare" && <Compare snap={snap} zones={zones} />}
+      {view === "compare" && <DomainSettings snap={snap} zones={zones} />}
       {view === "traffic" && <Traffic snap={snap} zones={zones} />}
       {view === "security" && <Security snap={snap} zones={zones} />}
       {view === "origin" && <Origin snap={snap} zones={zones} />}
       {view === "dns" && <Dns snap={snap} zones={zones} />}
-      {view === "checks" && <Checks snap={snap} zones={zones} />}
     </div>
   );
 }

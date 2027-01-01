@@ -1,4 +1,4 @@
-// The « To watch » table of the Security page: the findings, one row per problem instead of one per thing. Public sites that share
+// The tables of the Security page: the findings, one row per problem instead of one per thing. Public sites that share
 // a gap make one row (« No HSTS, 5 sites »), machines whose SSH server has the same weak setting make one row; the rest stays one
 // row each. Red first, then in the order of the areas.
 import { plural, tx } from "./i18n";
@@ -43,4 +43,20 @@ export function watchRows(findings: Finding[]): WatchRow[] {
   const rest = findings.filter((f) => f.area !== "sites" && f.area !== "ssh").map(single);
   return [...rest, ...siteRows(sites), ...sameRows(ssh, (n) => plural(n, "machine"))]
     .sort((a, b) => Number(b.sev === "bad") - Number(a.sev === "bad") || AREAS.indexOf(a.area) - AREAS.indexOf(b.area) || b.items.length - a.items.length);
+}
+
+const NAMED = 3;
+/** What a row of several attacks names: the addresses when they are known, else the titles; the first ones, and how many more */
+function attackNames(items: Finding[]): string {
+  const all = [...new Set(items.flatMap((f) => f.ips ?? [f.title]))];
+  return all.slice(0, NAMED).join(", ") + (all.length > NAMED ? ` +${all.length - NAMED}` : "");
+}
+
+/** The attacks, one row per kind: tens of addresses that try the same thing are one thing to follow, each in the detail. Red first, then the most numerous */
+export function attackRows(findings: Finding[]): WatchRow[] {
+  const by = new Map<string, Finding[]>();
+  for (const f of findings) if (f.attack) by.set(f.attack, [...(by.get(f.attack) ?? []), f]);
+  return [...by].map(([kind, items]): WatchRow => (items.length === 1 ? single(items[0])
+    : { key: `attack/${kind}`, sev: items.some((f) => f.sev === "bad") ? "bad" : "warn", area: items[0].area, title: kind, sub: plural(items.length, "attaque"), detail: attackNames(items), fix: items[0].fix, items }))
+    .sort((a, b) => Number(b.sev === "bad") - Number(a.sev === "bad") || b.items.length - a.items.length);
 }

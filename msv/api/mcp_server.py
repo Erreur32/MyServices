@@ -519,7 +519,7 @@ TOOLS = {
                         {**OBJ, "properties": {"machine": {"type": "string", "description": "nom ou IP de la machine"},
                                                "problems_only": {"type": "boolean", "description": "seulement les machines avec un conteneur malade, qui redémarre ou un problème"},
                                                "states": {"type": "boolean", "description": "ajouter l'état « docker ps » de chaque conteneur"}}}, t_containers),
-    "get_availability": ("read", "Disponibilité des services, machines et sondes sur 1 à 90 jours : taux, nombre de relevés en panne, temps de "
+    "get_availability": ("read", "Disponibilité des services, machines et sondes sur 1 à 90 jours : taux, nombre de coupures et leur durée, redémarrages, temps de "
                          "réponse moyen, dernier état ; les pires d'abord.",
                          {**OBJ, "properties": {"days": {"type": "integer", "minimum": 1, "maximum": 90},
                                                 "query": {"type": "string", "description": "texte cherché (nom, machine, cible)"},

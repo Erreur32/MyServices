@@ -44,11 +44,20 @@ describe("sub-pages of Security", () => {
   });
   it("Fail2ban: the same troubles and figures on every tab, no link of a tab to itself", () => {
     const first = show("#security/fail2ban", full()), bans = show("#security/fail2ban/bannissements", full());
-    for (const html of [first, bans]) for (const t of ["1 menace active", "Une IP attaque plusieurs services : 203.0.113.5", "1 problème du pare-feu", 'href="#security/fail2ban/pare-feu"', "bannissements en 24 h"]) expect(html, t).toContain(t);
+    for (const html of [first, bans]) for (const t of ["1 problème du pare-feu", 'href="#security/fail2ban/pare-feu"', "bannissements en 24 h"]) expect(html, t).toContain(t);
     expect(first).toContain("Menaces actives");
+    expect(first).not.toContain("1 menace active");   // its table says it
+    expect(bans).toContain("1 menace active");
     expect(first).not.toContain('href="#security/fail2ban/apercu"');
     expect(bans).toContain('href="#security/fail2ban/apercu"');
     for (const t of ["198.51.100.7", "Voir les 5 suivants"]) expect(bans, t).toContain(t);
+  });
+  it("Fail2ban: threats of a kind share one row, folded, their bans added up", () => {
+    const s = full(), threat = (n: number) => ({ key: `t${n}`, kind: "ip_escalation", ips: [`203.0.113.${n}`], ip_count: 1, jails: ["sshd"], bans: 100 });
+    Object.assign(s.data.security![0], { threats: [1, 2, 3, 4, 5, 6, 7].map(threat) });
+    const html = show("#security/fail2ban", s);
+    for (const t of ["IP sur plusieurs jails · 7", 'aria-expanded="false"', ">+2<", ">700<"]) expect(html, t).toContain(t);
+    expect(html).not.toContain(">100<");
   });
   it("Fail2ban: a source that does not answer is told, with the way to its connector", () => {
     const s = full();
@@ -78,13 +87,28 @@ describe("sub-pages of Security", () => {
     const html = show("#security/overview", full());
     for (const t of ["Wazuh", "agents actifs", "Sites exposés", "Certificats", "Quoi faire"]) expect(html, t).toContain(t);
   });
+  it("Diagnostic: what is set wrong, the attacks and the ignored points each in their tab", () => {
+    const ATTACK = "Une IP attaque plusieurs services", fix = show("#security/overview", full()), attacks = show("#security/overview/attacks", full());
+    expect(fix).not.toContain(ATTACK);
+    expect(attacks).toContain(ATTACK);
+    expect(attacks).not.toContain("broken.example.test</b>");
+    for (const html of [fix, attacks]) expect(html).toContain("agents actifs");   // the figures stay on every tab
+    expect(show("#security/overview/ignored", full(["certs:*"]))).toContain("Vérification coupée");
+  });
+  it("Diagnostic: nothing to fix is said; a reader has no « Ignored » tab", () => {
+    const calm = snapOf("viewer") as unknown as { data: Record<string, unknown> };
+    Object.assign(calm.data, { hosts: [], network: [], machine_list: [] });
+    const html = show("#security/overview/ignored", calm as unknown as Snapshot);
+    expect(html).toContain("Rien à corriger.");
+    expect(html).not.toContain("Ignorés");
+  });
 });
 
 describe("lists of Security", () => {
   it("exposed sites: the one with the most gaps first, sorted by a column", () => {
     const html = show("#security/sites");
     before(html, "weak.example.test", "good.example.test");
-    for (const t of ['aria-sort="descending"', "Manques", "Contrôles", "Ne plus vérifier"]) expect(html, t).toContain(t);
+    for (const t of ['aria-sort="descending"', "Ce qui manque", "HTTPS non forcé", "Tout est bon", "contrôles non lus", 'aria-label="Rechercher"', "Ne plus vérifier"]) expect(html, t).toContain(t);
   });
   it("SSH access: the weak settings first, the failures read", () => {
     const html = show("#security/access");

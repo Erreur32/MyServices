@@ -19,6 +19,11 @@ describe("home page figures", () => {
     expect([k.machines, k.machinesUp, k.machinesOff]).toEqual([3, 2, 1]);
   });
 
+  it("names the machines whose health is not good", () => {
+    const k = keyCounts(snap([m("a", true)], { "10.0.0.1": "ok", "10.0.0.2": "warn" }));
+    expect([k.health, k.healthOk, k.unhealthy]).toEqual([2, 1, ["x"]]);
+  });
+
   it("the title follows the alerts", () => {
     const s = snap([m("a", true)]);
     expect(homeStory(s, []).tone).toBe("ok");

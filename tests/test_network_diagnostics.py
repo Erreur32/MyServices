@@ -3,6 +3,7 @@
   python3 -m unittest discover -s tests
 """
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -87,11 +88,9 @@ class More(unittest.TestCase):
         self.assertEqual(self.codes([d]), sorted([("mesh", "warn"), ("temp", "warn"), ("reboot", "info"), ("clients", "info")]))
         self.assertEqual(self.codes([{**d, "general_temperature": 95, "uplink": {}, "uptime": 99999, "num_sta": 3}]), [("temp", "bad")])
 
-    def test_latency_a_wired_device_should_not_have(self):
-        clients = [{"ip": "10.0.0.7", "wired": True}]
-        scan = [{"ip": "10.0.0.7", "status": "online", "ping_ms": 80}, {"ip": "10.0.0.8", "status": "online", "ping_ms": 80}, {"ip": "10.0.0.9", "status": "online", "ping_ms": 500},
-                {"ip": "10.0.0.10", "status": "offline", "ping_ms": 900}]
-        self.assertEqual(self.codes([], clients, scan), sorted([("latency_wired", "warn"), ("latency", "info")]))
+    def test_a_slow_answer_to_the_scan_is_not_a_finding(self):
+        scan = [{"ip": "10.0.0.7", "status": "online", "ping_ms": 900}]
+        self.assertEqual(self.codes([], [{"ip": "10.0.0.7", "wired": True}], scan), [])
 
 
 class OkPorts(unittest.TestCase):
@@ -240,6 +239,31 @@ class ErrorRise(unittest.TestCase):
         self.assertEqual(len(s), 2)
         s = nd.error_samples(s, self.dev(4), 20000)
         self.assertEqual([x["at"] for x in s], [20000])
+
+    def test_last_error_dated_from_the_first_reading_on(self):
+        marks = nd.error_marks({}, self.dev(100), 1000)
+        self.assertEqual(marks, {"bb|9": {"n": 100, "since": 1000}})   # what was there before cannot be dated
+        self.assertEqual(nd.error_marks(marks, self.dev(100), 1300), marks)
+        marks = nd.error_marks(marks, self.dev(112), 1600)
+        self.assertEqual(marks["bb|9"], {"n": 112, "since": 1000, "at": 1600, "gain": 12})
+        self.assertEqual(nd.error_marks(marks, [], 1900), marks)   # source silent: nothing forgotten
+        self.assertEqual(nd.error_marks(marks, self.dev(0), 2000)["bb|9"], {"n": 0, "since": 1000, "at": 1600, "gain": 12})   # restarted, no new error
+        self.assertEqual(nd.error_marks(marks, self.dev(3), 2000)["bb|9"]["gain"], 3)   # restarted, 3 since
+
+    def test_dates_given_with_the_ports(self):
+        dev = [{**self.dev(112)[0], "uptime": 600}]
+        got = nd.port_errors(dev, {"bb|9": {"n": 112, "since": 1000, "at": 1600, "gain": 12}}, 2000)["ports"][0]
+        self.assertEqual([got[k] for k in ("started", "last_at", "last_gain", "watched")], [1400, 1600, 12, 1000])
+        self.assertEqual([nd.port_errors(self.dev(1))["ports"][0][k] for k in ("started", "last_at")], [None, None])
+
+    def test_marks_kept_in_their_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = nd.marks_file(tmp)
+            nd.record_errors(f, self.dev(1), 1000)
+            nd.record_errors(f, self.dev(4), 1300)
+            self.assertEqual(nd.read_marks(f)["bb|9"]["at"], 1300)
+            f.write_text("[broken", encoding="utf-8")
+            self.assertEqual(nd.read_marks(f), {})
 
     def test_errors_sorted_before_drops(self):
         dev = [{"name": "SW", "mac": "bb", "port_table": [{"port_idx": 4, "rx_errors": 0, "tx_errors": 0, "rx_dropped": 0, "tx_dropped": 1772743}, {"port_idx": 9, "rx_errors": 109, "tx_errors": 0}]}]

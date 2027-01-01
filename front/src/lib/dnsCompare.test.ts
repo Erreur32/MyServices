@@ -31,10 +31,17 @@ describe("DNS comparison", () => {
     expect(find(rows, "app.lan.maison.fr")).toMatchObject({ cloud: "wildcard", tone: "ok", lan: true });
     expect(find(rows, "blog.maison.fr").lan).toBe(false);
   });
-  it("a site down behind a wildcard is no DNS alert, the same site behind its own proxied record is", () => {
-    const down = { public: { code: 502 } } as Partial<Host>;
-    expect(find(dnsCompare(g(), [host(["app.lan.maison.fr"], "home", [], { lan_only: true, ...down })], machines, zones, []), "app.lan.maison.fr").tone).toBe("ok");
-    expect(find(dnsCompare(g(), [host(["blog.maison.fr"], "home", [], down)], machines, zones, []), "blog.maison.fr").tone).toBe("bad");
+  it("a site down is an alert behind its own record as behind a wildcard; what is only good to know of a wildcard is left out", () => {
+    const down = { public: { code: 502 } } as Partial<Host>, one = (name: string, o: Partial<Host>) => find(dnsCompare(g(), [host([name], "home", [], o)], machines, zones, []), name);
+    expect(one("app.lan.maison.fr", { lan_only: true, ...down })).toMatchObject({ cloud: "wildcard", tone: "bad", verdict: "répond 502" });
+    expect(one("blog.maison.fr", down).tone).toBe("bad");
+    expect(one("app.lan.maison.fr", {})).toMatchObject({ tone: "ok", verdict: "" });
+  });
+  it("a site of Apache or nginx with no Cloudflare record is listed, one kept for the LAN is not", () => {
+    const vhost = (name: string, o: object = {}) => ({ type: "local", vhost_domains: [name], vhost_server: "apache", enabled: true, ...o }) as unknown as Host;
+    const rows = dnsCompare(g(), [vhost("wiki.maison.fr", { public_ok: true }), vhost("nas.maison.fr", { lan_only: true })], machines, zones, []);
+    expect(find(rows, "wiki.maison.fr")).toMatchObject({ npm: "apache", cloud: "none", tone: "warn", note: "" });
+    expect(rows.map((r) => r.name)).not.toContain("nas.maison.fr");
   });
   it("a host kept for the LAN but proxied by Cloudflare asks for a look", () => {
     const rows = dnsCompare(g(), [host(["blog.maison.fr"], "home", [], { lan_only: true, cloudflare: false })], machines, zones, []);

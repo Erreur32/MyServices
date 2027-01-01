@@ -1,4 +1,4 @@
-// The cards of a page that gathers one family of services (« IA et agents », « Vidéo et caméras »): the connectors of the family first,
+// The cards of a page that gathers one family of services (« IA et agents », « Domotique et caméras »): the connectors of the family first,
 // then the rows of Services of the family that none of them reads (« unread », with the connector to add when there is one). Nothing is
 // probed here: the state is the one of the Services row, the content the one the connector read.
 import type { Snapshot } from "../api";

@@ -11,6 +11,42 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.82.0 (2027-01-01)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Changed
+- **Services › System binaries shows the logo of each program**, in the list and in its details; a program without a known logo keeps its first letter.
+- **Services › System binaries in two views**: « By program », one line per program with the machines that have it and their versions (a click on a machine opens its sheet), or « By machine », one block per machine. Four columns in place of nine: the type is now three labels above the list, the service an agent works for sits under its name, and « running » is no longer said, only stopped, failed or disabled.
+- **Availability counts real outages**: how many and how long in all (« 2 · 22 min »), and when the last one began, in place of a number of « readings down ». The response time column is gone: open Uptime Kuma for it.
+- **A restart is never an outage up to 30 minutes**; longer without an answer, it is one, even when the machine booted at the end (a PC switched off for days used to count as available).
+- **Dashboard**: the disks and the memory of the machines move under « Reachable machines » (the machine is named when only one is at fault), and « Network health » takes their place: Internet line, UniFi devices, DNS servers. Nothing more is read.
+- **Network › Diagnostic no longer reports latency**: the page keeps to ports, links and equipment. The latency of each address stays in Network › Devices and Network › Scan.
+- **Network › Diagnostic, port errors**: a port that only dropped packets is greyed, the columns sort, and the list has a search and filters (in error, equipment). An icon next to the title explains each column.
+- **Network › Diagnostic, layout**: the columns of the three tables line up, equipment and port first. « Accepted findings » and « Ports OK » are labels to click, like the other filters, in place of checkboxes.
+- **Network › UniFi has three tabs**: « Equipment », « Cards » (the front panels) and « SFP modules ». The cards no longer fold: they are only read while their tab is open, and the « Hardware view » box, which only changed a background colour, is gone.
+- **DNS › Domains is lighter and grouped by domain**: one framed block per domain, the ones with something to look at first, with its DNS host said once; « By domain » turns it off. Five columns: the reason sits under the state, and one « Answers » column names only the servers that are wrong (all the answers in its bubble), in place of a column per server.
+- **DNS › Records no longer repeats Domains**: it opens on what is found here only (names that lead straight to a device, switched off or faulty records), grouped by domain; the records of an NPM host are one click away in the filters. A record missing somewhere says on which server.
+- **DNS › Records, fewer tabs**: « Sources of the check » is gone: the DNS servers are on DNS › Diagnostic, the NPM and Cloudflare on Connectors. « Custom rules » shows only when a rule is missing on a server.
+- **Cloudflare › Domain settings** (was « Compare domains »): the settings of each domain as they are, side by side. The reference domain, the gaps in orange and the « Gaps only » filter are gone.
+- **Cloudflare › Check is gone, DNS › Domains does its work**: it now also lists the alerts of the names covered by a wildcard record and the Apache or nginx sites with no Cloudflare record. « Names to check » on the Cloudflare overview and the old address (`#cloudflare/checks`) open it.
+- **Cloudflare › DNS is now called « DNS queries »**, not to be mistaken for the DNS menu. Its address does not change.
+- **« Smart home and cameras » is one menu entry** in place of two, with a single Diagnostic: the alerts of the house and of the cameras (never told twice for Netatmo and Tapo), their figures, the devices, then the video services. The camera pages keep their address and take their own title; `#stream` opens the Diagnostic.
+- **Security › Diagnostic in three tabs**, under the figures: « To fix » (sites, certificates, SSH, accounts, ports, firewall), « Attacks » (one line per kind, the addresses in its details, so that tens of threats no longer hide what is yours to correct) and « Ignored ».
+- **Security › Exposed sites shows only what is missing** on each site, or « All good »; every check is on hover. The list has a search and filters (what is missing, public access, machine).
+- **Security › Fail2ban, Diagnostic**: the active threats are told once, in their table, one row per kind that unfolds; the other tabs only give their number and the way there.
+
+### Added
+- **Outages explained from the page** (`#history/availability`, admins): a click on a row lists each outage, to say « It was planned » or « It was a restart », and to take it back. « Often off » is set there too: the machine leaves the averages and the alerts, past outages included.
+- **Date of the last error of a port** (Network › Diagnostic): when its errors last rose and by how much, followed in the background from this version on, and since when its counters run (start of the equipment). No extra call to UniFi.
+- **UniFi equipment at a glance** (Network › UniFi): one line per device in the order of the cabling (what is plugged into what, port and speed), with its load, temperature, ports in use, PoE given, clients, uptime and firmware. No extra call to UniFi.
+
+### Fixed
+- **SSH check of a Windows machine in another language than English**: an administrator account was said « not an administrator », because the group was looked for by its English name.
+- **UniFi devices counted as offline** in « Fleet in figures » while they were connected.
+- **Old data after a long stop**: one minute after it starts, MyServices runs the passes whose time went by while it was stopped (collection, watch, health, backups), one after the other. A quick restart runs none.
+- **Availability over 24 hours was empty** after MyServices had been stopped for more than a day, until the next collection.
+
 ## v0.81.1 (2026-12-31)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

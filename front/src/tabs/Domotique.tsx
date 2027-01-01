@@ -1,4 +1,5 @@
-// « Domotique »: the Diagnostic, then one sub-page per brand (Netatmo, Tapo), each shown only when its connector reads something.
+// « Domotique et caméras »: the Diagnostic of the whole entry, then one sub-page per brand (Netatmo, Tapo), each shown only when its connector reads
+// something. The camera pages of the same entry keep their own address (#stream/…, Video.tsx).
 import { Plug } from "lucide-react";
 import type { Snapshot } from "../api";
 import { Empty } from "../components/ui";

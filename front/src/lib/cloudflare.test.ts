@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CloudflarePeriod, CloudflareZone, Host } from "../types";
-import { advice, answerLines, bestZone, cloudflareChecks, countryName, dnsOnly, niceMax, originLine, pathLine, trafficOf, trendOf } from "./cloudflare";
+import { advice, answerLines, cloudflareChecks, countryName, dnsOnly, niceMax, originLine, pathLine, trafficOf, trendOf } from "./cloudflare";
 
 const zone = (name: string, settings: Partial<CloudflareZone["settings"]> = {}, records: [string, boolean][] = [[`www.${name}`, true]]): CloudflareZone => ({
   name, status: "active", paused: false, plan: "Free Website",
@@ -35,10 +35,9 @@ describe("advice", () => {
     expect(advice([{ ...zone("a.example"), traffic: traffic(50) }]).find((a) => a.key === "cache")).toBeUndefined();
     expect(advice([{ ...zone("a.example"), traffic: traffic(500) }]).find((a) => a.key === "cache")).toMatchObject({ tone: "info", who: ["a.example"] });   // Cloudflare keeps no HTML page by default
   });
-  it("picks the safest domain that serves traffic as the reference", () => {
-    const off = { ssl: "full", always_use_https: "off" };
-    expect(bestZone([zone("a.example", off), zone("b.example"), zone("c.example", {}, [["c.example", false]])])).toBe(1);
+  it("a domain with no proxied record is DNS only", () => {
     expect(dnsOnly(zone("c.example", {}, [["c.example", false]]))).toBe(true);
+    expect(dnsOnly(zone("a.example"))).toBe(false);
   });
 });
 

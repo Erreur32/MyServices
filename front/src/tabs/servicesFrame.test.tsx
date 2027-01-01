@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Snapshot } from "../api";
 import { groupServices } from "../lib/serviceGroups";
 import { ALWAYS, serviceKey, type HiddenMap } from "../lib/servicesHidden";
@@ -49,13 +49,26 @@ describe("System binaries on the page frame", () => {
   it("the head, the filters, then one table to sort, whose names open the sheet", () => {
     inOrder(show("#services/installed"), ["Binaires système", 'aria-label="Rechercher"', "aria-sort", "Ouvrir la fiche de croc"]);
   });
-  it("the service an agent works for has its own column, apart from the type", () => {
-    const item = (key: string, o: object) => ({ key, label: key, path: `/usr/local/bin/${key}`, version: "1.0", latest: "1.0", state: "ok", unit_state: null, ...o });
-    const health = { hosts: [{ id: "srv", name: "srv · 10.0.0.5", reachable: true, tools: { available: true, items: [item("hawser", { kind: "continu", hub: "dockhand", hub_label: "Dockhand" }), item("croc", { kind: "outil" })] } }] };
-    const html = renderToStaticMarkup(<ServicesInstalled snap={{ me: { role: "admin" }, data: { hosts: [] }, health } as unknown as Snapshot} />);
-    inOrder(html, [">Type<", ">Agent de<", ">Installé<"]);
-    inOrder(html, ["Ouvrir la fiche de hawser", ">en continu<", ">Dockhand<"]);
-    expect(html).not.toContain("agent de Dockhand");
+  const item = (key: string, o: object = {}) => ({ key, label: key, path: `/usr/local/bin/${key}`, version: "1.0", latest: "1.0", state: "ok", unit_state: null, kind: "outil", ...o });
+  const machine = (id: string, items: object[]) => ({ id, name: `${id} · 10.0.0.5`, reachable: true, tools: { available: true, items } });
+  const TWO = [machine("alpha", [item("hawser", { kind: "continu", hub: "dockhand", hub_label: "Dockhand", version: "0.9", state: "maj", unit_state: "active" }), item("croc")]),
+    machine("beta", [item("hawser", { kind: "continu", hub: "dockhand", hub_label: "Dockhand", unit_state: "disabled" }), item("croc")])];
+  const page = () => renderToStaticMarkup(<ServicesInstalled snap={{ me: { role: "admin" }, data: { hosts: [] }, health: { hosts: TWO } } as unknown as Snapshot} />);
+  it("by program: one line each, with its machines; the version is told once when it is the same everywhere", () => {
+    const html = page();
+    expect(html.match(/<tr class="border-t/g)).toHaveLength(2);
+    inOrder(html, [">hawser<", "Agent de", ">Dockhand<", "Ouvrir la fiche de hawser sur alpha", ">0.9<", "Ouvrir la fiche de hawser sur beta", ">désactivé<", "MAJ disponible · 1", "Ouvrir la fiche de croc sur alpha"]);
+    expect(html).not.toContain(">en marche<");
+  });
+  it("the types are labels of the header, with no need to open the filters", () => {
+    expect(page()).toMatch(/aria-pressed="false"[^>]*>(?:(?!<\/button>).)*En continu/);
+  });
+  it("by machine: one block per machine, the one with an update first", () => {
+    vi.stubGlobal("localStorage", { getItem: (k: string) => (k === "myservices.tools.byMachine" ? "1" : null) });
+    const html = page();
+    vi.unstubAllGlobals();
+    expect(html.match(/<tr class="border-t/g)).toHaveLength(4);
+    inOrder(html, [">alpha</b>", ">hawser<", ">beta</b>"]);
   });
   it("the GitHub quota is a figure, not a line above the page", () => {
     const html = renderToStaticMarkup(<ServicesInstalled snap={{ me: { role: "admin" }, data: { hosts: [] }, health: { hosts: [], tools_github: { at: 1, asked: 3, ok: 3, none: 0, refused: 0, quota: false, unreachable: false, remaining: 43, limit: 60, token: false } } } as unknown as Snapshot} />);

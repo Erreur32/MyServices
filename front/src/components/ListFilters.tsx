@@ -81,6 +81,11 @@ export function HeadTools<T>({ f, placeholder, open, setOpen, extra, aside, sear
   );
 }
 
+/** The labels of a question, one per answer */
+function FacetTags<T>({ group: { facet, chips }, toggle }: Readonly<{ group: Group<T>; toggle: Filter<T>["toggle"] }>) {
+  return <>{chips.map((c) => <FilterTag key={c.value} on={c.on} count={c.count} tone={facet.tone?.(c.value)} mark={facet.mark?.(c.value)} label={c.label} onClick={() => toggle(facet.key, c.value)} />)}</>;
+}
+
 /** A question with many answers (machine, domain…): one button that opens the list, and names what is picked */
 function FacetMenu<T>({ group: { facet, chips }, toggle }: Readonly<{ group: Group<T>; toggle: Filter<T>["toggle"] }>) {
   const { open, setOpen, box } = useDropdown(), on = chips.filter((c) => c.on).map((c) => c.label).join(", ");
@@ -123,7 +128,7 @@ export function FilterPanel<T>({ f, menus = [], options = [], optionsLabel = "" 
     <div className={`-mt-px flex flex-col gap-2.5 border-y border-link/50 bg-link/10 px-4 py-3 ${wide}`}>
       {groups.filter((g) => !menus.includes(g.facet.key)).map(({ facet, chips }) => (
         <PanelRow key={facet.key} label={facet.label}>
-          {chips.map((c) => <FilterTag key={c.value} on={c.on} count={c.count} tone={facet.tone?.(c.value)} mark={facet.mark?.(c.value)} label={c.label} onClick={() => f.toggle(facet.key, c.value)} />)}
+          <FacetTags group={{ facet, chips }} toggle={f.toggle} />
         </PanelRow>
       ))}
       {options.length > 0 && <PanelRow label={optionsLabel}>{options.map((o) => <FilterTag key={o.id} on={o.on} count={o.count} mark={o.mark} label={o.label} onClick={o.toggle} />)}</PanelRow>}
@@ -135,10 +140,11 @@ export function FilterPanel<T>({ f, menus = [], options = [], optionsLabel = "" 
 
 /** The two parts a card takes: `tools` in its header strip, `panel` under it (null while closed). `menus`: the questions with many answers;
  *  `extra`: what else narrows the list (HeadChip); `aside`: how it is shown (cards or table, grouping);
- *  `searchOpen`: a page one comes to in order to search */
-export function useListFilters<T>(f: Filter<T>, { placeholder, extra, aside, searchOpen, ...panel }: Readonly<{ placeholder: string; extra?: ReactNode; aside?: ReactNode; searchOpen?: boolean; menus?: string[]; options?: FilterOption[]; optionsLabel?: string }>): { tools: ReactNode; panel: ReactNode } {
-  const [wanted, setWanted] = useState(false), anyFilter = !!panel.options?.length || f.chips.some((g) => filtersBy(f, g)), open = wanted && anyFilter;   // nothing to filter by: no button
-  return { tools: <HeadTools f={f} anyFilter={anyFilter} placeholder={placeholder} open={open} setOpen={setWanted} extra={extra} aside={aside} searchOpen={searchOpen} />, panel: open ? <FilterPanel f={f} {...panel} /> : null };
+ *  `pinned`: the questions whose labels stay in the header, whether the filters are open or not; `searchOpen`: a page one comes to in order to search */
+export function useListFilters<T>(f: Filter<T>, { placeholder, extra, aside, searchOpen, pinned = [], ...panel }: Readonly<{ placeholder: string; extra?: ReactNode; aside?: ReactNode; searchOpen?: boolean; pinned?: string[]; menus?: string[]; options?: FilterOption[]; optionsLabel?: string }>): { tools: ReactNode; panel: ReactNode } {
+  const rest = { ...f, chips: f.chips.filter((g) => !pinned.includes(g.facet.key)) }, out = f.chips.filter((g) => pinned.includes(g.facet.key) && filtersBy(f, g));
+  const [wanted, setWanted] = useState(false), anyFilter = !!panel.options?.length || rest.chips.some((g) => filtersBy(f, g)), open = wanted && anyFilter;   // nothing to filter by: no button
+  return { tools: <HeadTools f={rest} anyFilter={anyFilter} placeholder={placeholder} open={open} setOpen={setWanted} extra={<>{out.map((g) => <FacetTags key={g.facet.key} group={g} toggle={f.toggle} />)}{extra}</>} aside={aside} searchOpen={searchOpen} />, panel: open ? <FilterPanel f={rest} {...panel} /> : null };
 }
 
 /** The same card for a list that is not a table: the header strip, the filters, then the list */

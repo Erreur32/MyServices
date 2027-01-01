@@ -1,23 +1,18 @@
 // Cartes UniFi (onglet Réseau) : face avant réaliste des switches, passerelles et bornes (ports, vitesse, PoE, trafic en direct), d'après le
 // composant unifi-device-card (MIT, copie dans src/vendor). Les données viennent de GET unifi/cards (MynetworK) ; l'agencement (ordre, largeur,
 // hauteur, port d'uplink choisi) est gardé dans ce navigateur. Lecture seule.
-import { ChevronDown, ChevronUp, GripVertical, Network, RotateCcw, Router, Wifi, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { GripVertical, Network, RotateCcw, Router, Wifi, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { read } from "../api";
 import { Badge, Dim, Empty } from "../components/ui";
 import { input, quiet } from "../lib/forms";
 import { appIcon, modelIcon } from "../lib/appIcons";
 import { plural, tx } from "../lib/i18n";
-import { usePoll } from "../lib/polling";
-import { useStoredFlag } from "../lib/storedFlag";
+import { useCardsDoc, type CardsDoc } from "../lib/unifiCardsDoc";
 import { applyOrder, cardDefaults, cardLayoutWidth, cardScale, clampSpan, GRID_COLUMNS, textZoom, TYPE_ORDER, useCardLayout } from "../lib/cardLayout";
 import { createMynetworkHass, mnDeviceId, type MnDevice } from "../vendor/unifi-device-card/mynetwork-adapter";
-import { FOLD_HEADER, foldHeaderProps } from "../lib/foldHeader";
 
 const NO_DEVICES: Record<string, unknown>[] = [];   // stable: a new empty array at each render would rebuild the cards
-const LIVE_REFRESH_MS = 30_000;   // each reading asks the controller behind the source: calm on purpose
-
-interface CardsDoc { source: string | null; devices: Record<string, unknown>[]; at: number; error: string }
 
 // The card's own palette onto the colours of the page (they follow the dark and the light theme). Set on the element itself, because the
 // card's :host rule would win otherwise.
@@ -45,7 +40,7 @@ const TYPE_ICON: Record<MnDevice["type"], [LucideIcon, string]> = { gateway: [Ro
 type CardElement = HTMLElement & { setConfig: (c: Record<string, unknown>) => void; hass: unknown };
 
 /** One card. With `layoutWidth` it is zoomed from that width, then laid out at the width left by the zoom: it touches the edges of its box at any size. */
-function DeviceCard({ deviceId, hass, showPanel, height, uplinkPort, markPort, layoutWidth }: Readonly<{ deviceId: string; hass: unknown; showPanel: boolean; height?: number; uplinkPort?: number; markPort?: number; layoutWidth?: number }>) {
+function DeviceCard({ deviceId, hass, height, uplinkPort, markPort, layoutWidth }: Readonly<{ deviceId: string; hass: unknown; height?: number; uplinkPort?: number; markPort?: number; layoutWidth?: number }>) {
   const boxRef = useRef<HTMLDivElement>(null), hostRef = useRef<HTMLDivElement>(null), cardRef = useRef<CardElement | null>(null);
   const [naturalHeight, setNaturalHeight] = useState(0), [boxWidth, setBoxWidth] = useState(0);
 
@@ -55,7 +50,7 @@ function DeviceCard({ deviceId, hass, showPanel, height, uplinkPort, markPort, l
     const el = document.createElement("unifi-device-card") as CardElement;
     for (const [name, value] of Object.entries(THEME_VARS)) el.style.setProperty(name, value);
     el.setConfig({
-      type: "custom:unifi-device-card", device_id: deviceId, show_panel: showPanel,
+      type: "custom:unifi-device-card", device_id: deviceId, show_panel: false,   // the colours of the page behind the ports, not the ones of the casing
       default_uplink_port: "auto",   // without a detected uplink, open on a connected special port (SFP+, 10G)
       ...(uplinkPort == null ? {} : { uplink_port: uplinkPort }),
       ...(markPort == null ? {} : { mark_port: markPort }),   // framed on the front panel
@@ -64,7 +59,7 @@ function DeviceCard({ deviceId, hass, showPanel, height, uplinkPort, markPort, l
     host.appendChild(el);
     cardRef.current = el;
     return () => { el.remove(); cardRef.current = null; };
-  }, [deviceId, showPanel, uplinkPort, markPort]);
+  }, [deviceId, uplinkPort, markPort]);
 
   useEffect(() => { if (cardRef.current) cardRef.current.hass = hass; });
 
@@ -117,11 +112,8 @@ function track(e: ReactPointerEvent<HTMLElement>, onMove: (ev: PointerEvent) => 
 }
 
 export function UnifiCards() {
-  const [doc, setDoc] = useState<CardsDoc | null>(null), [failed, setFailed] = useState(false);
-  const [cardReady, setCardReady] = useState(false), [showPanel, setShowPanel] = useState(false);
-  const [folded, setFolded] = useStoredFlag("myservices.network.unifiCardsFolded", false);
-  const load = useCallback(() => { if (!folded) read<CardsDoc>("unifi/cards").then((d) => { setDoc(d); setFailed(false); }).catch(() => setFailed(true)); }, [folded]);   // nothing is read while folded
-  usePoll(load, LIVE_REFRESH_MS);
+  const { doc, failed } = useCardsDoc();
+  const [cardReady, setCardReady] = useState(false);
 
   useEffect(() => {   // the card is a plain custom element: loaded only when this part of the page is shown
     let cancelled = false;
@@ -147,26 +139,22 @@ export function UnifiCards() {
     });
   };
 
-  if (!folded && !doc && !failed) return null;   // folded: the header stays (nothing was read, so nothing is known)
+  if (!doc && !failed) return null;
   const noDevice = devices.length === 0;
   const badge = sourceBadge(doc, failed);
   return (
-    <section className="mb-4 overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
-      <div className={`flex flex-wrap items-center gap-3 border-b border-line/60 bg-bg px-4 py-3 ${FOLD_HEADER}`} {...foldHeaderProps(() => setFolded(!folded))}>
+    <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+      <div className="flex flex-wrap items-center gap-3 border-b border-line/60 bg-bg px-4 py-3">
         <h3 className="font-bold">{tx("UniFi")}</h3>
         <Badge tone={badge.tone} title={badge.title}>{badge.label}</Badge>
-        {!noDevice && !folded && (
+        {!noDevice && (
           <>
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-muted"><input type="checkbox" checked={showPanel} onChange={(e) => setShowPanel(e.target.checked)} />{tx("Vue matérielle")}</label>
             <button type="button" className={`${quiet} !px-2 !py-1 text-xs`} onClick={reset} title={tx("Remet l'ordre, les largeurs et les hauteurs par défaut")}><RotateCcw size={12} aria-hidden />{tx("Réinitialiser")}</button>
             <Dim>{tx("Glisser par la poignée, tirer le bord ou le coin pour redimensionner ; double-clic pour revenir à la taille d'origine.")}</Dim>
           </>
         )}
-        <button type="button" className="ml-auto text-dim hover:text-txt" aria-expanded={!folded} onClick={() => setFolded(!folded)} title={folded ? tx("Déplier") : tx("Replier")}>
-          {folded ? <ChevronDown size={18} aria-hidden /> : <ChevronUp size={18} aria-hidden />}
-        </button>
       </div>
-      {!folded && <div className="p-4">
+      <div className="p-4">
         {noDevice ? (
           <Empty>{failed ? tx("Lecture des cartes impossible pour l'instant.") : doc?.error || tx("Aucun équipement UniFi lisible : il faut MynetworK 0.11.1 ou plus relié à UniFi (ou le contrôleur UniFi lu directement).")}</Empty>
         ) : (
@@ -206,7 +194,7 @@ export function UnifiCards() {
                   <Badge tone="off">{plural(d.portCount, "port")}</Badge>
                 </div>
                 <div className="px-3 pb-4">
-                  {cardReady && <DeviceCard deviceId={d.id} hass={hass} showPanel={showPanel} height={heights[d.id] ?? cardDefaults(d.type, d.portCount).height} uplinkPort={uplinks[d.id]} layoutWidth={cardLayoutWidth(d.portCount)} />}
+                  {cardReady && <DeviceCard deviceId={d.id} hass={hass} height={heights[d.id] ?? cardDefaults(d.type, d.portCount).height} uplinkPort={uplinks[d.id]} layoutWidth={cardLayoutWidth(d.portCount)} />}
                 </div>
                 <div title={tx("Tirer pour changer la hauteur ; double-clic : taille d'origine")} className="absolute bottom-0 left-0 h-2 w-full cursor-ns-resize rounded-b-xl hover:bg-link/30"
                   onPointerDown={(e) => resize(e, d.id, "height")} onDoubleClick={() => setHeight(d.id, null)} />
@@ -223,7 +211,7 @@ export function UnifiCards() {
             ))}
           </div>
         )}
-      </div>}
+      </div>
     </section>
   );
 }
@@ -241,5 +229,5 @@ export function SwitchPanel({ ip, name, port }: Readonly<{ ip?: string | null; n
   const { hass } = useMemo(() => createMynetworkHass(raw, pageLang()), [raw]);
   const found = raw.find((d) => (ip && d.ip === ip) || (name && d.name === name));
   if (!cardReady || !found) return null;
-  return <div className="mt-1 max-w-full overflow-x-auto"><DeviceCard deviceId={mnDeviceId(found as { mac?: string })} hass={hass} showPanel={false} markPort={port} /></div>;
+  return <div className="mt-1 max-w-full overflow-x-auto"><DeviceCard deviceId={mnDeviceId(found as { mac?: string })} hass={hass} markPort={port} /></div>;
 }
