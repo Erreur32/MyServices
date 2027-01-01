@@ -20,6 +20,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 - **Network › Diagnostic, port errors**: a port that only dropped packets is greyed, the columns sort, and the list has a search and filters (in error, equipment). An icon next to the title explains each column.
 - **Network › Diagnostic, layout**: the columns of the three tables line up, equipment and port first. « Accepted findings » and « Ports OK » are labels to click, like the other filters, in place of checkboxes.
 - **Network › UniFi has three tabs**: « Equipment », « Cards » (the front panels) and « SFP modules ». The cards no longer fold: they are only read while their tab is open, and the « Hardware view » box, which only changed a background colour, is gone.
+- **DNS › Domains is lighter and grouped by domain**: one framed block per domain, the ones with something to look at first, with its DNS host said once; « By domain » turns it off. Five columns: the reason sits under the state, and one « Answers » column names only the servers that are wrong (all the answers in its bubble), in place of a column per server.
 
 ### Added
 - **Outages explained from the page** (`#history/availability`, admins): a click on a row lists each outage, to say « It was planned » or « It was a restart », and to take it back. « Often off » is set there too: the machine leaves the averages and the alerts, past outages included.
