@@ -41,6 +41,15 @@ describe("web traffic pages", () => {
     for (const t of ["calm.test", "broken.test", 'aria-label="Rechercher"', "aria-sort"]) expect(html, t).toContain(t);
     expect(html).not.toContain('href="#traffic/sites"');
   });
+  it("Diagnostic: Apache in a frame of its own, never added to NPM", () => {
+    const apache = [{ machine: "web9", partial: false, requests: 777_000, ips: 9, s4xx: 3, s5xx: 2 }];
+    const security = [{ connector: "logviewr", name: "lv", ok: true, stale: false, log_watch: { apache } }];
+    const html = page("overview", { data: { ...snap.data, security } }), figures = (h: string) => h.slice(h.indexOf("Requêtes, dernière heure") - 300, h.indexOf("IP distinctes, 24 h"));
+    for (const t of ["Apache, aujourd", "web9"]) expect(html, t).toContain(t);
+    expect(figures(html)).toBe(figures(show("overview")));
+    expect(show("overview")).not.toContain("Apache, aujourd");
+    expect(page("overview", { health: { hosts: [] }, data: { ...snap.data, security } })).toContain("web9");
+  });
   it("Active addresses: the busiest ones", () => expect(show("ips")).toContain("198.51.100.38"));
   it("Sites: the visitors of a site beside its requests, only with an analytics tool", () => {
     expect(show("sites")).not.toContain("Visiteurs");

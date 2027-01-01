@@ -42,6 +42,13 @@ ANSWERS = {
         "places": [{"lat": 1.1, "lon": 2.2, "city": "Shanghai", "country": "CN", "bans": 90, "ips": 40}],
         "orgs": [{"org": "Chinanet<script>", "bans": 200, "ips": 80}],
         "topJails": [{"jail": "web1/sshd", "bans": 700, "failures": 3500}]}),
+    "/api/all/alerts": ok(unchecked=[2], alerts=[
+        {"kind": "jailsBlind", "level": "danger", "hostId": 1, "count": 7, "names": ["sshd", "npm<b>"], "ips": []},
+        {"kind": "cloudflareBanned", "level": "danger", "hostId": 1, "count": 1, "names": ["sshd"], "ips": ["203.0.113.9", "<script>"]},
+        {"kind": "firewall", "level": "danger", "hostId": 1, "count": 1, "names": ["sshd"], "ips": []},
+        {"kind": "jailsStopped", "level": "warn", "hostId": 9, "count": 1, "names": ["recidive"], "ips": []},
+        {"kind": "agentOutdated", "level": "info", "hostId": 1, "count": 1, "names": ["0.50.0"], "ips": []},
+        {"kind": "<img>", "level": "warn", "hostId": 1, "count": 1, "names": [], "ips": []}]),
     "/api/hosts": ok(hosts=[{"id": 1, "name": "web1", "status": {"reachable": True}}, {"id": 2, "name": "nas", "status": {"reachable": False}}]),
     "/api/hosts/1/firewall": ok(audit={
         "readable": {"iptables": True, "ipset": True, "nftables": False},
@@ -85,7 +92,7 @@ class Read(unittest.TestCase):
         conn(ctx).collect()
         self.assertTrue(all(h == {"Authorization": "Bearer bvr_test"} for p, h in ctx.calls if not p.startswith("cache:")))
         self.assertEqual({p.split("?")[0] for p, _ in ctx.calls if not p.startswith("cache:")},
-                         {"/api/health", "/api/all/jails", "/api/all/history", "/api/all/threats", "/api/all/stats", "/api/hosts", "/api/hosts/1/firewall", "/api/hosts/1/firewall/sets"})
+                         {"/api/health", "/api/all/alerts", "/api/all/jails", "/api/all/history", "/api/all/threats", "/api/all/stats", "/api/hosts", "/api/hosts/1/firewall", "/api/hosts/1/firewall/sets"})
         self.assertIn(("cache:banviewr-banviewr-version:3600", None), ctx.calls)   # the version (bans by domain from 0.54.0) once an hour
         self.assertIn(("cache:banviewr-banviewr-firewall:900", None), ctx.calls)   # the firewall at most every 15 minutes
 
@@ -116,6 +123,27 @@ class Read(unittest.TestCase):
         self.assertEqual(web["jails"], [{"jail": "sshd", "banned": 3, "kinds": ["ipset"]}])
         self.assertEqual([(i["severity"], i["kind"], i["ip"]) for i in web["issues"]], [("warning", "orphan-set", None), ("critical", "ip-missing", "203.0.113.7")])
         self.assertEqual([(x["name"], x["entries"], x["hooked"], x["owner"]) for x in web["sets"]], [("f2b-sshd", 3, True, "fail2ban"), ("old-list", 1200, False, "other")])
+
+    def test_alerts(self):
+        got = conn(FakeCtx()).collect()
+        self.assertNotIn("alerts_error", got)
+        self.assertEqual([(a["kind"], a["level"], a["host"], a["count"]) for a in got["alerts"]],   # never `firewall` (already read), an info or an unknown kind
+                         [("jailsBlind", "danger", "web1", 7), ("cloudflareBanned", "danger", "web1", 1), ("jailsStopped", "warn", "instance 9", 1)])
+        self.assertNotIn("<", "".join(got["alerts"][0]["names"]))
+        self.assertEqual(got["alerts"][1]["ips"], ["203.0.113.9"])
+
+    def test_alerts_refused_or_unknown_leave_the_rest(self):
+        for error, told in (("HTTP 404", False), ("HTTP 500", True)):
+            class Broken(FakeCtx):
+                def http(self, url, _error=error, **kw):
+                    if "/all/alerts" in url:
+                        raise ConnectorError(_error)
+                    return super().http(url, **kw)
+            with self.subTest(error):
+                got = conn(Broken()).collect()
+                self.assertNotIn("alerts", got)
+                self.assertEqual("alerts_error" in got, told)   # an older BanviewR has no alerts: nothing to say
+                self.assertEqual(got["banned_now"], 4)
 
     def test_firewall_refused_leaves_the_rest(self):
         class Limited(FakeCtx):

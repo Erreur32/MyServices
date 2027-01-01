@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { quiet } from "../lib/forms";
 import { tx } from "../lib/i18n";
+import { newTab } from "../lib/route";
 import { Badge } from "./ui";
 
 /** One line of « to look at »: same kind of trouble on one line, with the way to where it shows (another page, or a filter of this one) */
@@ -19,7 +20,7 @@ function LookAt({ issues }: Readonly<{ issues: Issue[] }>) {
           <span className="flex min-w-0 flex-1 flex-col gap-x-3 sm:flex-row sm:items-baseline">
             <b className="shrink-0 font-semibold">{i.title}</b><span className="min-w-0 truncate text-muted" title={i.detail}>{i.detail}</span>
           </span>
-          {i.href && <a href={i.href} className={small}>{tx("Voir")}</a>}
+          {i.href && <a href={i.href} className={small} {...newTab(i.href)}>{tx("Voir")}</a>}
           {i.open && <button type="button" onClick={i.open} className={small}>{tx("Voir")}</button>}
         </li>
       ))}

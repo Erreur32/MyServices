@@ -286,6 +286,7 @@ class Connector:
     fields: tuple[Field, ...] = ()
     modes: tuple[dict, ...] = ()
     setup_fields: tuple[str, ...] = ()  # réglages demandés par setup.py à la détection (les autres : page Réglages)
+    limit: float = 0  # s, the longest reading of the type when a slow service needs more than the limit of the pass (run_isolated)
     every: int | None = None  # s, own reading period of the type by the server's readers (None: the default of the settings)
 
     def __init__(self, conf: dict, ctx: Context):
@@ -380,7 +381,7 @@ UNREACHABLE = "injoignable"   # how the message of a connector starts when nothi
 def run_isolated(conn: Connector, state: dict, timeout: float) -> tuple[dict | None, Status]:
     """collect() avec délai maximal et erreur capturée. state : {clé: {"ok", "since", "failures", "last"}}
     (persisté par l'appelant). En échec, le dernier résultat bon est rendu, marqué périmé."""
-    key = f"{conn.type}/{conn.name}"
+    key, timeout = f"{conn.type}/{conn.name}", max(timeout, conn.limit)
     prev = state.get(key, {})
     box: dict = {}
     t0 = time.time()

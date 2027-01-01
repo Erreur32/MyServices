@@ -206,15 +206,15 @@ def _f2b_stats(st: dict | None) -> dict | None:
 
 def _f2b_source(c: dict, limit: int) -> dict:
     """One fail2ban source of Security › Fail2ban: what it read, and whether its figures count (LogviewR's leave the totals when BanviewR is read)."""
-    return {**{k: c.get(k) for k in ("connector", "name", "ok", "stale", "message", "f2b_off", "jails", "banned_now", "bans_24h", "threat_count", "problems", "firewall_error")},
+    return {**{k: c.get(k) for k in ("connector", "name", "ok", "stale", "message", "f2b_off", "jails", "banned_now", "bans_24h", "threat_count", "problems", "firewall_error", "alerts_error")},
             "counted": not c.get("f2b_shadow"), "counted_by": c.get("f2b_shadow"),
             "threats": [{k: t.get(k) for k in ("kind", "ips", "jails", "bans", "asn", "domains")} for t in (c.get("threats") or [])[:limit]],
-            "stats": _f2b_stats(c.get("stats")), "firewall": c.get("firewall")}
+            "stats": _f2b_stats(c.get("stats")), "firewall": c.get("firewall"), "alerts": c.get("alerts")}
 
 
 def t_fail2ban(core, args, ctx):
     """Security › Fail2ban as data: the machines' own fail2ban (agent or SSH), then each source (BanviewR; LogviewR only while it still reads Fail2ban) with its statistics and,
-    for BanviewR, the firewall of each instance (what it can read, the ipset and nft sets, the problems it finds)."""
+    for BanviewR, the firewall of each instance (what it can read, the ipset and nft sets, the problems it finds) and its own alerts (a stopped jail, a jail that sees nothing…)."""
     q, limit = str(args.get("query") or "").casefold(), max(1, min(int(args.get("limit") or 20), 50))
     machines = []
     for x in _health(core).get("hosts", []):

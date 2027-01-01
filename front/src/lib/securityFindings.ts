@@ -1,6 +1,6 @@
 // The security page's findings, worked out from the snapshot: one list of what needs a look, worst first, each with where it comes from and what to do.
 import type { Snapshot } from "../api";
-import { counted, ISSUE_TEXT } from "./fail2ban";
+import { ALERT_TEXT, counted, ISSUE_TEXT } from "./fail2ban";
 import type { Host, SecurityConnector } from "../types";
 import { tx } from "./i18n";
 import { risky } from "./ssh";
@@ -63,6 +63,20 @@ export function firewallFindings(snap: Snapshot): Finding[] {
     detail: [i.jail, i.target, i.ip].filter(Boolean).join(" · "),
     fix: i.fix ? tx("Sur la machine : {0}", i.fix) : tx("Regarder le pare-feu de cette machine dans BanviewR."),
   }))));
+}
+
+const webUrl = (url?: string | null): string | undefined => (url && /^https?:\/\//.test(url) ? url : undefined);
+
+/** BanviewR's own alerts (a stopped jail, a jail that sees nothing…). The machine is in the detail, so that ignoring one leaves the other machines told */
+export function alertFindings(snap: Snapshot): Finding[] {
+  return counted(snap.data.security).flatMap((c) => (c.alerts ?? []).map((a): Finding => {
+    const named = a.ips.length ? a.ips : a.names, more = named.length ? a.count - named.length : 0;
+    return {
+      sev: a.level === "danger" ? "bad" : "warn", area: "fail2ban", title: ALERT_TEXT[a.kind] ?? a.kind, href: webUrl(c.url),
+      detail: [a.host, named.join(", ") + (more > 0 ? ` +${more}` : "")].filter(Boolean).join(" · "),
+      fix: tx("Ouvrir BanviewR : son tableau de bord mène à la page qui corrige."),
+    };
+  }));
 }
 
 /** One public site's finding (its gaps in the detail) */
@@ -146,7 +160,7 @@ export const AREAS: Area[] = ["fail2ban", "traffic", "certs", "sites", "ssh", "a
 
 /** Everything that needs a look, red first, then by area */
 export function securityFindings(snap: Snapshot, access: Finding[] = []): Finding[] {
-  return [...threatFindings(snap), ...firewallFindings(snap), ...machineJailFindings(snap), ...trafficFindings(snap), ...certFindings(snap), ...siteFindings(snap), ...sshFindings(snap), ...access, ...portFindings(snap)]
+  return [...threatFindings(snap), ...firewallFindings(snap), ...alertFindings(snap), ...machineJailFindings(snap), ...trafficFindings(snap), ...certFindings(snap), ...siteFindings(snap), ...sshFindings(snap), ...access, ...portFindings(snap)]
     .filter((f) => !isIgnored(snap.data.security_ignore, f))
     .sort((a, b) => Number(b.sev === "bad") - Number(a.sev === "bad") || AREAS.indexOf(a.area) - AREAS.indexOf(b.area));
 }

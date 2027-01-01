@@ -1,5 +1,5 @@
 // The green line that follows an action (« ✓ search started »), shown in one place for the whole app: a pill fixed at the top centre of the
-// screen (components/Toasts.tsx), visible wherever the page is scrolled. Errors keep their « Warning » window (components/form.tsx NoteLine).
+// screen, under the header (components/Toasts.tsx), visible wherever the page is scrolled. Errors keep their « Warning » window (components/form.tsx NoteLine).
 export interface Toast { id: number; text: string }
 
 export const TOAST_MS = 6000;

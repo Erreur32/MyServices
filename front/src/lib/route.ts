@@ -38,3 +38,6 @@ export function usePageView<V extends string>(route: string, base: string, views
 
 /** The click of a figure that opens the page behind it */
 export const goTo = (hash: string) => () => { location.hash = hash; };
+
+/** A link out of MyServices opens in a new tab, one of its own pages in place */
+export const newTab = (href: string): { target?: string; rel?: string } => (href.startsWith("#") ? {} : { target: "_blank", rel: "noopener" });
