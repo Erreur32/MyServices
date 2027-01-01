@@ -1,6 +1,7 @@
 // Services › System binaries (#services/installed), on the common page frame: programs put on the machines outside apt and Docker (curl | bash, a downloaded binary), their version against the
 // latest stable release of their repository and, for the ones that run all the time, whether their service runs. Read by each machine's agent or
 // over SSH (msv/collect/installed.py); nothing is ever updated from here: the official command is given, to run by hand.
+import type { RowGroup } from "../lib/rowGroups";
 import { BellOff, EyeOff, Package, Plus, RotateCcw, Server } from "lucide-react";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import type { Snapshot } from "../api";
@@ -149,9 +150,14 @@ const toolKey = (r: ToolRow, k: string): string | number => {
   }
 };
 
+/** Next to the name of a machine: how many programs, and when they were last read */
+const aboutMachine = (d: RowGroup<ToolRow>): ReactNode => (
+  <><Badge tone="off">{plural(d.rows.length, "logiciel", "logiciels")}</Badge>{d.rows[0].readAt && <span className="whitespace-nowrap text-xs text-muted">{tx("Relu")} {sinceText(Date.parse(d.rows[0].readAt), Date.now())}</span>}</>
+);
+
 /** The programs of each machine, in its own block: what to update once connected to it */
 function MachineTable({ rows, hosts, pick }: Readonly<{ rows: ToolRow[]; hosts: Host[]; pick: Pick }>) {
-  const { sorted, ...sort } = useSort(rows, toolKey, "state"), now = Date.now();
+  const { sorted, ...sort } = useSort(rows, toolKey, "state");
   const cells = (r: ToolRow): ReactNode[] => [
     <div key="n" className={r.hidden ? "opacity-60" : ""}>
       <Name r={r} hosts={hosts} marks={<PrefMarks r={r} />} under={<button type="button" onClick={() => pick(r.id)} title={sheetTip(r)} className="block max-w-full truncate font-mono text-xs text-dim hover:text-link">{r.path}</button>} />
@@ -161,7 +167,7 @@ function MachineTable({ rows, hosts, pick }: Readonly<{ rows: ToolRow[]; hosts: 
   ];
   return <GroupBlocks rows={sorted} groups={byMachine(sorted)} icon={Server} keyOf={(r) => r.id} cells={cells} sort={sort} minWidth="min-w-[760px]"
     cols={[{ k: "label", label: tx("Logiciel") }, { k: "version", label: tx("Installé"), width: "w-[17%]" }, { k: "latest", label: tx("Dernière"), width: "w-[17%]" }, { k: "state", label: tx("État"), width: "w-[24%]" }]}
-    about={(d) => <><Badge tone="off">{plural(d.rows.length, "logiciel", "logiciels")}</Badge>{d.rows[0].readAt && <span className="whitespace-nowrap text-xs text-muted">{tx("Relu")} {sinceText(Date.parse(d.rows[0].readAt), now)}</span>}</>} />;
+    about={aboutMachine} />;
 }
 
 /** What to look at, one line per kind: stopped, missing or failing, an update to install; each filters the list */

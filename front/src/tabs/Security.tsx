@@ -376,7 +376,7 @@ function DiagnosticTabs({ snap, findings, part, ctl, open }: Readonly<{ snap: Sn
     <>
       <ViewTabs label={tx("Rubriques du diagnostic")} views={views} view={tab} dots={{ fix: dotOf(fix), attacks: dotOf(attacks) }}
         marks={{ fix: <Count n={fix.length} tone="off" />, attacks: <Count n={nAttacks} tone="off" />, ignored: <Count n={ctl?.keys.length ?? 0} tone="off" /> }}
-        onPick={(v) => { location.hash = `security/overview${v === "fix" ? "" : `/${v}`}`; }} />
+        onPick={(v) => { location.hash = v === "fix" ? "security/overview" : `security/overview/${v}`; }} />
       {tab === "fix" && (fix.length ? <LookAt key="fix" title={tx("À corriger")} count={fix.length} hint={tx("le plus grave en haut · un site n'apparaît qu'une fois par manque")} rows={fix} open={open} ignore={ctl?.add} />
         : <Empty>{tx("Rien à corriger.")}</Empty>)}
       {tab === "attacks" && attacks.length > 0 && <LookAt key="attacks" title={tx("Attaques")} count={nAttacks} hint={tx("une ligne par type, les adresses dans le détail")} rows={attacks} open={open} ignore={ctl?.add} />}

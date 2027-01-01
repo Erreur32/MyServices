@@ -8,7 +8,7 @@ import { PageFrame } from "../components/PageFrame";
 import { Badge, Dim, type Tone } from "../components/ui";
 import { dnsHostIcon } from "../lib/appIcons";
 import { answerFits, compareKey, machineRanks, viewOfRow, type CloudState, type CompareRow, type DnsView } from "../lib/dnsCompare";
-import { byDomain } from "../lib/rowGroups";
+import { byDomain, type RowGroup } from "../lib/rowGroups";
 import { useFilter, useSort, type Facet } from "../lib/filter";
 import { plural, tx } from "../lib/i18n";
 import type { Dns } from "../types";
@@ -43,11 +43,15 @@ function VerdictCell({ r }: Readonly<{ r: CompareRow }>) {
   return r.waiting ? <Badge tone="info">{tx("Attend la synchro")}</Badge> : <span className="text-xs text-muted">{QUIET[r.tone]}</span>;
 }
 
+const said = (got: string[] | null): string => {
+  if (!got) return tx("pas de réponse");
+  return got.length ? got.join(", ") : tx("aucune");
+};
+
 /** What the servers answer. All of them right: how many, and the address only when it is not the one of the NPM. Else the ones that are wrong, by name. The bubble tells them all */
 function Answers({ r, g }: Readonly<{ r: CompareRow; g: Dns }>) {
   const all = Object.entries(r.servers ?? {});
   if (!all.length) return <Dim>-</Dim>;
-  const said = (got: string[] | null) => { if (!got) return tx("pas de réponse"); return got.length ? got.join(", ") : tx("aucune"); };
   const name = (ip: string) => g.servers[ip]?.name ?? ip;
   const wrong = all.filter(([ip]) => !answerFits(r, ip));
   const tip = [tx("Réponses des serveurs DNS"), ...all.map(([ip, got]) => `${name(ip)}\t${said(got)}`)].join("\n");
@@ -78,6 +82,9 @@ const NAME_FACETS: Facet<CompareRow>[] = [
 ];
 const nameText = (r: CompareRow) => [r.name, r.verdict, r.npm, r.answer].join(" ");
 
+/** Next to the name of a domain: how many names, and its DNS host */
+const aboutDomain = (d: RowGroup<CompareRow>): ReactNode => <><Badge tone="off">{plural(d.rows.length, "nom")}</Badge>{!d.key.startsWith("~") && <ManagerCell name={d.rows[0].manager} />}</>;
+
 /** What the table shows of each name; grouped, the DNS host is said once, in the header of the domain */
 function DomainsTable({ g, rows, colorOf, grouped }: Readonly<{ g: Dns; rows: CompareRow[]; colorOf: (r: CompareRow) => string; grouped: boolean }>) {
   const { sorted, ...sort } = useSort(rows, compareKey, "tone");
@@ -91,7 +98,7 @@ function DomainsTable({ g, rows, colorOf, grouped }: Readonly<{ g: Dns; rows: Co
     <GroupBlocks rows={sorted} groups={grouped ? byDomain(sorted, (r) => (r.manager === "-" ? null : r.name), (r) => r.tone) : null} keyOf={(r) => r.key} cells={cells} sort={sort} minWidth="min-w-[960px]"
       cols={[{ k: "name", label: tx("Domaine"), width: "w-[25%]" }, { k: "tone", label: tx("État"), width: "w-[27%]" }, { k: "npm", label: tx("Attendu (NPM)"), width: "w-[17%]" }, { k: "answer", label: tx("Réponses"), width: "w-[17%]" },
         { k: "manager", label: grouped ? "Cloudflare" : tx("Hébergeur DNS") }]}
-      about={(d) => <><Badge tone="off">{plural(d.rows.length, "nom")}</Badge>{!d.key.startsWith("~") && <ManagerCell name={d.rows[0].manager} />}</>} />
+      about={aboutDomain} />
   );
 }
 

@@ -27,7 +27,7 @@ interface Doc { source: string | null; at: number; error: string; devices: numbe
  *  The last width is the action column (admins); without it, the one before takes its place. The finding starts under the voltage of the SFP modules (72 %) */
 const TABLE = "w-full min-w-[1160px] table-fixed border-collapse text-sm";
 const FINDING_COLS = [15, 5, 10, 10, 12, 9, 11, 24, 4], SFP_COLS = [15, 5, 13, 13, 13, 13, 7, 7, 10, 4], ERROR_COLS = [15, 5, 13, 13, 13, 13, 14, 14];
-const withoutAction = (w: number[]) => [...w.slice(0, -2), w[w.length - 2] + w[w.length - 1]];
+const withoutAction = (w: number[]) => [...w.slice(0, -2), w.slice(-2).reduce((a, b) => a + b, 0)];
 function Cols({ widths }: Readonly<{ widths: number[] }>) {
   let left = 0;   // where each column starts: a key of its own
   return <colgroup>{widths.map((w) => { left += w; return <col key={left} style={{ width: `${w}%` }} />; })}</colgroup>;

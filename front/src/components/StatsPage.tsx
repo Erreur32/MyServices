@@ -153,8 +153,8 @@ function machinesSub(k: KeyCounts): string {
 
 /** The worst of the two: machines that answer, machines in good health */
 function machinesTone(k: KeyCounts): Tone | undefined {
-  const both = [ratioTone(k.machinesUp, k.machines), ratioTone(k.healthOk, k.health)];
-  return (["bad", "warn", "ok"] as const).find((t) => both.includes(t));
+  const both = new Set([ratioTone(k.machinesUp, k.machines), ratioTone(k.healthOk, k.health)]);
+  return (["bad", "warn", "ok"] as const).find((t) => both.has(t));
 }
 
 /** The key figures on top: each one a ratio of what is fine, a click opens its page */

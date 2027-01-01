@@ -5,7 +5,7 @@ import { GroupBlocks, useByDomain } from "../components/GroupBlocks";
 import { ListCard, useListFilters } from "../components/ListFilters";
 import { Badge, type Tone } from "../components/ui";
 import type { CheckTone } from "../lib/cloudflare";
-import { byDomain } from "../lib/rowGroups";
+import { byDomain, type RowGroup } from "../lib/rowGroups";
 import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
 import { plural, tx } from "../lib/i18n";
 import type { Dns, DnsRecord } from "../types";
@@ -48,6 +48,9 @@ function Holders({ r, g }: Readonly<{ r: DnsRecord; g: Dns }>) {
   return <span className="text-xs text-muted">{names}{missing.length > 0 && <span className="block text-warn">{tx("manque sur {0}", missing.map(name).join(", "))}</span>}</span>;
 }
 
+/** Next to the name of a domain: how many records */
+const aboutRecords = (d: RowGroup<DnsRecord>): ReactNode => <Badge tone="off">{plural(d.rows.length, "enregistrement DNS", "enregistrements DNS")}</Badge>;
+
 /** start: the server whose records are asked for (its address, « » for none). lit: the page was opened on this list, outlined for a moment */
 export function Records({ g, start, lit }: Readonly<{ g: Dns; start: string; lit: boolean }>) {
   const all = g.records ?? [], { grouped, button } = useByDomain();
@@ -67,7 +70,7 @@ export function Records({ g, start, lit }: Readonly<{ g: Dns; start: string; lit
         {sorted.length ? (
           <GroupBlocks rows={sorted} groups={grouped ? byDomain(sorted, (r) => r.domain, toneOf) : null} keyOf={(r) => `${r.domain}/${r.answer}`} cells={cells} sort={sort} minWidth="min-w-[720px]"
             cols={[{ k: "domain", label: tx("Nom"), width: "w-[36%]" }, { k: "answer", label: tx("Réponse"), width: "w-[20%]" }, { k: "state", label: tx("État"), width: "w-[22%]" }, { k: "on", label: tx("Présent sur") }]}
-            about={(d) => <Badge tone="off">{plural(d.rows.length, "enregistrement DNS", "enregistrements DNS")}</Badge>} />
+            about={aboutRecords} />
         ) : <p className="px-4 py-3 text-sm text-dim">{none}</p>}
       </ListCard>
     </div>

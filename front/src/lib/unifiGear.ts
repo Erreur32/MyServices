@@ -21,6 +21,7 @@ export interface GearRow {
 type Raw = Record<string, unknown>;
 const num = (v: unknown): number | null => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
 const obj = (v: unknown): Raw => (v && typeof v === "object" ? v as Raw : {});
+const text = (v: unknown): string => (typeof v === "string" || typeof v === "number" ? String(v) : "");
 const macOf = (v: unknown): string => (typeof v === "string" ? v.toLowerCase() : "");
 
 function uplinkOf(d: Raw, type: MnDevice["type"], names: Map<string, string>): GearUplink | null {
@@ -36,7 +37,7 @@ function poeOf(ports: Raw[]): number | null {
   return poe.length ? poe.reduce((sum, p) => sum + (num(p.poe_power) ?? 0), 0) : null;
 }
 
-const updateOf = (d: Raw, more?: UnifiDevice): string | null => (d.upgradable === true || more?.upgradable ? String(d.upgrade_to_firmware ?? more?.upgrade_to_firmware ?? "") : null);
+const updateOf = (d: Raw, more?: UnifiDevice): string | null => (d.upgradable === true || more?.upgradable ? text(d.upgrade_to_firmware ?? more?.upgrade_to_firmware) : null);
 
 function rowOf(d: Raw, mn: MnDevice, more: UnifiDevice | undefined, names: Map<string, string>): GearRow {
   const stats = obj(d["system-stats"]), ports = portsOf(d), up = num(d.state) === 1;
@@ -45,7 +46,7 @@ function rowOf(d: Raw, mn: MnDevice, more: UnifiDevice | undefined, names: Map<s
     id: mn.id, name: mn.name, model: mn.model, type: mn.type, up, depth: 0, place: 0, uplink: uplinkOf(d, mn.type, names),
     cpu: live(num(stats.cpu)), mem: live(num(stats.mem)), temp: live(num(d.general_temperature) ?? num(obj(stats.temps).CPU) ?? num(more?.temperature)),
     ports: up && mn.type !== "access_point" && ports.length ? { up: ports.filter((p) => p.up).length, total: ports.length } : null, poe: live(poeOf(ports)),
-    clients: live(num(d.num_sta)), uptime: live(num(d.uptime)), version: String(d.version ?? ""), update: updateOf(d, more),
+    clients: live(num(d.num_sta)), uptime: live(num(d.uptime)), version: text(d.version), update: updateOf(d, more),
   };
 }
 

@@ -13,7 +13,7 @@ export const urgency = (r: ToolRow): number => (r.down ? -1 : stateRank(r.shown)
 
 function programOf(rows: ToolRow[]): Program {
   const same = rows.every((r) => r.version === rows[0].version), latest = [...new Set(rows.map((r) => r.latest).filter((v): v is string => !!v))];
-  return { key: rows[0].key, label: rows[0].label, latest: latest.sort((a, b) => versionKey(b).localeCompare(versionKey(a))), version: same ? rows[0].version : null,
+  return { key: rows[0].key, label: rows[0].label, latest: latest.toSorted((a, b) => versionKey(b).localeCompare(versionKey(a))), version: same ? rows[0].version : null,
     rows: [...rows].sort((a, b) => urgency(a) - urgency(b) || a.machine.localeCompare(b.machine)) };
 }
 
