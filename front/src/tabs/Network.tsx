@@ -1,7 +1,7 @@
-// Network: one view per address, chosen in the side menu: Internet box, UniFi (its cards, and above them what the equipment needs), scan, equipment and
+// Network: one view per address, chosen in the side menu: Internet box, UniFi (three tabs, and above them what the equipment needs), scan, equipment and
 // devices (NetworkList), diagnostic. Shown only when one of these sources answers or has answered. Read only.
 import { usePageView } from "../lib/route";
-import { Network as NetworkIcon } from "lucide-react";
+import { Cable, LayoutDashboard, ListTree, Network as NetworkIcon } from "lucide-react";
 import { useMemo } from "react";
 import type { Snapshot } from "../api";
 import type { Selected } from "../lib/filter";
@@ -20,7 +20,9 @@ import { NetworkList } from "./NetworkList";
 import { NetworkDiagnostic, UnifiSfp } from "./NetworkDiagnostic";
 import { NetworkScanStats } from "./NetworkScanStats";
 import { UnifiCards } from "./UnifiCards";
+import { UnifiGear } from "./UnifiGear";
 import { PageFrame } from "../components/PageFrame";
+import { ViewTabs, type TabDef } from "../components/ViewTabs";
 import { HeadTags } from "../components/HeadTags";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 
@@ -31,6 +33,10 @@ const isGateway = (r: Row) => /^(ud|ucg|uxg|usg|ugw|udr|ux|cloud gateway)/i.test
 /** The views of the page, sub-pages of « Réseau › Vue » in the side menu (#network/<view>); UniFi, Freebox, Box and Scan only when their source is there */
 const SUBS = ["watch", "box", "unifi", "scan", "list", "diagnostic"] as const;
 type Sub = (typeof SUBS)[number];
+
+/** The tabs of the UniFi page: the devices in the order of the cabling (#network/unifi), their front panels (#network/unifi/cards), the SFP modules (#network/unifi/sfp) */
+type UnifiTab = "gear" | "cards" | "sfp";
+const UNIFI_TABS: readonly TabDef<UnifiTab>[] = [["gear", tx("Équipements"), ListTree], ["cards", tx("Cartes"), LayoutDashboard], ["sfp", tx("Modules SFP"), Cable]];
 
 type Tone3 = "ok" | "warn" | "bad" | undefined;
 interface Fig { n: string | number; tone: Tone3; sub: string }
@@ -103,9 +109,13 @@ export function Network({ snap, onMachine, route, initial }: Readonly<{ snap: Sn
   const head = <PageHead icon={NetworkIcon} title={tx("Réseau")} tags={<HeadTags counts={gearWords} others={devAll.length > 0 ? [tx("{0} appareils", devAll.length)] : []} at={snap.data.generated} />} actions={<>{snap.me.role === "admin" && <ConnectorsLink category="Réseau / DNS" />}{current !== "box" && <PeriodSwitch value={hours} onChange={setHours} />}</>} />;
   if (current === "list") return <NetworkList snap={snap} rows={rows} cards={cards} head={head} route={route} hours={hours} alert={view === "watch" || !!initial?.alert} onMachine={onMachine} />;
 
+  const unifiTab = UNIFI_TABS.find(([id]) => id === route.split("/")[2])?.[0] ?? "gear";
   return (
-    <PageFrame head={head} issues={current === "unifi" ? gearIssues(rows, snap) : undefined} figures={current !== "box" && <Figures box={box} boxFact={boxFact} gearAll={gearAll} gearDown={gearDown} updates={updates} wifi={all("wifi").length} wired={all("wired").length} devAll={devAll} unfollowed={unfollowed} hours={hours} stamp={snap.data.generated} />}>
-      {current === "unifi" && <><UnifiCards /><UnifiSfp admin={snap.me.role === "admin"} /></>}
+    <PageFrame head={head} tabs={current === "unifi" && <ViewTabs label={tx("Rubriques de {0}", "UniFi")} views={UNIFI_TABS} view={unifiTab} onPick={(v) => { location.hash = v === "gear" ? "network/unifi" : `network/unifi/${v}`; }} />}
+      issues={current === "unifi" ? gearIssues(rows, snap) : undefined} figures={current !== "box" && <Figures box={box} boxFact={boxFact} gearAll={gearAll} gearDown={gearDown} updates={updates} wifi={all("wifi").length} wired={all("wired").length} devAll={devAll} unfollowed={unfollowed} hours={hours} stamp={snap.data.generated} />}>
+      {current === "unifi" && unifiTab === "gear" && <UnifiGear snap={snap} />}
+      {current === "unifi" && unifiTab === "cards" && <UnifiCards />}
+      {current === "unifi" && unifiTab === "sfp" && <UnifiSfp admin={snap.me.role === "admin"} />}
       {current === "box" && <NetworkBox cards={boxes} network={net} stamp={snap.data.generated} hours={hours} setHours={setHours} />}
       {current === "scan" && <NetworkScanStats />}
       {current === "diagnostic" && <NetworkDiagnostic admin={snap.me.role === "admin"} />}

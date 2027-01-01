@@ -4,13 +4,14 @@
 import { Check, CircleCheck, CircleHelp, Info, OctagonAlert, TriangleAlert, Undo2 } from "lucide-react";
 import { useCallback, useState } from "react";
 import { read, send } from "../api";
-import { useListFilters } from "../components/ListFilters";
+import { FilterTag, useListFilters } from "../components/ListFilters";
 import { Badge, clip, Count, Dim, Empty, Pct, Th } from "../components/ui";
 import { useFilter, useSort, type Facet } from "../lib/filter";
 import { dateTime } from "../lib/format";
 import { useStoredFlag } from "../lib/storedFlag";
 import { tx } from "../lib/i18n";
 import { usePoll } from "../lib/polling";
+import { linkSpeed as link } from "../lib/unifiGear";
 
 type Severity = "bad" | "warn" | "info";
 interface Nic { machine: string | null; name: string | null; speed: number | null; max: number | null; duplex: "full" | "half" | null; setting: string | null }
@@ -41,12 +42,6 @@ const KIND: Record<string, string> = { speed: tx("Vitesse du port"), link: tx("L
 const ICON = { bad: OctagonAlert, warn: TriangleAlert, info: CircleHelp, ok: CircleCheck };
 const TONE: Record<Severity, "bad" | "warn" | "off"> = { bad: "bad", warn: "warn", info: "off" };
 const LABEL: Record<Severity, string> = { bad: tx("à corriger"), warn: tx("à vérifier"), info: tx("pour info") };
-
-/** Mb/s -> « 100 Mb/s », « 2,5 Gb/s » */
-const link = (mbps: number | null): string => {
-  if (mbps == null) return "-";
-  return mbps >= 1000 ? `${String(mbps / 1000).replace(".", ",")} Gb/s` : `${mbps} Mb/s`;
-};
 
 /** The sentence of a finding, from its code and its figures (the server sends a code, the page words it) */
 const textOf = (f: Finding): string => {
@@ -135,16 +130,10 @@ export function NetworkDiagnostic({ admin }: Readonly<{ admin: boolean }>) {
         {s.bad > 0 && <Badge tone="bad">{s.bad} {tx("à corriger")}</Badge>}
         {s.warn > 0 && <Badge tone="warn">{s.warn} {tx("à vérifier")}</Badge>}
         {s.info > 0 && <Badge tone="off">{s.info} {tx("pour info")}</Badge>}
-        {nAccepted > 0 && (
-          <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm text-muted">
-            <input type="checkbox" checked={showAccepted} onChange={(e) => setShowAccepted(e.target.checked)} />{tx("Afficher les constats acceptés")} <Dim>({nAccepted})</Dim>
-          </label>
-        )}
-        {nOk > 0 && (
-          <label className={`${nAccepted > 0 ? "" : "ml-auto "}flex cursor-pointer items-center gap-2 text-sm text-muted`}>
-            <input type="checkbox" checked={showOk} onChange={(e) => setShowOk(e.target.checked)} />{tx("Afficher les ports OK")} <Dim>({nOk})</Dim>
-          </label>
-        )}
+        <span className="ml-auto flex flex-wrap items-center gap-1.5">
+          {nAccepted > 0 && <FilterTag on={showAccepted} count={nAccepted} label={tx("Constats acceptés")} title={showAccepted ? tx("Masquer les constats acceptés") : tx("Afficher les constats acceptés")} onClick={() => setShowAccepted(!showAccepted)} />}
+          {nOk > 0 && <FilterTag on={showOk} count={nOk} tone="ok" label={tx("Ports OK")} title={showOk ? tx("Masquer les ports OK") : tx("Afficher les ports OK")} onClick={() => setShowOk(!showOk)} />}
+        </span>
       </div>
       {rows.length === 0 ? (
         <p className="flex items-center gap-2 px-4 py-4 text-sm text-ok"><CircleCheck size={16} aria-hidden />{tx("Aucun souci détecté : tous les ports en liaison tournent à leur vitesse maximale.")}</p>
@@ -264,13 +253,14 @@ function SfpModules({ list, findings, admin, accept }: Readonly<{ list: Sfp[]; f
   );
 }
 
-/** The SFP modules of the UniFi gear, for the UniFi view of the network: the same table as the diagnostic's, nothing when no module reports its sensors */
+/** The SFP modules of the UniFi gear, for the UniFi view of the network: the same table as the diagnostic's */
 export function UnifiSfp({ admin }: Readonly<{ admin: boolean }>) {
-  const [doc, setDoc] = useState<Doc | null>(null);
-  const load = useCallback(() => { read<Doc>("network/diagnostics").then(setDoc).catch(() => undefined); }, []);
+  const [doc, setDoc] = useState<Doc | null>(null), [failed, setFailed] = useState(false);
+  const load = useCallback(() => { read<Doc>("network/diagnostics").then((d) => { setDoc(d); setFailed(false); }).catch(() => setFailed(true)); }, []);
   usePoll(load, 30_000);
-  const accept = (k: string, label: string, on: boolean) => void send("POST", "network/diagnostics/accepted", { key: k, label, accepted: on }).then(load).catch(() => undefined);
-  if (!doc?.sfp?.length) return null;
+  const accept = (k: string, label: string, on: boolean) => void send("POST", "network/diagnostics/accepted", { key: k, label, accepted: on }).then(load).catch(() => setFailed(true));
+  if (!doc) return failed ? <Empty>{tx("Lecture du diagnostic impossible pour l'instant.")}</Empty> : null;
+  if (!doc.sfp?.length) return <Empty>{tx("Aucun module SFP ne donne ses mesures.")}</Empty>;
   return <SfpModules list={doc.sfp} findings={doc.findings} admin={admin} accept={accept} />;
 }
 

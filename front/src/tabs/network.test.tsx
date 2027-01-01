@@ -84,6 +84,12 @@ describe("onglet Réseau", () => {
     expect(html).not.toContain("Sous-menu du réseau");
     expect(html).not.toContain("Clients par borne ou switch");   // that list is its own view
   });
+  it("the UniFi page has three tabs, named by the address: the equipment, the cards, then the SFP modules", () => {
+    const tab = (route: string) => /aria-selected="true"[^>]*>.*?<\/svg>([^<]+)</.exec(show(route, lan({})))?.[1];
+    expect(tab("#network/unifi")).toBe("Équipements");
+    expect(tab("#network/unifi/cards")).toBe("Cartes");
+    expect(tab("#network/unifi/sfp")).toBe("Modules SFP");
+  });
   it("sans UniFi, Freebox ni MynetworK : une adresse vers UniFi ouvre la liste", () => {
     const bare = { ...snap, data: { ...snap.data, services_status: [], network: [{ connector: "netalertx", name: "n", label: "NetAlertX", ok: true, stale: false, message: "OK",
       devices: [{ ip: "10.0.0.9", hostname: "tv", vendor: "LG", status: "online", ports: [] }] }] } } as unknown as Snapshot;

@@ -9,6 +9,8 @@ Keep a copy of `config/` and `data/` before any update.
 
 **Nothing to do.** No agent update. The availability rates can change a little: a machine switched off for more than 30 minutes, then started again, now counts as an outage. Set a laptop or a PC « Often off » from the Availability page to leave it out.
 
+« Last error » of a port (Network › Diagnostic) is followed from this update on: the errors already counted have no date.
+
 ## 0.81.0 → 0.81.1
 
 **Nothing to do for the update itself.** No agent update.
