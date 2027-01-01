@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Snapshot } from "../api";
 import { Sidebar } from "./Sidebar";
 
+const at = vi.hoisted(() => ({ route: "" }));   // the address, unknown to a server rendering
+vi.mock("../lib/route", async (original) => ({ ...(await original<typeof import("../lib/route")>()), useRoute: () => at.route }));
+
 const snap = (over: Record<string, unknown> = {}): Snapshot =>
   ({ me: { role: "admin" }, backups: { issues: [] }, data: {
     machine_list: [{ info: { sshd: true } }], hosts: [], services_status: [], containers: [], network: [{ unifi: {} }], virtualization: [], security: [{ id: "x" }], dns: null, ...over,
@@ -10,7 +13,7 @@ const snap = (over: Record<string, unknown> = {}): Snapshot =>
 const noop = () => undefined;
 /** The folded groups this browser kept, for one test */
 const keepFolds = (folds: Record<string, boolean>) => vi.stubGlobal("localStorage", { getItem: (k: string) => (k === "ms.nav.groups" ? JSON.stringify(folds) : "0") });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); at.route = ""; });
 
 describe("Sidebar", () => {
   it("les groupes et leurs entrées, dans l'ordre", () => {
@@ -79,6 +82,12 @@ describe("Sidebar", () => {
     expect(html.slice(red, yellow)).toContain("**a** ne répond plus");
     expect(html.slice(red, yellow)).not.toContain("certificat");
     expect(html.slice(yellow)).toContain("**b** : certificat");
+  });
+  it("the Diagnostic of the open topic carries its own dot, inside its line", () => {
+    at.route = "#backups/overview";
+    const late = { ...snap(), backups: { issues: [{ set: "nas", set_id: "a", level: "warn", text: "en retard" }] } } as unknown as Snapshot;
+    const html = renderToStaticMarkup(<Sidebar snap={late} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen onClose={noop} />);
+    expect(html).toMatch(/>Diagnostic<span class="ml-auto[^>]*><span title="1 à surveiller[^>]*bg-warn/);
   });
   it("en tiroir (téléphone) : un fond qui ferme le menu", () => {
     const html = renderToStaticMarkup(<Sidebar snap={snap()} badges={{}} onNavigate={noop} onBadge={noop} mobileOpen onClose={noop} />);

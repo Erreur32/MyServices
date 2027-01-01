@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, typ
 import { ChevronLeft, ChevronRight, CircleHelp, Settings } from "lucide-react";
 import { read, type Snapshot } from "../api";
 import { activeNav, leaves, navGroups, type NavGroup, type NavItem } from "../lib/tabs";
-import { cloudflareCounts } from "../lib/cloudflare";
 import { dnsCounts } from "../lib/dnsCompare";
 import { appVersion, dateTime, hm, isRelease, longDay } from "../lib/format";
 import { GITHUB, releaseOf } from "../lib/links";
@@ -17,6 +16,7 @@ import { HEADER_LOGOS, useFlyout, useHeaderLogo } from "../theme";
 import { securityFindings, type Area } from "../lib/securityFindings";
 import { wazuhToWatch } from "../lib/wazuh";
 import { figures } from "../lib/servicesState";
+import { useDiagnosticDots } from "./diagnosticDots";
 import { useDiscoveries } from "./DiscoveryCard";
 import { tx } from "../lib/i18n";
 import { tipText } from "../lib/richText";
@@ -24,6 +24,7 @@ import { tipAction } from "../lib/tip";
 
 const KEY = "ms.nav.collapsed";
 type Level = "crit" | "warn";
+const LEVEL_BG: Record<Level, string> = { crit: "bg-bad", warn: "bg-warn" };
 /** The dots of a menu entry: the alerts behind each level, a red dot and a yellow one side by side when both have some */
 export type Dots = Partial<Record<Level, string[]>>;
 
@@ -44,6 +45,7 @@ function savedCollapsed(): boolean {
 /** Findings of Security per sub-page: the number shown next to it in the menu */
 const AREA_PAGE: Partial<Record<Area, string>> = { sites: "security-sites", ssh: "security-access", ports: "security-ports", certs: "security-certs", fail2ban: "fail2ban" };
 type Counts = Record<string, number>;
+type DiagDots = Record<string, Dots>;   // by sub-page id
 
 function securityCounts(snap: Snapshot): Counts {
   const n: Counts = { "security-wazuh": wazuhToWatch(snap.data.services_status) };
@@ -105,7 +107,7 @@ function Dot({ level, item, why, onBadge }: Readonly<{ level: Level; item: NavIt
   return (
     <button type="button" onClick={() => onBadge(item)} aria-label={level === "crit" ? tx("Voir les problèmes") : tx("Voir ce qui est à surveiller")}
       title={dotTip(level, why)} data-tip-large className="grid h-6 w-6 place-items-center rounded-full hover:bg-bg">
-      <span className={`h-2.5 w-2.5 rounded-full ${level === "crit" ? "bg-bad" : "bg-warn"}`} />
+      <span className={`h-2.5 w-2.5 rounded-full ${LEVEL_BG[level]}`} />
     </button>
   );
 }
@@ -119,6 +121,18 @@ function Badge({ dots, item, onBadge }: Readonly<{ dots: Dots; item: NavItem; on
   );
 }
 
+/** The dots of a Diagnostic, red then yellow, each with its troubles in its tooltip; no button of their own: the line they sit on opens the page */
+function LineDots({ dots }: Readonly<{ dots?: Dots }>) {
+  if (!worst(dots)) return null;
+  return (
+    <span className="ml-auto flex shrink-0 items-center gap-1.5">
+      {(["crit", "warn"] as const).map((l) => (dots?.[l]?.length
+        ? <span key={l} title={dotTip(l, dots[l])} data-tip-large className={`h-2.5 w-2.5 rounded-full ${LEVEL_BG[l]}`}><span className="sr-only">{dotHeading(l, dots[l].length)}</span></span>
+        : null))}
+    </span>
+  );
+}
+
 /** A group of pages (« Vue », « Réglages ») opens its first page but is never lit as the open one */
 function subTone(group: boolean, on: boolean): string {
   if (!group) return rowTone(on);
@@ -126,19 +140,19 @@ function subTone(group: boolean, on: boolean): string {
 }
 
 /** The sub-pages of an entry, a level deeper for the views of a sub-page (« Vue » › UniFi…): all shown */
-function SubLinks({ subs, active, depth, counts, onNavigate, inPanel }: Readonly<{ subs: NavItem[]; active: string; depth: number; counts: Counts; onNavigate: () => void; inPanel?: boolean }>) {
+function SubLinks({ subs, active, depth, counts, diag, onNavigate, inPanel }: Readonly<{ subs: NavItem[]; active: string; depth: number; counts: Counts; diag: DiagDots; onNavigate: () => void; inPanel?: boolean }>) {
   const pad = ["pl-3", "pl-8"];   // in the sidebar the list is itself shifted right of the group's bar (see NavEntry), so its frame starts off the line
   return (
     <>
       {subs.map((x) => {
         const on = x.subs ? leaves(x).some((y) => y.id === active) : x.id === active;
-        const inner = <><x.icon size={15} strokeWidth={1.75} aria-hidden className="shrink-0" />{x.label}<CountChip id={x.id} n={counts[x.id]} /></>;
+        const inner = <><x.icon size={15} strokeWidth={1.75} aria-hidden className="shrink-0" />{x.label}<CountChip id={x.id} n={counts[x.id]} /><LineDots dots={diag[x.id]} /></>;
         const look = `${ROW} py-1.5 pr-3 text-[13px] ${pad[Math.min(depth, 1)]} ${subTone(!!x.subs, on)}`;
         return (
           <div key={x.id} className="flex flex-col gap-0.5">
             {/* « Vue », « Réglages »: a heading over its pages, always shown open, that opens the first one shown (« To watch » may be left out) */}
             <a role={inPanel ? "menuitem" : undefined} href={`#${x.subs ? leaves(x)[0].hash : x.hash}`} onClick={onNavigate} aria-current={on && !x.subs ? "page" : undefined} className={look}>{inner}</a>
-            {x.subs && <SubLinks subs={x.subs} active={active} depth={depth + 1} counts={counts} onNavigate={onNavigate} inPanel={inPanel} />}
+            {x.subs && <SubLinks subs={x.subs} active={active} depth={depth + 1} counts={counts} diag={diag} onNavigate={onNavigate} inPanel={inPanel} />}
           </div>
         );
       })}
@@ -150,12 +164,12 @@ function SubLinks({ subs, active, depth, counts, onNavigate, inPanel }: Readonly
 const flyoutPlace = (at: DOMRect) => (at.top > innerHeight / 2 ? { bottom: innerHeight - at.bottom, left: at.right } : { top: at.top, left: at.right });
 
 /** The sub-pages of a folded entry, in a panel against its icon (fixed: the menu's scrolling box would clip it) */
-function Flyout({ item, active, at, counts, onNavigate }: Readonly<{ item: NavItem; active: string; at: DOMRect; counts: Counts; onNavigate: () => void }>) {
+function Flyout({ item, active, at, counts, diag, onNavigate }: Readonly<{ item: NavItem; active: string; at: DOMRect; counts: Counts; diag: DiagDots; onNavigate: () => void }>) {
   return (
     <div role="menu" aria-label={item.label} style={flyoutPlace(at)} className="fixed z-50 pl-2">
       <div className="w-56 rounded-xl border border-line bg-card p-1.5 shadow-2xl">
         <p className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-widest text-dim">{item.label}</p>
-        <SubLinks subs={item.subs!} active={active} depth={0} counts={counts} onNavigate={onNavigate} inPanel />
+        <SubLinks subs={item.subs!} active={active} depth={0} counts={counts} diag={diag} onNavigate={onNavigate} inPanel />
       </div>
     </div>
   );
@@ -214,8 +228,8 @@ function FoldButton({ expanded, onToggle }: Readonly<{ expanded: boolean; onTogg
   );
 }
 
-function NavEntry({ item, active, narrow, dots, counts, picked, onPick, onNavigate, onBadge }: Readonly<{
-  item: NavItem; active: string; narrow: boolean; dots?: Dots; counts: Counts; onNavigate: () => void; onBadge: (item: NavItem) => void;
+function NavEntry({ item, active, narrow, dots, counts, diag, picked, onPick, onNavigate, onBadge }: Readonly<{
+  item: NavItem; active: string; narrow: boolean; dots?: Dots; counts: Counts; diag: DiagDots; onNavigate: () => void; onBadge: (item: NavItem) => void;
   picked: string | null; onPick: (id: string) => void;   // the category opened by hand (one at a time), null: the one of the open page
 }>) {
   const flies = narrow && !!item.subs;   // folded, with sub-pages: they open in a panel
@@ -235,14 +249,14 @@ function NavEntry({ item, active, narrow, dots, counts, picked, onPick, onNaviga
       {category && expanded && <span aria-hidden className="pointer-events-none absolute bottom-1 left-0 top-1 w-[3px] rounded-full bg-link/60" />}{/* the bar that shows the whole open block, group and sub-pages */}
       <span className="relative flex">
         <EntryLink item={item} open={open} soft={category && expanded} narrow={narrow} flies={flies} flown={!!panel.fly} badge={badge} two={two} counts={counts} onClick={click} />
-        {badge && narrow && <span aria-hidden className={`pointer-events-none absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-bg2 ${badge === "crit" ? "bg-bad" : "bg-warn"}`} />}
+        {badge && narrow && <span aria-hidden className={`pointer-events-none absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-bg2 ${LEVEL_BG[badge]}`} />}
         {dots && badge && !narrow && <Badge dots={dots} item={item} onBadge={onBadge} />}
         {category && <FoldButton expanded={expanded} onToggle={() => onPick(expanded ? "" : item.id)} />}
       </span>
       {category && expanded && (
-        <div className="ml-4 mt-1 flex flex-col gap-0.5"><SubLinks subs={item.subs!} active={active} depth={0} counts={counts} onNavigate={onNavigate} /></div>
+        <div className="ml-4 mt-1 flex flex-col gap-0.5"><SubLinks subs={item.subs!} active={active} depth={0} counts={counts} diag={diag} onNavigate={onNavigate} /></div>
       )}
-      {panel.fly && <Flyout item={item} active={active} at={panel.fly} counts={counts} onNavigate={() => { panel.hide(); onNavigate(); }} />}
+      {panel.fly && <Flyout item={item} active={active} at={panel.fly} counts={counts} diag={diag} onNavigate={() => { panel.hide(); onNavigate(); }} />}
     </div>
   );
 }
@@ -281,7 +295,7 @@ function GroupTitle({ label, open, tight, levels, onToggle }: Readonly<{ label: 
     <button type="button" onClick={onToggle} aria-expanded={open} title={open ? tx("Replier") : tx("Déplier")}
       className={`nav-group -mx-1 flex items-center gap-2 border-y border-line bg-line/50 px-3 py-1.5 text-left text-xs font-bold uppercase tracking-wider text-txt hover:bg-line ${tight ? "-mt-[3px]" : "mt-4"} ${open ? "mb-1" : ""}`}>
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {!open && levels.map((l) => <span key={l} className={`relative h-2.5 w-2.5 shrink-0 rounded-full ${l === "crit" ? "bg-bad" : "bg-warn"}`}><span className="sr-only">{levelText(l)}</span></span>)}
+      {!open && levels.map((l) => <span key={l} className={`relative h-2.5 w-2.5 shrink-0 rounded-full ${LEVEL_BG[l]}`}><span className="sr-only">{levelText(l)}</span></span>)}
       <ChevronRight size={14} aria-hidden className={`shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
     </button>
   );
@@ -338,11 +352,12 @@ export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose
   const narrow = collapsed && !mobileOpen;   // the phone drawer always shows the names
   const [todo, setTodo] = useState(0), [fresh, setFresh] = useState(0);
   const security = useMemo(() => securityCounts(snap), [snap]);
-  const counts = useMemo(() => ({ ...totalCounts(snap), ...security, ...cloudflareCounts(snap), ...dnsCounts(snap), discovery: todo, "services-fresh": fresh }), [security, snap, todo, fresh]);   // what the discovery asks for, on Data sources › Discovery; the new services to decide on
+  const counts = useMemo(() => ({ ...totalCounts(snap), ...security, ...dnsCounts(snap), discovery: todo, "services-fresh": fresh }), [security, snap, todo, fresh]);   // what the discovery asks for, on Data sources › Discovery; the new services to decide on
   const toggle = () => setCollapsed((c) => {
     try { localStorage.setItem(KEY, c ? "0" : "1"); } catch { /* storage refused: the choice lasts this visit */ }
     return !c;
   });
+  const diag = useDiagnosticDots(snap);
   const logo = useHeaderLogo();
   const toggleLabel = collapsed ? tx("Déplier le menu") : tx("Réduire le menu");
   const published = isRelease(snap.me.version) ? snap.me.version : snap.me.released;
@@ -356,7 +371,7 @@ export function Sidebar({ snap, badges, onNavigate, onBadge, mobileOpen, onClose
         : <GroupTitle label={g.label} open={folds.isOpen(g.id)} tight={n > 0 && !folds.isOpen(list[n - 1].id)} onToggle={() => folds.toggle(g.id)}
           levels={(["crit", "warn"] as const).filter((l) => g.items.some((i) => badges[i.id]?.[l]?.length))} />}
       {(narrow || folds.isOpen(g.id)) && g.items.map((i) => (
-        <NavEntry key={i.id} item={i} active={active} narrow={narrow} dots={badges[i.id]} counts={counts}
+        <NavEntry key={i.id} item={i} active={active} narrow={narrow} dots={badges[i.id]} counts={counts} diag={diag}
           picked={picked} onPick={setPicked} onNavigate={onNavigate} onBadge={onBadge} />
       ))}
     </div>

@@ -2,7 +2,7 @@
 
 # Le menu
 
-Un menu à gauche réunit toutes les pages, en six groupes ; les vues d'une page sont ses sous-pages, rangées dessous, chacune avec son adresse. Ce qui demande votre attention est le filtre « Alertes » de chaque liste (Sécurité : sa Vue d'ensemble). Une entrée apparaît dès que sa source est reliée.
+Un menu à gauche réunit toutes les pages, en six groupes ; les vues d'une page sont ses sous-pages, rangées dessous, chacune avec son adresse. Ce qui demande votre attention est le filtre « Alertes » de chaque liste (Sécurité : son Diagnostic) ; une pastille rouge ou jaune sur le Diagnostic de chaque rubrique dit qu'il y a quelque chose à regarder. Une entrée apparaît dès que sa source est reliée.
 
 | Groupe | Pages |
 |---|---|

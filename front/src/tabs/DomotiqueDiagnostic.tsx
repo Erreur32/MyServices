@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import type { Snapshot } from "../api";
 import { familyIssues } from "../components/FamilyCards";
 import { useListFilters } from "../components/ListFilters";
-import { NameCell, PageFrame } from "../components/PageFrame";
+import { NameCell, PageFrame, type Issue } from "../components/PageFrame";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { StatTile } from "../components/StatTile";
 import { Badge, Empty, TableCard } from "../components/ui";
@@ -68,6 +68,10 @@ function Devices({ all }: Readonly<{ all: DeviceRow[] }>) {
   );
 }
 
+/** What to look at in the house and with the cameras */
+export const homeToLook = (snap: Snapshot): Issue[] =>
+  homeIssues([...houseIssues(house(snap), `#${HOUSE}`), ...tapoIssues(snap, `#${TAPO}`)], familyIssues(streamAlerts(streamCards(snap))));
+
 export function DomotiqueDiagnostic({ snap }: Readonly<{ snap: Snapshot }>) {
   const h = house(snap), tapo = tapoSummary(snap), all = useMemo(() => deviceRows(snap), [snap]), admin = snap.me.role === "admin", at = snap.data.generated;
   const cards = useMemo(() => streamCards(snap), [snap]), cams = useMemo(() => streamCameras(cards), [cards]);
@@ -75,7 +79,7 @@ export function DomotiqueDiagnostic({ snap }: Readonly<{ snap: Snapshot }>) {
   const types = [...new Set([...HOUSE_TYPES, ...cards.flatMap((c) => c.conn?.connector ?? [])])];
   const head = <PageHead icon={Home} title={tx("Domotique et caméras")} tags={<VideoTags cards={cards} counts={counts} at={at} />} actions={admin ? <ConnectorsLink types={types} /> : undefined} />;
   return (
-    <PageFrame head={head} issues={homeIssues([...houseIssues(h, `#${HOUSE}`), ...tapoIssues(snap, `#${TAPO}`)], familyIssues(streamAlerts(cards)))}
+    <PageFrame head={head} issues={homeToLook(snap)}
       figures={<><Figures h={h} tapo={tapo} /><VideoFigures cards={cards} cams={cams} at={at} /></>}>
       {all.length > 0 && <Devices all={all} />}
       {cards.length > 0 && <VideoServices cards={cards} admin={admin} at={at} />}

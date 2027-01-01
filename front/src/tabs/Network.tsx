@@ -31,7 +31,7 @@ const INTERNET = new Set(["upnp-box", "opnsense", "speedtest-tracker"]);
 const isGateway = (r: Row) => /^(ud|ucg|uxg|usg|ugw|udr|ux|cloud gateway)/i.test(`${r.gear?.type ?? ""} ${r.gear?.model ?? ""}`.trim()) || /gateway/i.test(r.name);
 
 /** The views of the page, sub-pages of « Réseau › Vue » in the side menu (#network/<view>); UniFi, Freebox, Box and Scan only when their source is there */
-const SUBS = ["watch", "box", "unifi", "scan", "list", "diagnostic"] as const;
+const SUBS = ["watch", "diagnostic", "box", "unifi", "scan", "list"] as const;
 type Sub = (typeof SUBS)[number];
 
 /** The tabs of the UniFi page: the devices in the order of the cabling (#network/unifi), their front panels (#network/unifi/cards), the SFP modules (#network/unifi/sfp) */
@@ -81,7 +81,7 @@ function Figures({ box, boxFact, gearAll, gearDown, updates, wifi, wired, devAll
   );
 }
 
-/** The view shown: « To watch » is no longer a page (the list on « Alerts »); a source gone (no UniFi, no Freebox): the first view there is */
+/** The view shown: « To watch » is no longer a page (the list on « Alerts »); a source gone (no UniFi, no Freebox): the first view of what is read */
 function currentView(view: Sub, has: Record<Sub, boolean>, first: Sub): Sub {
   if (view === "watch") return "list";
   return has[view] ? view : first;
@@ -101,9 +101,9 @@ export function Network({ snap, onMachine, route, initial }: Readonly<{ snap: Sn
   const gearKinds = { gw: gearAll.filter(isGateway).length, sw: gearAll.filter((r) => /switch|^usw|^us-/i.test(`${r.gear?.type ?? ""} ${r.gear?.model ?? ""}`)).length };
   const gearWords = [gearKinds.gw ? plural(gearKinds.gw, "passerelle") : "", gearKinds.sw ? plural(gearKinds.sw, "switch", "switches") : "", gearAll.length - gearKinds.gw - gearKinds.sw > 0 ? plural(gearAll.length - gearKinds.gw - gearKinds.sw, "borne") : ""].filter(Boolean);
   const has: Record<Sub, boolean> = { watch: true, unifi: gearAll.length > 0 || (!!unifiConn && !unifiConn.ok && !unifiConn.stale), box: boxes.length > 0, scan: net.some((c) => c.connector === "mynetwork"), list: true, diagnostic: true };
-  const firstView = SUBS.find((v) => v !== "watch" && has[v])!;
-  const view = usePageView(route.replace("#network/freebox", "#network/box"), "network", SUBS, initial?.alert ? "list" : firstView);   // the menu's dot: the list on « Alerts »
-  const current = currentView(view, has, firstView);
+  const firstSource = SUBS.find((v) => v !== "watch" && v !== "diagnostic" && has[v])!;
+  const view = usePageView(route.replace("#network/freebox", "#network/box"), "network", SUBS, initial?.alert ? "list" : "diagnostic");   // the menu's dot: the list on « Alerts »
+  const current = currentView(view, has, firstSource);
   if (!hasNetwork(snap)) return <Empty>{tx("Aucune source réseau : reliez MynetworK, UniFi, OPNsense ou NetAlertX dans Sources de données › Connecteurs.")}</Empty>;
 
   const head = <PageHead icon={NetworkIcon} title={tx("Réseau")} tags={<HeadTags counts={gearWords} others={devAll.length > 0 ? [tx("{0} appareils", devAll.length)] : []} at={snap.data.generated} />} actions={<>{snap.me.role === "admin" && <ConnectorsLink category="Réseau / DNS" />}{current !== "box" && <PeriodSwitch value={hours} onChange={setHours} />}</>} />;

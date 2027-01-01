@@ -10,8 +10,8 @@ import type { AgentInfo, ApiToken, TokensState, User } from "../types";
 import { FoldPanel } from "./FoldPanel";
 import { Badge, Dim } from "./ui";
 
-/** Reads the three lists once the admin opens the Security page (each route is admin only; a failure leaves its list empty) */
-export function useAccessData(admin: boolean): AccessData | null {
+/** Reads the three lists for an admin, again when `stamp` changes (each route is admin only; a failure leaves its list empty) */
+export function useAccessData(admin: boolean, stamp?: string): AccessData | null {
   const [data, setData] = useState<AccessData | null>(null);
   useEffect(() => {
     if (!admin) return;
@@ -20,7 +20,7 @@ export function useAccessData(admin: boolean): AccessData | null {
       read<TokensState>("tokens").then((r) => r.tokens).catch(() => [] as ApiToken[]),
       read<{ agents: AgentInfo[] }>("agents").then((r) => r.agents).catch(() => [] as AgentInfo[]),
     ]).then(([users, tokens, agents]) => setData({ users, tokens, agents }));
-  }, [admin]);
+  }, [admin, stamp]);
   return data;
 }
 

@@ -141,12 +141,6 @@ export function cloudflareChecks(zones: CloudflareZone[], hosts: Host[]): Check[
   return out.sort((a, b) => CHECK_ORDER.indexOf(a.tone) - CHECK_ORDER.indexOf(b.tone) || a.name.localeCompare(b.name));
 }
 
-/** The dots of the side menu: what to correct on each sub-page */
-export function cloudflareCounts(s: Snapshot): Record<string, number> {
-  if (!hasCloudflare(s)) return {};
-  return { "cloudflare-overview": advice(cloudflareZones(s)).filter((a) => a.tone === "warn").length };
-}
-
 const TOTALS: (keyof CloudflareTotals)[] = ["requests", "cached", "bytes", "cached_bytes", "threats", "errors", "visitors"];
 export const LINES = 6;   // lines of each breakdown of the traffic page
 const addTotals = (list: CloudflareTotals[]) => Object.fromEntries(TOTALS.map((k) => [k, list.reduce((a, t) => a + (t[k] ?? 0), 0)])) as unknown as CloudflareTotals;

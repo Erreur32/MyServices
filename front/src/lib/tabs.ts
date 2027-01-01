@@ -48,11 +48,11 @@ export const NAV: NavGroup[] = [
     { id: "machines", hash: "machines", tab: "machines", icon: Monitor, label: tx("Machines"), also: ["settings/machines"] },   // its « Add » and « Redetect » buttons open #settings/machines
     { id: "network", hash: "network", tab: "network", icon: Router, label: tx("Réseau"), subs: [
       views("network-view", "network", [
+        sub("network-diagnostic", "network/diagnostic", "network", Stethoscope, tx("Diagnostic")),
         { ...sub("network-box", "network/box", "network", Router, tx("Box internet"), boxShown), also: ["network/freebox"] },   // the Freebox is read here now
         sub("network-unifi", "network/unifi", "network", LayoutDashboard, tx("UniFi"), unifiShown),
         sub("network-scan", "network/scan", "network", Radar, tx("Scan"), scanShown),
         sub("network-list", "network/list", "network", List, tx("Équipements et appareils")),
-        sub("network-diagnostic", "network/diagnostic", "network", Stethoscope, tx("Diagnostic")),
       ]),
     ] },
     { id: "dns", hash: "dns", tab: "dns", icon: Network, label: tx("DNS"), subs: [
@@ -67,7 +67,7 @@ export const NAV: NavGroup[] = [
       sub("traffic-ips", "traffic/ips", "traffic", Network, tx("Adresses actives"), npmRead),
     ] },
     { id: "cloudflare", hash: "cloudflare/overview", tab: "cloudflare", icon: Cloud, label: "Cloudflare", subs: [
-      sub("cloudflare-overview", "cloudflare/overview", "cloudflare", LayoutDashboard, tx("Vue d'ensemble")),
+      sub("cloudflare-overview", "cloudflare/overview", "cloudflare", Stethoscope, tx("Diagnostic")),
       sub("cloudflare-traffic", "cloudflare/traffic", "cloudflare", Activity, tx("Trafic")),
       sub("cloudflare-compare", "cloudflare/compare", "cloudflare", Layers, tx("Réglages des domaines")),
       sub("cloudflare-security", "cloudflare/security", "cloudflare", Shield, tx("Sécurité")),

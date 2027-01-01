@@ -2,7 +2,7 @@
 
 # The menu
 
-One menu on the left holds every page, in six groups; the views of a page are its sub-pages, listed under it, each with its own address. What needs your attention is the « Alerts » filter of each list (Security: its Overview). An entry appears once its source is linked.
+One menu on the left holds every page, in six groups; the views of a page are its sub-pages, listed under it, each with its own address. What needs your attention is the « Alerts » filter of each list (Security: its Diagnostics); a red or yellow dot on the Diagnostics of each topic tells that it has something to look at. An entry appears once its source is linked.
 
 | Group | Pages |
 |---|---|
