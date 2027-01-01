@@ -85,6 +85,7 @@ export default function App() {
     const offOpen = onStream("open", () => load());   // (re)connected: catch up with what may have moved meanwhile
     const onHash = () => {   // ancienne page « Installation » -> assistant
       if (location.hash.startsWith("#setup")) location.replace("#assistant");
+      else if (location.hash === "#cloudflare/checks") location.replace("#dns/domains");   // old page, its alerts are in the list of the domains
       else if (location.hash === "#audit" || location.hash === "#logs") location.replace(`#settings/requests/${location.hash.slice(1)}`);   // old pages apart, now sub-tabs of Settings → Requests and logs
       setTab(tabFromHash());
       setHash(location.hash);

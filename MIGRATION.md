@@ -11,6 +11,8 @@ Keep a copy of `config/` and `data/` before any update.
 
 « Last error » of a port (Network › Diagnostic) is followed from this update on: the errors already counted have no date.
 
+The number of names to look at on DNS › Domains can go up: it now includes the alerts that only Cloudflare › Check showed. They are not new outages.
+
 ## 0.81.0 → 0.81.1
 
 **Nothing to do for the update itself.** No agent update.

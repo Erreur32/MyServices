@@ -1,6 +1,6 @@
 // Menu de gauche : groupes, entrées, icône, libellé, visibilité (hors composants, voir lib/forms.ts).
 import { f2bSources } from "./fail2ban";
-import { Activity, Bot, Boxes, Camera, Cloud, Film, Gauge, ListOrdered, ListChecks, Radio, Sparkles, ArrowDownUp, Cpu, Ban, Bell, Eye, FileBadge, FileText, Globe, HardDrive, History, House, Info, KeyRound, Layers, LayoutDashboard, List, Mail, Monitor, Network, Package, Plug, Plus, Radar, RefreshCw, Router, ScanSearch, ScrollText, Send, Server, Shield, ShieldCheck, SlidersHorizontal, Stethoscope, Timer, Users, Video, Webhook, Workflow, type LucideIcon } from "lucide-react";
+import { Activity, Bot, Boxes, Camera, Cloud, Film, Gauge, ListOrdered, Radio, Sparkles, ArrowDownUp, Cpu, Ban, Bell, Eye, FileBadge, FileText, Globe, HardDrive, History, House, Info, KeyRound, Layers, LayoutDashboard, List, Mail, Monitor, Network, Package, Plug, Plus, Radar, RefreshCw, Router, ScanSearch, ScrollText, Send, Server, Shield, ShieldCheck, SlidersHorizontal, Stethoscope, Timer, Users, Video, Webhook, Workflow, type LucideIcon } from "lucide-react";
 import type { Snapshot } from "../api";
 import type { TabId } from "./summary";
 import { tx } from "./i18n";
@@ -73,7 +73,6 @@ export const NAV: NavGroup[] = [
       sub("cloudflare-security", "cloudflare/security", "cloudflare", Shield, tx("Sécurité")),
       sub("cloudflare-origin", "cloudflare/origin", "cloudflare", Server, tx("Serveur et cache")),
       sub("cloudflare-dns", "cloudflare/dns", "cloudflare", Network, tx("DNS")),
-      sub("cloudflare-checks", "cloudflare/checks", "cloudflare", ListChecks, tx("Vérification")),
     ] },
     { id: "virtualization", hash: "virtualization", tab: "virtualization", icon: Server, label: tx("Virtualisation") },
   ] },

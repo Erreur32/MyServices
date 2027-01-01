@@ -42,16 +42,5 @@ describe("Cloudflare pages", () => {
   it("traffic: waits for the next read when the periods are not there yet", () => {
     expect(show("traffic", snap([{ ...zone, traffic: { ...zone.traffic, periods: undefined } }]))).toContain("Statistiques à venir");
   });
-  it("checks: a search and filters in the header of the list, the figures filter it too", () => {
-    const html = show("checks", snap([zone], [{ type: "proxy", domains: ["www.a.example"], enabled: true, npm: "NPM", machine: "front" }, { type: "proxy", domains: ["old.a.example"], enabled: false, npm: "NPM", machine: "back" }]));
-    for (const t of ['aria-label="Rechercher"', "Filtres", "www.a.example", "old.a.example"]) expect(html, t).toContain(t);
-    expect(html.match(/<button[^>]*aria-pressed="(true|false)"[^>]*class="[^"]*rounded-xl/g)).toHaveLength(4);
-  });
-  it("checks: says when no reverse proxy is read, then names the host", () => {
-    expect(show("checks")).toContain("Aucun reverse proxy lu");
-    const html = show("checks", snap([zone], [{ type: "proxy", domains: ["www.a.example"], enabled: false, npm: "NPM", ssl: true, cloudflare: true }]));
-    expect(html).toContain("hôte coupé");
-    expect(html).not.toContain("Aucun reverse proxy lu");
-  });
   it("a connector that read nothing leads to its state", () => expect(show("overview", snap([]))).toContain("Connecteurs"));
 });
