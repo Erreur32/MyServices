@@ -11,6 +11,9 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Added
+- **BanviewR's own alerts in Security › Fail2ban and Security › Diagnostics**: a jail enabled but stopped, a jail that no longer sees attacks, a log or a firewall that cannot be read, filters older than the package, a Cloudflare address banned, a blocklist with an error… One line per kind, with a link to BanviewR, which corrects them. The same « read » token is enough. Missing bans in the firewall are not told twice, and alerts BanviewR keeps for its signed-in admins (sites, Cloudflare sending, notifications, geolocation) are not read. Also in the MCP tool `get_fail2ban` (`alerts`).
+
 ## v0.83.0 (2027-01-01)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**

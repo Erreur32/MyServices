@@ -1011,8 +1011,11 @@ export interface SecurityConnector extends InfraConnector {
   stats?: Fail2banStats | null;   // 7 days of bans, worked out by the connector (connectors/logviewr.py ban_stats)
   f2b_shadow?: string;   // LogviewR when BanviewR (named here) reads the same fail2ban: its figures stay on its card, out of the totals and alerts
   firewall?: FirewallHost[]; firewall_error?: string;   // BanviewR: the firewall of each instance (every 15 min), or why it could not be read
+  alerts?: BanviewrAlert[]; alerts_error?: string;   // BanviewR: its own alerts, or why they could not be read
   threats?: { domains?: string[]; key: string; kind: "ip_escalation" | "asn_campaign" | "autre"; ips: string[]; ip_count: number; jails: string[]; bans: number | null; first: number | null; last: number | null; severity: number | null; asn: string | null }[];
 }
+/** One alert of BanviewR (connectors/banviewr.py alert_row): `count` has them all, `names` and `ips` the first ones; host null: BanviewR itself */
+export interface BanviewrAlert { kind: string; level: "danger" | "warn"; host: string | null; count: number; names: string[]; ips: string[] }
 /** The firewall of one BanviewR instance: what it can read, how each jail bans, the problems it finds, its ipset and nft sets */
 export interface FirewallHost {
   host: string; error?: string;

@@ -16,7 +16,7 @@ import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { ViewTabs, worseDot, type TabDef, type TabDot } from "../components/ViewTabs";
 import { InfoNote } from "../components/InfoNote";
 import { PageFrame, type Issue } from "../components/PageFrame";
-import { firewallFindings, kept, machineJailFindings, threatFindings, type Finding } from "../lib/securityFindings";
+import { alertFindings, firewallFindings, kept, machineJailFindings, threatFindings, type Finding } from "../lib/securityFindings";
 import { Empty } from "../components/ui";
 
 export type F2bView = "apercu" | "bannissements" | "statistiques" | "machines" | "pare-feu";
@@ -66,6 +66,14 @@ function ViewBody({ view, read }: Readonly<{ view: F2bView; read: Read }>) {
   return <Fail2banFirewall sources={used} />;
 }
 
+/** BanviewR's own alerts: one line per kind, the machines and their jails in the detail, with the way to BanviewR, which corrects them */
+function alertIssues(snap: Snapshot): Issue[] {
+  const by = new Map<string, Finding[]>();
+  for (const f of kept(snap, alertFindings(snap))) by.set(f.title, [...(by.get(f.title) ?? []), f]);
+  return [...by].map(([title, found]) => ({
+    key: `alert/${title}`, sev: found.some((f) => f.sev === "bad") ? "bad" : "warn", title, detail: found.map((f) => f.detail).join(", "), href: found[0].href }));
+}
+
 /** What to look at, on every tab: one line per kind of trouble, with the way to the tab that shows it. The threats are only counted, and not on their own tab, whose table says them */
 export function f2bIssues(snap: Snapshot, view?: F2bView): Issue[] {
   const names = (nameOf: (f: Finding) => string) => (found: Finding[]): string => [...new Set(found.map(nameOf))].join(", ");
@@ -76,10 +84,14 @@ export function f2bIssues(snap: Snapshot, view?: F2bView): Issue[] {
   };
   const silent = f2bSources(snap.data.security).filter((c) => !c.ok).map((c): Issue => ({   // no figure comes from it: said here, else its frames are simply missing
     key: `source/${c.connector}/${c.name}`, sev: "bad", title: tx("{0} ne répond pas : ses chiffres manquent", c.label), detail: c.message, href: "#settings/connectors" }));
+  const unread = counted(snap.data.security).filter((c) => c.ok && c.alerts_error).map((c): Issue => ({
+    key: `alerts/${c.name}`, sev: "warn", title: tx("Alertes de {0} illisibles", c.label), detail: c.alerts_error ?? "", href: "#settings/connectors" }));
   return [
     ...silent,
+    ...unread,
     ...(view === "apercu" ? [] : line(threatFindings(snap), "apercu", (n) => plural(n, "menace active", "menaces actives"), () => "")),
     ...line(firewallFindings(snap), "pare-feu", (n) => plural(n, "problème du pare-feu", "problèmes du pare-feu"), names((f) => f.sub ?? f.title)),
+    ...alertIssues(snap),
     ...line(machineJailFindings(snap), "machines", (n) => tx("Bannissements en hausse sur {0}", plural(n, "machine")), names((f) => f.title)),
   ].sort((a, b) => Number(b.sev === "bad") - Number(a.sev === "bad"));
 }

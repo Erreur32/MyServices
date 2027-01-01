@@ -4,7 +4,8 @@ An API token with the « read » scope (BanviewR → Tokens), sent as `Authoriza
 (version, public), the global view (/api/all/jails, /history, /threats, /stats over 30 days: countries, network owners, places, failures per
 jail) and, every 15 minutes (BanviewR allows 10 firewall audits a minute), the firewall of each instance (/api/hosts, /hosts/<id>/firewall:
 what iptables, ipset and nftables BanviewR can read, how each jail bans, the problems it finds; /hosts/<id>/firewall/sets: the ipset and nft
-sets). Never a ban, an unban, a jail action or a set copy.
+sets). Its own alerts too (/api/all/alerts: a stopped jail, a jail that sees nothing, old filters…); the ones on sites, Cloudflare sending,
+notifications and geolocation are kept by BanviewR for its signed-in admins, a token never gets them. Never a ban, an unban, a jail action or a set copy.
 Every answer is `{success: true, result: {ok: true, …}}`. Addresses and jail names come from fail2ban; the network owner's name (geo.org) is
 third-party text, so it is cut down like LogviewR's (connectors/logviewr.py origin_of) or left out.
 The fields are the ones of the LogviewR connector, so the Security › Fail2ban page shows both the same way.
@@ -32,6 +33,11 @@ FIREWALL_TTL = 900     # the firewall is read every 15 minutes at most
 HOSTS_MAX = 20
 ISSUES_MAX = 50
 SETS_MAX = 100
+ALERTS_MAX = 50
+ALERT_NAMES = 5        # BanviewR gives the first ones, `count` has them all
+# The alerts worth a look here. Left out: `firewall` (the problems of each firewall, already read with their fix), and agentOutdated (BanviewR's own upkeep)
+ALERT_KINDS = frozenset(("cloudflareBanned", "jailsBlind", "jailsUnreadable", "filtersStale", "firewallAlign", "firewallUnread", "f2bDatabase", "f2bLog",
+                         "recidiveBlind", "historyShort", "jailsStopped", "blocklist", "agentUpdate"))
 
 
 def _result(got: object, key: str) -> list:
@@ -112,6 +118,17 @@ def firewall_row(name: str, audit: dict, sets: dict) -> dict:
              for j in audit.get("jails") or [] if isinstance(j, dict)]
     issues = [_issue(r) for r in audit.get("issues") or [] if isinstance(r, dict)]
     return {"host": name, "readable": readable, "jails": jails[:50], "issues": issues[:ISSUES_MAX], "sets": [_set(r) for r in sets.get("sets") or [] if isinstance(r, dict)][:SETS_MAX]}
+
+
+def alert_row(r: object, hosts: dict[int, str]) -> dict | None:
+    """One alert of BanviewR, checked: a kind it is worth telling here, its level, its instance by name, the jails, filters or addresses concerned."""
+    if not isinstance(r, dict) or r.get("kind") not in ALERT_KINDS or r.get("level") not in ("danger", "warn"):
+        return None
+    host = r.get("hostId")
+    names = [t for n in r.get("names") or [] if (t := _text(n, 60))]
+    ips = [str(ip) for ip in r.get("ips") or [] if IP_RE.fullmatch(str(ip))]
+    return {"kind": r["kind"], "level": r["level"], "host": hosts.get(host, f"instance {host}") if isinstance(host, int) else None,
+            "count": _n(r.get("count")), "names": names[:ALERT_NAMES], "ips": ips[:ALERT_NAMES]}
 
 
 def origin(geo: object) -> dict:
@@ -251,10 +268,14 @@ class BanviewR(Connector):
         v = res.get("result", {}).get("version") if isinstance(res, dict) and isinstance(res.get("result"), dict) else None
         return str(v) if v else None
 
+    def _hosts(self) -> list[dict]:
+        """The instances BanviewR follows, the ones with a usable id"""
+        return [h for h in _result(self._get("/hosts"), "hosts") if isinstance(h, dict) and isinstance(h.get("id"), int)]
+
     def firewall(self) -> list[dict]:
         """The firewall of each instance BanviewR follows (reachable ones; an unreachable one says so)."""
         out = []
-        for h in [h for h in _result(self._get("/hosts"), "hosts") if isinstance(h, dict) and isinstance(h.get("id"), int)][:HOSTS_MAX]:
+        for h in self._hosts()[:HOSTS_MAX]:
             name = str(h.get("name") or h["id"])[:60]
             if not (h.get("status") or {}).get("reachable"):
                 out.append({"host": name, "error": "instance injoignable"})
@@ -264,6 +285,27 @@ class BanviewR(Connector):
             except ConnectorError as e:
                 out.append({"host": name, "error": str(e)[:160]})
         return out
+
+    def _host_names(self) -> dict[int, str]:
+        """The name of each instance by its id; empty when the list is refused (the alerts then say « instance 1 »)"""
+        try:
+            return {h["id"]: str(h.get("name") or h["id"])[:60] for h in self._hosts()}
+        except ConnectorError:
+            return {}
+
+    def alerts(self) -> list[dict]:
+        """What BanviewR itself says deserves a look, worst first. The names of the instances are asked only when there is something to tell."""
+        rows = _result(self._get("/all/alerts"), "alerts")
+        hosts = self._host_names() if rows else {}
+        return [a for r in rows if (a := alert_row(r, hosts))][:ALERTS_MAX]
+
+    def _add_alerts(self, out: dict) -> None:
+        """The alerts, or why they could not be read; an older BanviewR without them (404) says nothing."""
+        try:
+            out["alerts"] = self.alerts()
+        except ConnectorError as e:
+            if not str(e).startswith("HTTP 404"):
+                out["alerts_error"] = str(e)[:160]
 
     def collect(self) -> dict:
         now = time.time()
@@ -285,6 +327,7 @@ class BanviewR(Connector):
             out["firewall"] = self.ctx.cached(f"banviewr-{self.name}-firewall", FIREWALL_TTL, self.firewall)
         except ConnectorError as e:
             out["firewall_error"] = str(e)[:160]
+        self._add_alerts(out)
         if down:
             out["problems"] = [f"instance « {n} » injoignable : ses jails manquent" for n in down]
         return out

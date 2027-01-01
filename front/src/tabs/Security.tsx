@@ -10,7 +10,7 @@ import { InfoNote } from "../components/InfoNote";
 import { Badge, Count, Dim, Empty, SortTh, TableCard } from "../components/ui";
 import { useFilter, useSort, type Facet } from "../lib/filter";
 import { useListFilters } from "../components/ListFilters";
-import { goTo, pageViewTarget } from "../lib/route";
+import { goTo, newTab, pageViewTarget } from "../lib/route";
 import { StatTile } from "../components/StatTile";
 import { BarsTile } from "../components/HistoryTile";
 import { sumSeries } from "../lib/tileHistory";
@@ -132,14 +132,14 @@ function LookAt({ title, hint, count, rows, open, ignore }: Readonly<{ title: st
                       <ul className="mb-2 flex flex-col gap-1 text-sm">
                         {r.items.map((f) => (
                           <li key={`${f.title}/${f.detail}`} className="flex flex-wrap items-center gap-x-2">
-                            {isDomain(f.title) && <SiteFavicon name={f.title} />}{f.href ? <a href={f.href} className={`${nameLink} font-semibold`}>{f.title}</a> : <b className="font-semibold">{f.title}</b>}
+                            {isDomain(f.title) && <SiteFavicon name={f.title} />}{f.href ? <a href={f.href} {...newTab(f.href)} className={`${nameLink} font-semibold`}>{f.title}</a> : <b className="font-semibold">{f.title}</b>}
                             {f.sub && <span className="font-mono text-xs text-dim">{f.sub}</span>}<span className="text-muted">{f.detail}</span>
                           </li>
                         ))}
                       </ul>
                       <div className="flex flex-wrap gap-2">
                         <button type="button" className={`${quiet} py-1`} onClick={() => open(AREA_SUB[r.area])}>{tx("Voir dans {0}", SUBS.find((s) => s.id === AREA_SUB[r.area])?.label ?? "")}</button>
-                        {r.items.length === 1 && r.items[0].href && <a href={r.items[0].href} className={`${quiet} py-1`}>{tx("Ouvrir {0}", r.items[0].title)}</a>}
+                        {r.items.length === 1 && r.items[0].href && <a href={r.items[0].href} {...newTab(r.items[0].href)} className={`${quiet} py-1`}>{tx("Ouvrir {0}", r.items[0].title)}</a>}
                         {ignore && <button type="button" className={`${quiet} py-1`} onClick={() => ignore([areaKey(r.area)])} title={tx("Couper cette vérification : plus aucun point de ce type n'est signalé")}>{tx("Ne plus vérifier : {0}", AREA_LABEL[r.area])}</button>}
                       </div>
                     </td></tr>

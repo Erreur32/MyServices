@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
-import { firewallFindings, findingKey, portFinding, trafficFindings } from "../lib/securityFindings";
+import { alertFindings, firewallFindings, findingKey, portFinding, trafficFindings } from "../lib/securityFindings";
 import { Traffic, trafficIssues } from "./Traffic";
 import { Security } from "./Security";
 
@@ -76,6 +76,22 @@ describe("sub-pages of Security", () => {
   it("Fail2ban: an ignored point is not told again", () => {
     const [fw] = firewallFindings(full());
     expect(show("#security/fail2ban", full([findingKey(fw)]))).not.toContain("problème du pare-feu");
+  });
+  it("Fail2ban: BanviewR's alerts, one line per kind, with the way to BanviewR", () => {
+    const alert = (host: string, names: string[], count = names.length) => ({ kind: "jailsStopped", level: "warn" as const, host, count, names, ips: [] });
+    const withAlerts = (ignored?: string[]) => {
+      const s = full(ignored);
+      Object.assign(s.data.security![0], { url: "https://banviewr.example.test", alerts: [alert("web1", ["sshd"], 3), alert("nas", ["npm"])] });
+      return s;
+    };
+    const html = show("#security/fail2ban", withAlerts());
+    expect(html.split("Jail activée mais arrêtée")).toHaveLength(2);
+    for (const t of ["web1 · sshd +2, nas · npm", 'href="https://banviewr.example.test"', 'target="_blank"']) expect(html, t).toContain(t);
+    const [first] = alertFindings(withAlerts());
+    const left = show("#security/fail2ban", withAlerts([findingKey(first)]));
+    expect(left).toContain("nas · npm");
+    expect(left).not.toContain("web1 · sshd");
+    expect(show("#security/overview", withAlerts())).toContain("Jail activée mais arrêtée");
   });
   it("web traffic: sites with the same trouble share one line", () => {
     const f = (title: string) => ({ sev: "warn" as const, area: "traffic" as const, title, detail: "plus de 5 %", fix: "" });
