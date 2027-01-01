@@ -2618,7 +2618,6 @@ export const EN: Record<string, string> = {
   "lu à": "read at",
   "Volume par client": "Volume per client",
   "Heure de notre lecture de l'inventaire de MynetworK (il ne donne pas celle de la mesure)": "Time we read MynetworK's inventory (it does not give the time of the measure)",
-  "Vue d'ensemble": "Overview",
   "Équipements et appareils": "Equipment and devices",
   "Diagnostic": "Diagnostics",
   "Vitesse du port": "Port speed",

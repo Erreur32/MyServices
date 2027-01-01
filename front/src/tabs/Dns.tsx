@@ -211,7 +211,7 @@ function whereOf(key: string): string | undefined {
 }
 
 /** What to look at, one line per cause: a hundred names that fail for the same reason are one thing to look at */
-const dnsIssues = (rows: CompareRow[]): Issue[] => todoGroups(rows).map((x) => {
+export const dnsIssues = (rows: CompareRow[]): Issue[] => todoGroups(rows).map((x) => {
   const names = x.rows.map((r) => r.name).join(", "), many = x.rows.length > 1;
   return { key: x.key, sev: x.tone === "bad" ? "bad" : "warn", title: many ? plural(x.rows.length, "domaine") : names, detail: [x.verdict, many ? names : ""].filter(Boolean).join(" : "), href: whereOf(x.rows[0].key) };
 });

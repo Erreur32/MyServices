@@ -21,7 +21,7 @@ interface Sfp { device: string; mac: string | null; port: number | null; part: s
   rx: number | null; tx: number | null; los: boolean; fault: boolean; state: Severity | "ok"; codes: string[] }
 interface PortError { device: string; mac: string | null; port: number | null; rx_errors: number; tx_errors: number; rx_dropped: number; tx_dropped: number;
   started?: number | null; last_at?: number | null; last_gain?: number | null; watched?: number | null }   // times in seconds: start of the device, last rise of its errors, first reading
-interface Doc { source: string | null; at: number; error: string; devices: number; summary: Record<Severity, number>; findings: Finding[]; ok_ports: OkPort[]; sfp?: Sfp[]; port_errors?: { known: boolean; ports: PortError[] } }
+export interface Doc { source: string | null; at: number; error: string; devices: number; summary: Record<Severity, number>; findings: Finding[]; ok_ports: OkPort[]; sfp?: Sfp[]; port_errors?: { known: boolean; ports: PortError[] } }
 
 /** The three tables share their widths (%), so that their columns line up from one card to the next: equipment and port first, then 80 % shared out.
  *  The last width is the action column (admins); without it, the one before takes its place. The finding starts under the voltage of the SFP modules (72 %) */
@@ -44,7 +44,7 @@ const TONE: Record<Severity, "bad" | "warn" | "off"> = { bad: "bad", warn: "warn
 const LABEL: Record<Severity, string> = { bad: tx("à corriger"), warn: tx("à vérifier"), info: tx("pour info") };
 
 /** The sentence of a finding, from its code and its figures (the server sends a code, the page words it) */
-const textOf = (f: Finding): string => {
+export const textOf = (f: Finding): string => {
   const a = f.args;
   switch (f.code) {
     case "speed_10": return tx("liaison à 10 Mb/s");
