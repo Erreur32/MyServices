@@ -17,6 +17,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 ### Changed
 - **Fewer requests to LogviewR**: its biggest files are asked once an hour instead of at every collection, and Apache's traffic only on the machines where Apache writes logs.
+- **The green confirmation pill (« ✓ checked ») shows just under the header**: it no longer hides the header's animation, for instance after « Check now » in Settings › Updates.
 
 ## v0.83.0 (2027-01-01)
 
