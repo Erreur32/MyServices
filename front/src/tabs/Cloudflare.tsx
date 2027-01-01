@@ -352,7 +352,7 @@ function Origin({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZon
 }
 
 function Dns({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZone[] }>) {
-  const { head, p } = useScope(zones, tx("DNS"), snap);
+  const { head, p } = useScope(zones, tx("Requêtes DNS"), snap);
   if (!p) return <>{head}<NoReading /></>;
   const d = p.dns, missing = count(d.codes, "NXDOMAIN"), fine = count(d.codes, "NOERROR");
   return (

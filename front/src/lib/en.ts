@@ -384,6 +384,7 @@ export const EN: Record<string, string> = {
   "Ce que fait le cache": "What the cache does",
   "Requêtes, et données": "Requests, and data",
   "requêtes DNS": "DNS queries",
+  "Requêtes DNS": "DNS queries",
   "noms inexistants": "names not found",
   "réponses correctes": "correct answers",
   "Noms les plus demandés": "Most requested names",

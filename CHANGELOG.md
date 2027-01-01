@@ -25,6 +25,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 - **DNS › Records, fewer tabs**: « Sources of the check » is gone: the DNS servers are on DNS › Diagnostic, the NPM and Cloudflare on Connectors. « Custom rules » shows only when a rule is missing on a server.
 - **Cloudflare › Domain settings** (was « Compare domains »): the settings of each domain as they are, side by side. The reference domain, the gaps in orange and the « Gaps only » filter are gone.
 - **Cloudflare › Check is gone, DNS › Domains does its work**: it now also lists the alerts of the names covered by a wildcard record and the Apache or nginx sites with no Cloudflare record. « Names to check » on the Cloudflare overview and the old address (`#cloudflare/checks`) open it.
+- **Cloudflare › DNS is now called « DNS queries »**, not to be mistaken for the DNS menu. Its address does not change.
 
 ### Added
 - **Outages explained from the page** (`#history/availability`, admins): a click on a row lists each outage, to say « It was planned » or « It was a restart », and to take it back. « Often off » is set there too: the machine leaves the averages and the alerts, past outages included.

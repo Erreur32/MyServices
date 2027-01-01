@@ -72,7 +72,7 @@ export const NAV: NavGroup[] = [
       sub("cloudflare-compare", "cloudflare/compare", "cloudflare", Layers, tx("Réglages des domaines")),
       sub("cloudflare-security", "cloudflare/security", "cloudflare", Shield, tx("Sécurité")),
       sub("cloudflare-origin", "cloudflare/origin", "cloudflare", Server, tx("Serveur et cache")),
-      sub("cloudflare-dns", "cloudflare/dns", "cloudflare", Network, tx("DNS")),
+      sub("cloudflare-dns", "cloudflare/dns", "cloudflare", Network, tx("Requêtes DNS")),
     ] },
     { id: "virtualization", hash: "virtualization", tab: "virtualization", icon: Server, label: tx("Virtualisation") },
   ] },
