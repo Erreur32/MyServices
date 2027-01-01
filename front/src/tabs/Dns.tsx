@@ -1,13 +1,13 @@
 // DNS in three sub-pages, on the common page frame. Diagnostic: what to look at (one line per cause), the figures and one line per DNS server; the
 // synchronisation is detailed only when something is wrong with it. Domains (DnsDomains.tsx): each name with what NPM, every server and Cloudflare say
-// of it, and one verdict. Records: everything the servers hold, and the names of the followed machines.
+// of it, and one verdict. Records (DnsRecords.tsx): what the servers hold, and the names of the followed machines.
 // Without a DNS tool wired the page stays: the server asks the resolvers of the container.
-import { Cloud, List, ListChecks, Monitor, Network as NetworkIcon, RefreshCw, Server } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { List, ListChecks, Monitor, Network as NetworkIcon, RefreshCw } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Snapshot } from "../api";
-import type { Dns, DnsRecord, DnsServer } from "../types";
+import type { Dns, DnsServer } from "../types";
 import { dnsSync } from "../lib/status";
-import { Badge, Count, Dim, Empty, TableCard, type Tone } from "../components/ui";
+import { Badge, Count, Empty, TableCard, type Tone } from "../components/ui";
 import { LABEL_BAND } from "../components/DetailSection";
 import { appIcon } from "../lib/appIcons";
 import { plural, tx } from "../lib/i18n";
@@ -18,19 +18,17 @@ import { HistoryTile, useDnsHistory } from "../components/HistoryTile";
 import { BandwidthTile } from "../components/BandwidthTile";
 import { PeriodSwitch, usePeriod } from "../components/PeriodSwitch";
 import type { Period, TilePoint } from "../lib/tileHistory";
-import { useListFilters } from "../components/ListFilters";
 import { NameCell, PageFrame, type Issue } from "../components/PageFrame";
-import { dnsSources, type DnsSource, type SourceRole } from "../lib/dnsSources";
 import { dnsFigures, serverUp, type DnsFigures } from "../lib/dnsState";
 import { dnsRows, todoGroups, type CompareRow } from "../lib/dnsCompare";
-import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
+import { useSort, type Selected } from "../lib/filter";
 import { openEditor } from "../lib/editors";
-import { cloudflareZones } from "../lib/cloudflare";
 import { HeadTags } from "../components/HeadTags";
 import { ViewTabs, type TabDef } from "../components/ViewTabs";
 import { ConnectorsLink, PageHead } from "../components/PageHead";
 import { linkBtn } from "../lib/forms";
 import { Domains } from "./DnsDomains";
+import { Records } from "./DnsRecords";
 
 const DNS_CONNECTORS = ["adguard", "dns-agent", "pihole", "technitium"];
 
@@ -219,101 +217,27 @@ const dnsIssues = (rows: CompareRow[]): Issue[] => todoGroups(rows).map((x) => {
   return { key: x.key, sev: x.tone === "bad" ? "bad" : "warn", title: many ? plural(x.rows.length, "domaine") : names, detail: [x.verdict, many ? names : ""].filter(Boolean).join(" : "), href: whereOf(x.rows[0].key) };
 });
 
-const RECORD_STATE: Record<DnsRecord["state"], [Tone, string]> = {
-  npm: ["ok", tx("vers NPM")], direct: ["off", tx("direct, sans NPM")], waiting: ["info", tx("attend la synchro")],
-  diff: ["warn", tx("manque sur un serveur")], orphan: ["warn", tx("sans hôte NPM actif")], invalid: ["warn", tx("nom invalide")], off: ["off", tx("désactivé")],
-};
-
-const recordKey = (r: DnsRecord, key: string): string => {
-  if (key === "answer") return r.answer;
-  if (key === "on") return r.on.join();
-  return key === "state" ? RECORD_STATE[r.state][1] : r.domain;
-};
-
-const recordText = (r: DnsRecord) => [r.domain, r.answer].join(" ");
-
-/** Every record of the servers, filtered by server and state */
-function Records({ g, start, lit }: Readonly<{ g: Dns; start: string; lit?: string }>) {
-  const all = g.records ?? [], name = (ip: string) => g.servers[ip]?.name ?? ip;
-  const facets = useMemo((): Facet<DnsRecord>[] => [
-    { key: "server", label: tx("Serveur"), get: (r) => r.on, name: (ip) => g.servers[ip]?.name ?? ip },
-    { key: "state", label: tx("État"), get: (r) => r.state, name: (v) => RECORD_STATE[v as DnsRecord["state"]][1], tone: (v) => RECORD_STATE[v as DnsRecord["state"]][0] },
-  ], [g.servers]);
-  const f = useFilter(all, facets, recordText, start ? { server: [start] } : {}), { setSel } = f, filters = useListFilters(f, { placeholder: tx("Chercher un nom ou une adresse") });
-  useEffect(() => setSel(start ? { server: [start] } : {}), [start, setSel]);
-  const { sorted, ...sort } = useSort(f.shown, recordKey, "domain");
-  return (
-    <DataCard id="records" lit={lit} title={tx("Enregistrements")} tone="info" tools={filters.tools} panel={filters.panel} tableWidth="min-w-[720px]" zebra sort={sort}
-      cols={[{ label: tx("Nom"), k: "domain", className: "w-[36%]" }, { label: tx("Réponse"), k: "answer", className: "w-[20%]" }, { label: tx("Présent sur"), k: "on", className: "w-[22%]" }, { label: tx("État"), k: "state" }]}
-      rows={sorted.map((r) => [<b key="d" className="font-medium">{r.domain}</b>, <span key="a">{code(r.answer)}</span>, <span key="o" className="text-muted">{r.on.map(name).join(", ")}</span>, <Badge key="s" tone={RECORD_STATE[r.state][0]} outline>{RECORD_STATE[r.state][1]}</Badge>])}
-      rowKeys={sorted.map((r) => `${r.domain}/${r.answer}`)} empty={g.records ? tx("Aucun enregistrement.") : tx("Les enregistrements arrivent à la prochaine collecte.")} />
-  );
-}
-
-const ROLE: Record<SourceRole, [string, typeof Server]> = { dns: [tx("Serveur DNS"), NetworkIcon], npm: [tx("Proxy (noms attendus)"), Server], cloud: [tx("DNS public"), Cloud] };
-const ROLE_ORDER: SourceRole[] = ["dns", "npm", "cloud"];
-
-const sourceKey = (r: DnsSource, k: string): string | number => {
-  switch (k) {
-    case "name": return r.name.toLowerCase();
-    case "ip": return ipKey(r.ip);
-    case "state": return Number(r.up ?? true);
-    case "ms": return r.ms ?? -1;
-    default: return ROLE_ORDER.indexOf(r.role);
-  }
-};
-
-const sourceLogo = (r: DnsSource): string | null => {
-  if (r.server) return serverLogo(r.server);
-  return appIcon([r.role === "npm" ? "Nginx Proxy Manager" : "Cloudflare"]);
-};
-
-function sourceTool(r: DnsSource): string {
-  if (r.server) return [toolName(r.server), r.server.via && VIA[r.server.via]].filter(Boolean).join(" · ");
-  return r.role === "npm" ? "Nginx Proxy Manager" : tx("Connecteur");
-}
-
-function SourceState({ r }: Readonly<{ r: DnsSource }>) {
-  if (r.server) return <Badge tone={r.up ? "ok" : "bad"}>{serverState(r.server)}</Badge>;
-  if (r.up === null) return <Dim>-</Dim>;
-  return <Badge tone={r.up ? "ok" : "bad"}>{r.up ? tx("lu") : tx("non lu")}</Badge>;
-}
-
-/** What the check asks and reads, one line per source; how it works under the table */
-function Sources({ g, sources }: Readonly<{ g: Dns; sources: DnsSource[] }>) {
-  const { sorted, ...sort } = useSort(sources, sourceKey, "role"), down = sources.some((r) => r.up === false);
-  return <DataCard title={tx("Sources du contrôle")} tone={down ? "warn" : "info"} tableWidth="min-w-[820px]" zebra sort={sort}
-    cols={[{ label: tx("Source"), k: "name" }, { label: tx("Rôle"), k: "role", className: "w-52" }, { label: "IP", k: "ip", className: "w-36" }, { label: tx("État"), k: "state", className: "w-40" }, { label: tx("Réponse"), k: "ms", className: "w-28" }, { label: tx("Ce qui est lu"), className: "w-[26%]" }]}
-    rows={sorted.map((r) => [
-      <NameCell key="n" logo={sourceLogo(r)} icon={ROLE[r.role][1]} name={r.name} sub={sourceTool(r)} />, <span key="r" className="whitespace-nowrap text-muted">{ROLE[r.role][0]}</span>,
-      <span key="i" className="font-mono text-xs">{r.ip || "-"}</span>, <SourceState key="s" r={r} />,
-      <span key="m" className="whitespace-nowrap font-mono text-xs">{r.ms ? `${r.ms} ms` : "-"}</span>, <span key="l">{r.reads}</span>,
-    ])} rowKeys={sorted.map((r) => r.key)}
-    footer={g.resolver ? tx("Chaque domaine des hosts NPM actifs est demandé au résolveur que MyServices utilise.") : tx("Chaque domaine des hosts NPM actifs est demandé à chaque serveur DNS ; réécritures et règles perso lues dans la configuration de chacun.")} />;
-}
-
 /** The custom rules only one of the servers holds */
 function Rules({ g, rules }: Readonly<{ g: Dns; rules: Dns["user_rules_diff"] }>) {
-  return <DataCard title={tx("Règles perso présentes sur un seul serveur")} tone={rules.length ? "warn" : "ok"} zebra cols={[{ label: tx("Règle"), className: "w-[65%]" }, { label: tx("Seulement sur") }]}
-    rows={rules.map((x) => [<span key="r">{code(x.rule ?? "")}</span>, <b key="o" className="font-medium">{(x.only && g.servers[x.only]?.name) || x.only}</b>])} empty={tx("Les règles perso sont les mêmes sur chaque serveur.")} />;
+  return <DataCard title={tx("Règles perso présentes sur un seul serveur")} tone="warn" zebra cols={[{ label: tx("Règle"), className: "w-[65%]" }, { label: tx("Seulement sur") }]}
+    rows={rules.map((x) => [<span key="r">{code(x.rule ?? "")}</span>, <b key="o" className="font-medium">{(x.only && g.servers[x.only]?.name) || x.only}</b>])} />;
 }
 
-const RECORD_TABS = [["list", tx("Enregistrements"), List], ["rules", tx("Règles perso"), ListChecks], ["machines", tx("Noms des machines"), Monitor], ["sources", tx("Sources du contrôle"), Server]] as const satisfies readonly TabDef<string>[];
+const RECORD_TABS = [["list", tx("Enregistrements"), List], ["rules", tx("Règles perso"), ListChecks], ["machines", tx("Noms des machines"), Monitor]] as const satisfies readonly TabDef<string>[];
 type RecordTab = (typeof RECORD_TABS)[number][0];
 
 /** The records page and its tabs. The open tab stays in the address (#dns/records/<tab>); an address of a server there opens its records */
-function RecordsPage({ head, g, sources, part, lit }: Readonly<{ head: ReactNode; g: Dns; sources: DnsSource[]; part: string; lit?: string }>) {
-  const views = g.resolver ? RECORD_TABS.filter(([id]) => id === "machines" || id === "sources") : RECORD_TABS;   // no DNS tool: neither records nor rules to read
-  const wanted = lit === "machines" ? "machines" : part, tab: RecordTab = views.find(([id]) => id === wanted)?.[0] ?? views[0][0];
+function RecordsPage({ head, g, part, lit }: Readonly<{ head: ReactNode; g: Dns; part: string; lit?: string }>) {
   const rules = g.user_rules_diff.filter((x) => !x.waiting);
+  const views = RECORD_TABS.filter(([id]) => id === "machines" || (!g.resolver && (id === "list" || rules.length > 0)));   // no DNS tool: no record to read; the same rules everywhere: nothing to show
+  const wanted = lit === "machines" ? "machines" : part, tab: RecordTab = views.find(([id]) => id === wanted)?.[0] ?? views[0][0];
   return (
-    <PageFrame head={head} tabs={<ViewTabs label={tx("Rubriques des enregistrements")} views={views} view={tab} dots={rules.length ? { rules: "warn" } : {}}
-        marks={{ list: <Count n={g.records?.length ?? 0} />, rules: rules.length ? <Count n={rules.length} tone="warn" /> : undefined, machines: <Count n={g.machines?.length ?? 0} />, sources: <Count n={sources.length} /> }}
+    <PageFrame head={head} tabs={views.length > 1 && <ViewTabs label={tx("Rubriques des enregistrements")} views={views} view={tab} dots={rules.length ? { rules: "warn" } : {}}
+        marks={{ list: <Count n={g.records?.length ?? 0} />, rules: <Count n={rules.length} tone="warn" />, machines: <Count n={g.machines?.length ?? 0} /> }}
         onPick={(v) => { location.hash = `dns/records/${v}`; }} />}>
-      {tab === "list" && <Records g={g} start={g.servers[part] ? part : ""} lit={lit} />}
+      {tab === "list" && <Records key={part} g={g} start={g.servers[part] ? part : ""} lit={lit === "records"} />}
       {tab === "rules" && <Rules g={g} rules={rules} />}
       {tab === "machines" && <MachineNames g={g} lit={lit} />}
-      {tab === "sources" && <Sources g={g} sources={sources} />}
     </PageFrame>
   );
 }
@@ -359,13 +283,12 @@ export function Dns({ snap, initial }: Readonly<{ snap: Snapshot; initial?: Sele
   else if (waiting) content = tx("{0} en attente de la synchro", waiting);
   const fig = dnsFigures(g, snap.data.hosts, at);
   const tools = g.resolver ? tx("résolveur du conteneur : {0}", g.resolver.servers.join(", ")) : toolsText(g);
-  const zones = cloudflareZones(snap);
   const rows = dnsRows(snap, g);
   const syncTrouble = !g.resolver && (st.cls !== "ok" || (!!sync && errorsTone(sync) !== "ok"));
   const head = <PageHead icon={NetworkIcon} title={tx("DNS")} tags={<HeadTags sources={[tools]} at={snap.data.generated} />}
     actions={<>{admin && <ConnectorsLink types={DNS_CONNECTORS} />}{view === "servers" && <PeriodSwitch value={hours} onChange={setHours} />}</>} />;
   if (view === "domains" || view === "watch") return <Domains head={head} g={g} rows={rows} lit={lit === "domains"} />;
-  if (view === "records" || view === "all") return <RecordsPage head={head} g={g} sources={dnsSources(g, snap.data, zones)} part={route.split("/")[2] ?? ""} lit={lit} />;
+  if (view === "records" || view === "all") return <RecordsPage head={head} g={g} part={route.split("/")[2] ?? ""} lit={lit} />;
   return (
     <PageFrame head={head} issues={dnsIssues(rows)} figures={<Figures g={g} fig={fig} st={st} last={last} stamp={String(at ?? "")} hours={hours} />}>
       <Servers g={g} sync={sync} admin={admin} lit={lit} />

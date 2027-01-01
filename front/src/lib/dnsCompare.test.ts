@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CloudflareZone, Dns, Host } from "../types";
 import { dnsHostIcon } from "./appIcons";
-import { answerFits, byDomain, compareKey, dnsCompare, isAlert, machineRanks, todoGroups, viewOfRow } from "./dnsCompare";
+import { answerFits, compareKey, dnsCompare, isAlert, machineRanks, todoGroups, viewOfRow } from "./dnsCompare";
 import type { DnsRow } from "./dnsState";
 
 const g = (o: Partial<Dns> = {}): Dns => ({ servers: {}, rewrites_diff: [], user_rules_diff: [], orphans: [], npm_ips: { home: "10.0.0.1", remote: "203.0.113.5" }, zones: { "serveur.fr": "OVH" }, ...o });
@@ -24,13 +24,6 @@ describe("DNS comparison", () => {
     const rows = dnsCompare(g(), [host(["git.serveur.fr"], "remote"), host(["krawl.lan"], "home")], machines, zones, []);
     expect(find(rows, "git.serveur.fr")).toMatchObject({ manager: "OVH", cloud: "outside", tone: "info", verdict: "Se change chez OVH", answer: "10.0.0.1" });
     expect(find(rows, "krawl.lan")).toMatchObject({ manager: "DNS local", verdict: "" });
-  });
-  it("groups the names by domain: something to look at first, then from A, local names last; the order inside is kept", () => {
-    const hosts = [host(["b.site.info", "a.site.info"], "home"), host(["krawl.lan", "nas"], "home"), host(["git.serveur.fr"], "remote", [["absent", "git.serveur.fr"]])];
-    const rows = dnsCompare(g(), hosts, machines, [], []), groups = byDomain(rows);
-    expect(groups.map((d) => [d.key, d.rows.map((r) => r.name), d.todo])).toEqual([["serveur.fr", ["git.serveur.fr"], 1], ["site.info", ["a.site.info", "b.site.info"], 0], ["~local", ["krawl.lan", "nas"], 0]]);
-    expect(groups[0]).toMatchObject({ manager: "OVH", tone: "bad" });
-    expect(byDomain([...rows].reverse())[1].rows.map((r) => r.name)).toEqual(["b.site.info", "a.site.info"]);
   });
   it("tells a proxied record, a wildcard and a plain DNS answer", () => {
     const rows = dnsCompare(g(), [host(["blog.maison.fr"], "home"), host(["app.lan.maison.fr"], "home", [], { lan_only: true })], machines, zones, []);

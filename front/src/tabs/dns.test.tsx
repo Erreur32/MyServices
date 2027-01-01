@@ -32,9 +32,25 @@ describe("DNS page", () => {
   });
   it("records: each one with its servers and its state, the sections of a former address included", () => {
     const html = page(gap, "orphans");
-    for (const text of ["Enregistrements</h3>", "manque sur un serveur", "Règles perso", "Sources du contrôle"]) expect(html).toContain(text);
+    for (const text of ["Enregistrements</h3>", "manque sur un serveur", "manque sur labo", "Règles perso", "Noms locaux"]) expect(html).toContain(text);
+    expect(html).not.toContain("Sources du contrôle");
     expect(html).not.toContain("Noms des machines suivies");   // on its own tab
     expect(page(gap, "machines")).toContain("Noms des machines suivies");
+  });
+  it("records: what the Domains page already shows is left to the filters, unless there is nothing else", () => {
+    const list = (states: string[]) => {
+      const x = snap({ issues: [] });
+      x.data.dns!.records = states.map((state, i) => ({ domain: `n${i}.lan`, answer: "10.0.0.1", on: ["10.0.0.2"], state })) as never;
+      return renderToStaticMarkup(<Dns snap={x} initial={{ anchor: ["records"] }} />);
+    };
+    const html = list(["npm", "direct"]);
+    expect(html).toContain("n1.lan");
+    expect(html).not.toContain("n0.lan");
+    expect(list(["npm"])).toContain("n0.lan");
+  });
+  it("records: the tab of the custom rules is there only when they differ", () => {
+    expect(page(gap, "records")).toContain("Règles perso");
+    expect(page({ issues: [] }, "records")).not.toContain("Règles perso");
   });
   it("head: the DNS tools only, the machine names have their own tile", () => {
     const html = page(gap);

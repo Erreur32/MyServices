@@ -1,15 +1,16 @@
 // DNS › Domains: each name with its verdict (the reason under it, only when there is one), the NPM it should lead to, what the servers answer (only the
 // ones that are wrong are named) and its DNS host. Grouped by domain unless turned off, the domains with something to look at first.
-import { Cloud, Globe } from "lucide-react";
+import { Cloud } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
+import { DomainBlocks, useByDomain } from "../components/DomainBlocks";
 import { ListCard, useListFilters } from "../components/ListFilters";
 import { PageFrame } from "../components/PageFrame";
-import { Badge, ChipButton, Dim, SortTh, type Tone } from "../components/ui";
+import { Badge, Dim, type Tone } from "../components/ui";
 import { dnsHostIcon } from "../lib/appIcons";
-import { answerFits, byDomain, compareKey, machineRanks, viewOfRow, type CloudState, type CompareRow, type DnsView, type DomainGroup } from "../lib/dnsCompare";
+import { answerFits, compareKey, machineRanks, viewOfRow, type CloudState, type CompareRow, type DnsView } from "../lib/dnsCompare";
+import { byDomain } from "../lib/domainGroups";
 import { useFilter, useSort, type Facet } from "../lib/filter";
 import { plural, tx } from "../lib/i18n";
-import { useStoredFlag } from "../lib/storedFlag";
 import type { Dns } from "../types";
 
 // One blue family for the states of a name, the columns stay calm: only the verdicts that ask for an action are coloured
@@ -76,53 +77,21 @@ const NAME_FACETS: Facet<CompareRow>[] = [
   { key: "machine", label: tx("Machine"), get: (r) => (r.npmIp ? r.npm : "") },   // the one its NPM runs on
 ];
 const nameText = (r: CompareRow) => [r.name, r.verdict, r.npm, r.answer].join(" ");
-const EDGE: Record<CompareRow["tone"], string> = { ok: "border-l-ok", info: "border-l-link", warn: "border-l-warn", bad: "border-l-bad" };   // the left mark of a domain: its worst name
 
-/** The header row of one domain: its name, how many names, who runs its DNS, how many ask for an action */
-function DomainHeader({ d, cols }: Readonly<{ d: DomainGroup; cols: number }>) {
-  return (
-    <tr className="bg-bg">
-      <td colSpan={cols} className={`border-l-4 px-3 py-2.5 ${EDGE[d.tone]}`}>
-        <span className="flex flex-wrap items-center gap-2.5">
-          <Globe size={16} className="text-dim" aria-hidden /><b className="text-base">{d.title}</b><Badge tone="off">{plural(d.rows.length, "nom")}</Badge>
-          {d.manager && <ManagerCell name={d.manager} />}
-          {d.todo > 0 && <Badge tone={d.tone === "bad" ? "bad" : "warn"}>{d.todo} {tx("à traiter")}</Badge>}
-        </span>
-      </td>
-    </tr>
-  );
-}
-
-/** Grouped: each domain its own framed block (a tbody, so the columns stay aligned) with a gap between two; its DNS host is then said once, in its header */
+/** What the table shows of each name; grouped, the DNS host is said once, in the header of the domain */
 function DomainsTable({ g, rows, colorOf, grouped }: Readonly<{ g: Dns; rows: CompareRow[]; colorOf: (r: CompareRow) => string; grouped: boolean }>) {
   const { sorted, ...sort } = useSort(rows, compareKey, "tone");
-  const groups: DomainGroup[] = grouped ? byDomain(sorted) : [{ key: "", title: "", manager: "", tone: "ok", todo: 0, rows: sorted }];
-  const cols = 5, th = (k: string, label: string, width: string) => <SortTh k={k} sort={sort} className={`whitespace-nowrap px-3 py-2 ${width}`}>{label}</SortTh>;
+  const cells = (r: CompareRow): ReactNode[] => [
+    <Fragment key="n"><b className="font-semibold text-txt">{r.name}</b>{r.note && <span className="block text-xs text-muted">{r.note}</span>}</Fragment>,
+    <Fragment key="s"><VerdictCell r={r} />{r.verdict && <span className="mt-0.5 block text-xs text-muted">{r.verdict}</span>}</Fragment>,
+    <Fragment key="w"><span className={`font-medium ${colorOf(r)}`}>{r.npm}</span>{r.npmIp && <span className="block font-mono text-xs text-link">{r.npmIp}</span>}</Fragment>,
+    <Answers key="a" r={r} g={g} />, <HostCell key="h" r={r} grouped={grouped} />,
+  ];
   return (
-    <div className={`overflow-x-auto ${grouped ? "px-3 pb-3" : ""}`}>
-      <table className="w-full min-w-[960px] table-fixed border-collapse text-sm">
-        <thead><tr className="border-b border-line text-left text-[11px] font-bold uppercase tracking-wider text-dim">
-          {th("name", tx("Domaine"), "w-[25%]")}{th("tone", tx("État"), "w-[27%]")}{th("npm", tx("Attendu (NPM)"), "w-[17%]")}{th("answer", tx("Réponses"), "w-[17%]")}{th("manager", grouped ? "Cloudflare" : tx("Hébergeur DNS"), "")}
-        </tr></thead>
-        {groups.map((d, i) => (
-          <Fragment key={d.key}>
-            {grouped && i > 0 && <tbody aria-hidden><tr><td colSpan={cols} className="h-4 p-0" /></tr></tbody>}
-            <tbody className={grouped ? "border-2 border-line" : ""}>
-              {grouped && <DomainHeader d={d} cols={cols} />}
-              {d.rows.map((r) => (
-                <tr key={r.key} className="border-t border-line/60 align-top even:bg-bg/50 hover:bg-bg2/40">
-                  <td className="break-words px-3 py-2"><b className="font-semibold text-txt">{r.name}</b>{r.note && <span className="block text-xs text-muted">{r.note}</span>}</td>
-                  <td className="break-words px-3 py-2"><VerdictCell r={r} />{r.verdict && <span className="mt-0.5 block text-xs text-muted">{r.verdict}</span>}</td>
-                  <td className="break-words px-3 py-2"><span className={`font-medium ${colorOf(r)}`}>{r.npm}</span>{r.npmIp && <span className="block font-mono text-xs text-link">{r.npmIp}</span>}</td>
-                  <td className="px-3 py-2"><Answers r={r} g={g} /></td>
-                  <td className="px-3 py-2"><HostCell r={r} grouped={grouped} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </Fragment>
-        ))}
-      </table>
-    </div>
+    <DomainBlocks rows={sorted} groups={grouped ? byDomain(sorted, (r) => (r.manager === "-" ? null : r.name), (r) => r.tone) : null} keyOf={(r) => r.key} cells={cells} sort={sort} minWidth="min-w-[960px]"
+      cols={[{ k: "name", label: tx("Domaine"), width: "w-[25%]" }, { k: "tone", label: tx("État"), width: "w-[27%]" }, { k: "npm", label: tx("Attendu (NPM)"), width: "w-[17%]" }, { k: "answer", label: tx("Réponses"), width: "w-[17%]" },
+        { k: "manager", label: grouped ? "Cloudflare" : tx("Hébergeur DNS") }]}
+      about={(d) => <><Badge tone="off">{plural(d.rows.length, "nom")}</Badge>{!d.key.startsWith("~") && <ManagerCell name={d.rows[0].manager} />}</>} />
   );
 }
 
@@ -135,11 +104,10 @@ function HostCell({ r, grouped }: Readonly<{ r: CompareRow; grouped: boolean }>)
 
 /** It opens on what asks for an action, or on all the names when nothing does. lit: the page was opened on this list, outlined for a moment */
 export function Domains({ head, g, rows, lit }: Readonly<{ head: ReactNode; g: Dns; rows: CompareRow[]; lit: boolean }>) {
-  const [grouped, setGrouped] = useStoredFlag("myservices.dns.byDomain", true);   // by domain unless turned off
+  const { grouped, button } = useByDomain();
   const todo = rows.some((r) => viewOfRow(r) === "todo");
   const f = useFilter(rows, NAME_FACETS, nameText, todo ? { view: ["todo"] } : {});
-  const filters = useListFilters(f, { placeholder: tx("Chercher un domaine"),
-    aside: <ChipButton on={grouped} mark={<Globe size={14} aria-hidden />} label={tx("Par domaine")} title={tx("Regrouper les noms sous leur domaine")} onClick={() => setGrouped(!grouped)} /> });
+  const filters = useListFilters(f, { placeholder: tx("Chercher un domaine"), aside: button });
   const ranks = machineRanks(rows);
   const colorOf = (r: CompareRow) => { const rank = ranks.get(r.npm); return rank === undefined ? "text-muted" : MACHINE_COLORS[rank % MACHINE_COLORS.length]; };
   return (

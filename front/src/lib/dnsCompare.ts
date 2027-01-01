@@ -2,7 +2,6 @@
 // The alerts of the page are its rows, so everything that asks for an action sits in one table. Cloudflare's own check of each name is reused.
 import type { Snapshot } from "../api";
 import type { CloudflareZone, Dns, Host } from "../types";
-import { lastTwo } from "./availability";
 import { CHECK_ORDER, cloudflareChecks, cloudflareZones, recordOf, zoneOf, type Check, type CheckTone } from "./cloudflare";
 import { dnsWatch, ISSUE, npmPlace, npmWhere, type DnsRow } from "./dnsState";
 import { tx } from "./i18n";
@@ -92,28 +91,6 @@ export function compareKey(r: CompareRow, key: string): string | number {
     case "tone": return CHECK_ORDER.indexOf(r.tone);
     default: return r.name;
   }
-}
-
-export interface DomainGroup { key: string; title: string; manager: string; tone: CheckTone; todo: number; rows: CompareRow[] }
-
-const LOCAL_NAME = /(^[^.]+|\.(lan|home|local|localdomain|internal|intranet|box|arpa|test))$/i;
-/** The group of a row: its domain, one group for the local names, one for the alerts that are about no name (a server, the sync) */
-function groupOf(r: CompareRow): [key: string, title: string] {
-  if (r.manager === "-") return ["~other", tx("Autres alertes")];
-  return LOCAL_NAME.test(r.name) ? ["~local", tx("Noms locaux")] : [lastTwo(r.name), lastTwo(r.name)];
-}
-
-/** The rows by domain, each keeping the order given: the domains with something to look at first, then from A, the local names and the other alerts last */
-export function byDomain(rows: CompareRow[]): DomainGroup[] {
-  const groups = new Map<string, DomainGroup>();
-  for (const r of rows) {
-    const [key, title] = groupOf(r), d = groups.get(key) ?? { key, title, manager: key.startsWith("~") ? "" : r.manager, tone: r.tone, todo: 0, rows: [] };
-    d.rows.push(r);
-    if (isAlert(r)) d.todo++;
-    if (CHECK_ORDER.indexOf(r.tone) < CHECK_ORDER.indexOf(d.tone)) d.tone = r.tone;
-    groups.set(key, d);
-  }
-  return [...groups.values()].sort((a, b) => Number(b.todo > 0) - Number(a.todo > 0) || Number(a.key.startsWith("~")) - Number(b.key.startsWith("~")) || a.title.localeCompare(b.title));
 }
 
 /** The place of each machine among those of the table, for its colour: by position, so two machines never share one until the colours run out */
