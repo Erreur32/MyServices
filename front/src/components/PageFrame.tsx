@@ -1,4 +1,4 @@
-// The common frame of a data page: head, what to look at, figures, tabs, filters, content, always in that order. A page gives the parts it has.
+// The common frame of a data page: head, what to look at, figures, tabs, content, always in that order. A page gives the parts it has.
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { quiet } from "../lib/forms";
@@ -27,9 +27,9 @@ function LookAt({ issues }: Readonly<{ issues: Issue[] }>) {
   );
 }
 
-export function PageFrame({ head, issues, look, figures, tabs, filters, children }: Readonly<{
-  head: ReactNode; issues?: Issue[]; look?: ReactNode;   // look: the « to look at » frame of a page whose lines unfold and act (Security)
-  figures?: ReactNode; tabs?: ReactNode; filters?: ReactNode; children: ReactNode;
+export function PageFrame({ head, issues, look, figures, tabs, children }: Readonly<{
+  head: ReactNode; issues?: Issue[]; look?: ReactNode;   // look: the « to look at » frame of a page whose lines unfold and act (Services › System binaries)
+  figures?: ReactNode; tabs?: ReactNode; children: ReactNode;
 }>) {
   return (
     <div className="flex flex-col gap-4 py-4">
@@ -38,7 +38,6 @@ export function PageFrame({ head, issues, look, figures, tabs, filters, children
       {look}
       {figures && <div className="flex flex-wrap gap-2.5">{figures}</div>}
       {tabs}
-      {filters && <div className="[&>*]:my-0">{filters}</div>}
       {children}
     </div>
   );

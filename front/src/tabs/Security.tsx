@@ -195,15 +195,18 @@ function IgnoreButton({ ctl, f }: Readonly<{ ctl?: IgnoreCtl; f: Finding }>) {
 
 const isOff = (ctl: IgnoreCtl | undefined, f: Finding): boolean => !!ctl && (ctl.keys.includes(findingKey(f)) || ctl.keys.includes(areaKey(f.area)));
 
+/** Whether the certificate of a site ends soon; null when nobody read it */
+const certLate = (r: Host): boolean | null => (r.webcheck?.cert_days == null ? null : r.webcheck.cert_days <= CERT_SOON);
+
 /** The five checks of a public site: true passed, false failed, null not read */
 function siteChecks(r: Host): { label: string; ok: boolean | null }[] {
-  const w = r.webcheck, days = w?.cert_days;
+  const w = r.webcheck, late = certLate(r);
   return [
     { label: tx("HTTPS forcé"), ok: !!(r.ssl && r.ssl_forced) },
     { label: "HSTS", ok: w?.hsts ?? null },
     { label: "Block exploits", ok: !!r.block_exploits },
     { label: tx("En-têtes"), ok: w?.headers_total ? (w.headers_ok ?? 0) >= w.headers_total / 2 : null },
-    { label: tx("Certificat"), ok: days == null ? null : days > CERT_SOON },
+    { label: tx("Certificat"), ok: late === null ? null : !late },
   ];
 }
 
@@ -213,8 +216,7 @@ const Faded = ({ off, children }: Readonly<{ off: boolean; children: ReactNode }
 interface SiteRow { r: Host; f: Finding; gaps: number; missing: string[]; checks: ReturnType<typeof siteChecks>; unread: number }
 
 function siteRow(r: Host): SiteRow {
-  const issues = siteIssues(r), checks = siteChecks(r), days = r.webcheck?.cert_days;
-  const late = days != null && days <= CERT_SOON ? [tx("certificat à renouveler")] : [];
+  const issues = siteIssues(r), checks = siteChecks(r), late = certLate(r) ? [tx("certificat à renouveler")] : [];
   return { r, f: siteFinding(r, issues), gaps: issues.length, missing: [...issues, ...late], checks, unread: checks.filter((c) => c.ok === null).length };
 }
 
@@ -350,14 +352,12 @@ function PortsList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>)
     rows={sorted.map(cells)} rowKeys={sorted.map((x) => x.ip)} />;
 }
 
-/** The tools this page reads (for its tags and its note): Fail2ban by BanviewR, else on the machines, NPM, SSH, MynetworK */
+/** The tools this page reads, for its tags (Fail2ban by BanviewR, NPM, MynetworK), and how many machines give their own Fail2ban */
 function toolsRead(snap: Snapshot) {
   const sources = f2bSources(snap.data.security), npm = Object.keys(snap.data.npm_instances ?? {}).length;
   const tools = [sources.length ? tx("Fail2ban par {0}", [...new Set(sources.map((c) => c.name))].join(", ")) : "", npm ? tx("Nginx Proxy Manager ({0})", npm) : "",
     (snap.data.network ?? []).length ? "MynetworK" : ""];
-  const f2bMachines = readF2b(machineFail2ban(snap.health)).length, sshRead = snap.data.machine_list.some((m) => !m.disabled && m.info?.sshd);
-  const onMachines = f2bMachines && !sources.length ? tx("Fail2ban lu sur {0}", plural(f2bMachines, "machine")) : "";
-  return { tools, f2bMachines, read: [tools[0], onMachines, tools[1], sshRead ? "SSH" : "", tools[2]].filter(Boolean) };
+  return { tools, f2bMachines: readF2b(machineFail2ban(snap.health)).length };
 }
 
 type Tab = "fix" | "attacks" | "ignored";

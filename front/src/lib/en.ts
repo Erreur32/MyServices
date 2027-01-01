@@ -4541,7 +4541,6 @@ export const EN: Record<string, string> = {
   "bannis en ce moment · {0}": "banned right now · {0}",
   "serveurs qui répondent": "servers that answer",
   "DNS local (agent) ×{0}": "local DNS (agent) ×{0}",
-  "Fail2ban lu sur {0}": "Fail2ban read on {0}",
   "Aucun Fail2ban n'est lu : reliez LogviewR ou BanviewR (Réglages, Connecteurs), ou laissez l'agent ou SSH le lire sur chaque machine, pour voir les bannissements et les menaces.": "No Fail2ban is read: link LogviewR or BanviewR (Settings, Connectors), or let the agent or SSH read it on each machine, to see bans and threats.",
   "Rien de relié ne produit ce genre d'événement pour l'instant : la règle attendra sa source.": "Nothing linked produces this kind of event yet: the rule will wait for its source.",
   "Âge au-delà duquel le jeu est en retard": "Age beyond which the set is late",
