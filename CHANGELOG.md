@@ -11,6 +11,17 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.83.0 (2027-01-01)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
+### Added
+- **A dot on every « Diagnostics » of the menu** (Network, DNS, Web traffic, Cloudflare, Smart home and cameras, AI, Security, Backups): red for a problem, yellow for something to watch, side by side when there are both, none when all is well. They are the troubles the page itself reports (accepted or ignored ones left out); hover a dot to read them.
+
+### Changed
+- **Cloudflare › « Overview » is now called « Diagnostics »**, like the first page of the other topics. Its address does not change, and its dot takes the place of its number.
+- **Network opens on Diagnostics**, now the first page of its menu.
+
 ## v0.82.0 (2027-01-01)
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
