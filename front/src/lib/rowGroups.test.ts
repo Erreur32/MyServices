@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CheckTone } from "./cloudflare";
-import { byDomain } from "./domainGroups";
+import { byDomain } from "./rowGroups";
 
 const row = (name: string | null, tone: CheckTone = "ok") => ({ name, tone });
 const groups = (rows: ReturnType<typeof row>[]) => byDomain(rows, (r) => r.name, (r) => r.tone);

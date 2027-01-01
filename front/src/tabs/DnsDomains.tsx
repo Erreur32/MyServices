@@ -2,13 +2,13 @@
 // ones that are wrong are named) and its DNS host. Grouped by domain unless turned off, the domains with something to look at first.
 import { Cloud } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
-import { DomainBlocks, useByDomain } from "../components/DomainBlocks";
+import { GroupBlocks, useByDomain } from "../components/GroupBlocks";
 import { ListCard, useListFilters } from "../components/ListFilters";
 import { PageFrame } from "../components/PageFrame";
 import { Badge, Dim, type Tone } from "../components/ui";
 import { dnsHostIcon } from "../lib/appIcons";
 import { answerFits, compareKey, machineRanks, viewOfRow, type CloudState, type CompareRow, type DnsView } from "../lib/dnsCompare";
-import { byDomain } from "../lib/domainGroups";
+import { byDomain } from "../lib/rowGroups";
 import { useFilter, useSort, type Facet } from "../lib/filter";
 import { plural, tx } from "../lib/i18n";
 import type { Dns } from "../types";
@@ -88,7 +88,7 @@ function DomainsTable({ g, rows, colorOf, grouped }: Readonly<{ g: Dns; rows: Co
     <Answers key="a" r={r} g={g} />, <HostCell key="h" r={r} grouped={grouped} />,
   ];
   return (
-    <DomainBlocks rows={sorted} groups={grouped ? byDomain(sorted, (r) => (r.manager === "-" ? null : r.name), (r) => r.tone) : null} keyOf={(r) => r.key} cells={cells} sort={sort} minWidth="min-w-[960px]"
+    <GroupBlocks rows={sorted} groups={grouped ? byDomain(sorted, (r) => (r.manager === "-" ? null : r.name), (r) => r.tone) : null} keyOf={(r) => r.key} cells={cells} sort={sort} minWidth="min-w-[960px]"
       cols={[{ k: "name", label: tx("Domaine"), width: "w-[25%]" }, { k: "tone", label: tx("État"), width: "w-[27%]" }, { k: "npm", label: tx("Attendu (NPM)"), width: "w-[17%]" }, { k: "answer", label: tx("Réponses"), width: "w-[17%]" },
         { k: "manager", label: grouped ? "Cloudflare" : tx("Hébergeur DNS") }]}
       about={(d) => <><Badge tone="off">{plural(d.rows.length, "nom")}</Badge>{!d.key.startsWith("~") && <ManagerCell name={d.rows[0].manager} />}</>} />

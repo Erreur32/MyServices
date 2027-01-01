@@ -1,9 +1,9 @@
-// A table of names by domain (DNS › Domains and Records): each domain its own framed block (a tbody, so the columns stay aligned from one to the next)
-// with a gap between two and a header row marked on the left in the colour of its worst name. Without groups, a plain table.
-import { Globe } from "lucide-react";
+// A table by group (DNS names by domain, programs by machine): each group its own framed block (a tbody, so the columns stay aligned from one to the
+// next) with a gap between two and a header row marked on the left in the colour of its worst row. Without groups, a plain table.
+import { Globe, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import type { CheckTone } from "../lib/cloudflare";
-import type { DomainGroup } from "../lib/domainGroups";
+import type { RowGroup } from "../lib/rowGroups";
 import { tx } from "../lib/i18n";
 import { useStoredFlag } from "../lib/storedFlag";
 import { Badge, ChipButton, SortTh, type ColumnSort } from "./ui";
@@ -18,9 +18,9 @@ export function useByDomain(): { grouped: boolean; button: ReactNode } {
   return { grouped, button: <ChipButton on={grouped} mark={<Globe size={14} aria-hidden />} label={tx("Par domaine")} title={tx("Regrouper les noms sous leur domaine")} onClick={() => setGrouped(!grouped)} /> };
 }
 
-/** groups: null for a plain list of `rows`. cells: the content of each column. about: what the header says of a domain next to its name (how many rows, its DNS host…) */
-export function DomainBlocks<T>({ groups, rows, keyOf, cells, cols, sort, about, minWidth }: Readonly<{
-  groups: DomainGroup<T>[] | null; rows: T[]; keyOf: (r: T) => string; cells: (r: T) => ReactNode[]; cols: BlockCol[]; sort: ColumnSort; about: (d: DomainGroup<T>) => ReactNode; minWidth: string;
+/** groups: null for a plain list of `rows`. cells: the content of each column. about: what the header says of a group next to its name (how many rows, its DNS host…) */
+export function GroupBlocks<T>({ groups, rows, keyOf, cells, cols, sort, about, minWidth, icon: Icon = Globe }: Readonly<{
+  groups: RowGroup<T>[] | null; rows: T[]; keyOf: (r: T) => string; cells: (r: T) => ReactNode[]; cols: BlockCol[]; sort: ColumnSort; about?: (d: RowGroup<T>) => ReactNode; minWidth: string; icon?: LucideIcon;
 }>) {
   const line = (r: T) => (
     <tr key={keyOf(r)} className="border-t border-line/60 align-top even:bg-bg/50 hover:bg-bg2/40">{cells(r).map((cell, i) => <td key={cols[i].k} className="break-words px-3 py-2">{cell}</td>)}</tr>
@@ -38,7 +38,7 @@ export function DomainBlocks<T>({ groups, rows, keyOf, cells, cols, sort, about,
             <tbody className="border-2 border-line">
               <tr className="bg-bg"><td colSpan={cols.length} className={`border-l-4 px-3 py-2.5 ${EDGE[d.tone]}`}>
                 <span className="flex flex-wrap items-center gap-2.5">
-                  <Globe size={16} className="text-dim" aria-hidden /><b className="text-base">{d.title}</b>{about(d)}
+                  <Icon size={16} className="text-dim" aria-hidden /><b className="text-base">{d.title}</b>{about?.(d)}
                   {d.todo > 0 && <Badge tone={d.tone === "bad" ? "bad" : "warn"}>{d.todo} {tx("à traiter")}</Badge>}
                 </span>
               </td></tr>

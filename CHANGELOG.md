@@ -13,6 +13,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 ### Changed
 - **Services › System binaries shows the logo of each program**, in the list and in its details; a program without a known logo keeps its first letter.
+- **Services › System binaries in two views**: « By program », one line per program with the machines that have it and their versions (a click on a machine opens its sheet), or « By machine », one block per machine. Four columns in place of nine: the type is now three labels above the list, the service an agent works for sits under its name, and « running » is no longer said, only stopped, failed or disabled.
 - **Availability counts real outages**: how many and how long in all (« 2 · 22 min »), and when the last one began, in place of a number of « readings down ». The response time column is gone: open Uptime Kuma for it.
 - **A restart is never an outage up to 30 minutes**; longer without an answer, it is one, even when the machine booted at the end (a PC switched off for days used to count as available).
 - **Dashboard**: the disks and the memory of the machines move under « Reachable machines » (the machine is named when only one is at fault), and « Network health » takes their place: Internet line, UniFi devices, DNS servers. Nothing more is read.

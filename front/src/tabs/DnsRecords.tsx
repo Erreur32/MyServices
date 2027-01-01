@@ -1,11 +1,11 @@
 // DNS › Records: what the DNS servers hold. It opens on what DNS › Domains does not show (names that lead straight to a device, switched off or faulty
 // records); the ones of an NPM host are one click away, in the filters. Grouped by domain like the Domains page.
 import { useMemo, type ReactNode } from "react";
-import { DomainBlocks, useByDomain } from "../components/DomainBlocks";
+import { GroupBlocks, useByDomain } from "../components/GroupBlocks";
 import { ListCard, useListFilters } from "../components/ListFilters";
 import { Badge, type Tone } from "../components/ui";
 import type { CheckTone } from "../lib/cloudflare";
-import { byDomain } from "../lib/domainGroups";
+import { byDomain } from "../lib/rowGroups";
 import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
 import { plural, tx } from "../lib/i18n";
 import type { Dns, DnsRecord } from "../types";
@@ -65,7 +65,7 @@ export function Records({ g, start, lit }: Readonly<{ g: Dns; start: string; lit
     <div id="dns-records" className={`scroll-mt-24 rounded-2xl transition-shadow duration-500 ${lit ? "ring-2 ring-link" : ""}`}>
       <ListCard title={tx("Enregistrements")} n={f.shown.length} tools={filters.tools} panel={filters.panel}>
         {sorted.length ? (
-          <DomainBlocks rows={sorted} groups={grouped ? byDomain(sorted, (r) => r.domain, toneOf) : null} keyOf={(r) => `${r.domain}/${r.answer}`} cells={cells} sort={sort} minWidth="min-w-[720px]"
+          <GroupBlocks rows={sorted} groups={grouped ? byDomain(sorted, (r) => r.domain, toneOf) : null} keyOf={(r) => `${r.domain}/${r.answer}`} cells={cells} sort={sort} minWidth="min-w-[720px]"
             cols={[{ k: "domain", label: tx("Nom"), width: "w-[36%]" }, { k: "answer", label: tx("Réponse"), width: "w-[20%]" }, { k: "state", label: tx("État"), width: "w-[22%]" }, { k: "on", label: tx("Présent sur") }]}
             about={(d) => <Badge tone="off">{plural(d.rows.length, "enregistrement DNS", "enregistrements DNS")}</Badge>} />
         ) : <p className="px-4 py-3 text-sm text-dim">{none}</p>}
