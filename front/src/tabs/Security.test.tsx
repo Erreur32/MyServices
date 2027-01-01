@@ -78,6 +78,21 @@ describe("sub-pages of Security", () => {
     const html = show("#security/overview", full());
     for (const t of ["Wazuh", "agents actifs", "Sites exposés", "Certificats", "Quoi faire"]) expect(html, t).toContain(t);
   });
+  it("Diagnostic: what is set wrong, the attacks and the ignored points each in their tab", () => {
+    const ATTACK = "Une IP attaque plusieurs services", fix = show("#security/overview", full()), attacks = show("#security/overview/attacks", full());
+    expect(fix).not.toContain(ATTACK);
+    expect(attacks).toContain(ATTACK);
+    expect(attacks).not.toContain("broken.example.test</b>");
+    for (const html of [fix, attacks]) expect(html).toContain("agents actifs");   // the figures stay on every tab
+    expect(show("#security/overview/ignored", full(["certs:*"]))).toContain("Vérification coupée");
+  });
+  it("Diagnostic: nothing to fix is said; a reader has no « Ignored » tab", () => {
+    const calm = snapOf("viewer") as unknown as { data: Record<string, unknown> };
+    Object.assign(calm.data, { hosts: [], network: [], machine_list: [] });
+    const html = show("#security/overview/ignored", calm as unknown as Snapshot);
+    expect(html).toContain("Rien à corriger.");
+    expect(html).not.toContain("Ignorés");
+  });
 });
 
 describe("lists of Security", () => {

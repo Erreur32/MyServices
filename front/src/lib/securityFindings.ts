@@ -11,7 +11,7 @@ import { webMachines } from "./webTraffic";
 
 export type Severity = "bad" | "warn";
 export type Area = "fail2ban" | "traffic" | "sites" | "certs" | "ssh" | "access" | "ports";
-export interface Finding { sev: Severity; area: Area; title: string; detail: string; fix: string; sub?: string; href?: string; ips?: string[] }   // sub: a second line under the title (an address) ; href: the page that holds the thing (a machine)
+export interface Finding { sev: Severity; area: Area; title: string; detail: string; fix: string; sub?: string; href?: string; ips?: string[]; attack?: string }   // attack: it comes from outside, nothing is set wrong; its kind, the title of several of them ; sub: a second line under the title (an address) ; href: the page that holds the thing (a machine)
 
 /** Ports that should not be open on a home network without a reason (clear-text or remote-control protocols, databases, Docker API) */
 export const SENSITIVE: Record<number, string> = {
@@ -51,7 +51,7 @@ export function threatFindings(snap: Snapshot): Finding[] {
   return counted(snap.data.security).flatMap((c) => (c.threats ?? []).map((t): Finding => ({
     sev: "bad", area: "fail2ban", title: t.kind === "ip_escalation" ? tx("Une IP attaque plusieurs services") : tx("Campagne d'attaque {0}", t.asn ?? ""),
     detail: [`${t.ips.slice(0, 3).join(", ")}${moreIps(t.ip_count)}`, t.jails.join(", "), threatDomains(c, t).join(", ")].filter(Boolean).join(" · "),
-    ips: t.ips,
+    ips: t.ips, attack: t.kind === "ip_escalation" ? tx("Des IP attaquent plusieurs services") : tx("Campagnes d'attaque"),
     fix: tx("Vérifier ces adresses dans Fail2ban et les bloquer au pare-feu si elles reviennent."),
   })));
 }
@@ -98,7 +98,7 @@ function sshFindings(snap: Snapshot): Finding[] {
 /** A machine whose own Fail2ban (agent or SSH) bans far more than usual */
 export function machineJailFindings(snap: Snapshot): Finding[] {
   return machineFail2ban(snap.health).filter((m) => m.state === "rising").map((m): Finding => ({
-    sev: "warn", area: "fail2ban", title: tx("Fail2ban monte sur {0}", m.name), sub: m.ip, href: `#machines/${m.ip}`,
+    sev: "warn", area: "fail2ban", title: tx("Fail2ban monte sur {0}", m.name), attack: tx("Bannissements en hausse"), sub: m.ip, href: `#machines/${m.ip}`,
     detail: tx("{0} IP bannies, contre {1} d'habitude", m.total, Math.round(m.usual ?? 0)),
     fix: tx("Voir les jails qui bannissent ; si l'attaque dure, bloquer les adresses au pare-feu ou durcir la jail."),
   }));
@@ -109,11 +109,11 @@ export function machineJailFindings(snap: Snapshot): Finding[] {
 export function trafficFindings(snap: Snapshot): Finding[] {
   return webMachines(snap.health).flatMap((m): Finding[] => {
     const href = "#traffic/sites";
-    const out: Finding[] = m.web.rising ? [{ sev: "warn", area: "traffic", title: tx("Pic de trafic web sur le NPM de {0}", m.name), href: "#traffic/overview", detail: tx("plus de 3 fois l'heure habituelle"),
+    const out: Finding[] = m.web.rising ? [{ sev: "warn", area: "traffic", title: tx("Pic de trafic web sur le NPM de {0}", m.name), attack: tx("Pics de trafic web"), href: "#traffic/overview", detail: tx("plus de 3 fois l'heure habituelle"),
       sub: tx("{0} requêtes en une heure, contre {1} d'habitude", Math.max(m.web.last ?? 0, m.web.now ?? 0), m.web.usual ?? 0),
       fix: tx("Regarder les sites et les adresses les plus actives ; bloquer au pare-feu ou dans NPM ce qui n'est pas voulu.") }] : [];
     for (const r of m.sites) {
-      if (r.verdict === "diffuse") out.push({ sev: "warn", area: "traffic", title: r.site, href, detail: tx("aspiration diffuse, sous les seuils de Fail2ban"),
+      if (r.verdict === "diffuse") out.push({ sev: "warn", area: "traffic", title: r.site, href, attack: tx("Sites aspirés"), detail: tx("aspiration diffuse, sous les seuils de Fail2ban"),
         sub: tx("{0} · {1} % des requêtes du jour, {2} IP", m.name, r.share, r.dip),
         fix: tx("Limiter le débit du site dans NPM, demander une connexion, ou bloquer les réseaux d'où viennent ces adresses.") });
       if (r.verdict === "errors") out.push({ sev: "warn", area: "traffic", title: r.site, href, sub: m.name, detail: tx("plus de 5 % d'erreurs 5xx sur 10 min"),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Finding } from "./securityFindings";
-import { watchRows } from "./securityWatch";
+import { attackRows, watchRows } from "./securityWatch";
 
 const f = (o: Partial<Finding>): Finding => ({ sev: "warn", area: "sites", title: "a.lan", detail: "pas de HSTS", fix: "x", ...o });
 
@@ -20,5 +20,11 @@ describe("security « to watch » rows", () => {
     expect(rows[1].sub).toBe("2 machines");
     expect(rows[2].sub).toBe("10.0.0.1");
     expect(rows[1].items).toHaveLength(2);
+  });
+  it("attacks: one row per kind naming the first addresses, a lone one as it is, what is set wrong left out", () => {
+    const hit = (ip: string) => f({ sev: "bad", area: "fail2ban", title: "Une IP", detail: ip, ips: [ip], attack: "Des IP" });
+    const rows = attackRows([f({}), f({ area: "traffic", title: "blog.test", detail: "aspiré", attack: "Sites aspirés" }), ...["1.1.1.1", "1.1.1.2", "1.1.1.3", "1.1.1.4"].map(hit)]);
+    expect(rows.map((r) => [r.title, r.sub, r.detail])).toEqual([["Des IP", "4 attaques", "1.1.1.1, 1.1.1.2, 1.1.1.3 +1"], ["blog.test", undefined, "aspiré"]]);
+    expect(rows[0].items).toHaveLength(4);
   });
 });
