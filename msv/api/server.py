@@ -599,17 +599,23 @@ def tiles_live_loop() -> None:
 
 
 def bandwidth_loop() -> None:
-    """The rate of the Internet link, for the Download and Upload tiles of the Network page (bandwidth.py)."""
+    """The rate of the Internet link, for the Download and Upload tiles of the Network page (bandwidth.py), and, from the same reading of the UniFi
+    devices, the time of the last errors of their ports (network_diagnostics.py)."""
     from msv.collect import bandwidth
+    from msv.collect import network_diagnostics
     from msv.collect import unifi_cards
     from msv.core.auth import db_path
     while True:
-        t0 = time.time()
+        t0, devices = time.time(), []
         try:
             devices = unifi_cards.for_rate(CFG)
             bandwidth.sample(db_path(CFG), Path(CFG["state_dir"]) / CONNECTORS_FILE, devices)
         except Exception as e:  # base or source unavailable: only the curves miss a point
             log(f"⚠ débit Internet : {e}")
+        try:
+            network_diagnostics.record_errors(network_diagnostics.marks_file(CFG["state_dir"]), devices, t0)
+        except Exception as e:  # state that cannot be written: the next reading tries again
+            log(f"⚠ erreurs de ports : {e}")
         time.sleep(max(30.0, BANDWIDTH_EVERY - (time.time() - t0)))
 
 

@@ -4,7 +4,7 @@ The main check: a port that negotiated a lower speed than it can do. The maximum
 what the port is: FE 100 Mb/s, GE 1 Gb/s, 2P5GE 2.5 Gb/s, 10GE, SFP+...). Two UniFi devices linked together are expected to run at the
 slower of their two ports. A client at less than its port allows may simply have a slower network card: that one is only a hint.
 Other checks: a device that is down, a WAN link that is down, a firmware update waiting, a device that is overloaded or hot or just restarted,
-an access point linked by radio, a weak Wi-Fi signal, an address seen with two MAC addresses, a high latency, and, for the machines that tell it
+an access point linked by radio, a weak Wi-Fi signal, an address seen with two MAC addresses, and, for the machines that tell it
 (SSH, agent), their own network card: half duplex, a forced speed, a card that negotiates below what it can do or below its switch port.
 Every finding has a `code` (what the page translates) and `args` (the figures in it); `text` is the same thing in English.
 """
@@ -22,7 +22,6 @@ TEMP_WARN, TEMP_BAD = 80, 90   # °C
 REBOOT_S = 600   # a device restarted less than this long ago
 WIFI_WARN, WIFI_BAD = -75, -85   # dBm
 CLIENTS_HIGH = 50   # clients on one access point
-LATENCY_WIRED, LATENCY_OTHER = 50, 300   # ms
 SFP_TEMP_WARN, SFP_TEMP_BAD = 75, 85   # °C, the case of a transceiver (most are rated 0-70 °C, 10GBASE-T copper ones run hotter)
 SFP_RX_WARN, SFP_RX_BAD, SFP_RX_HIGH = -14, -18, 0.5   # dBm received: little margin left, no light to speak of, enough to blind the receiver
 SFP_VOLT_LOW, SFP_VOLT_HIGH = 3.13, 3.47   # V, the 3.3 V supply ± 5 %
@@ -291,19 +290,6 @@ def _check_conflicts(ctx: _Ctx, names: dict) -> None:
             ctx.add("bad", "conflict", {"name": ip, "mac": None}, None, f"address {ip} is seen with {len(macs)} different MAC addresses", peer=names.get(ip), code="ip_conflict", ip=ip, n=len(macs))
 
 
-def _check_latency(ctx: _Ctx, names: dict) -> None:
-    wired_ips = {c.get("ip") for c in ctx.clients if c.get("wired") is True}
-    for x in ctx.scan:
-        ms = _num(x.get("ping_ms"))
-        if x.get("status") != "online" or ms is None:
-            continue
-        wired = x.get("ip") in wired_ips
-        limit = LATENCY_WIRED if wired else LATENCY_OTHER
-        if ms >= limit:
-            ctx.add("warn" if wired else "info", "latency", {"name": x.get("ip"), "mac": x.get("mac")}, None, f"latency {ms:.0f} ms", ms, limit,
-                    x.get("hostname") or names.get(x.get("ip")), code="latency_wired" if wired else "latency", value=round(ms))
-
-
 def _nic_where(ctx: _Ctx, c: dict | None) -> str | None:
     """Where a card is plugged, as « switch port N » (None when unknown)."""
     if not c:
@@ -352,15 +338,13 @@ def _check_nics(ctx: _Ctx) -> None:
 
 def findings(devices: list[dict], clients: list[dict] | None = None, scan: list[dict] | None = None, machines: list[dict] | None = None) -> list[dict]:
     """[{severity, kind, code, args, device, port, speed, max, peer, text}] sorted by severity; never raises on odd data.
-    scan: the addresses of the network scan ({ip, mac, hostname, status, ping_ms}). machines: [{name, ip, nics: [...]}] read on the machines themselves."""
+    scan: the addresses of the network scan ({ip, mac, hostname, status}). machines: [{name, ip, nics: [...]}] read on the machines themselves."""
     ctx = _Ctx(devices, clients, scan, machines)
     _check_links(ctx)
     _check_devices(ctx)
     _check_device_extras(ctx)
     _check_wifi(ctx)
-    names = _known_names(ctx)
-    _check_conflicts(ctx, names)
-    _check_latency(ctx, names)
+    _check_conflicts(ctx, _known_names(ctx))
     _check_nics(ctx)
     ctx.out.sort(key=lambda f: (SEVERITY[f["severity"]], str(f["device"]), f["port"] if isinstance(f["port"], int) else -1))
     return ctx.out
@@ -419,9 +403,10 @@ def _ports(devices: list[dict]):
             yield from ((d, p) for p in d.get("port_table") or [] if isinstance(p, dict))
 
 
-def port_errors(devices: list[dict]) -> dict:
+def port_errors(devices: list[dict], marks: dict | None = None, now: float | None = None) -> dict:
     """The error counters of the ports, when the source gives them: {known, ports: [{device, port, rx_errors, tx_errors, rx_dropped, tx_dropped}]}
-    with only the ports that have some, the most affected first. known is False while no port reports any counter (MynetworK without them)."""
+    with only the ports that have some, the most affected first. known is False while no port reports any counter (MynetworK without them).
+    With the time of the reading and the marks of error_marks: started (the device, so the counters), last_at and last_gain (the last rise seen), watched (since when)."""
     known, ports = False, []
     for d, p in _ports(devices):
         counts = {k: _num(p.get(k)) for k in PORT_COUNTERS}
@@ -429,9 +414,60 @@ def port_errors(devices: list[dict]) -> dict:
             continue
         known = True
         if any(counts.values()):
-            ports.append({"device": _device_name(d), "mac": d.get("mac"), "port": p.get("port_idx"), **{k: v or 0 for k, v in counts.items()}})
+            ports.append({"device": _device_name(d), "mac": d.get("mac"), "port": p.get("port_idx"), **{k: v or 0 for k, v in counts.items()}, **_error_dates(d, p, marks or {}, now)})
     ports.sort(key=lambda x: (-(x["rx_errors"] + x["tx_errors"]), -(x["rx_dropped"] + x["tx_dropped"])))   # errors first: drops are often normal
     return {"known": known, "ports": ports}
+
+
+def _port_key(d: dict, p: dict) -> str:
+    return f"{str(d.get('mac') or '').lower()}|{p.get('port_idx')}"
+
+
+def _error_dates(d: dict, p: dict, marks: dict, now: float | None) -> dict:
+    up, mark = _num(d.get("uptime")), _dict(marks.get(_port_key(d, p)))
+    return {"started": round(now - up) if now and up else None, "last_at": mark.get("at"), "last_gain": mark.get("gain"), "watched": mark.get("since")}
+
+
+def error_marks(marks: dict, devices: list[dict], now: float) -> dict:
+    """{« mac|port »: {n, since, at, gain}}: when the errors of a port last rose, and by how much. The source only gives totals: nothing is known before
+    the first reading (since). A total that went down means that the device restarted: what it counts now came after."""
+    out = dict(marks)
+    for key, n in _error_counts(devices).items():
+        old = out.get(key)
+        if not isinstance(old, dict) or not isinstance(old.get("n"), int):
+            out[key] = {"n": n, "since": round(now)}
+            continue
+        gain = n - old["n"] if n >= old["n"] else n
+        out[key] = {**old, "n": n, **({"at": round(now), "gain": gain} if gain else {})}
+    return out
+
+
+def _write_whole(path: Path, value: dict) -> None:
+    """Written beside then renamed: never half a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+
+
+def marks_file(state_dir: str | Path) -> Path:
+    return Path(state_dir) / "port-errors-last.json"
+
+
+def read_marks(path: Path) -> dict:
+    try:
+        return _dict(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return {}
+
+
+def record_errors(path: Path, devices: list[dict], now: float) -> None:
+    """Keeps error_marks up to date; written only when something changed."""
+    before = read_marks(path)
+    after = error_marks(before, devices, now)
+    if after == before:
+        return
+    _write_whole(path, after)
 
 
 def _error_counts(devices: list[dict]) -> dict[str, int]:
@@ -440,7 +476,7 @@ def _error_counts(devices: list[dict]) -> dict[str, int]:
     for d, p in _ports(devices):
         rx, tx = _num(p.get("rx_errors")), _num(p.get("tx_errors"))
         if rx is not None or tx is not None:
-            out[f"{str(d.get('mac') or '').lower()}|{p.get('port_idx')}"] = int((rx or 0) + (tx or 0))
+            out[_port_key(d, p)] = int((rx or 0) + (tx or 0))
     return out
 
 
@@ -498,10 +534,7 @@ def set_accepted(path: str | Path, key: str, label: str, on: bool) -> None:
         cur[key] = label
     else:
         cur.pop(key, None)
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_name(f.name + ".tmp")
-    tmp.write_text(json.dumps(dict(list(cur.items())[-500:]), ensure_ascii=False), encoding="utf-8")
-    tmp.replace(f)
+    _write_whole(f, dict(list(cur.items())[-500:]))
 
 
 def mark_accepted(items: list[dict], accepted: dict[str, str]) -> list[dict]:

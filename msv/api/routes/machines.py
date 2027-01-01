@@ -226,7 +226,8 @@ def network_diagnostics_route():
     found.sort(key=lambda f: nd.SEVERITY[f["severity"]])
     items = nd.mark_accepted(found, nd.accepted_keys(_diag_accepted_file()))
     return {"source": doc["source"], "at": doc["at"], "error": doc["error"], "devices": len(doc["devices"]), "summary": nd.summary(items), "findings": items,
-            "ok_ports": nd.ok_ports(doc["devices"], clients, items, machines), "sfp": nd.sfp_modules(doc["devices"]), "port_errors": nd.port_errors(doc["devices"])}
+            "ok_ports": nd.ok_ports(doc["devices"], clients, items, machines), "sfp": nd.sfp_modules(doc["devices"]),
+            "port_errors": nd.port_errors(doc["devices"], nd.read_marks(nd.marks_file(core.CFG["state_dir"])), doc["at"])}
 
 
 @router.get(API + "/connectors/requests", tags=["connecteurs"], summary="Request counters per connector and route since the server started (admin)")

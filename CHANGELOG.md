@@ -16,9 +16,12 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 - **Availability counts real outages**: how many and how long in all (« 2 · 22 min »), and when the last one began, in place of a number of « readings down ». The response time column is gone: open Uptime Kuma for it.
 - **A restart is never an outage up to 30 minutes**; longer without an answer, it is one, even when the machine booted at the end (a PC switched off for days used to count as available).
 - **Dashboard**: the disks and the memory of the machines move under « Reachable machines » (the machine is named when only one is at fault), and « Network health » takes their place: Internet line, UniFi devices, DNS servers. Nothing more is read.
+- **Network › Diagnostic no longer reports latency**: the page keeps to ports, links and equipment. The latency of each address stays in Network › Devices and Network › Scan.
+- **Network › Diagnostic, port errors**: a port that only dropped packets is greyed, the columns sort, and the list has a search and filters (in error, equipment). An icon next to the title explains each column. The three tables of the page line up, equipment and port first.
 
 ### Added
 - **Outages explained from the page** (`#history/availability`, admins): a click on a row lists each outage, to say « It was planned » or « It was a restart », and to take it back. « Often off » is set there too: the machine leaves the averages and the alerts, past outages included.
+- **Date of the last error of a port** (Network › Diagnostic): when its errors last rose and by how much, followed in the background from this version on, and since when its counters run (start of the equipment). No extra call to UniFi.
 
 ### Fixed
 - **SSH check of a Windows machine in another language than English**: an administrator account was said « not an administrator », because the group was looked for by its English name.
