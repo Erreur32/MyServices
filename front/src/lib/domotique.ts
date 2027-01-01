@@ -1,5 +1,5 @@
 // « Domotique » page: what the Netatmo connector (else Home Assistant) read, put in the order of a house (figures, sensors room by room, shutters,
-// heating). The cameras are counted only: they are shown on the Video and cameras page.
+// heating). The cameras are counted only: they are shown on the Cameras page.
 import type { Snapshot } from "../api";
 import type { Issue } from "../components/PageFrame";
 import type { NetatmoModule } from "../types";
@@ -96,6 +96,14 @@ export function houseIssues({ air, problems }: ReturnType<typeof house>, href?: 
   const out: Issue[] = problems.map((p) => ({ key: p, sev: "warn", title: p, detail: "", href }));
   if (air) out.unshift({ key: "air", sev: air.tone === "bad" ? "bad" : "warn", title: tx("Pièce à aérer : {0}", air.name), detail: `CO2 ${num(air.ppm)} ppm`, href });
   return out;
+}
+
+/** The troubles of the house and of the cameras on one page, the red ones first. Netatmo and Tapo are read for both: what the house already says is
+ *  not said again by its video service */
+export function homeIssues(home: Issue[], video: Issue[]): Issue[] {
+  const noTapo = home.some((h) => h.key === "tapo" && h.sev === "bad");
+  const said = (v: Issue) => (noTapo && v.title.startsWith("Tapo ")) || home.some((h) => v.title.endsWith(` ${h.title}`));
+  return [...home, ...video.filter((v) => !said(v))].sort((a, b) => Number(b.sev === "bad") - Number(a.sev === "bad"));
 }
 
 /** A shutter's position in words (Netatmo: 0 closed, 100 open) */

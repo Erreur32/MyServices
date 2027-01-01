@@ -8,7 +8,7 @@ const FRONT = join(__dirname, ".."), SERVER = join(__dirname, "../../../msv");  
 /** Pages out of the menu: the account menu, the assistant, and the former addresses the app sends elsewhere itself */
 const APART = new Set(["profile", "help", "assistant", "setup", "audit", "logs", "fail2ban", "home"]);
 /** Former addresses a page only recognises, to open its new place; « #settings/ » is a prefix being tested */
-const FORMER = new Set(["#services/watch", "#network/watch", "#cloudflare/checks", "#settings/agents/<ip>", "#settings"]);
+const FORMER = new Set(["#services/watch", "#network/watch", "#cloudflare/checks", "#stream/overview", "#settings/agents/<ip>", "#settings"]);
 /** An address in a string: "#dns", `#machines/${ip}`, `${base}/#history/events`, href: "settings/alerts/channels" */
 const ADDRESS = /["'`/](#[a-z][a-z0-9]+(?:\/[^"'`\s)?]*)?)["'`]|\bhref: "([a-z]+\/[a-z/]+)"/g;
 

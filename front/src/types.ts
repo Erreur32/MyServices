@@ -322,8 +322,8 @@ export interface ServiceStatus {
   mcp?: HaMcp | null;   // advanced mode (ha-mcp add-on): backups, apps, integrations, configuration check
   host?: { cpu?: number | null; mem_pct?: number | null; temp?: number | null; disks?: { mount: string; used_pct: number; size_gb?: number; used_gb?: number }[]; ips?: string[]; boot?: string | null };
   ai?: AiBlock;   // AI connectors (connectors/homelab_ai.py): what the « IA et agents » page shows
-  frigate?: FrigateSystem;   // Frigate's own load (connectors/homelab_media.py): the « Frigate » sub-page of Video and cameras
-  stream?: StreamBlock;   // video connectors (connectors/homelab_stream.py, Frigate): what the « Vidéo et caméras » page shows
+  frigate?: FrigateSystem;   // Frigate's own load (connectors/homelab_media.py): the « Frigate » sub-page of Smart home and cameras
+  stream?: StreamBlock;   // video connectors (connectors/homelab_stream.py, Frigate): what the camera pages show
 }
 
 /** CPU and memory (% of the machine) of one Frigate process */

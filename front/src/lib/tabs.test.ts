@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../api";
-import { NAV, TAB_IDS, activeNav, leaves, navGroups, navTrail, tabFromHash, visible } from "./tabs";
+import { MOVED, NAV, TAB_IDS, activeNav, leaves, navGroups, navTrail, tabFromHash, visible } from "./tabs";
 
 const fakeLocation = { hash: "" };
 Object.defineProperty(globalThis, "location", { value: fakeLocation, configurable: true });
@@ -49,6 +49,16 @@ describe("lib/tabs", () => {
     const proxy = { hosts: [{ type: "proxy" }] };
     expect(subs(snap(proxy))).not.toContain("security-ports");
     expect(subs(snap({ ...proxy, network: [{ connector: "mynetwork", devices: [{ ip: "10.0.0.2", ports: [22] }] }] }))).toContain("security-ports");
+  });
+  it("the house and the cameras: one entry with one Diagnostic, the camera pages keep their address", () => {
+    const entry = (sn: Snapshot) => navGroups(sn).flatMap((g) => g.items).find((i) => i.id === "domotique");
+    const relay = { connector: "go2rtc", ok: true, label: "go2rtc", name: "r", stream: { role: "relay", streams: [{ name: "a", ready: true, readers: 0, kinds: [] }] } };
+    expect(entry(snap())).toBeUndefined();
+    expect(entry(snap({ services_status: [relay] }))!.subs!.map((x) => x.id)).toEqual(["domotique-overview", "stream-flows"]);   // cameras only: no page of the house
+    expect(activeNav("#stream/cameras", NAV)).toBe("stream-cameras");
+    for (const to of Object.values(MOVED)) expect(activeNav(to, NAV), to).not.toBe("");
+    fakeLocation.hash = "#stream/cameras";
+    expect(tabFromHash()).toBe("stream");
   });
   it("navGroups : un débutant ne voit que les pages qui ont du contenu, un groupe vide disparaît", () => {
     const ids = (sn: Snapshot) => navGroups(sn).flatMap((g) => g.items.map((i) => i.id));

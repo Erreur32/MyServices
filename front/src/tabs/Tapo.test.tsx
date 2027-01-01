@@ -25,7 +25,7 @@ describe("Tapo page", () => {
 
   it("shows the plug figures and the table, the cameras only as a link to the Video page", () => {
     const html = renderToStaticMarkup(<Tapo snap={snap} />);
-    for (const text of ["Prise bureau", "86", "1,84 kWh", "142 W", "192.0.2.21", "2 appareils", "1 caméra : voir Vidéo et caméras", "#stream/cameras"]) expect(html).toContain(text);
+    for (const text of ["Prise bureau", "86", "1,84 kWh", "142 W", "192.0.2.21", "2 appareils", "1 caméra : voir Caméras", "#stream/cameras"]) expect(html).toContain(text);
     expect(html).not.toContain("C310");
   });
 
@@ -36,7 +36,7 @@ describe("Tapo page", () => {
     ] } } as unknown as Snapshot;
     const html = renderToStaticMarkup(<Tapo snap={filmed} />);
     expect(html).not.toContain("api/v1/stream/snapshot");
-    expect(html).toContain("1 caméra : voir Vidéo et caméras");
+    expect(html).toContain("1 caméra : voir Caméras");
   });
 
   it("says why when the account is refused", () => {

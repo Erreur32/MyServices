@@ -1,4 +1,4 @@
-// « Frigate » sub-page of Video and cameras: what each Frigate says about its own load (/api/stats): detectors, GPUs, the processes of each camera,
+// « Frigate » sub-page of Smart home and cameras: what each Frigate says about its own load (/api/stats): detectors, GPUs, the processes of each camera,
 // storage, temperatures. Read with the other connector figures at each collection: no probe of its own.
 import { Cpu, Gauge, HardDrive, MonitorCog, Video } from "lucide-react";
 import type { LucideIcon } from "lucide-react";

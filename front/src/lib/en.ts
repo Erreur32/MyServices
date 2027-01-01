@@ -3272,8 +3272,8 @@ export const EN: Record<string, string> = {
   "le premier domaine": "the first domain",
   "le backend": "the backend",
 
-  // « Vidéo et caméras » page
-  "Vidéo et caméras": "Video and cameras",
+  // Camera pages
+  "Domotique et caméras": "Smart home and cameras",
   "Caméras": "Cameras",
   "Flux": "Streams",
   "Enregistrements": "Recordings",
@@ -3287,7 +3287,6 @@ export const EN: Record<string, string> = {
   "non": "no",
   "Aucun service vidéo pour l'instant : un service de catégorie « Stream » dans Services, ou un connecteur vidéo (Frigate, Shinobi, go2rtc, MediaMTX, Owncast), fait apparaître cette page.": "No video service yet: a service of category « Stream » in Services, or a video connector (Frigate, Shinobi, go2rtc, MediaMTX, Owncast), makes this page appear.",
   "Caméras qui filment": "Cameras filming",
-  "aucune lue": "none read",
   "Événements 24 h": "Events 24 h",
   "Muettes": "Silent",
   "Lecteurs": "Readers",
@@ -4631,7 +4630,7 @@ export const EN: Record<string, string> = {
   "Gros journaux ({0})": "Biggest logs ({0})",
   "Rubriques de la machine": "Machine sections",
   "Rubriques de Fail2ban": "Fail2ban sections",
-  "{0} : voir Vidéo et caméras": "{0}: see Video and cameras",
+  "{0} : voir Caméras": "{0}: see Cameras",
   "caméra": "camera",
   "Statistiques": "Statistics",
   "Pare-feu": "Firewall",

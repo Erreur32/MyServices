@@ -1,4 +1,4 @@
-// The pieces the pages of one family of services share (« IA et agents », « Vidéo et caméras »): the lines of « À regarder », the table of
+// The pieces the pages of one family of services share (« IA et agents », « Domotique et caméras »): the lines of « À regarder », the table of
 // the services of the family, and the button that opens the connector a service needs, already filled.
 import { Plug, type LucideIcon } from "lucide-react";
 import { useMemo, type ReactNode } from "react";

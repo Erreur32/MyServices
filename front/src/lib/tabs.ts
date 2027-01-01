@@ -1,6 +1,6 @@
 // Menu de gauche : groupes, entrées, icône, libellé, visibilité (hors composants, voir lib/forms.ts).
 import { f2bSources } from "./fail2ban";
-import { Activity, Bot, Boxes, Camera, Cloud, Film, Gauge, ListOrdered, Radio, Sparkles, ArrowDownUp, Cpu, Ban, Bell, Eye, FileBadge, FileText, Globe, HardDrive, History, House, Info, KeyRound, Layers, LayoutDashboard, List, Mail, Monitor, Network, Package, Plug, Plus, Radar, RefreshCw, Router, ScanSearch, ScrollText, Send, Server, Shield, ShieldCheck, SlidersHorizontal, Stethoscope, Timer, Users, Video, Webhook, Workflow, type LucideIcon } from "lucide-react";
+import { Activity, Bot, Boxes, Camera, Cloud, Film, Gauge, ListOrdered, Radio, Sparkles, ArrowDownUp, Cpu, Ban, Bell, Eye, FileBadge, FileText, Globe, HardDrive, History, House, Info, KeyRound, Layers, LayoutDashboard, List, Mail, Monitor, Network, Package, Plug, Plus, Radar, RefreshCw, Router, ScanSearch, ScrollText, Send, Server, Shield, ShieldCheck, SlidersHorizontal, Stethoscope, Timer, Users, Webhook, Workflow, type LucideIcon } from "lucide-react";
 import type { Snapshot } from "../api";
 import type { TabId } from "./summary";
 import { tx } from "./i18n";
@@ -81,17 +81,14 @@ export const NAV: NavGroup[] = [
       { ...sub("services-all", "services/all", "services", Layers, tx("Tous les services")), also: ["services/manual", "services/new"] },   // services/new: its « + Service » button, no menu entry of its own
       sub("services-installed", "services/installed", "services", Package, tx("Binaires système")),   // programs put by hand on the machines (curl | bash): version, updates, service
     ] },
-    { id: "stream", hash: "stream", tab: "stream", icon: Video, label: tx("Vidéo et caméras"), subs: [
-      sub("stream-overview", "stream/overview", "stream", Stethoscope, tx("Diagnostic")),
-      sub("stream-cameras", "stream/cameras", "stream", Camera, tx("Caméras"), (s) => streamCameras(streamCards(s)).length > 0),
-      sub("stream-flows", "stream/flows", "stream", Radio, tx("Flux"), (s) => streamFlows(streamCards(s)).length > 0),
-      sub("stream-recordings", "stream/recordings", "stream", Film, tx("Enregistrements"), (s) => streamCards(s).some((c) => c.role === "nvr" && !c.unread)),
-      sub("stream-frigate", "stream/frigate", "stream", Gauge, tx("Frigate"), (s) => (s.data.services_status ?? []).some((c) => c.connector === "frigate" && !!c.frigate)),
-    ] },
-    { id: "domotique", hash: "domotique/overview", tab: "domotique", icon: House, label: tx("Domotique"), subs: [
+    { id: "domotique", hash: "domotique/overview", tab: "domotique", icon: House, label: tx("Domotique et caméras"), subs: [   // the camera pages keep their address (#stream/…)
       sub("domotique-overview", "domotique/overview", "domotique", Stethoscope, tx("Diagnostic")),
+      sub("stream-cameras", "stream/cameras", "stream", Camera, tx("Caméras"), (s) => streamCameras(streamCards(s)).length > 0),
+      sub("stream-recordings", "stream/recordings", "stream", Film, tx("Enregistrements"), (s) => streamCards(s).some((c) => c.role === "nvr" && !c.unread)),
+      sub("stream-flows", "stream/flows", "stream", Radio, tx("Flux"), (s) => streamFlows(streamCards(s)).length > 0),
+      sub("stream-frigate", "stream/frigate", "stream", Gauge, tx("Frigate"), (s) => (s.data.services_status ?? []).some((c) => c.connector === "frigate" && !!c.frigate)),
       sub("domotique-netatmo", "domotique/netatmo", "domotique", House, "Netatmo", hasDomotique),   // Netatmo, or the house read through Home Assistant
-      sub("domotique-tapo", "domotique/tapo", "domotique", Plug, "Tapo", tapoInDomotique),   // hidden when Tapo only has cameras (Video page)
+      sub("domotique-tapo", "domotique/tapo", "domotique", Plug, "Tapo", tapoInDomotique),   // hidden when Tapo only has cameras (Cameras page)
     ] },
     { id: "ai", hash: "ai", tab: "ai", icon: Bot, label: tx("IA et agents"), subs: [
       sub("ai-overview", "ai/overview", "ai", Stethoscope, tx("Diagnostic")),
@@ -159,7 +156,7 @@ export const NAV: NavGroup[] = [
 ];
 
 /** Tout identifiant d'onglet reconnu par l'adresse */
-export const TAB_IDS: TabId[] = [...new Set(NAV.flatMap((g) => g.items.map((i) => i.tab)))];
+export const TAB_IDS: TabId[] = [...new Set(NAV.flatMap((g) => g.items.flatMap((i) => [i.tab, ...(i.subs ?? []).map((x) => x.tab)])))];
 
 /** Onglets encore en chantier : visibles seulement sur une image de dev (construite sur place, git-rev), pas publiés. */
 export const UNRELEASED: TabId[] = ["diagrams"];
@@ -171,7 +168,7 @@ export function visible(id: TabId, s: Snapshot): boolean {
   switch (id) {
     case "ai": return hasAi(s);   // an AI service in Services, an AI connector or GpuViewR
     case "cloudflare": return hasCloudflare(s);
-    case "domotique": return hasDomotique(s) || tapoInDomotique(s);
+    case "domotique": return hasDomotique(s) || tapoInDomotique(s) || hasStream(s);   // its Diagnostic is the one of the cameras too
     case "stream": return hasStream(s);   // a « Stream » service in Services or a video connector
     case "backups": return !!s.backups;
     case "dns": return !!s.data.dns;
@@ -185,6 +182,12 @@ export function visible(id: TabId, s: Snapshot): boolean {
 }
 
 const OLD_TABS: Record<string, string> = { fail2ban: "security", health: "machines", history: "home", stats: "home" };   // removed tabs, now inside another one (#history, #stats: sub-tabs of the home page)
+
+/** Pages that are gone or moved, and where they are now */
+export const MOVED: Record<string, string> = {
+  "#cloudflare/checks": "#dns/domains", "#stream": "#domotique/overview", "#stream/overview": "#domotique/overview",
+  "#audit": "#settings/requests/audit", "#logs": "#settings/requests/logs",
+};
 
 const shown = (i: NavItem, s: Snapshot, hide: ReadonlySet<string>) => visible(i.tab, s) && (!i.show || i.show(s)) && !hide.has(i.id);
 

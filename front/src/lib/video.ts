@@ -1,4 +1,4 @@
-// « Vidéo et caméras » page: the camera recorders, stream relays and live broadcasts that Services and the video connectors see, put
+// The camera pages of « Domotique et caméras »: the camera recorders, stream relays and live broadcasts that Services and the video connectors see, put
 // together (the « Stream » category). Nothing is probed here: the state is the one of Services, the content the one the connectors read.
 import type { Snapshot } from "../api";
 import type { StreamCamera, StreamFlow } from "../types";
