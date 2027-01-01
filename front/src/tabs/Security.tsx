@@ -1,14 +1,15 @@
 // Security, on the common page frame. Diagnostic: the figures, each opening its page, then three tabs: what is set wrong (« To fix »), what comes from
 // outside (« Attacks », one row per kind), the points an admin ignores. Then one sub-page per area (public sites, SSH access, network ports,
 // certificates, Fail2ban, Wazuh). Read only.
-import { Activity, Ban, Check, ChevronDown, ChevronUp, EyeOff, FileBadge, Globe, KeyRound, Radar, ShieldCheck, Swords, UserCog, Wrench, X, type LucideIcon } from "lucide-react";
+import { Activity, Ban, Check, ChevronDown, ChevronUp, EyeOff, FileBadge, Globe, KeyRound, Radar, ShieldCheck, Swords, UserCog, Wrench, type LucideIcon } from "lucide-react";
 import { counted, f2bSources } from "../lib/fail2ban";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { send, type Snapshot } from "../api";
 import { Certificates, CERT_SOON } from "../components/Certificates";
 import { InfoNote } from "../components/InfoNote";
 import { Badge, Count, Dim, Empty, SortTh, TableCard } from "../components/ui";
-import { useSort } from "../lib/filter";
+import { useFilter, useSort, type Facet } from "../lib/filter";
+import { useListFilters } from "../components/ListFilters";
 import { goTo, pageViewTarget } from "../lib/route";
 import { StatTile } from "../components/StatTile";
 import { BarsTile } from "../components/HistoryTile";
@@ -206,63 +207,69 @@ function siteChecks(r: Host): { label: string; ok: boolean | null }[] {
   ];
 }
 
-const barTone = (pct: number): string => {
-  if (pct === 100) return "bg-ok";
-  return pct >= 60 ? "bg-warn" : "bg-bad";
-};
-const checkTone = (ok: boolean | null): "off" | "ok" | "warn" => {
-  if (ok === null) return "off";
-  return ok ? "ok" : "warn";
-};
-const checkMark = (ok: boolean | null): ReactNode => {
-  if (ok === null) return "?";
-  return ok ? <Check size={11} aria-hidden /> : <X size={11} aria-hidden />;
-};
-
 /** A cell of a row: greyed when its point is ignored */
 const Faded = ({ off, children }: Readonly<{ off: boolean; children: ReactNode }>) => <div className={off ? "opacity-50" : ""}>{children}</div>;
 
-interface SiteRow { r: Host; f: Finding; gaps: number; checks: ReturnType<typeof siteChecks>; ok: number; read: number; pct: number }
+interface SiteRow { r: Host; f: Finding; gaps: number; missing: string[]; checks: ReturnType<typeof siteChecks>; unread: number }
 
 function siteRow(r: Host): SiteRow {
-  const issues = siteIssues(r), checks = siteChecks(r), read = checks.filter((c) => c.ok !== null), ok = read.filter((c) => c.ok).length;
-  return { r, f: siteFinding(r, issues), gaps: issues.length, checks, ok, read: read.length, pct: read.length ? Math.round((ok / read.length) * 100) : 0 };
+  const issues = siteIssues(r), checks = siteChecks(r), days = r.webcheck?.cert_days;
+  const late = days != null && days <= CERT_SOON ? [tx("certificat à renouveler")] : [];
+  return { r, f: siteFinding(r, issues), gaps: issues.length, missing: [...issues, ...late], checks, unread: checks.filter((c) => c.ok === null).length };
 }
 
 /** What a column of the public sites sorts on */
 function siteKey(x: SiteRow, k: string): string | number {
-  if (k === "gaps") return x.gaps;
-  if (k === "pct") return x.pct;
+  if (k === "missing") return x.missing.length;
   if (k === "access") return Number(!x.r.public_ok);   // the sites said public first
   return (k === "machine" ? x.r.machine ?? "" : x.r.domains[0] ?? "").toLowerCase();
 }
 
+const SITE_FACETS: Facet<SiteRow>[] = [
+  { key: "missing", label: tx("Ce qui manque"), get: (x) => x.missing, tone: () => "warn" },
+  { key: "public", label: tx("Accès"), get: (x) => (x.r.public_ok ? "on" : ""), name: () => tx("Public") },
+  { key: "machine", label: tx("Machine"), get: (x) => x.r.machine ?? "" },
+];
+const siteText = (x: SiteRow): string => [...x.r.domains, x.r.machine ?? ""].join(" ");
+
+const checkState = (ok: boolean | null): string => {
+  if (ok === null) return tx("non lu");
+  return ok ? tx("bon") : tx("à corriger");
+};
+
+/** What a site lacks, and nothing else; every check on hover */
+function Missing({ x }: Readonly<{ x: SiteRow }>) {
+  const all = x.checks.map((c) => `${c.label} : ${checkState(c.ok)}`).join("\n");
+  return (
+    <span className="flex flex-wrap items-center gap-1" title={all}>
+      {x.missing.map((m) => <Badge key={m} tone="warn">{m}</Badge>)}
+      {!x.missing.length && <span className="inline-flex items-center gap-1 text-ok"><Check size={14} aria-hidden />{tx("Tout est bon")}</span>}
+      {x.unread > 0 && <Dim>{plural(x.unread, "contrôle non lu", "contrôles non lus")}</Dim>}
+    </span>
+  );
+}
+
 function SitesList({ snap, ctl }: Readonly<{ snap: Snapshot; ctl?: IgnoreCtl }>) {
   const rows = useMemo(() => exposedSites(snap.data.hosts).map(siteRow), [snap.data.hosts]);
-  const { sorted, ...sort } = useSort(rows, siteKey, "gaps", false);
+  const list = useFilter(rows, SITE_FACETS, siteText), filters = useListFilters(list, { placeholder: tx("Chercher un site"), menus: ["machine"] });
+  const { sorted, ...sort } = useSort(list.shown, siteKey, "missing", false);
   if (!rows.length) return <Empty>{tx("Aucun site public : tous les hôtes de Nginx Proxy Manager sont derrière une liste d'accès.")}</Empty>;
-  const cells = ({ r, f, gaps, checks, ok, read, pct }: SiteRow): ReactNode[] => {
-    const off = isOff(ctl, f);
+  const cells = (x: SiteRow): ReactNode[] => {
+    const { r, f } = x, off = isOff(ctl, f);
     return [
       <Faded key="n" off={off}>
         <span className="flex min-w-0 items-center gap-2"><SiteIcon site={r.domains[0]} host={r} />
           <a href={`https://${r.domains[0]}`} target="_blank" rel="noopener" className={`${nameLink} min-w-0 truncate font-semibold`} title={r.domains[0]}>{r.domains[0]}</a></span>
       </Faded>,
+      <Faded key="g" off={off}><Missing x={x} /></Faded>,
       <Faded key="a" off={off}><span className="flex items-center gap-1">{r.public_ok && <Badge tone="info" title={tx("Marqué « site public voulu » dans Services")}>{tx("Public")}</Badge>}{off && <Badge tone="off">{tx("ignoré")}</Badge>}</span></Faded>,
       <Faded key="m" off={off}><span className="block truncate text-muted" title={r.machine ?? undefined}>{r.machine ?? "-"}</span></Faded>,
-      <Faded key="g" off={off}><span className="tabular-nums">{gaps}</span></Faded>,
-      <Faded key="p" off={off}>
-        <span className="flex items-center gap-2" title={byCount(ok, tx("{0} contrôle sur {1} passe", ok, read), tx("{0} contrôles sur {1} passent", ok, read))}>
-          <span className="h-2 flex-1 overflow-hidden rounded-full bg-line/60"><span className={`block h-full rounded-full ${barTone(pct)}`} style={{ width: `${pct}%` }} /></span>
-          <span className="w-8 text-right font-mono text-xs text-muted">{ok}/{read}</span>
-        </span>
-      </Faded>,
-      <Faded key="c" off={off}><span className="flex flex-wrap gap-1">{checks.map((c) => <Badge key={c.label} tone={checkTone(c.ok)}>{checkMark(c.ok)} {c.label}</Badge>)}</span></Faded>,
-      <span key="i" className="flex justify-end">{gaps > 0 && <IgnoreButton ctl={ctl} f={f} />}</span>,
+      <span key="i" className="flex justify-end">{x.gaps > 0 && <IgnoreButton ctl={ctl} f={f} />}</span>,
     ];
   };
-  return <TableCard title={tx("Sites exposés à Internet")} tone="info" tableWidth="min-w-[1040px]" zebra sort={sort} note={ctl && <AreaSwitch ctl={ctl} area="sites" />}
-    cols={[{ label: tx("Site"), k: "name" }, { label: tx("Accès"), k: "access", className: "w-36" }, { label: tx("Machine"), k: "machine", className: "w-[13%]" }, { label: tx("Manques"), k: "gaps", className: "w-28" }, { label: tx("Contrôles"), k: "pct", className: "w-36" }, { label: tx("Détail"), className: "w-[34%]" }, { label: "", className: "w-28" }]}
+  return <TableCard title={tx("Sites exposés à Internet")} tone="info" tableWidth="min-w-[860px]" zebra sort={sort} tools={filters.tools} panel={filters.panel} note={ctl && <AreaSwitch ctl={ctl} area="sites" />}
+    empty={<Dim>{tx("Aucun site avec ces filtres.")}</Dim>}
+    cols={[{ label: tx("Site"), k: "name" }, { label: tx("Ce qui manque"), k: "missing", className: "w-[40%]" }, { label: tx("Accès"), k: "access", className: "w-36" }, { label: tx("Machine"), k: "machine", className: "w-[14%]" }, { label: "", className: "w-28" }]}
     rows={sorted.map(cells)} rowKeys={sorted.map(({ r }) => `${r.npm}-${r.id}`)} />;
 }
 

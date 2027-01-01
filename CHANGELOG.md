@@ -29,6 +29,8 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 - **Cloudflare › DNS is now called « DNS queries »**, not to be mistaken for the DNS menu. Its address does not change.
 - **« Smart home and cameras » is one menu entry** in place of two, with a single Diagnostic: the alerts of the house and of the cameras (never told twice for Netatmo and Tapo), their figures, the devices, then the video services. The camera pages keep their address and take their own title; `#stream` opens the Diagnostic.
 - **Security › Diagnostic in three tabs**, under the figures: « To fix » (sites, certificates, SSH, accounts, ports, firewall), « Attacks » (one line per kind, the addresses in its details, so that tens of threats no longer hide what is yours to correct) and « Ignored ».
+- **Security › Exposed sites shows only what is missing** on each site, or « All good »; every check is on hover. The list has a search and filters (what is missing, public access, machine).
+- **Security › Fail2ban, Diagnostic**: the active threats are told once, in their table, one row per kind that unfolds; the other tabs only give their number and the way there.
 
 ### Added
 - **Outages explained from the page** (`#history/availability`, admins): a click on a row lists each outage, to say « It was planned » or « It was a restart », and to take it back. « Often off » is set there too: the machine leaves the averages and the alerts, past outages included.
