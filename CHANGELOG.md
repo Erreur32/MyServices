@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.84.0 (2027-01-01)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **BanviewR's own alerts in Security › Fail2ban and Security › Diagnostics**: a jail enabled but stopped, a jail that no longer sees attacks, a log or a firewall that cannot be read, filters older than the package, a Cloudflare address banned, a blocklist with an error… One line per kind, with a link to BanviewR, which corrects them. The same « read » token is enough. Missing bans in the firewall are not told twice, and alerts BanviewR keeps for its signed-in admins (sites, Cloudflare sending, notifications, geolocation) are not read. Also in the MCP tool `get_fail2ban` (`alerts`).
 - **LogviewR: its machines, the errors of its logs and Apache's traffic** (needs the next LogviewR version, after 0.25.5; an older one shows nothing new). On the Logs tab of the machine LogviewR runs on: each machine with its last logs, agent version and services, a warning when an agent has sent nothing for an hour, and the errors, warnings, 4xx and 5xx per file over their last lines. On Web traffic › Diagnostics: Apache's requests of the day (UTC) in a frame of their own, never added to Nginx Proxy Manager's. The same « read only » token is enough.

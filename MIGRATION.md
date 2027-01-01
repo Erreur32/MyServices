@@ -5,6 +5,13 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.83.0 → 0.84.0
+
+**Nothing to do.** No agent update, and the tokens of BanviewR and LogviewR stay the same.
+
+- **LogviewR's machines, errors and Apache traffic** need a LogviewR newer than 0.25.5. With an older one nothing new shows, without an error. After updating LogviewR, they can take up to an hour to appear.
+- **BanviewR's alerts** may bring new lines in Security: they were already in BanviewR, MyServices did not read them.
+
 ## 0.82.0 → 0.83.0
 
 **Nothing to do.** No agent update. The Network menu now opens on Diagnostics, its first page; every address stays the same.
