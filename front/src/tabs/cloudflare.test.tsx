@@ -23,7 +23,11 @@ describe("Cloudflare pages", () => {
     expect(html).toContain("Précaution");
     expect(html).toContain("classées comme menaces");
   });
-  it("compare: the settings of each domain", () => expect(show("compare")).toContain("référence"));
+  it("compare: the settings of each domain, as they are", () => {
+    const html = show("compare");
+    expect(html).toContain("DNS proxifiés");
+    for (const gone of ["référence", "Écarts seulement"]) expect(html).not.toContain(gone);
+  });
   it("traffic: the bars with the server errors, the trends and what to look at", () => {
     const html = show("traffic");
     expect(html).toContain('<i class="w-2/3 bg-bad" style="height:10%"></i><i class="w-2/3 bg-link" style="height:30%"></i>');   // 100 errors on top of 300 answers, out of 1000

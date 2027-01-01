@@ -23,6 +23,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 - **DNS › Domains is lighter and grouped by domain**: one framed block per domain, the ones with something to look at first, with its DNS host said once; « By domain » turns it off. Five columns: the reason sits under the state, and one « Answers » column names only the servers that are wrong (all the answers in its bubble), in place of a column per server.
 - **DNS › Records no longer repeats Domains**: it opens on what is found here only (names that lead straight to a device, switched off or faulty records), grouped by domain; the records of an NPM host are one click away in the filters. A record missing somewhere says on which server.
 - **DNS › Records, fewer tabs**: « Sources of the check » is gone: the DNS servers are on DNS › Diagnostic, the NPM and Cloudflare on Connectors. « Custom rules » shows only when a rule is missing on a server.
+- **Cloudflare › Domain settings** (was « Compare domains »): the settings of each domain as they are, side by side. The reference domain, the gaps in orange and the « Gaps only » filter are gone.
 
 ### Added
 - **Outages explained from the page** (`#history/availability`, admins): a click on a row lists each outage, to say « It was planned » or « It was a restart », and to take it back. « Often off » is set there too: the machine leaves the averages and the alerts, past outages included.

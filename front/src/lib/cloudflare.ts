@@ -60,12 +60,6 @@ export function advice(zones: CloudflareZone[]): Advice[] {
   return list.filter((a) => a.who.length > 0);
 }
 
-/** The domain to compare the others with: the one closest to the safe settings, among those that serve traffic */
-export function bestZone(zones: CloudflareZone[]): number {
-  const score = (z: CloudflareZone) => (dnsOnly(z) ? -1 : 0) + Number(z.settings.ssl === "strict") + Number(z.settings.always_use_https === "on") + Number(z.settings.min_tls_version === "1.2" || z.settings.min_tls_version === "1.3");
-  return zones.reduce((best, z, i) => (score(z) > score(zones[best]) ? i : best), 0);
-}
-
 export type CheckTone = "ok" | "info" | "warn" | "bad";
 export interface Check { name: string; zone: string; record: "proxied" | "dns" | "none"; via: string | null; machine: string | null; code: number | null; tone: CheckTone; notes: string[] }
 

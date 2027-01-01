@@ -10,7 +10,7 @@ import { StatTile } from "../components/StatTile";
 import { Badge, Chip, Empty, TableCard } from "../components/ui";
 import { FilterTag, useListFilters } from "../components/ListFilters";
 import { appIcon } from "../lib/appIcons";
-import { actionLine, advice, answerLines, bestZone, cacheLine, CHECK_ORDER, cloudflareChecks, cloudflareZones, countryName, dnsOnly, isTrouble, LINES, niceMax, originLine, pathLine, queryTypeName, settingText, SETTINGS, sourceName, trafficOf, trendOf, type AnswerLine, type Check } from "../lib/cloudflare";
+import { actionLine, advice, answerLines, cacheLine, CHECK_ORDER, cloudflareChecks, cloudflareZones, countryName, dnsOnly, isTrouble, LINES, niceMax, originLine, pathLine, queryTypeName, settingText, SETTINGS, sourceName, trafficOf, trendOf, type AnswerLine, type Check } from "../lib/cloudflare";
 import { useFilter, useSort, type Facet, type Selected } from "../lib/filter";
 import { bytes } from "../lib/format";
 import { LOCALE, tx } from "../lib/i18n";
@@ -86,42 +86,27 @@ function Overview({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZ
   );
 }
 
-function Compare({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZone[] }>) {
-  const [chosen, setChosen] = useState<string | null>(null), [onlyGaps, setOnlyGaps] = useState(false);
-  const best = zones[bestZone(zones)], ref = zones.find((z) => z.name === chosen) ?? best;
-  const gap = (z: CloudflareZone, key: string) => z !== ref && !dnsOnly(z) && settingText(z, key) !== settingText(ref, key);
-  const gaps = SETTINGS.filter((s) => zones.some((z) => gap(z, s.key)));
-  const rows = onlyGaps ? gaps : SETTINGS;
-  const look = (z: CloudflareZone, key: string) => {
-    if (dnsOnly(z)) return "italic text-dim";
-    return gap(z, key) ? "font-semibold text-warn" : "";
-  };
+function DomainSettings({ snap, zones }: Readonly<{ snap: Snapshot; zones: CloudflareZone[] }>) {
+  const look = (z: CloudflareZone) => (dnsOnly(z) ? "italic text-dim" : "");
   return (
     <>
-      <Head title={tx("Comparer les domaines")} snap={snap} />
-      <InfoNote>{tx("Clique sur un domaine pour en faire la référence : les réglages qui s'en écartent passent en orange. Un domaine « DNS seul » est grisé, car ses réglages ne s'appliquent à rien.")}</InfoNote>
+      <Head title={tx("Réglages des domaines")} snap={snap} />
       <section className={FRAME}>
-        <div className={STRIP}>
-          <h3 className="font-bold">{tx("Réglages")}</h3>
-          <FilterTag on={onlyGaps} count={gaps.length} label={tx("Écarts seulement")} onClick={() => setOnlyGaps(!onlyGaps)} />
-        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm tabular-nums">
             <thead><tr className="border-b border-line text-left text-xs text-muted">
               <th className="px-4 py-2 font-semibold">{tx("Réglage")}</th>
               {zones.map((z) => (
-                <th key={z.name} className={`px-4 py-2 font-semibold ${z === ref ? "shadow-[inset_0_-2px_0_rgb(var(--link))]" : ""}`}>
-                  <button type="button" aria-pressed={z === ref} onClick={() => setChosen(z.name)} className="whitespace-nowrap text-left text-sm font-semibold text-txt hover:text-link">
-                    {z.name}<span className={`block text-xs font-normal ${z === ref ? "text-link" : "text-dim"}`}>{z === ref ? tx("référence") : z.plan}{dnsOnly(z) ? `, ${tx("DNS seul")}` : ""}</span>
-                  </button>
+                <th key={z.name} className="whitespace-nowrap px-4 py-2 text-sm font-semibold text-txt" title={dnsOnly(z) ? tx("DNS seul : ces réglages ne s'appliquent à rien") : undefined}>
+                  {z.name}<span className="block text-xs font-normal text-dim">{z.plan}{dnsOnly(z) ? `, ${tx("DNS seul")}` : ""}</span>
                 </th>
               ))}
             </tr></thead>
             <tbody className="[&>tr:nth-child(even)]:bg-bg/50">
-              {rows.map((s) => (
+              {SETTINGS.map((s) => (
                 <tr key={s.key}>
                   <td className="whitespace-nowrap px-4 py-2">{s.label}</td>
-                  {zones.map((z) => <td key={z.name} className={`whitespace-nowrap px-4 py-2 font-mono ${look(z, s.key)}`}>{settingText(z, s.key)}</td>)}
+                  {zones.map((z) => <td key={z.name} className={`whitespace-nowrap px-4 py-2 font-mono ${look(z)}`}>{settingText(z, s.key)}</td>)}
                 </tr>
               ))}
               <tr><td className="whitespace-nowrap px-4 py-2">{tx("DNS proxifiés")}</td>{zones.map((z) => <td key={z.name} className="whitespace-nowrap px-4 py-2 font-mono">{z.dns ? `${z.dns.proxied} / ${z.dns.total}` : "?"}</td>)}</tr>
@@ -439,7 +424,7 @@ export function Cloudflare({ snap, route }: Readonly<{ snap: Snapshot; route: st
   return (
     <div className="flex flex-col gap-5 py-4">
       {view === "overview" && <Overview snap={snap} zones={zones} />}
-      {view === "compare" && <Compare snap={snap} zones={zones} />}
+      {view === "compare" && <DomainSettings snap={snap} zones={zones} />}
       {view === "traffic" && <Traffic snap={snap} zones={zones} />}
       {view === "security" && <Security snap={snap} zones={zones} />}
       {view === "origin" && <Origin snap={snap} zones={zones} />}

@@ -69,7 +69,7 @@ export const NAV: NavGroup[] = [
     { id: "cloudflare", hash: "cloudflare/overview", tab: "cloudflare", icon: Cloud, label: "Cloudflare", subs: [
       sub("cloudflare-overview", "cloudflare/overview", "cloudflare", LayoutDashboard, tx("Vue d'ensemble")),
       sub("cloudflare-traffic", "cloudflare/traffic", "cloudflare", Activity, tx("Trafic")),
-      sub("cloudflare-compare", "cloudflare/compare", "cloudflare", Layers, tx("Comparer les domaines")),
+      sub("cloudflare-compare", "cloudflare/compare", "cloudflare", Layers, tx("Réglages des domaines")),
       sub("cloudflare-security", "cloudflare/security", "cloudflare", Shield, tx("Sécurité")),
       sub("cloudflare-origin", "cloudflare/origin", "cloudflare", Server, tx("Serveur et cache")),
       sub("cloudflare-dns", "cloudflare/dns", "cloudflare", Network, tx("DNS")),
