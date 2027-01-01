@@ -12,6 +12,7 @@ import time
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -30,6 +31,54 @@ try:
 except ImportError:  # hors image (bibliothèque standard seule) : ces tests sont sautés
     api = None
     common = routes_accounts = routes_alerts = routes_machines = routes_services = None
+
+
+class CatchUp(unittest.TestCase):   # server only: runs without FastAPI
+    """At start: only the tasks whose time passed while MyServices was stopped, one after the other."""
+    NOW = datetime(2026, 10, 11, 10, 12, 30)
+
+    def setUp(self):
+        self.tasks = {"collect": self.task({0, 15, 30, 45}, None), "watch": self.task({5, 20, 35, 50}, None),
+                      "health": self.task({0}, {0, 2, 4, 6, 8, 10, 12}), "backups": self.task({5}, {1, 7, 13, 19})}
+        for p in (mock.patch.object(server, "TASKS", self.tasks), mock.patch.object(server, "enabled", return_value=True)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    @staticmethod
+    def task(minutes, hours):
+        return {"minutes": minutes, "hours": hours, "start": None, "proc": None}
+
+    def test_the_last_time_before_this_minute(self):
+        self.assertEqual(datetime.fromtimestamp(server.last_slot("collect", self.NOW)), datetime(2026, 10, 11, 10, 0))
+        self.assertEqual(datetime.fromtimestamp(server.last_slot("collect", datetime(2026, 10, 11, 10, 15, 5))), datetime(2026, 10, 11, 10, 0))
+        self.assertEqual(datetime.fromtimestamp(server.last_slot("backups", datetime(2026, 10, 11, 0, 30))), datetime(2026, 10, 10, 19, 5))
+
+    def test_missed_or_not(self):
+        self.tasks["collect"]["start"] = datetime(2026, 10, 11, 10, 0, 1).timestamp()
+        self.tasks["health"]["start"] = datetime(2026, 10, 11, 8, 0, 1).timestamp()
+        self.assertEqual([server.missed(n, self.NOW) for n in ("collect", "health", "backups")], [False, True, True])
+        with mock.patch.object(server, "enabled", return_value=False):
+            self.assertFalse(server.missed("health", self.NOW))
+
+    def start(self, missed, stopping=False):
+        ran = []
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(server, "WEB", Path(d)), mock.patch.object(server, "STOPPING") as stop, \
+                mock.patch.object(server, "missed", side_effect=lambda n: n in missed), \
+                mock.patch.object(server, "run_task", side_effect=lambda n, why: ran.append((n, why.split(" ")[0])) or True):
+            for out in server.FIRST.values():
+                (Path(d) / out).parent.mkdir(exist_ok=True)
+                (Path(d) / out).write_text("{}")
+            (Path(d) / server.FIRST["backups"]).unlink()
+            stop.wait.return_value = stop.is_set.return_value = stopping
+            server.first_runs()
+        return ran
+
+    def test_the_missing_file_first_then_the_missed_times_in_order(self):
+        self.assertEqual(self.start({"health", "collect"}), [("backups", "premier"), ("collect", "rattrapage"), ("health", "rattrapage")])
+        self.assertEqual(self.start(set()), [("backups", "premier")])   # a quick restart: nothing more
+
+    def test_a_stop_during_the_wait(self):
+        self.assertEqual(self.start({"health"}, stopping=True), [("backups", "premier")])
 
 
 class GeneratedStamp(unittest.TestCase):   # server only: runs without FastAPI
