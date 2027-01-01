@@ -20,7 +20,8 @@ import { SecurityGroup } from "./SecurityGroup";
 import { pointConnectors } from "../lib/connectorPrefill";
 import { Group, Mark, type Cell, type Open } from "./StatGroup";
 import { hiddenNow, isHidden } from "../lib/servicesHidden";
-import { keyCounts } from "../lib/homeStory";
+import { keyCounts, type KeyCounts } from "../lib/homeStory";
+import { networkFigure, networkHealth } from "../lib/networkHealth";
 
 const CONNECTORS = "settings/connectors";
 
@@ -144,14 +145,27 @@ function useWeekAvailability(generated: string): number | null {
   return avg;
 }
 
+/** Under the reachable machines: their disks and memory, by name when only one is at fault */
+function machinesSub(k: KeyCounts): string {
+  if (!k.health) return plural(k.machinesOff, "éteinte exprès", "éteintes exprès");
+  return k.unhealthy.length === 1 ? tx("disques et mémoire : voir {0}", k.unhealthy[0]) : tx("disques et mémoire : {0}/{1} OK", k.healthOk, k.health);
+}
+
+/** The worst of the two: machines that answer, machines in good health */
+function machinesTone(k: KeyCounts): Tone | undefined {
+  const both = [ratioTone(k.machinesUp, k.machines), ratioTone(k.healthOk, k.health)];
+  return (["bad", "warn", "ok"] as const).find((t) => both.includes(t));
+}
+
 /** The key figures on top: each one a ratio of what is fine, a click opens its page */
 export function KeyFigures({ snap, go }: Readonly<{ snap: Snapshot; go: (t: TabId) => void }>) {
-  const k = keyCounts(snap), week = useWeekAvailability(snap.data.generated);
+  const k = keyCounts(snap), net = networkFigure(networkHealth(snap)), week = useWeekAvailability(snap.data.generated);
   return (
     <nav className="flex gap-2.5 overflow-x-auto pb-1" aria-label={tx("Chiffres clés")}>
-      <StatTile n={`${k.machinesUp}/${k.machines}`} label={tx("Machines joignables")} sub={plural(k.machinesOff, "éteinte exprès", "éteintes exprès")} tone={ratioTone(k.machinesUp, k.machines)} onClick={() => go("machines")} />
+      <StatTile n={`${k.machinesUp}/${k.machines}`} label={tx("Machines joignables")} sub={machinesSub(k)} tone={machinesTone(k)} onClick={() => go("machines")}
+        hint={k.health > 0 ? tx("Machines dont tous les contrôles de santé sont bons : disques, SMART, mémoire, charge, température, noyau, systemd, Docker, SSH") + ` : ${k.healthOk}/${k.health}` : undefined} />
       <StatTile n={`${k.servicesUp}/${k.services}`} label={tx("Services en ligne")} sub={tx("sites et applis du parc")} tone={ratioTone(k.servicesUp, k.services)} onClick={() => go("services")} />
-      {k.health > 0 && <StatTile n={`${k.healthOk}/${k.health}`} label={tx("Santé")} sub={tx("disques et mémoire")} hint={tx("Machines dont tous les contrôles de santé sont bons : disques, SMART, mémoire, charge, température, noyau, systemd, Docker, SSH")} tone={ratioTone(k.healthOk, k.health)} onClick={() => go("machines")} />}
+      {net && <StatTile n={net.n} label={tx("Santé réseau")} sub={net.sub} hint={tx("Ligne Internet de la box, équipements UniFi connectés, serveurs DNS qui répondent")} tone={net.tone} onClick={() => go(hasNetwork(snap) ? "network" : "dns")} />}
       {k.backups > 0 && <StatTile n={`${k.backupsOk}/${k.backups}`} label={tx("Sauvegardes à jour")} sub={plural(k.backups, "jeu suivi", "jeux suivis")} tone={ratioTone(k.backupsOk, k.backups)} onClick={() => go("backups")} />}
       {k.connectors > 0 && <StatTile n={`${k.connectorsOk}/${k.connectors}`} label={tx("Connecteurs qui répondent")} sub={tx("tes outils reliés")} tone={ratioTone(k.connectorsOk, k.connectors)} onClick={() => { location.hash = CONNECTORS; }} />}
       {week != null && <StatTile n={pct(week)} label={tx("Disponibilité sur 7 jours")} tone={tileTone(week)} sub={tx("services et machines")} onClick={() => { location.hash = "history/availability"; }} />}

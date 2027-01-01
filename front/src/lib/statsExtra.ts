@@ -8,10 +8,11 @@ import { machineFail2ban, readF2b } from "./machineFail2ban";
 import { tapoSummary } from "./tapo";
 import { toolPrefsNow, toolRows, updatesCount } from "./installedTools";
 
-/** UniFi equipment as MynetworK relays it: "1" is connected */
+/** UniFi equipment: « connected », or « 1 » as older versions of MynetworK relay it */
+const UNIFI_ON = new Set(["1", "connected"]);
 export function networkCounts(snap: Snapshot): { devices: number; online: number } {
   const list = (snap.data.network ?? []).flatMap((c) => c.unifi?.devices ?? []);
-  return { devices: list.length, online: list.filter((d) => String(d.state) === "1").length };
+  return { devices: list.length, online: list.filter((d) => UNIFI_ON.has(String(d.state))).length };
 }
 
 /** Connectors that answer or not, and the machines read by a Windows agent */
