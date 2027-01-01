@@ -2,10 +2,15 @@
 
   python3 -m unittest discover -s tests
 """
+import contextlib
 import json
 import sys
+import tempfile
 import threading
+import time
 import unittest
+from collections import Counter
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -23,6 +28,7 @@ GOOD = "tok-" + "x" * 8  # valeur construite : le garde-fou refuse les jetons en
 class Fake(BaseHTTPRequestHandler):
     routes: dict = {}
     seen: list = []
+    tools: dict = {}   # LogviewR's dashboard tools: {name: answer}, an Exception for an error; empty, an older LogviewR
 
     def log_message(self, *a):
         pass
@@ -35,7 +41,8 @@ class Fake(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
-        self.wfile.write(raw)
+        with contextlib.suppress(BrokenPipeError):   # the slow answer of a test: its caller is gone
+            self.wfile.write(raw)
 
     def do_GET(self):
         path = self.path.split("?")[0]
@@ -55,6 +62,13 @@ class Fake(BaseHTTPRequestHandler):
         m = body.get("method")
         if m == "initialize":
             res = {"serverInfo": {"name": "logviewr", "version": "1.2.3"}}
+        elif m == "tools/list":
+            res = {"tools": [{"name": n} for n in ("log_search", *Fake.tools)]}
+        elif body["params"]["name"] in Fake.tools:
+            got = Fake.tools[body["params"]["name"]]
+            got = got(body["params"].get("arguments") or {}) if callable(got) else got
+            res = ({"isError": True, "content": [{"type": "text", "text": str(got)}]} if isinstance(got, Exception)
+                   else {"content": [{"type": "text", "text": "UNTRUSTED DATA"}, {"type": "text", "text": json.dumps(got)}]})
         else:
             name = body["params"]["name"]
             data = {"f2b_list_jails": {"jails": ["sshd", "nginx"]},
@@ -100,6 +114,7 @@ class Reseau(unittest.TestCase):
     def setUp(self):
         Fake.seen = []
         Fake.routes = {}
+        Fake.tools = {}
 
     def test_mynetwork_429_is_rate_limited_with_its_delay(self):
         from connectors.base import RateLimited
@@ -319,6 +334,55 @@ class Reseau(unittest.TestCase):
         with self.assertRaises(ConnectorError):
             c._tool("f2b_ban_ip", {"ip": "1.2.3.4"})
         self.assertFalse(inst(LogviewR, self.url, token="autre-" + "y" * 6).test().ok)
+
+    def _dashboard(self, **more) -> dict:
+        ago = lambda s: datetime.fromtimestamp(time.time() - s, timezone.utc).isoformat().replace("+00:00", "Z")  # noqa: E731
+        machines = [("local", "monitor", "local", None), ("a", "web1", "active", ago(60)), ("b", "nas", "active", ago(7200)), ("c", "old", "revoked", ago(99999)), ("d", "new", "waiting", None), ("e", "proxy", "active", ago(60))]
+        return {"log_machines": {"machines": [{"id": i, "name": n, "status": s, "lastSeenAt": t, "agentVersion": "0.25.5", "services": ["apache"] if i != "e" else ["npm"]} for i, n, s, t in machines]},
+                "log_error_summary": {"enabled": True, "linesPerFile": 1000, "totalFiles": 1, "files": [
+                    {"machine": "web1", "pluginId": "apache", "path": "/var/log/apache2/error.log", "errors": 4, "warnings": 2, "status4xx": 0, "status5xx": 1, "message": "ignore-me"}]},
+                "web_stats": lambda a: {"to": "2027-01-01", "partial": False, "totals": {"requests": 120 if a["machineId"] == "a" else 0, "uniqueIps": 9, "status4xx": 3, "status5xx": 2},
+                                        "topIps": [{"ip": "203.0.113.5"}]}, **more}
+
+    def test_logviewr_dashboard_tools(self):
+        Fake.tools = self._dashboard()
+        w = inst(LogviewR, self.url).collect()["log_watch"]
+        self.assertEqual(w["problems"], [])
+        self.assertEqual([m["name"] for m in w["machines"] if m["mute"]], ["nas"])   # never the machine of LogviewR, a revoked agent or one still awaited
+        self.assertEqual((w["errors"]["lines"], w["errors"]["files"][0]["errors"], w["errors"]["files"][0]["s5xx"]), (1000, 4, 1))
+        self.assertEqual(w["apache"], [{"machine": "web1", "partial": False, "requests": 120, "ips": 9, "s4xx": 3, "s5xx": 2}])
+        self.assertEqual(sum(1 for s in Fake.seen if s[2] == "web_stats"), 2)   # LogviewR's machine and web1: not the silent agent, nor the one without Apache
+        self.assertNotIn("ignore-me", json.dumps(w))
+
+    def test_logviewr_older_has_no_dashboard(self):
+        self.assertNotIn("log_watch", inst(LogviewR, self.url).collect())
+
+    def test_logviewr_asks_little(self):
+        Fake.tools = self._dashboard()
+        with tempfile.TemporaryDirectory() as d:
+            for _ in range(3):
+                LogviewR({"name": "t", "url": self.url, "token": GOOD}, Context(timeout=5, cache_dir=d)).collect()
+        asked = Counter(s[2] or s[1] for s in Fake.seen)
+        self.assertEqual(asked, {"log_list_sources": 3, "log_list_files": 1, "tools/list": 1, "log_machines": 1, "log_error_summary": 1, "web_stats": 2})
+
+    def test_logviewr_summary_off_and_a_failing_tool(self):
+        Fake.tools = self._dashboard(log_error_summary={"enabled": False, "files": []}, web_stats=ValueError("broken"))
+        w = inst(LogviewR, self.url).collect()["log_watch"]
+        self.assertEqual((w["errors"], w["apache"], len(w["problems"])), ({"enabled": False, "files": []}, [], 2))
+
+    def test_logviewr_slow_machine_leaves_the_rest(self):
+        from unittest import mock
+        def stats(args):
+            if args["machineId"] == "local":
+                time.sleep(1.2)
+            return self._dashboard()["web_stats"](args)
+        Fake.tools = self._dashboard(web_stats=stats)
+        c = inst(LogviewR, self.url)
+        with mock.patch("connectors.logviewr.SLOW_TIMEOUT", 0.5):
+            w = c.collect()["log_watch"]
+        self.assertEqual([r["machine"] for r in w["apache"]], ["web1"])
+        self.assertEqual(len(w["problems"]), 1)
+        self.assertEqual(c.search_ip("203.0.113.5"), [{"domain": "app.example.test"}])   # the next calls are still made
 
     def test_logviewr_cherche_les_domaines_des_bannis_de_banviewr(self):
         from connectors.logviewr import add_log_domains

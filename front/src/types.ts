@@ -1008,11 +1008,20 @@ export interface SecurityConnector extends InfraConnector {
   jails?: string[]; bans_24h?: number; banned_now?: number;   // banned_now: BanviewR only
   bans?: { ip: string; jail: string; time: number; failures?: number }[]; threat_count?: number; log_sources?: number;
   big_logs?: { plugin: string; path: string; size: number; modified: string | null }[];   // biggest log files LogviewR reads (size only)
+  log_watch?: LogWatch;   // LogviewR with the dashboard tools; absent from an older one
   stats?: Fail2banStats | null;   // 7 days of bans, worked out by the connector (connectors/logviewr.py ban_stats)
   f2b_shadow?: string;   // LogviewR when BanviewR (named here) reads the same fail2ban: its figures stay on its card, out of the totals and alerts
   firewall?: FirewallHost[]; firewall_error?: string;   // BanviewR: the firewall of each instance (every 15 min), or why it could not be read
   alerts?: BanviewrAlert[]; alerts_error?: string;   // BanviewR: its own alerts, or why they could not be read
   threats?: { domains?: string[]; key: string; kind: "ip_escalation" | "asn_campaign" | "autre"; ips: string[]; ip_count: number; jails: string[]; bans: number | null; first: number | null; last: number | null; severity: number | null; asn: string | null }[];
+}
+/** LogviewR's dashboard tools (connectors/logviewr.py watch): a part is absent when its tool failed, the reason in `problems` */
+export interface LogMachine { id: string; name: string; status: string; last_seen: number | null; agent: string | null; services: string[]; mute: boolean }
+export interface LogErrors { machine: string; plugin: string; path: string; errors: number; warnings: number; s4xx: number; s5xx: number }
+export interface ApacheDay { machine: string; partial: boolean; requests: number; ips: number; s4xx: number; s5xx: number }   // a UTC day, never added to the NPM traffic
+export interface LogWatch {
+  problems?: string[]; machines?: LogMachine[]; apache?: ApacheDay[];
+  errors?: { enabled: boolean; lines?: number; files: LogErrors[] };   // over the last `lines` lines of each file, not a period
 }
 /** One alert of BanviewR (connectors/banviewr.py alert_row): `count` has them all, `names` and `ips` the first ones; host null: BanviewR itself */
 export interface BanviewrAlert { kind: string; level: "danger" | "warn"; host: string | null; count: number; names: string[]; ips: string[] }

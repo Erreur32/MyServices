@@ -10,14 +10,14 @@ import { leadWords } from "./textScan";
 
 export type WatchTone = "bad" | "warn" | "info";
 export type WatchKind = "down" | "ssh" | "disk" | "systemd" | "docker" | "kernel" | "smart" | "load" | "ssh_auth" | "mem" | "temp" | "reboot" | "updates" | "services" | "connector" | "access"
-  | "pm2" | "raid" | "zfs" | "mounts" | "ntp" | "timers" | "auto_upd";
+  | "pm2" | "raid" | "zfs" | "mounts" | "ntp" | "timers" | "auto_upd" | "log_agent";
 export interface WatchItem { tone: WatchTone; kind: WatchKind; text: string; detail?: string[]; lead?: string; since?: string }   // lead and since: the text before « , depuis » and the duration, for the home line   // detail: the messages behind the notice (kernel errors…), shown in its tooltip and in the machine window
 
 /** The section of the machine window where a notice is explained (data-sec), so a badge can lead the eye there */
-export const WATCH_SECTION: Record<WatchKind, "system" | "health" | "updates" | "access" | "services"> = {   // system: the measures (processor, memory, disks, temperature)
+export const WATCH_SECTION: Record<WatchKind, "system" | "health" | "updates" | "access" | "services" | "logviewr"> = {   // system: the measures (processor, memory, disks, temperature)
   down: "access", ssh: "access", access: "access", disk: "system", systemd: "health", docker: "health", kernel: "health", smart: "system", load: "system",
   ssh_auth: "health", mem: "system", temp: "system", reboot: "updates", updates: "updates", services: "services", connector: "services",
-  pm2: "health", raid: "health", zfs: "health", mounts: "health", ntp: "health", timers: "health", auto_upd: "updates",
+  pm2: "health", raid: "health", zfs: "health", mounts: "health", ntp: "health", timers: "health", auto_upd: "updates", log_agent: "logviewr",
 };
 
 export const RANK: Record<WatchTone, number> = { bad: 3, warn: 2, info: 1 };

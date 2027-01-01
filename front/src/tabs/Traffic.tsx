@@ -14,7 +14,7 @@ import { serverText } from "../lib/serverText";
 import { kept, trafficFindings, type Finding } from "../lib/securityFindings";
 import { bareDomain, collectedSites, distinctSites, hasVisitors, webFollowers, type Follower } from "../lib/visitors";
 import { LOAD_DISK, loadReading, toLook, topIps, VERDICT_ORDER, webMachines, type SiteRow, type SiteVerdict, type WebMachine } from "../lib/webTraffic";
-import type { Host } from "../types";
+import type { ApacheDay, Host } from "../types";
 import { DetailRow, DetailSection } from "../components/DetailSection";
 import { FoldPanel } from "../components/FoldPanel";
 import { HeadTags } from "../components/HeadTags";
@@ -229,6 +229,21 @@ export function trafficIssues(findings: Finding[], here = ""): Issue[] {
   return [...by].map(([detail, list]) => ({ key: detail, sev: list[0].sev, title: detail.charAt(0).toUpperCase() + detail.slice(1), detail: list.map((f) => f.title).join(", "), href: list[0].href === here ? undefined : list[0].href }));
 }
 
+const apacheKey = (r: ApacheDay, k: string): string | number => (k === "machine" ? r.machine.toLowerCase() : r[k as "requests" | "ips" | "s4xx" | "s5xx"]);
+
+/** Apache's traffic of the day, as LogviewR counts it: a frame of its own, never added to the NPM figures (the same request may go through both) */
+function Apache({ snap }: Readonly<{ snap: Snapshot }>) {
+  const rows = (snap.data.security ?? []).filter((c) => c.ok && !c.stale).flatMap((c) => c.log_watch?.apache ?? []);
+  const sort = useSort(rows, apacheKey, "requests", false);
+  return (
+    <TableCard zebra vivid title={tx("Apache, aujourd'hui (UTC)")} tone="info" sort={sort} note={tx("Lu par LogviewR dans les journaux d'Apache. À part du trafic de Nginx Proxy Manager, jamais additionné.")}
+      cols={[{ label: tx("Machine"), k: "machine" }, { label: tx("Requêtes"), className: "w-32", k: "requests" }, { label: tx("IP distinctes"), className: "w-36", k: "ips" }, { label: "4xx", className: "w-24", k: "s4xx" }, { label: "5xx", className: "w-24", k: "s5xx" }]}
+      rows={sort.sorted.map((r) => [<span key="m" className="flex min-w-0 items-center gap-2"><b className="truncate font-semibold" title={r.machine}>{r.machine}</b>{r.partial && <Badge tone="off">{tx("partiel")}</Badge>}</span>,
+        ...[r.requests, r.ips, r.s4xx].map((n, i) => <span key={["r", "i", "4"][i]} className="tabular-nums">{int(n)}</span>),
+        <span key="5" className={`tabular-nums ${r.s5xx ? "font-semibold text-bad" : "text-dim"}`}>{int(r.s5xx)}</span>])} />
+  );
+}
+
 /** The figures of every machine together */
 function Figures({ machines }: Readonly<{ machines: WebMachine[] }>) {
   const last = machines.reduce((n, m) => n + (m.web.last ?? 0), 0), ips = machines.reduce((n, m) => n + m.web.ips, 0);
@@ -251,13 +266,14 @@ export function Traffic({ snap, route }: Readonly<{ snap: Snapshot; route: strin
   const hostOf: HostOf = (site) => byDomain.get(site.toLowerCase());
   const head = <PageHead icon={Activity} title={tx("Trafic web")} tags={<HeadTags counts={[plural(machines.length, "machine lue", "machines lues")]} at={snap.data.generated} />} />;
   if (view === "visitors") return <Visitors snap={snap} machines={machines} hostOf={hostOf} />;
-  if (!machines.length) return <PageFrame head={head}><Empty>{tx("Aucun journal de Nginx Proxy Manager lu : il faut un agent Linux en version 11, ou l'accès SSH, sur la machine qui le fait tourner, avec Docker lisible par son compte.")}</Empty></PageFrame>;
+  if (!machines.length) return <PageFrame head={head}><Empty>{tx("Aucun journal de Nginx Proxy Manager lu : il faut un agent Linux en version 11, ou l'accès SSH, sur la machine qui le fait tourner, avec Docker lisible par son compte.")}</Empty><Apache snap={snap} /></PageFrame>;
   const frame: Frame = { head, issues: trafficIssues(kept(snap, trafficFindings(snap)), `#traffic/${view}`) };
   if (view === "sites") return <Sites snap={snap} frame={frame} machines={machines} hostOf={hostOf} />;
   if (view === "ips") return <Addresses frame={frame} machines={machines} hostOf={hostOf} />;
   return (
     <PageFrame {...frame} figures={<Figures machines={machines} />}>
       {machines.map((m) => <MachinePanel key={m.id} m={m} />)}
+      <Apache snap={snap} />
       <div className="grid items-start gap-4 xl:grid-cols-2"><Tracking snap={snap} machines={machines} /><Limits /></div>
       <p className="flex items-center gap-1.5 text-xs text-dim"><Globe size={12} aria-hidden />{tx("Lu dans les journaux de Nginx Proxy Manager de chaque machine, par son agent ou par SSH, toutes les 10 à 15 min.")}</p>
     </PageFrame>

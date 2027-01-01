@@ -4,7 +4,8 @@ BanviewR ont visés (add_log_domains).
 
 LogviewR n'a pas d'API REST à jeton : il parle MCP (Streamable HTTP, sans état) sur POST /mcp, avec un jeton « Lecture seule »
 (Réglages → MCP → Jetons d'accès). Il faut y activer « Transport HTTP distant » (désactivé par défaut). MyServices n'appelle que
-des outils de lecture : log_list_sources, log_list_files, log_search. Jamais un outil f2b_… (ni lecture, ni écriture).
+des outils de lecture : log_list_sources, log_list_files, log_search, et ceux faits pour les tableaux de bord (log_machines,
+log_error_summary, web_stats, absents d'un LogviewR plus ancien : rien n'est alors montré). Jamais un outil f2b_… (ni lecture, ni écriture).
 Les textes des journaux viennent d'attaquants : seuls des nombres, des IP et des noms de jail sont gardés, aucun texte libre.
 """
 from __future__ import annotations
@@ -14,6 +15,8 @@ import re
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 
 from connectors import reqstats
 from connectors.base import Connector, ConnectorError, Field, Result, UNREACHABLE
@@ -21,7 +24,15 @@ from msv.core.plural import plural
 
 PROTOCOL = "2025-06-18"
 BIG_LOGS_MIN, BIG_LOGS_TOP = 10 * 1048576, 8   # biggest log files: over 10 MB, the first 8
-READ_TOOLS = ("log_list_sources", "log_search", "log_list_files")
+DASHBOARD_TOOLS = ("log_machines", "log_error_summary", "web_stats")   # missing from an older LogviewR
+READ_TOOLS = ("log_list_sources", "log_search", "log_list_files", *DASHBOARD_TOOLS)
+WATCH_TTL = 14 * 60     # s: read at every collection (15 min), a little less so that none is skipped
+HOUR = 3600             # s: what changes rarely (the list of its tools, its biggest files) is asked once an hour
+SLOW_TIMEOUT = 60       # s: web_stats reads the logs of the days not stored yet
+SLOW_CALLS = 8          # slow calls at the same time: every machine within one SLOW_TIMEOUT (LogviewR accepts 60 calls a minute)
+WATCH_MACHINES = 20
+WATCH_FILES = 50
+MUTE_AFTER = 3600       # s without any log: LogviewR's own page calls the agent silent after an hour too
 
 
 def _body(raw: bytes, ctype: str) -> dict:
@@ -130,6 +141,32 @@ def attack_domains(matches: list) -> dict[str, int]:
     return counts
 
 
+def epoch(iso: object) -> float | None:
+    """An ISO 8601 date in seconds; None when it is not one (BanviewR's connector uses it too)"""
+    try:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def machine_row(m: dict, now: float) -> dict:
+    """One machine of log_machines. `mute`: an active agent that sent nothing for an hour; the machine LogviewR runs on has no agent."""
+    seen, status = epoch(m.get("lastSeenAt")), str(m.get("status") or "")[:20]
+    return {"id": str(m.get("id") or "")[:64], "name": str(m.get("name") or "?")[:60], "status": status, "last_seen": seen,
+            "agent": str(m["agentVersion"])[:20] if m.get("agentVersion") else None, "services": [str(s)[:40] for s in m.get("services") or []][:20],
+            "mute": status == "active" and seen is not None and now - seen > MUTE_AFTER}
+
+
+def error_rows(got: dict) -> dict:
+    """log_error_summary: counts per file over its last `lines` lines (not a period: never compared from one reading to the next)."""
+    if not got.get("enabled"):
+        return {"enabled": False, "files": []}
+    files = [{"machine": str(f.get("machine") or "?")[:60], "plugin": str(f.get("pluginId") or "?")[:40], "path": str(f.get("path") or "?")[:200],
+              "errors": _count(f, "errors"), "warnings": _count(f, "warnings"), "s4xx": _count(f, "status4xx"), "s5xx": _count(f, "status5xx")}
+             for f in got.get("files") or [] if isinstance(f, dict)]
+    return {"enabled": True, "lines": _count(got, "linesPerFile"), "files": files[:WATCH_FILES]}
+
+
 def add_domains(stats: dict, search) -> dict:
     """Adds `domains` to the most banned addresses of `stats` and `by_domain` (the domains attacked, with the addresses behind them).
     `search(ip)` returns the matches of a log search for that address; a search that fails leaves that address without domains."""
@@ -187,6 +224,7 @@ class LogviewR(Connector):
         Field("verify_tls", "Vérifier le certificat HTTPS", "bool", default=True),
     )
     setup_fields = ("url", "token")
+    limit = 130   # s: four short calls, then the slow ones together
     guide = (
         "Dans LogviewR : Réglages → MCP → Vue d'ensemble : activer « Transport HTTP distant ».",
         "Jetons d'accès : créer un jeton nommé « MyServices », portée « Lecture seule ».",
@@ -195,7 +233,8 @@ class LogviewR(Connector):
 
     _down = ""
 
-    def _rpc(self, method: str, params: dict | None = None, rid: int = 1) -> dict:
+    def _rpc(self, method: str, params: dict | None = None, rid: int = 1, timeout: float | None = None) -> dict:
+        """One JSON-RPC call. With its own `timeout` (a slow tool), a call that fails does not stop the next ones."""
         if self._down:   # an instance lasts one pass: ten searches do not wait for a service that just did not answer
             raise ConnectorError(self._down)
         payload = {"jsonrpc": "2.0", "id": rid, "method": method}
@@ -210,14 +249,16 @@ class LogviewR(Connector):
             import ssl
             ctx = ssl._create_unverified_context()  # NOSONAR S5527: opt-in per connector for a self-signed LAN certificate
         try:
-            with reqstats.timed(self.ctx.owner, req.full_url), urllib.request.urlopen(req, timeout=self.ctx.timeout, context=ctx) as r:
+            with reqstats.timed(self.ctx.owner, req.full_url), urllib.request.urlopen(req, timeout=timeout or self.ctx.timeout, context=ctx) as r:
                 got = _body(r.read(), r.headers.get("Content-Type", ""))
         except urllib.error.HTTPError as e:
             hint = {401: " : jeton refusé", 403: " : accès refusé (réseau, ou transport HTTP distant coupé)", 404: " : /mcp introuvable"}.get(e.code, "")
             raise ConnectorError(f"HTTP {e.code}{hint}") from None
         except (OSError, ValueError) as e:
-            self._down = f"{UNREACHABLE} ({getattr(e, 'reason', e)})"
-            raise ConnectorError(self._down) from None
+            why = f"{UNREACHABLE} ({getattr(e, 'reason', e)})"
+            if timeout is None:
+                self._down = why
+            raise ConnectorError(why) from None
         if got.get("error"):
             raise ConnectorError(f"MCP : {str((got['error'] or {}).get('message') or got['error'])[:160]}")
         return got.get("result") or {}
@@ -230,25 +271,77 @@ class LogviewR(Connector):
         # LogviewR declares its MCP server as a fixed « 1.0.0 », not the app version (0.x): shown only once it is the real one
         return str(v) if v and str(v) != "1.0.0" else None
 
-    def _tool(self, name: str, args: dict | None = None):
+    def _tool(self, name: str, args: dict | None = None, timeout: float | None = None):
         if name not in READ_TOOLS:  # garde-fou : jamais un outil d'écriture
             raise ConnectorError(f"outil « {name} » non autorisé")
-        res = self._rpc("tools/call", {"name": name, "arguments": args or {}}, rid=2)
+        res = self._rpc("tools/call", {"name": name, "arguments": args or {}}, rid=2, timeout=timeout)
         texts = [c.get("text") or "" for c in res.get("content") or [] if isinstance(c, dict) and c.get("type") == "text"]
         if res.get("isError"):
             raise ConnectorError(f"{name} : {str(texts[0] if texts else 'erreur')[:160]}")
         # Tools that return attacker-written data (f2b_get_active_threats, f2b_lookup_ip, log_search) send a notice first
-        # (« UNTRUSTED DATA: … ») and the JSON in a second block: the first block that parses is the payload
-        for text in texts:
+        # (« UNTRUSTED DATA: … ») and the JSON in the last block
+        for text in reversed(texts):
             try:
                 return json.loads(text)
             except ValueError:
                 continue
         raise ConnectorError(f"{name} : réponse illisible")
 
-    def collect(self) -> dict:
+    def _logs(self) -> dict:
         sources = (self._tool("log_list_sources") or {}).get("sources") or []
         return {"log_sources": len(sources), "big_logs": self.big_logs()}
+
+    def collect(self) -> dict:
+        out = self._logs()
+        try:
+            watch = self.ctx.cached(f"logviewr-watch-{self.name}-{self.conf['url']}", WATCH_TTL, self.watch)
+        except ConnectorError as e:
+            return {**out, "log_watch": {"problems": [str(e)[:160]]}}
+        return {**out, "log_watch": watch} if watch else out
+
+    def watch(self) -> dict:
+        """What the dashboard tools say: machines and their agents, errors per file, Apache traffic of the day. {} with a LogviewR that has none
+        of them. A tool that fails leaves the others, its reason in `problems`."""
+        tools = self.ctx.cached(f"logviewr-tools-{self.name}-{self.conf['url']}", HOUR, self._dashboard_tools)
+        if not tools:
+            return {}
+        out: dict = {"problems": []}
+        if "log_machines" in tools:
+            rows = self._attempt(out, "log_machines", timeout=self.ctx.timeout) or {}
+            out["machines"] = [machine_row(m, time.time()) for m in rows.get("machines") or [] if isinstance(m, dict)][:WATCH_MACHINES]
+        with ThreadPoolExecutor(SLOW_CALLS) as ex:
+            errors = ex.submit(self._attempt, out, "log_error_summary", {"limit": WATCH_FILES}) if "log_error_summary" in tools else None
+            web = list(ex.map(lambda m: self._apache(out, m), self._served(out))) if "web_stats" in tools else []
+        if errors and (got := errors.result()):
+            out["errors"] = error_rows(got)
+        out["apache"] = [r for r in web if r]
+        return out
+
+    def _dashboard_tools(self) -> list[str]:
+        return sorted({t.get("name") for t in self._rpc("tools/list").get("tools") or [] if isinstance(t, dict)} & set(DASHBOARD_TOOLS))
+
+    @staticmethod
+    def _served(out: dict) -> list[dict]:
+        """The machines worth a web_stats, the slowest call: the ones in use where Apache writes logs, without the silent agents (nothing new there)"""
+        return [m for m in out.get("machines") or [] if m["status"] in ("local", "active") and "apache" in m["services"] and not m["mute"]]
+
+    def _attempt(self, out: dict, name: str, args: dict | None = None, timeout: float | None = None) -> dict | None:
+        """The answer of one dashboard tool; None when it fails, told in out["problems"]."""
+        try:
+            got = self._tool(name, args, timeout=timeout or SLOW_TIMEOUT)
+        except ConnectorError as e:
+            out["problems"].append(str(e)[:160])
+            return None
+        return got if isinstance(got, dict) else None
+
+    def _apache(self, out: dict, m: dict) -> dict | None:
+        """Apache traffic of one machine today (UTC day); None without any request. Never added to the NPM traffic MyServices reads itself."""
+        got = self._attempt(out, "web_stats", {"machineId": m["id"], "days": 1, "pluginId": "apache"}) or {}
+        t = got.get("totals") if isinstance(got.get("totals"), dict) else {}
+        if not _count(t, "requests"):
+            return None
+        return {"machine": m["name"], "partial": bool(got.get("partial")), "requests": _count(t, "requests"),
+                "ips": _count(t, "uniqueIps"), "s4xx": _count(t, "status4xx"), "s5xx": _count(t, "status5xx")}
 
     def search_ip(self, ip: str) -> list:
         """The web log lines of one address (NPM, Apache), for the domain it went after: only the `domain` field is kept (attack_domains).
@@ -262,18 +355,21 @@ class LogviewR(Connector):
         return [{"domain": d} for d, n in kept[ip]["domains"].items() for _ in range(n)]
 
     def big_logs(self) -> list[dict]:
-        """The biggest log files LogviewR reads (size and date only, never the content); empty with a LogviewR that lacks the tool."""
+        """The biggest log files LogviewR reads (size and date only, never the content), asked once an hour; empty with a LogviewR that lacks the tool."""
         try:
-            files = (self._tool("log_list_files", {"minSizeBytes": BIG_LOGS_MIN, "limit": BIG_LOGS_TOP}) or {}).get("files") or []
+            return self.ctx.cached(f"logviewr-files-{self.name}-{self.conf['url']}", HOUR, self._big_logs)
         except ConnectorError:
             return []
+
+    def _big_logs(self) -> list[dict]:
+        files = (self._tool("log_list_files", {"minSizeBytes": BIG_LOGS_MIN, "limit": BIG_LOGS_TOP}) or {}).get("files") or []
         return [{"plugin": str(f.get("pluginId"))[:40], "path": str(f.get("path"))[:200], "size": f["size"], "modified": f.get("modified")}
                 for f in files if isinstance(f, dict) and isinstance(f.get("size"), int)][:BIG_LOGS_TOP]
 
     def test(self) -> Result:
         try:
             v = self.version()
-            data = self.collect()
+            data = self._logs()
         except ConnectorError as e:
             return Result(False, str(e))
         return Result(True, f"{plural(data['log_sources'], 'source de logs', 'sources de logs')}, {plural(len(data['big_logs']), 'gros journal', 'gros journaux')}", v)

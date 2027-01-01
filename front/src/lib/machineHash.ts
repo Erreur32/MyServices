@@ -9,7 +9,7 @@ export const MACHINE_VIEWS = ["apercu", "systeme", "reseau", "services", "journa
 export type MachineView = (typeof MACHINE_VIEWS)[number];
 
 /** The tab that explains a notice: where its section stands */
-const VIEW_OF_SECTION: Record<(typeof WATCH_SECTION)[WatchKind], MachineView> = { health: "apercu", system: "systeme", updates: "systeme", services: "services", access: "acces" };
+const VIEW_OF_SECTION: Record<(typeof WATCH_SECTION)[WatchKind], MachineView> = { health: "apercu", system: "systeme", updates: "systeme", services: "services", access: "acces", logviewr: "journaux" };
 export const viewOfWatch = (kind: string): MachineView => VIEW_OF_SECTION[WATCH_SECTION[kind as WatchKind]] ?? "apercu";
 
 export interface MachineTarget { ip: string; tab?: "settings" | MachineTab; watch?: string; view?: MachineView }   // watch: the notice whose frame the page opens on; view: its tab

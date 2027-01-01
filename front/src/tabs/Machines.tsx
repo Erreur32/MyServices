@@ -55,6 +55,7 @@ import { returnTo, under } from "../lib/returnTo";
 import { MACHINE_VIEWS, machineFromHash, viewOfWatch, type MachineView } from "../lib/machineHash";
 import { MachineTabBar, viewDots } from "./MachineTabs";
 import { LogviewrLogs, logviewrOn } from "../components/LogviewrLogs";
+import { silentItems } from "../lib/logWatch";
 
 
 /** The dot of a value of the Santé facet: the level's colour, yellow for « reboot » (a restart asked) */
@@ -314,7 +315,7 @@ function cardLook(lvl: string, tone: string | null) {
 const WATCH_ICON: Record<WatchKind, LucideIcon> = {
   down: WifiOff, ssh: KeyRound, disk: HardDrive, systemd: ServerCrash, docker: Container, kernel: Bug, smart: ScanSearch, load: Gauge, ssh_auth: ShieldAlert,
   mem: MemoryStick, temp: Thermometer, reboot: RotateCw, updates: ArrowUpCircle, services: Globe, connector: Plug, access: Unplug,
-  pm2: Workflow, raid: Layers, zfs: Database, mounts: FolderSync, ntp: Clock, timers: Timer, auto_upd: RefreshCw,
+  pm2: Workflow, raid: Layers, zfs: Database, mounts: FolderSync, ntp: Clock, timers: Timer, auto_upd: RefreshCw, log_agent: ScrollText,
 };
 const WATCH_STYLE: Record<WatchTone, string> = { bad: "border-bad/60 bg-bad/15 text-bad", warn: "border-warn/60 bg-warn/15 text-warn", info: "border-link/50 bg-link/10 text-link" };
 
@@ -1192,7 +1193,7 @@ export function SharedBackupsSection({ m, backups, from }: Readonly<{ m: Machine
 
 /** The page of one machine below its figures: its tabs, then the cards of the tab picked. Every panel stays in the page (hidden but the one
  *  shown), so a notice's link finds its card and a tab with nothing in it is seen and hidden */
-function Detail({ admin = false, m, h, mac, net, from, watch, npmIps, ha, unifi, unifiSys, unifiNet, freebox, onFilter, focus, backups, pve, sheet, hosts, extra, stamp, view = "apercu", onView, logviewr }: Readonly<{ admin?: boolean; stamp?: string; hosts?: Host[]; pve?: string; sheet?: AddressSheet; backups?: Backups | null; extra?: PageCards; focus?: { kind: WatchKind; n: number } | null; onFilter?: (sel: Selected) => void; m: Machine; h?: HealthHost; mac?: string; net?: NetDevice; from: ReturnType<typeof originsOf>; watch: WatchItem[]; npmIps?: Record<string, string>; ha?: ServiceStatus; unifi?: UnifiDevice; unifiSys?: UnifiSystem; unifiNet?: UnifiNet; freebox?: FreeboxInfo; view?: MachineView; onView?: (v: MachineView) => void; logviewr?: SecurityConnector[] }>) {
+function Detail({ admin = false, m, h, mac, net, from, watch, npmIps, ha, unifi, unifiSys, unifiNet, freebox, onFilter, focus, backups, pve, sheet, hosts, extra, stamp, view = "apercu", onView, logviewr, machines }: Readonly<{ machines?: readonly Machine[]; admin?: boolean; stamp?: string; hosts?: Host[]; pve?: string; sheet?: AddressSheet; backups?: Backups | null; extra?: PageCards; focus?: { kind: WatchKind; n: number } | null; onFilter?: (sel: Selected) => void; m: Machine; h?: HealthHost; mac?: string; net?: NetDevice; from: ReturnType<typeof originsOf>; watch: WatchItem[]; npmIps?: Record<string, string>; ha?: ServiceStatus; unifi?: UnifiDevice; unifiSys?: UnifiSystem; unifiNet?: UnifiNet; freebox?: FreeboxInfo; view?: MachineView; onView?: (v: MachineView) => void; logviewr?: SecurityConnector[] }>) {
   const unifiOnly = !!unifi && !m.info && !m.agent;   // read only through UniFi: no SSH, no agent
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { if (focus) setTimeout(() => showWatch(root.current, focus.kind), 120); }, [focus]);   // opened from a badge: show where its notice is explained
@@ -1244,7 +1245,7 @@ function Detail({ admin = false, m, h, mac, net, from, watch, npmIps, ha, unifi,
       </>)}
       {panel("journaux", <>
         <LogsSection h={h} from={from.health} />
-        {logviewr?.map((c) => <LogviewrLogs key={c.name} c={c} />)}
+        {logviewr?.map((c) => <LogviewrLogs key={c.name} c={c} machines={machines} />)}
       </>)}
       {panel("sauvegardes", <>
         <MachineBackupsSection m={m} backups={backups} />
@@ -1967,9 +1968,10 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
   const hiddenSvc = useServicesHidden();   // a service hidden from « To watch » no longer counts here either
   const watchOf = useCallback((m: Machine) => {
     const h = hb.get(m.ip), [shownM, downList] = withShownDown(m, snap.data.hosts, hiddenSvc);
-    const items = watchItems(shownM, h, snap.data.connectors ?? [], !!freeboxOf(m, snap.data.network) || !!unifiOf(m), downList);
+    const items = [...watchItems(shownM, h, snap.data.connectors ?? [], !!freeboxOf(m, snap.data.network) || !!unifiOf(m), downList),
+      ...silentItems(logviewrOn(m.ip, snap.data.security, snap.data.hosts), snap.data.machine_list)];
     return h && ignored[h.id] === kernelSig(h.kernel?.samples) ? items.filter((i) => i.kind !== "kernel") : items;   // set aside by the viewer, until a newer message
-  }, [hb, snap.data.connectors, snap.data.network, snap.data.hosts, unifiOf, ignored, hiddenSvc]);
+  }, [hb, snap.data.connectors, snap.data.network, snap.data.hosts, snap.data.security, snap.data.machine_list, unifiOf, ignored, hiddenSvc]);
   const healthValues = useCallback((m: Machine): string[] => {
     const h = hb.get(m.ip);
     if (!h) return [];
@@ -2037,7 +2039,7 @@ export function Machines({ snap, onMachine, onFilter, initial }: Readonly<{ snap
   const detailOf = (m: Machine, extra?: PageCards) => {
     const h = hb.get(m.ip);
     const onView = (v: MachineView) => location.replace(`#machines/${m.ip}` + (v === "apercu" ? "" : "/" + v));   // replace: « back » leaves the page, not its tabs one by one
-    return <Detail admin={admin} view={target?.view} onView={onView} logviewr={logviewrOn(m.ip, snap.data.security, snap.data.hosts)} extra={extra} m={m} h={h} watch={watchOf(m)} mac={macOf(m)} net={seen.get(m.ip)} from={originsOf(m, snap, h, !!scanOs[m.ip]?.os, seen.has(m.ip))} npmIps={snap.data.npm_instances} hosts={snap.data.hosts} onFilter={onFilter} focus={focus} backups={snap.backups} ha={haOf(m)} unifi={unifiOf(m)} unifiSys={unifiOf(m) ? sysUnifi : undefined} unifiNet={unifiNetwork} freebox={freeboxOf(m, snap.data.network)} sheet={snap.data.sheets?.[m.ip]} stamp={snap.data.generated} pve={snap.data.virtualization?.find((c) => c.connector === "proxmox" && c.version && (c.ip === m.ip || c.name === m.links?.hypervisor?.instance))?.version ?? undefined} />;
+    return <Detail admin={admin} view={target?.view} onView={onView} logviewr={logviewrOn(m.ip, snap.data.security, snap.data.hosts)} machines={snap.data.machine_list} extra={extra} m={m} h={h} watch={watchOf(m)} mac={macOf(m)} net={seen.get(m.ip)} from={originsOf(m, snap, h, !!scanOs[m.ip]?.os, seen.has(m.ip))} npmIps={snap.data.npm_instances} hosts={snap.data.hosts} onFilter={onFilter} focus={focus} backups={snap.backups} ha={haOf(m)} unifi={unifiOf(m)} unifiSys={unifiOf(m) ? sysUnifi : undefined} unifiNet={unifiNetwork} freebox={freeboxOf(m, snap.data.network)} sheet={snap.data.sheets?.[m.ip]} stamp={snap.data.generated} pve={snap.data.virtualization?.find((c) => c.connector === "proxmox" && c.version && (c.ip === m.ip || c.name === m.links?.hypervisor?.instance))?.version ?? undefined} />;
   };
   const [view, pickView] = useStoredView("ms.machines.view", "table");  // Tableau ou Cartes, retenu
   const cardGroups = useMemo(() => groupByHost(sort.sorted), [sort.sorted]);   // the cards: a hypervisor node and its VMs together

@@ -142,6 +142,13 @@ class Isolation(unittest.TestCase):
             _, st = run_isolated(conn, {}, timeout=1)
             self.assertEqual((conn.collect.call_count, st.ok), (asked, ok), why)
 
+    def test_a_slow_type_has_its_own_limit(self):
+        conn = Slow({"name": "x", "mode": "ok"}, Context())
+        conn.limit, conn.collect = 5, lambda: time.sleep(0.3) or {"n": 1}
+        self.assertTrue(run_isolated(conn, {}, timeout=0.1)[1].ok)
+        conn.limit = 0
+        self.assertFalse(run_isolated(conn, {}, timeout=0.1)[1].ok)
+
     def test_url_host_noted(self):
         """The host of the connector's URL comes with its state: the page tells which machine a connector down reads."""
         from connectors.base import url_host

@@ -14,10 +14,9 @@ from __future__ import annotations
 
 import re
 import time
-from datetime import datetime
 
 from connectors.base import Connector, ConnectorError, Field, Result
-from connectors.logviewr import ASN_RE, COUNTRY_RE, IP_RE, ORG_UNSAFE, HISTORY_LIMIT, ban_stats
+from connectors.logviewr import ASN_RE, COUNTRY_RE, IP_RE, ORG_UNSAFE, HISTORY_LIMIT, ban_stats, epoch
 from msv.core.plural import plural
 
 THREAT_HOURS = 24      # window of the repeat offenders
@@ -45,13 +44,6 @@ def _result(got: object, key: str) -> list:
     res = got.get("result") if isinstance(got, dict) else None
     v = res.get(key) if isinstance(res, dict) else None
     return v if isinstance(v, list) else []
-
-
-def _epoch(iso: object) -> float | None:
-    try:
-        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp()
-    except ValueError:
-        return None
 
 
 def _jail(v: object) -> str:
@@ -171,7 +163,7 @@ def domain_list(stats: dict) -> list[dict]:
         ips = [{"ip": str(x["ip"]), "count": _n(x.get("count")), "country": origin(x.get("geo"))["country"]}
                for x in d.get("topIps") or [] if isinstance(x, dict) and IP_RE.fullmatch(str(x.get("ip") or ""))]
         out.append({"domain": name, "bans": _n(d.get("bans")), "ips": _n(d.get("ips")), "jails": [_jail(j) for j in d.get("jails") or [] if isinstance(j, str)][:8],
-                    "paths": paths[:3], "last": _epoch(d.get("lastBanAt")), "top_ips": ips[:5]})
+                    "paths": paths[:3], "last": epoch(d.get("lastBanAt")), "top_ips": ips[:5]})
     return out
 
 
@@ -201,7 +193,7 @@ def events_of(rows: list) -> list[dict]:
     """Ban history rows as the events ban_stats reads (timeofban, ip, jail, failures), with where the address comes from."""
     out = []
     for r in rows:
-        t = _epoch(r.get("bannedAt")) if isinstance(r, dict) else None
+        t = epoch(r.get("bannedAt")) if isinstance(r, dict) else None
         ip = str(r.get("ip") or "") if isinstance(r, dict) else ""
         if t is None or not IP_RE.fullmatch(ip):
             continue
@@ -219,7 +211,7 @@ def threat(r: dict) -> dict | None:
     if not IP_RE.fullmatch(ip) or not isinstance(bans, int) or len(jails) < 2:
         return None
     return {"key": f"ip:{ip}", "kind": "ip_escalation", "ips": [ip], "ip_count": 1, "jails": jails[:10],
-            "bans": bans, "first": _epoch(r.get("firstBanAt")), "last": _epoch(r.get("lastBanAt")), "severity": None, "asn": origin(r.get("geo"))["asn"]}
+            "bans": bans, "first": epoch(r.get("firstBanAt")), "last": epoch(r.get("lastBanAt")), "severity": None, "asn": origin(r.get("geo"))["asn"]}
 
 
 def stats_of(events: list[dict], now: float) -> dict:
