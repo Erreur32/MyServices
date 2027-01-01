@@ -5,7 +5,7 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
-## 0.81.1 → next version
+## 0.81.1 → 0.82.0
 
 **Nothing to do.** No agent update. The availability rates can change a little: a machine switched off for more than 30 minutes, then started again, now counts as an outage. Set a laptop or a PC « Often off » from the Availability page to leave it out.
 

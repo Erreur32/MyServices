@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.82.0 (2027-01-01)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Changed
 - **Services › System binaries shows the logo of each program**, in the list and in its details; a program without a known logo keeps its first letter.
 - **Services › System binaries in two views**: « By program », one line per program with the machines that have it and their versions (a click on a machine opens its sheet), or « By machine », one block per machine. Four columns in place of nine: the type is now three labels above the list, the service an agent works for sits under its name, and « running » is no longer said, only stopped, failed or disabled.
