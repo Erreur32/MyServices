@@ -293,7 +293,6 @@ class Totals(Answers):
         self.assertTrue(all(150 < n < 230 for n in st["days"]), st["days"])   # the oldest days too
         self.assertEqual((got["bans_24h"], sum(st["hours"]), st["unique_1d"], st["failures_1d"]), (self.day, self.day, self.day, 5 * self.day))
         self.assertEqual(st["by_jail"], [{"jail": SSHD, "d1": self.day, "d7": 1339}])
-        self.assertEqual((st["week"]["days"], st["week"]["bans"], st["week"]["countries"][0]["bans"], st["week"]["orgs"][0]["org"]), (7, 1339, 1339, "Oceanb"))
         self.assertEqual((st["repeat"], st["repeat_min"]), (100, True))   # BanviewR names a hundred at most
 
     def test_failures_only_when_every_ban_was_read(self):
@@ -372,7 +371,6 @@ class NewRoutes(Answers):
         ctx = FakeCtx()
         web = conn(ctx).collect()["firewall"][0]
         self.assertEqual((web["issues"], len(web["sets"])), ([], 2))
-        self.assertAlmostEqual(web["checked_at"], NOW - 900, delta=1)
         asked = [p for p, _ in ctx.calls]
         self.assertNotIn("/api/hosts/1/firewall", asked)
         self.assertIn("/api/hosts/1/firewall/sets", asked)   # the sets have no route of their own for all
@@ -380,7 +378,7 @@ class NewRoutes(Answers):
     def test_no_audit_kept_yet_asks_the_instance(self):
         ANSWERS["/api/all/firewall"] = ok(firewalls=[{"hostId": 1, "name": "web1", "checkedAt": None, "audit": None}])
         web = conn(FakeCtx()).collect()["firewall"][0]
-        self.assertEqual((len(web["issues"]), web["checked_at"]), (2, None))
+        self.assertEqual(len(web["issues"]), 2)
 
     def test_alert_date_and_link(self):
         paths = ("/instances?check=1", "//evil.example", "/\\evil.example", "https://evil.example", "/a\nb", "javascript:x", None)

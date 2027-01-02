@@ -11,6 +11,10 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+## v0.85.0 (2027-01-02)
+
+> **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
+
 ### Added
 - **Security › Fail2ban says more with the next BanviewR** (after 0.74.1; an older one shows nothing new): the day in one word with its trend (Calm, Rising, Busy), a table of the machines it follows (answering or not, banned now, jails running, bans over 24 h and 7 days, last ban, agent), the addresses about to be banned with their attempts, and on each alert its date and a link to the page that corrects it.
 - **« 100+ » addresses that came back** when BanviewR names no more of them: the figure is a minimum.
@@ -21,6 +25,7 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 ### Changed
 - **BanviewR: the firewall audit it keeps is read in one call** with its next version (after 0.74.1). An older BanviewR is read as before.
+- **README: new screenshots** of the Dashboard, the Events, the linked connectors and the available ones.
 
 ## v0.84.0 (2027-01-01)
 

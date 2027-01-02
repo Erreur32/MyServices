@@ -28,7 +28,7 @@ describe("what BanviewR says of itself", () => {
   });
 
   it("lists the addresses about to be banned, the closest first", () => {
-    const row = { jail: "web1/sshd", max: 5, findtime: 600, last: 1_800_000_000, country: "NL", asn: "AS14061", org: "DigitalOcean LLC" };
+    const row = { jail: "web1/sshd", max: 5, last: 1_800_000_000, country: "NL", asn: "AS14061", org: "DigitalOcean LLC" };
     const table = html(<BanviewrAttempts sources={src({ attempts: [{ ...row, ip: "198.51.100.4", count: 2 }, { ...row, ip: "203.0.113.7", count: 4 }], attempts_unread: ["vps"] })} />);
     for (const t of ["4 sur 5 essais", "DigitalOcean LLC", "Essais illisibles sur : vps"]) expect(table, t).toContain(t);
     expect(table.indexOf("203.0.113.7")).toBeLessThan(table.indexOf("198.51.100.4"));

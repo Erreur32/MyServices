@@ -90,8 +90,8 @@ def _country(v: object) -> str | None:
     return code.upper() if COUNTRY_RE.fullmatch(code) else None
 
 
-def wide_stats(st: dict, days: int = STATS_DAYS) -> dict | None:
-    """/all/stats over `days` days: totals, countries, network owners, places (with BanviewR's city database) and jails with their failures."""
+def wide_stats(st: dict) -> dict | None:
+    """/all/stats over STATS_DAYS days: totals, countries, network owners, places (with BanviewR's city database) and jails with their failures."""
     if not st:
         return None
     countries = [{"country": c, "bans": _n(r.get("bans")), "ips": _n(r.get("ips"))} for r in st.get("countries") or [] if isinstance(r, dict) and (c := _country(r.get("country")))]
@@ -100,7 +100,7 @@ def wide_stats(st: dict, days: int = STATS_DAYS) -> dict | None:
               for r in st.get("places") or [] if isinstance(r, dict)]
     jails = [{"jail": _jail(r.get("jail")), "bans": _n(r.get("bans")), "failures": _n(r.get("failures"))} for r in st.get("topJails") or [] if isinstance(r, dict)]
     first = st.get("firstBanAt")
-    return {"days": days, "bans": _n(st.get("totalBans")), "ips": _n(st.get("uniqueIps")), "countries": countries[:TOP], "orgs": orgs[:TOP],
+    return {"days": STATS_DAYS, "bans": _n(st.get("totalBans")), "ips": _n(st.get("uniqueIps")), "countries": countries[:TOP], "orgs": orgs[:TOP],
             "places": [p for p in places if p["city"] or p["country"]][:TOP], "jails": jails[:20], "first_ban": first if isinstance(first, (int, float)) else None}
 
 
@@ -179,7 +179,7 @@ def attempt_row(r: object, geo: dict) -> dict | None:
     if not IP_RE.fullmatch(ip):
         return None
     last = r.get("last")
-    return {"ip": ip, "jail": _jail(r.get("jail")), "count": _n(r.get("count")), "max": _n(r.get("maxretry")), "findtime": _n(r.get("findtime")),
+    return {"ip": ip, "jail": _jail(r.get("jail")), "count": _n(r.get("count")), "max": _n(r.get("maxretry")),
             "last": last / 1000 if isinstance(last, (int, float)) else None, **origin(geo.get(ip))}
 
 
@@ -326,7 +326,7 @@ def stats_of(day: dict, week: dict, back: list[dict], events: list[dict], now: f
     return {"hours": _bars(_slots(day), now, 3600, 24), "days": _bars(_slots(week), now, DAY, WEEK_DAYS),
             "by_jail": [{"jail": j, "d1": d1.get(j, 0), "d7": n} for j, n in sorted(d7.items(), key=lambda kv: -kv[1])][:20],
             "top_ips": top[:TOP], "unique_1d": _n(day.get("uniqueIps")), "unique_7d": _n(week.get("uniqueIps")), "repeat": len(by_ip), "repeat_min": len(by_ip) >= THREATS_CAP,
-            "failures_1d": failures_1d, "week": wide_stats(week, WEEK_DAYS)}
+            "failures_1d": failures_1d}
 
 
 class BanviewR(Connector):
@@ -405,8 +405,7 @@ class BanviewR(Connector):
             try:
                 last = kept.get(h["id"]) or {}
                 audit = last["audit"] if isinstance(last.get("audit"), dict) else _obj(self._get(f"/hosts/{h['id']}/firewall"), "audit")
-                row = firewall_row(name, audit, (self._get(f"/hosts/{h['id']}/firewall/sets") or {}).get("result") or {})
-                out.append({**row, "checked_at": epoch(last.get("checkedAt"))})
+                out.append(firewall_row(name, audit, (self._get(f"/hosts/{h['id']}/firewall/sets") or {}).get("result") or {}))
             except ConnectorError as e:
                 out.append({"host": name, "error": str(e)[:160]})
         return out

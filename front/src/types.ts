@@ -1037,11 +1037,11 @@ export interface BanviewrSummary {
   hosts: { name: string; answers: boolean; banned_now: number | null; jails: { running: number; total: number } | null; bans_24h: number; bans_7d: number;
     last_ban: number | null; agent: { online: boolean; version: string | null } | null }[];
 }
-/** An address whose failures are being counted: banned at `max` within `findtime` seconds */
-export interface BanviewrAttempt { ip: string; jail: string; count: number; max: number; findtime: number; last: number | null; country: string | null; asn: string | null; org: string | null }
+/** An address whose failures are being counted: banned at `max` */
+export interface BanviewrAttempt { ip: string; jail: string; count: number; max: number; last: number | null; country: string | null; asn: string | null; org: string | null }
 /** The firewall of one BanviewR instance: what it can read, how each jail bans, the problems it finds, its ipset and nft sets */
 export interface FirewallHost {
-  host: string; error?: string; checked_at?: number | null;   // when BanviewR made the audit it kept; null: read just now
+  host: string; error?: string;
   readable?: { iptables: boolean; ipset: boolean; nftables: boolean };
   jails?: { jail: string; banned: number; kinds: string[] }[];
   issues?: { severity: "critical" | "warning"; kind: string; jail: string | null; target: string | null; ip: string | null; fix: string | null }[];
@@ -1068,7 +1068,6 @@ export interface Fail2banStats {
   domains_by?: "banviewr";    // by_domain comes from BanviewR's own reading (with its details), not from LogviewR
   unique_1d: number; unique_7d: number; repeat: number; failures_1d: number;
   repeat_min?: boolean;       // `repeat` is a minimum: BanviewR names a hundred addresses at most
-  week?: Fail2banWide | null;   // BanviewR only: its own figures over 7 days
   wide?: Fail2banWide | null;   // BanviewR only: its own figures over 30 days
 }
 /** Dockhand, Dozzle : environnements Docker (hôtes, agents) */
