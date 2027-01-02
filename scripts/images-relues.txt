@@ -290,3 +290,7 @@ a2fc4e021ccd27c4fd431e618dbbe00c  front/public/icons/llmfit.svg
 87284ea2f78127fafba7b1ac9af7c198  front/public/icons/zellij.png
 9b8c18c07ac4b50d5658719fd500b189  front/public/icons/nnn.png
 7f0d3a32e9ddf8456d7a65886113bc69  front/public/icons/sshm.png
+9e29b1bca9849db8e402ca0c1e67c927  docs/screenshot-dashboard.png
+c29955dc8e054eeca1277135c2f446cd  docs/screenshot-history.png
+48af566a13b321e8fa4150e554a60b14  docs/screenshot-connectors.png
+8b75d8189a897ac26bd9a9fe1b9159fe  docs/screenshot-available.png

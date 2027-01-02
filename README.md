@@ -24,13 +24,23 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-machines.png" alt="MyServices, All machines page with the side menu: every machine with its sources, system, services, health, CPU, memory, disk, GPU and uptime (domain names and public address blurred)" width="900"><br>
-  <sub>Machines › All machines: every machine of the network at a glance, whatever tool reads it (domain names and public address blurred).</sub>
+  <img src="docs/screenshot-dashboard.png" alt="MyServices, Home › Dashboard page: machines, services, network, backups and connectors at a glance, what to deal with now and what changed since yesterday (domain names blurred)" width="900"><br>
+  <sub>Home › Dashboard: what needs a look now, what changed since yesterday, the last alerts sent (domain names blurred).</sub>
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-history.png" alt="MyServices, Home › Events page: events over 24 hours (domain names and public address blurred)" width="900"><br>
-  <sub>Home › Events: what fell, came back, appeared or disappeared (domain names and public address blurred).</sub>
+  <img src="docs/screenshot-history.png" alt="MyServices, Home › Events page: events over 7 days, by kind and day, then one by one (domain names blurred)" width="900"><br>
+  <sub>Home › Events: what fell, came back, appeared or disappeared (domain names blurred).</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-connectors.png" alt="MyServices, Connectors › My connectors page: each linked tool with its state, version and main figures (domain names blurred)" width="900"><br>
+  <sub>Connectors › My connectors: every linked tool, its state and its main figures (domain names blurred).</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-available.png" alt="MyServices, Connectors › Available page: the list of the tools that can be linked" width="900"><br>
+  <sub>Connectors › Available: the tools MyServices can read, added in a few clicks.</sub>
 </p>
 
 > ## Young, but it works

@@ -24,13 +24,23 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-machines.png" alt="Page « Toutes les machines » de MyServices, avec le menu de gauche : chaque machine avec ses sources, son système, ses services, sa santé, CPU, mémoire, disque, GPU et uptime (noms de domaine et adresse publique floutés)" width="900"><br>
-  <sub>Machines › Toutes les machines : toutes les machines du réseau d'un coup d'œil, quel que soit l'outil qui les lit (noms de domaine et adresse publique floutés).</sub>
+  <img src="docs/screenshot-dashboard.png" alt="Page Accueil › Tableau de bord de MyServices : machines, services, réseau, sauvegardes et connecteurs d'un coup d'œil, ce qui est à traiter et ce qui a changé depuis hier (noms de domaine floutés)" width="900"><br>
+  <sub>Accueil › Tableau de bord : ce qui demande un regard, ce qui a changé depuis hier, les dernières alertes envoyées (noms de domaine floutés).</sub>
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-history.png" alt="Page Accueil › Événements de MyServices : les événements sur 24 h (noms de domaine et adresse publique floutés)" width="900"><br>
-  <sub>Accueil › Événements : ce qui est tombé, revenu, apparu ou disparu (noms de domaine et adresse publique floutés).</sub>
+  <img src="docs/screenshot-history.png" alt="Page Accueil › Événements de MyServices : les événements sur 7 jours, par type et par jour, puis un par un (noms de domaine floutés)" width="900"><br>
+  <sub>Accueil › Événements : ce qui est tombé, revenu, apparu ou disparu (noms de domaine floutés).</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-connectors.png" alt="Page Connecteurs › Mes connecteurs de MyServices : chaque outil relié avec son état, sa version et ses chiffres principaux (noms de domaine floutés)" width="900"><br>
+  <sub>Connecteurs › Mes connecteurs : chaque outil relié, son état et ses chiffres principaux (noms de domaine floutés).</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-available.png" alt="Page Connecteurs › Disponibles de MyServices : la liste des outils qui peuvent être reliés" width="900"><br>
+  <sub>Connecteurs › Disponibles : les outils que MyServices sait lire, ajoutés en quelques clics.</sub>
 </p>
 
 > ## Jeune, mais ça marche
