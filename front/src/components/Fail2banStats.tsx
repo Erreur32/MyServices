@@ -2,7 +2,6 @@
 // per hour and per day (Diagnostic), per jail and the domains aimed at (Statistics), the IPs banned most (Bans).
 import { CountryFlag } from "./CountryFlag";
 import { SiteFavicon } from "./SiteFavicon";
-import { countryName } from "../lib/cloudflare";
 import { CalendarDays, Clock, Globe, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import type { DomainBans, Fail2banStats as Stats, SecurityConnector } from "../types";
@@ -10,7 +9,7 @@ import { dateTime } from "../lib/format";
 import { byCount, plural, tx } from "../lib/i18n";
 import { InfoNote } from "./InfoNote";
 import { ChartToggle } from "./ChartToggle";
-import { JailBadges } from "./Fail2banCard";
+import { IpCell, JailBadges } from "./Fail2banCard";
 import { FoldPanel } from "./FoldPanel";
 import { MiniBars } from "./MiniBars";
 import { useSort } from "../lib/filter";
@@ -45,7 +44,7 @@ export function mergeStats(list: Stats[]): Stats {
     by_jail: [...jails.values()].sort((a, b) => b.d7 - a.d7),
     top_ips: list.flatMap((s) => s.top_ips).sort((a, b) => b.bans - a.bans).slice(0, 10),
     unique_1d: list.reduce((n, s) => n + s.unique_1d, 0), unique_7d: list.reduce((n, s) => n + s.unique_7d, 0),
-    repeat: list.reduce((n, s) => n + s.repeat, 0), failures_1d: list.reduce((n, s) => n + s.failures_1d, 0),
+    repeat: list.reduce((n, s) => n + s.repeat, 0), repeat_min: list.some((s) => s.repeat_min), failures_1d: list.reduce((n, s) => n + s.failures_1d, 0),
     by_domain: mergeDomains(list.flatMap((s) => s.by_domain ?? [])),
   };
 }
@@ -114,8 +113,7 @@ function topIpKey(w: TopIp, k: string): string | number {
 function TopIps({ ips }: Readonly<{ ips: TopIp[] }>) {
   const { sorted, ...sort } = useSort(ips, topIpKey, "bans", false);
   const cells = (w: TopIp): ReactNode[] => [
-    <span key="i" className="flex min-w-0 items-center gap-1.5"><code className="truncate font-mono text-xs" title={w.ip}>{w.ip}</code>
-      {w.country && <Badge outline tone="off" title={countryName(w.country)}><CountryFlag code={w.country} className="h-2.5 w-[15px]" />{w.country}</Badge>}</span>,
+    <IpCell key="i" ip={w.ip} country={w.country} />,
     <Badge key="b" tone={w.bans > 2 ? "bad" : "warn"}>{w.bans}</Badge>,
     <span key="f" className="tabular-nums">{w.failures || "-"}</span>,
     <JailBadges key="j" jails={w.jails} />,
@@ -157,7 +155,7 @@ export function Fail2banFigures({ sources }: Readonly<{ sources: SecurityConnect
       <BarsTile n={bans24} label={tx("bannissements en 24 h")} tone={bans24 ? "warn" : undefined} sub={tx("par heure")} values={s.hours} />
       <BarsTile n={bans7} label={tx("bannissements en 7 jours")} tone={bans7 ? "warn" : undefined} sub={tx("par jour")} values={s.days} perDay />
       <StatTile n={s.unique_1d} label={tx("adresses différentes en 24 h")} />
-      <StatTile n={s.repeat} label={tx("adresses revenues (7 jours)")} tone={s.repeat ? "bad" : undefined} />
+      <StatTile n={s.repeat_min ? `${s.repeat}+` : s.repeat} label={tx("adresses revenues (7 jours)")} tone={s.repeat ? "bad" : undefined} />
       <StatTile n={s.failures_1d} label={tx("échecs de connexion en 24 h")} tone={s.failures_1d ? "warn" : undefined} />
     </>
   );

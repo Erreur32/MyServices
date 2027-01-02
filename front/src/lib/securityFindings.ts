@@ -4,7 +4,7 @@ import { ALERT_TEXT, counted, ISSUE_TEXT } from "./fail2ban";
 import type { Host, SecurityConnector } from "../types";
 import { tx } from "./i18n";
 import { risky } from "./ssh";
-import { splitHostName } from "./format";
+import { dateTime, splitHostName } from "./format";
 import { certIssue } from "./status";
 import { machineFail2ban } from "./machineFail2ban";
 import { webMachines } from "./webTraffic";
@@ -66,15 +66,22 @@ export function firewallFindings(snap: Snapshot): Finding[] {
 }
 
 const webUrl = (url?: string | null): string | undefined => (url && /^https?:\/\//.test(url) ? url : undefined);
+/** A page of a service: its address, then the path (none: its home page) */
+const pageUrl = (url?: string | null, path?: string | null): string | undefined => {
+  const home = webUrl(url);
+  return home && path ? home.replace(/\/$/, "") + path : home;
+};
 
-/** BanviewR's own alerts (a stopped jail, a jail that sees nothing…). The machine is in the detail, so that ignoring one leaves the other machines told */
+/** BanviewR's own alerts (a stopped jail, a jail that sees nothing…). The machine is in the detail, so that ignoring one leaves the other machines told;
+ *  the date is not (it would bring back an ignored alert). The link opens the page that corrects it, or BanviewR when an older one does not name it */
 export function alertFindings(snap: Snapshot): Finding[] {
   return counted(snap.data.security).flatMap((c) => (c.alerts ?? []).map((a): Finding => {
     const named = a.ips.length ? a.ips : a.names, more = named.length ? a.count - named.length : 0;
     return {
-      sev: a.level === "danger" ? "bad" : "warn", area: "fail2ban", title: ALERT_TEXT[a.kind] ?? a.kind, href: webUrl(c.url),
+      sev: a.level === "danger" ? "bad" : "warn", area: "fail2ban", title: ALERT_TEXT[a.kind] ?? a.kind, href: pageUrl(c.url, a.path),
+      sub: a.since ? tx("depuis le {0}", dateTime(a.since * 1000)) : undefined,
       detail: [a.host, named.join(", ") + (more > 0 ? ` +${more}` : "")].filter(Boolean).join(" · "),
-      fix: tx("Ouvrir BanviewR : son tableau de bord mène à la page qui corrige."),
+      fix: a.path ? tx("Ouvrir la page de BanviewR qui corrige.") : tx("Ouvrir BanviewR : son tableau de bord mène à la page qui corrige."),
     };
   }));
 }

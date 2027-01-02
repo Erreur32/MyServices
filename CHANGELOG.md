@@ -11,12 +11,16 @@ latest published tag. Images: `ghcr.io/erreur32/myservices` (amd64 and arm64).
 
 > **Still in development: expect rough edges, and keep a copy of `config/` and `data/` before updating.**
 
+### Added
+- **Security › Fail2ban says more with the next BanviewR** (after 0.74.1; an older one shows nothing new): the day in one word with its trend (Calm, Rising, Busy), a table of the machines it follows (answering or not, banned now, jails running, bans over 24 h and 7 days, last ban, agent), the addresses about to be banned with their attempts, and on each alert its date and a link to the page that corrects it.
+- **« 100+ » addresses that came back** when BanviewR names no more of them: the figure is a minimum.
+
 ### Fixed
 - **BanviewR: the figures over 7 days are complete above 1000 bans a week.** They were counted from the ban history, which stops at 1000 rows, so a busy week lost its oldest days. The totals, the bars per hour and per day, the jails and the most banned addresses now come from BanviewR's own statistics. The failures of an address show « - » when not all its bans could be read.
 - **BanviewR: a refused token is told.** BanviewR sends its errors as normal answers, so a wrong token or a call limit read as « no ban »; the connector now shows the error.
 
 ### Changed
-- **BanviewR: ready for its next version** (after 0.74.1; nothing new on screen yet): its summary, the addresses about to be banned, the date and page of each alert, and the firewall audit it keeps, read in one call. An older BanviewR is read as before.
+- **BanviewR: the firewall audit it keeps is read in one call** with its next version (after 0.74.1). An older BanviewR is read as before.
 
 ## v0.84.0 (2027-01-01)
 
