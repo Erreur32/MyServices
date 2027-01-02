@@ -1013,6 +1013,9 @@ export interface SecurityConnector extends InfraConnector {
   f2b_shadow?: string;   // LogviewR when BanviewR (named here) reads the same fail2ban: its figures stay on its card, out of the totals and alerts
   firewall?: FirewallHost[]; firewall_error?: string;   // BanviewR: the firewall of each instance (every 15 min), or why it could not be read
   alerts?: BanviewrAlert[]; alerts_error?: string;   // BanviewR: its own alerts, or why they could not be read
+  alerts_reserved?: number;   // how many more alerts only BanviewR's admins can read
+  summary?: BanviewrSummary; summary_error?: string;   // BanviewR after 0.74.1, like attempts
+  attempts?: BanviewrAttempt[]; attempts_unread?: string[];   // addresses about to be banned, the closest first; the instances that could not say
   threats?: { domains?: string[]; key: string; kind: "ip_escalation" | "asn_campaign" | "autre"; ips: string[]; ip_count: number; jails: string[]; bans: number | null; first: number | null; last: number | null; severity: number | null; asn: string | null }[];
 }
 /** LogviewR's dashboard tools (connectors/logviewr.py watch): a part is absent when its tool failed, the reason in `problems` */
@@ -1024,7 +1027,18 @@ export interface LogWatch {
   errors?: { enabled: boolean; lines?: number; files: LogErrors[] };   // over the last `lines` lines of each file, not a period
 }
 /** One alert of BanviewR (connectors/banviewr.py alert_row): `count` has them all, `names` and `ips` the first ones; host null: BanviewR itself */
-export interface BanviewrAlert { kind: string; level: "danger" | "warn"; host: string | null; count: number; names: string[]; ips: string[] }
+export interface BanviewrAlert { kind: string; level: "danger" | "warn"; host: string | null; count: number; names: string[]; ips: string[];
+  since?: number | null; path?: string | null }   // after 0.74.1: first seen (seconds), and the page to put after BanviewR's address (starts with one « / »)
+export interface BanviewrPeriod { bans: number; ips: number; previous: number | null; change: number | null }   // null: the history does not reach back that far
+/** BanviewR's own summary (connectors/banviewr.py summary_of): the day in one word, its trend, the state of each instance */
+export interface BanviewrSummary {
+  verdict: "calm" | "rising" | "busy" | null; day: BanviewrPeriod; week: BanviewrPeriod;
+  levels: Record<"info" | "low" | "medium" | "high" | "critical", number>;
+  hosts: { name: string; answers: boolean; banned_now: number | null; jails: { running: number; total: number } | null; bans_24h: number; bans_7d: number;
+    last_ban: number | null; agent: { online: boolean; version: string | null } | null }[];
+}
+/** An address whose failures are being counted: banned at `max` */
+export interface BanviewrAttempt { ip: string; jail: string; count: number; max: number; last: number | null; country: string | null; asn: string | null; org: string | null }
 /** The firewall of one BanviewR instance: what it can read, how each jail bans, the problems it finds, its ipset and nft sets */
 export interface FirewallHost {
   host: string; error?: string;
@@ -1053,6 +1067,7 @@ export interface Fail2banStats {
   by_domain?: DomainBans[];   // the domains the banned addresses went after (BanviewR 0.54.0+ reads them itself, else the web logs LogviewR reads)
   domains_by?: "banviewr";    // by_domain comes from BanviewR's own reading (with its details), not from LogviewR
   unique_1d: number; unique_7d: number; repeat: number; failures_1d: number;
+  repeat_min?: boolean;       // `repeat` is a minimum: BanviewR names a hundred addresses at most
   wide?: Fail2banWide | null;   // BanviewR only: its own figures over 30 days
 }
 /** Dockhand, Dozzle : environnements Docker (hôtes, agents) */

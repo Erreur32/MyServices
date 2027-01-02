@@ -2,14 +2,22 @@
 // now, of every source (Diagnostic tab).
 import { Ban, ChevronDown, ChevronUp } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import { countryName } from "../lib/cloudflare";
 import { useSort } from "../lib/filter";
 import { dateTime } from "../lib/format";
 import { quiet } from "../lib/forms";
 import { tx } from "../lib/i18n";
 import type { SecurityConnector } from "../types";
+import { CountryFlag } from "./CountryFlag";
 import { FoldPanel } from "./FoldPanel";
 import { InfoNote } from "./InfoNote";
 import { Badge, Dim, TableCard } from "./ui";
+
+/** An address and the country it comes from */
+export const IpCell = ({ ip, country }: Readonly<{ ip: string; country?: string | null }>) => (
+  <span className="flex min-w-0 items-center gap-1.5"><code className="truncate font-mono text-xs" title={ip}>{ip}</code>
+    {country && <Badge outline tone="off" title={countryName(country)}><CountryFlag code={country} className="h-2.5 w-[15px]" />{country}</Badge>}</span>
+);
 
 /** Every jail of a row, each with its whole name */
 export const JailBadges = ({ jails }: Readonly<{ jails: string[] }>) => <span className="flex flex-wrap gap-1.5">{jails.map((j) => <Badge key={j} outline tone="off">{j}</Badge>)}</span>;

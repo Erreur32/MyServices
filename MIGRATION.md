@@ -5,6 +5,14 @@ section says **Nothing to do**, `docker compose pull` then `docker compose up -d
 
 Keep a copy of `config/` and `data/` before any update.
 
+## 0.84.0 → 0.85.0
+
+**Nothing to do.** No agent update, and BanviewR's « read » token stays the same.
+
+- **The bans over 7 days can go up** in Security › Fail2ban when there are more than 1000 a week: the oldest days were missing.
+- **A BanviewR token that is refused now shows as an error** on its connector, instead of « no ban ». If that happens, create a new token with the « read » scope in BanviewR.
+- **The verdict of the day, the table of its machines and the addresses about to be banned** need a BanviewR newer than 0.74.1. With an older one nothing new shows, without an error.
+
 ## 0.83.0 → 0.84.0
 
 **Nothing to do.** No agent update, and the tokens of BanviewR and LogviewR stay the same.

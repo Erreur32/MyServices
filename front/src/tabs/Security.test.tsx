@@ -93,6 +93,13 @@ describe("sub-pages of Security", () => {
     expect(left).not.toContain("web1 · sshd");
     expect(show("#security/overview", withAlerts())).toContain("Jail activée mais arrêtée");
   });
+  it("Fail2ban: an alert with its date opens its own page of BanviewR, and its date never changes what is ignored", () => {
+    const s = full(), alert = { kind: "jailsStopped", level: "warn" as const, host: "web1", count: 1, names: ["sshd"], ips: [] };
+    Object.assign(s.data.security![0], { url: "https://banviewr.example.test/", alerts_reserved: 2, alerts: [{ ...alert, since: 1_800_000_000, path: "/jails/jails" }, { ...alert, host: "nas", since: null, path: "/instances?check=2" }] });
+    const html = show("#security/fail2ban", s);
+    for (const t of ['href="https://banviewr.example.test/jails/jails"', 'href="https://banviewr.example.test/instances?check=2"', "web1 · sshd (depuis le ", "2 alertes réservées à ses admins"]) expect(html, t).toContain(t);
+    expect(alertFindings(s)[0].detail).toBe("web1 · sshd");
+  });
   it("web traffic: sites with the same trouble share one line", () => {
     const f = (title: string) => ({ sev: "warn" as const, area: "traffic" as const, title, detail: "plus de 5 %", fix: "" });
     expect(trafficIssues([f("a.test"), f("b.test")])).toMatchObject([{ title: "Plus de 5 %", detail: "a.test, b.test" }]);

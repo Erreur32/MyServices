@@ -23,6 +23,12 @@ describe("Security › Fail2ban tabs", () => {
     expect(f2bViewOf("#security/fail2ban", [])).toBeUndefined();
   });
 
+  it("shows the Machines tab for the machines BanviewR follows, red when one does not answer", () => {
+    const summary = { verdict: "calm", hosts: [{ name: "nas", answers: false }] } as unknown as SecurityConnector["summary"];
+    expect(f2bViews(read([banviewr({ summary })]))).toContain("machines");
+    expect(f2bDots(read([banviewr({ summary })], [machine("rising")]))).toEqual({ machines: "crit" });
+  });
+
   it("lights a dot on the tab with a trouble", () => {
     const threat = { key: "t", kind: "ip_escalation", ips: ["203.0.113.5"], ip_count: 1, jails: ["sshd"] };
     const firewall = [{ host: "web1", issues: [{ severity: "warning", kind: "orphan-set" }] }] as SecurityConnector["firewall"];

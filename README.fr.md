@@ -24,13 +24,23 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-machines.png" alt="Page « Toutes les machines » de MyServices, avec le menu de gauche : chaque machine avec ses sources, son système, ses services, sa santé, CPU, mémoire, disque, GPU et uptime (noms de domaine et adresse publique floutés)" width="900"><br>
-  <sub>Machines › Toutes les machines : toutes les machines du réseau d'un coup d'œil, quel que soit l'outil qui les lit (noms de domaine et adresse publique floutés).</sub>
+  <img src="docs/screenshot-dashboard.png" alt="Page Accueil › Tableau de bord de MyServices : machines, services, réseau, sauvegardes et connecteurs d'un coup d'œil, ce qui est à traiter et ce qui a changé depuis hier (noms de domaine floutés)" width="900"><br>
+  <sub>Accueil › Tableau de bord : ce qui demande un regard, ce qui a changé depuis hier, les dernières alertes envoyées (noms de domaine floutés).</sub>
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-history.png" alt="Page Accueil › Événements de MyServices : les événements sur 24 h (noms de domaine et adresse publique floutés)" width="900"><br>
-  <sub>Accueil › Événements : ce qui est tombé, revenu, apparu ou disparu (noms de domaine et adresse publique floutés).</sub>
+  <img src="docs/screenshot-history.png" alt="Page Accueil › Événements de MyServices : les événements sur 7 jours, par type et par jour, puis un par un (noms de domaine floutés)" width="900"><br>
+  <sub>Accueil › Événements : ce qui est tombé, revenu, apparu ou disparu (noms de domaine floutés).</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-connectors.png" alt="Page Connecteurs › Mes connecteurs de MyServices : chaque outil relié avec son état, sa version et ses chiffres principaux (noms de domaine floutés)" width="900"><br>
+  <sub>Connecteurs › Mes connecteurs : chaque outil relié, son état et ses chiffres principaux (noms de domaine floutés).</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-available.png" alt="Page Connecteurs › Disponibles de MyServices : la liste des outils qui peuvent être reliés" width="900"><br>
+  <sub>Connecteurs › Disponibles : les outils que MyServices sait lire, ajoutés en quelques clics.</sub>
 </p>
 
 > ## Jeune, mais ça marche
@@ -50,7 +60,7 @@
 > - **Les retours sont les bienvenus** : [questions et idées](https://github.com/Erreur32/MyServices/discussions), bugs et demandes de
 >   connecteur (voir plus bas). Les pull requests ne sont pas encore traitées.
 >
-> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.84.0`, `0.84.1`…).
+> Chaque version est étiquetée et publiée comme image Docker. Les numéros restent **sous la 2.0.0** tant que le projet n'est pas déclaré stable (`0.85.0`, `0.85.1`…).
 > Détail : [CHANGELOG.md](CHANGELOG.md) (en anglais) · [RELEASE-NOTES.md](RELEASE-NOTES.md) (en anglais).
 
 ## Local uniquement, respect de la vie privée
@@ -116,7 +126,7 @@ Ensuite :
 
 > **L'application écoute sur le port `8090`.** C'est un réglage, pas une valeur figée : si le 8090 est déjà pris sur votre machine, mettez **`MYSERVICES_PORT=8095`** (ou un autre port libre) dans un fichier `.env` à côté de `docker-compose.yaml` (exemple : [`deploy/env.example`](deploy/env.example), téléchargé par le second `curl` ci-dessus), puis lancez `docker compose up -d` et ouvrez `http://<IP>:8095/`. Le conteneur utilise le réseau de l'hôte : modifier un `ports:` ne servirait à rien.
 
-Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.84.0` une version précise. Les images ne sont publiées que sur un tag de version, jamais sur une simple fusion.
+Image : `ghcr.io/erreur32/myservices` (amd64 et arm64). `:latest` suit le dernier tag, `:0.85.0` une version précise. Les images ne sont publiées que sur un tag de version, jamais sur une simple fusion.
 Mise à jour : copiez d'abord `./config` et `./data`, lisez [MIGRATION.md](MIGRATION.md) pour la version visée (la plupart disent « Nothing to do »), puis `docker compose pull && docker compose up -d`. Réglages et données vivent dans ces deux volumes.
 
 ---

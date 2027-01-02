@@ -7,6 +7,7 @@ import type { SecurityConnector } from "../types";
 import { counted, f2bSources } from "../lib/fail2ban";
 import { plural, tx } from "../lib/i18n";
 import { machineFail2ban, readF2b, type MachineF2b } from "../lib/machineFail2ban";
+import { BanviewrAttempts, BanviewrMachines, BanviewrReserved, BanviewrVerdict, banviewrMachines } from "../components/BanviewrState";
 import { Fail2banCard, Fail2banThreats } from "../components/Fail2banCard";
 import { Fail2banFirewall } from "../components/Fail2banFirewall";
 import { Fail2banCurves, Fail2banFigures, Fail2banStats, Fail2banTopIps, hasDeepStats, mergedStats } from "../components/Fail2banStats";
@@ -31,23 +32,25 @@ const VIEWS: TabDef<F2bView>[] = [
 
 type Read = { sources: SecurityConnector[]; used: SecurityConnector[]; machines: MachineF2b[] };
 
+const hasFigures = (used: SecurityConnector[]): boolean => !!mergedStats(used) || used.some((c) => c.summary?.verdict);
 const hasFirewall = (used: SecurityConnector[]): boolean => used.some((c) => (c.firewall ?? []).length > 0 || !!c.firewall_error);
 
 /** The tabs that have something to show, in their order */
 export function f2bViews({ sources, used, machines }: Read): F2bView[] {
   const shown: Record<F2bView, boolean> = {
     apercu: sources.length > 0, bannissements: sources.length > 0, statistiques: hasDeepStats(mergedStats(used, sources)),
-    machines: machines.length > 0, "pare-feu": hasFirewall(used),
+    machines: machines.length > 0 || banviewrMachines(used).length > 0, "pare-feu": hasFirewall(used),
   };
   return VIEWS.map(([id]) => id).filter((id) => shown[id]);
 }
 
-/** Red on Diagnostic for an active threat; on Firewall, red or yellow for its problems; yellow on Machines when a machine's Fail2ban goes up */
+/** Red on Diagnostic for an active threat; on Firewall, red or yellow for its problems; on Machines, red for one that does not answer BanviewR, yellow for a Fail2ban that goes up */
 export function f2bDots({ used, machines }: Read): Partial<Record<F2bView, TabDot>> {
   const dots: Partial<Record<F2bView, TabDot>> = {};
   if (used.some((c) => (c.threats ?? []).length > 0)) dots.apercu = "crit";
   for (const i of used.flatMap((c) => (c.firewall ?? []).flatMap((h) => h.issues ?? []))) dots["pare-feu"] = worseDot(dots["pare-feu"], i.severity === "critical" ? "crit" : "warn");
   if (machines.some((m) => m.state === "rising")) dots.machines = "warn";
+  if (banviewrMachines(used).some((m) => !m.answers)) dots.machines = "crit";
   return dots;
 }
 
@@ -59,19 +62,23 @@ export function f2bViewOf(route: string, shown: F2bView[]): F2bView | undefined 
 
 function ViewBody({ view, read }: Readonly<{ view: F2bView; read: Read }>) {
   const { sources, used, machines } = read;
-  if (view === "apercu") return <><Fail2banThreats sources={used} /><Fail2banCurves sources={used} /></>;
-  if (view === "bannissements") return <><Fail2banTopIps sources={used} all={sources} />{sources.map((c) => <Fail2banCard key={`${c.connector}/${c.name}`} c={c} />)}</>;
+  if (view === "apercu") return <><Fail2banThreats sources={used} /><Fail2banCurves sources={used} /><BanviewrReserved sources={used} /></>;
+  if (view === "bannissements") return <><BanviewrAttempts sources={used} /><Fail2banTopIps sources={used} all={sources} />{sources.map((c) => <Fail2banCard key={`${c.connector}/${c.name}`} c={c} />)}</>;
   if (view === "statistiques") return <Fail2banStats sources={used} all={sources} />;
-  if (view === "machines") return <MachineFail2ban rows={machines} />;
+  if (view === "machines") return <><BanviewrMachines sources={used} />{machines.length > 0 && <MachineFail2ban rows={machines} />}</>;
   return <Fail2banFirewall sources={used} />;
 }
 
-/** BanviewR's own alerts: one line per kind, the machines and their jails in the detail, with the way to BanviewR, which corrects them */
+/** BanviewR's own alerts: one line per kind and page of BanviewR that corrects it (one per machine when it has its own), the machines, their jails and
+ *  the date in the detail */
 function alertIssues(snap: Snapshot): Issue[] {
   const by = new Map<string, Finding[]>();
-  for (const f of kept(snap, alertFindings(snap))) by.set(f.title, [...(by.get(f.title) ?? []), f]);
-  return [...by].map(([title, found]) => ({
-    key: `alert/${title}`, sev: found.some((f) => f.sev === "bad") ? "bad" : "warn", title, detail: found.map((f) => f.detail).join(", "), href: found[0].href }));
+  for (const f of kept(snap, alertFindings(snap))) {
+    const key = `alert/${f.title}/${f.href ?? ""}`;
+    by.set(key, [...(by.get(key) ?? []), f]);
+  }
+  return [...by].map(([key, found]) => ({
+    key, sev: found.some((f) => f.sev === "bad") ? "bad" : "warn", title: found[0].title, detail: found.map((f) => f.detail + (f.sub ? ` (${f.sub})` : "")).join(", "), href: found[0].href }));
 }
 
 /** What to look at, on every tab: one line per kind of trouble, with the way to the tab that shows it. The threats are only counted, and not on their own tab, whose table says them */
@@ -84,11 +91,12 @@ export function f2bIssues(snap: Snapshot, view?: F2bView): Issue[] {
   };
   const silent = f2bSources(snap.data.security).filter((c) => !c.ok).map((c): Issue => ({   // no figure comes from it: said here, else its frames are simply missing
     key: `source/${c.connector}/${c.name}`, sev: "bad", title: tx("{0} ne répond pas : ses chiffres manquent", c.label), detail: c.message, href: "#settings/connectors" }));
-  const unread = counted(snap.data.security).filter((c) => c.ok && c.alerts_error).map((c): Issue => ({
-    key: `alerts/${c.name}`, sev: "warn", title: tx("Alertes de {0} illisibles", c.label), detail: c.alerts_error ?? "", href: "#settings/connectors" }));
+  const unread = (part: "alerts_error" | "summary_error", titleOf: (label: string) => string): Issue[] => counted(snap.data.security).filter((c) => c.ok && c[part]).map((c): Issue => ({
+    key: `${part}/${c.name}`, sev: "warn", title: titleOf(c.label), detail: c[part] ?? "", href: "#settings/connectors" }));
   return [
     ...silent,
-    ...unread,
+    ...unread("alerts_error", (label) => tx("Alertes de {0} illisibles", label)),
+    ...unread("summary_error", (label) => tx("Bilan de {0} incomplet", label)),
     ...(view === "apercu" ? [] : line(threatFindings(snap), "apercu", (n) => plural(n, "menace active", "menaces actives"), () => "")),
     ...line(firewallFindings(snap), "pare-feu", (n) => plural(n, "problème du pare-feu", "problèmes du pare-feu"), names((f) => f.sub ?? f.title)),
     ...alertIssues(snap),
@@ -104,7 +112,7 @@ export function Fail2banPage({ snap, route, admin, tool }: Readonly<{ snap: Snap
   const head = <PageHead icon={Ban} title={tx("Fail2ban")} tags={<HeadTags counts={lit ? [plural(lit, "machine lue", "machines lues")] : []} sources={[tool]} at={snap.data.generated} />} actions={admin && <ConnectorsLink types={["banviewr"]} />} />;
   if (!view) return <PageFrame head={head}><Empty>{tx("Aucun Fail2ban n'est relié : reliez BanviewR dans Collecte, Connecteurs.")}</Empty></PageFrame>;
   return (
-    <PageFrame head={head} issues={f2bIssues(snap, view)} figures={mergedStats(read.used) && <Fail2banFigures sources={read.used} />}
+    <PageFrame head={head} issues={f2bIssues(snap, view)} figures={hasFigures(read.used) && <><BanviewrVerdict sources={read.used} /><Fail2banFigures sources={read.used} /></>}
       tabs={tabs.length > 1 && <ViewTabs label={tx("Rubriques de Fail2ban")} views={tabs} view={view} dots={f2bDots(read)} onPick={(v) => { location.hash = `security/fail2ban/${v}`; }} />}>
       {!sources.length && <InfoNote>{tx("Seul le Fail2ban lu sur chaque machine est montré. Les onglets Diagnostic, Bannissements, Statistiques et Pare-feu demandent le connecteur BanviewR (Collecte, Connecteurs).")}</InfoNote>}
       <ViewBody view={view} read={read} />
